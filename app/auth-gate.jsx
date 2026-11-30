@@ -29,7 +29,9 @@ export function AuthGate({ children }) {
     let active = true;
     let subscription;
     const choice = guestPreference();
-    setGuestConfirmed(choice === "1" || (choice === null && hasStoredProfile()));
+    // A shared walk link (?walk=) goes straight to the walk; signing in can wait until someone wants to save.
+    const sharedWalk = new URLSearchParams(window.location.search).has("walk");
+    setGuestConfirmed(choice === "1" || (choice === null && (hasStoredProfile() || sharedWalk)));
 
     const callbackError = new URLSearchParams(window.location.hash.slice(1)).get("error_description");
     if (callbackError) setError(callbackError);
@@ -155,6 +157,7 @@ function Welcome({ client, startupError, onGuest }) {
     <section className="welcome-card" aria-labelledby="welcome-title">
       <div className="brand"><span><Icon name="route" size={20}/></span>routable<span className="brand-period">.</span></div>
       <h1 id="welcome-title">{creating ? "Create account" : mode === "signin" ? "Sign in" : "Welcome to Routable"}</h1>
+      {!mode && <p className="welcome-pitch">Whole Boston walks, ready to go: the stops in order, the route between them, and the nearest T.</p>}
       <>
         {(error || startupError) && <p className="editor-error" role="alert">{error || startupError}</p>}
         {confirmation && <p className="welcome-confirmation" role="status">{confirmation}</p>}
@@ -169,8 +172,8 @@ function Welcome({ client, startupError, onGuest }) {
           </fieldset>
         </form> : <div className="welcome-actions">
           <button type="button" className="plan-primary" onClick={() => choose("create")}>Create account</button>
-          <button type="button" className="plan-secondary" onClick={() => choose("signin")}>Sign in</button>
-          <button type="button" className="welcome-link" onClick={() => onGuest()}>Continue as guest</button>
+          <button type="button" className="plan-secondary" onClick={() => onGuest()}>Browse walks as a guest</button>
+          <button type="button" className="welcome-link" onClick={() => choose("signin")}>I already have an account</button>
         </div>}
       </>
     </section>

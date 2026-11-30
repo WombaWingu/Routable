@@ -27,7 +27,7 @@ import { fetchDirections } from "../lib/directions.mjs";
 import { getLocationOnce, watchUserLocation } from "../lib/location.mjs";
 import { saveOuting } from "../lib/save-outing.mjs";
 import { loadRoutes, routesForMap } from "../lib/routes.mjs";
-import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery } from "../lib/route-filters.mjs";
+import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery, optionCounts } from "../lib/route-filters.mjs";
 import { buildSuggestData, routesFromStart } from "../lib/suggest-data.mjs";
 import { sharedWalk, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
 import { completionFor, emptyProfile, guestDisplayName, loadProfile, saveProfile, toggleFavorite } from "../lib/profile-store.mjs";
@@ -129,7 +129,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const catalogWalks = useMemo(() => rankedWalks.map(item => withNearestTStop(item, rankedWalks)), [rankedWalks]);
   const suggestData = useMemo(() => buildSuggestData(catalogWalks), [catalogWalks]);
   const customWalks = useMemo(() => profile.customWalks.map(item => withExcursionCardMeta(item, catalogWalks)), [profile.customWalks, catalogWalks]);
-  const allWalks = useMemo(() => [...catalogWalks, ...customWalks], [catalogWalks, customWalks]);
+  const [previewWalk, setPreviewWalk] = useState(null); // a Start here route opened without saving it
+  const allWalks = useMemo(() => [...catalogWalks, ...customWalks, ...(previewWalk ? [previewWalk] : [])], [catalogWalks, customWalks, previewWalk]);
   // Catalog walks get every filter; your own plans only the search (they have no category/tags).
   // Favorites: walks you've hearted (this browser). The Favorites tab narrows the list and the map to them.
   const [listTab, setListTab] = useState("all");
@@ -139,8 +140,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     return listTab === "favorites" ? all.filter(item => favoriteIds.has(item.id)) : all;
   }, [catalogWalks, filters, customWalks, listTab, favoriteIds]);
   // category chip counts follow the tab: on Favorites they count favorites
-  const counts = useMemo(() => categoryCounts(listTab === "favorites" ? catalogWalks.filter(item => favoriteIds.has(item.id)) : catalogWalks, filters),
-    [catalogWalks, filters, listTab, favoriteIds]);
+  const tabWalks = useMemo(() => listTab === "favorites" ? catalogWalks.filter(item => favoriteIds.has(item.id)) : catalogWalks, [catalogWalks, listTab, favoriteIds]);
+  const counts = useMemo(() => categoryCounts(tabWalks, filters), [tabWalks, filters]);
+  const panelCounts = useMemo(() => optionCounts(tabWalks, filters), [tabWalks, filters]);
   const popularIds = useMemo(() => popularWalkIds(catalogWalks), [catalogWalks]);
   const baseWalk = useMemo(() => {
     const stored = allWalks.find(item => item.id === selectedWalkId) ?? null; // a filter never closes the plan you're looking at
@@ -273,13 +275,33 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   function startFromPlace(place) {
     setStartError("");
     setStart(place);
+    setFilters(f => ({ ...f, query: "" })); // the search that found the place would hide everything else
     setView("list");
     window.scrollTo({ top: sheetTop(), behavior: scrollBehavior() });
   }
-  function planFromStart(route) {
-    const stops = withDetails(route.stops);
-    startEditing((start.placeId ? [start, ...stops] : stops).map(asPlace),
-      start.placeId ? `From ${start.name}` : "Near me", `Starting at ${start.name}`);
+  // A suggested route opens as a walk you can start right away. Saving is optional: Modify opens the editor.
+  const openingPreview = useRef(false);
+  async function planFromStart(route) {
+    if (openingPreview.current) return;
+    openingPreview.current = true;
+    const details = withDetails(route.stops);
+    const stops = [...(start.placeId ? [{ ...start, note: "Where you’re starting." }] : []), ...details].map(stop => ({
+      id: stop.placeId ? `google:${stop.placeId}` : stop.name, placeId: stop.placeId ?? null, name: stop.name,
+      point: stop.point ?? [stop.lat, stop.lng], address: stop.address ?? "", note: stop.note || "A stop picked from where you are.",
+    }));
+    let built;
+    try {
+      built = await buildWalkingRoute(stops);
+    } catch {
+      built = { path: stops.map(stop => stop.point), warnings: [] }; // offline or quota: straight lines still show the order
+    }
+    const walk = { ...built, id: `preview:${Date.now()}`, title: start.placeId ? `From ${start.name}` : "Near you", area: "Suggested for you",
+      category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops };
+    setPreviewWalk(walk);
+    changeRoute(walk.id);
+    setView("detail");
+    collapseSheet();
+    openingPreview.current = false;
   }
   const placeFocus = useMemo(() => searchedPlace?.point ? [searchedPlace.point] : null, [searchedPlace]);
   // The place whose card is open while exploring (picked from search or tapped on the map): pinned on the map,
@@ -851,6 +873,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     }
   }
 
+  // Not walking (before starting, or after End/Finish): frame the whole walk, not the last turn-by-turn zoom.
+  const walkFrame = useMemo(() => view === "detail" && step == null && walk ? walk.stops.map(stop => stop.point) : null, [view, step, walk?.id]); // by id: re-frame only when the walk changes, not on every rebuild
   const MapView = googleMapsConfigured && !mapFailed ? GoogleBostonMap : BostonMap;
   return <main className="app">
     <div className="map-panel">
@@ -858,7 +882,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : null}
         onLocate={() => setFollowing(value => !value)}
         activeWalkId={view === "detail" ? selectedWalkId : null} onOpenWalk={openWalk}
-        legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? (view === "list" ? placeFocus : null)}
+        legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? (view === "list" ? placeFocus : walkFrame)}
         highlight={selectedPlace}
         doneStops={view === "detail" && step != null ? step : 0} popularIds={popularIds} favoriteIds={favoriteIds}
         onPlaceClick={openPlace} directions={directionsMap}
@@ -934,7 +958,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             startSlot={<StartHere start={start} routes={startRoutes} locating={startLocating} error={startError}
               onUseLocation={startFromLocation} onClear={() => setStart(null)} onPick={planFromStart}/>}
             filtered={anyActive(filters)} onClear={() => setFilters(emptyFilters)}
-            filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts}/>}/>}
+            filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts} optionCounts={panelCounts}/>}/>}
     </section>
     {placeProfile && <PlaceProfile key={placeProfile.placeId} placeId={placeProfile.placeId} fallback={placeProfile.fallback} onWalk={placeProfile.onWalk}
       onClose={closePlace} addLabel={addLabelFor(placeProfile.placeId)} onStart={view === "list" ? startFromPlace : undefined}

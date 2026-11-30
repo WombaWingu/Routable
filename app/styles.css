@@ -65,6 +65,7 @@ button:focus-visible, a:focus-visible, .map:focus-visible { outline: 3px solid #
   box-shadow: 0 22px 70px rgb(0 0 0 / .32);
 }
 .welcome-card h1 { font-size: clamp(2rem, 8vw, 3rem); letter-spacing: -.06em; }
+.welcome-pitch { margin: -4px 0 18px; color: var(--muted); font-size: 1rem; line-height: 1.45; }
 .welcome-actions, .welcome-card fieldset { display: grid; gap: 10px; }
 .welcome-card fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .welcome-card label { display: grid; gap: 6px; font-weight: 700; }
@@ -341,7 +342,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .plan-leg.current .plan-leg-rail { background: var(--route); color: #fff; }
 .plan-leg-body { flex: 1; min-width: 0; }
 .plan-leg-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
-.plan-leg-head .leg-modes { margin-left: auto; }
+.plan-leg-body > .leg-modes { margin-top: 6px; }
 .plan-leg-head .dir-steps-toggle { margin-top: 0; }
 .plan-leg-time { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .82rem; font-weight: 700; }
 .plan-leg-hint { margin: 2px 0 0; color: #8a5a00; font-size: .78rem; }
@@ -913,6 +914,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .filter-panel fieldset > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .filter-panel .chip { background: #fff; border: 1px solid var(--line); }
 .filter-panel .chip[aria-pressed="true"] { background: #E1EDFB; border-color: #B9D3F4; color: #2B6CC4; }
+.filter-panel-head { display: flex; align-items: center; justify-content: space-between; }
 .filter-done { justify-self: end; padding: 8px 18px; border: 0; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 800; }
 
 /* place profile (Google Maps-style card) */
@@ -1114,6 +1116,17 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .heart-button { position: relative; display: grid; place-items: center; flex: 0 0 42px; height: 42px; margin-top: 2px; padding: 0; border: 1px solid var(--line);
   border-radius: 50%; background: #fff; color: #6b6d66; transition: color .15s, border-color .15s, background .15s; }
 .heart-button:hover { color: var(--favorite); border-color: #F5C2D9; }
+.best-so-far { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.best-so-far small { color: var(--muted); font-weight: 700; }
+.best-so-far button { min-height: 32px; padding: 0 10px; border: 1px solid #DCEAFA; border-radius: 99px; background: #fff; color: var(--ink); font-size: .8rem; font-weight: 700;
+  transition: transform 160ms var(--ease-out); }
+.best-so-far button[aria-pressed="true"] { border-color: var(--route); background: var(--route-dark); color: #fff; }
+.best-so-far button:active { transform: scale(.97); }
+.walk-summary { position: relative; display: grid; gap: 4px; margin-bottom: 12px; padding: 14px 64px 14px 14px; border-radius: 16px; background: #EEF5FD; }
+.walk-summary strong { display: flex; align-items: center; gap: 6px; font-size: 1.05rem; }
+.walk-summary span { color: var(--muted); font-size: .88rem; }
+.walk-summary p { margin: 2px 0 0; font-size: .92rem; }
+.walk-summary .share-wrap { position: absolute; top: 12px; right: 12px; }
 .walking-title { margin: 0 0 6px; font-size: 1.05rem; }
 .plan-secondary.is-confirming { border-color: #b42318; color: #b42318; }
 .share-wrap { position: relative; flex: 0 0 42px; margin-top: 2px; }

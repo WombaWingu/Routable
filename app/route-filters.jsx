@@ -10,11 +10,28 @@ import { LINES } from "./route-list";
 import { CATEGORIES, FILTER_GROUPS, activeChips, anyActive, emptyFilters, panelCount, toggleOption } from "../lib/route-filters.mjs";
 
 const lineColor = id => LINES.find(line => line.id === id)?.color;
+const PANEL_ORDER = ["with", "when", "time", "cost", "line"].map(id => FILTER_GROUPS.find(group => group.id === id));
 
-export function RouteFilters({ filters, onChange, counts }) {
+export function RouteFilters({ filters, onChange, counts, optionCounts = {} }) {
   const [open, setOpen] = useState(false);
   const chips = [...filters.categories.map(value => ({ group: "categories", value, label: value })), ...activeChips(filters)];
   const inPanel = panelCount(filters);
+
+  // Who it's for and when come first (the questions a group actually asks), then category, then the details.
+  const groupFieldset = group => <fieldset key={group.id}>
+    <legend>{group.label}</legend>
+    <div>
+      {group.options.map(option => {
+        const on = filters[group.id].includes(option);
+        const count = optionCounts[group.id]?.[option];
+        return <button key={option} type="button" className="chip chip-tag" aria-pressed={on}
+          disabled={count === 0 && !on} onClick={() => onChange(f => toggleOption(f, group.id, option))}>
+          {group.id === "line" && <span className="line-dot" style={{ background: lineColor(option) }}/>}
+          {group.labels?.[option] ?? option}{count != null && <span className="chip-count">{count}</span>}
+        </button>;
+      })}
+    </div>
+  </fieldset>;
 
   // Categories live in the panel, so the first screen shows search, Filters, then walks.
   const picked = inPanel + filters.categories.length;
@@ -32,6 +49,11 @@ export function RouteFilters({ filters, onChange, counts }) {
     </div>
 
     <div className="filter-panel" id="filter-panel" hidden={!open}>
+      <div className="filter-panel-head">
+        <strong>Find a walk</strong>
+        <button type="button" className="filter-done" onClick={() => setOpen(false)}>Done</button>
+      </div>
+      {PANEL_ORDER.slice(0, 2).map(groupFieldset)}
       <fieldset>
         <legend>Category</legend>
         <div>
@@ -42,17 +64,7 @@ export function RouteFilters({ filters, onChange, counts }) {
           </button>)}
         </div>
       </fieldset>
-      {FILTER_GROUPS.map(group => <fieldset key={group.id}>
-        <legend>{group.label}</legend>
-        <div>
-          {group.options.map(option => <button key={option} type="button" className="chip chip-tag"
-            aria-pressed={filters[group.id].includes(option)} onClick={() => onChange(f => toggleOption(f, group.id, option))}>
-            {group.id === "line" && <span className="line-dot" style={{ background: lineColor(option) }}/>}
-            {group.labels?.[option] ?? option}
-          </button>)}
-        </div>
-      </fieldset>)}
-      <button type="button" className="filter-done" onClick={() => setOpen(false)}>Done</button>
+      {PANEL_ORDER.slice(2).map(groupFieldset)}
     </div>
 
     {/* below the panel: picking a filter never pushes the chips you're tapping */}

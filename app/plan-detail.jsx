@@ -3,7 +3,7 @@
 // Plan detail inside the bottom sheet: header, getting there by T, the stops, "Keep going"
 // suggestions from the last stop, and a sticky Modify / Start walk bar.
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { HeartButton } from "./heart-button";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -52,13 +52,14 @@ function LegRow({ leg, current, onMode, onSteps }) {
           {summary}
         </span>
         <button type="button" className="dir-steps-toggle" aria-expanded={open} onClick={() => { if (!open) onSteps(); setOpen(value => !value); }}>
-          {open ? "Hide" : "Steps"}<Icon name={open ? "chevronUp" : "chevronDown"} size={14}/>
+          {open ? "Hide" : "Options"}<Icon name={open ? "chevronUp" : "chevronDown"} size={14}/>
         </button>
-        <span className="leg-modes" role="group" aria-label={`Getting from ${leg.from.name} to ${leg.to.name}`}>
-          {LEG_MODES.map(value => <button key={value} type="button" aria-pressed={mode === value}
-            onClick={() => onMode(value)}><Icon name={MODE[value][1]} size={14}/>{MODE[value][0]}</button>)}
-        </span>
       </div>
+      {/* walking is almost always right for a 2-4 min leg, so the choice waits until asked for */}
+      {open && <span className="leg-modes" role="group" aria-label={`Getting from ${leg.from.name} to ${leg.to.name}`}>
+        {LEG_MODES.map(value => <button key={value} type="button" aria-pressed={mode === value}
+          onClick={() => onMode(value)}><Icon name={MODE[value][1]} size={14}/>{MODE[value][0]}</button>)}
+      </span>}
       {long && <p className="plan-leg-hint">Long walk. The T or a bike may be quicker.</p>}
       {mode === "TRANSIT" && result && !ride && <p className="plan-leg-hint">No T ride helps here, so this is walking the whole way.</p>}
       {mode === "BICYCLING" && bikeNotQuicker(leg, entry) && <p className="plan-leg-hint">
@@ -191,6 +192,16 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
     return onTheme(routes, walk.stops.map(stop => stop.placeId).filter(Boolean), suggestData.places, { maxWalkMin: 15 });
   }, [walk, last, suggestData]);
 
+  // The walk as an outing: a "best so far" pick among visited stops, and how long it took, for the ending.
+  const [pick, setPick] = useState(null);
+  const [took, setTook] = useState(null);
+  const startedAt = useRef(null);
+  useEffect(() => {
+    if (step === 0) { startedAt.current = Date.now(); setPick(null); setTook(null); }
+  }, [step, walk.id]);
+  useEffect(() => {
+    if (complete && startedAt.current) setTook(Math.max(1, Math.round((Date.now() - startedAt.current) / 60000)));
+  }, [complete]);
   const placeTypes = useMemo(() => new Map((suggestData?.places ?? []).map(place => [place.placeId, place.primaryType])), [suggestData]);
   const walking = step !== null;
   const loggedExcursion = walk.category === "Logged excursion";
@@ -216,9 +227,19 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
       {step === 0
         ? <button type="button" className="inline-link" onClick={() => onDirections(stopTarget(walk.stops[step]))}><Icon name="walk" size={14}/>Directions from where you are</button>
         : navHidden && <button type="button" className="inline-link" onClick={onShowNav}><Icon name="straight" size={14}/>Show turn-by-turn</button>}
+      {step > 0 && <div className="best-so-far" role="group" aria-label="Best so far">
+        <small>Best so far?</small>
+        {walk.stops.slice(0, step).map(stop => <button key={stop.id ?? stop.name} type="button" aria-pressed={pick === stop.name}
+          onClick={() => setPick(value => value === stop.name ? null : stop.name)}>{stop.name}</button>)}
+      </div>}
     </div>}
     {completionError && <p className="route-warning" role="alert">{completionError}</p>}
-    {complete && <p className="completed" role="status"><Icon name="check" size={17}/> Walk completed</p>}
+    {complete && <section className="walk-summary" role="status" aria-label="Walk completed">
+      <strong><Icon name="check" size={17}/> Walk complete</strong>
+      <span>{[walk.title, `${walk.stops.length} stops`, `${stats.miles} mi`, took ? minutesLabel(took) : null].filter(Boolean).join(" · ")}</span>
+      {pick && <p>Your pick: <b>{pick}</b></p>}
+      {onShare && <ShareButton onShare={onShare} title={walk.title}/>}
+    </section>}
     {rankSlot}
     {routing}
 
@@ -228,12 +249,11 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
         <strong>{lines.length ? `${lines.map(line => line.id).join(" / ")} Line at ${walk.tStation}` : walk.tStation}</strong>
       </div>
       <p>Nearest T stop to the start.</p>
-      <button type="button" className="t-card-link inline-link" onClick={() => onDirections(stopTarget(walk.stops[0]), "TRANSIT")}><Icon name="train" size={14}/>Directions by T to the start</button>
     </section>}
 
     {legs.length > 0 && travel && <p className="plan-travel">
       <Icon name="route" size={15}/>{travel.known ? `About ${minutesLabel(travel.minutes)} getting between stops` : "Working out travel time…"}
-      <span>Pick walk, bike or T for each leg.</span>
+      <span>Tap Options on a leg to go by bike or T.</span>
     </p>}
     <ol className="plan-stops">
       {walk.stops.map((stop, index) => {
@@ -254,7 +274,7 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
       })}
     </ol>
 
-    {!walking && keepGoing.length > 0 && <section className="keep-going" aria-labelledby="keep-going-title">
+    {complete && keepGoing.length > 0 && <section className="keep-going" aria-labelledby="keep-going-title">
       <h3 id="keep-going-title">Keep going after {last.name}</h3>
       <p>Not done yet? Add a short stretch nearby, picked from where people go next and what’s open. Tap one to add it.</p>
       <ul>
@@ -281,7 +301,7 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
       {!walking && onDeleteActivity
         ? <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>
         : <button type="button" className="plan-primary" disabled={savingCompletion} onClick={onAdvance}>
-            {savingCompletion ? "Saving…" : !walking ? complete ? "Do it again" : "Start walk" : step === walk.stops.length - 1 ? "Finish walk" : "Next stop"}
+            {savingCompletion ? "Saving…" : !walking ? complete ? "Do it again" : "Start walk" : step === walk.stops.length - 1 ? "We’re here · finish" : "We’re here"}
           </button>}
     </div>}
   </div>;

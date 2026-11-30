@@ -73,11 +73,11 @@ export function StartHere({ start, routes, locating, error, onUseLocation, onCle
   </section>;
   return <section className="keep-going start-here" aria-labelledby="start-here-title">
     <div className="start-here-head">
-      <h3 id="start-here-title">Routes from {start.name}</h3>
+      <h3 id="start-here-title">Walks from {start.name}</h3>
       <button type="button" className="start-here-clear" aria-label="Clear starting point" onClick={onClear}><Icon name="close" size={16}/></button>
     </div>
     {routes.length
-      ? <><p>Three stops nearby, picked from where people go next and what’s open. Tap one to make it your walk.</p>
+      ? <><p>{routes.length === 1 ? "One short walk" : `${routes.length} short walks`} from here, picked from where people go next and what’s open. Tap one to start it.</p>
         <ul>
           {routes.map(route => <li key={route.stops.map(stop => stop.placeId).join()}>
             <button type="button" onClick={() => onPick(route)}>
