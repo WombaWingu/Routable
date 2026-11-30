@@ -61,7 +61,7 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
 
     {error && <p className="editor-error" role="alert">{error}</p>}
 
-    {missingPlaceId && <p className="plan-meta">Some stops aren’t Google places, so this plan will only be saved on this device.</p>}
+    {missingPlaceId && <p className="plan-meta">Some stops aren’t Google places, so this walk will only be saved on this device.</p>}
     {saveFeedback && <p className={saveFeedback.error ? "editor-error" : "plan-meta"}
       role={saveFeedback.error ? "alert" : "status"}>{saveFeedback.message}</p>}
     <div className="plan-bar">

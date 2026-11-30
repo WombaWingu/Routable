@@ -1076,7 +1076,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
   letter-spacing: -.01em; color: var(--poi); filter: brightness(.8); -webkit-text-stroke: 3px #fff; paint-order: stroke fill;
   text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
 .zoom-names .poi-name { display: block; }
-.poi-marker:hover .poi-dot, .poi-marker:focus-visible .poi-dot { transform: scale(1.12); }
+.poi-marker:focus-visible .poi-dot { transform: scale(1.12); }
+@media (hover: hover) and (pointer: fine) { .poi-marker:hover .poi-dot { transform: scale(1.12); } }
 .zoom-names .poi-name.poi-name-hidden { display: none; }
 .poi-marker.poi-hidden { display: none; }
 

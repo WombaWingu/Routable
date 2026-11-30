@@ -781,7 +781,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     }
   }
 
-  // One "Save plan": saves the outing to Supabase (when it's set up), then builds the walking route,
+  // One "Save walk": saves the outing to Supabase (when it's set up), then builds the walking route,
   // keeps the plan on this device and opens it. Without Supabase it still saves locally.
   async function savePlan() {
     if (savingOuting || building || draftPlaces.length < 2 || !draftTitle.trim()) return;
@@ -796,13 +796,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
           await saveOuting(draftTitle, placeIds);
           savedOuting.current = key;
         } catch (error) {
-          setSaveFeedback({ error: true, message: error?.message || "Couldn’t save the plan." });
+          setSaveFeedback({ error: true, message: error?.message || "Couldn’t save the walk." });
           return;
         } finally {
           setSavingOuting(false);
         }
       }
-      notice = "Plan saved.";
+      notice = "Walk saved.";
     }
     const result = await createWalk();
     if (result) setPlanNotice(notice + (typeof result === "string" ? result : ""));
@@ -827,7 +827,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         routeNote = " Walking route unavailable right now, so the map shows straight lines.";
       }
       const saved = {
-        ...route, id: `custom:${Date.now()}`, title: draftTitle.trim(), area: "Your plan", category: "Custom walk",
+        ...route, id: `custom:${Date.now()}`, title: draftTitle.trim(), area: "Your walk", category: "Custom walk",
         symbol: "route", description: "Visit your selected places in the order shown.", stops,
       };
       updateProfile(old => ({ customWalks: [...old.customWalks, saved] }));

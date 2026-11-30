@@ -660,7 +660,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
     <div className="log-details-content">
       <header>
         <p>Almost done</p>
-        <h1 id="excursion-details-title">Add excursion details</h1>
+        <h1 id="excursion-details-title">Add walk details</h1>
       </header>
 
       <label className="log-detail-field" htmlFor="excursion-date">
@@ -705,7 +705,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
             <button type="button" onClick={() => removeImage(image.id)} aria-label="Remove image">×</button>
           </figure>)}
         </div>}
-        {!loggedExcursionDatabaseReady && <p className="log-database-note">Connect Supabase to upload images. The excursion can still be saved locally without them.</p>}
+        {!loggedExcursionDatabaseReady && <p className="log-database-note">Connect Supabase to upload images. The walk can still be saved locally without them.</p>}
       </section>
 
       {error && <p className="log-save-error" role="alert">{error}</p>}

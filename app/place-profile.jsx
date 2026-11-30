@@ -1,7 +1,7 @@
 "use client";
 
 // Place profile card, like tapping a place in Google Maps: photos, rating, type and price,
-// open now + hours, address, actions (Directions, Website, Call, Add to plan), summary and reviews.
+// open now + hours, address, actions (Directions, Website, Call, Add to walk), summary and reviews.
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
