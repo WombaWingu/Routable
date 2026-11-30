@@ -44,6 +44,9 @@ class MapBoundary extends Component {
 }
 const maxStops = 5;
 
+// The bottom sheet moves by scrolling; jump instead of gliding when the device asks for less motion.
+const scrollBehavior = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
 // A walk stop or suggested place, in the editor's place shape.
 const asPlace = stop => ({
   placeId: stop.placeId,
@@ -268,7 +271,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setStartError("");
     setStart(place);
     setView("list");
-    window.scrollTo({ top: sheetTop(), behavior: "smooth" });
+    window.scrollTo({ top: sheetTop(), behavior: scrollBehavior() });
   }
   function planFromStart(route) {
     const stops = withDetails(route.stops);
@@ -473,12 +476,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // Phones scroll the page to move the sheet; on desktop the sheet scrolls by itself.
   const sheetTop = () => (sheet.current?.offsetTop ?? 0) - 64;
   function collapseSheet() {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    sheet.current?.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+    sheet.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
   function toggleSheet() {
     if (window.scrollY > 20) collapseSheet();
-    else window.scrollTo({ top: sheetTop(), behavior: "smooth" });
+    else window.scrollTo({ top: sheetTop(), behavior: scrollBehavior() });
   }
 
   function resetWalkInteraction() {
@@ -617,7 +620,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     if (expand) {
       sheet.current?.scrollTo({ top: 0 });
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        window.scrollTo({ top: sheetTop(), behavior: "smooth" });
+        window.scrollTo({ top: sheetTop(), behavior: scrollBehavior() });
       }));
     } else collapseSheet();
     return true;

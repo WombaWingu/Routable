@@ -13,6 +13,8 @@
   --route-casing: #FFFFFF;
   --stop: #1B2A4A;
   --stop-ring: #4A90E2;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* strong ease-out for presses and entrances */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); /* iOS-like sheet */
   --favorite: #E8559A; /* hearted walks: the heart and their route on the map (ROUTE_THEME.favorite) */
 }
 * { box-sizing: border-box; }
@@ -385,9 +387,9 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .keep-going .start-here-locate:disabled { cursor: progress; color: var(--muted); }
 .start-here-error { margin: 8px 0 0; color: #A3361F; font-size: .84rem; }
 /* press feedback, and suggested routes settle in when a start is picked (occasional, so it can move) */
-.keep-going button { transition: transform 160ms cubic-bezier(.23, 1, .32, 1), border-color 150ms ease; }
+.keep-going button { transition: transform 160ms var(--ease-out), border-color 150ms ease; }
 .keep-going button:not(:disabled):active { transform: scale(.97); }
-.start-here li { transition: opacity 220ms cubic-bezier(.23, 1, .32, 1), transform 220ms cubic-bezier(.23, 1, .32, 1); }
+.start-here li { transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
 @starting-style { .start-here li { opacity: 0; transform: translateY(6px); } }
 .start-here li:nth-child(2) { transition-delay: 40ms; }
 .start-here li:nth-child(3) { transition-delay: 75ms; }
@@ -486,8 +488,9 @@ html:has(.app) { scroll-snap-type: y proximity; }
   background: transparent;
   color: var(--muted);
 }
-.bottom-nav-button:hover { background: #f3f2ec; color: var(--ink); }
-.bottom-nav-button:active { transform: scale(.96); }
+.bottom-nav-button { transition: transform 160ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .bottom-nav-button:hover { background: #f3f2ec; color: var(--ink); } }
+.bottom-nav-button:active { transform: scale(.97); }
 .bottom-nav-button[aria-current="page"] { background: transparent; color: var(--ink); }
 .bottom-nav-log {
   justify-self: center;
@@ -502,9 +505,9 @@ html:has(.app) { scroll-snap-type: y proximity; }
   place-items: center;
   box-shadow: 0 3px 10px rgb(88 57 181 / .3);
   cursor: pointer;
-  transition: transform .15s ease, box-shadow .15s ease;
+  transition: transform 160ms var(--ease-out), box-shadow 150ms ease;
 }
-.bottom-nav-log:hover { box-shadow: 0 5px 16px rgb(88 57 181 / .4); }
+@media (hover: hover) and (pointer: fine) { .bottom-nav-log:hover { box-shadow: 0 5px 16px rgb(88 57 181 / .4); } }
 .bottom-nav-log:active { transform: scale(.94); }
 .bottom-nav-log[aria-current="page"] { box-shadow: 0 0 0 3px rgb(255 255 255 / .95), 0 0 0 5px var(--route); }
 .bottom-sheet, .profile-page { padding-bottom: max(96px, calc(82px + env(safe-area-inset-bottom))); }
@@ -561,9 +564,10 @@ html.log-open, html.log-open body { overflow: hidden; }
   font-size: 1.05rem;
   font-weight: 800;
   text-align: left;
-  transition: transform .15s ease, box-shadow .15s ease;
+  transition: transform 160ms var(--ease-out), box-shadow 150ms ease;
 }
-.log-page-action:hover { transform: translateY(-2px); box-shadow: 0 9px 26px rgb(33 35 32 / .13); }
+@media (hover: hover) and (pointer: fine) { .log-page-action:hover { transform: translateY(-2px); box-shadow: 0 9px 26px rgb(33 35 32 / .13); } }
+@media (prefers-reduced-motion: reduce) { .log-page-action:hover { transform: none; } }
 .log-page-action:active { transform: scale(.985); }
 .log-page-action-primary { border-color: var(--route-dark); background: var(--route-dark); color: #fff; }
 .log-form-page {
@@ -783,9 +787,9 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .month-bar small { color: var(--muted); font-size: .7rem; font-weight: 700; }
 .feed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .activity { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
-.activity-open { cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
-.activity-open:hover { border-color: #b9cfea; box-shadow: 0 7px 22px rgb(26 41 67 / .08); }
-.activity-open:active { transform: scale(.995); }
+.activity-open { cursor: pointer; transition: border-color 150ms ease, box-shadow 150ms ease, transform 160ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .activity-open:hover { border-color: #b9cfea; box-shadow: 0 7px 22px rgb(26 41 67 / .08); } }
+.activity-open:active { transform: scale(.98); }
 .activity-open:focus-visible { outline: 3px solid rgb(74 144 226 / .3); outline-offset: 2px; }
 .activity header { display: flex; align-items: center; gap: 10px; }
 .activity header > div { flex: 1; min-width: 0; }
@@ -906,6 +910,14 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 /* place profile (Google Maps-style card) */
 .place-profile { width: min(440px, 100vw); max-width: 100vw; max-height: min(88svh, 760px); margin: auto; padding: 0; border: 0; border-radius: 22px; background: #fff; color: var(--ink); box-shadow: 0 20px 60px #0004; overflow: hidden; }
 .place-profile::backdrop { background: #21232066; }
+/* Place card: fades and settles in as a centered modal; leaves faster than it arrives. */
+.place-profile { transition: opacity 150ms ease, transform 150ms var(--ease-out), overlay 150ms allow-discrete, display 150ms allow-discrete; }
+.place-profile[open] { transition-duration: 200ms; }
+.place-profile:not([open]) { opacity: 0; transform: scale(.97); }
+@starting-style { .place-profile[open] { opacity: 0; transform: scale(.97); } }
+.place-profile::backdrop { transition: background-color 200ms ease, overlay 200ms allow-discrete, display 200ms allow-discrete; }
+.place-profile:not([open])::backdrop { background-color: transparent; }
+@starting-style { .place-profile[open]::backdrop { background-color: transparent; } }
 .place-profile-inner { max-height: inherit; overflow-y: auto; overscroll-behavior: contain; }
 .place-photos { position: relative; display: flex; gap: 3px; height: 190px; overflow-x: auto; scroll-snap-type: x mandatory; background: #ecebe4; scrollbar-width: none; }
 .place-photos.loading { background: linear-gradient(90deg, #efeee8, #f8f7f2, #efeee8); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; }
@@ -918,7 +930,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .stop-photos { display: flex; gap: 8px; margin: 12px -18px 4px; padding: 0 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 18px; scrollbar-width: none; }
 .stop-photos::-webkit-scrollbar { display: none; }
 .stop-photos figure { position: relative; flex: 0 0 72%; max-width: 260px; height: 160px; margin: 0; overflow: hidden; border-radius: 14px; background: #ecebe4; scroll-snap-align: start; }
-.stop-photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.stop-photos img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 160ms var(--ease-out); }
 .stop-photo-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 .stop-photo-open:active img { transform: scale(.98); }
 .stop-photos figcaption { pointer-events: none; } /* taps go to the photo; the credit link stays tappable */
@@ -973,6 +985,19 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .place-credit a { display: inline-flex; align-items: center; gap: 3px; color: #2B6CC4; font-weight: 700; }
 @media (max-width: 600px) {
   .place-profile { margin: auto 0 0; width: 100vw; border-radius: 22px 22px 0 0; max-height: 90svh; }
+  /* On phones it's a bottom sheet: slides up from the edge, drops away quicker. */
+  .place-profile { transition: transform 200ms var(--ease-out), overlay 200ms allow-discrete, display 200ms allow-discrete; }
+  .place-profile[open] { transition-duration: 340ms; transition-timing-function: var(--ease-drawer); }
+  .place-profile:not([open]) { opacity: 1; transform: translateY(100%); }
+  @starting-style { .place-profile[open] { opacity: 1; transform: translateY(100%); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Keep the gray placeholders, drop the sweep; the place card fades without moving. */
+  .route-thumb:not([data-loaded="true"]), .place-photos.loading, .place-loading span, .map-photo-card.loading .map-photo-row { animation: none; }
+  .place-profile, .place-profile:not([open]) { transform: none; }
+  .place-profile { transition-property: opacity, overlay, display; }
+  .place-profile:not([open]) { opacity: 0; }
+  @starting-style { .place-profile[open] { opacity: 0; transform: none; } }
 }
 .directions-button { width: 100%; margin: 0 0 12px; }
 
@@ -1079,7 +1104,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .heart-button:hover { color: var(--favorite); border-color: #F5C2D9; }
 .share-wrap { position: relative; flex: 0 0 42px; margin-top: 2px; }
 .share-button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
-  background: #fff; color: #6b6d66; transition: color .15s, border-color .15s, transform 160ms cubic-bezier(.23, 1, .32, 1); }
+  background: #fff; color: #6b6d66; transition: color .15s, border-color .15s, transform 160ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .share-button:hover { color: var(--route-dark); border-color: #DCEAFA; } }
 .share-button:active { transform: scale(.94); }
 .share-status { position: absolute; top: calc(100% + 6px); right: 0; width: max-content; max-width: 220px; text-align: right; z-index: 1; font-size: .78rem; font-weight: 700; color: var(--route-dark); }
@@ -1139,4 +1164,5 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .map-photo-card.loading .map-photo-row { border-radius: 8px; background: linear-gradient(90deg, #efeee8, #f8f7f2, #efeee8); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; }
 .map-photo-name { position: relative; z-index: 1; overflow: hidden; padding: 0 2px; color: var(--ink); font-size: .74rem; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
 .map-photo-credit { position: relative; z-index: 1; overflow: hidden; padding: 0 2px; color: var(--muted); font-size: 6px; white-space: nowrap; text-overflow: ellipsis; }
+.map-photo-card { transition: transform 160ms var(--ease-out); transform-origin: 50% 100%; } /* presses toward its pin */
 .map-photo-card:active { transform: scale(.97); }
