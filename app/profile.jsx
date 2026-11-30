@@ -13,11 +13,10 @@ import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
 import { ROUTE_THEME, WALK_OPEN_STYLE } from "../lib/map-style.mjs";
 import { DEFAULT_PROFILE_AVATARS, isPresetAvatar, presetAvatarPath, validateProfileAvatar } from "../lib/profile-avatar.mjs";
 import { TopoArt } from "./topo-art";
+import { lineChipColors } from "./route-list";
 import { FINDS } from "../lib/walk-content.mjs";
 import { loadFound } from "../lib/finds.mjs";
 
-const T_LINE_COLORS = { Red: "#DA291C", Orange: "#ED8B00", Green: "#00843D", Blue: "#003DA5", Silver: "#7C878E" };
-const tLineColor = line => T_LINE_COLORS[line?.split("-")[0]] ?? "#575b53";
 
 // ---------- small pieces ----------
 
@@ -422,7 +421,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                     <div><span>Stops</span><strong>{c.stops}</strong></div>
                     <div><span>Time</span><strong>{timeLabel(c.minutes)}</strong></div>
                   </div>
-                  {tStation && <span className="t-chip" style={{ background: tLineColor(tLine), color: "#fff" }}>
+                  {tStation && <span className="t-chip" style={lineChipColors(tLine)}>
                     <Icon name="train" size={14}/>{tStation}
                   </span>}
                   {(c.priceCategory || Number.isFinite(c.peopleWith)) && <div className="activity-details">

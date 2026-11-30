@@ -10,7 +10,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Share08Icon } from "@hugeicons/core-free-icons";
 import { distanceLabel, minutesLabel } from "../lib/directions.mjs";
 import { LEG_MODES, LONG_WALK_M, bikeNotQuicker, navSteps } from "../lib/legs.mjs";
-import { LINES, lineFamily, duration, costLabel } from "./route-list";
+import { LINES, lineChipColors, lineFamily, duration, costLabel } from "./route-list";
 import { groupOf, suggestRoutes } from "../lib/suggest.mjs";
 import { onTheme } from "../lib/suggest-data.mjs";
 import { ActivityPhotos, RouteThumb } from "./profile";
@@ -115,8 +115,7 @@ function DeleteActivity({ label, onDelete }) {
 
 // A T line's chip: its color, with dark text where white wouldn't be readable (Orange, Silver).
 function tChipColors(lineId) {
-  const line = LINES.find(item => item.id === lineFamily(lineId));
-  return { background: line?.color ?? "#575b53", color: line?.darkText ? "#212320" : "#fff" };
+  return lineChipColors(lineId);
 }
 
 function ExcursionSummary({ walk, stats }) {
@@ -347,7 +346,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
 
     {walking && arrived && nextStop && <div className="plan-bar arrival-bar">
       <NextLeg stop={nextStop} minutes={legs[step]?.minutes ?? null}/>
-      <button type="button" className="plan-primary" onClick={onAdvance}>Walk to {nextStop.name}</button>
+      <button type="button" className="plan-primary" title={`Walk to ${nextStop.name}`} onClick={onAdvance}>Walk to {nextStop.name}</button>
     </div>}
     {complete && !walking && <div className="plan-bar">
       <ShareResultButton title={walk.title} url={shareUrl}

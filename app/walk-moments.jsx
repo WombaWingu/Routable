@@ -90,7 +90,8 @@ export function FinishCard({ walk, stats, took, pick, onPick, finds, found, acti
       ? <>
           <StopPhoto key={winner.name} placeId={winner.placeId} className="finish-photo"/>
           <div className="finish-head">
-            <h2 id="walk-title" className="finish-winner"><span>Winner:</span> {winner.name}</h2>
+            {/* long place names step down a size so the winner never fills the whole screen */}
+            <h2 id="walk-title" className={`finish-winner ${winner.name.length > 28 ? "is-long" : ""}`}><span>Winner:</span> {winner.name}</h2>
             <button type="button" className="inline-link" onClick={() => onPick(null)}>Change</button>
           </div>
         </>
@@ -102,7 +103,7 @@ export function FinishCard({ walk, stats, took, pick, onPick, finds, found, acti
       <p className="finish-title">{walk.title}</p>
       <dl className="finish-stats">
         <div><dt>Stops</dt><dd>{walk.stops.length}</dd></div>
-        <div><dt>Distance</dt><dd>{stats.miles} mi</dd></div>
+        <div><dt>Distance</dt><dd>{Number(stats.miles) < 0.1 ? "under 0.1 mi" : `${stats.miles} mi`}</dd></div>
         {took >= 3 && <div><dt>Time</dt><dd>{minutesLabel(took)}</dd></div>}
         {finds.length > 0 && <div><dt>Finds</dt><dd>{shots.length}/{finds.length}</dd></div>}
       </dl>

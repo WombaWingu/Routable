@@ -13,8 +13,14 @@ export const LINES = [
   { id: "Orange", color: "#ED8B00", darkText: true }, // white on this orange is 2.5:1; dark text passes
   { id: "Green", color: "#00843D" },
   { id: "Blue", color: "#003DA5" },
-  { id: "Silver", color: "#7C878E", darkText: true }, // white is 3.7:1
+  { id: "Silver", color: "#7C878E", darkText: true }, // white is 3.7:1, ink 4.3:1; near-black passes (5.3:1)
 ];
+
+// A T line chip's colors: the line's color, near-black text on Orange and Silver, white on the rest.
+export function lineChipColors(lineId) {
+  const line = lineInfo(lineId);
+  return { background: line?.color ?? "#575b53", color: line?.darkText ? "#111111" : "#fff" };
+}
 
 // "Green-E" -> "Green"
 export const lineFamily = id => id?.split("-")[0];
@@ -111,7 +117,6 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
 
     <ul className="route-cards">
       {walks.map(walk => {
-        const tLine = lineInfo(walk.tLines?.[0]);
         return <li key={walk.id}>
           <button type="button" className="route-card" aria-pressed={walk.id === selectedId} onClick={() => onOpen(walk.id)}>
             <CardPhoto walk={walk} favorite={favoriteIds.has(walk.id)}/>
@@ -123,7 +128,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
             <span className="route-card-meta">{summary(walk)} · {walk.area}
               {walk.completedUsers > 0 && ` · ${walk.completedUsers} ${walk.completedUsers === 1 ? "person" : "people"} completed`}
             </span>
-            {walk.tStation && <span className="t-chip" style={{ background: tLine?.color ?? "#575b53", color: tLine?.darkText ? "#212320" : "#fff" }}>
+            {walk.tStation && <span className="t-chip" style={lineChipColors(walk.tLines?.[0])}>
               <Icon name="train" size={14}/>{walk.tStation}
             </span>}
             </span>

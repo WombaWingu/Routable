@@ -1319,7 +1319,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .finds-toggle b { margin-left: auto; color: var(--route-dark); font-variant-numeric: tabular-nums; }
 .find-cards { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
 .find-card { display: grid; perspective: 900px; }
-.find-face { grid-area: 1 / 1; display: grid; align-content: start; gap: 10px; min-height: 150px; padding: 14px; border: 1px solid var(--line); border-radius: 16px;
+.find-face { grid-area: 1 / 1; display: grid; align-content: start; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px;
   background: var(--paper); backface-visibility: hidden; transition: transform 420ms cubic-bezier(0.77, 0, 0.175, 1); }
 .find-back { transform: rotateY(180deg); grid-template-columns: 96px 1fr; align-items: center; }
 .find-card.is-found .find-front { transform: rotateY(-180deg); }
@@ -1379,7 +1379,14 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .finish-stats { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
 .finish-stats dt { color: var(--muted); font-size: var(--text-xs); font-weight: 700; }
 .finish-stats dd { margin: 0; font-size: var(--text-lg); font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.finish-finds { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.finish-finds { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.finish-winner.is-long { font-size: var(--text-xl); }
+/* worst cases (break-ui): long names wrap instead of overflowing, even at 200% text size; icons and minutes never squish */
+.walk-strip h2, .arrival h2, .finish-winner, .finish-ask button, .arrival-picks button, .arrival-next span, .find-hint, .find-back strong { overflow-wrap: anywhere; min-width: 0; }
+.finish-head { flex-wrap: wrap; }
+.arrival-picks button svg, .arrival-next svg, .finds-toggle svg { flex-shrink: 0; }
+.arrival-next em { flex-shrink: 0; white-space: nowrap; }
+.arrival-bar .plan-primary { overflow: hidden; padding: 0 18px; white-space: nowrap; text-overflow: ellipsis; } /* the full name is in the Next line above */
 .finish-finds img { display: block; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
 .finish-route { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; }
 .finish-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
@@ -1436,3 +1443,12 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .how-it-works .plan-primary { width: 100%; }
 .how-it-works .welcome-link { display: block; margin: 8px auto 0; min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .how-it-works[open] { animation-name: walk-fade; } }
+
+/* tap targets (accessibility pass): every control at least 44px tall, without moving the layout around it */
+.transit-toggle { width: 44px; min-width: 44px; min-height: 44px; }
+.heart-button { flex-basis: 44px; height: 44px; }
+.share-button { width: 44px; height: 44px; }
+.back-link { min-height: 44px; margin-top: -8px; margin-bottom: 2px; }
+.dir-steps-toggle { min-height: 44px; margin-block: -10px; }
+.directions-start, .map-legend summary { min-height: 44px; }
+.map-legend summary:focus-visible, .find-take:focus-within { outline: 3px solid var(--route); outline-offset: 3px; }
