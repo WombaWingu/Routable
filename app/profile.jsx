@@ -1,7 +1,7 @@
 "use client";
 
 // Profile ("You"): cover + identity, activity feed with route thumbnails, this month's walking,
-// and your ranked list ("Which plan was better?").
+// and your ranked list ("Which walk was better?").
 // Walk activity and rankings live in this browser.
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -147,7 +147,7 @@ function dayLabel(iso) {
 const timeLabel = min => min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
 const round1 = n => Math.round(n * 10) / 10;
 
-// ---------- "Which plan was better?" ----------
+// ---------- "Which walk was better?" ----------
 export function RankPrompt({ newId, ranking, titleOf, onDone }) {
   const others = useMemo(() => ranking.filter(id => id !== newId), [ranking, newId]);
   const inserter = useRef(null);
@@ -172,7 +172,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
   const answer = better => { ins.answer(better); setAsked(n => n + 1); };
   return <section className="rank-prompt" aria-labelledby={`rank-${newId}`}>
     <div className="rank-prompt-head">
-      <strong id={`rank-${newId}`}>Which plan was better?</strong>
+      <strong id={`rank-${newId}`}>Which walk was better?</strong>
       <span>{Math.min(asked + 1, total)} of ~{total}</span>
     </div>
     <div className="rank-choices">
@@ -346,7 +346,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
         <div className="month-stats">
           <div><span>Distance</span><strong>{thisMonth.miles} mi</strong></div>
           <div><span>Duration</span><strong>{timeLabel(thisMonth.minutes)}</strong></div>
-          <div><span>Plans</span><strong>{thisMonth.plans}</strong></div>
+          <div><span>Walks</span><strong>{thisMonth.plans}</strong></div>
         </div>
         <div className="month-chart" role="img" aria-label={`Miles walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
           {months.map((m, i) => <div key={m.label} className="month-bar">
@@ -361,11 +361,12 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
         {completions.length === 0
           ? <div className="feed-empty">
               <Icon name="route" size={28}/>
-              <strong>No plans finished yet</strong>
-              <p>Pick a plan, tap “Do this plan” and walk it. It’ll show up here with its route.</p>
+              <strong>No walks finished yet</strong>
+              <p>Pick a walk, tap “Start walk” and go. It’ll show up here with its route.</p>
               <div>
-                <button type="button" className="plan-primary" onClick={onClose}>Find a plan</button>
-                <button type="button" className="plan-secondary" onClick={() => onSample(sampleActivity(walks, walkStats))}>Load sample activity</button>
+                <button type="button" className="plan-primary" onClick={onClose}>Find a walk</button>
+                {/* demo helper: only in development builds */}
+                {process.env.NODE_ENV !== "production" && <button type="button" className="plan-secondary" onClick={() => onSample(sampleActivity(walks, walkStats))}>Load sample activity</button>}
               </div>
             </div>
           : <ol className="feed-list">
@@ -413,7 +414,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
 
       {completions.length > 0 && <p className="profile-footer">
         Saved in this browser only.{" "}
-        <button type="button" onClick={() => { if (window.confirm("Clear your activity and ranking? Your saved plans stay.")) onReset(); }}>Clear activity</button>
+        <button type="button" onClick={() => { if (window.confirm("Clear your activity and ranking? Your saved walks stay.")) onReset(); }}>Clear activity</button>
       </p>}
     </div>
   </div>;

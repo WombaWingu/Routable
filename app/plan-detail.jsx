@@ -1,11 +1,13 @@
 "use client";
 
 // Plan detail inside the bottom sheet: header, getting there by T, the stops, "Keep going"
-// suggestions from the last stop, and a sticky Modify / Do this plan bar.
+// suggestions from the last stop, and a sticky Modify / Start walk bar.
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Icon } from "./icons";
 import { HeartButton } from "./heart-button";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Share08Icon } from "@hugeicons/core-free-icons";
 import { distanceLabel, minutesLabel } from "../lib/directions.mjs";
 import { LEG_MODES, LONG_WALK_M, bikeNotQuicker, navSteps } from "../lib/legs.mjs";
 import { LINES, lineFamily, duration, costLabel } from "./route-list";
@@ -71,7 +73,7 @@ function DeleteActivity({ label, onDelete }) {
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
-  const subject = label === "Delete excursion" ? "excursion" : label === "Delete plan" ? "plan" : "activity";
+  const subject = label === "Delete walk" ? "walk" : "activity";
 
   async function remove() {
     if (deleting) return;
@@ -108,7 +110,7 @@ function ExcursionSummary({ walk, stats }) {
   const group = Number.isFinite(walk.peopleWith)
     ? walk.peopleWith === 0 ? "Solo" : `With ${walk.peopleWith} ${walk.peopleWith === 1 ? "person" : "people"}`
     : null;
-  return <section className="activity excursion-detail-card" aria-label={`${walk.title} excursion details`}>
+  return <section className="activity excursion-detail-card" aria-label={`${walk.title} walk details`}>
     <header>
       <div>
         <small>{[date, walk.area].filter(Boolean).join(" · ")}</small>
@@ -133,9 +135,29 @@ function ExcursionSummary({ walk, stats }) {
   </section>;
 }
 
+// Share this premade walk: the phone's share sheet, or the link copied where there is none.
+function ShareButton({ onShare, title }) {
+  const [status, setStatus] = useState("");
+  useEffect(() => {
+    if (!status) return;
+    const timer = setTimeout(() => setStatus(""), 2500);
+    return () => clearTimeout(timer);
+  }, [status]);
+  async function share() {
+    const result = await onShare();
+    setStatus(result === "copied" ? "Link copied" : result === "failed" ? "Couldn’t share. Copy the page address instead." : "");
+  }
+  return <span className="share-wrap">
+    <button type="button" className="share-button" aria-label={`Share ${title}`} onClick={share}>
+      <HugeiconsIcon icon={Share08Icon} size={19}/>
+    </button>
+    <span className="share-status" role="status">{status}</span>
+  </span>;
+}
+
 export function PlanDetail({ walk, stats, suggestData, step, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onFork, rankSlot, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav,
-  favorite = false, onFavorite, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false, completionError }) {
+  favorite = false, onFavorite, onShare, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false, completionError }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
   const label = [theme, walk.area].filter(Boolean).join(" · ");
@@ -163,6 +185,7 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
           <div className="plan-label">{label}</div>
           <div className="plan-title-row">
             <h2 id="walk-title">{walk.title}</h2>
+            {onShare && <ShareButton onShare={onShare} title={walk.title}/>}
             {onFavorite && <HeartButton on={favorite} onToggle={onFavorite} label={walk.title}/>}
           </div>
           <p className="plan-meta">{meta}</p>
@@ -186,7 +209,7 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
         <span className="t-card-lines">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>
         <strong>{lines.length ? `${lines.map(line => line.id).join(" / ")} Line at ${walk.tStation}` : walk.tStation}</strong>
       </div>
-      <p>Nearest T stop to the start. Live train times aren’t connected in this prototype.</p>
+      <p>Nearest T stop to the start.</p>
       <button type="button" className="t-card-link inline-link" onClick={() => onDirections(stopTarget(walk.stops[0]), "TRANSIT")}><Icon name="train" size={14}/>Directions by T to the start</button>
     </section>}
 
@@ -215,7 +238,7 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
 
     {keepGoing.length > 0 && <section className="keep-going" aria-labelledby="keep-going-title">
       <h3 id="keep-going-title">Keep going after {last.name}</h3>
-      <p>Not done yet? Two more stops nearby, picked from where people go next and what’s open. Tap one to plan it.</p>
+      <p>Not done yet? Add a short stretch nearby, picked from where people go next and what’s open. Tap one to add it.</p>
       <ul>
         {keepGoing.map(route => <li key={route.stops.map(stop => stop.placeId).join()}>
           <button type="button" onClick={() => onFork(route.stops)}>
@@ -240,7 +263,7 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
       {!walking && onDeleteActivity
         ? <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>
         : <button type="button" className="plan-primary" disabled={savingCompletion} onClick={onAdvance}>
-            {savingCompletion ? "Saving…" : !walking ? complete ? "Do it again" : "Do this plan" : step === walk.stops.length - 1 ? "Finish plan" : "Next stop"}
+            {savingCompletion ? "Saving…" : !walking ? complete ? "Do it again" : "Start walk" : step === walk.stops.length - 1 ? "Finish walk" : "Next stop"}
           </button>}
     </div>}
   </div>;

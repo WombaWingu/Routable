@@ -51,8 +51,8 @@ function fitWalks({ map, maps }, walks) {
   }
   const bounds = new maps.LatLngBounds();
   for (const walk of visible) {
-    for (const point of walk.path) bounds.extend(mapPoint(point));
-    for (const stop of walk.stops) bounds.extend(mapPoint(stop.point));
+    for (const point of walk.path) if (point) bounds.extend(mapPoint(point));
+    for (const stop of walk.stops ?? []) if (stop?.point) bounds.extend(mapPoint(stop.point));
   }
   // One place (e.g. a plan you just started) would zoom all the way in: stay at street level so nearby places show.
   const ne = bounds.getNorthEast(), sw = bounds.getSouthWest();
@@ -134,7 +134,9 @@ function htmlMarkerClass(maps) {
       // made the browser zoom the whole page when the pointer was over a marker)
       if (this.interactive) maps.OverlayView.preventMapHitsFrom?.(this.div);
       // labels and pins sit on top of the route lines; they take no taps, so places under them stay tappable
-      this.getPanes()[this.interactive ? "overlayMouseTarget" : "floatPane"].appendChild(this.div);
+      const panes = this.getPanes();
+      if (!panes) return; // the map failed or was torn down before this marker was drawn
+      panes[this.interactive ? "overlayMouseTarget" : "floatPane"].appendChild(this.div);
     }
     draw() {
       const at = this.getProjection()?.fromLatLngToDivPixel(this.position);
@@ -271,7 +273,7 @@ function drawRoute(maps, map, path, { active, draft, popular, favorite }) {
   return [...halos, under, over];
 }
 
-export function GoogleBostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, popularIds, favoriteIds, highlight, location, following, onLocate, locationStatus, onPlaceClick, onMapClick, directions, showTransitToggle = true, alwaysShowPlaces = false }) {
+export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, popularIds, favoriteIds, highlight, location, following, onLocate, locationStatus, onPlaceClick, onMapClick, directions, showTransitToggle = true, alwaysShowPlaces = false }) {
   const container = useRef(null);
   const stops = useRef([]);
   const browseView = useRef(null);
@@ -290,11 +292,19 @@ export function GoogleBostonMap({ walk, walks, selected, onSelect, activeWalkId,
   mapClick.current = onMapClick;
   const walkClick = useRef(onOpenWalk);
   walkClick.current = onOpenWalk;
+  const failed = useRef(onFail);
+  failed.current = onFail;
 
   useEffect(() => {
     let disposed = false;
     let poiClickListener, zoomListener;
-    const handleAuthFailure = () => setMapError("Google Maps couldn’t authenticate. Check the key and website restrictions.");
+    // Key and API details go to the console; the walker gets plain words and, where the page supports it, a fallback map.
+    const fail = detail => {
+      console.warn(`Google Maps unavailable: ${detail}`);
+      setMapError("The map isn’t available right now. Your walks and stops still work.");
+      failed.current?.();
+    };
+    const handleAuthFailure = () => fail("authentication failed (check the key, enabled APIs and website restrictions)");
     window.addEventListener("routable-google-auth-failure", handleAuthFailure);
 
     loadGoogleMaps().then(async maps => {
@@ -318,7 +328,7 @@ export function GoogleBostonMap({ walk, walks, selected, onSelect, activeWalkId,
       zoomListener = map.addListener("zoom_changed", () => setZoom(map.getZoom()));
       setContext({ map, maps, HtmlMarker: htmlMarkerClass(maps) });
     }).catch(() => {
-      if (!disposed) setMapError("Couldn’t load Google Maps. Check your connection and API settings.");
+      if (!disposed) fail("the script didn’t load (connection or API settings)");
     });
 
     return () => {
@@ -708,8 +718,8 @@ export function GoogleBostonMap({ walk, walks, selected, onSelect, activeWalkId,
     return () => {
       for (const line of lines) {
         for (const polyline of line.drawn) polyline.setMap(null);
-        line.hit.setMap(null);
-        line.clickListener.remove();
+        line.hit?.setMap(null);
+        line.clickListener?.remove();
       }
       for (const marker of stops.current) marker.setMap(null);
       for (const label of stopLabels) label.setMap(null);
@@ -843,6 +853,6 @@ export function GoogleBostonMap({ walk, walks, selected, onSelect, activeWalkId,
       onClick={() => setTransit(value => !value)}>
       <HugeiconsIcon icon={MetroIcon} aria-hidden="true" />
     </button>}
-    {(mapError || !context || locationStatus) && <div className="map-notice" role="status">{mapError || locationStatus || "Loading Google Maps…"}</div>}
+    {(mapError || !context || locationStatus) && <div className="map-notice" role={mapError ? "alert" : "status"}>{mapError || locationStatus || "Loading the map…"}</div>}
   </section>;
 }

@@ -37,14 +37,6 @@ export function RouteFilters({ filters, onChange, counts }) {
       </button>)}
     </div>
 
-    {anyActive(filters) && <div className="filter-actions">
-      {chips.map(chip => <button key={`${chip.group}:${chip.value}`} type="button" className="active-chip"
-        aria-label={`Remove filter ${chip.label}`} onClick={() => onChange(f => toggleOption(f, chip.group, chip.value))}>
-        {chip.group === "line" && <span className="line-dot" style={{ background: lineColor(chip.value) }}/>}{chip.label}<Icon name="close" size={13}/>
-      </button>)}
-      <button type="button" className="clear-filters" onClick={() => onChange(emptyFilters)}>Clear all</button>
-    </div>}
-
     <div className="filter-panel" id="filter-panel" hidden={!open}>
       {FILTER_GROUPS.map(group => <fieldset key={group.id}>
         <legend>{group.label}</legend>
@@ -58,5 +50,14 @@ export function RouteFilters({ filters, onChange, counts }) {
       </fieldset>)}
       <button type="button" className="filter-done" onClick={() => setOpen(false)}>Done</button>
     </div>
+
+    {/* below the panel: picking a filter never pushes the chips you're tapping */}
+    {anyActive(filters) && <div className="filter-actions">
+      {chips.map(chip => <button key={`${chip.group}:${chip.value}`} type="button" className="active-chip"
+        aria-label={`Remove filter ${chip.label}`} onClick={() => onChange(f => toggleOption(f, chip.group, chip.value))}>
+        {chip.group === "line" && <span className="line-dot" style={{ background: lineColor(chip.value) }}/>}{chip.label}<Icon name="close" size={13}/>
+      </button>)}
+      <button type="button" className="clear-filters" onClick={() => onChange(emptyFilters)}>Clear all</button>
+    </div>}
   </div>;
 }

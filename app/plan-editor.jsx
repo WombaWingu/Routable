@@ -22,8 +22,8 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
     <div className="plan-label">{heading}</div>
 
     <label className="editor-title">
-      <span>Plan name</span>
-      <input disabled={busy} value={title} onChange={event => onTitle(event.target.value)} maxLength={60} placeholder="Name your plan"/>
+      <span>Walk name</span>
+      <input disabled={busy} value={title} onChange={event => onTitle(event.target.value)} maxLength={60} placeholder="Name your walk"/>
     </label>
     <p className="plan-meta">{places.length} {places.length === 1 ? "stop" : "stops"}{places.length > 1 && ` · about ${totalWalk} min walking`}</p>
 
@@ -53,8 +53,8 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
     <div className={`editor-add ${full ? "full" : ""}`}>
       <span className="editor-add-icon"><Icon name={full ? "check" : "plus"} size={18}/></span>
       <span>
-        <strong>{full ? "Your plan is full" : "Add a stop"}</strong>
-        <small>{full ? `Plans have up to ${maxStops} stops. Remove one to add another.` : "Tap any café, shop or sight on the map, then choose “Add to walk”."}</small>
+        <strong>{full ? "Your walk is full" : "Add a stop"}</strong>
+        <small>{full ? `Walks have up to ${maxStops} stops. Remove one to add another.` : "Tap any café, shop or sight on the map, then choose “Add to walk”."}</small>
       </span>
       <span className="editor-count">{places.length}/{maxStops}</span>
     </div>
@@ -67,7 +67,7 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
     <div className="plan-bar">
       <button type="button" className="plan-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
       <button type="button" className="plan-primary" onClick={onSave} disabled={!canSave}>
-        {savingOuting ? "Saving…" : building ? "Building route…" : places.length < 2 ? "Add at least 2 stops" : "Save plan"}
+        {savingOuting ? "Saving…" : building ? "Building route…" : places.length < 2 ? "Add at least 2 stops" : "Save walk"}
       </button>
     </div>
   </div>;

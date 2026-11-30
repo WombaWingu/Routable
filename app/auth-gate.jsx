@@ -102,7 +102,6 @@ function Welcome({ client, startupError, onGuest }) {
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const creating = mode === "create";
-  const enteringAsGuest = mode === "guest";
 
   function choose(nextMode) {
     setError("");
@@ -155,22 +154,11 @@ function Welcome({ client, startupError, onGuest }) {
     <TopoArt full/>
     <section className="welcome-card" aria-labelledby="welcome-title">
       <div className="brand"><span><Icon name="route" size={20}/></span>routable<span className="brand-period">.</span></div>
-      <h1 id="welcome-title">{enteringAsGuest ? "Continue as guest"
-        : creating ? "Create account" : mode === "signin" ? "Sign in" : "Welcome to Routable"}</h1>
+      <h1 id="welcome-title">{creating ? "Create account" : mode === "signin" ? "Sign in" : "Welcome to Routable"}</h1>
       <>
         {(error || startupError) && <p className="editor-error" role="alert">{error || startupError}</p>}
         {confirmation && <p className="welcome-confirmation" role="status">{confirmation}</p>}
-        {enteringAsGuest ? <form onSubmit={event => {
-          event.preventDefault();
-          onGuest(new FormData(event.currentTarget).get("name") ?? "");
-        }}>
-          <fieldset>
-            <label>Display name (optional)<input name="name" autoComplete="nickname" maxLength={30}/></label>
-            <button type="submit" className="plan-primary">Continue</button>
-            <button type="button" className="plan-secondary" onClick={() => onGuest()}>Skip</button>
-            <button type="button" className="welcome-link" onClick={() => choose(null)}>Back to welcome</button>
-          </fieldset>
-        </form> : mode ? <form key={mode} onSubmit={submit}>
+        {mode ? <form key={mode} onSubmit={submit}>
           <fieldset disabled={busy}>
             {creating && <label>Display name<input name="name" autoComplete="nickname" required maxLength={30}/></label>}
             <label>Email<input name="email" type="email" autoComplete="email" required/></label>
@@ -182,7 +170,7 @@ function Welcome({ client, startupError, onGuest }) {
         </form> : <div className="welcome-actions">
           <button type="button" className="plan-primary" onClick={() => choose("create")}>Create account</button>
           <button type="button" className="plan-secondary" onClick={() => choose("signin")}>Sign in</button>
-          <button type="button" className="welcome-link" onClick={() => choose("guest")}>Continue as guest</button>
+          <button type="button" className="welcome-link" onClick={() => onGuest()}>Continue as guest</button>
         </div>}
       </>
     </section>

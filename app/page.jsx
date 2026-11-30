@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MapIcon, PlusSignIcon, UserIcon } from "@hugeicons/core-free-icons";
 import { AuthGate } from "./auth-gate";
 import { BostonMap } from "./boston-map";
 import { GoogleBostonMap } from "./google-boston-map";
 import { Icon } from "./icons";
-import { RouteList } from "./route-list";
+import { RouteList, StartHere } from "./route-list";
 import { RouteFilters } from "./route-filters";
 import { PlaceProfile } from "./place-profile";
 import { DirectionsPanel, TRAVEL_MODES } from "./directions-panel";
@@ -28,13 +28,29 @@ import { getLocationOnce, watchUserLocation } from "../lib/location.mjs";
 import { saveOuting } from "../lib/save-outing.mjs";
 import { loadRoutes, routesForMap } from "../lib/routes.mjs";
 import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery } from "../lib/route-filters.mjs";
-import { buildSuggestData } from "../lib/suggest-data.mjs";
+import { buildSuggestData, routesFromStart } from "../lib/suggest-data.mjs";
+import { sharedWalk, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
 import { completionFor, emptyProfile, guestDisplayName, loadProfile, saveProfile, toggleFavorite } from "../lib/profile-store.mjs";
 import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "../lib/profile-avatar.mjs";
 import { withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
 
-const MapView = googleMapsConfigured ? GoogleBostonMap : BostonMap;
+// If Google Maps fails (bad key, quota, offline) or throws while drawing, fall back to the built-in map instead of
+// taking the whole app down with it.
+class MapBoundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { console.warn("Map crashed; using the built-in map", error); this.props.onFail?.(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
 const maxStops = 5;
+
+// A walk stop or suggested place, in the editor's place shape.
+const asPlace = stop => ({
+  placeId: stop.placeId,
+  osm_id: stop.placeId ? `google:${stop.placeId}` : stop.id ?? stop.name, // same id as tapping that place on the map
+  name: stop.name, latitude: stop.point?.[0] ?? stop.lat, longitude: stop.point?.[1] ?? stop.lng,
+  address: stop.address ?? "", tags: { description: stop.note ?? "" },
+});
 const LEG_MODES_KEY = "routable.legModes.v1";
 const supabaseReady = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 
@@ -46,6 +62,7 @@ export default function Home() {
 
 function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const userId = user?.id;
+  const [mapFailed, setMapFailed] = useState(false); // Google Maps broke: show the built-in map
   const [routeCatalog, setWalks] = useState(fallbackWalks);
   const [sharedRoutes, setSharedRoutes] = useState([]);
   const rankedWalks = useMemo(() => rankSharedWalks(routeCatalog, sharedRoutes), [routeCatalog, sharedRoutes]);
@@ -145,7 +162,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const draftWalk = useMemo(() => {
     if (view !== "edit" || !draftPlaces.length) return null;
     const stops = draftPlaces.map(place => ({ id: place.osm_id, name: place.name, address: place.address, point: [Number(place.latitude), Number(place.longitude)] }));
-    return { id: `draft:${stops.map(stop => stop.id).join("|")}`, area: "Draft plan", category: "Draft", symbol: "route", stops, path: stops.map(stop => stop.point) };
+    return { id: `draft:${stops.map(stop => stop.id).join("|")}`, area: "Draft walk", category: "Draft", symbol: "route", stops, path: stops.map(stop => stop.point) };
   }, [view, draftPlaces]);
 
   // ---------- legs between stops ----------
@@ -231,6 +248,33 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       if (profile.point) setSearchedPlace(old => old?.placeId === place.placeId ? { ...old, point: profile.point } : old);
     }).catch(() => {});
   }
+  // ---------- "Start here": routes from your location or a picked place ----------
+  const [start, setStart] = useState(null); // { name, point, placeId? }
+  const [startLocating, setStartLocating] = useState(false);
+  const [startError, setStartError] = useState("");
+  const startRoutes = useMemo(() => routesFromStart(start, suggestData), [start, suggestData]);
+  async function startFromLocation() {
+    setStartError("");
+    setStartLocating(true);
+    try {
+      setStart({ name: "your location", point: location ?? await getLocationOnce() });
+    } catch (error) {
+      setStartError(error?.message || "Couldn’t get your location. Try again.");
+    } finally {
+      setStartLocating(false);
+    }
+  }
+  function startFromPlace(place) {
+    setStartError("");
+    setStart(place);
+    setView("list");
+    window.scrollTo({ top: sheetTop(), behavior: "smooth" });
+  }
+  function planFromStart(route) {
+    const stops = withDetails(route.stops);
+    startEditing((start.placeId ? [start, ...stops] : stops).map(asPlace),
+      start.placeId ? `From ${start.name}` : "Near me", `Starting at ${start.name}`);
+  }
   const placeFocus = useMemo(() => searchedPlace?.point ? [searchedPlace.point] : null, [searchedPlace]);
   // The place whose card is open while exploring (picked from search or tapped on the map): pinned on the map,
   // and Google's other icons are hidden until the card closes.
@@ -262,6 +306,20 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     });
     return () => controller.abort();
   }, []);
+
+  // A shared link (?walk=<id>) opens that premade walk once the walks have loaded.
+  const linkHandled = useRef(false);
+  useEffect(() => {
+    if (linkHandled.current || walksStatus === "Loading premade walks…") return;
+    linkHandled.current = true;
+    const url = new URL(window.location.href);
+    const id = walkIdFromSearch(url.search);
+    if (!id) return;
+    url.searchParams.delete("walk"); // the link has done its job; later taps shouldn't reopen it
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    if (sharedWalk(catalogWalks, id)) openWalk(id, true);
+    else setWalksStatus("That walk link doesn’t match any walk, so here are all of them.");
+  }, [walksStatus, catalogWalks]);
 
   const refreshSharedRoutes = useCallback(async () => {
     if (!client) return;
@@ -454,7 +512,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       name: location.label,
       address: location.address,
       point: location.point,
-      note: index === 0 ? "Excursion starting point." : "A stop on this excursion.",
+      note: index === 0 ? "Where this walk started." : "A stop on this walk.",
     }));
     const cardMeta = withExcursionCardMeta({ id: walkId, category: "Logged excursion", stops, minutes: route.minutes }, catalogWalks);
     const walk = {
@@ -464,7 +522,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       area: cardMeta.area,
       category: "Logged excursion",
       symbol: "route",
-      description: comments || "A previous excursion you logged.",
+      description: comments || "A past walk you logged.",
       completedAt: new Date(`${date}T12:00:00`).toISOString(),
       priceCategory,
       peopleWith,
@@ -591,7 +649,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }
 
   async function deleteSelectedCustomWalk() {
-    if (!walk || !profile.customWalks.some(item => item.id === walk.id)) throw new Error("This plan could not be found.");
+    if (!walk || !profile.customWalks.some(item => item.id === walk.id)) throw new Error("This walk could not be found.");
     if (supabaseReady && userId) {
       const { error } = await client.from("activities").delete().eq("name", walk.title);
       if (error) throw error;
@@ -660,7 +718,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // Tapping "Add to walk" on a map place: add it to the plan being edited, or start a new plan with it.
   function addPlace(place) {
     if (building || savingOuting) return;
-    if (view !== "edit") return startEditing([place], "My plan", "New plan");
+    if (view !== "edit") return startEditing([place], "My walk", "New walk");
     setDraftPlaces(items => items.length >= maxStops || items.some(item => item.osm_id === place.osm_id) ? items : [...items, place]);
     setRemoved(null);
     setRouteError("");
@@ -669,9 +727,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // What the place card's add button says: add it, it's already in the plan, or the plan is full.
   function addLabelFor(placeId) {
     if (building || savingOuting) return "Saving…";
-    if (view !== "edit") return "Add to plan"; // starts a new plan with this place
-    if (draftPlaces.some(place => place.placeId === placeId || place.osm_id === `google:${placeId}`)) return "In your plan";
-    return draftPlaces.length >= maxStops ? "Plan is full" : "Add to plan";
+    if (view !== "edit") return "Add to walk"; // starts a new plan with this place
+    if (draftPlaces.some(place => place.placeId === placeId || place.osm_id === `google:${placeId}`)) return "In your walk";
+    return draftPlaces.length >= maxStops ? "Walk is full" : "Add to walk";
   }
 
   function moveStop(index, change) {
@@ -707,17 +765,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
 
   // Modify: copy this plan's stops into the editor.
   // Continue: start a follow-up plan from this plan's last stop plus the picked "Keep going" stops.
+  const withDetails = stops => {
+    const details = new Map(suggestData.places.map(place => [place.placeId, place]));
+    return stops.map(stop => ({ ...details.get(stop.placeId), ...stop }));
+  };
   function fork(extra = []) {
-    const asPlace = stop => ({
-      placeId: stop.placeId,
-      osm_id: stop.placeId ? `google:${stop.placeId}` : stop.id ?? stop.name, // same id as tapping that place on the map
-      name: stop.name, latitude: stop.point?.[0] ?? stop.lat, longitude: stop.point?.[1] ?? stop.lng,
-      address: stop.address ?? "", tags: { description: stop.note ?? "" },
-    });
     if (extra.length) {
       const last = walk.stops.at(-1);
-      const details = new Map(suggestData.places.map(place => [place.placeId, place]));
-      startEditing([last, ...extra.map(stop => ({ ...details.get(stop.placeId), ...stop }))].map(asPlace), `After ${walk.title}`, `Continue from ${last.name}`);
+      startEditing([last, ...withDetails(extra)].map(asPlace), `After ${walk.title}`, `Continue from ${last.name}`);
     } else {
       startEditing(walk.stops.map(asPlace), `${walk.title}, your version`, `Modifying ${walk.title}`);
     }
@@ -787,9 +842,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     }
   }
 
+  const MapView = googleMapsConfigured && !mapFailed ? GoogleBostonMap : BostonMap;
   return <main className="app">
     <div className="map-panel">
-      <MapView walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : null}
+      <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
+      <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : null}
         onLocate={() => setFollowing(value => !value)}
         activeWalkId={view === "detail" ? selectedWalkId : null} onOpenWalk={openWalk}
         legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? (view === "list" ? placeFocus : null)}
@@ -797,6 +854,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         doneStops={view === "detail" && step != null ? step : 0} popularIds={popularIds} favoriteIds={favoriteIds}
         onPlaceClick={openPlace} directions={directionsMap}
         following={following} locationStatus={locationStatus} />
+      </MapBoundary>
       {navLeg && !navHidden && <NavBanner leg={navLeg} mode={navMode} entry={navEntry} steps={navList} index={navFollow.index}
         metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)}
         onRetry={() => ensureLeg(navLeg.from, navLeg.to, navMode)}/>}
@@ -813,7 +871,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             focus={dirFocus} onFocus={index => { setDirFocus(index); collapseSheet(); }}
             onBack={closeDirections} onRetry={() => loadDirections(dirTarget, dirMode, dirOrigin)}/>
         : view === "edit"
-        ? <PlanEditor heading={forkOf?.heading ?? "New plan"} title={draftTitle} onTitle={setDraftTitle}
+        ? <PlanEditor heading={forkOf?.heading ?? "New walk"} title={draftTitle} onTitle={setDraftTitle}
             places={draftPlaces} maxStops={maxStops} onMove={moveStop} onRemove={removeStop}
             removed={removed} onUndo={undoRemove} onCancel={cancelEditing} onSave={savePlan}
             building={building} error={routeError}
@@ -826,13 +884,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             onSelectStop={index => { selectStop(index); collapseSheet(); }}
             onAdvance={advance} savingCompletion={savingCompletion} completionError={completionError}
             onEndWalk={resetWalkInteraction} onFork={fork}
+            onShare={sharedWalk(catalogWalks, walk.id) ? () => shareWalk({ title: walk.title, url: walkLink(window.location.origin, walk.id) }) : null}
             legs={legRows} travel={travel} onLegMode={setLegMode}
             onLegSteps={index => legs[index] && ensureLeg(legs[index].from, legs[index].to, modeOf(index))}
             navHidden={navHidden && Boolean(navLeg)} onShowNav={() => { setNavHidden(false); collapseSheet(); }}
             onDeleteActivity={selectedCompletionId ? deleteSelectedActivity
               : profile.customWalks.some(item => item.id === walk.id) ? deleteSelectedCustomWalk : null}
-            deleteLabel={walk.category === "Logged excursion" ? "Delete excursion"
-              : profile.customWalks.some(item => item.id === walk.id) ? "Delete plan" : "Delete activity"}
+            deleteLabel={walk.category === "Logged excursion" || profile.customWalks.some(item => item.id === walk.id) ? "Delete walk" : "Delete activity"}
             routing={<>
                 {planNotice && <p className="plan-notice" role="status"><Icon name="check" size={16}/>{planNotice}</p>}
                 {walk.warnings?.length > 0 && <p className="route-warning">{walk.warnings.join(" ")}</p>}
@@ -864,11 +922,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus} onOpen={openWalk}
             places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
             tab={listTab} onTab={setListTab} favoriteIds={favoriteIds}
+            startSlot={<StartHere start={start} routes={startRoutes} locating={startLocating} error={startError}
+              onUseLocation={startFromLocation} onClear={() => setStart(null)} onPick={planFromStart}/>}
             filtered={anyActive(filters)} onClear={() => setFilters(emptyFilters)}
             filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts}/>}/>}
     </section>
     {placeProfile && <PlaceProfile key={placeProfile.placeId} placeId={placeProfile.placeId} fallback={placeProfile.fallback}
-      onClose={closePlace} addLabel={addLabelFor(placeProfile.placeId)}
+      onClose={closePlace} addLabel={addLabelFor(placeProfile.placeId)} onStart={view === "list" ? startFromPlace : undefined}
       onDirections={place => openDirections({ name: place.name, point: place.point, placeId: placeProfile.placeId })}
       onAdd={place => addPlace({
         osm_id: `google:${placeProfile.placeId}`, placeId: placeProfile.placeId, name: place.name,
