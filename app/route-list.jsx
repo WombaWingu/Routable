@@ -75,8 +75,18 @@ function ListTabs({ tab, onTab, favoriteCount }) {
   </div>;
 }
 
+export const routeKey = route => route.stops.map(stop => stop.placeId).join();
+
 // "Start here": routes from your location or a place you picked (Start here on its card). Same look as "Keep going".
-export function StartHere({ start, routes, locating, error, onUseLocation, onClear, onPick }) {
+// building: the key of the suggestion being built; its card says so (and "Still building…" after 6 s), the others wait.
+export function StartHere({ start, routes, locating, error, onUseLocation, onClear, onPick, building = null, buildError = null }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!building) return;
+    const timer = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(timer);
+  }, [building]);
   // One row until a start is picked, so walk cards stay in the first screen.
   if (!start) return <section className="start-here-compact" aria-label="Routes from where you are">
     <button type="button" disabled={locating} onClick={onUseLocation}>
@@ -92,16 +102,21 @@ export function StartHere({ start, routes, locating, error, onUseLocation, onCle
     {routes.length
       ? <><p>{routes.length === 1 ? "One short walk" : `${routes.length} short walks`} from here, picked from where people go next and what’s open. Tap one to start it.</p>
         <ul>
-          {routes.map(route => <li key={route.stops.map(stop => stop.placeId).join()}>
-            <button type="button" onClick={() => onPick(route)}>
+          {routes.map(route => { const key = routeKey(route); const busy = building === key; return <li key={key}>
+            <button type="button" className={busy ? "is-building" : ""} aria-busy={busy} disabled={Boolean(building) && !busy}
+              onClick={() => !busy && onPick(route)}>
               {/* the same stops and minutes the walk will have: a picked place is its first stop; from your location
                   the walk starts at the first stop, so the walk to it isn't counted */}
               <span className="keep-going-path">{[...(start.placeId ? [start] : []), ...route.stops].map((stop, index) => <span key={stop.placeId}>
                 {index > 0 && <Icon name="arrow" size={13}/>}{stop.name}
               </span>)}</span>
-              <small>About {start.placeId ? route.walkMin : Math.max(1, route.walkMin - (route.stops[0]?.walkMin ?? 0))} min of walking</small>
+              {busy
+                ? <small className="keep-going-status" role="status"><span className="spinner" aria-hidden="true"/>{slow ? "Still building your walk…" : "Building your walk…"}</small>
+                : buildError === key
+                  ? <small className="keep-going-error" role="alert">Couldn’t build this walk. Tap to try again.</small>
+                  : <small>About {start.placeId ? route.walkMin : Math.max(1, route.walkMin - (route.stops[0]?.walkMin ?? 0))} min of walking</small>}
             </button>
-          </li>)}
+          </li>; })}
         </ul></>
       : <p>No walk stops are within 20 minutes of here yet. Try a spot closer to downtown.</p>}
   </section>;
@@ -209,7 +224,7 @@ function CardPhoto({ walk, favorite }) {
     {photo ? <>
       {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
       <img className="route-card-photo" src={photo.src} alt="" loading="lazy" onError={() => setPhoto(null)}/>
-      {photo.author && <span className="route-card-credit">{photo.author.name}</span>}
+      {photo.author && <span className="route-card-credit"><span className="sr-only">Photo by </span>{photo.author.name}</span>}
     </> : <RouteSketch walk={walk} favorite={favorite}/>}
   </span>;
 }

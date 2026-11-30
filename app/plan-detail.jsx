@@ -19,6 +19,7 @@ import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
 import { findsForLeg, findsForWalk, foundCount, loadFound } from "../lib/finds.mjs";
 import { ArrivalCard, FindsRow, FinishCard, NextLeg } from "./walk-moments";
 import { resultShareText, shareWalk } from "../lib/share-link.mjs";
+import { PhotoCredit } from "./photo-credit";
 
 const PRICE = {
   PRICE_LEVEL_FREE: "free", PRICE_LEVEL_INEXPENSIVE: "$", PRICE_LEVEL_MODERATE: "$$",
@@ -196,7 +197,7 @@ function ShareButton({ onShare, title }) {
   }, [status]);
   async function share() {
     const result = await onShare();
-    setStatus(result === "copied" ? "Link copied" : result === "failed" ? "Couldn’t share. Copy the page address instead." : "");
+    setStatus(result === "copied" ? "Copied" : result === "failed" ? "Couldn’t share from this browser." : "");
   }
   return <span className="share-wrap">
     <button type="button" className="share-button" aria-label={`Share ${title}`} onClick={share}>
@@ -270,7 +271,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
         <span className="walk-strip-badge" aria-hidden="true">{step + 1}</span>
         <div>
           <h2 id="walk-title">{here.name}</h2>
-          <small>{step === 0 ? "First stop" : `Stop ${step + 1} of ${walk.stops.length}`} · {walk.title}</small>
+          <small>Stop {step + 1} of {walk.stops.length} · {walk.title}</small>
         </div>
       </div>
       {step === 0
@@ -279,7 +280,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
       <FindsRow finds={legFinds} found={found} onFound={setFound} location={location}/>
     </div>}
     {walking && arrived && <ArrivalCard stop={here} order={here.placeId ? ORDER_LINES[here.placeId] : null}
-      visited={walk.stops.slice(0, step + 1)} pick={pick} onPick={setPick}/>}
+      visited={walk.stops.slice(0, step + 1)} total={walk.stops.length} pick={pick} onPick={setPick}/>}
     {completionError && <p className="route-warning" role="alert">{completionError}</p>}
     {complete && <FinishCard walk={walk} stats={stats} took={took} pick={pick} onPick={setPick} finds={walkFinds} found={found}
       actions={<div className="finish-actions">
@@ -395,9 +396,8 @@ function StopPhotos({ stops, onOpen }) {
       </button>
       <figcaption>
         <span className="stop-photo-name"><span className="stop-photo-number">{index + 1}</span><span className="stop-photo-title">{stop.name}</span></span>
-        {photo.author && <span className="stop-photo-credit">{photo.author.uri
-          ? <a href={photo.author.uri} target="_blank" rel="noreferrer">{photo.author.name}</a> : photo.author.name}</span>}
       </figcaption>
+      <PhotoCredit author={photo.author}/>
     </figure>)}
   </div>;
 }

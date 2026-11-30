@@ -271,7 +271,8 @@ h2 { margin: 6px 0 13px; font-size: clamp(var(--text-xl), 3.1vw, var(--text-2xl)
 
 .map-panel { min-width: 0; }
 .google-map { touch-action: auto; }
-.google-map-canvas { position: absolute; inset: 0; }
+.google-map-canvas { position: absolute; inset: 0; transition: opacity 200ms var(--ease-out); }
+.google-map[data-loaded="false"] .google-map-canvas { opacity: 0; } /* Google paints its own flat grey until the tiles arrive */
 .google-location { display: block; width: 18px; height: 18px; border-radius: 46% 54% 50% 48%; border: 3px solid var(--gps-ring); background: var(--gps); box-shadow: 0 0 0 5px var(--surface), 4px 4px 0 var(--pin-dest); }
 .transit-toggle {
   position: absolute;
@@ -348,7 +349,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .route-card-media { position: relative; display: block; width: 72px; height: 72px; overflow: hidden; border-radius: 10px; background: var(--map-land); }
 .route-card-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* Google requires the photographer's name with a place photo: a small credit along the bottom */
-.route-card-credit { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; padding: 5px 3px 1.5px; background: linear-gradient(rgb(0 0 0 / .00), rgb(0 0 0 / .53)); color: var(--on-accent); font-size: var(--text-xs); font-weight: 600; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
+.route-card-credit { position: absolute; right: 3px; bottom: 3px; max-width: calc(100% - 6px); overflow: hidden; padding: 1px 5px; border-radius: 99px; background: rgb(0 0 0 / .6); color: var(--on-accent); font-size: var(--text-xs); font-weight: 500; line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; }
 .route-sketch path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .route-sketch-casing { stroke: var(--surface); stroke-width: 5.5; }
 .route-sketch-line { stroke: var(--route); stroke-width: 3; }
@@ -449,6 +450,11 @@ html:has(.app) { scroll-snap-type: y proximity; }
 /* press feedback, and suggested routes settle in when a start is picked (occasional, so it can move) */
 .keep-going button { transition: transform 160ms var(--ease-out), border-color 150ms ease; }
 .keep-going button:not(:disabled):active { transform: scale(.97); }
+.keep-going button:disabled:not(.is-building) { opacity: .55; }
+.keep-going button.is-building { border-color: var(--route); }
+.keep-going .keep-going-status { display: flex; align-items: center; gap: 7px; color: var(--ink); font-weight: 700; }
+.keep-going-status .spinner { width: 14px; height: 14px; border-width: 2px; }
+.keep-going .keep-going-error { color: var(--danger); font-weight: 700; }
 .start-here li { transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
 @starting-style { .start-here li { opacity: 0; transform: translateY(6px); } }
 .start-here li:nth-child(2) { transition-delay: 40ms; }
@@ -552,7 +558,10 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .bottom-nav-label { font-size: var(--text-xs); font-weight: 700; line-height: 1; }
 @media (hover: hover) and (pointer: fine) { .bottom-nav-button:hover { background: var(--sunk); color: var(--ink); } }
 .bottom-nav-button:active { transform: scale(.97); }
+.bottom-nav-button { position: relative; }
 .bottom-nav-button[aria-current="page"] { background: transparent; color: var(--ink); }
+/* the tab you're on: ink plus a short bar under the label, so it doesn't rely on color alone. No motion: it's tapped all day */
+.bottom-nav-button[aria-current="page"]::after { content: ""; position: absolute; left: 50%; bottom: 1px; width: 14px; height: 3px; border-radius: 2px; background: var(--ink); transform: translateX(-50%); }
 .bottom-nav-log {
   justify-self: center;
   display: grid;
@@ -1011,15 +1020,12 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .stop-photo-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 .stop-photo-open:active img { transform: scale(.98); }
 .stop-photos figcaption { pointer-events: none; } /* taps go to the photo; the credit link stays tappable */
-.stop-photo-credit a { pointer-events: auto; }
 .stop-photos figcaption { position: absolute; inset: auto 0 0; display: grid; gap: 1px; padding: 22px 10px 7px; background: linear-gradient(rgb(0 0 0 / .00), rgb(0 0 0 / .73)); color: var(--on-accent); }
 /* the ring is a border, not a shadow: the name's overflow clipping cut a shadow ring off on the left */
 .stop-photo-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--text-sm); font-weight: 800; }
 .stop-photo-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .stop-photo-number { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 20px; height: 20px; border: 1.5px solid var(--surface); border-radius: 50%; background: var(--stop); font-size: var(--text-xs); line-height: 1; font-variant-numeric: tabular-nums; }
 .plan-detail.is-favorite .stop-photo-number { border-color: var(--favorite); }
-.stop-photo-credit { overflow: hidden; font-size: var(--text-xs); opacity: .9; white-space: nowrap; text-overflow: ellipsis; }
-.stop-photo-credit a { color: inherit; text-decoration: none; }
 .place-profile-inner { position: relative; }
 .place-close-form { position: sticky; top: 0; z-index: 2; height: 0; display: flex; justify-content: flex-end; padding: 0 10px; }
 .place-close-form .place-close { margin-top: 10px; }
@@ -1051,6 +1057,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .place-loading span { height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--sunk), var(--canvas), var(--sunk)); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; }
 .place-loading span:nth-child(2) { width: 70%; } .place-loading span:nth-child(3) { width: 45%; }
 @keyframes shimmer { to { background-position: -200% 0; } }
+.google-map[data-loaded="false"] { background: linear-gradient(110deg, var(--sunk) 25%, var(--canvas) 45%, var(--sunk) 65%); background-size: 220% 100%; animation: route-thumb-loading 1.6s linear infinite; }
 .place-reviews { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .place-reviews h3 { margin: 0 0 8px; font-size: var(--text-md); }
 .place-reviews ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
@@ -1073,7 +1080,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   /* Keep the gray placeholders, drop the sweep; the place card fades without moving. */
-  .route-thumb:not([data-loaded="true"]), .place-photos.loading, .place-loading span, .map-photo-card.loading .map-photo-row { animation: none; }
+  .google-map[data-loaded="false"], .route-thumb:not([data-loaded="true"]), .place-photos.loading, .place-loading span, .map-photo-card.loading .map-photo-row { animation: none; }
   .place-profile, .place-profile:not([open]) { transform: none; }
   .place-profile { transition-property: opacity, overlay, display; }
   .place-profile:not([open]) { opacity: 0; }
@@ -1278,12 +1285,20 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .stop-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .stop-hero.is-ready img { animation: arrival-photo-in 280ms var(--ease-out) 60ms both; }
 @keyframes arrival-photo-in { from { opacity: 0; transform: scale(1.04); } }
-.stop-hero figcaption { position: absolute; right: 8px; bottom: 6px; padding: 2px 7px; border-radius: 99px; background: rgb(0 0 0 / .55); color: var(--on-accent); font-size: var(--text-xs); }
-.stop-hero figcaption a { text-decoration: none; }
 .arrival-body { padding: 18px 18px 20px; }
 .arrival:not(:has(.arrival-photo)) .arrival-body { padding-top: 26px; }
 .arrival h2 { margin: 0; font-size: var(--text-xl); line-height: 1.1; text-wrap: balance; }
 .arrival-note { margin: 6px 0 0; color: var(--muted); }
+.stop-progress ol { display: flex; align-items: center; margin: 12px 0 0; padding: 0; list-style: none; }
+.stop-progress li { flex: 1; display: flex; align-items: center; max-width: 72px; }
+.stop-progress li:last-child { flex: 0 0 auto; }
+.stop-progress li:not(:last-child)::after { content: ""; flex: 1; height: 3px; margin: 0 4px; border-radius: 2px; background: var(--line); }
+.stop-progress li.is-done::after { background: var(--route); }
+.stop-progress span { display: grid; place-items: center; flex: none; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--line); border-radius: 50%;
+  color: var(--muted); font-size: var(--text-xs); font-weight: 800; font-variant-numeric: tabular-nums; }
+.stop-progress .is-done span { border-color: var(--route); background: var(--route); color: var(--on-accent); }
+.stop-progress .is-here span { border-color: var(--stop); background: var(--stop); color: var(--on-accent); }
+.stop-progress-text { margin: 10px 0 0; color: var(--muted); font-size: var(--text-sm); font-weight: 700; }
 .arrival-note b { color: var(--ink); }
 .arrival-picks { display: grid; gap: 8px; margin-top: 20px; }
 .arrival-picks h3 { margin: 0 0 2px; font-size: var(--text-md); }
@@ -1467,3 +1482,13 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .filter-hidden .inline-link { min-height: 44px; margin-block: -10px; }
 .filter-panel .chip[aria-pressed="true"] .chip-count { background: var(--surface); color: var(--route-dark); } /* the count stays readable on the light blue selected chip */
 .route-filter-bar { grid-template-columns: minmax(0, 1fr); } /* a long active-filter row never widens the bar past the sheet */
+
+/* Photo credits (Google requires them): a corner pill with a camera, never in the slot where a place name goes.
+   The scrim is the pill itself, so it reads on a photo and on the grey placeholder alike. */
+.photo-credit { position: absolute; z-index: 1; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; max-width: calc(100% - 16px);
+  padding: 2px 8px; border-radius: 99px; background: rgb(0 0 0 / .6); color: var(--on-accent); font-size: var(--text-xs); line-height: 1.5; white-space: nowrap; }
+.photo-credit svg { flex: none; }
+.photo-credit a { position: relative; overflow: hidden; color: inherit; text-decoration: none; text-overflow: ellipsis; }
+.photo-credit a::after { content: ""; position: absolute; inset: -14px -8px; } /* 44px tall hit area without a big pill */
+.stop-hero .photo-credit { top: auto; bottom: 8px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

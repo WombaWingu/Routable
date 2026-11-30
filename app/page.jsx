@@ -7,7 +7,7 @@ import { AuthGate } from "./auth-gate";
 import { BostonMap } from "./boston-map";
 import { GoogleBostonMap } from "./google-boston-map";
 import { Icon } from "./icons";
-import { RouteList, StartHere } from "./route-list";
+import { RouteList, StartHere, routeKey } from "./route-list";
 import { RouteFilters } from "./route-filters";
 import { PlaceProfile } from "./place-profile";
 import { DirectionsPanel } from "./directions-panel";
@@ -215,8 +215,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const mapWalk = view === "directions" ? emptyWalk : draftWalk ?? (view === "detail" ? walkForMap : null) ?? emptyWalk;
   const mapWalks = useMemo(() => view === "directions" ? []
     : draftWalk ? [draftWalk]
-    : routesForMap(availableWalks, view === "detail" ? selectedWalkId : null).map(item => item.id === walkForMap?.id ? walkForMap : item),
-  [draftWalk, availableWalks, view, selectedWalkId, walkForMap]);
+    // a suggested walk isn't in the list, so add it while it's the one open, or its line never draws
+    : routesForMap(previewWalk?.id === selectedWalkId ? [...availableWalks, previewWalk] : availableWalks, view === "detail" ? selectedWalkId : null)
+      .map(item => item.id === walkForMap?.id ? walkForMap : item),
+  [draftWalk, availableWalks, previewWalk, view, selectedWalkId, walkForMap]);
   const closeProfile = useCallback(() => setShowProfile(false), []);
   const mapWalkRef = useRef(mapWalk);
   mapWalkRef.current = mapWalk;
@@ -290,10 +292,26 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     window.scrollTo({ top: sheetTop(), behavior: scrollBehavior() });
   }
   // A suggested route opens as a walk you can start right away. Saving is optional: Modify opens the editor.
-  const openingPreview = useRef(false);
+  // suggesting: the suggestion being built (its card shows a spinner); buildToken drops a result nobody waits for any more.
+  const [suggesting, setSuggesting] = useState(null);
+  const [buildError, setBuildError] = useState(null);
+  const buildToken = useRef(0);
+  useEffect(() => { buildToken.current += 1; setSuggesting(null); }, [start, view]);
   async function planFromStart(route) {
-    if (openingPreview.current) return;
-    openingPreview.current = true;
+    const key = routeKey(route);
+    if (suggesting) return;
+    const token = ++buildToken.current;
+    setSuggesting(key);
+    setBuildError(null);
+    try {
+      await openSuggestion(route, token);
+    } catch {
+      if (token === buildToken.current) setBuildError(key);
+    } finally {
+      if (token === buildToken.current) setSuggesting(null);
+    }
+  }
+  async function openSuggestion(route, token) {
     const details = withDetails(route.stops);
     // the starting place keeps its own note when it's one of our stops (a tip beats "where you're starting")
     const startStop = start.placeId ? { ...start, note: withDetails([start])[0].note || "Your starting point." } : null;
@@ -307,15 +325,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     } catch {
       built = { path: stops.map(stop => stop.point), warnings: [] }; // offline or quota: straight lines still show the order
     }
+    if (token !== buildToken.current) return; // you went elsewhere while it built: don't pull you back
     // Named after where it goes, so Profile isn't a column of "From …". straightEstimate: time it the way its
     // suggestion card did, so the card's minutes and the walk page's agree.
-    const walk = { ...built, id: `preview:${Date.now()}`, title: `${route.stops[0].name} to ${route.stops.at(-1).name}`, area: "Suggested for you",
+    const walk = { ...built, id: `preview:${Date.now()}`, title: `${stops[0].name} to ${stops.at(-1).name}`, area: "Suggested for you",
       category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops, straightEstimate: true };
     setPreviewWalk(walk);
     changeRoute(walk.id);
     setView("detail");
     collapseSheet();
-    openingPreview.current = false;
   }
   const placeFocus = useMemo(() => searchedPlace?.point ? [searchedPlace.point] : null, [searchedPlace]);
   // The place whose card is open while exploring (picked from search or tapped on the map): pinned on the map,
@@ -976,7 +994,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             onSelectStop={index => { selectStop(index); collapseSheet(); }}
             onAdvance={advance} savingCompletion={savingCompletion} completionError={completionError}
             onEndWalk={() => { resetWalkInteraction(); setPlanNotice("Walk ended. Start it again whenever you like."); }} onFork={fork}
-            onShare={sharedWalk(catalogWalks, walk.id) ? () => shareWalk({ title: walk.title, url: walkLink(window.location.origin, walk.id) }) : null}
+            onShare={sharedWalk(catalogWalks, walk.id) ? () => shareWalk({ title: walk.title, url: walkLink(window.location.origin, walk.id) })
+              // your own and suggested walks have no public link: share the stops as text
+              : walk.category === "Logged excursion" ? null
+              : () => shareWalk({ title: walk.title, text: `We're walking ${walk.stops.map(stop => stop.name).join(" → ")} on Routable` })}
             legs={legRows} travel={travel} onLegMode={setLegMode}
             onLegSteps={index => legs[index] && ensureLeg(legs[index].from, legs[index].to, modeOf(index))}
             navHidden={navHidden && Boolean(navLeg)} onShowNav={() => { setNavHidden(false); collapseSheet(); }}
@@ -1004,7 +1025,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
             tab={listTab} onTab={setListTab} favoriteIds={favoriteIds}
             startSlot={<StartHere start={start} routes={startRoutes} locating={startLocating} error={startError}
-              onUseLocation={startFromLocation} onClear={() => setStart(null)} onPick={planFromStart}/>}
+              onUseLocation={startFromLocation} onClear={() => setStart(null)} onPick={planFromStart} building={suggesting} buildError={buildError}/>}
             filtered={anyActive(filters)} onClear={() => setFilters(emptyFilters)}
             hiddenByFilters={hiddenByFilters} onShowHidden={() => setFilters(f => ({ ...emptyFilters, query: f.query }))}
             filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts} optionCounts={panelCounts} resultCount={availableWalks.length}/>}/>}

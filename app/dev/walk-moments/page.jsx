@@ -75,7 +75,7 @@ export default function WalkMomentsDev() {
 
   return <main className="dev-moments">
     <section className="dev-frame bottom-sheet-like" aria-label="Arrival card">
-      <ArrivalCard stop={f.here} order={f.order} visited={f.visited} pick={pick} onPick={setPick}/>
+      <ArrivalCard stop={f.here} order={f.order} visited={f.visited} total={f.walk.stops.length + (data === "worst" ? 9 : 1)} pick={pick} onPick={setPick}/>
       <div className="plan-bar arrival-bar"><NextLeg stop={f.next} minutes={f.nextMinutes}/>
         <button type="button" className="plan-primary">Walk to {f.next.name}</button></div>
     </section>

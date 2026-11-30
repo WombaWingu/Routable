@@ -11,6 +11,7 @@ import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
 import { FIND_RADIUS_M, checkFind, saveFound, shrinkPhoto } from "../lib/finds.mjs";
 import { RouteThumb } from "./profile";
+import { PhotoCredit } from "./photo-credit";
 
 // First walk only: one screen on how a walk goes, before the first Start walk. "Start walk" goes on;
 // closing it (or Escape) just goes back to the walk page. It never shows again on this device.
@@ -56,17 +57,32 @@ function StopPhoto({ placeId, className }) {
   return <figure className={`stop-hero ${className} ${photo ? "is-ready" : ""}`}>
     {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
     {photo && <img src={photo.src} alt=""/>}
-    {photo?.author && <figcaption>{photo.author.uri
-      ? <a href={photo.author.uri} target="_blank" rel="noreferrer">{photo.author.name}</a> : photo.author.name}</figcaption>}
+    <PhotoCredit author={photo?.author}/>
   </figure>;
 }
 
+// Where you are on the walk: done stops checked, this one filled, the rest open. Past 8 stops the dots
+// would crowd a 390px card, so it's the words alone.
+function StopProgress({ here, total }) {
+  const label = `Stop ${here + 1} of ${total}`;
+  if (total > 8) return <p className="stop-progress-text">{label}</p>;
+  return <div className="stop-progress">
+    <ol aria-hidden="true">{Array.from({ length: total }, (_, index) =>
+      <li key={index} className={index < here ? "is-done" : index === here ? "is-here" : ""}>
+        <span>{index < here ? <Icon name="check" size={12}/> : index + 1}</span>
+      </li>)}
+    </ol>
+    <span className="sr-only">{label}, {here} {here === 1 ? "stop" : "stops"} visited</span>
+  </div>;
+}
+
 // Arrived at a stop: the place first (its photo and name), what to get there, then your favorite so far.
-export function ArrivalCard({ stop, order, visited, pick, onPick }) {
+export function ArrivalCard({ stop, order, visited, total, pick, onPick }) {
   return <div className="arrival">
     <StopPhoto placeId={stop.placeId} className="arrival-photo"/>
     <div className="arrival-body">
       <h2 id="walk-title">{stop.name}</h2>
+      {total > 1 && <StopProgress here={visited.length - 1} total={total}/>}
       {(order || stop.note) && <p className="arrival-note">{order ? <>Order: <b>{order}</b></> : stop.note}</p>}
       {visited.length >= 2 && <div className="arrival-picks" role="group" aria-labelledby="arrival-picks-title">
         <h3 id="arrival-picks-title">Favorite so far?</h3>

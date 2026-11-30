@@ -298,6 +298,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const failed = useRef(onFail);
   failed.current = onFail;
 
+  const [tilesLoaded, setTilesLoaded] = useState(false); // until then the canvas shimmers instead of sitting flat grey
   useEffect(() => {
     let disposed = false;
     let poiClickListener, zoomListener;
@@ -329,6 +330,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
         if (event.latLng) mapClick.current?.([event.latLng.lat(), event.latLng.lng()]);
       });
       zoomListener = map.addListener("zoom_changed", () => setZoom(map.getZoom()));
+      maps.event.addListenerOnce(map, "tilesloaded", () => { if (!disposed) setTilesLoaded(true); });
       setContext({ map, maps, HtmlMarker: htmlMarkerClass(maps) });
     }).catch(() => {
       if (!disposed) fail("the script didn’t load (connection or API settings)");
@@ -843,7 +845,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const level = areaLevel(zoom);
   const zoomClasses = [level.city && "zoom-city", level.hood && "zoom-hood", level.feature && "zoom-features", zoom >= 15 && "zoom-stops", zoom >= LABEL_ZOOM && "zoom-names"].filter(Boolean).join(" ");
 
-  return <section className={`map google-map ${zoomClasses}`} aria-label="Interactive Boston map">
+  return <section className={`map google-map ${zoomClasses}`} data-loaded={tilesLoaded || Boolean(mapError)} aria-label="Interactive Boston map">
     <div className="google-map-canvas" ref={container}/>
     {onLocate && <button className="locate-toggle transit-toggle catalog-button" type="button" disabled={!context}
       aria-label={following ? "Stop showing my location" : "Show my location"} aria-pressed={following}
