@@ -260,7 +260,7 @@ h2 { margin: 6px 0 13px; font-size: clamp(1.8rem, 3.1vw, 2.5rem); line-height: 1
 .save-outing p:empty { margin-top: -8px; }
 
 /* full-screen map with a sheet over it (Strava-style) */
-.app { --peek: 316px; min-height: 100svh; } /* collapsed sheet: title, tabs, search and category chips all show above the floating nav */
+.app { --peek: min(440px, 56svh); min-height: 100svh; } /* collapsed sheet: title, tabs, search + Filters, Start here and the first walk card show above the floating nav */
 html:has(.app) { scroll-snap-type: y proximity; }
 .map-panel { position: fixed; top: 0; left: 0; right: 0; bottom: var(--peek); z-index: 0; }
 .map-panel .map { height: 100%; border: 0; border-radius: 0; }
@@ -292,7 +292,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .route-card-media { position: relative; display: block; width: 72px; height: 72px; overflow: hidden; border-radius: 10px; background: #F1F2EE; }
 .route-card-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* Google requires the photographer's name with a place photo: a small credit along the bottom */
-.route-card-credit { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; padding: 5px 3px 1.5px; background: linear-gradient(#0000, #0008); color: #fff; font-size: 6px; font-weight: 600; line-height: 1.1; white-space: nowrap; text-overflow: ellipsis; }
+.route-card-credit { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; padding: 5px 3px 1.5px; background: linear-gradient(#0000, #0008); color: #fff; font-size: 10px; font-weight: 600; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
 .route-sketch path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .route-sketch-casing { stroke: #fff; stroke-width: 5.5; }
 .route-sketch-line { stroke: var(--route); stroke-width: 3; }
@@ -346,7 +346,8 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .plan-leg-time { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .82rem; font-weight: 700; }
 .plan-leg-hint { margin: 2px 0 0; color: #8a5a00; font-size: .78rem; }
 .leg-modes { display: inline-flex; flex-shrink: 0; padding: 2px; border-radius: 99px; background: #EEF2F7; }
-.leg-modes button { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; border: 0; border-radius: 99px; background: none; color: var(--muted); }
+.leg-modes button { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 9px; border: 0; border-radius: 99px; background: none; color: var(--muted); font-size: .74rem; font-weight: 700; }
+.leg-modes button::after { content: ""; position: absolute; inset: -6px -1px; } /* 44px tap target without a taller row */
 .leg-modes button[aria-pressed="true"] { background: #fff; color: var(--route); box-shadow: 0 1px 3px rgb(20 12 60 / .18); }
 .nav-banner { position: absolute; z-index: 6; top: 12px; left: 12px; right: 12px; border-radius: 18px; background: var(--stop); color: #fff; box-shadow: 0 10px 30px rgb(20 12 60 / .3); overflow: hidden; }
 .nav-top { display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px 12px 14px; }
@@ -380,11 +381,14 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .keep-going-path > span { display: inline-flex; align-items: center; gap: 6px; }
 .keep-going small { color: var(--muted); font-size: .8rem; }
 .start-here { margin-top: 4px; }
+.start-here-compact { margin: 0 0 12px; }
+.start-here-compact button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #DCEAFA; border-radius: 12px;
+  background: #EEF5FD; color: var(--route-dark); font-size: .9rem; font-weight: 800; text-align: left; transition: transform 160ms var(--ease-out); }
+.start-here-compact button:not(:disabled):active { transform: scale(.98); }
+.start-here-compact button:disabled { color: var(--muted); cursor: progress; }
 .start-here-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .start-here-head h3 { text-wrap: balance; }
 .keep-going .start-here-clear { display: grid; place-items: center; flex: 0 0 auto; width: 32px; height: 32px; padding: 0; border-radius: 50%; color: var(--muted); }
-.keep-going .start-here-locate { color: var(--route-dark); }
-.keep-going .start-here-locate:disabled { cursor: progress; color: var(--muted); }
 .start-here-error { margin: 8px 0 0; color: #A3361F; font-size: .84rem; }
 /* press feedback, and suggested routes settle in when a start is picked (occasional, so it can move) */
 .keep-going button { transition: transform 160ms var(--ease-out), border-color 150ms ease; }
@@ -488,7 +492,8 @@ html:has(.app) { scroll-snap-type: y proximity; }
   background: transparent;
   color: var(--muted);
 }
-.bottom-nav-button { transition: transform 160ms var(--ease-out); }
+.bottom-nav-button { align-content: center; gap: 2px; width: 64px; height: 50px; border-radius: 16px; transition: transform 160ms var(--ease-out); }
+.bottom-nav-label { font-size: .68rem; font-weight: 700; line-height: 1; }
 @media (hover: hover) and (pointer: fine) { .bottom-nav-button:hover { background: #f3f2ec; color: var(--ink); } }
 .bottom-nav-button:active { transform: scale(.97); }
 .bottom-nav-button[aria-current="page"] { background: transparent; color: var(--ink); }
@@ -503,11 +508,11 @@ html:has(.app) { scroll-snap-type: y proximity; }
   color: #fff;
   display: grid;
   place-items: center;
-  box-shadow: 0 3px 10px rgb(88 57 181 / .3);
+  box-shadow: 0 3px 10px rgb(43 108 196 / .3);
   cursor: pointer;
   transition: transform 160ms var(--ease-out), box-shadow 150ms ease;
 }
-@media (hover: hover) and (pointer: fine) { .bottom-nav-log:hover { box-shadow: 0 5px 16px rgb(88 57 181 / .4); } }
+@media (hover: hover) and (pointer: fine) { .bottom-nav-log:hover { box-shadow: 0 5px 16px rgb(43 108 196 / .4); } }
 .bottom-nav-log:active { transform: scale(.94); }
 .bottom-nav-log[aria-current="page"] { box-shadow: 0 0 0 3px rgb(255 255 255 / .95), 0 0 0 5px var(--route); }
 .bottom-sheet, .profile-page { padding-bottom: max(96px, calc(82px + env(safe-area-inset-bottom))); }
@@ -882,6 +887,9 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 
 /* route filters */
 .route-filter-bar { display: grid; gap: 8px; margin-bottom: 12px; }
+.filter-top { display: flex; gap: 8px; align-items: stretch; }
+.filter-top .filter-search { flex: 1; min-width: 0; }
+.filter-top .filter-toggle { flex-shrink: 0; border-radius: 12px; }
 .filter-search { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; border: 1px solid #d8dbd0; border-radius: 12px; background: #fff; color: var(--muted); }
 .filter-search:focus-within { border-color: #4A90E2; box-shadow: 0 0 0 3px #4A90E222; }
 .filter-search input { flex: 1; min-width: 0; min-height: 42px; border: 0; outline: none; background: none; font: inherit; font-size: 1rem; color: var(--ink); }
@@ -941,7 +949,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .stop-photo-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .stop-photo-number { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 20px; height: 20px; border: 1.5px solid #fff; border-radius: 50%; background: var(--stop); font-size: .68rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .plan-detail.is-favorite .stop-photo-number { border-color: var(--favorite); }
-.stop-photo-credit { overflow: hidden; font-size: 6px; opacity: .85; white-space: nowrap; text-overflow: ellipsis; }
+.stop-photo-credit { overflow: hidden; font-size: 10px; opacity: .9; white-space: nowrap; text-overflow: ellipsis; }
 .stop-photo-credit a { color: inherit; text-decoration: none; }
 .place-profile-inner { position: relative; }
 .place-close-form { position: sticky; top: 0; z-index: 2; height: 0; display: flex; justify-content: flex-end; padding: 0 10px; }
@@ -950,6 +958,9 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .place-body { padding: 14px 18px 18px; }
 .place-body h2 { padding-right: 44px; }
 .place-body h2 { margin: 0 0 4px; font-size: 1.5rem; letter-spacing: -.04em; }
+.place-on-walk { margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; background: #EEF5FD; }
+.place-on-walk span { display: block; color: var(--route-dark); font-size: .8rem; font-weight: 800; }
+.place-on-walk p { margin: 3px 0 0; color: var(--ink); font-size: .95rem; line-height: 1.4; }
 .place-line { color: var(--muted); font-size: .88rem; margin-bottom: 4px; }
 .place-line strong { color: var(--ink); }
 .stars { letter-spacing: 1px; color: #d9d6cc; }
@@ -958,8 +969,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .place-hours-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none; font-size: .88rem; color: var(--muted); }
 .place-hours-toggle .open { color: #0b7a3b; } .place-hours-toggle .closed { color: #b42318; }
 .place-hours { list-style: none; margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; background: #f6f5f0; font-size: .84rem; line-height: 1.7; }
-.place-actions { display: flex; gap: 8px; margin: 14px 0 12px; overflow-x: auto; scrollbar-width: none; }
-.place-actions a, .place-actions button { display: grid; justify-items: center; gap: 4px; flex: 0 0 auto; min-width: 74px; padding: 0; border: 0; background: none; color: #2B6CC4; font-size: .78rem; font-weight: 700; text-decoration: none; }
+.place-actions { display: flex; gap: 4px; margin: 14px 0 12px; overflow-x: auto; scrollbar-width: none; }
+.place-actions a, .place-actions button { display: grid; justify-items: center; gap: 4px; flex: 0 0 auto; min-width: 64px; padding: 0; border: 0; background: none; color: #2B6CC4; font-size: .78rem; font-weight: 700; text-decoration: none; }
 .place-actions span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #E8F1FC; }
 .place-actions button:first-of-type:not(:disabled) span { background: #4A90E2; color: #fff; }
 .place-actions button:disabled { color: var(--muted); cursor: default; }
@@ -1083,7 +1094,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 
 /* park and T station names: ours from zoom 15, always shown, on top of routes and markers */
 .top-label { display: block; font-size: 12px; font-weight: 800; letter-spacing: -.01em; -webkit-text-stroke: 3px #F4F4F2; paint-order: stroke fill; }
-.park-label { color: #1E7A3A; }
+.park-label { color: #166530; }
 .t-label { display: flex; align-items: center; gap: 4px; color: var(--ink); }
 .t-label::before { content: "T"; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #fff; color: var(--ink);
   border: 2px solid var(--ink); box-sizing: border-box; font: 900 10px/1 Arial, Helvetica, sans-serif; -webkit-text-stroke: 0; } /* the MBTA's T */
@@ -1092,7 +1103,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 
 /* water and natural features (ours, on top of routes): italic like a map's water names */
 .feature-label { font-size: 13px; font-weight: 700; font-style: italic; letter-spacing: .01em; }
-.water-label { color: #5E7C92; }
+.water-label { color: #41627A; }
 .land-label { color: #6b6d66; font-size: 14px; }
 .zoom-features .feature-label { display: block; }
 .map-text.area-hidden { visibility: hidden; }
@@ -1103,6 +1114,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .heart-button { position: relative; display: grid; place-items: center; flex: 0 0 42px; height: 42px; margin-top: 2px; padding: 0; border: 1px solid var(--line);
   border-radius: 50%; background: #fff; color: #6b6d66; transition: color .15s, border-color .15s, background .15s; }
 .heart-button:hover { color: var(--favorite); border-color: #F5C2D9; }
+.walking-title { margin: 0 0 6px; font-size: 1.05rem; }
+.plan-secondary.is-confirming { border-color: #b42318; color: #b42318; }
 .share-wrap { position: relative; flex: 0 0 42px; margin-top: 2px; }
 .share-button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
   background: #fff; color: #6b6d66; transition: color .15s, border-color .15s, transform 160ms var(--ease-out); }

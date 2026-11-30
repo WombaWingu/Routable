@@ -9,10 +9,10 @@ import { sketchRoute } from "../lib/route-sketch.mjs";
 
 export const LINES = [
   { id: "Red", color: "#DA291C" },
-  { id: "Orange", color: "#ED8B00" }, // white text, like the other lines
+  { id: "Orange", color: "#ED8B00", darkText: true }, // white on this orange is 2.5:1; dark text passes
   { id: "Green", color: "#00843D" },
   { id: "Blue", color: "#003DA5" },
-  { id: "Silver", color: "#7C878E" },
+  { id: "Silver", color: "#7C878E", darkText: true }, // white is 3.7:1
 ];
 
 // "Green-E" -> "Green"
@@ -64,11 +64,10 @@ function ListTabs({ tab, onTab, favoriteCount }) {
 
 // "Start here": routes from your location or a place you picked (Start here on its card). Same look as "Keep going".
 export function StartHere({ start, routes, locating, error, onUseLocation, onClear, onPick }) {
-  if (!start) return <section className="keep-going start-here" aria-labelledby="start-here-title">
-    <h3 id="start-here-title">Where are you starting?</h3>
-    <p>Get three stops nearby, picked from where people go next and what’s open. Or open any place and tap Start here.</p>
-    <button type="button" className="start-here-locate" disabled={locating} onClick={onUseLocation}>
-      <span className="keep-going-path"><Icon name="locate" size={15}/>{locating ? "Finding you…" : "Suggest routes from my location"}</span>
+  // One row until a start is picked, so walk cards stay in the first screen.
+  if (!start) return <section className="start-here-compact" aria-label="Routes from where you are">
+    <button type="button" disabled={locating} onClick={onUseLocation}>
+      <Icon name="locate" size={16}/>{locating ? "Finding you…" : "Plan a walk from where you are"}
     </button>
     {error && <p className="start-here-error" role="alert">{error}</p>}
   </section>;
@@ -99,8 +98,8 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     <h2 id="more-walks" className="list-title">Explore Boston <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}</span></h2>
     {onTab && <ListTabs tab={tab} onTab={onTab} favoriteCount={favoriteIds.size}/>}
     {status && <p className="routes-status" role="status">{status}</p>}
-    {startSlot}
     {filterBar}
+    {startSlot}
     <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace}/>
 
     <ul className="route-cards">

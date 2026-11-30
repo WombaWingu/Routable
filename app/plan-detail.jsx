@@ -11,7 +11,8 @@ import { Share08Icon } from "@hugeicons/core-free-icons";
 import { distanceLabel, minutesLabel } from "../lib/directions.mjs";
 import { LEG_MODES, LONG_WALK_M, bikeNotQuicker, navSteps } from "../lib/legs.mjs";
 import { LINES, lineFamily, duration, costLabel } from "./route-list";
-import { suggestRoutes } from "../lib/suggest.mjs";
+import { groupOf, suggestRoutes } from "../lib/suggest.mjs";
+import { onTheme } from "../lib/suggest-data.mjs";
 import { ActivityPhotos, RouteThumb } from "./profile";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 
@@ -21,8 +22,11 @@ const PRICE = {
 };
 
 // One short reason for a suggested route: "3 people went here next", else "Open now", else the first reason.
-function reasonFor(route) {
-  const reasons = route.stops[0]?.reasons ?? [];
+// "Open now" is no reason to visit a park, so it's skipped for outdoor stops.
+function reasonFor(route, typeOf) {
+  const first = route.stops[0];
+  const outdoors = first && groupOf(typeOf(first.placeId)) === "outdoors";
+  const reasons = (first?.reasons ?? []).filter(reason => !(outdoors && reason === "Open now"));
   return reasons.find(reason => reason.includes("people")) ?? reasons.find(reason => reason === "Open now")
     ?? reasons.find(reason => !reason.endsWith("min walk")) ?? "Nearby";
 }
@@ -51,8 +55,8 @@ function LegRow({ leg, current, onMode, onSteps }) {
           {open ? "Hide" : "Steps"}<Icon name={open ? "chevronUp" : "chevronDown"} size={14}/>
         </button>
         <span className="leg-modes" role="group" aria-label={`Getting from ${leg.from.name} to ${leg.to.name}`}>
-          {LEG_MODES.map(value => <button key={value} type="button" aria-pressed={mode === value} title={MODE[value][0]}
-            aria-label={MODE[value][0]} onClick={() => onMode(value)}><Icon name={MODE[value][1]} size={15}/></button>)}
+          {LEG_MODES.map(value => <button key={value} type="button" aria-pressed={mode === value}
+            onClick={() => onMode(value)}><Icon name={MODE[value][1]} size={14}/>{MODE[value][0]}</button>)}
         </span>
       </div>
       {long && <p className="plan-leg-hint">Long walk. The T or a bike may be quicker.</p>}
@@ -135,6 +139,18 @@ function ExcursionSummary({ walk, stats }) {
   </section>;
 }
 
+// Ending throws away walk progress, so it takes a second tap; the ask clears itself after a few seconds.
+function EndButton({ disabled, onEnd }) {
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!asking) return;
+    const timer = setTimeout(() => setAsking(false), 4000);
+    return () => clearTimeout(timer);
+  }, [asking]);
+  return <button type="button" className={`plan-secondary ${asking ? "is-confirming" : ""}`} disabled={disabled}
+    onClick={() => asking ? onEnd() : setAsking(true)}>{asking ? "End walk?" : "End"}</button>;
+}
+
 // Share this premade walk: the phone's share sheet, or the link copied where there is none.
 function ShareButton({ onShare, title }) {
   const [status, setStatus] = useState("");
@@ -168,18 +184,20 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
   const last = walk.stops.at(-1);
   const keepGoing = useMemo(() => {
     if (!suggestData?.places?.length || !last) return [];
-    return suggestRoutes({
+    const routes = suggestRoutes({
       lat: last.point[0], lng: last.point[1], afterPlaceId: last.placeId ?? null,
       exclude: walk.stops.map(stop => stop.placeId).filter(Boolean), maxWalkMin: 15,
-    }, suggestData.places, suggestData.transitions, { length: 2, routes: 3 });
+    }, suggestData.places, suggestData.transitions, { length: 2, routes: 6 });
+    return onTheme(routes, walk.stops.map(stop => stop.placeId).filter(Boolean), suggestData.places, { maxWalkMin: 15 });
   }, [walk, last, suggestData]);
 
+  const placeTypes = useMemo(() => new Map((suggestData?.places ?? []).map(place => [place.placeId, place.primaryType])), [suggestData]);
   const walking = step !== null;
   const loggedExcursion = walk.category === "Logged excursion";
 
-  return <div className={`plan-detail ${favorite ? "is-favorite" : ""}`}>
-    <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>All walks</button>
-    {loggedExcursion
+  return <div className={`plan-detail ${favorite ? "is-favorite" : ""} ${walking ? "is-walking" : ""}`}>
+    {!walking && <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>All walks</button>}
+    {walking ? <h2 id="walk-title" className="walking-title">{walk.title}</h2> : loggedExcursion
       ? <ExcursionSummary walk={walk} stats={stats}/>
       : <>
           <div className="plan-label">{label}</div>
@@ -204,7 +222,7 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
     {rankSlot}
     {routing}
 
-    {walk.tStation && <section className="t-card" aria-label="Getting there by T">
+    {!walking && walk.tStation && <section className="t-card" aria-label="Getting there by T">
       <div className="t-card-head">
         <span className="t-card-lines">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>
         <strong>{lines.length ? `${lines.map(line => line.id).join(" / ")} Line at ${walk.tStation}` : walk.tStation}</strong>
@@ -236,7 +254,7 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
       })}
     </ol>
 
-    {keepGoing.length > 0 && <section className="keep-going" aria-labelledby="keep-going-title">
+    {!walking && keepGoing.length > 0 && <section className="keep-going" aria-labelledby="keep-going-title">
       <h3 id="keep-going-title">Keep going after {last.name}</h3>
       <p>Not done yet? Add a short stretch nearby, picked from where people go next and what’s open. Tap one to add it.</p>
       <ul>
@@ -245,7 +263,7 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
             <span className="keep-going-path">{route.stops.map((stop, index) => <span key={stop.placeId}>
               {index > 0 && <Icon name="arrow" size={13}/>}{stop.name}
             </span>)}</span>
-            <small>+{route.walkMin} min walk · {reasonFor(route)}</small>
+            <small>+{route.walkMin} min walk · {reasonFor(route, id => placeTypes.get(id))}</small>
           </button>
         </li>)}
       </ul>
@@ -258,7 +276,7 @@ export function PlanDetail({ walk, stats, suggestData, step, complete, selected,
 
     {(walking || !loggedExcursion || !onDeleteActivity) && <div className="plan-bar">
       {walking
-        ? <button type="button" className="plan-secondary" disabled={savingCompletion} onClick={onEndWalk}>End</button>
+        ? <EndButton disabled={savingCompletion} onEnd={onEndWalk}/>
         : <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>}
       {!walking && onDeleteActivity
         ? <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>

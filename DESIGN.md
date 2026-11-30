@@ -4,8 +4,9 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
 
 ## Color
 
-- **Walk routes and the app's accent use `--route` blue (`#4A90E2`), defined on `:root` in `app/styles.css` and mirrored by `ROUTE_THEME` in `lib/map-style.mjs`. The record-button purple (`#5839b5`) belongs only to the bottom-nav **+** button.**
+- **Walk routes, the bottom-nav **+** button and the app's accent use `--route` blue (`#4A90E2`, `--route-dark` `#2B6CC4` for small text), defined on `:root` in `app/styles.css` and mirrored by `ROUTE_THEME` in `lib/map-style.mjs`. No purple.**
   Why: blue is what ships and what the map styling matches. The older `design-qa.md` note asking for purple routes is superseded.
+  <!-- 2026-11-29: corrected after the critique found the + already renders blue; leftover purple shadows removed -->
   <!-- 2026-11-29: conflict resolved, "write all and apply all of them" (keep blue) -->
 
 ## Motion

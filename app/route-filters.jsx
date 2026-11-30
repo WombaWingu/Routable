@@ -13,31 +13,35 @@ const lineColor = id => LINES.find(line => line.id === id)?.color;
 
 export function RouteFilters({ filters, onChange, counts }) {
   const [open, setOpen] = useState(false);
-  const chips = activeChips(filters);
+  const chips = [...filters.categories.map(value => ({ group: "categories", value, label: value })), ...activeChips(filters)];
   const inPanel = panelCount(filters);
 
+  // Categories live in the panel, so the first screen shows search, Filters, then walks.
+  const picked = inPanel + filters.categories.length;
   return <div className="route-filter-bar">
-    <div className="filter-search">
-      <Icon name="search" size={17}/>
-      <input type="search" value={filters.query} placeholder="Search walks, places, neighborhoods"
-        aria-label="Search walks and places" onChange={event => onChange(f => ({ ...f, query: event.target.value }))}/>
-      {filters.query && <button type="button" aria-label="Clear search" onClick={() => onChange(f => ({ ...f, query: "" }))}><Icon name="close" size={15}/></button>}
-    </div>
-
-    <div className="chip-row" role="group" aria-label="Category">
-      <button type="button" className={`chip filter-toggle ${inPanel ? "active" : ""}`} aria-expanded={open} aria-controls="filter-panel" onClick={() => setOpen(value => !value)}>
-        <Icon name="sliders" size={16}/>Filters{inPanel > 0 && <span className="filter-badge">{inPanel}</span>}
-        <Icon name={open ? "chevronUp" : "chevronDown"} size={15}/>
+    <div className="filter-top">
+      <div className="filter-search">
+        <Icon name="search" size={17}/>
+        <input type="search" value={filters.query} placeholder="Search walks, places, neighborhoods"
+          aria-label="Search walks and places" onChange={event => onChange(f => ({ ...f, query: event.target.value }))}/>
+        {filters.query && <button type="button" aria-label="Clear search" onClick={() => onChange(f => ({ ...f, query: "" }))}><Icon name="close" size={15}/></button>}
+      </div>
+      <button type="button" className={`filter-toggle ${picked ? "active" : ""}`} aria-expanded={open} aria-controls="filter-panel" onClick={() => setOpen(value => !value)}>
+        <Icon name="sliders" size={16}/>Filters{picked > 0 && <span className="filter-badge">{picked}</span>}
       </button>
-      <button type="button" className="chip" aria-pressed={!filters.categories.length} onClick={() => onChange(f => ({ ...f, categories: [] }))}>All</button>
-      {CATEGORIES.map(category => <button key={category} type="button" className="chip" aria-pressed={filters.categories.includes(category)}
-        disabled={!counts[category] && !filters.categories.includes(category)}
-        onClick={() => onChange(f => toggleOption(f, "categories", category))}>
-        {category}<span className="chip-count">{counts[category]}</span>
-      </button>)}
     </div>
 
     <div className="filter-panel" id="filter-panel" hidden={!open}>
+      <fieldset>
+        <legend>Category</legend>
+        <div>
+          {CATEGORIES.map(category => <button key={category} type="button" className="chip chip-tag" aria-pressed={filters.categories.includes(category)}
+            disabled={!counts[category] && !filters.categories.includes(category)}
+            onClick={() => onChange(f => toggleOption(f, "categories", category))}>
+            {category}<span className="chip-count">{counts[category]}</span>
+          </button>)}
+        </div>
+      </fieldset>
       {FILTER_GROUPS.map(group => <fieldset key={group.id}>
         <legend>{group.label}</legend>
         <div>

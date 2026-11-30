@@ -33,7 +33,7 @@ function Review({ review }) {
  * placeId: Google place id. fallback: what we already know (name, address, point) so the card
  * isn't empty while loading. addLabel / onAdd: the "Add to walk" action, or none.
  */
-export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDirections, onStart }) {
+export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDirections, onStart, onWalk }) {
   const dialog = useRef(null);
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
@@ -70,6 +70,10 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
 
       <div className="place-body">
         <h2 id="place-profile-name">{p.name}</h2>
+        {onWalk && <div className="place-on-walk">
+          <span>Stop {onWalk.position} of {onWalk.total} · {onWalk.title}</span>
+          {onWalk.note && <p>{onWalk.note}</p>}
+        </div>}
         {(p.rating || p.type || p.price) && <p className="place-line">
           {p.rating && <><strong>{p.rating.toFixed(1)}</strong> <Stars rating={p.rating}/> {p.ratingCount != null && <span>({p.ratingCount.toLocaleString()})</span>}</>}
           {[p.type, p.price].filter(Boolean).map(text => <span key={text}> · {text}</span>)}

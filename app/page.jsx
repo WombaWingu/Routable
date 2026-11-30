@@ -211,8 +211,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // Tapping a stop (pin or list row) highlights it and opens its place card when it's a Google place.
   const selectStop = useCallback(index => {
     setSelected(index);
-    const stop = mapWalkRef.current?.stops[index];
-    if (stop?.placeId && googleMapsConfigured) setPlaceProfile({ placeId: stop.placeId, fallback: { name: stop.name, address: stop.address, point: stop.point } });
+    const walkNow = mapWalkRef.current;
+    const stop = walkNow?.stops[index];
+    // A stop opened from a walk leads with where it sits on the walk and Routable's own note.
+    if (stop?.placeId && googleMapsConfigured) setPlaceProfile({ placeId: stop.placeId, fallback: { name: stop.name, address: stop.address, point: stop.point },
+      onWalk: { position: index + 1, total: walkNow.stops.length, title: walkNow.title, note: stop.note } });
   }, []);
   const openPlace = useCallback((placeId, fallback) => setPlaceProfile({ placeId, fallback }), []);
 
@@ -698,7 +701,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       }
       return;
     }
-    if (step === null) walkRun.current = { activityId: crypto.randomUUID(), startedAt: new Date().toISOString() };
+    if (step === null) {
+      walkRun.current = { activityId: crypto.randomUUID(), startedAt: new Date().toISOString() };
+      collapseSheet(); // walking: the map and directions come first
+    }
     const next = step === null ? 0 : step + 1;
     setStep(next);
     setSelected(next);
@@ -930,10 +936,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             filtered={anyActive(filters)} onClear={() => setFilters(emptyFilters)}
             filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts}/>}/>}
     </section>
-    {placeProfile && <PlaceProfile key={placeProfile.placeId} placeId={placeProfile.placeId} fallback={placeProfile.fallback}
+    {placeProfile && <PlaceProfile key={placeProfile.placeId} placeId={placeProfile.placeId} fallback={placeProfile.fallback} onWalk={placeProfile.onWalk}
       onClose={closePlace} addLabel={addLabelFor(placeProfile.placeId)} onStart={view === "list" ? startFromPlace : undefined}
       onDirections={place => openDirections({ name: place.name, point: place.point, placeId: placeProfile.placeId })}
-      onAdd={place => addPlace({
+      onAdd={placeProfile.onWalk ? undefined : place => addPlace({
         osm_id: `google:${placeProfile.placeId}`, placeId: placeProfile.placeId, name: place.name,
         latitude: place.point?.[0], longitude: place.point?.[1], address: place.address ?? "",
         tags: { description: place.summary ?? "" },
@@ -947,17 +953,17 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       onReset={() => updateProfile({ completions: [], ranking: [] })}/>}
     <div hidden={!showLog}><LogPage visible={showLog} sharedRoutes={sharedRoutes} onLog={logPreviousExcursion}/></div>
     <nav className="bottom-nav" aria-label="Primary navigation">
-      <button type="button" className="bottom-nav-button" aria-label="Map" aria-current={!showProfile && !showLog ? "page" : undefined}
+      <button type="button" className="bottom-nav-button" aria-current={!showProfile && !showLog ? "page" : undefined}
         onClick={openMapScreen}>
-        <HugeiconsIcon icon={MapIcon} size={24}/>
+        <HugeiconsIcon icon={MapIcon} size={22}/><span className="bottom-nav-label">Map</span>
       </button>
-      <button type="button" className="bottom-nav-log" aria-label="Log" aria-current={showLog ? "page" : undefined}
+      <button type="button" className="bottom-nav-log" aria-label="Log a walk" aria-current={showLog ? "page" : undefined}
         onClick={() => { setShowProfile(false); setShowLog(true); }}>
         <HugeiconsIcon icon={PlusSignIcon} size={26} strokeWidth={2.4}/>
       </button>
-      <button type="button" className="bottom-nav-button" aria-label="Profile" aria-current={showProfile ? "page" : undefined}
+      <button type="button" className="bottom-nav-button" aria-current={showProfile ? "page" : undefined}
         onClick={() => { setShowLog(false); setShowProfile(true); }}>
-        <HugeiconsIcon icon={UserIcon} size={24}/>
+        <HugeiconsIcon icon={UserIcon} size={22}/><span className="bottom-nav-label">Profile</span>
       </button>
     </nav>
   </main>;
