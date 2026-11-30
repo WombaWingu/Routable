@@ -222,13 +222,7 @@ h2 { margin: 6px 0 13px; font-size: clamp(var(--text-xl), 3.1vw, var(--text-2xl)
 .route-directions li { padding: 4px 0; color: var(--muted); font-size: var(--text-sm); }
 .route-directions li small { display: block; }
 .mini-pin { display: grid; place-items: center; flex: 0 0 25px; width: 25px; height: 25px; border-radius: 50%; background: var(--yellow); border: 1px solid var(--ink); font-size: var(--text-xs); font-weight: 800; }
-.stop-preview, .walk-progress, .completed { padding: 10px; margin-bottom: 12px; background: var(--accent-soft); border-radius: 12px; font-size: var(--text-sm); }
-.stop-preview { display: flex; align-items: start; gap: 8px; }
-.stop-preview p { margin: 3px 0 0; color: var(--muted); }
 .plain-button { margin-left: auto; padding: 4px; display: grid; border: 0; background: none; }
-.walk-progress { display: grid; gap: 3px; }
-.walk-progress span { color: var(--route-dark); font-weight: 700; font-size: var(--text-xs); }
-.walk-progress a, .completed { display: flex; align-items: center; gap: 4px; }
 .actions { display: grid; gap: 11px; text-align: center; }
 .primary { background: var(--yellow); border: 1px solid var(--yellow-edge); border-radius: 13px; font-weight: 800; padding: 12px 14px; min-height: 49px; display: flex; justify-content: space-between; align-items: center; }
 .primary:hover { background: var(--yellow); }
@@ -1180,13 +1174,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .plan-title-row h2 { flex: 1; min-width: 0; }
 .heart-button { position: relative; display: grid; place-items: center; flex: 0 0 42px; height: 42px; margin-top: 2px; padding: 0; border: 1px solid var(--line);
   border-radius: 50%; background: var(--surface); color: var(--label-land); transition: color .15s, border-color .15s, background .15s; }
-.heart-button:hover { color: var(--favorite); border-color: var(--favorite-soft); }
-.best-so-far { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
-.best-so-far small { color: var(--muted); font-weight: 700; }
-.best-so-far button { min-height: 32px; padding: 0 10px; border: 1px solid var(--accent-soft); border-radius: 99px; background: var(--surface); color: var(--ink); font-size: var(--text-xs); font-weight: 700;
-  transition: transform 160ms var(--ease-out); }
-.best-so-far button[aria-pressed="true"] { border-color: var(--route); background: var(--route-dark); color: var(--on-accent); }
-.best-so-far button:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .heart-button:hover { color: var(--favorite); border-color: var(--favorite-soft); } }
 .plan-secondary.is-confirming { border-color: var(--danger); color: var(--danger); }
 .share-wrap { position: relative; flex: 0 0 42px; margin-top: 2px; }
 .share-button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 50%;

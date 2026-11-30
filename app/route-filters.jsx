@@ -61,7 +61,7 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
       <button type="button" className="filter-more" aria-expanded={showMore} aria-controls="filter-more"
         onClick={() => setMoreOpen(value => !value)}>
         More filters{morePicked > 0 && <span className="filter-badge">{morePicked}</span>}
-        <Icon name={showMore ? "chevronUp" : "chevronDown"} size={15}/>
+        {morePicked === 0 && <Icon name={showMore ? "chevronUp" : "chevronDown"} size={15}/>}{/* locked open while one of its filters is on */}
       </button>
       <div id="filter-more" hidden={!showMore}>
         <fieldset>
