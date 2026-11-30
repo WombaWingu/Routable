@@ -13,11 +13,35 @@ import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
 import { ROUTE_THEME, WALK_OPEN_STYLE } from "../lib/map-style.mjs";
 import { DEFAULT_PROFILE_AVATARS, isPresetAvatar, presetAvatarPath, validateProfileAvatar } from "../lib/profile-avatar.mjs";
 import { TopoArt } from "./topo-art";
+import { FINDS } from "../lib/walk-content.mjs";
+import { loadFound } from "../lib/finds.mjs";
 
 const T_LINE_COLORS = { Red: "#DA291C", Orange: "#ED8B00", Green: "#00843D", Blue: "#003DA5", Silver: "#7C878E" };
 const tLineColor = line => T_LINE_COLORS[line?.split("-")[0]] ?? "#575b53";
 
 // ---------- small pieces ----------
+
+// "Your Boston": the finds you've photographed on walks, grouped by neighborhood. Photos live on this device.
+function YourBoston() {
+  const [found, setFound] = useState({});
+  useEffect(() => { setFound(loadFound()); }, []);
+  const groups = useMemo(() => {
+    const byArea = new Map();
+    for (const find of FINDS) if (found[find.id] && find.name) byArea.set(find.area, [...(byArea.get(find.area) ?? []), find]);
+    return [...byArea];
+  }, [found]);
+  if (!groups.length) return null;
+  return <section className="your-boston card-block" aria-labelledby="your-boston-title">
+    <h2 id="your-boston-title">Your Boston</h2>
+    {groups.map(([area, finds]) => <div key={area} className="your-boston-area">
+      <h3>{area} <span>{finds.length}</span></h3>
+      <ul>{finds.map(find => <li key={find.id}>
+        <img src={found[find.id].photo} alt=""/>
+        <span>{find.name}</span>
+      </li>)}</ul>
+    </div>)}
+  </section>;
+}
 export function Avatar({ name, size = 40, src = null, contain = false }) {
   const initials = (name || "You").trim().split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join("") || "Y";
   return <span className={`avatar${src ? " avatar-image" : ""}${contain ? " contain" : ""}`}
@@ -340,6 +364,8 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
             : onExitGuest && <button type="button" className="plan-secondary" disabled={savingOuting} onClick={onExitGuest}>Exit guest mode</button>}
         </div>
       </section>
+
+      <YourBoston/>
 
       <section className="profile-month card-block" aria-labelledby="month-title">
         <h2 id="month-title">This month</h2>

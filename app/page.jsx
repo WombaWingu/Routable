@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MapIcon, PlusSignIcon, UserIcon } from "@hugeicons/core-free-icons";
 import { AuthGate } from "./auth-gate";
@@ -20,6 +20,7 @@ import { walks as fallbackWalks, walkStats } from "./walks";
 import { buildWalkingRoute, googleMapsConfigured } from "../lib/google-maps.mjs";
 import { followSteps, legFresh, legKey, legMinutes, legsOf, navSteps, splitPathAtStops, travelTotal } from "../lib/legs.mjs";
 import { NavBanner } from "./nav-banner";
+import { ArrivalToast } from "./walk-moments";
 import { loadSharedRoutes, popularWalkIds, rankSharedWalks } from "../lib/popular.mjs";
 import { endPlaceSearchSession, googlePlaceSuggestions, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
@@ -81,6 +82,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [location, setLocation] = useState(null);
   const [locationStatus, setLocationStatus] = useState("");
   const [step, setStep] = useState(null);
+  const [arrived, setArrived] = useState(false); // at stop `step` (the arrival card is up), not yet walking on
   const [complete, setComplete] = useState(false);
   const [savingCompletion, setSavingCompletion] = useState(false);
   const [completionError, setCompletionError] = useState("");
@@ -190,7 +192,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }, [walk, legRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- turn-by-turn while doing a walk: from the stop you left to the one you're heading to ----------
-  const navLeg = view === "detail" && step != null && step > 0 ? legs[step - 1] ?? null : null;
+  const navLeg = view === "detail" && step != null && step > 0 && !arrived ? legs[step - 1] ?? null : null;
   const navMode = navLeg ? modeOf(navLeg.index) : null;
   const navEntry = navLeg ? entryOf(navLeg, navMode) : null;
   const navKey = navLeg ? legKey(navLeg.from, navLeg.to, navMode) : null;
@@ -199,8 +201,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const trackLocation = following || walking;
   const navFollow = useMemo(() => followSteps(navList, navIndex, trackLocation ? location : null), [navList, navIndex, trackLocation, location]);
   const navStep = navList[navFollow.index];
-  const navFocus = useMemo(() => navLeg && !navHidden && navEntry?.status === "ready"
-    ? (navStep?.path?.length ? navStep.path : [navLeg.to.point]) : null, [navLeg, navHidden, navEntry, navStep]);
+  // Until the leg's route is in, frame the whole stretch (both stops), so the map isn't left on the last stop.
+  const navFocus = useMemo(() => !navLeg || navHidden ? null : navEntry?.status === "ready"
+    ? (navStep?.path?.length ? navStep.path : [navLeg.to.point]) : [navLeg.from.point, navLeg.to.point], [navLeg, navHidden, navEntry, navStep]);
 
   const mapWalk = view === "directions" ? emptyWalk : draftWalk ?? (view === "detail" ? walkForMap : null) ?? emptyWalk;
   const mapWalks = useMemo(() => view === "directions" ? []
@@ -509,7 +512,39 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     else window.scrollTo({ top: sheetTop(), behavior: scrollBehavior() });
   }
 
+  // While walking, the sheet is pinned to the bottom at its content's height (phones). When the walk changes state
+  // (start, arrive, walk on, undo, finish), it moves to its new height with one move: measure where it was
+  // (markSheet), then play the difference back to zero. Rising takes 340ms, dropping 200ms.
+  const walkPhase = view === "detail" && step != null ? arrived ? "arrived" : "walking" : null;
+  const sheetTopBefore = useRef(null);
+  const sheetTopLast = useRef(null);
+  function markSheet() {
+    if (sheet.current) sheetTopBefore.current = sheet.current.getBoundingClientRect().top;
+  }
+  useLayoutEffect(() => {
+    const el = sheet.current;
+    if (!el || view !== "detail" || !globalThis.matchMedia?.("(max-width: 899px)").matches) return;
+    if (walkPhase) window.scrollTo(0, 0); // the pinned sheet doesn't scroll the page
+    const app = el.parentElement;
+    const observer = new ResizeObserver(() => {
+      const top = el.getBoundingClientRect().top;
+      const before = sheetTopBefore.current ?? sheetTopLast.current;
+      sheetTopBefore.current = null;
+      sheetTopLast.current = top;
+      app.style.setProperty("--sheet-h", `${Math.round(el.offsetHeight)}px`); // the map ends where the sheet starts
+      const delta = before == null ? 0 : before - top;
+      if (Math.abs(delta) < 2) return;
+      const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      el.animate(reduce ? [{ opacity: 0.6 }, { opacity: 1 }] : [{ transform: `translateY(${delta}px)` }, { transform: "none" }],
+        { duration: delta > 0 ? 340 : 200, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [view, walkPhase]);
+
   function resetWalkInteraction() {
+    markSheet();
+    setArrived(false);
     walkRun.current = null;
     setCompletionError("");
     setPlanNotice("");
@@ -696,6 +731,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   async function advance() {
     if (completing.current) return;
     setCompletionError("");
+    markSheet();
     if (step === walk.stops.length - 1) {
       const run = walkRun.current;
       const completion = completionFor(walk, stats);
@@ -718,6 +754,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       if (walkRun.current === run) {
         walkRun.current = null;
         setStep(null);
+        setArrived(false);
         setSelected(null);
         setComplete(true);
       }
@@ -726,8 +763,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     if (step === null) {
       walkRun.current = { activityId: crypto.randomUUID(), startedAt: new Date().toISOString() };
       collapseSheet(); // walking: the map and directions come first
+    } else if (!arrived) {
+      setArrived(true); // We're here: the arrival card comes up; "Walk to …" moves on
+      return;
     }
     const next = step === null ? 0 : step + 1;
+    setArrived(false);
     setStep(next);
     setSelected(next);
     setComplete(false);
@@ -874,15 +915,16 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }
 
   // Not walking (before starting, or after End/Finish): frame the whole walk, not the last turn-by-turn zoom.
-  const walkFrame = useMemo(() => view === "detail" && step == null && walk ? walk.stops.map(stop => stop.point) : null, [view, step, walk?.id]); // by id: re-frame only when the walk changes, not on every rebuild
+  const walkFrame = useMemo(() => view === "detail" && step == null && walk ? walk.stops.map(stop => stop.point) : null, [view, step, walk?.id]);
+  const arrivedFrame = useMemo(() => walkPhase === "arrived" && walk?.stops[step] ? [walk.stops[step].point] : null, [walkPhase, walk, step]); // by id: re-frame only when the walk changes, not on every rebuild
   const MapView = googleMapsConfigured && !mapFailed ? GoogleBostonMap : BostonMap;
-  return <main className="app">
+  return <main className="app" data-walk={walkPhase ?? undefined}>
     <div className="map-panel">
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
       <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : null}
         onLocate={() => setFollowing(value => !value)}
         activeWalkId={view === "detail" ? selectedWalkId : null} onOpenWalk={openWalk}
-        legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? (view === "list" ? placeFocus : walkFrame)}
+        legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : walkFrame)}
         highlight={selectedPlace}
         doneStops={view === "detail" && step != null ? step : 0} popularIds={popularIds} favoriteIds={favoriteIds}
         onPlaceClick={openPlace} directions={directionsMap}
@@ -891,6 +933,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       {navLeg && !navHidden && <NavBanner leg={navLeg} mode={navMode} entry={navEntry} steps={navList} index={navFollow.index}
         metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)}
         onRetry={() => ensureLeg(navLeg.from, navLeg.to, navMode)}/>}
+      {walkPhase === "arrived" && <ArrivalToast key={`${walk.id}:${step}`} name={walk.stops[step].name}
+        onUndo={() => { markSheet(); setArrived(false); }}/>}
     </div>
 
     {/* Phones: transparent space over the map; scrolling the page pulls the sheet up over it. */}
@@ -910,7 +954,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             building={building} error={routeError}
             savingOuting={savingOuting} saveFeedback={saveFeedback}/>
         : view === "detail" && walk
-        ? <PlanDetail walk={walk} stats={stats} suggestData={suggestData} step={step} complete={complete} selected={selected}
+        ? <PlanDetail walk={walk} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
+            complete={complete} selected={selected}
             favorite={favoriteIds.has(walk.id)} onFavorite={() => updateProfile(old => ({ favorites: toggleFavorite(old.favorites, walk.id) }))}
             onDirections={openDirections}
             onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }}
