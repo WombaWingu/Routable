@@ -10,25 +10,31 @@ import { Icon } from "./icons";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
 import { FIND_RADIUS_M, checkFind, saveFound, shrinkPhoto } from "../lib/finds.mjs";
+import { RouteThumb } from "./profile";
 
-// Arrived at a stop: the place first (its photo and name), what to get there, then who's winning so far.
-export function ArrivalCard({ stop, order, visited, pick, onPick }) {
+// A stop's Google photo with the credit Google requires; nothing at all when the place has no photo.
+function StopPhoto({ placeId, className }) {
   const [photo, setPhoto] = useState(undefined); // undefined: loading, null: none
   useEffect(() => {
     let active = true;
     setPhoto(undefined);
-    if (!stop.placeId) { setPhoto(null); return; }
-    fetchPlacePhoto(stop.placeId, 900).then(result => active && setPhoto(result)).catch(() => active && setPhoto(null));
+    if (!placeId) { setPhoto(null); return; }
+    fetchPlacePhoto(placeId, 900).then(result => active && setPhoto(result)).catch(() => active && setPhoto(null));
     return () => { active = false; };
-  }, [stop.placeId]);
+  }, [placeId]);
+  if (photo === null) return null;
+  return <figure className={`stop-hero ${className} ${photo ? "is-ready" : ""}`}>
+    {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
+    {photo && <img src={photo.src} alt=""/>}
+    {photo?.author && <figcaption>{photo.author.uri
+      ? <a href={photo.author.uri} target="_blank" rel="noreferrer">{photo.author.name}</a> : photo.author.name}</figcaption>}
+  </figure>;
+}
 
+// Arrived at a stop: the place first (its photo and name), what to get there, then who's winning so far.
+export function ArrivalCard({ stop, order, visited, pick, onPick }) {
   return <div className="arrival">
-    {photo !== null && <figure className={`arrival-photo ${photo ? "is-ready" : ""}`}>
-      {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
-      {photo && <img src={photo.src} alt=""/>}
-      {photo?.author && <figcaption>{photo.author.uri
-        ? <a href={photo.author.uri} target="_blank" rel="noreferrer">{photo.author.name}</a> : photo.author.name}</figcaption>}
-    </figure>}
+    <StopPhoto placeId={stop.placeId} className="arrival-photo"/>
     <div className="arrival-body">
       <h2 id="walk-title">{stop.name}</h2>
       {(order || stop.note) && <p className="arrival-note">{order ? <>Order: <b>{order}</b></> : stop.note}</p>}
@@ -41,6 +47,42 @@ export function ArrivalCard({ stop, order, visited, pick, onPick }) {
       </div>}
     </div>
   </div>;
+}
+
+// The end of a walk: who won, then what you did (stops, distance, time, finds), shared from the bar below.
+// No pick yet: the card asks which stop won first, and becomes the winner card on the tap.
+// Time under 3 minutes means the walk was tapped through, so it's left out rather than shown as "1 min".
+export function FinishCard({ walk, stats, took, pick, onPick, finds, found, actions }) {
+  const winner = walk.stops.find(stop => stop.name === pick) ?? null;
+  const shots = finds.filter(find => found[find.id]);
+  return <section className="finish" aria-labelledby="walk-title">
+    {winner
+      ? <>
+          <StopPhoto key={winner.name} placeId={winner.placeId} className="finish-photo"/>
+          <div className="finish-head">
+            <h2 id="walk-title" className="finish-winner"><span>Winner:</span> {winner.name}</h2>
+            <button type="button" className="inline-link" onClick={() => onPick(null)}>Change</button>
+          </div>
+        </>
+      : <div className="finish-ask" role="group" aria-labelledby="walk-title">
+          <h2 id="walk-title">Which stop won?</h2>
+          {walk.stops.map(stop => <button key={stop.id ?? stop.name} type="button" onClick={() => onPick(stop.name)}>{stop.name}</button>)}
+        </div>}
+    <div className="finish-facts">
+      <p className="finish-title">{walk.title}</p>
+      <dl className="finish-stats">
+        <div><dt>Stops</dt><dd>{walk.stops.length}</dd></div>
+        <div><dt>Distance</dt><dd>{stats.miles} mi</dd></div>
+        {took >= 3 && <div><dt>Time</dt><dd>{minutesLabel(took)}</dd></div>}
+        {finds.length > 0 && <div><dt>Finds</dt><dd>{shots.length}/{finds.length}</dd></div>}
+      </dl>
+      {shots.length > 0 && <ul className="finish-finds">{shots.map(find => <li key={find.id}>
+        <img src={found[find.id].photo} alt={find.name}/>
+      </li>)}</ul>}
+      {walk.path?.length > 1 && <div className="finish-route"><RouteThumb path={walk.path}/></div>}
+      {actions}
+    </div>
+  </section>;
 }
 
 // The next leg, above "Walk to …" on the arrival card's bar.

@@ -515,7 +515,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // While walking, the sheet is pinned to the bottom at its content's height (phones). When the walk changes state
   // (start, arrive, walk on, undo, finish), it moves to its new height with one move: measure where it was
   // (markSheet), then play the difference back to zero. Rising takes 340ms, dropping 200ms.
-  const walkPhase = view === "detail" && step != null ? arrived ? "arrived" : "walking" : null;
+  const walkPhase = view !== "detail" ? null : step != null ? arrived ? "arrived" : "walking" : complete ? "finished" : null;
   const sheetTopBefore = useRef(null);
   const sheetTopLast = useRef(null);
   function markSheet() {
@@ -956,6 +956,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         : view === "detail" && walk
         ? <PlanDetail walk={walk} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
             complete={complete} selected={selected}
+            shareUrl={sharedWalk(catalogWalks, walk.id) ? walkLink(window.location.origin, walk.id) : null}
             favorite={favoriteIds.has(walk.id)} onFavorite={() => updateProfile(old => ({ favorites: toggleFavorite(old.favorites, walk.id) }))}
             onDirections={openDirections}
             onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }}

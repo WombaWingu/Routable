@@ -1123,12 +1123,6 @@ html.profile-open, html.profile-open body { overflow: hidden; }
   transition: transform 160ms var(--ease-out); }
 .best-so-far button[aria-pressed="true"] { border-color: var(--route); background: var(--route-dark); color: #fff; }
 .best-so-far button:active { transform: scale(.97); }
-.walk-summary { position: relative; display: grid; gap: 4px; margin-bottom: 12px; padding: 14px 64px 14px 14px; border-radius: 16px; background: #EEF5FD; }
-.walk-summary strong { display: flex; align-items: center; gap: 6px; font-size: 1.05rem; }
-.walk-summary span { color: var(--muted); font-size: .88rem; }
-.walk-summary p { margin: 2px 0 0; font-size: .92rem; }
-.walk-summary .share-wrap { position: absolute; top: 12px; right: 12px; }
-.walking-title { margin: 0 0 6px; font-size: 1.05rem; }
 .plan-secondary.is-confirming { border-color: #b42318; color: #b42318; }
 .share-wrap { position: relative; flex: 0 0 42px; margin-top: 2px; }
 .share-button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
@@ -1203,6 +1197,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
   .app[data-walk] .bottom-sheet { position: fixed; left: 0; right: 0; bottom: 0; min-height: 0; max-height: calc(100svh - 160px);
     overflow-y: auto; overscroll-behavior: contain; padding-top: 18px; padding-bottom: 0; scroll-snap-align: none; }
   .app[data-walk="arrived"] .bottom-sheet { max-height: 88svh; padding-top: 0; }
+  .app[data-walk="finished"] .bottom-sheet { max-height: calc(100svh - 48px); padding-top: 0; }
   .app[data-walk] .map-panel { bottom: var(--sheet-h, 236px); }
 }
 
@@ -1219,12 +1214,12 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 
 /* arrival card: the place leads (Postcard, picked in /prototype) */
 .arrival { margin: 0 -18px; }
-.arrival-photo { position: relative; height: 210px; margin: 0; overflow: hidden; border-radius: 22px 22px 0 0; background: #efede6; }
-.arrival-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.arrival-photo.is-ready img { animation: arrival-photo-in 280ms var(--ease-out) 60ms both; }
+.stop-hero { position: relative; height: 210px; margin: 0; overflow: hidden; border-radius: 22px 22px 0 0; background: #efede6; }
+.stop-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.stop-hero.is-ready img { animation: arrival-photo-in 280ms var(--ease-out) 60ms both; }
 @keyframes arrival-photo-in { from { opacity: 0; transform: scale(1.04); } }
-.arrival-photo figcaption { position: absolute; right: 8px; bottom: 6px; padding: 2px 7px; border-radius: 99px; background: #0000008c; color: #fff; font-size: .72rem; }
-.arrival-photo figcaption a { text-decoration: none; }
+.stop-hero figcaption { position: absolute; right: 8px; bottom: 6px; padding: 2px 7px; border-radius: 99px; background: #0000008c; color: #fff; font-size: .72rem; }
+.stop-hero figcaption a { text-decoration: none; }
 .arrival-body { padding: 18px 18px 20px; }
 .arrival:not(:has(.arrival-photo)) .arrival-body { padding-top: 26px; }
 .arrival h2 { margin: 0; font-size: 1.75rem; line-height: 1.1; text-wrap: balance; }
@@ -1277,17 +1272,11 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .find-back strong { display: block; }
 .find-back small { display: block; margin-top: 4px; color: var(--muted); font-size: .86rem; line-height: 1.35; }
 
-/* finds on the finish summary */
-.summary-finds { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
-.summary-finds p { margin: 0; }
-.summary-finds ul { display: flex; margin: 0; padding: 0; list-style: none; }
-.summary-finds li + li { margin-left: -8px; }
-.summary-finds img { display: block; width: 32px; height: 32px; border: 2px solid #EEF5FD; border-radius: 50%; object-fit: cover; }
 
 @media (prefers-reduced-motion: reduce) {
   .nav-banner, .arrival-toast { animation-name: walk-fade; animation-delay: 0ms; }
   .arrival-toast { transform: translateX(-50%); }
-  .arrival-photo.is-ready img { animation-name: walk-fade; animation-delay: 0ms; }
+  .stop-hero.is-ready img { animation-name: walk-fade; animation-delay: 0ms; }
   .arrival-picks button:active, .finds-toggle:active, .find-take:active, .plan-primary:not(:disabled):active, .plan-secondary:not(:disabled):active { transform: none; }
   /* the find card crossfades between its faces instead of flipping */
   .find-face, .find-back, .find-card.is-found .find-front, .find-card.is-found .find-back { transform: none; transition: opacity 200ms var(--ease-out); }
@@ -1305,3 +1294,39 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .your-boston li { display: grid; gap: 4px; }
 .your-boston img { width: 100%; aspect-ratio: 1; border-radius: 12px; object-fit: cover; background: #efede6; }
 .your-boston li span { font-size: .8rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+
+/* finish card: the peak of the walk. Winner first at display size, then what you did; Share owns the bar. */
+.finish { margin: 0 -18px; }
+.finish-photo { height: 240px; }
+.finish-photo.is-ready img { animation-duration: 500ms; animation-delay: 200ms; }
+.finish-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 20px 18px 0;
+  animation: finish-rise 500ms var(--ease-out) 140ms both; }
+.finish:not(:has(.finish-photo)) .finish-head { padding-top: 28px; }
+.finish-winner { margin: 0; font-size: 2.3rem; line-height: 1.02; letter-spacing: -.035em; text-wrap: balance; }
+.finish-winner span { display: block; color: var(--route-dark); font-size: 1.1rem; letter-spacing: -.01em; }
+.finish-head .inline-link { flex-shrink: 0; min-height: 44px; }
+.finish-ask { display: grid; gap: 8px; padding: 26px 18px 0; animation: finish-rise 500ms var(--ease-out) 140ms both; }
+.finish-ask h2 { margin: 0 0 4px; font-size: 2rem; line-height: 1.05; letter-spacing: -.03em; }
+.finish-ask button { min-height: 52px; padding: 8px 16px; border: 1px solid #d8dbd0; border-radius: 14px; background: var(--paper); font-weight: 800; text-align: left;
+  transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out); }
+.finish-ask button:active { transform: scale(.97); }
+.finish-facts { display: grid; gap: 14px; padding: 16px 18px 20px; animation: finish-rise 360ms var(--ease-out) 300ms both; }
+.finish-title { margin: 0; color: var(--muted); font-weight: 700; }
+.finish-stats { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.finish-stats dt { color: var(--muted); font-size: .75rem; font-weight: 700; }
+.finish-stats dd { margin: 0; font-size: 1.45rem; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.finish-finds { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.finish-finds img { display: block; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
+.finish-route { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; }
+.finish-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.finish-actions .plan-secondary { min-height: 48px; }
+.finish-actions .rank-prompt { flex-basis: 100%; }
+.finish-compare { min-height: 44px; }
+.plan-bar .plan-primary svg { vertical-align: -4px; margin-right: 8px; }
+.finish-share-status:empty { display: none; }
+.finish-share-status { position: absolute; left: 18px; right: 18px; bottom: calc(100% + 8px); padding: 8px 12px; border-radius: 12px; background: var(--ink); color: #fff; font-size: .86rem; text-align: center; }
+@keyframes finish-rise { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .finish-ask button:active { transform: none; }
+  .finish-head, .finish-ask, .finish-facts, .finish-photo.is-ready img { animation-name: walk-fade; animation-delay: 0ms; }
+}

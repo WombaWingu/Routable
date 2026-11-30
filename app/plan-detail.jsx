@@ -17,7 +17,8 @@ import { ActivityPhotos, RouteThumb } from "./profile";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
 import { findsForLeg, findsForWalk, foundCount, loadFound } from "../lib/finds.mjs";
-import { ArrivalCard, FindsRow, NextLeg } from "./walk-moments";
+import { ArrivalCard, FindsRow, FinishCard, NextLeg } from "./walk-moments";
+import { resultShareText, shareWalk } from "../lib/share-link.mjs";
 
 const PRICE = {
   PRICE_LEVEL_FREE: "free", PRICE_LEVEL_INEXPENSIVE: "$", PRICE_LEVEL_MODERATE: "$$",
@@ -112,6 +113,12 @@ function DeleteActivity({ label, onDelete }) {
   </div>;
 }
 
+// A T line's chip: its color, with dark text where white wouldn't be readable (Orange, Silver).
+function tChipColors(lineId) {
+  const line = LINES.find(item => item.id === lineFamily(lineId));
+  return { background: line?.color ?? "#575b53", color: line?.darkText ? "#212320" : "#fff" };
+}
+
 function ExcursionSummary({ walk, stats }) {
   const date = walk.completedAt ? new Date(walk.completedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null;
   const price = walk.priceCategory === "FREE" ? "Free" : walk.priceCategory;
@@ -130,7 +137,7 @@ function ExcursionSummary({ walk, stats }) {
       <div><span>Stops</span><strong>{walk.stops.length}</strong></div>
       <div><span>Time</span><strong>{minutesLabel(stats.minutes)}</strong></div>
     </div>
-    {walk.tStation && <span className="t-chip" style={{ background: LINES.find(line => line.id === lineFamily(walk.tLines?.[0]))?.color ?? "#575b53", color: "#fff" }}>
+    {walk.tStation && <span className="t-chip" style={tChipColors(walk.tLines?.[0])}>
       <Icon name="train" size={14}/>{walk.tStation}
     </span>}
     {(price || group) && <div className="activity-details">
@@ -155,6 +162,31 @@ function EndButton({ disabled, onEnd }) {
     onClick={() => asking ? onEnd() : setAsking(true)}>{asking ? "End walk?" : "End"}</button>;
 }
 
+// "Share the result": the phone's share sheet with the result line, or the line copied where there is none.
+function ShareResultButton({ title, text, url }) {
+  const [status, setStatus] = useState("");
+  useEffect(() => {
+    if (!status) return;
+    const timer = setTimeout(() => setStatus(""), 2500);
+    return () => clearTimeout(timer);
+  }, [status]);
+  async function share() {
+    const result = await shareWalk({ title, text, url });
+    setStatus(result === "copied" ? "Copied. Paste it in your group chat." : result === "failed" ? "Couldn’t share from this browser." : "");
+  }
+  return <>
+    <button type="button" className="plan-primary" onClick={share}><HugeiconsIcon icon={Share08Icon} size={19}/>Share the result</button>
+    <span className="share-status finish-share-status" role="status">{status}</span>
+  </>;
+}
+
+// "Which walk was better?" sits behind a quiet link on the finish card, so it doesn't compete with sharing.
+function CompareLink({ children }) {
+  const [open, setOpen] = useState(false);
+  return open ? children
+    : <button type="button" className="inline-link finish-compare" onClick={() => setOpen(true)}>Compare with walks you’ve done</button>;
+}
+
 // Share this premade walk: the phone's share sheet, or the link copied where there is none.
 function ShareButton({ onShare, title }) {
   const [status, setStatus] = useState("");
@@ -175,7 +207,7 @@ function ShareButton({ onShare, title }) {
   </span>;
 }
 
-export function PlanDetail({ walk, stats, suggestData, step, arrived = false, location = null, complete, selected, onDirections,
+export function PlanDetail({ walk, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onFork, rankSlot, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav,
   favorite = false, onFavorite, onShare, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false, completionError }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
@@ -221,7 +253,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
 
   return <div className={`plan-detail ${favorite ? "is-favorite" : ""} ${walking ? "is-walking" : ""}`}>
     {!walking && <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>All walks</button>}
-    {walking ? null : loggedExcursion
+    {walking || complete ? null : loggedExcursion
       ? <ExcursionSummary walk={walk} stats={stats}/>
       : <>
           <div className="plan-label">{label}</div>
@@ -250,22 +282,14 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
     {walking && arrived && <ArrivalCard stop={here} order={here.placeId ? ORDER_LINES[here.placeId] : null}
       visited={walk.stops.slice(0, step + 1)} pick={pick} onPick={setPick}/>}
     {completionError && <p className="route-warning" role="alert">{completionError}</p>}
-    {complete && <section className="walk-summary" role="status" aria-label="Walk completed">
-      <strong><Icon name="check" size={17}/> Walk complete</strong>
-      <span>{[walk.title, `${walk.stops.length} stops`, `${stats.miles} mi`, took ? minutesLabel(took) : null].filter(Boolean).join(" · ")}</span>
-      {pick && <p>Your pick: <b>{pick}</b></p>}
-      {walkFinds.length > 0 && <div className="summary-finds">
-        <p><b>{foundCount(walkFinds, found)}/{walkFinds.length}</b> finds</p>
-        <ul>{walkFinds.filter(find => found[find.id]).map(find => <li key={find.id}>
-          <img src={found[find.id].photo} alt={find.name}/>
-        </li>)}</ul>
-      </div>}
-      {onShare && <ShareButton onShare={onShare} title={walk.title}/>}
-    </section>}
-    {rankSlot}
-    {routing}
+    {complete && <FinishCard walk={walk} stats={stats} took={took} pick={pick} onPick={setPick} finds={walkFinds} found={found}
+      actions={<div className="finish-actions">
+        <button type="button" className="plan-secondary" disabled={savingCompletion} onClick={onAdvance}>Walk it again</button>
+        {rankSlot && <CompareLink>{rankSlot}</CompareLink>}
+      </div>}/>}
+    {!complete && routing}
 
-    {!walking && walk.tStation && <section className="t-card" aria-label="Getting there by T">
+    {!walking && !complete && walk.tStation && <section className="t-card" aria-label="Getting there by T">
       <div className="t-card-head">
         <span className="t-card-lines">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>
         <strong>{lines.length ? `${lines.map(line => line.id).join(" / ")} Line at ${walk.tStation}` : walk.tStation}</strong>
@@ -273,11 +297,11 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
       <p>Nearest T stop to the start.</p>
     </section>}
 
-    {!walking && legs.length > 0 && travel && <p className="plan-travel">
+    {!walking && !complete && legs.length > 0 && travel && <p className="plan-travel">
       <Icon name="route" size={15}/>{travel.known ? `About ${minutesLabel(travel.minutes)} getting between stops` : "Working out travel time…"}
       <span>Tap Options on a leg to go by bike or T.</span>
     </p>}
-    {!walking && <ol className="plan-stops">
+    {!walking && !complete && <ol className="plan-stops">
       {walk.stops.map((stop, index) => {
         const price = PRICE[stop.priceLevel];
         const leg = index > 0 ? legs[index - 1] : null;
@@ -320,14 +344,18 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
       <NextLeg stop={nextStop} minutes={legs[step]?.minutes ?? null}/>
       <button type="button" className="plan-primary" onClick={onAdvance}>Walk to {nextStop.name}</button>
     </div>}
-    {!(walking && arrived) && (walking || !loggedExcursion || !onDeleteActivity) && <div className="plan-bar">
+    {complete && !walking && <div className="plan-bar">
+      <ShareResultButton title={walk.title} url={shareUrl}
+        text={resultShareText({ title: walk.title, winner: pick, found: foundCount(walkFinds, found), total: walkFinds.length })}/>
+    </div>}
+    {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !onDeleteActivity) && <div className="plan-bar">
       {walking
         ? <EndButton disabled={savingCompletion} onEnd={onEndWalk}/>
         : <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>}
       {!walking && onDeleteActivity
         ? <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>
         : <button type="button" className="plan-primary" disabled={savingCompletion} onClick={onAdvance}>
-            {savingCompletion ? "Saving…" : !walking ? complete ? "Do it again" : "Start walk" : lastStop ? "We’re here · finish" : "We’re here"}
+            {savingCompletion ? "Saving…" : !walking ? "Start walk" : lastStop ? "We’re here · finish" : "We’re here"}
           </button>}
     </div>}
   </div>;
