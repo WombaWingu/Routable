@@ -6,6 +6,7 @@ import { Icon } from "./icons";
 import { useEffect, useRef, useState } from "react";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
+import { perPersonCost } from "../lib/routes.mjs";
 
 export const LINES = [
   { id: "Red", color: "#DA291C" },
@@ -26,10 +27,16 @@ export function duration(min) {
   return `about ${hrs} ${hrs === 1 ? "hr" : "hrs"}`;
 }
 
-export const costLabel = cost => (cost === "free" ? "Free" : cost) || null;
+// "$", or "$ · ~$6 each" when the walk's cost note gives a total for a group ("About $18 for three").
+// Never a guess: no such note, no per-person figure.
+export function costLabel(cost, note) {
+  const label = (cost === "free" ? "Free" : cost) || null;
+  const each = perPersonCost(note);
+  return label && each ? `${label} · ${each}` : label;
+}
 
 export function summary(walk) {
-  return [`${walk.stops.length} stops`, duration(walk.durationMin), costLabel(walk.cost)]
+  return [`${walk.stops.length} stops`, duration(walk.durationMin), costLabel(walk.cost, walk.costNote)]
     .filter(Boolean).join(" · ");
 }
 

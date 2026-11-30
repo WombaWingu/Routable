@@ -10,7 +10,7 @@ import { Icon } from "./icons";
 import { RouteList, StartHere } from "./route-list";
 import { RouteFilters } from "./route-filters";
 import { PlaceProfile } from "./place-profile";
-import { DirectionsPanel, TRAVEL_MODES } from "./directions-panel";
+import { DirectionsPanel } from "./directions-panel";
 import { PlanDetail } from "./plan-detail";
 import { PlanEditor } from "./plan-editor";
 import { ProfilePage, RankPrompt } from "./profile";
@@ -112,7 +112,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [draftTitle, setDraftTitle] = useState("");
   const [removed, setRemoved] = useState(null);   // last removed stop, for Undo
   const [editFrom, setEditFrom] = useState("list");
-  const [toStartMode, setToStartMode] = useState("WALKING");
   // In-app directions: where to, how, and the result. Your location is used for the request only, never stored.
   const [dirTarget, setDirTarget] = useState(null);        // { name, point, placeId? }
   const [dirMode, setDirMode] = useState("WALKING");
@@ -970,31 +969,19 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             onDeleteActivity={selectedCompletionId ? deleteSelectedActivity
               : profile.customWalks.some(item => item.id === walk.id) ? deleteSelectedCustomWalk : null}
             deleteLabel={walk.category === "Logged excursion" || profile.customWalks.some(item => item.id === walk.id) ? "Delete walk" : "Delete activity"}
-            routing={<>
+            notices={<>
                 {planNotice && <p className="plan-notice" role="status"><Icon name="check" size={16}/>{planNotice}</p>}
                 {walk.warnings?.length > 0 && <p className="route-warning">{walk.warnings.join(" ")}</p>}
-
-                {step == null && <section className="to-start" aria-labelledby="to-start-title">
-                  <div className="to-start-heading">
-                    <h3 id="to-start-title">Get to start</h3>
-                    <div className="travel-modes" role="group" aria-label="Travel mode to the start">
-                      {TRAVEL_MODES.map(([mode, label]) => <button key={mode} type="button"
-                        aria-pressed={toStartMode === mode} onClick={() => setToStartMode(mode)}>{label}</button>)}
-                    </div>
-                  </div>
-                  <button className="catalog-button directions-start" type="button" disabled={!selectedCompletionId && !googleMapsConfigured}
-                    onClick={() => {
-                      if (selectedCompletionId) {
-                        advance();
-                        collapseSheet();
-                      } else openDirections({ name: walk.stops[0].name, point: walk.stops[0].point, placeId: walk.stops[0].placeId }, toStartMode);
-                    }}>
-                    <Icon name={TRAVEL_MODES.find(([mode]) => mode === toStartMode)?.[2] ?? "walk"} size={16}/>Directions to {walk.stops[0].name}
-                  </button>
-                </section>}
-
-
             </>}
+            routing={step == null && <button className="catalog-button directions-start" type="button" disabled={!selectedCompletionId && !googleMapsConfigured}
+                onClick={() => {
+                  if (selectedCompletionId) {
+                    advance();
+                    collapseSheet();
+                  } else openDirections({ name: walk.stops[0].name, point: walk.stops[0].point, placeId: walk.stops[0].placeId });
+                }}>
+                <Icon name="walk" size={16}/>Directions to {walk.stops[0].name}
+              </button>}
             rankSlot={complete && !profile.ranking.includes(walk.id) && <RankPrompt newId={walk.id} ranking={profile.ranking}
               titleOf={id => allWalks.find(item => item.id === id)?.title ?? profile.completions.find(c => c.walkId === id)?.title ?? id}
               onDone={ranking => updateProfile({ ranking })}/>}/>
@@ -1004,7 +991,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             startSlot={<StartHere start={start} routes={startRoutes} locating={startLocating} error={startError}
               onUseLocation={startFromLocation} onClear={() => setStart(null)} onPick={planFromStart}/>}
             filtered={anyActive(filters)} onClear={() => setFilters(emptyFilters)}
-            filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts} optionCounts={panelCounts}/>}/>}
+            filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts} optionCounts={panelCounts} resultCount={availableWalks.length}/>}/>}
     </section>
     {placeProfile && <PlaceProfile key={placeProfile.placeId} placeId={placeProfile.placeId} fallback={placeProfile.fallback} onWalk={placeProfile.onWalk}
       onClose={closePlace} addLabel={addLabelFor(placeProfile.placeId)} onStart={view === "list" ? startFromPlace : undefined}

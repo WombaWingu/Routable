@@ -208,12 +208,12 @@ function ShareButton({ onShare, title }) {
 }
 
 export function PlanDetail({ walk, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
-  onBack, onSelectStop, onAdvance, onEndWalk, onFork, rankSlot, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav,
+  onBack, onSelectStop, onAdvance, onEndWalk, onFork, rankSlot, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav,
   favorite = false, onFavorite, onShare, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false, completionError }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
   const label = [theme, walk.area].filter(Boolean).join(" · ");
-  const meta = [`${walk.stops.length} stops`, duration(walk.durationMin), costLabel(walk.cost), `${stats.miles} mi walk`].filter(Boolean).join(" · ");
+  const meta = [`${walk.stops.length} stops`, duration(walk.durationMin), costLabel(walk.cost, walk.costNote), `${stats.miles} mi walk`].filter(Boolean).join(" · ");
 
   // "Keep going": 2-stop extensions from the last stop, scored by lib/suggest (same logic as the main app):
   // where people go next, distance, popularity, what fits (bakery after a museum, bars at night), open when you'd arrive.
@@ -287,15 +287,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
         <button type="button" className="plan-secondary" disabled={savingCompletion} onClick={onAdvance}>Walk it again</button>
         {rankSlot && <CompareLink>{rankSlot}</CompareLink>}
       </div>}/>}
-    {!complete && routing}
-
-    {!walking && !complete && walk.tStation && <section className="t-card" aria-label="Getting there by T">
-      <div className="t-card-head">
-        <span className="t-card-lines">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>
-        <strong>{lines.length ? `${lines.map(line => line.id).join(" / ")} Line at ${walk.tStation}` : walk.tStation}</strong>
-      </div>
-      <p>Nearest T stop to the start.</p>
-    </section>}
+    {!complete && notices}
 
     {!walking && !complete && legs.length > 0 && travel && <p className="plan-travel">
       <Icon name="route" size={15}/>{travel.known ? `About ${minutesLabel(travel.minutes)} getting between stops` : "Working out travel time…"}
@@ -319,6 +311,19 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
         </Fragment>;
       })}
     </ol>}
+
+    {/* Getting there: the T stop is where the group meets, then one Directions button to the first stop */}
+    {!walking && !complete && (walk.tStation || routing) && <section className="getting-there" aria-labelledby="getting-there-title">
+      <h3 id="getting-there-title">Getting there</h3>
+      {walk.tStation && <div className="t-card">
+        <div className="t-card-head">
+          <span className="t-card-lines">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>
+          <strong>Meet at {walk.tStation}</strong>
+        </div>
+        <p>{lines.length ? `${lines.map(line => line.id).join(" / ")} Line · ` : ""}the nearest T stop to {walk.stops[0].name}.</p>
+      </div>}
+      {routing}
+    </section>}
 
     {complete && keepGoing.length > 0 && <section className="keep-going" aria-labelledby="keep-going-title">
       <h3 id="keep-going-title">Keep going after {last.name}</h3>

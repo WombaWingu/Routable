@@ -10,14 +10,19 @@ import { LINES } from "./route-list";
 import { CATEGORIES, FILTER_GROUPS, activeChips, anyActive, emptyFilters, panelCount, toggleOption } from "../lib/route-filters.mjs";
 
 const lineColor = id => LINES.find(line => line.id === id)?.color;
-const PANEL_ORDER = ["with", "when", "time", "cost", "line"].map(id => FILTER_GROUPS.find(group => group.id === id));
+const groups = ids => ids.map(id => FILTER_GROUPS.find(group => group.id === id));
+// The two questions a group actually asks first; the rest wait behind "More filters".
+const MAIN = groups(["with", "cost"]);
+const MORE = groups(["when", "time", "line"]);
 
-export function RouteFilters({ filters, onChange, counts, optionCounts = {} }) {
+export function RouteFilters({ filters, onChange, counts, optionCounts = {}, resultCount }) {
   const [open, setOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const morePicked = filters.categories.length + MORE.reduce((sum, group) => sum + filters[group.id].length, 0);
+  const showMore = moreOpen || morePicked > 0; // a filter that's on never hides
   const chips = [...filters.categories.map(value => ({ group: "categories", value, label: value })), ...activeChips(filters)];
   const inPanel = panelCount(filters);
 
-  // Who it's for and when come first (the questions a group actually asks), then category, then the details.
   const groupFieldset = group => <fieldset key={group.id}>
     <legend>{group.label}</legend>
     <div>
@@ -51,20 +56,29 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {} }) {
     <div className="filter-panel" id="filter-panel" hidden={!open}>
       <div className="filter-panel-head">
         <strong>Find a walk</strong>
-        <button type="button" className="filter-done" onClick={() => setOpen(false)}>Done</button>
       </div>
-      {PANEL_ORDER.slice(0, 2).map(groupFieldset)}
-      <fieldset>
-        <legend>Category</legend>
-        <div>
-          {CATEGORIES.map(category => <button key={category} type="button" className="chip chip-tag" aria-pressed={filters.categories.includes(category)}
-            disabled={!counts[category] && !filters.categories.includes(category)}
-            onClick={() => onChange(f => toggleOption(f, "categories", category))}>
-            {category}<span className="chip-count">{counts[category]}</span>
-          </button>)}
-        </div>
-      </fieldset>
-      {PANEL_ORDER.slice(2).map(groupFieldset)}
+      {MAIN.map(groupFieldset)}
+      <button type="button" className="filter-more" aria-expanded={showMore} aria-controls="filter-more"
+        onClick={() => setMoreOpen(value => !value)}>
+        More filters{morePicked > 0 && <span className="filter-badge">{morePicked}</span>}
+        <Icon name={showMore ? "chevronUp" : "chevronDown"} size={15}/>
+      </button>
+      <div id="filter-more" hidden={!showMore}>
+        <fieldset>
+          <legend>Category</legend>
+          <div>
+            {CATEGORIES.map(category => <button key={category} type="button" className="chip chip-tag" aria-pressed={filters.categories.includes(category)}
+              disabled={!counts[category] && !filters.categories.includes(category)}
+              onClick={() => onChange(f => toggleOption(f, "categories", category))}>
+              {category}<span className="chip-count">{counts[category]}</span>
+            </button>)}
+          </div>
+        </fieldset>
+        {MORE.map(groupFieldset)}
+      </div>
+      <button type="button" className="plan-primary filter-show" onClick={() => setOpen(false)}>
+        {resultCount === 0 ? "No walks match" : `Show ${resultCount} ${resultCount === 1 ? "walk" : "walks"}`}
+      </button>
     </div>
 
     {/* below the panel: picking a filter never pushes the chips you're tapping */}
