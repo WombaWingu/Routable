@@ -121,5 +121,5 @@ Sheet height changes jump; banner, photo, winner and toast keep their fades with
 - Never write test data to Supabase; test with unsaved walks.
 - **Founder content (TODO(founder)):** "Order:" lines for Market to Harbor's 4 stops; 3–5 finds (name, one-line hint, point, optional why-it-matters, which leg).
 - **Open, needs the founder:**
-  - Arrival: does the sheet rise into a card (this draft), or does the progress strip morph in place? → `/ask-emil`.
+  - ~~Arrival: sheet rises into a card, or the progress strip morphs in place?~~ **Settled (`/ask-emil`, 2026-11-29): the sheet rises.** Arrival happens 4× per walk, which puts it in the "occasional" tier (drawer-style motion, 200–500ms). The rising sheet is one container entrance that carries its content and moves along the axis the strip already uses (spatial consistency). A morph in place changes width and height between two rich states, and choreograph says to sequence that (old content out, new in), which adds a visible wait on every arrival and needs measured-height animation in plain CSS. The strip can still say "Arrived" for the instant before the sheet moves.
   - Arrival card and finish card layouts → `/prototype`, pick a variant before building.
