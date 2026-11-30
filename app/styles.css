@@ -469,7 +469,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .plan-secondary, .plan-primary { min-height: 52px; border-radius: 99px; font-weight: 800; font-size: var(--text-md); }
 .plan-secondary { flex: 0 0 auto; padding: 0 22px; background: var(--surface); border: 1px solid var(--line-strong); }
 .plan-primary { flex: 1; border: 0; background: var(--route-dark); color: var(--on-accent); }
-.plan-primary:hover { background: var(--route-press); }
+@media (hover: hover) and (pointer: fine) { .plan-primary:hover { background: var(--route-press); } }
 .plan-delete-control { position: relative; display: grid; flex: 1; }
 .activity-delete-button { width: 100%; min-height: 52px; padding: 0 24px; border: 0; border-radius: 99px; background: var(--danger); color: var(--on-accent); font: inherit; font-weight: 900; }
 .activity-delete-button:hover { background: var(--danger); }
@@ -1273,7 +1273,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .walk-strip .inline-link { min-height: 32px; }
 
 /* the turn-by-turn banner comes in once the sheet has made room */
-.nav-banner { animation: nav-in 240ms var(--ease-out) 120ms both; }
+.nav-banner { animation: nav-in 240ms var(--ease-out) both; }
 @keyframes nav-in { from { opacity: 0; transform: translateY(-8px); } }
 
 /* arrival card: the place leads (Postcard, picked in /prototype) */
@@ -1293,14 +1293,15 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .arrival-picks h3 { margin: 0 0 2px; font-size: var(--text-md); }
 .arrival-picks button { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 8px 16px;
   border: 1px solid var(--line-strong); border-radius: 14px; background: var(--paper); font-weight: 700; text-align: left;
-  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out); }
+  transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease; }
 .arrival-picks button:active { transform: scale(.97); }
 .arrival-picks button[aria-pressed="true"] { border-color: var(--route); background: var(--accent-soft); color: var(--route-dark); }
 .arrival-bar { flex-direction: column; align-items: stretch; }
 .arrival-next { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: var(--text-md); }
 .arrival-next b { color: var(--ink); }
 .arrival-next em { margin-left: auto; font-style: normal; font-weight: 800; color: var(--route-dark); font-variant-numeric: tabular-nums; }
-.plan-primary { transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.plan-primary { transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+.plan-secondary { transition: transform 160ms var(--ease-out); }
 .plan-primary:not(:disabled):active, .plan-secondary:not(:disabled):active { transform: scale(.97); }
 
 /* the undo toast lands as the sheet settles */
@@ -1310,6 +1311,10 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .arrival-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arrival-toast button { flex-shrink: 0; min-height: 36px; padding: 0 14px; border: 0; border-radius: 99px; background: rgb(255 255 255 / .14); color: var(--on-accent); font-weight: 800; }
 @keyframes arrival-toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
+.arrival-toast.is-leaving { animation: arrival-toast-out 150ms var(--ease-out) both; pointer-events: none; }
+@keyframes arrival-toast-out { to { opacity: 0; transform: translate(-50%, 4px); } }
+@media (prefers-reduced-motion: reduce) { .arrival-toast.is-leaving { animation-name: walk-fade-out; } }
+@keyframes walk-fade-out { to { opacity: 0; } }
 
 /* finds on this stretch */
 .finds { width: 100%; }

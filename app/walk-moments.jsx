@@ -123,11 +123,16 @@ export function NextLeg({ stop, minutes }) {
 }
 
 // "Arrived at Mike's · Undo" for 5 seconds after tapping We're here, in case it was a slip.
+// After 5 s it leaves (150 ms, quicker than its 200 ms entrance); Undo takes it away at once with the card.
 export function ArrivalToast({ name, onUndo }) {
-  const [shown, setShown] = useState(true);
-  useEffect(() => { const timer = setTimeout(() => setShown(false), 5000); return () => clearTimeout(timer); }, []);
-  if (!shown) return null;
-  return <div className="arrival-toast" role="status">
+  const [state, setState] = useState("shown"); // shown | leaving | gone
+  useEffect(() => {
+    if (state === "gone") return;
+    const timer = setTimeout(() => setState(state === "shown" ? "leaving" : "gone"), state === "shown" ? 5000 : 150);
+    return () => clearTimeout(timer);
+  }, [state]);
+  if (state === "gone") return null;
+  return <div className={`arrival-toast ${state === "leaving" ? "is-leaving" : ""}`} role="status">
     <span>Arrived at {name}</span>
     <button type="button" onClick={onUndo}>Undo</button>
   </div>;
