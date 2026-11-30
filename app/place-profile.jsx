@@ -31,9 +31,9 @@ function Review({ review }) {
 
 /**
  * placeId: Google place id. fallback: what we already know (name, address, point) so the card
- * isn't empty while loading. addLabel / onAdd: the "Add to plan" action, or none.
+ * isn't empty while loading. addLabel / onAdd: the "Add to walk" action, or none.
  */
-export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDirections }) {
+export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDirections, onStart }) {
   const dialog = useRef(null);
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
@@ -44,7 +44,7 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
     let active = true;
     setProfile(null); setError(""); setShowHours(false);
     fetchPlaceProfile(placeId).then(result => { if (active) setProfile(result); })
-      .catch(() => { if (active) setError("Couldn’t load details for this place. Check that Places API (New) is enabled for the key."); });
+      .catch(() => { if (active) setError("Couldn’t load this place’s details. Try again in a moment."); });
     return () => { active = false; };
   }, [placeId]);
 
@@ -53,13 +53,13 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
   const directions = p.point
     ? `https://www.google.com/maps/dir/?api=1&destination=${p.point.join(",")}&destination_place_id=${placeId}&travelmode=walking`
     : p.mapsUrl;
-  const canAdd = addLabel === "Add to plan";
+  const canAdd = addLabel === "Add to walk";
 
   return <dialog ref={dialog} className="place-profile" aria-labelledby="place-profile-name" onClose={onClose}
     onClick={event => { if (event.target === dialog.current) dialog.current.close(); }}>
     <div className="place-profile-inner">
       <form method="dialog" className="place-close-form"><button className="place-close" aria-label="Close place"><Icon name="close" size={18}/></button></form>
-      {(p.photos.length > 0 || !profile) && <div className={`place-photos ${profile ? "" : "loading"}`}>
+      {(p.photos.length > 0 || (!profile && !error)) && <div className={`place-photos ${profile ? "" : "loading"}`}>
         {p.photos.map((photo, i) => <figure key={photo.src}>
           {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
           <img src={photo.src} alt={i === 0 ? p.name : ""} loading={i ? "lazy" : "eager"}/>
@@ -88,8 +88,11 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
             : <a href={directions} target="_blank" rel="noreferrer"><span><Icon name="route" size={18}/></span>Directions</a>}
           {p.website && <a href={p.website} target="_blank" rel="noreferrer"><span><Icon name="external" size={18}/></span>Website</a>}
           {p.phone && <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}><span><Icon name="phone" size={18}/></span>Call</a>}
+          {onStart && p.point && <button type="button" onClick={() => { onStart({ name: p.name, point: p.point, placeId }); dialog.current.close(); }}>
+            <span><Icon name="locate" size={18}/></span>Start here
+          </button>}
           {onAdd && <button type="button" disabled={!canAdd} onClick={() => { onAdd(profile ?? fallback); dialog.current.close(); }}>
-            <span><Icon name={canAdd ? "plus" : "check"} size={18}/></span>{canAdd ? "Add to plan" : addLabel}
+            <span><Icon name={canAdd ? "plus" : "check"} size={18}/></span>{canAdd ? "Add to walk" : addLabel}
           </button>}
         </div>
 

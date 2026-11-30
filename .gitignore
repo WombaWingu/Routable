@@ -9,3 +9,5 @@
 
 .DS_Store
 *.log
+# design-checker cache (local)
+.impeccable/hook.cache.json

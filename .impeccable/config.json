@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "app/styles.css"
+        ],
+        "createdAt": "2026-11-29T23:06:26.608Z",
+        "reason": "assistant triage: .stars .half uses a hard 50% stop to draw a half-filled rating star, a data glyph, not decorative gradient text; predates this session"
+      }
+    ]
+  }
+}

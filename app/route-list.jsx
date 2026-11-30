@@ -62,12 +62,44 @@ function ListTabs({ tab, onTab, favoriteCount }) {
   </div>;
 }
 
+// "Start here": routes from your location or a place you picked (Start here on its card). Same look as "Keep going".
+export function StartHere({ start, routes, locating, error, onUseLocation, onClear, onPick }) {
+  if (!start) return <section className="keep-going start-here" aria-labelledby="start-here-title">
+    <h3 id="start-here-title">Where are you starting?</h3>
+    <p>Get three stops nearby, picked from where people go next and what’s open. Or open any place and tap Start here.</p>
+    <button type="button" className="start-here-locate" disabled={locating} onClick={onUseLocation}>
+      <span className="keep-going-path"><Icon name="locate" size={15}/>{locating ? "Finding you…" : "Suggest routes from my location"}</span>
+    </button>
+    {error && <p className="start-here-error" role="alert">{error}</p>}
+  </section>;
+  return <section className="keep-going start-here" aria-labelledby="start-here-title">
+    <div className="start-here-head">
+      <h3 id="start-here-title">Routes from {start.name}</h3>
+      <button type="button" className="start-here-clear" aria-label="Clear starting point" onClick={onClear}><Icon name="close" size={16}/></button>
+    </div>
+    {routes.length
+      ? <><p>Three stops nearby, picked from where people go next and what’s open. Tap one to make it your walk.</p>
+        <ul>
+          {routes.map(route => <li key={route.stops.map(stop => stop.placeId).join()}>
+            <button type="button" onClick={() => onPick(route)}>
+              <span className="keep-going-path">{route.stops.map((stop, index) => <span key={stop.placeId}>
+                {index > 0 && <Icon name="arrow" size={13}/>}{stop.name}
+              </span>)}</span>
+              <small>About {route.walkMin} min of walking</small>
+            </button>
+          </li>)}
+        </ul></>
+      : <p>No walk stops are within 20 minutes of here yet. Try a spot closer to downtown.</p>}
+  </section>;
+}
+
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
-  tab = "all", onTab, favoriteIds = new Set() }) {
+  tab = "all", onTab, favoriteIds = new Set(), startSlot = null }) {
   return <section className="route-list" aria-labelledby="more-walks">
     <h2 id="more-walks" className="list-title">Explore Boston <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}</span></h2>
     {onTab && <ListTabs tab={tab} onTab={onTab} favoriteCount={favoriteIds.size}/>}
     {status && <p className="routes-status" role="status">{status}</p>}
+    {startSlot}
     {filterBar}
     <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace}/>
 

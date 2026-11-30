@@ -75,6 +75,7 @@ function PlaceField({ fieldId, location, number, onChange }) {
 }
 
 function RouteBuilderMap({ locationNumber, locations, current, route, onPick }) {
+  const [mapFailed, setMapFailed] = useState(false); // Google Maps unavailable: hide the empty box, point to search
   const selected = locations.filter(location => location.point);
   const stops = selected.map((location, index) => ({
     id: location.placeId ? `google:${location.placeId}` : `log-stop:${index}`,
@@ -115,15 +116,16 @@ function RouteBuilderMap({ locationNumber, locations, current, route, onPick }) 
     } catch {}
   }
 
-  const status = route.status === "building" ? "Building the excursion route…"
+  const status = mapFailed ? `The map isn’t available right now. Search for location ${locationNumber} above instead.`
+    : route.status === "building" ? "Building the walk’s route…"
     : route.status === "error" ? route.error
-    : route.path.length ? "Excursion route updated."
+    : route.path.length ? "Route updated."
     : current?.point ? `Tap another place to change location ${locationNumber}.`
     : `Tap a place or anywhere on the map to choose location ${locationNumber}.`;
 
   return <>
-    <div className="log-start-map">
-      <GoogleBostonMap walk={walk} walks={walks} selected={null} onSelect={noop} activeWalkId={null}
+    <div className="log-start-map" hidden={mapFailed}>
+      <GoogleBostonMap onFail={() => setMapFailed(true)} walk={walk} walks={walks} selected={null} onSelect={noop} activeWalkId={null}
         onOpenWalk={noop} focusPath={focusPath} popularIds={BUILDER_ROUTE_IDS}
         onPlaceClick={pickPlace} onMapClick={pickMapPoint} showTransitToggle={false} alwaysShowPlaces/>
     </div>
@@ -204,17 +206,17 @@ function NewExcursionForm({ onBack, onBegin, initialDraft }) {
       await startActiveExcursion(excursion);
       onBegin(excursion);
     } catch (error) {
-      setStartError(error.message || "Couldn’t start the excursion.");
+      setStartError(error.message || "Couldn’t start the walk.");
     } finally {
       setStarting(false);
     }
   }
 
   return <section className="log-form-page" aria-labelledby="new-excursion-title">
-    <button type="button" className="log-form-back" disabled={starting} onClick={onBack} aria-label="Back to excursion options">← Back</button>
+    <button type="button" className="log-form-back" disabled={starting} onClick={onBack} aria-label="Back to log options">← Back</button>
     <div className="log-form-content">
       <div className="log-form-section">
-        <label id="new-excursion-title" htmlFor="new-excursion-name">Name your excursion</label>
+        <label id="new-excursion-title" htmlFor="new-excursion-name">Name your walk</label>
         <input id="new-excursion-name" type="text" value={name} onChange={event => setName(event.target.value)}
           placeholder="Example: Saturday in the North End" autoComplete="off"/>
       </div>
@@ -239,8 +241,12 @@ function NewExcursionForm({ onBack, onBegin, initialDraft }) {
         {current?.error && <p className="log-map-status error" role="status">{current.error}</p>}
       </div>
       {startError && <p className="log-save-error" role="alert">{startError}</p>}
+      {!starting && (!name.trim() || !firstStop.point || !firstStop.placeId) && <p className="log-begin-hint" id="begin-hint">
+        {!name.trim() && !firstStop.placeId ? "Name your walk and pick a first stop to begin." : !name.trim() ? "Name your walk to begin." : "Pick a first stop to begin."}
+      </p>}
       <button type="button" className="log-finish" disabled={starting || !name.trim() || !firstStop.point || !firstStop.placeId}
-        onClick={begin}>{starting ? "Starting excursion…" : "Begin"}</button>
+        aria-describedby={!name.trim() || !firstStop.placeId ? "begin-hint" : undefined}
+        onClick={begin}>{starting ? "Starting walk…" : "Begin"}</button>
     </div>
   </section>;
 }
@@ -267,6 +273,7 @@ function ActiveExcursion({ excursion, visible, onEnd, sharedRoutes }) {
   const [nextStop, setNextStop] = useState(emptyStop);
   const [addingStop, setAddingStop] = useState(false);
   const [name, setName] = useState(excursion.name);
+  const [mapFailed, setMapFailed] = useState(false);
   const [savedName, setSavedName] = useState(excursion.name);
   const [failedName, setFailedName] = useState(null);
   const [arrivedCount, setArrivedCount] = useState(0);
@@ -360,7 +367,7 @@ function ActiveExcursion({ excursion, visible, onEnd, sharedRoutes }) {
     try {
       await action();
     } catch (error) {
-      setSaveError(error.message || "Couldn’t update the excursion.");
+      setSaveError(error.message || "Couldn’t update the walk.");
     } finally {
       busy.current = false;
       setSaving("");
@@ -377,7 +384,7 @@ function ActiveExcursion({ excursion, visible, onEnd, sharedRoutes }) {
           setSavedName(trimmedName);
         } catch (error) {
           setFailedName(trimmedName);
-          throw new Error(error.message || "Couldn’t save the excursion name. Edit it to try again.");
+          throw new Error(error.message || "Couldn’t save the walk’s name. Edit it to try again.");
         }
       });
     }, 600);
@@ -390,7 +397,7 @@ function ActiveExcursion({ excursion, visible, onEnd, sharedRoutes }) {
     save("Adding stop…", async () => {
       if (!nextStop.placeId) throw new Error("Choose a searchable place or address to save this stop.");
       if (stops.some(stop => stop.placeId === nextStop.placeId)) {
-        throw new Error("This place is already a stop on the excursion.");
+        throw new Error("This place is already a stop on this walk.");
       }
       const previousStop = stops.at(-1);
       const nextTrip = await fetchDirections(previousStop.point, nextStop.point, mode).catch(() => null);
@@ -405,7 +412,7 @@ function ActiveExcursion({ excursion, visible, onEnd, sharedRoutes }) {
 
   function finishExcursion() {
     if (!name.trim()) return;
-    save("Finishing excursion…", async () => {
+    save("Finishing walk…", async () => {
       const legs = stops.map((stop, index) => excursionLeg(
         plannedTrips[index], stops[index - 1]?.point ?? initialOrigin.current, stop.point,
       ));
@@ -413,7 +420,7 @@ function ActiveExcursion({ excursion, visible, onEnd, sharedRoutes }) {
       const locationsById = new Map(stops.map(stop => [stop.placeId, stop]));
       const locations = savedIds.map(id => locationsById.get(id));
       if (locations.length !== stops.length || locations.some(stop => !stop)) {
-        throw new Error("The saved stops could not be matched to this excursion.");
+        throw new Error("The saved stops could not be matched to this walk.");
       }
       const path = [];
       for (const leg of legs) {
@@ -434,21 +441,22 @@ function ActiveExcursion({ excursion, visible, onEnd, sharedRoutes }) {
     });
   }
 
-  return <section className="log-form-page" aria-label="Active excursion">
+  return <section className="log-form-page" aria-label="Walk in progress">
     <div className="log-form-content">
       <div className="log-form-section">
-        <input className="active-excursion-name" type="text" aria-label="Excursion name" value={name}
-          readOnly={saving === "Finishing excursion…"}
+        <input className="active-excursion-name" type="text" aria-label="Walk name" value={name}
+          readOnly={saving === "Finishing walk…"}
           onChange={event => {
             setFailedName(null);
             setName(event.target.value);
           }} required/>
         <p>{destination ? `On the way to Stop ${arrivedCount + 1} · ${destination.label}` : "All stops reached"}</p>
         {destination && <p>{TRAVEL_MODES.find(([value]) => value === mode)?.[1]}{trip && ` · ${minutesLabel(trip.minutes)} expected`}</p>}
-        <div className="log-start-map" ref={routeMap}>
-          {visible && <GoogleBostonMap walk={EMPTY_WALK} walks={NO_WALKS} selected={null} onSelect={noop}
+        <div className="log-start-map" ref={routeMap} hidden={mapFailed}>
+          {visible && <GoogleBostonMap onFail={() => setMapFailed(true)} walk={EMPTY_WALK} walks={NO_WALKS} selected={null} onSelect={noop}
             directions={directions} location={location} showTransitToggle={false}/>}
         </div>
+        {mapFailed && <p className="log-map-status" role="status">The map isn’t available right now. Your stops still work below.</p>}
         {(locationStatus || tripStatus) && <p className="log-map-status" role="status">{locationStatus || tripStatus}</p>}
       </div>
 
@@ -543,10 +551,10 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
   const canFinish = Boolean(name.trim() && locations.every(location => location.point) && route.status === "ready");
 
   return <section className="log-form-page" aria-labelledby="previous-excursion-title">
-    <button type="button" className="log-form-back" onClick={onBack} aria-label="Back to excursion options">← Back</button>
+    <button type="button" className="log-form-back" onClick={onBack} aria-label="Back to log options">← Back</button>
     <div className="log-form-content">
       <div className="log-form-section">
-        <label id="previous-excursion-title" htmlFor="excursion-name">Name your excursion</label>
+        <label id="previous-excursion-title" htmlFor="excursion-name">Name your walk</label>
         <input id="excursion-name" type="text" value={name} onChange={event => setName(event.target.value)}
           placeholder="Example: Saturday in the North End" autoComplete="off"/>
       </div>
@@ -641,7 +649,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
       });
       onSaved({ ...excursion, date, priceCategory, peopleWith, comments: comments.trim(), ...stored });
     } catch (saveError) {
-      setError(saveError?.message || "Couldn’t save this excursion.");
+      setError(saveError?.message || "Couldn’t save this walk.");
     } finally {
       setSaving(false);
     }
@@ -662,7 +670,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
 
       <fieldset className="log-price-field">
         <legend>How much did it cost?</legend>
-        <div role="radiogroup" aria-label="Excursion price">
+        <div role="radiogroup" aria-label="Walk price">
           {[["FREE", "Free"], ["$", "$"], ["$$", "$$"], ["$$$", "$$$"]].map(([value, label]) =>
             <button key={value} type="button" role="radio" aria-checked={priceCategory === value}
               className={priceCategory === value ? "selected" : ""} onClick={() => setPriceCategory(value)}>{label}</button>)}
@@ -693,7 +701,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
         </label>
         {images.length > 0 && <div className="log-photo-grid">
           {images.map(image => <figure key={image.id}>
-            <img src={image.preview} alt="Excursion upload preview"/>
+            <img src={image.preview} alt="Photo to upload"/>
             <button type="button" onClick={() => removeImage(image.id)} aria-label="Remove image">×</button>
           </figure>)}
         </div>}
@@ -702,7 +710,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
 
       {error && <p className="log-save-error" role="alert">{error}</p>}
       <button type="button" className="log-save-excursion" disabled={!date || saving} onClick={save}>
-        {saving ? "Saving excursion…" : "Save excursion"}
+        {saving ? "Saving walk…" : "Save walk"}
       </button>
     </div>
   </section>;
@@ -733,18 +741,18 @@ export function LogPage({ onLog, visible, sharedRoutes = [] }) {
 
   if (page === "saved") return <section className="log-page" aria-labelledby="logged-title">
     <div className="log-page-content log-saved">
-      <h1 id="logged-title">Excursion logged</h1>
+      <h1 id="logged-title">Walk logged</h1>
       <p>Your route is now in your Profile activity.</p>
-      <button type="button" className="log-page-action log-page-action-primary" onClick={() => setPage("menu")}>Log another excursion</button>
+      <button type="button" className="log-page-action log-page-action-primary" onClick={() => setPage("menu")}>Log another walk</button>
     </div>
   </section>;
 
   return <section className="log-page" aria-labelledby="log-page-title">
     <div className="log-page-content">
-      <h1 id="log-page-title">Log an excursion</h1>
+      <h1 id="log-page-title">Log a walk</h1>
       <div className="log-page-actions">
-        <button type="button" className="log-page-action" onClick={() => setPage("previous")}>Log a previous excursion</button>
-        <button type="button" className="log-page-action log-page-action-primary" onClick={() => setPage("new")}>Start a new excursion</button>
+        <button type="button" className="log-page-action" onClick={() => setPage("previous")}>Log a past walk</button>
+        <button type="button" className="log-page-action log-page-action-primary" onClick={() => setPage("new")}>Start a new walk</button>
       </div>
     </div>
   </section>;
