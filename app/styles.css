@@ -184,7 +184,7 @@ h1 { font-size: var(--text-2xl); line-height: 1; }
 .map-label { top: 15px; left: 15px; padding: 8px 12px; font-size: var(--text-sm); pointer-events: none; }
 .map-key { z-index: 3; display: flex; align-items: center; gap: 7px; bottom: 22px; left: 12px; padding: 6px 10px; font-size: var(--text-xs); font-weight: 700; pointer-events: none; }
 .map-key > span { display: inline-block; height: 4px; width: 17px; border-radius: 8px; background: var(--route); box-shadow: 0 0 0 1.5px var(--route-casing); }
-.map-notice { z-index: 3; left: 12px; bottom: 60px; max-width: calc(100% - 26px); padding: 8px 12px; font-size: var(--text-sm); }
+.map-notice { z-index: 3; right: 12px; bottom: 12px; max-width: calc(100% - 84px); padding: 8px 12px; font-size: var(--text-sm); } /* right of the map buttons, never over them */
 .attribution { position: absolute; z-index: 3; right: 0; bottom: 0; background: rgb(255 255 255 / .93); font-size: var(--text-xs); padding: 3px 8px; }
 
 .sheet { background: var(--paper); border: 1px solid var(--line); border-radius: 24px; padding: 25px; }
@@ -555,22 +555,30 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .bottom-nav-button[aria-current="page"] { background: transparent; color: var(--ink); }
 .bottom-nav-log {
   justify-self: center;
-  width: 54px;
-  height: 54px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
   padding: 0;
-  border: 4px solid var(--paper);
+  border: 0;
+  background: none;
+  color: var(--route-dark);
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+.bottom-nav-log-circle {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   background: var(--route);
   color: var(--on-accent);
-  display: grid;
-  place-items: center;
   box-shadow: 0 3px 10px rgb(43 108 196 / .3);
-  cursor: pointer;
-  transition: transform 160ms var(--ease-out), box-shadow 150ms ease;
+  transition: box-shadow 150ms ease;
 }
-@media (hover: hover) and (pointer: fine) { .bottom-nav-log:hover { box-shadow: 0 5px 16px rgb(43 108 196 / .4); } }
+@media (hover: hover) and (pointer: fine) { .bottom-nav-log:hover .bottom-nav-log-circle { box-shadow: 0 5px 16px rgb(43 108 196 / .4); } }
 .bottom-nav-log:active { transform: scale(.94); }
-.bottom-nav-log[aria-current="page"] { box-shadow: 0 0 0 3px rgb(255 255 255 / .95), 0 0 0 5px var(--route); }
+.bottom-nav-log[aria-current="page"] .bottom-nav-log-circle { box-shadow: 0 0 0 3px rgb(255 255 255 / .95), 0 0 0 5px var(--route); }
 .bottom-sheet, .profile-page { padding-bottom: max(96px, calc(82px + env(safe-area-inset-bottom))); }
 .bottom-sheet:has(.plan-bar) { padding-bottom: 0; } /* the plan bar already keeps clear of the nav */
 @media (max-width: 899px) {
@@ -1352,31 +1360,34 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .your-boston img { width: 100%; aspect-ratio: 1; border-radius: 12px; object-fit: cover; background: var(--sunk); }
 .your-boston li span { font-size: var(--text-xs); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 
-/* finish card: the peak of the walk. Winner first at display size, then what you did; Share owns the bar. */
+/* finish card: the peak of the walk. First what you did (a check, "You did …", the numbers), then your favorite
+   stop (its photo, or the stops to pick from), then finds and the route; Done and Share own the bar. */
 .finish { margin: 0 -18px; }
-.finish-photo { height: 240px; }
-.finish-photo.is-ready img { animation-duration: 500ms; animation-delay: 200ms; }
-.finish-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 20px 18px 0;
-  animation: finish-rise 500ms var(--ease-out) 140ms both; }
-.finish:not(:has(.finish-photo)) .finish-head { padding-top: 28px; }
-.finish-winner { margin: 0; font-size: var(--text-2xl); line-height: 1.02; text-wrap: balance; }
-.finish-winner span { display: block; color: var(--route-dark); font-size: var(--text-md); letter-spacing: -.01em; }
-.finish-head .inline-link { flex-shrink: 0; min-height: 44px; }
-.finish-ask { display: grid; gap: 8px; padding: 26px 18px 0; animation: finish-rise 500ms var(--ease-out) 140ms both; }
-.finish-ask h2 { margin: 0 0 4px; font-size: var(--text-xl); line-height: 1.05; }
-.finish-ask button { min-height: 52px; padding: 8px 16px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--paper); font-weight: 800; text-align: left;
+.finish-head { display: grid; justify-items: start; gap: 14px; padding: 26px 18px 18px; animation: finish-rise 500ms var(--ease-out) 140ms both; }
+.finish-check { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--success); color: var(--on-accent); }
+.finish-head h2 { margin: 0; font-size: var(--text-2xl); line-height: 1.02; text-wrap: balance; overflow-wrap: anywhere; }
+.finish-head h2.is-long { font-size: var(--text-xl); }
+.finish-favorite { animation: finish-rise 500ms var(--ease-out) 200ms both; }
+.finish-photo { height: 220px; border-radius: 0; }
+.finish-favorite-name { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px 0; }
+.finish-favorite-name p { display: grid; gap: 2px; min-width: 0; margin: 0; }
+.finish-favorite-name span { color: var(--route-dark); font-size: var(--text-sm); font-weight: 800; }
+.finish-favorite-name strong { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 400; line-height: 1.05; overflow-wrap: anywhere; }
+.finish-favorite-name .inline-link { flex-shrink: 0; min-height: 44px; }
+.finish-ask { display: grid; gap: 8px; padding: 0 18px; animation: finish-rise 500ms var(--ease-out) 200ms both; }
+.finish-ask h3 { margin: 0 0 2px; font-size: var(--text-md); }
+.finish-ask-number { display: grid; place-items: center; flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--stop); color: var(--on-accent); font-size: var(--text-xs); font-weight: 800; }
+.finish-ask button small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
+.finish-ask button { display: flex; align-items: flex-start; gap: 12px; min-height: 52px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--paper); font-weight: 800; text-align: left;
   transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out); }
 .finish-ask button:active { transform: scale(.97); }
 .finish-facts { display: grid; gap: 14px; padding: 16px 18px 20px; animation: finish-rise 360ms var(--ease-out) 300ms both; }
-.finish-title { margin: 0; color: var(--muted); font-weight: 700; }
 .finish-stats { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
 .finish-stats dt { color: var(--muted); font-size: var(--text-xs); font-weight: 700; }
 .finish-stats dd { margin: 0; font-size: var(--text-lg); font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .finish-finds { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.finish-winner.is-long { font-size: var(--text-xl); }
 /* worst cases (break-ui): long names wrap instead of overflowing, even at 200% text size; icons and minutes never squish */
-.walk-strip h2, .arrival h2, .finish-winner, .finish-ask button, .arrival-picks button, .arrival-next span, .find-hint, .find-back strong { overflow-wrap: anywhere; min-width: 0; }
-.finish-head { flex-wrap: wrap; }
+.walk-strip h2, .arrival h2, .finish-ask button, .arrival-picks button, .arrival-next span, .find-hint, .find-back strong { overflow-wrap: anywhere; min-width: 0; }
 .arrival-picks button svg, .arrival-next svg, .finds-toggle svg { flex-shrink: 0; }
 .arrival-next em { flex-shrink: 0; white-space: nowrap; }
 .arrival-bar .plan-primary { overflow: hidden; padding: 0 18px; white-space: nowrap; text-overflow: ellipsis; } /* the full name is in the Next line above */
@@ -1392,7 +1403,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 @keyframes finish-rise { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) {
   .finish-ask button:active { transform: none; }
-  .finish-head, .finish-ask, .finish-facts, .finish-photo.is-ready img { animation-name: walk-fade; animation-delay: 0ms; }
+  .finish-head, .finish-favorite, .finish-ask, .finish-facts, .finish-photo.is-ready img { animation-name: walk-fade; animation-delay: 0ms; }
 }
 
 /* walk page: "Getting there" after the stops, the T stop as the meetup point, then one Directions button */
@@ -1445,3 +1456,14 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .dir-steps-toggle { min-height: 44px; margin-block: -10px; }
 .directions-start, .map-legend summary { min-height: 44px; }
 .map-legend summary:focus-visible, .find-take:focus-within { outline: 3px solid var(--route); outline-offset: 3px; }
+/* tap targets, round two (critique detector): banner controls, filter chips, toast Undo, strip links and tabs */
+.nav-hide { flex-basis: 44px; width: 44px; height: 44px; margin: -6px -6px 0 0; }
+.nav-controls button { width: 44px; height: 44px; margin-block: -7px; }
+.filter-panel .chip { min-height: 44px; }
+.arrival-toast button { min-height: 44px; }
+.walk-strip .inline-link, .how-link { min-height: 44px; }
+.list-tabs button { min-height: 44px; }
+.filter-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; background: var(--warning-soft); color: var(--warning); font-size: var(--text-sm); }
+.filter-hidden .inline-link { min-height: 44px; margin-block: -10px; }
+.filter-panel .chip[aria-pressed="true"] .chip-count { background: var(--surface); color: var(--route-dark); } /* the count stays readable on the light blue selected chip */
+.route-filter-bar { grid-template-columns: minmax(0, 1fr); } /* a long active-filter row never widens the bar past the sheet */

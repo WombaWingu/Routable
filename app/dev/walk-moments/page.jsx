@@ -47,7 +47,7 @@ const FIXTURES = {
     location: [42.3700, -71.0600], stats: { miles: "12.4" }, took: 245, pick: "Christopher Columbus Waterfront Park and Rose Kennedy Rose Garden",
   },
   empty: {
-    walk: { title: "Near you", stops: [market, greenway], path: [market.point, greenway.point] },
+    walk: { title: "Boston Public Market to Rose Kennedy Greenway", stops: [market, greenway], path: [market.point, greenway.point] },
     here: market, order: null, visited: [market], next: greenway, nextMinutes: null,
     finds: [], found: {}, location: null, stats: { miles: "0.1" }, took: 2, pick: null,
   },

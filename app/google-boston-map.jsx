@@ -80,7 +80,10 @@ function fitPoints({ map, maps }, points, padding) {
     return;
   }
   const wide = map.getDiv().clientWidth >= 900;
+  // Never fit closer than street level: past zoom 17 the map fills with house numbers you can't read while walking.
+  map.setOptions({ maxZoom: 17 });
   map.fitBounds(bounds, padding ?? (wide ? { top: 100, left: 450, right: 80, bottom: 60 } : { top: 120, left: 40, right: 70, bottom: 40 }));
+  maps.event.addListenerOnce(map, "idle", () => map.setOptions({ maxZoom: 20 })); // pinch-zoom stays free
 }
 
 // Directions on the map: dotted walking, solid bike and car in the route blue, rides in their MBTA line color.

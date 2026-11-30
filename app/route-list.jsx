@@ -94,10 +94,12 @@ export function StartHere({ start, routes, locating, error, onUseLocation, onCle
         <ul>
           {routes.map(route => <li key={route.stops.map(stop => stop.placeId).join()}>
             <button type="button" onClick={() => onPick(route)}>
-              <span className="keep-going-path">{route.stops.map((stop, index) => <span key={stop.placeId}>
+              {/* the same stops and minutes the walk will have: a picked place is its first stop; from your location
+                  the walk starts at the first stop, so the walk to it isn't counted */}
+              <span className="keep-going-path">{[...(start.placeId ? [start] : []), ...route.stops].map((stop, index) => <span key={stop.placeId}>
                 {index > 0 && <Icon name="arrow" size={13}/>}{stop.name}
               </span>)}</span>
-              <small>About {route.walkMin} min of walking</small>
+              <small>About {start.placeId ? route.walkMin : Math.max(1, route.walkMin - (route.stops[0]?.walkMin ?? 0))} min of walking</small>
             </button>
           </li>)}
         </ul></>
@@ -106,7 +108,7 @@ export function StartHere({ start, routes, locating, error, onUseLocation, onCle
 }
 
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
-  tab = "all", onTab, favoriteIds = new Set(), startSlot = null }) {
+  tab = "all", onTab, favoriteIds = new Set(), startSlot = null, hiddenByFilters = 0, onShowHidden }) {
   return <section className="route-list" aria-labelledby="more-walks">
     <h2 id="more-walks" className="list-title">Explore Boston <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}</span></h2>
     {onTab && <ListTabs tab={tab} onTab={onTab} favoriteCount={favoriteIds.size}/>}
@@ -136,6 +138,10 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
         </li>;
       })}
     </ul>
+    {/* a search with filters still on: say how many matches the filters are hiding, instead of a bare "0 walks" */}
+    {hiddenByFilters > 0 && <p className="filter-hidden" role="status">
+      {hiddenByFilters === 1 ? "1 more walk matches" : `${hiddenByFilters} more walks match`} your search with filters off.
+      <button type="button" className="inline-link" onClick={onShowHidden}>Show {hiddenByFilters === 1 ? "it" : "them"}</button></p>}
     {!walks.length && tab === "favorites" && !filtered && <p className="route-empty">No favorites yet. Open a walk and tap the heart to save it here.</p>}
     {!walks.length && !(tab === "favorites" && !filtered) && <p className="route-empty">{filtered ? "No walks match these filters." : "No walks yet."}
       {filtered && <button type="button" className="cancel" onClick={onClear}>Clear filters</button>}</p>}

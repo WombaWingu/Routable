@@ -29,7 +29,7 @@ export function HowItWorks({ hasFinds, onStart, onClose }) {
     ["Start walk", "Follow the map to the first stop. Turn-by-turn directions show between stops."],
     hasFinds && ["Finds on the way", "Some stretches hide a Boston detail. Tap the finds row for a hint, then photograph it when you spot it."],
     ["We’re here", "Tap it when you arrive. You’ll see what to get there and how far the next stop is."],
-    ["Pick a winner", "Choose the best stop as you go, then share the result with your group at the end."],
+    ["Pick a favorite", "Choose your favorite stop as you go, then share the walk with your group at the end."],
   ].filter(Boolean);
   return <dialog ref={dialog} className="how-it-works" aria-labelledby="how-title" onClose={onClose}>
     <h2 id="how-title">How a walk works</h2>
@@ -61,7 +61,7 @@ function StopPhoto({ placeId, className }) {
   </figure>;
 }
 
-// Arrived at a stop: the place first (its photo and name), what to get there, then who's winning so far.
+// Arrived at a stop: the place first (its photo and name), what to get there, then your favorite so far.
 export function ArrivalCard({ stop, order, visited, pick, onPick }) {
   return <div className="arrival">
     <StopPhoto placeId={stop.placeId} className="arrival-photo"/>
@@ -69,7 +69,7 @@ export function ArrivalCard({ stop, order, visited, pick, onPick }) {
       <h2 id="walk-title">{stop.name}</h2>
       {(order || stop.note) && <p className="arrival-note">{order ? <>Order: <b>{order}</b></> : stop.note}</p>}
       {visited.length >= 2 && <div className="arrival-picks" role="group" aria-labelledby="arrival-picks-title">
-        <h3 id="arrival-picks-title">Best so far?</h3>
+        <h3 id="arrival-picks-title">Favorite so far?</h3>
         {visited.map(item => <button key={item.id ?? item.name} type="button" aria-pressed={pick === item.name}
           onClick={() => onPick(pick === item.name ? null : item.name)}>
           <span>{item.name}</span>{pick === item.name && <Icon name="check" size={16}/>}
@@ -79,34 +79,39 @@ export function ArrivalCard({ stop, order, visited, pick, onPick }) {
   </div>;
 }
 
-// The end of a walk: who won, then what you did (stops, distance, time, finds), shared from the bar below.
-// No pick yet: the card asks which stop won first, and becomes the winner card on the tap.
+// The end of a walk: first the walk you just did and what it added up to, then your favorite stop (its photo
+// when you've picked one, or the stops to pick from), then finds and the route. Sharing and Done are in the bar.
 // Time under 3 minutes means the walk was tapped through, so it's left out rather than shown as "1 min".
 export function FinishCard({ walk, stats, took, pick, onPick, finds, found, actions }) {
-  const winner = walk.stops.find(stop => stop.name === pick) ?? null;
+  const favorite = walk.stops.find(stop => stop.name === pick) ?? null;
   const shots = finds.filter(find => found[find.id]);
   return <section className="finish" aria-labelledby="walk-title">
-    {winner
-      ? <>
-          <StopPhoto key={winner.name} placeId={winner.placeId} className="finish-photo"/>
-          <div className="finish-head">
-            {/* long place names step down a size so the winner never fills the whole screen */}
-            <h2 id="walk-title" className={`finish-winner ${winner.name.length > 28 ? "is-long" : ""}`}><span>Winner:</span> {winner.name}</h2>
-            <button type="button" className="inline-link" onClick={() => onPick(null)}>Change</button>
-          </div>
-        </>
-      : <div className="finish-ask" role="group" aria-labelledby="walk-title">
-          <h2 id="walk-title">Which stop won?</h2>
-          {walk.stops.map(stop => <button key={stop.id ?? stop.name} type="button" onClick={() => onPick(stop.name)}>{stop.name}</button>)}
-        </div>}
-    <div className="finish-facts">
-      <p className="finish-title">{walk.title}</p>
+    <div className="finish-head">
+      <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>
+      <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You did {walk.title}</h2>
       <dl className="finish-stats">
         <div><dt>Stops</dt><dd>{walk.stops.length}</dd></div>
         <div><dt>Distance</dt><dd>{Number(stats.miles) < 0.1 ? "under 0.1 mi" : `${stats.miles} mi`}</dd></div>
         {took >= 3 && <div><dt>Time</dt><dd>{minutesLabel(took)}</dd></div>}
         {finds.length > 0 && <div><dt>Finds</dt><dd>{shots.length}/{finds.length}</dd></div>}
       </dl>
+    </div>
+    {favorite
+      ? <div className="finish-favorite">
+          <StopPhoto key={favorite.name} placeId={favorite.placeId} className="finish-photo"/>
+          <div className="finish-favorite-name">
+            <p><span>Favorite stop</span><strong>{favorite.name}</strong></p>
+            <button type="button" className="inline-link" onClick={() => onPick(null)}>Change</button>
+          </div>
+        </div>
+      : <div className="finish-ask" role="group" aria-labelledby="finish-ask-title">
+          <h3 id="finish-ask-title">Favorite stop?</h3>
+          {walk.stops.map((stop, index) => <button key={stop.id ?? stop.name} type="button" onClick={() => onPick(stop.name)}>
+            <span className="finish-ask-number" aria-hidden="true">{index + 1}</span>
+            <span><strong>{stop.name}</strong>{stop.note && <small>{stop.note}</small>}</span>
+          </button>)}
+        </div>}
+    <div className="finish-facts">
       {shots.length > 0 && <ul className="finish-finds">{shots.map(find => <li key={find.id}>
         <img src={found[find.id].photo} alt={find.name}/>
       </li>)}</ul>}

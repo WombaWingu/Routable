@@ -144,6 +144,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     const all = [...applyFilters(catalogWalks, filters), ...customWalks.filter(item => matchesQuery(item, filters.query))];
     return listTab === "favorites" ? all.filter(item => favoriteIds.has(item.id)) : all;
   }, [catalogWalks, filters, customWalks, listTab, favoriteIds]);
+  // Searching with filters on: how many catalog walks the search alone would show that the filters hide.
+  const hiddenByFilters = useMemo(() => !filters.query.trim() || listTab !== "all" ? 0
+    : applyFilters(catalogWalks, { ...emptyFilters, query: filters.query }).length - applyFilters(catalogWalks, filters).length,
+  [catalogWalks, filters, listTab]);
   // category chip counts follow the tab: on Favorites they count favorites
   const tabWalks = useMemo(() => listTab === "favorites" ? catalogWalks.filter(item => favoriteIds.has(item.id)) : catalogWalks, [catalogWalks, listTab, favoriteIds]);
   const counts = useMemo(() => categoryCounts(tabWalks, filters), [tabWalks, filters]);
@@ -291,7 +295,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     if (openingPreview.current) return;
     openingPreview.current = true;
     const details = withDetails(route.stops);
-    const stops = [...(start.placeId ? [{ ...start, note: "Where you’re starting." }] : []), ...details].map(stop => ({
+    // the starting place keeps its own note when it's one of our stops (a tip beats "where you're starting")
+    const startStop = start.placeId ? { ...start, note: withDetails([start])[0].note || "Your starting point." } : null;
+    const stops = [...(startStop ? [startStop] : []), ...details].map(stop => ({
       id: stop.placeId ? `google:${stop.placeId}` : stop.name, placeId: stop.placeId ?? null, name: stop.name,
       point: stop.point ?? [stop.lat, stop.lng], address: stop.address ?? "", note: stop.note || "A stop picked from where you are.",
     }));
@@ -301,8 +307,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     } catch {
       built = { path: stops.map(stop => stop.point), warnings: [] }; // offline or quota: straight lines still show the order
     }
-    const walk = { ...built, id: `preview:${Date.now()}`, title: start.placeId ? `From ${start.name}` : "Near you", area: "Suggested for you",
-      category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops };
+    // Named after where it goes, so Profile isn't a column of "From …". straightEstimate: time it the way its
+    // suggestion card did, so the card's minutes and the walk page's agree.
+    const walk = { ...built, id: `preview:${Date.now()}`, title: `${route.stops[0].name} to ${route.stops.at(-1).name}`, area: "Suggested for you",
+      category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops, straightEstimate: true };
     setPreviewWalk(walk);
     changeRoute(walk.id);
     setView("detail");
@@ -967,7 +975,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }}
             onSelectStop={index => { selectStop(index); collapseSheet(); }}
             onAdvance={advance} savingCompletion={savingCompletion} completionError={completionError}
-            onEndWalk={resetWalkInteraction} onFork={fork}
+            onEndWalk={() => { resetWalkInteraction(); setPlanNotice("Walk ended. Start it again whenever you like."); }} onFork={fork}
             onShare={sharedWalk(catalogWalks, walk.id) ? () => shareWalk({ title: walk.title, url: walkLink(window.location.origin, walk.id) }) : null}
             legs={legRows} travel={travel} onLegMode={setLegMode}
             onLegSteps={index => legs[index] && ensureLeg(legs[index].from, legs[index].to, modeOf(index))}
@@ -979,6 +987,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
                 {planNotice && <p className="plan-notice" role="status"><Icon name="check" size={16}/>{planNotice}</p>}
                 {walk.warnings?.length > 0 && <p className="route-warning">{walk.warnings.join(" ")}</p>}
             </>}
+            onHowItWorks={() => setShowHowTo(true)}
             routing={step == null && <button className="catalog-button directions-start" type="button" disabled={!selectedCompletionId && !googleMapsConfigured}
                 onClick={() => {
                   if (selectedCompletionId) {
@@ -997,6 +1006,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             startSlot={<StartHere start={start} routes={startRoutes} locating={startLocating} error={startError}
               onUseLocation={startFromLocation} onClear={() => setStart(null)} onPick={planFromStart}/>}
             filtered={anyActive(filters)} onClear={() => setFilters(emptyFilters)}
+            hiddenByFilters={hiddenByFilters} onShowHidden={() => setFilters(f => ({ ...emptyFilters, query: f.query }))}
             filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts} optionCounts={panelCounts} resultCount={availableWalks.length}/>}/>}
     </section>
     {showHowTo && walk && <HowItWorks hasFinds={findsForWalk(FINDS, walk).length > 0}
@@ -1022,9 +1032,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         onClick={openMapScreen}>
         <HugeiconsIcon icon={MapIcon} size={22}/><span className="bottom-nav-label">Map</span>
       </button>
-      <button type="button" className="bottom-nav-log" aria-label="Log a walk" aria-current={showLog ? "page" : undefined}
+      {/* labeled, so the biggest button never reads as "make a walk": it logs one you already did */}
+      <button type="button" className="bottom-nav-log" aria-label="Log a walk you did" aria-current={showLog ? "page" : undefined}
         onClick={() => { setShowProfile(false); setShowLog(true); }}>
-        <HugeiconsIcon icon={PlusSignIcon} size={26} strokeWidth={2.4}/>
+        <span className="bottom-nav-log-circle"><HugeiconsIcon icon={PlusSignIcon} size={22} strokeWidth={2.4}/></span>
+        <span className="bottom-nav-label">Log</span>
       </button>
       <button type="button" className="bottom-nav-button" aria-current={showProfile ? "page" : undefined}
         onClick={() => { setShowLog(false); setShowProfile(true); }}>

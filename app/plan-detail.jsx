@@ -154,7 +154,7 @@ function EndButton({ disabled, onEnd }) {
   const [asking, setAsking] = useState(false);
   useEffect(() => {
     if (!asking) return;
-    const timer = setTimeout(() => setAsking(false), 4000);
+    const timer = setTimeout(() => setAsking(false), 8000);
     return () => clearTimeout(timer);
   }, [asking]);
   return <button type="button" className={`plan-secondary ${asking ? "is-confirming" : ""}`} disabled={disabled}
@@ -207,7 +207,7 @@ function ShareButton({ onShare, title }) {
 }
 
 export function PlanDetail({ walk, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
-  onBack, onSelectStop, onAdvance, onEndWalk, onFork, rankSlot, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav,
+  onBack, onSelectStop, onAdvance, onEndWalk, onFork, onHowItWorks, rankSlot, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav,
   favorite = false, onFavorite, onShare, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false, completionError }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
@@ -251,7 +251,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
   const lastStop = walking && step === walk.stops.length - 1;
 
   return <div className={`plan-detail ${favorite ? "is-favorite" : ""} ${walking ? "is-walking" : ""}`}>
-    {!walking && <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>All walks</button>}
+    {!walking && !complete && <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>All walks</button>}
     {walking || complete ? null : loggedExcursion
       ? <ExcursionSummary walk={walk} stats={stats}/>
       : <>
@@ -322,6 +322,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
         <p>{lines.length ? `${lines.map(line => line.id).join(" / ")} Line · ` : ""}the nearest T stop to {walk.stops[0].name}.</p>
       </div>}
       {routing}
+      {onHowItWorks && <button type="button" className="inline-link how-link" onClick={onHowItWorks}>How a walk works</button>}
     </section>}
 
     {complete && keepGoing.length > 0 && <section className="keep-going" aria-labelledby="keep-going-title">
@@ -349,8 +350,9 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
       <button type="button" className="plan-primary" title={`Walk to ${nextStop.name}`} onClick={onAdvance}>Walk to {nextStop.name}</button>
     </div>}
     {complete && !walking && <div className="plan-bar">
+      <button type="button" className="plan-secondary" onClick={onBack}>Done</button>
       <ShareResultButton title={walk.title} url={shareUrl}
-        text={resultShareText({ title: walk.title, winner: pick, found: foundCount(walkFinds, found), total: walkFinds.length })}/>
+        text={resultShareText({ title: walk.title, favorite: pick, found: foundCount(walkFinds, found), total: walkFinds.length })}/>
     </div>}
     {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !onDeleteActivity) && <div className="plan-bar">
       {walking
