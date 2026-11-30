@@ -9,6 +9,20 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
   <!-- 2026-11-29: corrected after the critique found the + already renders blue; leftover purple shadows removed -->
   <!-- 2026-11-29: conflict resolved, "write all and apply all of them" (keep blue) -->
 
+## Tokens
+
+- **Colors and font sizes come from the tokens on `:root` in `app/styles.css`. No raw hex colors or font sizes anywhere else in the stylesheet.**
+  Why: round 3 found 113 hex colors and 52 font sizes, and the drift showed. A small set keeps every screen speaking the same language.
+  <!-- 2026-11-29: UI round 3, Phase 1 (typeset + colorize) -->
+- **Type scale: six steps, `--text-xs` 12 · `--text-sm` 14 · `--text-md` 16 · `--text-lg` 20 · `--text-xl` 28 · `--text-2xl` 40.** Fluid headings may `clamp()` between two steps.
+- **Colors by role:** `--ink`, `--muted`, `--faint`, `--surface`, `--canvas`, `--sunk`, `--line`, `--line-strong`, the `--route` blues with `--accent-soft` / `--accent-line`, and `--success` / `--danger` / `--warning` with their `-soft` fills. Map and MBTA colors have their own tokens because the world fixes them.
+
+## Type
+
+- **Titles (`h1`, `h2`) use Young Serif, self-hosted from `public/fonts`, at its one weight (400). Body text stays on the phone's own face (`--font-body`).**
+  Why: a warm North End bakery-window serif gives the titles Boston character; the system face keeps body text fast and readable on Android, where Avenir is missing.
+  <!-- 2026-11-29: founder picked Young Serif over Fraunces and Bricolage Grotesque -->
+
 ## Motion
 
 - **Presses scale to `0.97` over `160ms var(--ease-out)`. Entrances use `var(--ease-out)`, and bottom sheets use `var(--ease-drawer)`. Never use the built-in `ease`, `ease-in` or `ease-in-out` keywords on `transform`.**
