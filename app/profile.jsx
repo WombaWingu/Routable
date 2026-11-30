@@ -197,12 +197,13 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
   return <section className="rank-prompt" aria-labelledby={`rank-${newId}`}>
     <div className="rank-prompt-head">
       <strong id={`rank-${newId}`}>Which walk was better?</strong>
-      <span>{Math.min(asked + 1, total)} of ~{total}</span>
+      {total > 1 && <span>Question {Math.min(asked + 1, total)} of about {total}</span>}
     </div>
+    <p className="rank-why">A few quick picks put your walks in order, favorite first. It’s on your Profile.</p>
     <div className="rank-choices">
-      <button type="button" onClick={() => answer(true)}>{titleOf(newId)}<small>just finished</small></button>
+      <button type="button" onClick={() => answer(true)}>{titleOf(newId)}<small>the one you just did</small></button>
       <span className="rank-or">or</span>
-      <button type="button" onClick={() => answer(false)}>{titleOf(against)}<small>#{ranking.indexOf(against) + 1} on your list</small></button>
+      <button type="button" onClick={() => answer(false)}>{titleOf(against)}<small>{ranking.indexOf(against) === 0 ? "your favorite so far" : `your number ${ranking.indexOf(against) + 1}`}</small></button>
     </div>
     <button type="button" className="rank-tie" onClick={() => { ins.tie(); setAsked(n => n + 1); }}>Too close to call</button>
   </section>;

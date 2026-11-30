@@ -20,7 +20,10 @@ import { walks as fallbackWalks, walkStats } from "./walks";
 import { buildWalkingRoute, googleMapsConfigured } from "../lib/google-maps.mjs";
 import { followSteps, legFresh, legKey, legMinutes, legsOf, navSteps, splitPathAtStops, travelTotal } from "../lib/legs.mjs";
 import { NavBanner } from "./nav-banner";
-import { ArrivalToast } from "./walk-moments";
+import { ArrivalToast, HowItWorks, seenHowItWorks } from "./walk-moments";
+import { MapKey } from "./map-key";
+import { FINDS } from "../lib/walk-content.mjs";
+import { findsForWalk } from "../lib/finds.mjs";
 import { loadSharedRoutes, popularWalkIds, rankSharedWalks } from "../lib/popular.mjs";
 import { endPlaceSearchSession, googlePlaceSuggestions, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
@@ -83,6 +86,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [locationStatus, setLocationStatus] = useState("");
   const [step, setStep] = useState(null);
   const [arrived, setArrived] = useState(false); // at stop `step` (the arrival card is up), not yet walking on
+  const [showHowTo, setShowHowTo] = useState(false); // "How a walk works", once, before the first walk
   const [complete, setComplete] = useState(false);
   const [savingCompletion, setSavingCompletion] = useState(false);
   const [completionError, setCompletionError] = useState("");
@@ -729,6 +733,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
 
   async function advance() {
     if (completing.current) return;
+    if (step === null && !complete && !seenHowItWorks()) { setShowHowTo(true); return; } // its Start walk comes back here
     setCompletionError("");
     markSheet();
     if (step === walk.stops.length - 1) {
@@ -929,6 +934,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         onPlaceClick={openPlace} directions={directionsMap}
         following={following} locationStatus={locationStatus} />
       </MapBoundary>
+      {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
       {navLeg && !navHidden && <NavBanner leg={navLeg} mode={navMode} entry={navEntry} steps={navList} index={navFollow.index}
         metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)}
         onRetry={() => ensureLeg(navLeg.from, navLeg.to, navMode)}/>}
@@ -993,6 +999,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             filtered={anyActive(filters)} onClear={() => setFilters(emptyFilters)}
             filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts} optionCounts={panelCounts} resultCount={availableWalks.length}/>}/>}
     </section>
+    {showHowTo && walk && <HowItWorks hasFinds={findsForWalk(FINDS, walk).length > 0}
+      onStart={() => { setShowHowTo(false); advance(); }} onClose={() => setShowHowTo(false)}/>}
     {placeProfile && <PlaceProfile key={placeProfile.placeId} placeId={placeProfile.placeId} fallback={placeProfile.fallback} onWalk={placeProfile.onWalk}
       onClose={closePlace} addLabel={addLabelFor(placeProfile.placeId)} onStart={view === "list" ? startFromPlace : undefined}
       onDirections={place => openDirections({ name: place.name, point: place.point, placeId: placeProfile.placeId })}

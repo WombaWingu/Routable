@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { hasStoredProfile } from "../lib/profile-store.mjs";
+import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { TopoArt } from "./topo-art";
 
 const guestKey = "routable-guest-mode";
@@ -34,7 +35,7 @@ export function AuthGate({ children }) {
     setGuestConfirmed(choice === "1" || (choice === null && (hasStoredProfile() || sharedWalk)));
 
     const callbackError = new URLSearchParams(window.location.hash.slice(1)).get("error_description");
-    if (callbackError) setError(callbackError);
+    if (callbackError) setError(friendlyAuthError(callbackError));
 
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
       setReady(true);
@@ -60,7 +61,7 @@ export function AuthGate({ children }) {
       }).data.subscription;
     }).catch(() => {
       if (!active) return;
-      setError("Account services could not start. You can still continue as a guest.");
+      setError("Accounts aren’t working right now. You can still browse and walk without one.");
       setReady(true);
     });
 
@@ -115,7 +116,7 @@ function Welcome({ client, startupError, onGuest }) {
     event.preventDefault();
     if (busy) return;
     if (!client) {
-      setError("Account services are unavailable. Check the Supabase configuration or continue as a guest.");
+      setError("Accounts aren’t working right now. You can still browse and walk without one.");
       return;
     }
 
@@ -146,7 +147,7 @@ function Welcome({ client, startupError, onGuest }) {
         if (authError) throw authError;
       }
     } catch (authError) {
-      setError(authError?.message || "Account services are unavailable. Try again.");
+      setError(friendlyAuthError(authError));
     } finally {
       setBusy(false);
     }
@@ -157,7 +158,7 @@ function Welcome({ client, startupError, onGuest }) {
     <section className="welcome-card" aria-labelledby="welcome-title">
       <div className="brand"><span><Icon name="route" size={20}/></span>routable<span className="brand-period">.</span></div>
       <h1 id="welcome-title">{creating ? "Create account" : mode === "signin" ? "Sign in" : "Welcome to Routable"}</h1>
-      {!mode && <p className="welcome-pitch">Whole Boston walks, ready to go: the stops in order, the route between them, and the nearest T.</p>}
+      {!mode && <p className="welcome-pitch">Whole Boston walks, ready to go: the stops in order, the route between them, and the nearest T. No account needed.</p>}
       <>
         {(error || startupError) && <p className="editor-error" role="alert">{error || startupError}</p>}
         {confirmation && <p className="welcome-confirmation" role="status">{confirmation}</p>}
@@ -171,8 +172,9 @@ function Welcome({ client, startupError, onGuest }) {
             <button type="button" className="welcome-link" onClick={() => choose(null)}>Back to welcome</button>
           </fieldset>
         </form> : <div className="welcome-actions">
-          <button type="button" className="plan-primary" onClick={() => choose("create")}>Create account</button>
-          <button type="button" className="plan-secondary" onClick={() => onGuest()}>Browse walks as a guest</button>
+          {/* guest first: walking needs no account; one is only for keeping walks on every device */}
+          <button type="button" className="plan-primary" onClick={() => onGuest()}>See the walks</button>
+          <button type="button" className="plan-secondary" onClick={() => choose("create")}>Create an account</button>
           <button type="button" className="welcome-link" onClick={() => choose("signin")}>I already have an account</button>
         </div>}
       </>

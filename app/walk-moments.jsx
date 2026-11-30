@@ -3,7 +3,7 @@
 // The moments of doing a walk: arriving at a stop (the arrival card and its undo toast) and the finds
 // on the stretch you're walking (hint cards you check in with a photo).
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
@@ -11,6 +11,36 @@ import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
 import { FIND_RADIUS_M, checkFind, saveFound, shrinkPhoto } from "../lib/finds.mjs";
 import { RouteThumb } from "./profile";
+
+// First walk only: one screen on how a walk goes, before the first Start walk. "Start walk" goes on;
+// closing it (or Escape) just goes back to the walk page. It never shows again on this device.
+const HOW_KEY = "routable.howItWorks.v1";
+export function seenHowItWorks() {
+  try { return localStorage.getItem(HOW_KEY) === "1"; } catch { return true; } // no storage: don't nag every time
+}
+export function HowItWorks({ hasFinds, onStart, onClose }) {
+  const dialog = useRef(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  function start() {
+    try { localStorage.setItem(HOW_KEY, "1"); } catch {}
+    onStart();
+  }
+  const steps = [
+    ["Start walk", "Follow the map to the first stop. Turn-by-turn directions show between stops."],
+    hasFinds && ["Finds on the way", "Some stretches hide a Boston detail. Tap the finds row for a hint, then photograph it when you spot it."],
+    ["We’re here", "Tap it when you arrive. You’ll see what to get there and how far the next stop is."],
+    ["Pick a winner", "Choose the best stop as you go, then share the result with your group at the end."],
+  ].filter(Boolean);
+  return <dialog ref={dialog} className="how-it-works" aria-labelledby="how-title" onClose={onClose}>
+    <h2 id="how-title">How a walk works</h2>
+    <ol>{steps.map(([title, text], index) => <li key={title}>
+      <span className="how-step" aria-hidden="true">{index + 1}</span>
+      <div><strong>{title}</strong><p>{text}</p></div>
+    </li>)}</ol>
+    <button type="button" className="plan-primary" onClick={start}>Start walk</button>
+    <button type="button" className="welcome-link" onClick={() => dialog.current?.close()}>Not yet</button>
+  </dialog>;
+}
 
 // A stop's Google photo with the credit Google requires; nothing at all when the place has no photo.
 function StopPhoto({ placeId, className }) {
