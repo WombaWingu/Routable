@@ -398,7 +398,8 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .back-link { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px -4px; padding: 4px; border: 0; background: none; color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
 .plan-label { color: var(--route-dark); font-weight: 800; font-size: var(--text-xs); letter-spacing: .06em; text-transform: uppercase; }
 .plan-detail h2 { margin: 4px 0 4px; font-size: var(--text-xl); }
-.plan-meta { color: var(--muted); font-size: var(--text-sm); margin-bottom: 14px; }
+.plan-theme { margin: 2px 0 0; color: var(--ink); font-size: var(--text-sm); font-weight: 700; }
+.plan-meta { color: var(--muted); font-size: var(--text-sm); margin: 2px 0 14px; }
 .t-card { border: 1px solid var(--line); border-radius: 16px; padding: 13px 14px; margin-bottom: 14px; }
 .t-card-head { display: flex; align-items: center; gap: 8px; }
 .t-card-lines { display: inline-flex; gap: 3px; }
@@ -1641,3 +1642,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .nav-bottom { animation: nav-details-in 180ms var(--ease-out) both; }
 @keyframes nav-details-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .nav-bottom { animation: none; } }
+
+/* the map's bottom buttons ride up with the sheet; once it covers most of the map they fade out instead of
+   poking out above it (page.jsx sets data-controls) */
+.map-panel .transit-toggle, .map-panel .map-notice { transition: opacity 150ms var(--ease-out); }
+.map-panel[data-controls="hidden"] .transit-toggle, .map-panel[data-controls="hidden"] .map-notice { opacity: 0; pointer-events: none; }

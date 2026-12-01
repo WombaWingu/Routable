@@ -30,7 +30,8 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
   const steps = [
     ["Start walk", "Follow the map to the first stop. Turn-by-turn directions show between stops."],
     hasFinds && ["Finds on the way", "Some stretches hide a Boston detail. Tap the finds row for a hint, then photograph it when you spot it."],
-    ["We’re here", "Tap it when you arrive. You’ll see what to get there and how far the next stop is."],
+    ["We’re here", "Tap it when you arrive. You’ll see what to order there and how far the next stop is."],
+    ["Snap on the way", "Between stops there’s a photo idea for the stretch. Take one if you like; they collect at the end."],
     ["Pick a favorite", "Choose your favorite stop as you go, then share the walk with your group at the end."],
     walking && ["Stops and ending", "Tap Stops to see the whole walk. End stops it; Resume on the walk page picks it back up."],
     walking && ["Can’t see yourself?", "Allow location for this site in your browser settings. Turn-by-turn between stops still shows."],

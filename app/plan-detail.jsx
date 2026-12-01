@@ -272,12 +272,13 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
     {walking || complete ? null : loggedExcursion
       ? <ExcursionSummary walk={walk} stats={stats}/>
       : <>
-          <div className="plan-label">{label}</div>
           <div className="plan-title-row">
             <h2 id="walk-title">{walk.title}</h2>
             {onShare && <ShareButton onShare={onShare} title={walk.title}/>}
             {onFavorite && <HeartButton on={favorite} onToggle={onFavorite} label={walk.title}/>}
           </div>
+          {/* what kind of walk and where, under the title (not a shouting label above it) */}
+          {label && <p className="plan-theme">{label}</p>}
           <p className="plan-meta">{meta}</p>
           <StopPhotos stops={walk.stops} onOpen={onSelectStop}/>
         </>}
@@ -374,7 +375,9 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
       <NextLeg stop={nextStop} minutes={legs[step]?.minutes ?? null}/>
       <div className="arrival-actions">
         <EndButton key={`end:${step}:arrived`} onEnd={onEndWalk}/>
-        <button type="button" className="plan-primary" title={`Walk to ${nextStop.name}`} onClick={onAdvance}>Walk to {nextStop.name}</button>
+        {/* a long name would cut off mid-word; the Next line above already names it */}
+        <button type="button" className="plan-primary" aria-label={`Walk to ${nextStop.name}`} onClick={onAdvance}>
+          {nextStop.name.length > 18 ? "Walk to next stop" : `Walk to ${nextStop.name}`}</button>
       </div>
     </div>}
     {complete && !walking && <div className="plan-bar">

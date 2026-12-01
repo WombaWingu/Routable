@@ -680,8 +680,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       const panel = document.querySelector(".map-panel");
       const top = sheet.current?.getBoundingClientRect().top;
       if (!panel || top == null) return;
-      const covered = Math.max(0, panel.getBoundingClientRect().bottom - top);
+      const box = panel.getBoundingClientRect();
+      const covered = Math.max(0, box.bottom - top);
       for (const el of panel.querySelectorAll(".transit-toggle, .map-notice")) el.style.transform = covered ? `translateY(${-covered}px)` : "";
+      // past ~2/3 of the map the buttons would sit under the Map key or off the top: step aside until it drops
+      if (covered > box.height - 240) panel.dataset.controls = "hidden"; else delete panel.dataset.controls;
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(lift); };
     lift();
@@ -692,6 +695,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       for (const el of document.querySelectorAll(".map-panel .transit-toggle, .map-panel .map-notice")) el.style.transform = "";
+      const panel = document.querySelector(".map-panel");
+      if (panel) delete panel.dataset.controls;
     };
   }, [view]);
 
