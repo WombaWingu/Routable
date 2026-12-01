@@ -16,7 +16,8 @@ import { onTheme } from "../lib/suggest-data.mjs";
 import { ActivityPhotos, RouteThumb } from "./profile";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
-import { findsForLeg, findsForWalk, foundCount, loadFound } from "../lib/finds.mjs";
+import { findsForLeg, findsForWalk, foundCount, loadFound, shrinkPhoto } from "../lib/finds.mjs";
+import { loadStopPhotos, photosFor, saveStopPhotos, withStopPhoto } from "../lib/stop-photos.mjs";
 import { ArrivalCard, FindsRow, FinishCard, NextLeg } from "./walk-moments";
 import { resultShareText, shareWalk } from "../lib/share-link.mjs";
 import { PhotoCredit } from "./photo-credit";
@@ -250,6 +251,14 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
   // What you've found lives on this device; read after the first render (no localStorage on the server).
   const [found, setFound] = useState({});
   useEffect(() => { setFound(loadFound()); }, []);
+  // Your own photo at each stop (arrival card), kept on this device.
+  const [album, setAlbum] = useState({});
+  useEffect(() => { setAlbum(loadStopPhotos()); }, []);
+  const myPhotos = photosFor(album, walk.id);
+  async function takeStopPhoto(stop, file) {
+    const photo = await shrinkPhoto(file, 480);
+    setAlbum(saveStopPhotos(withStopPhoto(loadStopPhotos(), walk, stop, photo)));
+  }
   const legFinds = walking && step > 0 ? findsForLeg(FINDS, walk.stops[step - 1], walk.stops[step]) : [];
   const walkFinds = useMemo(() => findsForWalk(FINDS, walk), [walk]);
   const here = walking ? walk.stops[step] : null;
@@ -290,9 +299,9 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
       <FindsRow finds={legFinds} found={found} onFound={setFound} location={location}/>
     </div>}
     {walking && arrived && <ArrivalCard stop={here} order={here.placeId ? ORDER_LINES[here.placeId] : null}
-      visited={walk.stops.slice(0, step + 1).filter((_, index) => !skipped.includes(index))} here={step} skipped={skipped} total={walk.stops.length} pick={pick} onPick={setPick}/>}
+      visited={walk.stops.slice(0, step + 1).filter((_, index) => !skipped.includes(index))} here={step} skipped={skipped} total={walk.stops.length} myPhoto={myPhotos[here.placeId ?? here.name]?.photo ?? null} onPhoto={file => takeStopPhoto(here, file)} pick={pick} onPick={setPick}/>}
     {completionError && <p className="route-warning" role="alert">{completionError}</p>}
-    {complete && <FinishCard walk={walk} skipped={skipped} stats={stats} took={took} pick={pick} onPick={setPick} finds={walkFinds} found={found}
+    {complete && <FinishCard walk={walk} skipped={skipped} myPhotos={myPhotos} stats={stats} took={took} pick={pick} onPick={setPick} finds={walkFinds} found={found}
       actions={<div className="finish-actions">
         <button type="button" className="plan-secondary" disabled={savingCompletion} onClick={onAdvance}>Walk it again</button>
         {rankSlot && <CompareLink>{rankSlot}</CompareLink>}

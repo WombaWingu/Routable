@@ -84,6 +84,17 @@ export function NearMeButton({ locating, onUseLocation }) {
   </button>;
 }
 
+// One stop's Google photo as a square, the route drawing's grey until it loads (or when there's none).
+function StopThumb({ placeId }) {
+  const [photo, setPhoto] = useState(null);
+  useEffect(() => {
+    let active = true;
+    if (placeId) fetchPlacePhoto(placeId, 240).then(found => active && setPhoto(found)).catch(() => {});
+    return () => { active = false; };
+  }, [placeId]);
+  return <span className={`keep-going-thumb ${photo ? "is-ready" : ""}`}>{photo && <img src={photo.src} alt="" loading="lazy"/>}</span>;
+}
+
 export const routeKey = route => route.stops.map(stop => stop.placeId).join();
 
 // "Start here": routes from your location or a place you picked (Start here on its card). Same look as "Keep going".
@@ -109,16 +120,20 @@ export function StartHere({ start, routes, locating, error, onUseLocation, onCle
           {routes.map(route => { const key = routeKey(route); const busy = building === key; return <li key={key}>
             <button type="button" className={busy ? "is-building" : ""} aria-busy={busy} disabled={Boolean(building) && !busy}
               onClick={() => !busy && onPick(route)}>
-              {/* the same stops and minutes the walk will have: a picked place is its first stop; from your location
-                  the walk starts at the first stop, so the walk to it isn't counted */}
-              <span className="keep-going-path">{[...(start.placeId ? [start] : []), ...route.stops].map((stop, index) => <span key={stop.placeId}>
-                {index > 0 && <Icon name="arrow" size={13}/>}{stop.name}
+              {/* Photos first: you choose by what the places look like. The start is the same for every suggestion, so it
+                  gets no photo when it's a picked place; from your location every stop is new. Minutes match the walk. */}
+              <span className="keep-going-head">
+                <strong>To {route.stops.at(-1)?.name}</strong>
+                <span className="keep-going-time">{busy
+                  ? <><span className="spinner" aria-hidden="true"/>{slow ? "Still building…" : "Building…"}</>
+                  : <><Icon name="walk" size={14}/>{start.placeId ? route.walkMin : Math.max(1, route.walkMin - (route.stops[0]?.walkMin ?? 0))} min</>}</span>
+              </span>
+              <span className="keep-going-photos">{route.stops.map((stop, index) => <span key={stop.placeId} className="keep-going-stop">
+                <StopThumb placeId={stop.placeId}/>
+                <small><b>{index + (start.placeId ? 2 : 1)}</b>{stop.name}</small>
               </span>)}</span>
-              {busy
-                ? <small className="keep-going-status" role="status"><span className="spinner" aria-hidden="true"/>{slow ? "Still building your walk…" : "Building your walk…"}</small>
-                : buildError === key
-                  ? <small className="keep-going-error" role="alert">Couldn’t build this walk. Tap to try again.</small>
-                  : <small>About {start.placeId ? route.walkMin : Math.max(1, route.walkMin - (route.stops[0]?.walkMin ?? 0))} min of walking</small>}
+              {busy && <span className="sr-only" role="status">{slow ? "Still building your walk" : "Building your walk"}</span>}
+              {buildError === key && <small className="keep-going-error" role="alert">Couldn’t build this walk. Tap to try again.</small>}
             </button>
           </li>; })}
         </ul></>
@@ -127,9 +142,16 @@ export function StartHere({ start, routes, locating, error, onUseLocation, onCle
 }
 
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
-  tab = "all", onTab, favoriteIds = new Set(), startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [] }) {
+  tab = "all", onTab, favoriteIds = new Set(), startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [],
+  mapOnly = false, onMapOnly }) {
   return <section className="route-list" aria-labelledby="more-walks">
-    <h2 id="more-walks" className="list-title">Explore Boston <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}</span></h2>
+    <div className="list-head">
+      <h2 id="more-walks" className="list-title">Explore Boston <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}</span></h2>
+      {/* phones: hide the list for the whole map, and bring it back from the same spot */}
+      {onMapOnly && <button type="button" className="map-only-toggle" aria-expanded={!mapOnly} onClick={() => onMapOnly(!mapOnly)}>
+        <Icon name={mapOnly ? "chevronUp" : "chevronDown"} size={16}/>{mapOnly ? "Walks" : "Map"}
+      </button>}
+    </div>
     {onTab && <ListTabs tab={tab} onTab={onTab} favoriteCount={favoriteIds.size}/>}
     {status && <p className="routes-status" role="status">{status}</p>}
     {filterBar}

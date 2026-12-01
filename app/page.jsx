@@ -210,13 +210,18 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }, [walk, legRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- turn-by-turn while doing a walk: from the stop you left to the one you're heading to ----------
-  const navLeg = view === "detail" && step != null && step > 0 && !arrived ? legs[step - 1] ?? null : null;
-  const navMode = navLeg ? modeOf(navLeg.index) : null;
-  const navEntry = navLeg ? entryOf(navLeg, navMode) : null;
-  const navKey = navLeg ? legKey(navLeg.from, navLeg.to, navMode) : null;
+  // "Directions from where you are" uses the same banner, compass and buzzes, from your location to the place.
+  const dirLeg = useMemo(() => view === "directions" && dirTarget && dirOrigin && dirState.status === "ready"
+    ? { index: -1, from: { name: "Your location", point: dirOrigin }, to: dirTarget } : null, [view, dirTarget, dirOrigin, dirState.status]);
+  const walkLeg = view === "detail" && step != null && step > 0 && !arrived ? legs[step - 1] ?? null : null;
+  const navLeg = walkLeg ?? dirLeg;
+  const navMode = walkLeg ? modeOf(walkLeg.index) : dirLeg ? dirMode : null;
+  const navEntry = useMemo(() => walkLeg ? entryOf(walkLeg, navMode) : dirLeg ? { status: "ready", result: dirState.result } : null,
+    [walkLeg, dirLeg, navMode, entryOf, dirState]);
+  const navKey = walkLeg ? legKey(walkLeg.from, walkLeg.to, navMode) : dirLeg ? `dir:${dirTarget.placeId ?? dirTarget.name}:${dirMode}` : null;
   const navList = useMemo(() => navEntry?.status === "ready" ? navSteps(navEntry.result, navLeg.to.name) : [], [navEntry, navLeg]);
   const walking = view === "detail" && step != null;
-  const trackLocation = following || walking;
+  const trackLocation = following || walking || Boolean(dirLeg);
   const navFollow = useMemo(() => followSteps(navList, navIndex, trackLocation ? location : null), [navList, navIndex, trackLocation, location]);
   const navStep = navList[navFollow.index];
   // Compass and turn buzzes: walking legs only, once the steps are in and you have a location.
@@ -224,8 +229,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const compass = useMemo(() => compassOn ? compassTarget(navList, navFollow.index, location, accuracy, navLeg.to.point) : null,
     [compassOn, navList, navFollow.index, location, accuracy, navLeg]);
   // Until the leg's route is in, frame the whole stretch (both stops), so the map isn't left on the last stop.
-  const navFocus = useMemo(() => !navLeg || navHidden ? null : navEntry?.status === "ready"
-    ? (navStep?.path?.length ? navStep.path : [navLeg.to.point]) : [navLeg.from.point, navLeg.to.point], [navLeg, navHidden, navEntry, navStep]);
+  const navFocus = useMemo(() => !walkLeg || navHidden ? null : navEntry?.status === "ready"
+    ? (navStep?.path?.length ? navStep.path : [navLeg.to.point]) : [navLeg.from.point, navLeg.to.point], [walkLeg, navLeg, navHidden, navEntry, navStep]);
 
   const mapWalk = view === "directions" ? emptyWalk : draftWalk ?? (view === "detail" ? walkForMap : null) ?? emptyWalk;
   const mapWalks = useMemo(() => view === "directions" ? []
@@ -530,7 +535,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setNavIndex(0);
     setNavHidden(false);
     lastTurnAt.current = Date.now();
-    if (navLeg) ensureLeg(navLeg.from, navLeg.to, navMode);
+    if (walkLeg) ensureLeg(walkLeg.from, walkLeg.to, navMode); // directions already have their route
   }, [navKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Walking past the end of a step moves on to the next one.
@@ -627,9 +632,33 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     if (window.scrollY < top - 4) requestAnimationFrame(() => window.scrollTo({ top, behavior: scrollBehavior() }));
   }
   function toggleSheet() {
+    if (mapOnly) { setSheetMode(false); return; }
     if (window.scrollY > 20) collapseSheet();
     else window.scrollTo({ top: sheetTop(), behavior: scrollBehavior() });
   }
+
+  // Map only (phones, browsing): the Explore sheet drops to a slim bar above the nav, so the whole map is yours.
+  // The handle or the bar brings it back. One FLIP move on the drawer curve: rising 340ms (like the walking sheet),
+  // dropping 300ms.
+  const [mapOnly, setMapOnly] = useState(false);
+  const flipFrom = useRef(null);
+  function setSheetMode(next) {
+    if (sheet.current) flipFrom.current = sheet.current.getBoundingClientRect().top;
+    window.scrollTo(0, 0);
+    setMapOnly(next);
+  }
+  useEffect(() => { if (view !== "list") setMapOnly(false); }, [view]);
+  useLayoutEffect(() => {
+    const el = sheet.current;
+    const before = flipFrom.current;
+    flipFrom.current = null;
+    if (!el || before == null) return;
+    const delta = before - el.getBoundingClientRect().top;
+    if (Math.abs(delta) < 2) return;
+    const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el.animate(reduce ? [{ opacity: 0.6 }, { opacity: 1 }] : [{ transform: `translateY(${delta}px)` }, { transform: "none" }],
+      { duration: delta > 0 ? 340 : 300, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+  }, [mapOnly]);
 
   // While walking, the sheet is pinned to the bottom at its content's height (phones). When the walk changes state
   // (start, arrive, walk on, undo, finish), it moves to its new height with one move: measure where it was
@@ -640,7 +669,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // Keep the screen on while walking a leg: a locked phone stops location and the compass. Hiding the tab drops the
   // lock, so take it again on return.
   useEffect(() => {
-    if (walkPhase !== "walking" || !navigator.wakeLock) return;
+    if ((walkPhase !== "walking" && !dirLeg) || !navigator.wakeLock) return;
     let lock = null, done = false;
     const take = () => {
       if (document.visibilityState !== "visible") return;
@@ -653,7 +682,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       document.removeEventListener("visibilitychange", take);
       lock?.release().catch(() => {});
     };
-  }, [walkPhase]);
+  }, [walkPhase, Boolean(dirLeg)]); // eslint-disable-line react-hooks/exhaustive-deps
   const sheetTopLast = useRef(null);
   function markSheet() {
     if (sheet.current) sheetTopBefore.current = sheet.current.getBoundingClientRect().top;
@@ -1112,7 +1141,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const walkFrame = useMemo(() => view === "detail" && step == null && walk ? walk.stops.map(stop => stop.point) : null, [view, step, walk?.id]);
   const arrivedFrame = useMemo(() => walkPhase === "arrived" && walk?.stops[step] ? [walk.stops[step].point] : null, [walkPhase, walk, step]); // by id: re-frame only when the walk changes, not on every rebuild
   const MapView = googleMapsConfigured && !mapFailed ? GoogleBostonMap : BostonMap;
-  return <main className="app" data-walk={walkPhase ?? undefined}>
+  return <main className="app" data-walk={walkPhase ?? undefined} data-map-only={mapOnly && view === "list" ? "" : undefined}>
     {/* inert under Profile (a modal page): screen readers and taps skip what it covers */}
     <div className="map-panel" inert={showProfile || undefined}>
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
@@ -1128,7 +1157,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
       {navLeg && !navHidden && <NavBanner leg={navLeg} mode={navMode} entry={navEntry} steps={navList} index={navFollow.index}
         metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)}
-        onRetry={() => ensureLeg(navLeg.from, navLeg.to, navMode)}
+        onRetry={() => walkLeg ? ensureLeg(walkLeg.from, walkLeg.to, navMode) : loadDirections(dirTarget, dirMode, dirOrigin)}
         compass={compass} cue={navCue} buzz={compassOn ? buzzOn : null} onBuzz={toggleBuzz}/>}
       {walkPhase === "arrived" && <ArrivalToast key={`${walk.id}:${step}`} text={`Arrived at ${walk.stops[step].name}`}
         onAction={() => { markSheet(); setArrived(false); }}/>}
@@ -1141,7 +1170,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
 
     <section className="bottom-sheet" ref={sheet} inert={showProfile || undefined} aria-label={view === "edit" ? "Edit plan" : undefined}
       aria-labelledby={view === "detail" ? "walk-title" : view === "list" ? "more-walks" : view === "directions" ? "directions-title" : undefined}>
-      <button type="button" className="sheet-handle" onClick={toggleSheet} aria-label="Expand or collapse the panel"><span/></button>
+      <button type="button" className="sheet-handle" onClick={toggleSheet} aria-label={mapOnly ? "Show the walks" : "Expand or collapse the panel"}><span/></button>
       {view === "directions" && dirTarget
         ? <DirectionsPanel target={dirTarget} mode={dirMode} onMode={changeDirMode} state={dirState}
             focus={dirFocus} onFocus={index => { setDirFocus(index); collapseSheet(); }}
@@ -1191,6 +1220,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
               titleOf={id => allWalks.find(item => item.id === id)?.title ?? profile.completions.find(c => c.walkId === id)?.title ?? id}
               onDone={ranking => updateProfile({ ranking })}/>}/>
         : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus} onOpen={openWalk}
+            mapOnly={mapOnly} onMapOnly={setSheetMode}
             places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
             tab={listTab} onTab={setListTab} favoriteIds={favoriteIds}
             startSlot={<StartHere start={start} routes={startRoutes} locating={startLocating} error={startError}

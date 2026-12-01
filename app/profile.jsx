@@ -16,6 +16,7 @@ import { TopoArt } from "./topo-art";
 import { lineChipColors } from "./route-list";
 import { FINDS } from "../lib/walk-content.mjs";
 import { loadFound } from "../lib/finds.mjs";
+import { albumWalks, loadStopPhotos } from "../lib/stop-photos.mjs";
 
 
 // ---------- small pieces ----------
@@ -23,15 +24,23 @@ import { loadFound } from "../lib/finds.mjs";
 // "Your Boston": the finds you've photographed on walks, grouped by neighborhood. Photos live on this device.
 function YourBoston() {
   const [found, setFound] = useState({});
-  useEffect(() => { setFound(loadFound()); }, []);
+  const [walks, setWalks] = useState([]); // your stop photos, a group per walk, newest walk first
+  useEffect(() => { setFound(loadFound()); setWalks(albumWalks(loadStopPhotos())); }, []);
   const groups = useMemo(() => {
     const byArea = new Map();
     for (const find of FINDS) if (found[find.id] && find.name) byArea.set(find.area, [...(byArea.get(find.area) ?? []), find]);
     return [...byArea];
   }, [found]);
-  if (!groups.length) return null;
+  if (!groups.length && !walks.length) return null;
   return <section className="your-boston card-block" aria-labelledby="your-boston-title">
     <h2 id="your-boston-title">Your Boston</h2>
+    {walks.map(walk => <div key={walk.id} className="your-boston-area">
+      <h3>{walk.title} <span>{walk.photos.length}</span></h3>
+      <ul>{walk.photos.map(item => <li key={item.at}>
+        <img src={item.photo} alt=""/>
+        <span>{item.name}</span>
+      </li>)}</ul>
+    </div>)}
     {groups.map(([area, finds]) => <div key={area} className="your-boston-area">
       <h3>{area} <span>{finds.length}</span></h3>
       <ul>{finds.map(find => <li key={find.id}>
