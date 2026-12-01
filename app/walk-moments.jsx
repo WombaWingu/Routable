@@ -84,9 +84,9 @@ function StopProgress({ here, total, skipped = [] }) {
   </div>;
 }
 
-// A photo of this stop, your own: the camera opens on tap; once taken it shows here, on the finish card and in
-// Profile's Your Boston album (this device only). Retake replaces it.
-function StopSnap({ name, photo, onPhoto }) {
+// Snap something on the way: a camera button in the walking strip. It never blocks the walk: the photo saves
+// quietly, and the shots of this stretch line up next to the button as small thumbnails.
+export function SnapButton({ shots = [], onPhoto }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function take(event) {
@@ -105,25 +105,27 @@ function StopSnap({ name, photo, onPhoto }) {
       setBusy(false);
     }
   }
-  return <div className={`stop-snap ${photo ? "has-photo" : ""}`}>
-    {photo && <img src={photo} alt={`Your photo at ${name}`}/>}
-    <label className={`find-take stop-snap-take ${photo ? "is-quiet" : ""}`}>
-      <input type="file" accept="image/*" capture="environment" onChange={take} disabled={busy}/>
-      <HugeiconsIcon icon={Camera01Icon} size={18}/>{busy ? "Saving photo…" : photo ? "Retake" : "Take a photo here"}
+  return <div className="snap">
+    <label className={`snap-take ${busy ? "is-busy" : ""}`}>
+      <input type="file" accept="image/*" capture="environment" onChange={take} disabled={busy} aria-label="Take a photo on the way"/>
+      <HugeiconsIcon icon={Camera01Icon} size={18}/>{busy ? "Saving…" : "Snap"}
     </label>
+    {shots.length > 0 && <ul className="snap-shots" aria-label={`${shots.length} ${shots.length === 1 ? "photo" : "photos"} on this stretch`}>
+      {shots.slice(-4).map(shot => <li key={shot.at}><img src={shot.photo} alt=""/></li>)}
+      {shots.length > 4 && <li className="snap-more" aria-hidden="true">+{shots.length - 4}</li>}
+    </ul>}
     {error && <p className="find-error" role="alert">{error}</p>}
   </div>;
 }
 
 // Arrived at a stop: the place first (its photo and name), what to get there, then your favorite so far.
-export function ArrivalCard({ stop, order, visited, here = visited.length - 1, skipped = [], total, pick, onPick, myPhoto = null, onPhoto = null }) {
+export function ArrivalCard({ stop, order, visited, here = visited.length - 1, skipped = [], total, pick, onPick }) {
   return <div className="arrival">
     <StopPhoto placeId={stop.placeId} className="arrival-photo"/>
     <div className="arrival-body">
       <h2 id="walk-title">{stop.name}</h2>
       {total > 1 && <StopProgress here={here} total={total} skipped={skipped}/>}
       {(order || stop.note) && <p className="arrival-note">{order ? <>Order: <b>{order}</b></> : stop.note}</p>}
-      {onPhoto && <StopSnap key={stop.name} name={stop.name} photo={myPhoto} onPhoto={onPhoto}/>}
       {visited.length >= 2 && <div className="arrival-picks" role="group" aria-labelledby="arrival-picks-title">
         <h3 id="arrival-picks-title">Favorite so far?</h3>
         {visited.map(item => <button key={item.id ?? item.name} type="button" aria-pressed={pick === item.name}
@@ -138,11 +140,10 @@ export function ArrivalCard({ stop, order, visited, here = visited.length - 1, s
 // The end of a walk: first the walk you just did and what it added up to, then your favorite stop (its photo
 // when you've picked one, or the stops to pick from), then finds and the route. Sharing and Done are in the bar.
 // Time under 3 minutes means the walk was tapped through, so it's left out rather than shown as "1 min".
-export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, myPhotos = {} }) {
-  const mine = walk.stops.filter(stop => myPhotos[stop.placeId ?? stop.name]); // your stop photos, in walk order
+export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [] }) {
   const favorite = walk.stops.find(stop => stop.name === pick) ?? null;
   const seen = walk.stops.filter((_, index) => !skipped.includes(index)); // a skipped stop can't be your favorite
-  const shots = finds.filter(find => found[find.id]);
+  const foundShots = finds.filter(find => found[find.id]);
   return <section className="finish" aria-labelledby="walk-title">
     <div className="finish-head">
       <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>
@@ -151,15 +152,12 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
         <div><dt>{skipped.length ? "Stops visited" : "Stops"}</dt><dd>{skipped.length ? `${seen.length} of ${walk.stops.length}` : walk.stops.length}</dd></div>
         <div><dt>Distance</dt><dd>{Number(stats.miles) < 0.1 ? "under 0.1 mi" : `${stats.miles} mi`}</dd></div>
         {took >= 3 && <div><dt>Time</dt><dd>{minutesLabel(took)}</dd></div>}
-        {finds.length > 0 && <div><dt>Finds</dt><dd>{shots.length}/{finds.length}</dd></div>}
+        {finds.length > 0 && <div><dt>Finds</dt><dd>{foundShots.length}/{finds.length}</dd></div>}
       </dl>
     </div>
     {favorite
       ? <div className="finish-favorite">
-          {/* your own photo of your favorite beats Google's */}
-          {myPhotos[favorite.placeId ?? favorite.name]
-            ? <figure className="stop-hero finish-photo is-ready"><img src={myPhotos[favorite.placeId ?? favorite.name].photo} alt=""/></figure>
-            : <StopPhoto key={favorite.name} placeId={favorite.placeId} className="finish-photo"/>}
+          <StopPhoto key={favorite.name} placeId={favorite.placeId} className="finish-photo"/>
           <div className="finish-favorite-name">
             <p><span>Favorite stop</span><strong>{favorite.name}</strong></p>
             <button type="button" className="inline-link" onClick={() => onPick(null)}>Change</button>
@@ -173,10 +171,13 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
           </button>)}
         </div>}
     <div className="finish-facts">
-      {mine.length > 0 && <ul className="finish-finds finish-mine" aria-label="Your photos">{mine.map(stop => <li key={stop.name}>
-        <img src={myPhotos[stop.placeId ?? stop.name].photo} alt={`Your photo at ${stop.name}`}/>
-      </li>)}</ul>}
-      {shots.length > 0 && <ul className="finish-finds">{shots.map(find => <li key={find.id}>
+      {shots.length > 0 && <section className="along-the-way" aria-labelledby="along-title">
+        <h3 id="along-title">Along the way <span>{shots.length}</span></h3>
+        <ul>{shots.map(shot => <li key={shot.at}>
+          <img src={shot.photo} alt={shot.to ? `On the way to ${shot.to}` : "On the way"}/>
+        </li>)}</ul>
+      </section>}
+      {foundShots.length > 0 && <ul className="finish-finds">{foundShots.map(find => <li key={find.id}>
         <img src={found[find.id].photo} alt={find.name}/>
       </li>)}</ul>}
       {walk.path?.length > 1 && <div className="finish-route"><RouteThumb path={walk.path}/></div>}

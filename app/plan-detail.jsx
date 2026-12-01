@@ -17,8 +17,8 @@ import { ActivityPhotos, RouteThumb } from "./profile";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
 import { findsForLeg, findsForWalk, foundCount, loadFound, shrinkPhoto } from "../lib/finds.mjs";
-import { loadStopPhotos, photosFor, saveStopPhotos, withStopPhoto } from "../lib/stop-photos.mjs";
-import { ArrivalCard, FindsRow, FinishCard, NextLeg } from "./walk-moments";
+import { loadWalkPhotos, makeShot, saveWalkPhotos, shotsFor, withShot } from "../lib/stop-photos.mjs";
+import { ArrivalCard, FindsRow, FinishCard, NextLeg, SnapButton } from "./walk-moments";
 import { resultShareText, shareWalk } from "../lib/share-link.mjs";
 import { PhotoCredit } from "./photo-credit";
 
@@ -251,13 +251,14 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
   // What you've found lives on this device; read after the first render (no localStorage on the server).
   const [found, setFound] = useState({});
   useEffect(() => { setFound(loadFound()); }, []);
-  // Your own photo at each stop (arrival card), kept on this device.
+  // Photos on the way (Snap in the walking strip), with the stretch and where you were; kept on this device.
   const [album, setAlbum] = useState({});
-  useEffect(() => { setAlbum(loadStopPhotos()); }, []);
-  const myPhotos = photosFor(album, walk.id);
-  async function takeStopPhoto(stop, file) {
+  useEffect(() => { setAlbum(loadWalkPhotos()); }, []);
+  const walkShots = shotsFor(album, walk.id);
+  async function snap(file) {
     const photo = await shrinkPhoto(file, 480);
-    setAlbum(saveStopPhotos(withStopPhoto(loadStopPhotos(), walk, stop, photo)));
+    const shot = makeShot(photo, { from: step > 0 ? walk.stops[step - 1] : null, to: walk.stops[step], point: location });
+    setAlbum(saveWalkPhotos(withShot(loadWalkPhotos(), walk, shot)));
   }
   const legFinds = walking && step > 0 ? findsForLeg(FINDS, walk.stops[step - 1], walk.stops[step]) : [];
   const walkFinds = useMemo(() => findsForWalk(FINDS, walk), [walk]);
@@ -295,13 +296,16 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
       {step === 0
         ? <button type="button" className="inline-link" onClick={() => onDirections(stopTarget(here))}><Icon name="walk" size={14}/>Directions from where you are</button>
         : navHidden && <button type="button" className="inline-link" onClick={onShowNav}><Icon name="straight" size={14}/>Show turn-by-turn</button>}
-      {onSkip && <button type="button" className="inline-link walk-skip" onClick={onSkip}>Skip this stop</button>}
+      <div className="walk-strip-actions">
+        <SnapButton shots={walkShots.filter(shot => shot.to === here.name)} onPhoto={snap}/>
+        {onSkip && <button type="button" className="inline-link walk-skip" onClick={onSkip}>Skip this stop</button>}
+      </div>
       <FindsRow finds={legFinds} found={found} onFound={setFound} location={location}/>
     </div>}
     {walking && arrived && <ArrivalCard stop={here} order={here.placeId ? ORDER_LINES[here.placeId] : null}
-      visited={walk.stops.slice(0, step + 1).filter((_, index) => !skipped.includes(index))} here={step} skipped={skipped} total={walk.stops.length} myPhoto={myPhotos[here.placeId ?? here.name]?.photo ?? null} onPhoto={file => takeStopPhoto(here, file)} pick={pick} onPick={setPick}/>}
+      visited={walk.stops.slice(0, step + 1).filter((_, index) => !skipped.includes(index))} here={step} skipped={skipped} total={walk.stops.length} pick={pick} onPick={setPick}/>}
     {completionError && <p className="route-warning" role="alert">{completionError}</p>}
-    {complete && <FinishCard walk={walk} skipped={skipped} myPhotos={myPhotos} stats={stats} took={took} pick={pick} onPick={setPick} finds={walkFinds} found={found}
+    {complete && <FinishCard walk={walk} skipped={skipped} shots={walkShots} stats={stats} took={took} pick={pick} onPick={setPick} finds={walkFinds} found={found}
       actions={<div className="finish-actions">
         <button type="button" className="plan-secondary" disabled={savingCompletion} onClick={onAdvance}>Walk it again</button>
         {rankSlot && <CompareLink>{rankSlot}</CompareLink>}

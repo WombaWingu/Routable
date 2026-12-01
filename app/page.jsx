@@ -621,7 +621,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // Phones scroll the page to move the sheet; on desktop the sheet scrolls by itself.
   const sheetTop = () => (sheet.current?.offsetTop ?? 0) - 64;
   function collapseSheet() {
-    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+    window.scrollTo({ top: peekY(), behavior: scrollBehavior() });
     sheet.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
   // Searching on a phone: open the sheet all the way, so results have room above the keyboard.
@@ -631,34 +631,44 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     // next frame: the browser's own scroll-the-focused-field-into-view would otherwise cancel this one
     if (window.scrollY < top - 4) requestAnimationFrame(() => window.scrollTo({ top, behavior: scrollBehavior() }));
   }
+  // Explore (phones) has three resting places the page scroll snaps to, so dragging the sheet is the finger moving the
+  // page 1:1 with the browser's own momentum: closed (a slim bar, the whole map), peek (scrollY at the mark), full.
+  const peekMark = useRef(null);
+  const peekY = () => peekMark.current?.offsetParent ? peekMark.current.offsetTop : 0;
   function toggleSheet() {
-    if (mapOnly) { setSheetMode(false); return; }
-    if (window.scrollY > 20) collapseSheet();
+    const y = window.scrollY, peek = peekY();
+    if (y < peek - 20) window.scrollTo({ top: peek, behavior: scrollBehavior() }); // closed: up to peek
+    else if (y > peek + 20) collapseSheet();
     else window.scrollTo({ top: sheetTop(), behavior: scrollBehavior() });
   }
-
-  // Map only (phones, browsing): the Explore sheet drops to a slim bar above the nav, so the whole map is yours.
-  // The handle or the bar brings it back. One FLIP move on the drawer curve: rising 340ms (like the walking sheet),
-  // dropping 300ms.
-  const [mapOnly, setMapOnly] = useState(false);
-  const flipFrom = useRef(null);
-  function setSheetMode(next) {
-    if (sheet.current) flipFrom.current = sheet.current.getBoundingClientRect().top;
-    window.scrollTo(0, 0);
-    setMapOnly(next);
-  }
-  useEffect(() => { if (view !== "list") setMapOnly(false); }, [view]);
+  // Coming back to the list (or first load) rests at peek, not closed.
   useLayoutEffect(() => {
-    const el = sheet.current;
-    const before = flipFrom.current;
-    flipFrom.current = null;
-    if (!el || before == null) return;
-    const delta = before - el.getBoundingClientRect().top;
-    if (Math.abs(delta) < 2) return;
-    const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    el.animate(reduce ? [{ opacity: 0.6 }, { opacity: 1 }] : [{ transform: `translateY(${delta}px)` }, { transform: "none" }],
-      { duration: delta > 0 ? 340 : 300, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
-  }, [mapOnly]);
+    if (view === "list" && window.scrollY < 2) window.scrollTo(0, peekY());
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The map's bottom buttons ride up with the sheet, so they're never under it (direct transform writes, no re-render).
+  useEffect(() => {
+    if (view !== "list") return;
+    let frame = 0;
+    const lift = () => {
+      frame = 0;
+      const panel = document.querySelector(".map-panel");
+      const top = sheet.current?.getBoundingClientRect().top;
+      if (!panel || top == null) return;
+      const covered = Math.max(0, panel.getBoundingClientRect().bottom - top);
+      for (const el of panel.querySelectorAll(".transit-toggle, .map-notice")) el.style.transform = covered ? `translateY(${-covered}px)` : "";
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(lift); };
+    lift();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      for (const el of document.querySelectorAll(".map-panel .transit-toggle, .map-panel .map-notice")) el.style.transform = "";
+    };
+  }, [view]);
+
 
   // While walking, the sheet is pinned to the bottom at its content's height (phones). When the walk changes state
   // (start, arrive, walk on, undo, finish), it moves to its new height with one move: measure where it was
@@ -1141,7 +1151,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const walkFrame = useMemo(() => view === "detail" && step == null && walk ? walk.stops.map(stop => stop.point) : null, [view, step, walk?.id]);
   const arrivedFrame = useMemo(() => walkPhase === "arrived" && walk?.stops[step] ? [walk.stops[step].point] : null, [walkPhase, walk, step]); // by id: re-frame only when the walk changes, not on every rebuild
   const MapView = googleMapsConfigured && !mapFailed ? GoogleBostonMap : BostonMap;
-  return <main className="app" data-walk={walkPhase ?? undefined} data-map-only={mapOnly && view === "list" ? "" : undefined}>
+  return <main className="app" data-walk={walkPhase ?? undefined}>
     {/* inert under Profile (a modal page): screen readers and taps skip what it covers */}
     <div className="map-panel" inert={showProfile || undefined}>
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
@@ -1166,11 +1176,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     </div>
 
     {/* Phones: transparent space over the map; scrolling the page pulls the sheet up over it. */}
-    <div className="sheet-spacer" aria-hidden="true"/>
+    <div className="sheet-spacer" aria-hidden="true"><span ref={peekMark} className="sheet-peek-mark"/></div>
 
     <section className="bottom-sheet" ref={sheet} inert={showProfile || undefined} aria-label={view === "edit" ? "Edit plan" : undefined}
       aria-labelledby={view === "detail" ? "walk-title" : view === "list" ? "more-walks" : view === "directions" ? "directions-title" : undefined}>
-      <button type="button" className="sheet-handle" onClick={toggleSheet} aria-label={mapOnly ? "Show the walks" : "Expand or collapse the panel"}><span/></button>
+      <button type="button" className="sheet-handle" onClick={toggleSheet} aria-label="Expand or collapse the panel"><span/></button>
       {view === "directions" && dirTarget
         ? <DirectionsPanel target={dirTarget} mode={dirMode} onMode={changeDirMode} state={dirState}
             focus={dirFocus} onFocus={index => { setDirFocus(index); collapseSheet(); }}
@@ -1220,7 +1230,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
               titleOf={id => allWalks.find(item => item.id === id)?.title ?? profile.completions.find(c => c.walkId === id)?.title ?? id}
               onDone={ranking => updateProfile({ ranking })}/>}/>
         : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus} onOpen={openWalk}
-            mapOnly={mapOnly} onMapOnly={setSheetMode}
             places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
             tab={listTab} onTab={setListTab} favoriteIds={favoriteIds}
             startSlot={<StartHere start={start} routes={startRoutes} locating={startLocating} error={startError}

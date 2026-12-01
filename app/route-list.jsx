@@ -142,15 +142,10 @@ export function StartHere({ start, routes, locating, error, onUseLocation, onCle
 }
 
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
-  tab = "all", onTab, favoriteIds = new Set(), startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [],
-  mapOnly = false, onMapOnly }) {
+  tab = "all", onTab, favoriteIds = new Set(), startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [] }) {
   return <section className="route-list" aria-labelledby="more-walks">
     <div className="list-head">
       <h2 id="more-walks" className="list-title">Explore Boston <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}</span></h2>
-      {/* phones: hide the list for the whole map, and bring it back from the same spot */}
-      {onMapOnly && <button type="button" className="map-only-toggle" aria-expanded={!mapOnly} onClick={() => onMapOnly(!mapOnly)}>
-        <Icon name={mapOnly ? "chevronUp" : "chevronDown"} size={16}/>{mapOnly ? "Walks" : "Map"}
-      </button>}
     </div>
     {onTab && <ListTabs tab={tab} onTab={onTab} favoriteCount={favoriteIds.size}/>}
     {status && <p className="routes-status" role="status">{status}</p>}
