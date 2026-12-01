@@ -20,6 +20,8 @@ import { walks as fallbackWalks, walkStats } from "./walks";
 import { buildWalkingRoute, googleMapsConfigured } from "../lib/google-maps.mjs";
 import { followSteps, legFresh, legKey, legMinutes, legsOf, navSteps, splitPathAtStops, travelTotal } from "../lib/legs.mjs";
 import { NavBanner } from "./nav-banner";
+import { compassTarget, takeCue, turnCue, wrongWay } from "../lib/heading.mjs";
+import { buzz, canBuzz } from "./haptics";
 import { ArrivalToast, HowItWorks, seenHowItWorks } from "./walk-moments";
 import { MapKey } from "./map-key";
 import { FINDS } from "../lib/walk-content.mjs";
@@ -59,6 +61,7 @@ const asPlace = stop => ({
   address: stop.address ?? "", tags: { description: stop.note ?? "" },
 });
 const LEG_MODES_KEY = "routable.legModes.v1";
+const BUZZ_KEY = "routable.buzz.v1"; // "off" when someone turned turn buzzes off
 const supabaseReady = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 
 const emptyWalk = { id: "no-route", title: "", area: "", category: "", description: "", stops: [], path: [] };
@@ -83,6 +86,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // follows you). It's kept in memory only while one of those is on, never stored or sent anywhere.
   const [following, setFollowing] = useState(false);
   const [location, setLocation] = useState(null);
+  const [accuracy, setAccuracy] = useState(null); // meters, from the same fix as location
   const [locationStatus, setLocationStatus] = useState("");
   const [step, setStep] = useState(null);
   const [arrived, setArrived] = useState(false); // at stop `step` (the arrival card is up), not yet walking on
@@ -131,6 +135,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   legRoutesRef.current = legRoutes;
   const [navIndex, setNavIndex] = useState(0);    // the turn-by-turn step you're on during a walk
   const [navHidden, setNavHidden] = useState(false);
+  const [buzzOn, setBuzzOn] = useState(null);     // null where the phone can't buzz or tap at all
+  const [navCue, setNavCue] = useState(null);     // { name, at }: the banner plays it
+  const cuesFired = useRef({ key: null, fired: new Set(), history: [] });
+  const lastTurnAt = useRef(0);
   const catalogWalks = useMemo(() => rankedWalks.map(item => withNearestTStop(item, rankedWalks)), [rankedWalks]);
   const suggestData = useMemo(() => buildSuggestData(catalogWalks), [catalogWalks]);
   const customWalks = useMemo(() => profile.customWalks.map(item => withExcursionCardMeta(item, catalogWalks)), [profile.customWalks, catalogWalks]);
@@ -208,6 +216,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const trackLocation = following || walking;
   const navFollow = useMemo(() => followSteps(navList, navIndex, trackLocation ? location : null), [navList, navIndex, trackLocation, location]);
   const navStep = navList[navFollow.index];
+  // Compass and turn buzzes: walking legs only, once the steps are in and you have a location.
+  const compassOn = navMode === "WALKING" && navList.length > 0 && trackLocation;
+  const compass = useMemo(() => compassOn ? compassTarget(navList, navFollow.index, location, accuracy, navLeg.to.point) : null,
+    [compassOn, navList, navFollow.index, location, accuracy, navLeg]);
   // Until the leg's route is in, frame the whole stretch (both stops), so the map isn't left on the last stop.
   const navFocus = useMemo(() => !navLeg || navHidden ? null : navEntry?.status === "ready"
     ? (navStep?.path?.length ? navStep.path : [navLeg.to.point]) : [navLeg.from.point, navLeg.to.point], [navLeg, navHidden, navEntry, navStep]);
@@ -493,13 +505,53 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   useEffect(() => {
     setNavIndex(0);
     setNavHidden(false);
+    lastTurnAt.current = Date.now();
     if (navLeg) ensureLeg(navLeg.from, navLeg.to, navMode);
   }, [navKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Walking past the end of a step moves on to the next one.
+  // Only location moves the step here (a ‹ › tap sets navIndex itself), so this is where "turn now" buzzes.
   useEffect(() => {
-    if (navFollow.index !== navIndex) setNavIndex(navFollow.index);
+    if (navFollow.index === navIndex) return;
+    if (compassOn && navFollow.index > navIndex) {
+      signal(turnCue(navList[navFollow.index]));
+      lastTurnAt.current = Date.now();
+    }
+    setNavIndex(navFollow.index);
   }, [navFollow.index]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Heads-up at 60 m, get ready at 30 m, and one "nope" if you're walking away from the turn. Each once per step.
+  useEffect(() => {
+    if (!compassOn || !navStep) return;
+    const key = `${navKey}:${navFollow.index}`;
+    const state = cuesFired.current;
+    if (state.key !== key) Object.assign(state, { key, fired: new Set(), history: [] });
+    const { metersLeft } = navFollow;
+    const name = takeCue(metersLeft, navStep.meters ?? 0, state.fired);
+    if (name) signal(name);
+    state.history = [...state.history.slice(-4), { metersLeft, accuracy }];
+    if (!state.fired.has("wrong") && wrongWay(state.history, Date.now() - lastTurnAt.current)) {
+      state.fired.add("wrong");
+      signal("wrong");
+    }
+  }, [location]); // eslint-disable-line react-hooks/exhaustive-deps -- once per fix
+
+  useEffect(() => {
+    if (!canBuzz()) return;
+    let saved = null;
+    try { saved = localStorage.getItem(BUZZ_KEY); } catch {}
+    setBuzzOn(saved !== "off");
+  }, []);
+  function toggleBuzz() {
+    setBuzzOn(on => {
+      try { localStorage.setItem(BUZZ_KEY, on ? "off" : "on"); } catch {}
+      return !on;
+    });
+  }
+  function signal(name) {
+    setNavCue({ name, at: Date.now() });
+    if (buzzOn) buzz(name);
+  }
 
   useEffect(() => {
     if (!trackLocation) return;
@@ -510,8 +562,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     }
     setLocationStatus("Finding your location…");
     const stop = watchUserLocation(navigator.geolocation, {
-      onLocation: nextLocation => {
+      onLocation: (nextLocation, nextAccuracy) => {
         setLocation(nextLocation);
+        setAccuracy(nextAccuracy);
         setLocationStatus("");
       },
       onError: message => {
@@ -546,6 +599,24 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // (markSheet), then play the difference back to zero. Rising takes 340ms, dropping 200ms.
   const walkPhase = view !== "detail" ? null : step != null ? arrived ? "arrived" : "walking" : complete ? "finished" : null;
   const sheetTopBefore = useRef(null);
+
+  // Keep the screen on while walking a leg: a locked phone stops location and the compass. Hiding the tab drops the
+  // lock, so take it again on return.
+  useEffect(() => {
+    if (walkPhase !== "walking" || !navigator.wakeLock) return;
+    let lock = null, done = false;
+    const take = () => {
+      if (document.visibilityState !== "visible") return;
+      navigator.wakeLock.request("screen").then(next => { if (done) next.release(); else lock = next; }).catch(() => {});
+    };
+    take();
+    document.addEventListener("visibilitychange", take);
+    return () => {
+      done = true;
+      document.removeEventListener("visibilitychange", take);
+      lock?.release().catch(() => {});
+    };
+  }, [walkPhase]);
   const sheetTopLast = useRef(null);
   function markSheet() {
     if (sheet.current) sheetTopBefore.current = sheet.current.getBoundingClientRect().top;
@@ -963,7 +1034,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
       {navLeg && !navHidden && <NavBanner leg={navLeg} mode={navMode} entry={navEntry} steps={navList} index={navFollow.index}
         metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)}
-        onRetry={() => ensureLeg(navLeg.from, navLeg.to, navMode)}/>}
+        onRetry={() => ensureLeg(navLeg.from, navLeg.to, navMode)}
+        compass={compass} cue={navCue} buzz={compassOn ? buzzOn : null} onBuzz={toggleBuzz}/>}
       {walkPhase === "arrived" && <ArrivalToast key={`${walk.id}:${step}`} name={walk.stops[step].name}
         onUndo={() => { markSheet(); setArrived(false); }}/>}
     </div>

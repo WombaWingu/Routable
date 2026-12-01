@@ -2,30 +2,68 @@
 
 // Turn-by-turn banner over the map while you're doing a walk: the next turn, how far to it, what comes
 // after, and arrows to step through by hand. With location on, it moves to the next step as you walk.
+// On a walking leg with a compass, the arrow becomes a needle pointing at the next turn (lib/heading.mjs).
 
+import { useEffect, useRef } from "react";
 import { Icon } from "./icons";
+import { CompassDial, useCompass } from "./compass-dial";
 import { distanceLabel, timeLabel } from "../lib/directions.mjs";
 import { maneuverIcon } from "../lib/legs.mjs";
 
 const VERB = { WALKING: "Walking", BICYCLING: "Biking", TRANSIT: "By T" };
 
-export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry }) {
+// Cue animations on the dial (or the plain arrow). Reduced motion keeps the colour flash and swaps movement for a blink.
+const BLINK = [{ opacity: 1 }, { opacity: 0.5 }, { opacity: 1 }];
+const CUE_MOTION = {
+  "heads-up": [[{ transform: "scale(1)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 240 }],
+  ready: [[{ transform: "scale(1)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 200, iterations: 2 }],
+  wrong: [[{ transform: "rotate(0)" }, { transform: "rotate(-4deg)" }, { transform: "rotate(4deg)" }, { transform: "rotate(0)" }], { duration: 100, iterations: 3 }],
+};
+
+function playCue(el, name) {
+  if (!el?.animate) return;
+  const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const easing = "cubic-bezier(0.23, 1, 0.32, 1)";
+  if (["left", "right", "ahead", "arrive"].includes(name)) {
+    const flash = getComputedStyle(document.documentElement).getPropertyValue("--route").trim();
+    el.animate([{ backgroundColor: flash }, { backgroundColor: flash, offset: 0.66 }, {}], { duration: 450, easing });
+    return;
+  }
+  const [frames, options] = CUE_MOTION[name] ?? [];
+  if (frames) el.animate(reduce ? BLINK : frames, { ...options, easing });
+}
+
+export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz }) {
   const status = entry?.status ?? "loading";
   const current = steps[index];
   const next = steps[index + 1];
   const howFar = metersLeft != null ? distanceLabel(metersLeft) : current?.meters ? `for ${distanceLabel(current.meters)}` : "";
+  const ready = status === "ready" && Boolean(current);
 
-  return <section className="nav-banner" aria-label={`Directions to ${leg.to.name}`}>
+  const dial = useCompass(mode === "WALKING" && ready, compass?.bearing ?? null);
+  const live = dial.status === "live" && ready && compass != null;
+  // In compass mode the text names the turn you're heading for, and "Then" looks one further ahead.
+  const upcoming = live && next ? next : current;
+  const then = live ? steps[index + 2] : next;
+
+  const cueTarget = useRef(null);
+  useEffect(() => { if (cue) playCue(cueTarget.current, cue.name); }, [cue]);
+
+  return <section className={`nav-banner${live ? " is-compass" : ""}`} aria-label={`Directions to ${leg.to.name}`}>
     <div className="nav-top">
-      <span className="nav-arrow" aria-hidden="true">
-        <Icon name={status === "ready" && current ? maneuverIcon(current) : mode === "TRANSIT" ? "train" : mode === "BICYCLING" ? "bike" : "walk"} size={32}/>
-      </span>
+      {live ? <CompassDial ref={cueTarget} needle={dial.needle} rough={compass.rough}/>
+        : <span ref={cueTarget} className="nav-arrow" aria-hidden="true">
+          <Icon name={ready ? maneuverIcon(current) : mode === "TRANSIT" ? "train" : mode === "BICYCLING" ? "bike" : "walk"} size={32}/>
+        </span>}
       <div className="nav-text" aria-live="polite">
-        {status === "ready" && current ? <>
+        {ready ? <>
           {howFar && current.kind !== "arrive" && <span className="nav-distance">{howFar}</span>}
-          <strong>{current.instruction}</strong>
-          {current.departAt && <small>Leaves {timeLabel(current.departAt)}</small>}
-          {current.note && <small>{current.note}</small>}
+          <strong>{upcoming.instruction}</strong>
+          {!live && current.departAt && <small>Leaves {timeLabel(current.departAt)}</small>}
+          {!live && current.note && <small>{current.note}</small>}
+          {live && dial.calibrate && <small>Wave your phone in a figure 8</small>}
+          {dial.status === "ask" && <button type="button" className="nav-compass-ask" onClick={dial.request}>
+            <Icon name="locate" size={15}/>Use compass</button>}
         </> : status === "error" ? <>
           <strong>Couldn’t load directions</strong>
           <small>{entry.error}</small>
@@ -39,9 +77,10 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
 
     {status === "ready" && steps.length > 0 && <div className="nav-bottom">
       <span className="nav-then">
-        {next ? <>Then <Icon name={maneuverIcon(next)} size={15}/><span>{next.instruction}</span></> : <span>{VERB[mode] ?? "Walking"} to {leg.to.name}</span>}
+        {then ? <>Then <Icon name={maneuverIcon(then)} size={15}/><span>{then.instruction}</span></> : <span>{VERB[mode] ?? "Walking"} to {leg.to.name}</span>}
       </span>
       <span className="nav-controls">
+        {buzz != null && <button type="button" className="nav-buzz" aria-pressed={buzz} onClick={onBuzz}>Buzz</button>}
         <button type="button" aria-label="Previous step" disabled={index === 0} onClick={() => onIndex(index - 1)}><Icon name="arrowLeft" size={16}/></button>
         <span>{index + 1}/{steps.length}</span>
         <button type="button" aria-label="Next step" disabled={index >= steps.length - 1} onClick={() => onIndex(index + 1)}><Icon name="arrow" size={16}/></button>
