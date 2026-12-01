@@ -201,7 +201,7 @@ function placeMarker(context, place, onClick) {
 function locationDot({ map, maps }, point) {
   return new maps.Marker({
     map, position: mapPoint(point), title: "Your location", zIndex: 40, clickable: false,
-    icon: { path: maps.SymbolPath.CIRCLE, scale: 8, fillColor: "#4285F4", fillOpacity: 1, strokeColor: "#FFFFFF", strokeWeight: 3 },
+    icon: { path: maps.SymbolPath.CIRCLE, scale: 8, fillColor: "#1A5FD0", fillOpacity: 1, strokeColor: "#FFFFFF", strokeWeight: 3 }, // --gps: darker than the route, so you stand out on it
   });
 }
 

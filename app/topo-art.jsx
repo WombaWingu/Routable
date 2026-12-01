@@ -32,7 +32,7 @@ export function TopoArt({ full = false }) {
   return <svg className="topo" viewBox={full ? "0 0 1200 900" : "0 0 1200 220"}
     preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     {paths.map((d, index) => <path key={index} d={d} fill="none"
-      stroke={index % 4 === 0 ? "#FFC21A" : "#7FB0EA"}
+      stroke={index % 4 === 0 ? "var(--yellow)" : "var(--route)"}
       strokeOpacity={index % 4 === 0 ? 0.55 : 0.4} strokeWidth="1.4"
       strokeDasharray={index % 7 === 3 ? "5 6" : undefined}/>) }
   </svg>;

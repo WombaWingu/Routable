@@ -19,7 +19,7 @@ export const LINES = [
 // A T line chip's colors: the line's color, near-black text on Orange and Silver, white on the rest.
 export function lineChipColors(lineId) {
   const line = lineInfo(lineId);
-  return { background: line?.color ?? "#575b53", color: line?.darkText ? "#111111" : "#fff" };
+  return { background: line?.color ?? "var(--muted)", color: line?.darkText ? "#111111" : "#fff" };
 }
 
 // "Green-E" -> "Green"
