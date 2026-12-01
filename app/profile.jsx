@@ -226,11 +226,12 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
   }, [draftAvatarFile]);
 
   useEffect(() => {
+    const opener = document.activeElement; // focus goes back here when Profile closes
     close.current?.focus();
     const onKey = event => { if (event.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
     document.documentElement.classList.add("profile-open");
-    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); };
+    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); opener?.focus?.(); };
   }, [onClose]);
 
   const months = useMemo(() => {

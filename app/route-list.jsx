@@ -75,6 +75,15 @@ function ListTabs({ tab, onTab, favoriteCount }) {
   </div>;
 }
 
+// "Near me" beside search: short walks from where you are. A walker icon, not the map's locate target, because the
+// map's "You" button only shows you on the map. On phones it's the icon alone, so search keeps its room.
+export function NearMeButton({ locating, onUseLocation }) {
+  return <button type="button" className="near-me" disabled={locating} onClick={onUseLocation}
+    aria-label={locating ? "Finding you" : "Short walks from where you are"}>
+    {locating ? <span className="spinner" aria-hidden="true"/> : <Icon name="walk" size={18}/>}<span aria-hidden="true">Near me</span>
+  </button>;
+}
+
 export const routeKey = route => route.stops.map(stop => stop.placeId).join();
 
 // "Start here": routes from your location or a place you picked (Start here on its card). Same look as "Keep going".
@@ -87,13 +96,8 @@ export function StartHere({ start, routes, locating, error, onUseLocation, onCle
     const timer = setTimeout(() => setSlow(true), 6000);
     return () => clearTimeout(timer);
   }, [building]);
-  // One row until a start is picked, so walk cards stay in the first screen.
-  if (!start) return <section className="start-here-compact" aria-label="Routes from where you are">
-    <button type="button" disabled={locating} onClick={onUseLocation}>
-      <Icon name="locate" size={16}/>{locating ? "Finding you…" : "Plan a walk from where you are"}
-    </button>
-    {error && <p className="start-here-error" role="alert">{error}</p>}
-  </section>;
+  // Until a start is picked, its button is "Near me" in the search row (NearMeButton), so walk cards come first.
+  if (!start) return error ? <p className="start-here-error" role="alert">{error}</p> : null;
   return <section className="keep-going start-here" aria-labelledby="start-here-title">
     <div className="start-here-head">
       <h3 id="start-here-title">Walks from {start.name}</h3>
@@ -123,7 +127,7 @@ export function StartHere({ start, routes, locating, error, onUseLocation, onCle
 }
 
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
-  tab = "all", onTab, favoriteIds = new Set(), startSlot = null, hiddenByFilters = 0, onShowHidden }) {
+  tab = "all", onTab, favoriteIds = new Set(), startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [] }) {
   return <section className="route-list" aria-labelledby="more-walks">
     <h2 id="more-walks" className="list-title">Explore Boston <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}</span></h2>
     {onTab && <ListTabs tab={tab} onTab={onTab} favoriteCount={favoriteIds.size}/>}
@@ -158,8 +162,21 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
       {hiddenByFilters === 1 ? "1 more walk matches" : `${hiddenByFilters} more walks match`} your search with filters off.
       <button type="button" className="inline-link" onClick={onShowHidden}>Show {hiddenByFilters === 1 ? "it" : "them"}</button></p>}
     {!walks.length && tab === "favorites" && !filtered && <p className="route-empty">No favorites yet. Open a walk and tap the heart to save it here.</p>}
-    {!walks.length && !(tab === "favorites" && !filtered) && <p className="route-empty">{filtered ? "No walks match these filters." : "No walks yet."}
-      {filtered && <button type="button" className="cancel" onClick={onClear}>Clear filters</button>}</p>}
+    {!walks.length && !(tab === "favorites" && !filtered) && (query && !filterCount && !hiddenByFilters
+      // a search with no filters on: say what was searched, and offer a way on (never "filters" when there are none)
+      ? <div className="route-empty search-empty" role="status">
+          <p>{places.length || placesLoading ? <>No walks match <b>“{query}”</b>. The places above may still help.</>
+            : <>No walks or places match <b>“{query}”</b>.</>}</p>
+          <button type="button" className="plan-secondary" onClick={onClear}>Clear search</button>
+          {suggestions.length > 0 && <>
+            <h3>Popular walks instead</h3>
+            <ul className="search-empty-walks">{suggestions.map(walk => <li key={walk.id}>
+              <button type="button" className="inline-link" onClick={() => onOpen(walk.id)}>{walk.title}<small>{walk.area}</small></button>
+            </li>)}</ul>
+          </>}
+        </div>
+      : !hiddenByFilters && <p className="route-empty">{filtered ? "No walks match these filters." : "No walks yet."}
+          {filtered && <button type="button" className="cancel" onClick={onClear}>Clear filters</button>}</p>)}
   </section>;
 }
 
@@ -224,7 +241,8 @@ function CardPhoto({ walk, favorite }) {
     {photo ? <>
       {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
       <img className="route-card-photo" src={photo.src} alt="" loading="lazy" onError={() => setPhoto(null)}/>
-      {photo.author && <span className="route-card-credit"><span className="sr-only">Photo by </span>{photo.author.name}</span>}
+      {/* visible credit (Google requires it), but kept out of the card's name so a screen reader hears the walk first */}
+      {photo.author && <span className="route-card-credit" aria-hidden="true">{photo.author.name}</span>}
     </> : <RouteSketch walk={walk} favorite={favorite}/>}
   </span>;
 }

@@ -13,25 +13,27 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
   const status = entry?.status ?? "loading";
   const current = steps[index];
   const next = steps[index + 1];
-  const howFar = metersLeft != null ? distanceLabel(metersLeft) : current?.meters ? `for ${distanceLabel(current.meters)}` : "";
+  // how far until this step's turn, read after the instruction: "Turn left onto Hanover St · in 320 ft"
+  const howFar = metersLeft != null ? `in ${distanceLabel(metersLeft)}` : current?.meters ? `for ${distanceLabel(current.meters)}` : "";
 
   return <section className="nav-banner" aria-label={`Directions to ${leg.to.name}`}>
     <div className="nav-top">
       <span className="nav-arrow" aria-hidden="true">
         <Icon name={status === "ready" && current ? maneuverIcon(current) : mode === "TRANSIT" ? "train" : mode === "BICYCLING" ? "bike" : "walk"} size={32}/>
       </span>
-      <div className="nav-text" aria-live="polite">
+      <div className="nav-text">
         {status === "ready" && current ? <>
+          {/* only the instruction is live: a screen reader hears each new turn, not every few metres */}
+          <strong aria-live="polite">{current.instruction}</strong>
           {howFar && current.kind !== "arrive" && <span className="nav-distance">{howFar}</span>}
-          <strong>{current.instruction}</strong>
           {current.departAt && <small>Leaves {timeLabel(current.departAt)}</small>}
           {current.note && <small>{current.note}</small>}
         </> : status === "error" ? <>
-          <strong>Couldn’t load directions</strong>
+          <strong role="alert">Couldn’t load directions</strong>
           <small>{entry.error}</small>
         </> : <>
-          <span className="nav-distance">{VERB[mode] ?? "Walking"} to {leg.to.name}</span>
           <strong>Getting directions…</strong>
+          <span className="nav-distance">{VERB[mode] ?? "Walking"} to {leg.to.name}</span>
         </>}
       </div>
       <button type="button" className="nav-hide" aria-label="Hide directions" onClick={onHide}><Icon name="close" size={18}/></button>

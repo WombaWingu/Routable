@@ -276,7 +276,7 @@ function drawRoute(maps, map, path, { active, draft, popular, favorite }) {
   return [...halos, under, over];
 }
 
-export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, popularIds, favoriteIds, highlight, location, following, onLocate, locationStatus, onPlaceClick, onMapClick, directions, showTransitToggle = true, alwaysShowPlaces = false }) {
+export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, skippedStops = [], popularIds, favoriteIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, alwaysShowPlaces = false }) {
   const container = useRef(null);
   const stops = useRef([]);
   const browseView = useRef(null);
@@ -813,16 +813,16 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     fitPoints(context, points);
   }, [context, directions]);
 
-  // Selected stop is bigger; stops you've already done on a walk turn blue with a check.
+  // Selected stop is bigger; stops you've already done on a walk turn blue with a check (a skipped one keeps its number).
   useEffect(() => {
     if (!context) return;
     stops.current.forEach((marker, index) => {
       marker.setIcon(stopMarkerIcon(context.maps, walk.stops[index], index + 1, {
-        selected: selected === index, done: index < doneStops, popular: popularIds?.has(walk.id), favorite: favoriteIds?.has(walk.id),
+        selected: selected === index, done: index < doneStops && !skippedStops.includes(index), popular: popularIds?.has(walk.id), favorite: favoriteIds?.has(walk.id),
       }));
       marker.setZIndex(selected === index ? 31 : 30);
     });
-  }, [context, walk, selected, doneStops, popularIds, favoriteIds]);
+  }, [context, walk, selected, doneStops, skippedStops, popularIds, favoriteIds]);
 
   // Showing the live location and moving the camera are separate. Request one
   // recenter when location mode is enabled, then let the user pan freely while
@@ -850,14 +850,15 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     {onLocate && <button className="locate-toggle transit-toggle catalog-button" type="button" disabled={!context}
       aria-label={following ? "Stop showing my location" : "Show my location"} aria-pressed={following}
       title={following ? "Stop showing my location" : "Show my location"} onClick={onLocate}>
-      <Icon name="locate" size={22}/>
+      <Icon name="locate" size={22}/><span className="map-button-label" aria-hidden="true">You</span>
     </button>}
     {showTransitToggle && <button className="transit-toggle catalog-button" type="button" disabled={!context}
       aria-label={transit ? "Hide T lines" : "Show T lines"} aria-pressed={transit}
       title={transit ? "Hide T lines" : "Show T lines"}
       onClick={() => setTransit(value => !value)}>
-      <HugeiconsIcon icon={MetroIcon} aria-hidden="true" />
+      <HugeiconsIcon icon={MetroIcon} aria-hidden="true" /><span className="map-button-label" aria-hidden="true">T lines</span>
     </button>}
-    {(mapError || !context || locationStatus) && <div className="map-notice" role={mapError ? "alert" : "status"}>{mapError || locationStatus || "Loading the map…"}</div>}
+    {(mapError || !context || locationStatus) && <div className="map-notice" role={mapError ? "alert" : "status"}>{mapError || locationStatus || "Loading the map…"}
+      {!mapError && locationStatus && onLocationRetry && <button type="button" className="inline-link map-notice-action" onClick={onLocationRetry}>Retry</button>}</div>}
   </section>;
 }

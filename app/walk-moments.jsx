@@ -19,7 +19,8 @@ const HOW_KEY = "routable.howItWorks.v1";
 export function seenHowItWorks() {
   try { return localStorage.getItem(HOW_KEY) === "1"; } catch { return true; } // no storage: don't nag every time
 }
-export function HowItWorks({ hasFinds, onStart, onClose }) {
+// walking: opened from the "?" during a walk, so it only explains (no Start walk; closing goes back to the walk).
+export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
   const dialog = useRef(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
   function start() {
@@ -31,6 +32,8 @@ export function HowItWorks({ hasFinds, onStart, onClose }) {
     hasFinds && ["Finds on the way", "Some stretches hide a Boston detail. Tap the finds row for a hint, then photograph it when you spot it."],
     ["We’re here", "Tap it when you arrive. You’ll see what to get there and how far the next stop is."],
     ["Pick a favorite", "Choose your favorite stop as you go, then share the walk with your group at the end."],
+    walking && ["Stops and ending", "Tap Stops to see the whole walk. End stops it; Resume on the walk page picks it back up."],
+    walking && ["Can’t see yourself?", "Allow location for this site in your browser settings. Turn-by-turn between stops still shows."],
   ].filter(Boolean);
   return <dialog ref={dialog} className="how-it-works" aria-labelledby="how-title" onClose={onClose}>
     <h2 id="how-title">How a walk works</h2>
@@ -38,8 +41,12 @@ export function HowItWorks({ hasFinds, onStart, onClose }) {
       <span className="how-step" aria-hidden="true">{index + 1}</span>
       <div><strong>{title}</strong><p>{text}</p></div>
     </li>)}</ol>
-    <button type="button" className="plan-primary" onClick={start}>Start walk</button>
-    <button type="button" className="welcome-link" onClick={() => dialog.current?.close()}>Not yet</button>
+    {walking
+      ? <button type="button" className="plan-primary" onClick={() => dialog.current?.close()}>Back to the walk</button>
+      : <>
+          <button type="button" className="plan-primary" onClick={start}>Start walk</button>
+          <button type="button" className="welcome-link" onClick={() => dialog.current?.close()}>Not yet</button>
+        </>}
   </dialog>;
 }
 
@@ -63,26 +70,27 @@ function StopPhoto({ placeId, className }) {
 
 // Where you are on the walk: done stops checked, this one filled, the rest open. Past 8 stops the dots
 // would crowd a 390px card, so it's the words alone.
-function StopProgress({ here, total }) {
+function StopProgress({ here, total, skipped = [] }) {
+  const done = here - skipped.filter(index => index < here).length;
   const label = `Stop ${here + 1} of ${total}`;
   if (total > 8) return <p className="stop-progress-text">{label}</p>;
   return <div className="stop-progress">
-    <ol aria-hidden="true">{Array.from({ length: total }, (_, index) =>
-      <li key={index} className={index < here ? "is-done" : index === here ? "is-here" : ""}>
-        <span>{index < here ? <Icon name="check" size={12}/> : index + 1}</span>
-      </li>)}
+    <ol aria-hidden="true">{Array.from({ length: total }, (_, index) => { const skip = skipped.includes(index);
+      return <li key={index} className={skip ? "is-skipped" : index < here ? "is-done" : index === here ? "is-here" : ""}>
+        <span>{index < here && !skip ? <Icon name="check" size={12}/> : index + 1}</span>
+      </li>; })}
     </ol>
-    <span className="sr-only">{label}, {here} {here === 1 ? "stop" : "stops"} visited</span>
+    <span className="sr-only">{label}, {done} {done === 1 ? "stop" : "stops"} visited{skipped.length ? `, ${skipped.length} skipped` : ""}</span>
   </div>;
 }
 
 // Arrived at a stop: the place first (its photo and name), what to get there, then your favorite so far.
-export function ArrivalCard({ stop, order, visited, total, pick, onPick }) {
+export function ArrivalCard({ stop, order, visited, here = visited.length - 1, skipped = [], total, pick, onPick }) {
   return <div className="arrival">
     <StopPhoto placeId={stop.placeId} className="arrival-photo"/>
     <div className="arrival-body">
       <h2 id="walk-title">{stop.name}</h2>
-      {total > 1 && <StopProgress here={visited.length - 1} total={total}/>}
+      {total > 1 && <StopProgress here={here} total={total} skipped={skipped}/>}
       {(order || stop.note) && <p className="arrival-note">{order ? <>Order: <b>{order}</b></> : stop.note}</p>}
       {visited.length >= 2 && <div className="arrival-picks" role="group" aria-labelledby="arrival-picks-title">
         <h3 id="arrival-picks-title">Favorite so far?</h3>
@@ -98,15 +106,16 @@ export function ArrivalCard({ stop, order, visited, total, pick, onPick }) {
 // The end of a walk: first the walk you just did and what it added up to, then your favorite stop (its photo
 // when you've picked one, or the stops to pick from), then finds and the route. Sharing and Done are in the bar.
 // Time under 3 minutes means the walk was tapped through, so it's left out rather than shown as "1 min".
-export function FinishCard({ walk, stats, took, pick, onPick, finds, found, actions }) {
+export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions }) {
   const favorite = walk.stops.find(stop => stop.name === pick) ?? null;
+  const seen = walk.stops.filter((_, index) => !skipped.includes(index)); // a skipped stop can't be your favorite
   const shots = finds.filter(find => found[find.id]);
   return <section className="finish" aria-labelledby="walk-title">
     <div className="finish-head">
       <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>
       <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You did {walk.title}</h2>
       <dl className="finish-stats">
-        <div><dt>Stops</dt><dd>{walk.stops.length}</dd></div>
+        <div><dt>{skipped.length ? "Stops visited" : "Stops"}</dt><dd>{skipped.length ? `${seen.length} of ${walk.stops.length}` : walk.stops.length}</dd></div>
         <div><dt>Distance</dt><dd>{Number(stats.miles) < 0.1 ? "under 0.1 mi" : `${stats.miles} mi`}</dd></div>
         {took >= 3 && <div><dt>Time</dt><dd>{minutesLabel(took)}</dd></div>}
         {finds.length > 0 && <div><dt>Finds</dt><dd>{shots.length}/{finds.length}</dd></div>}
@@ -122,7 +131,7 @@ export function FinishCard({ walk, stats, took, pick, onPick, finds, found, acti
         </div>
       : <div className="finish-ask" role="group" aria-labelledby="finish-ask-title">
           <h3 id="finish-ask-title">Favorite stop?</h3>
-          {walk.stops.map((stop, index) => <button key={stop.id ?? stop.name} type="button" onClick={() => onPick(stop.name)}>
+          {walk.stops.map((stop, index) => !skipped.includes(index) && <button key={stop.id ?? stop.name} type="button" onClick={() => onPick(stop.name)}>
             <span className="finish-ask-number" aria-hidden="true">{index + 1}</span>
             <span><strong>{stop.name}</strong>{stop.note && <small>{stop.note}</small>}</span>
           </button>)}
@@ -143,9 +152,9 @@ export function NextLeg({ stop, minutes }) {
     {minutes != null && <em>{minutesLabel(minutes)}</em>}</p>;
 }
 
-// "Arrived at Mike's · Undo" for 5 seconds after tapping We're here, in case it was a slip.
-// After 5 s it leaves (150 ms, quicker than its 200 ms entrance); Undo takes it away at once with the card.
-export function ArrivalToast({ name, onUndo }) {
+// "Arrived at Mike's · Undo" for 5 seconds after tapping We're here, in case it was a slip; the same toast says
+// "Walk ended at stop 2 of 4 · Resume". After 5 s it leaves (150 ms, quicker than its 200 ms entrance).
+export function ArrivalToast({ text, action = "Undo", onAction, low = false }) {
   const [state, setState] = useState("shown"); // shown | leaving | gone
   useEffect(() => {
     if (state === "gone") return;
@@ -153,9 +162,9 @@ export function ArrivalToast({ name, onUndo }) {
     return () => clearTimeout(timer);
   }, [state]);
   if (state === "gone") return null;
-  return <div className={`arrival-toast ${state === "leaving" ? "is-leaving" : ""}`} role="status">
-    <span>Arrived at {name}</span>
-    <button type="button" onClick={onUndo}>Undo</button>
+  return <div className={`arrival-toast ${low ? "is-low" : ""} ${state === "leaving" ? "is-leaving" : ""}`} role="status">
+    <span>{text}</span>
+    <button type="button" onClick={onAction}>{action}</button>
   </div>;
 }
 

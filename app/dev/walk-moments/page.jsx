@@ -84,7 +84,7 @@ export default function WalkMomentsDev() {
       {!f.finds.length && <p className="dev-note">(0 finds: the row is hidden)</p>}
     </section>
     <section className="dev-frame bottom-sheet-like" aria-label="Finish card">
-      <FinishCard walk={f.walk} stats={f.stats} took={f.took} pick={pick} onPick={setPick} finds={f.finds} found={found}
+      <FinishCard walk={f.walk} skipped={data === "worst" ? [1] : []} stats={f.stats} took={f.took} pick={pick} onPick={setPick} finds={f.finds} found={found}
         actions={<div className="finish-actions"><button type="button" className="plan-secondary">Walk it again</button></div>}/>
     </section>
     <nav className="dev-toggle" aria-label="Fixture">

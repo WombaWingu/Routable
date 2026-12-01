@@ -150,15 +150,20 @@ function ExcursionSummary({ walk, stats }) {
   </section>;
 }
 
-// Ending throws away walk progress, so it takes a second tap; the ask clears itself after a few seconds.
+// Ending stops the walk, so it takes a second tap. The ask stays until you tap anywhere else or leave the app
+// (no timer: a walker reading the screen shouldn't lose it). A new stop remounts it (key at the call site), unarmed.
 function EndButton({ disabled, onEnd }) {
   const [asking, setAsking] = useState(false);
+  const button = useRef(null);
   useEffect(() => {
     if (!asking) return;
-    const timer = setTimeout(() => setAsking(false), 8000);
-    return () => clearTimeout(timer);
+    const away = event => { if (!button.current?.contains(event.target)) setAsking(false); };
+    const hidden = () => { if (document.hidden) setAsking(false); };
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("visibilitychange", hidden);
+    return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("visibilitychange", hidden); };
   }, [asking]);
-  return <button type="button" className={`plan-secondary ${asking ? "is-confirming" : ""}`} disabled={disabled}
+  return <button ref={button} type="button" className={`plan-secondary ${asking ? "is-confirming" : ""}`} disabled={disabled}
     onClick={() => asking ? onEnd() : setAsking(true)}>{asking ? "End walk?" : "End"}</button>;
 }
 
@@ -208,7 +213,7 @@ function ShareButton({ onShare, title }) {
 }
 
 export function PlanDetail({ walk, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
-  onBack, onSelectStop, onAdvance, onEndWalk, onFork, onHowItWorks, rankSlot, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav,
+  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, onFork, onHowItWorks, rankSlot, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav,
   favorite = false, onFavorite, onShare, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false, completionError }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
@@ -266,23 +271,28 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
           <StopPhotos stops={walk.stops} onOpen={onSelectStop}/>
         </>}
 
-    {walking && !arrived && <div className="walk-strip" role="status">
-      <div className="walk-strip-head">
+    {walking && !arrived && <div className="walk-strip">
+      <div className="walk-strip-head" aria-live="polite">
         <span className="walk-strip-badge" aria-hidden="true">{step + 1}</span>
         <div>
           <h2 id="walk-title">{here.name}</h2>
-          <small>Stop {step + 1} of {walk.stops.length} · {walk.title}</small>
+          <small>{walk.title}</small>
         </div>
+        {onHowItWorks && <button type="button" className="walk-strip-help" aria-label="How a walk works" onClick={onHowItWorks}>?</button>}
       </div>
+      {skipNote && <p className="walk-skip-note" role="status">Skipped {skipNote.name}.
+        <button type="button" className="inline-link" onClick={() => onGoBack(skipNote.at)}>Undo</button></p>}
+      <StopList stops={walk.stops} step={step} skipped={skipped} onGoBack={onGoBack}/>
       {step === 0
         ? <button type="button" className="inline-link" onClick={() => onDirections(stopTarget(here))}><Icon name="walk" size={14}/>Directions from where you are</button>
         : navHidden && <button type="button" className="inline-link" onClick={onShowNav}><Icon name="straight" size={14}/>Show turn-by-turn</button>}
+      {onSkip && <button type="button" className="inline-link walk-skip" onClick={onSkip}>Skip this stop</button>}
       <FindsRow finds={legFinds} found={found} onFound={setFound} location={location}/>
     </div>}
     {walking && arrived && <ArrivalCard stop={here} order={here.placeId ? ORDER_LINES[here.placeId] : null}
-      visited={walk.stops.slice(0, step + 1)} total={walk.stops.length} pick={pick} onPick={setPick}/>}
+      visited={walk.stops.slice(0, step + 1).filter((_, index) => !skipped.includes(index))} here={step} skipped={skipped} total={walk.stops.length} pick={pick} onPick={setPick}/>}
     {completionError && <p className="route-warning" role="alert">{completionError}</p>}
-    {complete && <FinishCard walk={walk} stats={stats} took={took} pick={pick} onPick={setPick} finds={walkFinds} found={found}
+    {complete && <FinishCard walk={walk} skipped={skipped} stats={stats} took={took} pick={pick} onPick={setPick} finds={walkFinds} found={found}
       actions={<div className="finish-actions">
         <button type="button" className="plan-secondary" disabled={savingCompletion} onClick={onAdvance}>Walk it again</button>
         {rankSlot && <CompareLink>{rankSlot}</CompareLink>}
@@ -348,7 +358,10 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
 
     {walking && arrived && nextStop && <div className="plan-bar arrival-bar">
       <NextLeg stop={nextStop} minutes={legs[step]?.minutes ?? null}/>
-      <button type="button" className="plan-primary" title={`Walk to ${nextStop.name}`} onClick={onAdvance}>Walk to {nextStop.name}</button>
+      <div className="arrival-actions">
+        <EndButton key={`end:${step}:arrived`} onEnd={onEndWalk}/>
+        <button type="button" className="plan-primary" title={`Walk to ${nextStop.name}`} onClick={onAdvance}>Walk to {nextStop.name}</button>
+      </div>
     </div>}
     {complete && !walking && <div className="plan-bar">
       <button type="button" className="plan-secondary" onClick={onBack}>Done</button>
@@ -357,14 +370,35 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
     </div>}
     {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !onDeleteActivity) && <div className="plan-bar">
       {walking
-        ? <EndButton disabled={savingCompletion} onEnd={onEndWalk}/>
+        ? <EndButton key={`end:${step}`} disabled={savingCompletion} onEnd={onEndWalk}/>
+        : resume ? <button type="button" className="plan-secondary" onClick={onAdvance}>Start over</button>
         : <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>}
-      {!walking && onDeleteActivity
+      {/* an ended walk: picking up where you stopped is the main action, so starting over can't happen by accident */}
+      {!walking && resume
+        ? <button type="button" className="plan-primary" onClick={resume.onResume}>Resume · stop {resume.stop} of {walk.stops.length}</button>
+        : !walking && onDeleteActivity
         ? <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>
         : <button type="button" className="plan-primary" disabled={savingCompletion} onClick={onAdvance}>
             {savingCompletion ? "Saving…" : !walking ? "Start walk" : lastStop ? "We’re here · finish" : "We’re here"}
           </button>}
     </div>}
+  </div>;
+}
+
+// "Stops · 2 of 4" in the walking strip: the whole walk at a glance (done, here, next) without leaving the walk.
+function StopList({ stops, step, skipped = [], onGoBack }) {
+  const [open, setOpen] = useState(false);
+  return <div className="walk-stops">
+    <button type="button" className="walk-stops-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      Stops · {step + 1} of {stops.length}<Icon name={open ? "chevronUp" : "chevronDown"} size={15}/>
+    </button>
+    {open && <ol>{stops.map((stop, index) => { const skip = skipped.includes(index);
+      return <li key={stop.id ?? stop.name} className={skip ? "is-skipped" : index < step ? "is-done" : index === step ? "is-here" : ""}>
+        <span aria-hidden="true">{index < step && !skip ? <Icon name="check" size={12}/> : index + 1}</span>
+        <span className="walk-stops-name">{stop.name}<span className="sr-only">{skip ? ", skipped" : index < step ? ", visited" : index === step ? ", heading here now" : ""}</span></span>
+        {skip && onGoBack && <button type="button" className="inline-link" onClick={() => onGoBack(index)}
+          aria-label={`Go back to ${stop.name}`}>Go back</button>}
+      </li>; })}</ol>}
   </div>;
 }
 

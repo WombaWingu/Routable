@@ -7,7 +7,7 @@ import { AuthGate } from "./auth-gate";
 import { BostonMap } from "./boston-map";
 import { GoogleBostonMap } from "./google-boston-map";
 import { Icon } from "./icons";
-import { RouteList, StartHere, routeKey } from "./route-list";
+import { NearMeButton, RouteList, StartHere, routeKey } from "./route-list";
 import { RouteFilters } from "./route-filters";
 import { PlaceProfile } from "./place-profile";
 import { DirectionsPanel } from "./directions-panel";
@@ -28,12 +28,13 @@ import { loadSharedRoutes, popularWalkIds, rankSharedWalks } from "../lib/popula
 import { endPlaceSearchSession, googlePlaceSuggestions, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
 import { fetchDirections } from "../lib/directions.mjs";
-import { getLocationOnce, watchUserLocation } from "../lib/location.mjs";
+import { getLocationOnce, locationRetryable, watchUserLocation } from "../lib/location.mjs";
 import { saveOuting } from "../lib/save-outing.mjs";
 import { loadRoutes, routesForMap } from "../lib/routes.mjs";
 import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery, optionCounts } from "../lib/route-filters.mjs";
 import { buildSuggestData, routesFromStart } from "../lib/suggest-data.mjs";
 import { sharedWalk, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
+import { addRecent, loadRecent, removeRecent, saveRecent } from "../lib/recent-searches.mjs";
 import { completionFor, emptyProfile, guestDisplayName, loadProfile, saveProfile, toggleFavorite } from "../lib/profile-store.mjs";
 import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "../lib/profile-avatar.mjs";
 import { withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
@@ -86,6 +87,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [locationStatus, setLocationStatus] = useState("");
   const [step, setStep] = useState(null);
   const [arrived, setArrived] = useState(false); // at stop `step` (the arrival card is up), not yet walking on
+  const [skipped, setSkipped] = useState([]); // stop indexes passed by with Skip this stop (never counted as visited)
+  const [skipToast, setSkipToast] = useState(null); // { at, key }: "Skipped … · Undo"
   const [showHowTo, setShowHowTo] = useState(false); // "How a walk works", once, before the first walk
   const [complete, setComplete] = useState(false);
   const [savingCompletion, setSavingCompletion] = useState(false);
@@ -258,7 +261,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     return () => { stale = true; clearTimeout(timer); };
   }, [filters.query, view]);
 
+  // Recent searches (this device): a search is kept once it led somewhere (a place or a walk was opened from it).
+  const [recents, setRecents] = useState([]);
+  useEffect(() => { setRecents(loadRecent()); }, []);
+  function rememberSearch() {
+    if (filters.query.trim()) setRecents(list => saveRecent(addRecent(list, filters.query)));
+  }
   function pickPlace(place) {
+    rememberSearch();
     endPlaceSearchSession();
     openPlace(place.placeId, { name: place.name, address: place.detail, point: place.point });
     setSearchedPlace({ placeId: place.placeId, name: place.name, point: place.point });
@@ -273,6 +283,21 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [startLocating, setStartLocating] = useState(false);
   const [startError, setStartError] = useState("");
   const startRoutes = useMemo(() => routesFromStart(start, suggestData), [start, suggestData]);
+  // The Near me error belongs to that tap: it goes after a few seconds, or with the next search or tab.
+  useEffect(() => {
+    if (!startError) return;
+    const timer = setTimeout(() => setStartError(""), 6000);
+    return () => clearTimeout(timer);
+  }, [startError]);
+  useEffect(() => { setStartError(""); }, [filters.query, listTab]);
+  // A new search or the other tab is a new question: the "Walks from …" panel goes.
+  const startContext = useRef(null);
+  useEffect(() => {
+    const now = `${listTab}|${filters.query}`;
+    if (!start) { startContext.current = null; return; }
+    if (startContext.current === null) startContext.current = now;
+    else if (startContext.current !== now) setStart(null);
+  }, [start, listTab, filters.query]);
   async function startFromLocation() {
     setStartError("");
     setStartLocating(true);
@@ -286,8 +311,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }
   function startFromPlace(place) {
     setStartError("");
-    setStart(place);
-    setFilters(f => ({ ...f, query: "" })); // the search that found the place would hide everything else
+    setStart(place); // the search stays: back from a suggestion, you're where you were
     setView("list");
     window.scrollTo({ top: sheetTop(), behavior: scrollBehavior() });
   }
@@ -501,6 +525,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     if (navFollow.index !== navIndex) setNavIndex(navFollow.index);
   }, [navFollow.index]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [locationTry, setLocationTry] = useState(0); // Retry on the map's location message starts the watch again
   useEffect(() => {
     if (!trackLocation) return;
     if (!window.isSecureContext || !navigator.geolocation) {
@@ -520,12 +545,17 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       },
     });
     return () => { stop(); setLocation(null); }; // turned off: forget where you were
-  }, [trackLocation]);
+  }, [trackLocation, locationTry]);
+  function retryLocation() {
+    setLocationStatus("");
+    if (!walking) setFollowing(true); // the error turned following off; while walking the watch runs anyway
+    setLocationTry(count => count + 1);
+  }
 
   // Location messages ("Allow location access…") get out of the way after a few seconds.
   useEffect(() => {
     if (!locationStatus || locationStatus === "Finding your location…") return;
-    const timer = setTimeout(() => setLocationStatus(""), 5000);
+    const timer = setTimeout(() => setLocationStatus(""), locationRetryable(locationStatus) ? 10000 : 6000); // a Retry gets longer to reach
     return () => clearTimeout(timer);
   }, [locationStatus]);
 
@@ -535,6 +565,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   function collapseSheet() {
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
     sheet.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
+  }
+  // Searching on a phone: open the sheet all the way, so results have room above the keyboard.
+  function expandSheet() {
+    if (!globalThis.matchMedia?.("(max-width: 899px)").matches) return;
+    const top = sheetTop();
+    // next frame: the browser's own scroll-the-focused-field-into-view would otherwise cancel this one
+    if (window.scrollY < top - 4) requestAnimationFrame(() => window.scrollTo({ top, behavior: scrollBehavior() }));
   }
   function toggleSheet() {
     if (window.scrollY > 20) collapseSheet();
@@ -573,6 +610,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
 
   function resetWalkInteraction() {
     markSheet();
+    setSkipped([]);
+    setSkipToast(null);
     setArrived(false);
     walkRun.current = null;
     setCompletionError("");
@@ -582,7 +621,57 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setComplete(false);
   }
 
+  // Ending keeps where you were, so Resume (the toast, then a line on the walk page) brings it back as it was.
+  // It's dropped when you start the walk again, finish it, or open another walk.
+  const [ended, setEnded] = useState(null); // { walkId, step, arrived, run, at }
+  const endedHere = ended && walk?.id === ended.walkId && step === null && !complete && view === "detail" ? ended : null;
+  function endWalk() {
+    const snapshot = { walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now() };
+    resetWalkInteraction();
+    setEnded(snapshot);
+  }
+  function resumeWalk() {
+    if (!ended) return;
+    markSheet();
+    walkRun.current = ended.run;
+    setStep(ended.step);
+    setSelected(ended.step);
+    setArrived(ended.arrived);
+    setSkipped(ended.skipped);
+    setComplete(false);
+    setEnded(null);
+    collapseSheet();
+  }
+
+  // Skip this stop: on to the next one; the skipped stop stays on the walk, marked, and never counts as visited.
+  // The last stop has no skip (We're here · finish or End say what you mean there).
+  function skipStop() {
+    if (step == null || step >= walk.stops.length - 1) return;
+    markSheet();
+    setSkipped(list => [...list, step]);
+    setSkipToast({ at: step, key: Date.now() });
+    setArrived(false);
+    setStep(step + 1);
+    setSelected(step + 1);
+  }
+  // Back to a skipped stop: right after skipping (the Undo in the walk strip, 8 s), or any time from the Stops list.
+  function goBackTo(index) {
+    if (step == null || !skipped.includes(index)) return;
+    markSheet();
+    setSkipped(list => list.filter(item => item !== index));
+    setStep(index);
+    setSelected(index);
+    setArrived(false);
+    setSkipToast(null);
+  }
+  useEffect(() => {
+    if (!skipToast) return;
+    const timer = setTimeout(() => setSkipToast(null), 8000);
+    return () => clearTimeout(timer);
+  }, [skipToast]);
+
   function changeRoute(id) {
+    setEnded(null);
     setSelectedWalkId(id);
     resetWalkInteraction();
   }
@@ -701,6 +790,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }
 
   function openWalk(id, expand = false, completionId = null) {
+    if (view === "list") rememberSearch();
     if (!allWalks.some(item => item.id === id)) return false;
     changeRoute(id);
     setSelectedCompletionId(completionId);
@@ -759,6 +849,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
 
   async function advance() {
     if (completing.current) return;
+    setSkipToast(null); // moving on: a skip can't be undone from here any more
     if (step === null && !complete && !seenHowItWorks()) { setShowHowTo(true); return; } // its Start walk comes back here
     setCompletionError("");
     markSheet();
@@ -791,6 +882,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       return;
     }
     if (step === null) {
+      setEnded(null); // starting over: the ended walk can't be resumed any more
+      setSkipped([]);
       walkRun.current = { activityId: crypto.randomUUID(), startedAt: new Date().toISOString() };
       collapseSheet(); // walking: the map and directions come first
     } else if (!arrived) {
@@ -949,29 +1042,32 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const arrivedFrame = useMemo(() => walkPhase === "arrived" && walk?.stops[step] ? [walk.stops[step].point] : null, [walkPhase, walk, step]); // by id: re-frame only when the walk changes, not on every rebuild
   const MapView = googleMapsConfigured && !mapFailed ? GoogleBostonMap : BostonMap;
   return <main className="app" data-walk={walkPhase ?? undefined}>
-    <div className="map-panel">
+    {/* inert under Profile (a modal page): screen readers and taps skip what it covers */}
+    <div className="map-panel" inert={showProfile || undefined}>
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
       <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : null}
         onLocate={() => setFollowing(value => !value)}
         activeWalkId={view === "detail" ? selectedWalkId : null} onOpenWalk={openWalk}
         legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : walkFrame)}
         highlight={selectedPlace}
-        doneStops={view === "detail" && step != null ? step : 0} popularIds={popularIds} favoriteIds={favoriteIds}
+        doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds}
         onPlaceClick={openPlace} directions={directionsMap}
-        following={following} locationStatus={locationStatus} />
+        following={following} locationStatus={locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
       {navLeg && !navHidden && <NavBanner leg={navLeg} mode={navMode} entry={navEntry} steps={navList} index={navFollow.index}
         metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)}
         onRetry={() => ensureLeg(navLeg.from, navLeg.to, navMode)}/>}
-      {walkPhase === "arrived" && <ArrivalToast key={`${walk.id}:${step}`} name={walk.stops[step].name}
-        onUndo={() => { markSheet(); setArrived(false); }}/>}
+      {walkPhase === "arrived" && <ArrivalToast key={`${walk.id}:${step}`} text={`Arrived at ${walk.stops[step].name}`}
+        onAction={() => { markSheet(); setArrived(false); }}/>}
+      {endedHere && <ArrivalToast key={`ended:${ended.at}`} text={`Walk ended at stop ${ended.step + 1} of ${walk.stops.length}`}
+        action="Resume" onAction={resumeWalk} low/>}
     </div>
 
     {/* Phones: transparent space over the map; scrolling the page pulls the sheet up over it. */}
     <div className="sheet-spacer" aria-hidden="true"/>
 
-    <section className="bottom-sheet" ref={sheet} aria-label={view === "edit" ? "Edit plan" : undefined}
+    <section className="bottom-sheet" ref={sheet} inert={showProfile || undefined} aria-label={view === "edit" ? "Edit plan" : undefined}
       aria-labelledby={view === "detail" ? "walk-title" : view === "list" ? "more-walks" : view === "directions" ? "directions-title" : undefined}>
       <button type="button" className="sheet-handle" onClick={toggleSheet} aria-label="Expand or collapse the panel"><span/></button>
       {view === "directions" && dirTarget
@@ -993,7 +1089,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }}
             onSelectStop={index => { selectStop(index); collapseSheet(); }}
             onAdvance={advance} savingCompletion={savingCompletion} completionError={completionError}
-            onEndWalk={() => { resetWalkInteraction(); setPlanNotice("Walk ended. Start it again whenever you like."); }} onFork={fork}
+            onEndWalk={endWalk} onFork={fork} resume={endedHere ? { stop: endedHere.step + 1, onResume: resumeWalk } : null} skipped={skipped} onGoBack={goBackTo} skipNote={skipToast && walkPhase === "walking" ? { at: skipToast.at, name: walk.stops[skipToast.at].name } : null} onSkip={step != null && step < walk.stops.length - 1 ? skipStop : null}
             onShare={sharedWalk(catalogWalks, walk.id) ? () => shareWalk({ title: walk.title, url: walkLink(window.location.origin, walk.id) })
               // your own and suggested walks have no public link: share the stops as text
               : walk.category === "Logged excursion" ? null
@@ -1006,6 +1102,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             deleteLabel={walk.category === "Logged excursion" || profile.customWalks.some(item => item.id === walk.id) ? "Delete walk" : "Delete activity"}
             notices={<>
                 {planNotice && <p className="plan-notice" role="status"><Icon name="check" size={16}/>{planNotice}</p>}
+
                 {walk.warnings?.length > 0 && <p className="route-warning">{walk.warnings.join(" ")}</p>}
             </>}
             onHowItWorks={() => setShowHowTo(true)}
@@ -1027,13 +1124,20 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             startSlot={<StartHere start={start} routes={startRoutes} locating={startLocating} error={startError}
               onUseLocation={startFromLocation} onClear={() => setStart(null)} onPick={planFromStart} building={suggesting} buildError={buildError}/>}
             filtered={anyActive(filters)} onClear={() => setFilters(emptyFilters)}
+            query={filters.query.trim()} filterCount={anyActive({ ...filters, query: "" }) ? 1 : 0}
+            suggestions={[...catalogWalks.filter(item => popularIds.has(item.id)), ...catalogWalks].filter((item, i, all) => all.indexOf(item) === i).slice(0, 3)}
             hiddenByFilters={hiddenByFilters} onShowHidden={() => setFilters(f => ({ ...emptyFilters, query: f.query }))}
-            filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts} optionCounts={panelCounts} resultCount={availableWalks.length}/>}/>}
+            filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts} optionCounts={panelCounts} resultCount={availableWalks.length} onExpand={expandSheet}
+              recents={recents} onRecent={query => setFilters(f => ({ ...f, query }))}
+              onRemoveRecent={query => setRecents(list => saveRecent(removeRecent(list, query)))} onClearRecents={() => setRecents(saveRecent([]))}
+              nearMe={<NearMeButton locating={startLocating} onUseLocation={startFromLocation}/>}/>}/>}
     </section>
-    {showHowTo && walk && <HowItWorks hasFinds={findsForWalk(FINDS, walk).length > 0}
+    {showHowTo && walk && <HowItWorks hasFinds={findsForWalk(FINDS, walk).length > 0} walking={step != null}
       onStart={() => { setShowHowTo(false); advance(); }} onClose={() => setShowHowTo(false)}/>}
     {placeProfile && <PlaceProfile key={placeProfile.placeId} placeId={placeProfile.placeId} fallback={placeProfile.fallback} onWalk={placeProfile.onWalk}
       onClose={closePlace} addLabel={addLabelFor(placeProfile.placeId)} onStart={view === "list" ? startFromPlace : undefined}
+      editing={view === "edit"} onOpenWalk={id => openWalk(id)}
+      onWalks={catalogWalks.filter(item => item.stops.some(stop => stop.placeId === placeProfile.placeId)).map(item => ({ id: item.id, title: item.title }))}
       onDirections={place => openDirections({ name: place.name, point: place.point, placeId: placeProfile.placeId })}
       onAdd={placeProfile.onWalk ? undefined : place => addPlace({
         osm_id: `google:${placeProfile.placeId}`, placeId: placeProfile.placeId, name: place.name,
