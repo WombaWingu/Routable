@@ -5,7 +5,7 @@
 
 import { BUZZ, TAPS } from "../lib/heading.mjs";
 
-const TAP_GAP_MS = 140; // far enough apart to count by feel
+const TAP_GAP_MS = 70; // close together, so three taps read as one burst: "look now"
 
 const iosSwitch = () => typeof HTMLInputElement !== "undefined" && "switch" in HTMLInputElement.prototype;
 const vibrates = () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
@@ -26,13 +26,14 @@ function tap() {
   label.remove();
 }
 
-/** Play a cue by name ("heads-up", "ready", "left", "right", "ahead", "arrive", "wrong"). */
+/** Play a cue by name ("heads-up", "ready", "left", "right", "ahead", "arrive", "wrong"); only the "look now" ones buzz. */
 export function buzz(name) {
   if (vibrates()) {
-    navigator.vibrate(BUZZ[name] ?? BUZZ.ahead);
+    const pattern = BUZZ[name] ?? [];
+    if (pattern.length) navigator.vibrate(pattern);
     return;
   }
   if (!iosSwitch()) return;
-  const taps = TAPS[name] ?? 1;
+  const taps = TAPS[name] ?? 0;
   for (let i = 0; i < taps; i++) setTimeout(tap, i * TAP_GAP_MS);
 }

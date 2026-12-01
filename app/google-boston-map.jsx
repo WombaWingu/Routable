@@ -63,7 +63,7 @@ function fitWalks({ map, maps }, walks) {
   }
   const wide = map.getDiv().clientWidth >= 900;
   map.fitBounds(bounds, wide ? { top: 100, left: 450, right: 80, bottom: 60 }
-    : { top: 120, left: 40, right: 70, bottom: 40 + sheetInset(map) });
+    : { top: 120, left: 40, right: 70, bottom: bottomInset(map, 120) });
   // On a phone downtown is wider than the screen (MIT to East Boston): stay at city level, centered on it.
   if (browsing) maps.event.addListenerOnce(map, "idle", () => { if (map.getZoom() < BROWSE_MIN_ZOOM) map.setZoom(BROWSE_MIN_ZOOM); });
 }
@@ -73,6 +73,12 @@ function fitWalks({ map, maps }, walks) {
 function sheetInset(map) {
   const sheetTop = document.querySelector(".bottom-sheet")?.getBoundingClientRect().top;
   return sheetTop == null ? 0 : Math.max(0, Math.round(map.getDiv().getBoundingClientRect().bottom - sheetTop));
+}
+
+// The bottom margin for a fit: clear of the sheet, but always leaving at least 120 px of map between the margins.
+// With the sheet pulled to full height the raw inset is taller than the map, and fitBounds then shows a blank map.
+function bottomInset(map, top) {
+  return Math.max(40, Math.min(40 + sheetInset(map), map.getDiv().clientHeight - top - 120));
 }
 
 // How far down the turn-by-turn banner reaches over the map, so framing a stretch keeps it below the banner.
@@ -95,7 +101,7 @@ function fitPoints({ map, maps }, points, padding) {
   const wide = map.getDiv().clientWidth >= 900;
   // Never fit closer than street level: past zoom 17 the map fills with house numbers you can't read while walking.
   map.setOptions({ maxZoom: 17 });
-  map.fitBounds(bounds, padding ?? (wide ? { top: 100, left: 450, right: 80, bottom: 60 } : { top: Math.max(120, bannerInset(map)), left: 40, right: 70, bottom: 40 + sheetInset(map) }));
+  map.fitBounds(bounds, padding ?? (wide ? { top: 100, left: 450, right: 80, bottom: 60 } : { top: Math.max(120, bannerInset(map)), left: 40, right: 70, bottom: bottomInset(map, Math.max(120, bannerInset(map))) }));
   maps.event.addListenerOnce(map, "idle", () => map.setOptions({ maxZoom: 20 })); // pinch-zoom stays free
 }
 

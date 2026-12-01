@@ -33,15 +33,18 @@ function playCue(el, name) {
   if (frames) el.animate(reduce ? BLINK : frames, { ...options, easing });
 }
 
-export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz }) {
+export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz, here = null }) {
   const status = entry?.status ?? "loading";
   const current = steps[index];
   const next = steps[index + 1];
   // how far until this step's turn, read after the instruction: "Turn left onto Hanover St · in 320 ft"
-  const howFar = metersLeft != null ? `in ${distanceLabel(metersLeft)}` : current?.meters ? `for ${distanceLabel(current.meters)}` : "";
+  // the last stretch keeps its number: "120 ft to go" instead of nothing
+  const howFar = metersLeft != null ? (current?.kind === "arrive" ? `${distanceLabel(metersLeft)} to go` : `in ${distanceLabel(metersLeft)}`)
+    : current?.meters ? `for ${distanceLabel(current.meters)}` : "";
   const ready = status === "ready" && Boolean(current);
 
-  const dial = useCompass(mode === "WALKING" && ready, compass?.bearing ?? null);
+  // at the stop the needle stops: a bearing to a point 0 m away is GPS noise
+  const dial = useCompass(mode === "WALKING" && ready && !here, compass?.bearing ?? null);
   const live = dial.status === "live" && ready && compass != null;
   // In compass mode the text names the turn you're heading for, and "Then" looks one further ahead.
   const upcoming = live && next ? next : current;
@@ -59,10 +62,16 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
           <Icon name={ready ? maneuverIcon(current) : mode === "TRANSIT" ? "train" : mode === "BICYCLING" ? "bike" : "walk"} size={32}/>
         </span>}
       <div className="nav-text">
-        {ready ? <>
+        {here ? <>
+          {/* close to the stop on a good fix: ask, never move on by itself */}
+          <strong key="here" className="nav-here" aria-live="polite">You’re here: {here.name}</strong>
+          <button type="button" className="nav-here-button" onClick={here.onArrive}>We’re here</button>
+        </> : ready ? <>
           {/* only the instruction is live: a screen reader hears each new turn, not every few metres */}
           <strong aria-live="polite">{upcoming.instruction}</strong>
-          {howFar && current.kind !== "arrive" && <span className="nav-distance">{howFar}</span>}
+          {/* compass mode: the turn's symbol beside the distance, where the needle can never cover it */}
+          {howFar && <span className="nav-distance">{live && maneuverIcon(upcoming) !== "straight" && maneuverIcon(upcoming) !== "arrive"
+            && <Icon name={maneuverIcon(upcoming)} size={24}/>}{howFar}</span>}
           {!live && current.departAt && <small>Leaves {timeLabel(current.departAt)}</small>}
           {!live && current.note && <small>{current.note}</small>}
           {live && dial.calibrate && <small>Wave your phone in a figure 8</small>}
@@ -70,7 +79,7 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
             <Icon name="locate" size={15}/>Use compass</button>}
         </> : status === "error" ? <>
           <strong role="alert">Couldn’t load directions</strong>
-          <small>{entry.error}</small>
+          <small>Check your connection, then try again.</small>
         </> : <>
           <strong>Getting directions…</strong>
           <span className="nav-distance">{VERB[mode] ?? "Walking"} to {leg.to.name}</span>
@@ -91,7 +100,8 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
       <span className="nav-controls">
         {buzz != null && <button type="button" className="nav-buzz" aria-pressed={buzz} onClick={onBuzz}>Buzz</button>}
         <button type="button" aria-label="Previous step" disabled={index === 0} onClick={() => onIndex(index - 1)}><Icon name="arrowLeft" size={16}/></button>
-        <span>{index + 1}/{steps.length}</span>
+        {/* compass mode names the turn ahead, so a count of steps would disagree with it: the arrows alone */}
+        {!live && <span>{index + 1}/{steps.length}</span>}
         <button type="button" aria-label="Next step" disabled={index >= steps.length - 1} onClick={() => onIndex(index + 1)}><Icon name="arrow" size={16}/></button>
       </span>
     </div>}

@@ -15,7 +15,7 @@ const groups = ids => ids.map(id => FILTER_GROUPS.find(group => group.id === id)
 const MAIN = groups(["with", "cost"]);
 const MORE = groups(["when", "time", "line"]);
 
-export function RouteFilters({ filters, onChange, counts, optionCounts = {}, resultCount, onExpand, nearMe = null,
+export function RouteFilters({ filters, onChange, counts, optionCounts = {}, resultCount, onExpand, beside = null, placeholder = "Walks, places", onLeave,
   recents = [], onRecent, onRemoveRecent, onClearRecents }) {
   const [searching, setSearching] = useState(false); // the field has focus: an empty field shows recent searches
   const [open, setOpen] = useState(false);
@@ -46,11 +46,12 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
     <div className="filter-top">
       <div className="filter-search">
         <Icon name="search" size={17}/>
-        <input type="search" value={filters.query} placeholder="Walks, places"
-          aria-label="Search walks and places" onFocus={() => { setSearching(true); onExpand?.(); }} onBlur={() => setTimeout(() => setSearching(false), 200)} onChange={event => onChange(f => ({ ...f, query: event.target.value }))}/>
+        <input type="search" value={filters.query} placeholder={placeholder}
+          aria-label={placeholder === "Walks, places" ? "Search walks and places" : placeholder} onFocus={() => { setSearching(true); onExpand?.(); }}
+          onBlur={() => { setTimeout(() => setSearching(false), 200); if (!filters.query.trim()) onLeave?.(); }} onChange={event => onChange(f => ({ ...f, query: event.target.value }))}/>
         {filters.query && <button type="button" aria-label="Clear search" onClick={() => onChange(f => ({ ...f, query: "" }))}><Icon name="close" size={15}/></button>}
       </div>
-      {nearMe}
+      {beside}
       <button type="button" className={`filter-toggle ${picked ? "active" : ""}`} aria-expanded={open} aria-controls="filter-panel"
         onClick={() => { if (!open) onExpand?.(); setOpen(value => !value); }}>
         <Icon name="sliders" size={16}/>Filters{picked > 0 && <span className="filter-badge">{picked}</span>}

@@ -30,6 +30,7 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
   const steps = [
     ["Start walk", "Follow the map to the first stop. Turn-by-turn directions show between stops."],
     hasFinds && ["Finds on the way", "Some stretches hide a Boston detail. Tap the finds row for a hint, then photograph it when you spot it."],
+    ["Buzz means look", "With Buzz on, the phone buzzes when it’s time to look: a turn, the stop, or the wrong way. Keep Routable open with the screen on."],
     ["We’re here", "Tap it when you arrive. You’ll see what to order there and how far the next stop is."],
     ["Snap on the way", "Between stops there’s a photo idea for the stretch. Take one if you like; they collect at the end."],
     ["Pick a favorite", "Choose your favorite stop as you go, then share the walk with your group at the end."],

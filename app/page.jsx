@@ -7,7 +7,8 @@ import { AuthGate } from "./auth-gate";
 import { BostonMap } from "./boston-map";
 import { GoogleBostonMap } from "./google-boston-map";
 import { Icon } from "./icons";
-import { NearMeButton, RouteList, StartHere, routeKey } from "./route-list";
+import { FavoritesChip, RouteList, StartHere, WhatNow, routeKey } from "./route-list";
+import { whatNowLine } from "../lib/what-now.mjs";
 import { RouteFilters } from "./route-filters";
 import { PlaceProfile } from "./place-profile";
 import { DirectionsPanel } from "./directions-panel";
@@ -20,7 +21,8 @@ import { walks as fallbackWalks, walkStats } from "./walks";
 import { buildWalkingRoute, googleMapsConfigured } from "../lib/google-maps.mjs";
 import { followSteps, legFresh, legKey, legMinutes, legsOf, navSteps, splitPathAtStops, travelTotal } from "../lib/legs.mjs";
 import { NavBanner } from "./nav-banner";
-import { compassTarget, takeCue, turnCue, wrongWay } from "../lib/heading.mjs";
+import { compassTarget, takeCue, turnCue, wrongWay, nearStop } from "../lib/heading.mjs";
+import { distanceM } from "../lib/suggest.mjs";
 import { buzz, canBuzz } from "./haptics";
 import { ArrivalToast, HowItWorks, seenHowItWorks } from "./walk-moments";
 import { MapKey } from "./map-key";
@@ -233,6 +235,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     ? { index: -1, from: { name: "Your location", point: dirOrigin }, to: dirTarget } : null, [view, dirTarget, dirOrigin, dirState.status]);
   const walkLeg = view === "detail" && step != null && step > 0 && !arrived ? legs[step - 1] ?? null : null;
   const navLeg = walkLeg ?? dirLeg;
+  // "You're here?": close to the stop on a good fix, the banner asks instead of pointing at a spot the route ends near.
+  // It never moves on by itself; the walker taps We're here. Once per stop (a new leg starts it over).
+  const [nearHere, setNearHere] = useState(false);
+  useEffect(() => { setNearHere(false); }, [walkLeg?.index]);
+  useEffect(() => {
+    if (!walkLeg || !location || !walkLeg.to.point) return;
+    const meters = distanceM(location[0], location[1], walkLeg.to.point[0], walkLeg.to.point[1]);
+    setNearHere(shown => nearStop(shown, meters, accuracy));
+  }, [location, accuracy, walkLeg]);
   const navMode = walkLeg ? modeOf(walkLeg.index) : dirLeg ? dirMode : null;
   const navEntry = useMemo(() => walkLeg ? entryOf(walkLeg, navMode) : dirLeg ? { status: "ready", result: dirState.result } : null,
     [walkLeg, dirLeg, navMode, entryOf, dirState]);
@@ -305,6 +316,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   function pickPlace(place) {
     rememberSearch();
     endPlaceSearchSession();
+    if (picking) { startFromPicked(place); return; }
     openPlace(place.placeId, { name: place.name, address: place.detail, point: place.point });
     setSearchedPlace({ placeId: place.placeId, name: place.name, point: place.point });
     collapseSheet();
@@ -317,6 +329,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [start, setStart] = useState(null); // { name, point, placeId? }
   const [startLocating, setStartLocating] = useState(false);
   const [startError, setStartError] = useState("");
+  const [locationOff, setLocationOff] = useState(false); // Near me failed: Pick a place leads until the next try
+  const [picking, setPicking] = useState(false); // "Pick a place": the search is asking where you are
   // "Who's with you?" (Date / Friends / Family): ranks the next stops and words the photo prompts. Kept on this
   // device, so the answer carries to the next walk; changed from the same chips any time.
   const [company, setCompany] = useState(null);
@@ -343,17 +357,35 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }, [start, listTab, filters.query]);
   async function startFromLocation() {
     setStartError("");
+    setLocationOff(false);
+    setPicking(false);
     setStartLocating(true);
     try {
       setStart({ name: "your location", point: location ?? await getLocationOnce() });
-    } catch (error) {
-      setStartError(error?.message || "Couldn’t get your location. Try again.");
+      scrollSheetTo(sheetTop()); // the answer comes up, not left under the nav
+    } catch {
+      setLocationOff(true);
     } finally {
       setStartLocating(false);
     }
   }
+  // "Pick a place": focus search straight from the tap (iOS opens the keyboard only then), and ask where you are.
+  function beginPicking() {
+    setPicking(true);
+    document.querySelector(".route-filter-bar input[type=search]")?.focus();
+  }
+  // A place picked while "Pick a place" is on goes straight to walks from it: no place card in between.
+  function startFromPicked(place) {
+    setPicking(false);
+    setFilters(f => ({ ...f, query: "" }));
+    if (place.point) { startFromPlace({ name: place.name, point: place.point, placeId: place.placeId }); return; }
+    fetchPlaceProfile(place.placeId)
+      .then(profile => { if (!profile.point) throw new Error("no point"); startFromPlace({ name: place.name, point: profile.point, placeId: place.placeId }); })
+      .catch(() => setStartError(`Couldn’t find ${place.name} on the map. Try another place.`));
+  }
   function startFromPlace(place) {
     setStartError("");
+    setLocationOff(false);
     setStart(place); // the search stays: back from a suggestion, you're where you were
     setView("list");
     scrollSheetTo(sheetTop());
@@ -682,7 +714,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       if (!panel || top == null) return;
       const box = panel.getBoundingClientRect();
       const covered = Math.max(0, box.bottom - top);
-      for (const el of panel.querySelectorAll(".transit-toggle, .map-notice")) el.style.transform = covered ? `translateY(${-covered}px)` : "";
+      for (const el of panel.querySelectorAll(".transit-toggle")) el.style.transform = covered ? `translateY(${-covered}px)` : "";
       // past ~2/3 of the map the buttons would sit under the Map key or off the top: step aside until it drops
       if (covered > box.height - 240) panel.dataset.controls = "hidden"; else delete panel.dataset.controls;
     };
@@ -694,7 +726,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
-      for (const el of document.querySelectorAll(".map-panel .transit-toggle, .map-panel .map-notice")) el.style.transform = "";
+      for (const el of document.querySelectorAll(".map-panel .transit-toggle")) el.style.transform = "";
       const panel = document.querySelector(".map-panel");
       if (panel) delete panel.dataset.controls;
     };
@@ -1199,7 +1231,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       {navLeg && !navHidden && <NavBanner leg={navLeg} mode={navMode} entry={navEntry} steps={navList} index={navFollow.index}
         metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)}
         onRetry={() => walkLeg ? ensureLeg(walkLeg.from, walkLeg.to, navMode) : loadDirections(dirTarget, dirMode, dirOrigin)}
-        compass={compass} cue={navCue} buzz={compassOn ? buzzOn : null} onBuzz={toggleBuzz}/>}
+        compass={compass} cue={navCue} buzz={compassOn ? buzzOn : null} onBuzz={toggleBuzz}
+        here={walkLeg && nearHere ? { name: walkLeg.to.name, onArrive: advance } : null}/>}
       {walkPhase === "arrived" && <ArrivalToast key={`${walk.id}:${step}`} text={`Arrived at ${walk.stops[step].name}`}
         onAction={() => { markSheet(); setArrived(false); }}/>}
       {endedHere && <ArrivalToast key={`ended:${ended.at}`} text={`Walk ended at stop ${ended.step + 1} of ${walk.stops.length}`}
@@ -1262,10 +1295,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
               onDone={ranking => updateProfile({ ranking })}/>}/>
         : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus} onOpen={openWalk}
             places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
-            tab={listTab} onTab={setListTab} favoriteIds={favoriteIds}
-            startSlot={<StartHere start={start} routes={startRoutes} locating={startLocating} error={startError}
-              onUseLocation={startFromLocation} onClear={() => setStart(null)} onPick={planFromStart} building={suggesting} buildError={buildError}
-              company={company} onCompany={chooseCompany}/>}
+            tab={listTab} favoriteIds={favoriteIds} picking={picking}
+            whatNow={<WhatNow locating={startLocating} locationOff={locationOff} company={company} onCompany={chooseCompany}
+              problem={locationOff ? "Location isn’t available, so pick where you are instead." : startError}
+              onNearMe={startFromLocation} onPickPlace={beginPicking}/>}
+            startSlot={<StartHere start={start} routes={startRoutes} lead={whatNowLine(startRoutes[0], company)}
+              onClear={() => setStart(null)} onPick={planFromStart} building={suggesting} buildError={buildError}
+              company={company} onCompany={chooseCompany} popular={catalogWalks.filter(item => popularIds.has(item.id)).slice(0, 3)} onOpenWalk={openWalk}/>}
             filtered={anyActive(filters)} onClear={() => setFilters(emptyFilters)}
             query={filters.query.trim()} filterCount={anyActive({ ...filters, query: "" }) ? 1 : 0}
             suggestions={[...catalogWalks.filter(item => popularIds.has(item.id)), ...catalogWalks].filter((item, i, all) => all.indexOf(item) === i).slice(0, 3)}
@@ -1273,7 +1309,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts} optionCounts={panelCounts} resultCount={availableWalks.length} onExpand={expandSheet}
               recents={recents} onRecent={query => setFilters(f => ({ ...f, query }))}
               onRemoveRecent={query => setRecents(list => saveRecent(removeRecent(list, query)))} onClearRecents={() => setRecents(saveRecent([]))}
-              nearMe={<NearMeButton locating={startLocating} onUseLocation={startFromLocation}/>}/>}/>}
+              placeholder={picking ? "Where are you now?" : "Walks, places"} onLeave={() => setPicking(false)}
+              beside={<FavoritesChip on={listTab === "favorites"} count={favoriteIds.size}
+                onToggle={() => setListTab(tab => tab === "favorites" ? "all" : "favorites")}/>}/>}/>}
     </section>
     {showHowTo && walk && <HowItWorks hasFinds={findsForWalk(FINDS, walk).length > 0} walking={step != null}
       onStart={() => { setShowHowTo(false); advance(); }} onClose={() => setShowHowTo(false)}/>}

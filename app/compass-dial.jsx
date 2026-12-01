@@ -21,7 +21,7 @@ export function useCompass(enabled, bearing) {
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
     setStatus("waiting");
-    let smooth = null, shown = null, live = false, frame = 0;
+    let smooth = null, shown = null, live = false, frame = 0, last = 0;
     const screenAngle = () => globalThis.screen?.orientation?.angle ?? window.orientation ?? 0;
 
     function onEvent(event) {
@@ -32,12 +32,15 @@ export function useCompass(enabled, bearing) {
       const accuracy = event.webkitCompassAccuracy;
       setCalibrate(typeof accuracy === "number" && (accuracy < 0 || accuracy > 25)); // same value: React skips the render
     }
-    function draw() {
+    function draw(now) {
       frame = requestAnimationFrame(draw);
+      const dt = last ? Math.min(100, now - last) : 16.7;
+      last = now;
       if (!smooth || target.current == null || !needle.current) return;
       const angle = target.current - smooth.heading;
-      // ease toward the target so a new step swings the needle instead of snapping it
-      shown = shown == null ? angle : shown + shortestDelta(shown, angle) * 0.25;
+      // ease toward the target so a new step swings the needle instead of snapping it; per millisecond, not per frame,
+      // so a 120 Hz iPhone and a 60 Hz Android settle at the same speed
+      shown = shown == null ? angle : shown + shortestDelta(shown, angle) * (1 - 0.75 ** (dt / 16.7));
       needle.current.style.transform = `rotate(${shown}deg)`;
     }
 

@@ -10,7 +10,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Share08Icon } from "@hugeicons/core-free-icons";
 import { distanceLabel, minutesLabel } from "../lib/directions.mjs";
 import { LEG_MODES, LONG_WALK_M, bikeNotQuicker, navSteps } from "../lib/legs.mjs";
-import { LINES, lineChipColors, lineFamily, duration, costLabel } from "./route-list";
+import { LINES, RouteSketch, lineChipColors, lineFamily, duration, costLabel } from "./route-list";
 import { groupOf, suggestRoutes } from "../lib/suggest.mjs";
 import { onTheme } from "../lib/suggest-data.mjs";
 import { ActivityPhotos, RouteThumb } from "./profile";
@@ -48,7 +48,8 @@ function LegRow({ leg, current, onMode, onSteps }) {
   const ride = result?.segments.find(segment => segment.kind === "transit");
   const long = mode === "WALKING" && leg.straightMeters > LONG_WALK_M;
   const summary = entry?.status === "loading" ? "Getting route…"
-    : entry?.status === "error" ? entry.error
+    // never the raw API error: the walking estimate if there is one, else a plain sentence
+    : entry?.status === "error" ? (minutes != null ? `${minutesLabel(minutes)} (estimate)` : "Couldn’t get directions")
     : [minutes != null ? minutesLabel(minutes) : null, result ? distanceLabel(result.meters) : null].filter(Boolean).join(" · ");
   return <li className={`plan-leg ${current ? "current" : ""}`}>
     <span className="plan-leg-rail" aria-hidden="true"><Icon name={MODE[mode][1]} size={14}/></span>
@@ -279,8 +280,12 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
           </div>
           {/* what kind of walk and where, under the title (not a shouting label above it) */}
           {label && <p className="plan-theme">{label}</p>}
+          {/* where to meet is the first real-world instruction, so it sits right under the title */}
+          {walk.tStation && <p className="plan-meet">
+            {lines.length > 0 && <span className="t-card-lines" aria-hidden="true">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>}
+            Meet at <strong>{walk.tStation}</strong>{lines.length > 0 && <span className="plan-meet-lines">{lines.map(line => line.id).join(" / ")} Line</span>}</p>}
           <p className="plan-meta">{meta}</p>
-          <StopPhotos stops={walk.stops} onOpen={onSelectStop}/>
+          <WalkHero walk={walk} favorite={favorite} onOpen={() => onSelectStop(0)}/>
         </>}
 
     {walking && !arrived && <div className="walk-strip">
@@ -340,13 +345,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
     {/* Getting there: the T stop is where the group meets, then one Directions button to the first stop */}
     {!walking && !complete && (walk.tStation || routing) && <section className="getting-there" aria-labelledby="getting-there-title">
       <h3 id="getting-there-title">Getting there</h3>
-      {walk.tStation && <div className="t-card">
-        <div className="t-card-head">
-          <span className="t-card-lines">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>
-          <strong>Meet at {walk.tStation}</strong>
-        </div>
-        <p>{lines.length ? `${lines.map(line => line.id).join(" / ")} Line · ` : ""}the nearest T stop to {walk.stops[0].name}.</p>
-      </div>}
+      {walk.tStation && <p className="getting-there-note">{walk.tStation} is the nearest T stop to {walk.stops[0].name}.</p>}
       {routing}
       {onHowItWorks && <button type="button" className="inline-link how-link" onClick={onHowItWorks}>How a walk works</button>}
     </section>}
@@ -419,36 +418,26 @@ function StopList({ stops, step, skipped = [], onGoBack }) {
   </div>;
 }
 
-// One photo per stop (from Google Places), side by side like a place's photos, each with its stop number and name.
-// Tapping one opens that stop's place card (like tapping the stop in the list).
-// Stops without a photo are left out; nothing shows until the first photo is in.
-function StopPhotos({ stops, onOpen }) {
-  const [photos, setPhotos] = useState({});
-  const key = stops.map(stop => stop.placeId ?? "").join(",");
+// The walk's first picture, at a fixed 210 px so nothing below moves: the route drawing at once, and the first stop's
+// photo fading in over it when (if) it loads. Without Google the page still opens with a picture of the walk.
+function WalkHero({ walk, favorite, onOpen }) {
+  const first = walk.stops[0];
+  const [photo, setPhoto] = useState(null);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    setPhotos({});
+    setPhoto(null); setLoaded(false);
     let active = true;
-    stops.forEach((stop, index) => {
-      if (!stop.placeId) return;
-      fetchPlacePhoto(stop.placeId, 600)
-        .then(photo => { if (active && photo) setPhotos(current => ({ ...current, [index]: photo })); })
-        .catch(() => {});
-    });
+    if (first?.placeId) fetchPlacePhoto(first.placeId, 800).then(found => { if (active && found) setPhoto(found); }).catch(() => {});
     return () => { active = false; };
-  }, [key]);
-
-  const shown = stops.map((stop, index) => ({ stop, index, photo: photos[index] })).filter(item => item.photo);
-  if (!shown.length) return null;
-  return <div className="stop-photos" aria-label="Photos of the stops">
-    {shown.map(({ stop, index, photo }) => <figure key={index}>
-      <button type="button" className="stop-photo-open" onClick={() => onOpen?.(index)} aria-label={`Open stop ${index + 1}, ${stop.name}`}>
-        {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
-        <img src={photo.src} alt="" loading="lazy"/>
-      </button>
-      <figcaption>
-        <span className="stop-photo-name"><span className="stop-photo-number">{index + 1}</span><span className="stop-photo-title">{stop.name}</span></span>
-      </figcaption>
-      <PhotoCredit author={photo.author}/>
-    </figure>)}
-  </div>;
+  }, [first?.placeId]);
+  return <figure className={`walk-hero ${loaded ? "is-ready" : ""}`}>
+    <button type="button" className="walk-hero-open" onClick={onOpen} aria-label={`Open stop 1, ${first?.name ?? ""}`}>
+      <RouteSketch walk={walk} favorite={favorite}/>
+      {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
+      {photo && <img src={photo.src} alt="" onLoad={() => setLoaded(true)} onError={() => setPhoto(null)}/>}
+    </button>
+    {photo && loaded && <figcaption><span className="stop-photo-name"><span className="stop-photo-number">1</span><span className="stop-photo-title">{first.name}</span></span></figcaption>}
+    {photo && loaded && <PhotoCredit author={photo.author}/>}
+  </figure>;
 }
+

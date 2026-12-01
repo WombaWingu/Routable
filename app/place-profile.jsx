@@ -51,7 +51,10 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
     return () => { active = false; };
   }, [placeId]);
 
-  const p = profile ?? { name: fallback?.name ?? "Loading…", address: fallback?.address ?? "", point: fallback?.point ?? null, photos: [], hours: [], reviews: [] };
+  // Merge, never replace: what the app already knew (name, point) stays when Google's answer leaves it out.
+  const p = profile
+    ? { ...profile, name: profile.name || fallback?.name || "This place", address: profile.address || fallback?.address || "", point: profile.point ?? fallback?.point ?? null }
+    : { name: fallback?.name ?? "Loading…", address: fallback?.address ?? "", point: fallback?.point ?? null, photos: [], hours: [], reviews: [] };
   const today = todaysHours(p.hours);
   const directions = p.point
     ? `https://www.google.com/maps/dir/?api=1&destination=${p.point.join(",")}&destination_place_id=${placeId}&travelmode=walking`
