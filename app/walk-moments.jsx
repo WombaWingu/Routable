@@ -86,7 +86,7 @@ function StopProgress({ here, total, skipped = [] }) {
 
 // Snap something on the way: a camera button in the walking strip. It never blocks the walk: the photo saves
 // quietly, and the shots of this stretch line up next to the button as small thumbnails.
-export function SnapButton({ shots = [], onPhoto }) {
+export function SnapButton({ prompt = null, shots = [], onPhoto }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function take(event) {
@@ -106,6 +106,7 @@ export function SnapButton({ shots = [], onPhoto }) {
     }
   }
   return <div className="snap">
+    {prompt && <p className="snap-prompt">{prompt}</p>}
     <label className={`snap-take ${busy ? "is-busy" : ""}`}>
       <input type="file" accept="image/*" capture="environment" onChange={take} disabled={busy} aria-label="Take a photo on the way"/>
       <HugeiconsIcon icon={Camera01Icon} size={18}/>{busy ? "Saving…" : "Snap"}

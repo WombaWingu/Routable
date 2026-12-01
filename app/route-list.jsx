@@ -99,7 +99,9 @@ export const routeKey = route => route.stops.map(stop => stop.placeId).join();
 
 // "Start here": routes from your location or a place you picked (Start here on its card). Same look as "Keep going".
 // building: the key of the suggestion being built; its card says so (and "Still building…" after 6 s), the others wait.
-export function StartHere({ start, routes, locating, error, onUseLocation, onClear, onPick, building = null, buildError = null }) {
+const COMPANY = [["date", "Date"], ["friends", "Friends"], ["family", "Family"]];
+
+export function StartHere({ start, routes, locating, error, onUseLocation, onClear, onPick, building = null, buildError = null, company = null, onCompany }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     setSlow(false);
@@ -114,8 +116,14 @@ export function StartHere({ start, routes, locating, error, onUseLocation, onCle
       <h3 id="start-here-title">Walks from {start.name}</h3>
       <button type="button" className="start-here-clear" aria-label="Clear starting point" onClick={onClear}><Icon name="close" size={16}/></button>
     </div>
+    {/* one tap says who you're with, so the app proposes the next stop and nobody has to say it out loud */}
+    {onCompany && <div className="company" role="radiogroup" aria-label="Who's with you?">
+      <span>Who’s with you?</span>
+      {COMPANY.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={company === id}
+        className="chip" onClick={() => onCompany(id)}>{label}</button>)}
+    </div>}
     {routes.length
-      ? <><p>{routes.length === 1 ? "One short walk" : `${routes.length} short walks`} from here, picked from where people go next and what’s open. Tap one to start it.</p>
+      ? <><p>{company === "date" ? "Dessert, a drink or a view next" : company === "family" ? "Easy, close and open now" : company === "friends" ? "Food and things to do next" : `${routes.length === 1 ? "One short walk" : `${routes.length} short walks`} from here, picked from where people go next and what’s open`}. Tap one to start it.</p>
         <ul>
           {routes.map(route => { const key = routeKey(route); const busy = building === key; return <li key={key}>
             <button type="button" className={busy ? "is-building" : ""} aria-busy={busy} disabled={Boolean(building) && !busy}

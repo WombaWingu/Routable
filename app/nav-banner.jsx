@@ -4,7 +4,7 @@
 // after, and arrows to step through by hand. With location on, it moves to the next step as you walk.
 // On a walking leg with a compass, the arrow becomes a needle pointing at the next turn (lib/heading.mjs).
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { CompassDial, useCompass } from "./compass-dial";
 import { distanceLabel, timeLabel } from "../lib/directions.mjs";
@@ -47,6 +47,8 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
   const upcoming = live && next ? next : current;
   const then = live ? steps[index + 2] : next;
 
+  // Glance first: the turn and how far. "Then", the step arrows and Buzz wait behind the chevron.
+  const [open, setOpen] = useState(false);
   const cueTarget = useRef(null);
   useEffect(() => { if (cue) playCue(cueTarget.current, cue.name); }, [cue]);
 
@@ -74,10 +76,15 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
           <span className="nav-distance">{VERB[mode] ?? "Walking"} to {leg.to.name}</span>
         </>}
       </div>
-      <button type="button" className="nav-hide" aria-label="Hide directions" onClick={onHide}><Icon name="close" size={18}/></button>
+      <span className="nav-side">
+        <button type="button" className="nav-hide" aria-label="Hide directions" onClick={onHide}><Icon name="close" size={18}/></button>
+        {status === "ready" && steps.length > 0 && <button type="button" className="nav-more" aria-expanded={open}
+          aria-controls="nav-details" aria-label={open ? "Fewer details" : "Next turns and options"} onClick={() => setOpen(value => !value)}>
+          <Icon name={open ? "chevronUp" : "chevronDown"} size={18}/></button>}
+      </span>
     </div>
 
-    {status === "ready" && steps.length > 0 && <div className="nav-bottom">
+    {status === "ready" && steps.length > 0 && open && <div className="nav-bottom" id="nav-details">
       <span className="nav-then">
         {then ? <>Then <Icon name={maneuverIcon(then)} size={15}/><span>{then.instruction}</span></> : <span>{VERB[mode] ?? "Walking"} to {leg.to.name}</span>}
       </span>

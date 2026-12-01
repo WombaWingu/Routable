@@ -299,7 +299,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [start, setStart] = useState(null); // { name, point, placeId? }
   const [startLocating, setStartLocating] = useState(false);
   const [startError, setStartError] = useState("");
-  const startRoutes = useMemo(() => routesFromStart(start, suggestData), [start, suggestData]);
+  // "Who's with you?" (Date / Friends / Family): ranks the next stops and words the photo prompts. Kept on this
+  // device, so the answer carries to the next walk; changed from the same chips any time.
+  const [company, setCompany] = useState(null);
+  useEffect(() => { try { setCompany(localStorage.getItem("routable.company.v1")); } catch {} }, []);
+  function chooseCompany(next) {
+    setCompany(next);
+    try { localStorage.setItem("routable.company.v1", next); } catch {}
+  }
+  const startRoutes = useMemo(() => routesFromStart(start, suggestData, undefined, company), [start, suggestData, company]);
   // The Near me error belongs to that tap: it goes after a few seconds, or with the next search or tab.
   useEffect(() => {
     if (!startError) return;
@@ -1200,7 +1208,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }}
             onSelectStop={index => { selectStop(index); collapseSheet(); }}
             onAdvance={advance} savingCompletion={savingCompletion} completionError={completionError}
-            onEndWalk={endWalk} onFork={fork} resume={endedHere ? { stop: endedHere.step + 1, onResume: resumeWalk } : null} skipped={skipped} onGoBack={goBackTo} skipNote={skipToast && walkPhase === "walking" ? { at: skipToast.at, name: walk.stops[skipToast.at].name } : null} onSkip={step != null && step < walk.stops.length - 1 ? skipStop : null}
+            onEndWalk={endWalk} onFork={fork} company={company} resume={endedHere ? { stop: endedHere.step + 1, onResume: resumeWalk } : null} skipped={skipped} onGoBack={goBackTo} skipNote={skipToast && walkPhase === "walking" ? { at: skipToast.at, name: walk.stops[skipToast.at].name } : null} onSkip={step != null && step < walk.stops.length - 1 ? skipStop : null}
             onShare={sharedWalk(catalogWalks, walk.id) ? () => shareWalk({ title: walk.title, url: walkLink(window.location.origin, walk.id) })
               // your own and suggested walks have no public link: share the stops as text
               : walk.category === "Logged excursion" ? null
@@ -1233,7 +1241,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
             tab={listTab} onTab={setListTab} favoriteIds={favoriteIds}
             startSlot={<StartHere start={start} routes={startRoutes} locating={startLocating} error={startError}
-              onUseLocation={startFromLocation} onClear={() => setStart(null)} onPick={planFromStart} building={suggesting} buildError={buildError}/>}
+              onUseLocation={startFromLocation} onClear={() => setStart(null)} onPick={planFromStart} building={suggesting} buildError={buildError}
+              company={company} onCompany={chooseCompany}/>}
             filtered={anyActive(filters)} onClear={() => setFilters(emptyFilters)}
             query={filters.query.trim()} filterCount={anyActive({ ...filters, query: "" }) ? 1 : 0}
             suggestions={[...catalogWalks.filter(item => popularIds.has(item.id)), ...catalogWalks].filter((item, i, all) => all.indexOf(item) === i).slice(0, 3)}

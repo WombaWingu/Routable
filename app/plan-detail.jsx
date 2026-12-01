@@ -18,6 +18,7 @@ import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
 import { findsForLeg, findsForWalk, foundCount, loadFound, shrinkPhoto } from "../lib/finds.mjs";
 import { loadWalkPhotos, makeShot, saveWalkPhotos, shotsFor, withShot } from "../lib/stop-photos.mjs";
+import { promptFor } from "../lib/prompts.mjs";
 import { ArrivalCard, FindsRow, FinishCard, NextLeg, SnapButton } from "./walk-moments";
 import { resultShareText, shareWalk } from "../lib/share-link.mjs";
 import { PhotoCredit } from "./photo-credit";
@@ -214,7 +215,7 @@ function ShareButton({ onShare, title }) {
 }
 
 export function PlanDetail({ walk, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
-  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, onFork, onHowItWorks, rankSlot, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav,
+  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, company = null, onFork, onHowItWorks, rankSlot, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav,
   favorite = false, onFavorite, onShare, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false, completionError }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
@@ -297,7 +298,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
         ? <button type="button" className="inline-link" onClick={() => onDirections(stopTarget(here))}><Icon name="walk" size={14}/>Directions from where you are</button>
         : navHidden && <button type="button" className="inline-link" onClick={onShowNav}><Icon name="straight" size={14}/>Show turn-by-turn</button>}
       <div className="walk-strip-actions">
-        <SnapButton shots={walkShots.filter(shot => shot.to === here.name)} onPhoto={snap}/>
+        <SnapButton prompt={promptFor(company, walk.id, step)} shots={walkShots.filter(shot => shot.to === here.name)} onPhoto={snap}/>
         {onSkip && <button type="button" className="inline-link walk-skip" onClick={onSkip}>Skip this stop</button>}
       </div>
       <FindsRow finds={legFinds} found={found} onFound={setFound} location={location}/>
