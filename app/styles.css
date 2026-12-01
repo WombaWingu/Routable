@@ -630,7 +630,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 @media (max-width: 899px) {
   .app:has(.plan-detail) { --peek: 316px; } /* phones, collapsed sheet on a walk: its title and info line end right above the plan bar */
   /* phones, on a walk or its editor: the plan bar owns the bottom; "All walks" / Back gets you out, so the nav steps aside */
-  .app:has(.plan-bar) .bottom-nav { display: none; }
+  .app:not([data-page]):has(.plan-bar) .bottom-nav { display: none; } /* Log and Profile cover the walk: the nav stays, or there's no way back */
   .plan-bar { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
   .app:has(.plan-detail .plan-bar) { --peek: 260px; } /* the info line clears the bar even when the serif title wraps to two lines */
 }

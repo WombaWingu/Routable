@@ -54,6 +54,24 @@ const maxStops = 5;
 // The bottom sheet moves by scrolling; jump instead of gliding when the device asks for less motion.
 const scrollBehavior = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
+// Moving the sheet from code (handle taps, opening a walk, search): the page's scroll snapping can catch a smooth scroll
+// at the wrong resting point, or a smooth scroll can stall, so snapping is off for the move and the page lands exactly
+// on `top` at the end. Finger drags still snap natively.
+let sheetMove = 0;
+function scrollSheetTo(top, instant = false) {
+  const root = document.documentElement;
+  const move = ++sheetMove;
+  root.style.scrollSnapType = "none";
+  window.scrollTo({ top, behavior: instant ? "auto" : scrollBehavior() });
+  const land = () => {
+    if (move !== sheetMove) return; // a newer move took over
+    if (Math.abs(window.scrollY - top) > 2) window.scrollTo(0, top);
+    root.style.scrollSnapType = "";
+  };
+  if ("onscrollend" in window) window.addEventListener("scrollend", land, { once: true });
+  setTimeout(land, 700); // no scrollend when already there, or in older Safari
+}
+
 // A walk stop or suggested place, in the editor's place shape.
 const asPlace = stop => ({
   placeId: stop.placeId,
@@ -338,7 +356,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setStartError("");
     setStart(place); // the search stays: back from a suggestion, you're where you were
     setView("list");
-    window.scrollTo({ top: sheetTop(), behavior: scrollBehavior() });
+    scrollSheetTo(sheetTop());
   }
   // A suggested route opens as a walk you can start right away. Saving is optional: Modify opens the editor.
   // suggesting: the suggestion being built (its card shows a spinner); buildToken drops a result nobody waits for any more.
@@ -629,7 +647,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // Phones scroll the page to move the sheet; on desktop the sheet scrolls by itself.
   const sheetTop = () => (sheet.current?.offsetTop ?? 0) - 64;
   function collapseSheet() {
-    window.scrollTo({ top: peekY(), behavior: scrollBehavior() });
+    scrollSheetTo(peekY());
     sheet.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
   // Searching on a phone: open the sheet all the way, so results have room above the keyboard.
@@ -637,7 +655,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     if (!globalThis.matchMedia?.("(max-width: 899px)").matches) return;
     const top = sheetTop();
     // next frame: the browser's own scroll-the-focused-field-into-view would otherwise cancel this one
-    if (window.scrollY < top - 4) requestAnimationFrame(() => window.scrollTo({ top, behavior: scrollBehavior() }));
+    if (window.scrollY < top - 4) requestAnimationFrame(() => scrollSheetTo(top));
   }
   // Explore (phones) has three resting places the page scroll snaps to, so dragging the sheet is the finger moving the
   // page 1:1 with the browser's own momentum: closed (a slim bar, the whole map), peek (scrollY at the mark), full.
@@ -645,13 +663,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const peekY = () => peekMark.current?.offsetParent ? peekMark.current.offsetTop : 0;
   function toggleSheet() {
     const y = window.scrollY, peek = peekY();
-    if (y < peek - 20) window.scrollTo({ top: peek, behavior: scrollBehavior() }); // closed: up to peek
+    if (y < peek - 20) scrollSheetTo(peek); // closed: up to peek
     else if (y > peek + 20) collapseSheet();
-    else window.scrollTo({ top: sheetTop(), behavior: scrollBehavior() });
+    else scrollSheetTo(sheetTop());
   }
   // Coming back to the list (or first load) rests at peek, not closed.
   useLayoutEffect(() => {
-    if (view === "list" && window.scrollY < 2) window.scrollTo(0, peekY());
+    if (view === "list" && window.scrollY < 2) scrollSheetTo(peekY(), true);
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   // The map's bottom buttons ride up with the sheet, so they're never under it (direct transform writes, no re-render).
   useEffect(() => {
@@ -917,7 +935,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     if (expand) {
       sheet.current?.scrollTo({ top: 0 });
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        window.scrollTo({ top: sheetTop(), behavior: scrollBehavior() });
+        scrollSheetTo(sheetTop());
       }));
     } else collapseSheet();
     return true;
@@ -1159,7 +1177,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const walkFrame = useMemo(() => view === "detail" && step == null && walk ? walk.stops.map(stop => stop.point) : null, [view, step, walk?.id]);
   const arrivedFrame = useMemo(() => walkPhase === "arrived" && walk?.stops[step] ? [walk.stops[step].point] : null, [walkPhase, walk, step]); // by id: re-frame only when the walk changes, not on every rebuild
   const MapView = googleMapsConfigured && !mapFailed ? GoogleBostonMap : BostonMap;
-  return <main className="app" data-walk={walkPhase ?? undefined}>
+  return <main className="app" data-walk={walkPhase ?? undefined} data-page={showLog ? "log" : showProfile ? "profile" : undefined}>
     {/* inert under Profile (a modal page): screen readers and taps skip what it covers */}
     <div className="map-panel" inert={showProfile || undefined}>
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>

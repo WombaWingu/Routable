@@ -116,6 +116,7 @@ export function StartHere({ start, routes, locating, error, onUseLocation, onCle
       <h3 id="start-here-title">Walks from {start.name}</h3>
       <button type="button" className="start-here-clear" aria-label="Clear starting point" onClick={onClear}><Icon name="close" size={16}/></button>
     </div>
+    {error && <p className="start-here-error" role="alert">{error}</p>}
     {/* one tap says who you're with, so the app proposes the next stop and nobody has to say it out loud */}
     {onCompany && <div className="company" role="radiogroup" aria-label="Who's with you?">
       <span>Who’s with you?</span>

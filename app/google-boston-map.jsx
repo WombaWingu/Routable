@@ -75,6 +75,12 @@ function sheetInset(map) {
   return sheetTop == null ? 0 : Math.max(0, Math.round(map.getDiv().getBoundingClientRect().bottom - sheetTop));
 }
 
+// How far down the turn-by-turn banner reaches over the map, so framing a stretch keeps it below the banner.
+function bannerInset(map) {
+  const banner = document.querySelector(".nav-banner")?.getBoundingClientRect();
+  return banner ? Math.max(0, Math.round(banner.bottom - map.getDiv().getBoundingClientRect().top)) + 16 : 0;
+}
+
 // Fit the map to a set of [lat, lng] points, leaving room for the top bar and the sheet/panel.
 function fitPoints({ map, maps }, points, padding) {
   if (!points.length) return;
@@ -89,7 +95,7 @@ function fitPoints({ map, maps }, points, padding) {
   const wide = map.getDiv().clientWidth >= 900;
   // Never fit closer than street level: past zoom 17 the map fills with house numbers you can't read while walking.
   map.setOptions({ maxZoom: 17 });
-  map.fitBounds(bounds, padding ?? (wide ? { top: 100, left: 450, right: 80, bottom: 60 } : { top: 120, left: 40, right: 70, bottom: 40 + sheetInset(map) }));
+  map.fitBounds(bounds, padding ?? (wide ? { top: 100, left: 450, right: 80, bottom: 60 } : { top: Math.max(120, bannerInset(map)), left: 40, right: 70, bottom: 40 + sheetInset(map) }));
   maps.event.addListenerOnce(map, "idle", () => map.setOptions({ maxZoom: 20 })); // pinch-zoom stays free
 }
 
