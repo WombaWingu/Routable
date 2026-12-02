@@ -1,4 +1,5 @@
-// Artwork for the profile banner (contour lines) and the welcome screen (a street grid at dusk with one lit walk).
+// Artwork for the profile banner (contour lines) and the welcome screen (a street grid at night in the lagoon
+// and route colors, with one lit walk).
 
 function makePaths() {
   const out = [];
@@ -56,13 +57,13 @@ const lit = [walk[1], walk[3], walk[6], walk[9]];
 export function DuskArt() {
   return <svg className="topo" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><filter id="dusk-glow" x="-2" y="-2" width="5" height="5"><feGaussianBlur stdDeviation="7"/></filter></defs>
-    {streets.map(({ d, main }, index) => <path key={index} d={d} stroke="var(--route)"
-      strokeOpacity={main ? 0.34 : 0.2} strokeWidth={main ? 2 : 1.1}/>)}
-    <path d={walkPath} fill="none" stroke="var(--yellow)" strokeOpacity=".8" strokeWidth="3"
+    {streets.map(({ d, main }, index) => <path key={index} d={d} stroke="var(--accent-line)"
+      strokeOpacity={main ? 0.32 : 0.16} strokeWidth={main ? 2 : 1.1}/>)}
+    <path d={walkPath} fill="none" stroke="var(--route-glow)" strokeOpacity=".9" strokeWidth="3"
       strokeDasharray="6 7" strokeLinecap="round" strokeLinejoin="round"/>
     {lit.map(([x, y]) => <g key={`${x},${y}`}>
-      <circle cx={x} cy={y} r="13" fill="var(--yellow)" opacity=".5" filter="url(#dusk-glow)"/>
-      <circle cx={x} cy={y} r="5" fill="var(--yellow)"/>
+      <circle cx={x} cy={y} r="14" fill="var(--route)" opacity=".75" filter="url(#dusk-glow)"/>
+      <circle cx={x} cy={y} r="5" fill="var(--surface)"/>
     </g>)}
   </svg>;
 }

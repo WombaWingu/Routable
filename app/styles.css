@@ -40,6 +40,7 @@
   /* routes, stops and the app's accent: keep in step with ROUTE_THEME in lib/map-style.mjs */
   --route: #5B6CF0;        /* ultramarine: the walk line, its legend and pins that mirror the map; never UI chrome */
   --route-casing: #FFFFFF;
+  --route-glow: #A3ACF7;   /* light ultramarine: popular-route halo (ROUTE_THEME.glow), the walk on the sign-in */
   --accent: #0A7F95;       /* the brand deep lagoon: primary buttons, the + button, the logo, selected fills */
   --accent-ink: #FFFFFF;   /* text and icons on lagoon fills (4.7:1) */
   --accent-dark: #086A7C;  /* lagoon for small text, links, borders and focus rings (6.2:1 on white) */
@@ -76,6 +77,8 @@
   --pin-dest: #E52B37;
   --star: #C97F00;
   --nav-deep: #121D35;
+  --harbor-night: #06222B; /* sign-in background: deep lagoon after dark */
+  --harbor-deep: #0A3440;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* strong ease-out for presses and entrances */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); /* iOS-like sheet */
@@ -96,7 +99,7 @@ button:focus-visible, a:focus-visible, .map:focus-visible { outline: 3px solid v
   place-items: center;
   padding: 24px;
   overflow: hidden;
-  background: linear-gradient(var(--nav-deep), var(--stop)); /* harbor at dusk: the navy of the stop pins */
+  background: linear-gradient(var(--harbor-night), var(--harbor-deep));
 }
 .welcome > .topo {
   position: absolute;
@@ -118,7 +121,7 @@ button:focus-visible, a:focus-visible, .map:focus-visible { outline: 3px solid v
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 24px;
-  box-shadow: 0 24px 60px rgb(5 10 24 / .45);
+  box-shadow: 0 24px 60px rgb(2 16 21 / .5);
 }
 .welcome-card h1 { font-size: clamp(var(--text-xl), 8vw, var(--text-2xl)); }
 .welcome-pitch { margin: -4px 0 18px; color: var(--muted); font-size: var(--text-md); line-height: 1.45; }
