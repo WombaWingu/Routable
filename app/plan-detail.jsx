@@ -326,7 +326,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
       actions={<div className="finish-actions">
         {keepGoing.length > 0 && <button type="button" className="plan-secondary" onClick={() =>
           document.getElementById("keep-going-title")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
-          What now?</button>}
+          Find a next stop</button>}
         <button type="button" className="inline-link" disabled={savingCompletion} onClick={onAdvance}>Walk it again</button>
         {rankSlot && <CompareLink>{rankSlot}</CompareLink>}
       </div>}/>}
@@ -367,7 +367,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
 
     {complete && keepGoing.length > 0 && <section className="keep-going" aria-labelledby="keep-going-title">
       <h3 id="keep-going-title">Keep going after {last.name}</h3>
-      <p>Not done yet? Add a short stretch nearby, picked from where people go next and what’s open. Tap one to add it.</p>
+      <p>Add a short stretch nearby, picked from where people go next and what’s open.</p>
       <ul>
         {keepGoing.map(route => <li key={route.stops.map(stop => stop.placeId).join()}>
           <button type="button" onClick={() => onFork(route.stops)}>
@@ -455,7 +455,6 @@ function WalkHero({ walk, favorite, onOpen }) {
       {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
       {photo && <img src={photo.src} alt="" onLoad={() => setLoaded(true)} onError={() => setPhoto(null)}/>}
     </button>
-    {photo && loaded && <figcaption><span className="stop-photo-name"><span className="stop-photo-number">1</span><span className="stop-photo-title">{first.name}</span></span></figcaption>}
     {photo && loaded && <PhotoCredit author={photo.author}/>}
   </figure>;
 }

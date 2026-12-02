@@ -24,6 +24,11 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
   Why: a warm North End bakery-window serif gives the titles Boston character; the system face keeps body text fast and readable on Android, where Avenir is missing.
   <!-- 2026-11-29: founder picked Young Serif over Fraunces and Bricolage Grotesque -->
 
+- **Nothing on screen is under 13px (`--text-xs`), sentences people read are 16px, and labels are sentence case: no tracked all-caps.**
+  Why: /design-taste-frontend's type floor; 12px chips and spaced capitals were hard to read outdoors.
+  <!-- 2026-12-02: "using /design-taste-frontend rules critique the whole app … implement ALL" -->
+- **Grey text (`--muted`) is at least 7:1 on white and on the cream.** Why: grey carries whole sentences in this app.
+
 ## Motion
 
 - **Presses scale to `0.97` over `160ms var(--ease-out)`. Entrances use `var(--ease-out)`, and bottom sheets use `var(--ease-drawer)`. Never use the built-in `ease`, `ease-in` or `ease-in-out` keywords on `transform`.**
@@ -31,12 +36,18 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
   <!-- 2026-11-29: after /review-animations, "can you apply them" -->
 - **Hover effects that move or restyle a surface go inside `@media (hover: hover) and (pointer: fine)`.**
   Why: on phones a tap triggers hover, and an ungated hover leaves the element stuck in its hover state.
+- **Fine pointers get the hover layer: buttons step up 1px, linked cards lift 2px, photos that open something zoom to 1.03 in their frame, text links draw an underline.**
+  Why: /design-taste-frontend motion rules: every control answers the pointer.
 - **Every movement has a `prefers-reduced-motion: reduce` variant that keeps fades and drops motion. That includes JS smooth scrolling (use `scrollBehavior()` in `app/page.jsx`).**
   Why: people who turn motion down still get the state changes, just without the movement.
 - **Exits are faster than entrances** (e.g. the place card arrives in 200ms and leaves in 150ms; on phones 340ms in, 200ms out).
   Why: arriving is the moment the user watches, while leaving should get out of the way.
 
 ## Copy
+
+- **Headings and form labels name a thing; they're never questions ("Date", "Walking with", "Your favorite stop"), and nothing ends in an exclamation mark. Buttons are a verb and what you get ("Sign in", "Find a next stop").**
+  Why: /design-taste-frontend copy rules: a label says what goes in, a question makes you stop and answer.
+- **No caption or label on a picture.** What a photo shows goes in its alt text; Google's author credit is the one exception (Google requires it).
 
 - **User-visible text calls it a "walk", never a plan, excursion or outing. The primary action is "Start walk". Internal ids, variable names and stored category values may keep their old names.**
   Why: one name for one thing, so people never wonder whether a "plan" and a "walk" are different.

@@ -225,8 +225,8 @@ function NewExcursionForm({ onBack, onBegin, initialDraft }) {
           stop={firstStop} number={1} onChange={setFirstStop}/>
       </div>
       <div className="log-transport-choice">
-        <span>How do you intend to get there?</span>
-        <div className="travel-modes" role="group" aria-label="How do you intend to get there?">
+        <span>Getting there</span>
+        <div className="travel-modes" role="group" aria-label="Getting there">
           {TRAVEL_MODES.map(([value, label, icon]) => {
             const quote = current?.quotes.find(item => item.mode === value);
             return <button key={value} type="button" aria-pressed={mode === value}
@@ -565,7 +565,7 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
         const fieldId = `excursion-location-${location.id}`;
         return <div className="log-form-section log-location-section" key={location.id}>
           {index > 0 && <div className="log-transport-choice">
-            <span>How did you get here?</span>
+            <span>Getting there</span>
             <div className="travel-modes" role="group" aria-label={`Travel mode from location ${index} to ${number}`}>
               {TRAVEL_MODES.map(([mode, label, icon]) => <button key={mode} type="button"
                 aria-pressed={(legModes[index - 1] ?? "WALKING") === mode} onClick={() => setLegMode(index - 1, mode)}>
@@ -664,12 +664,12 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
       </header>
 
       <label className="log-detail-field" htmlFor="excursion-date">
-        <span>What day did you go?</span>
+        <span>Date</span>
         <input id="excursion-date" type="date" value={date} max={todayValue()} onChange={event => setDate(event.target.value)} required/>
       </label>
 
       <fieldset className="log-price-field">
-        <legend>How much did it cost?</legend>
+        <legend>Cost</legend>
         <div role="radiogroup" aria-label="Walk price">
           {[["FREE", "Free"], ["$", "$"], ["$$", "$$"], ["$$$", "$$$"]].map(([value, label]) =>
             <button key={value} type="button" role="radio" aria-checked={priceCategory === value}
@@ -678,7 +678,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
       </fieldset>
 
       <label className="log-detail-field" htmlFor="excursion-people-with">
-        <span>How many people did you go with?</span>
+        <span>People</span>
         <input id="excursion-people-with" type="number" inputMode="numeric" min="0" max="99" step="1"
           value={peopleWith} onChange={event => setPeopleWith(Math.min(99, Math.max(0, Number.parseInt(event.target.value || "0", 10))))}/>
         <small>Enter 0 if you went by yourself.</small>

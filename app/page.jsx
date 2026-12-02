@@ -1275,6 +1275,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const MapView = googleMapsConfigured && !mapFailed ? GoogleBostonMap : BostonMap;
   const peeking = sheetPeek && (walkPhase === "walking" || walkPhase === "arrived");
   return <main className="app" data-walk={walkPhase ?? undefined} data-sheet={peeking ? "peek" : undefined} data-page={showLog ? "log" : showProfile ? "profile" : undefined}>
+    {/* keyboard: the first Tab stop jumps past the map's controls to the walks */}
+    <a className="skip-link" href="#sheet">Skip to the walks</a>
     {/* inert under Profile (a modal page): screen readers and taps skip what it covers */}
     <div className="map-panel" inert={showProfile || undefined}>
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
@@ -1302,7 +1304,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     {/* Phones: transparent space over the map; scrolling the page pulls the sheet up over it. */}
     <div className="sheet-spacer" aria-hidden="true"><span ref={peekMark} className="sheet-peek-mark"/></div>
 
-    <section className="bottom-sheet" ref={sheet} inert={showProfile || undefined} aria-label={view === "edit" ? "Edit walk" : undefined}
+    <section id="sheet" tabIndex={-1} className="bottom-sheet" ref={sheet} inert={showProfile || undefined} aria-label={view === "edit" ? "Edit walk" : undefined}
       aria-labelledby={view === "detail" ? "walk-title" : view === "list" ? "more-walks" : view === "directions" ? "directions-title" : undefined}
       onPointerDown={walkPhase === "walking" || walkPhase === "arrived" ? dragWalkSheet : undefined}>
       {walkPhase === "walking" || walkPhase === "arrived"

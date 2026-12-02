@@ -37,15 +37,13 @@ function YourBoston() {
     {walks.map(walk => <div key={walk.id} className="your-boston-area">
       <h3>{walk.title} <span>{walk.shots.length} {walk.shots.length === 1 ? "photo" : "photos"}</span></h3>
       <ul>{walk.shots.map(shot => <li key={shot.at}>
-        <img src={shot.photo} alt=""/>
-        {shot.to && <span>On the way to {shot.to}</span>}
+        <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
       </li>)}</ul>
     </div>)}
     {groups.map(([area, finds]) => <div key={area} className="your-boston-area">
       <h3>{area} <span>{finds.length} {finds.length === 1 ? "find" : "finds"}</span></h3>
       <ul>{finds.map(find => <li key={find.id}>
-        <img src={found[find.id].photo} alt=""/>
-        <span>{find.name}</span>
+        <img src={found[find.id].photo} alt={find.name}/>
       </li>)}</ul>
     </div>)}
   </section>;
@@ -204,7 +202,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
   const answer = better => { ins.answer(better); setAsked(n => n + 1); };
   return <section className="rank-prompt" aria-labelledby={`rank-${newId}`}>
     <div className="rank-prompt-head">
-      <strong id={`rank-${newId}`}>Which walk was better?</strong>
+      <strong id={`rank-${newId}`}>Compare two walks</strong>
       {total > 1 && <span>Question {Math.min(asked + 1, total)} of about {total}</span>}
     </div>
     <p className="rank-why">A few quick picks put your walks in order, favorite first. It’s on your Profile.</p>

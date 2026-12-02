@@ -157,8 +157,8 @@ function Welcome({ client, startupError, onGuest }) {
     <DuskArt/>
     <section className="welcome-card" aria-labelledby="welcome-title">
       <div className="brand"><span><Icon name="route" size={20}/></span>routable<span className="brand-period">.</span></div>
-      <h1 id="welcome-title">{creating ? "Create account" : mode === "signin" ? "Sign in" : "Welcome to Routable"}</h1>
-      {!mode && <p className="welcome-pitch">Whole Boston walks, ready to go: the stops in order, the route between them, and the nearest T. No account needed.</p>}
+      <h1 id="welcome-title">{creating ? "Create account" : mode === "signin" ? "Sign in" : "Boston walks, ready to go"}</h1>
+      {!mode && <p className="welcome-pitch">Short walks around Boston with the stops in order, the route between them and the nearest T. No account needed.</p>}
       <>
         {(error || startupError) && <p className="editor-error" role="alert">{error || startupError}</p>}
         {confirmation && <p className="welcome-confirmation" role="status">{confirmation}</p>}
@@ -175,7 +175,7 @@ function Welcome({ client, startupError, onGuest }) {
           {/* guest first: walking needs no account; one is only for keeping walks on every device */}
           <button type="button" className="plan-primary" onClick={() => onGuest()}>See the walks</button>
           <button type="button" className="plan-secondary" onClick={() => choose("create")}>Create an account</button>
-          <button type="button" className="welcome-link" onClick={() => choose("signin")}>I already have an account</button>
+          <button type="button" className="welcome-link" onClick={() => choose("signin")}>Sign in</button>
         </div>}
       </>
     </section>

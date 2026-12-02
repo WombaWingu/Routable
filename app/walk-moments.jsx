@@ -170,8 +170,8 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
       <h3 id="roll-title">Your roll <span>{shots.length}</span></h3>
       <ul>{shots.map((shot, index) => <li key={shot.at} style={{ "--i": Math.min(index, 8) }}>
         <figure>
+          {/* the dare stays with the photo for screen readers; no caption under the picture */}
           <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
-          {shot.prompt && <figcaption>{shot.prompt}</figcaption>}
         </figure>
       </li>)}</ul>
     </section>}
@@ -184,7 +184,7 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
           </div>
         </div>
       : <div className="finish-ask" role="group" aria-labelledby="finish-ask-title">
-          <h3 id="finish-ask-title">Favorite stop?</h3>
+          <h3 id="finish-ask-title">Your favorite stop</h3>
           {walk.stops.map((stop, index) => !skipped.includes(index) && <button key={stop.id ?? stop.name} type="button" onClick={() => onPick(stop.name)}>
             <span className="finish-ask-number" aria-hidden="true">{index + 1}</span>
             <span><strong>{stop.name}</strong>{stop.note && <small>{stop.note}</small>}</span>
@@ -194,7 +194,7 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
       {foundShots.length > 0 && <section className="finish-found" aria-labelledby="found-title">
         <h3 id="found-title">Finds</h3>
         <ul className="finish-finds">{foundShots.map(find => <li key={find.id}>
-          <img src={found[find.id].photo} alt=""/><span>{find.name}</span>
+          <img src={found[find.id].photo} alt={find.name}/>
         </li>)}</ul>
       </section>}
       {walk.path?.length > 1 && <div className="finish-route"><RouteThumb path={walk.path}/></div>}

@@ -51,7 +51,7 @@ export function summary(walk) {
 function PlaceResults({ places, loading, onPick }) {
   if (!places.length && !loading) return null;
   return <section className="place-results" aria-labelledby="place-results-title">
-    <h3 id="place-results-title">Places{loading && <span className="spinner" aria-label="Searching places"/>}</h3>
+    <h2 id="place-results-title">Places{loading && <span className="spinner" aria-label="Searching places"/>}</h2>
     <ul>
       {places.map(place => <li key={place.placeId}>
         <button type="button" onClick={() => onPick(place)}>
@@ -70,7 +70,7 @@ function PlaceResults({ places, loading, onPick }) {
 // location fails, Pick a place takes the fill (same spots, only the fills swap) and one line says why.
 export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace }) {
   return <section className="what-now" aria-labelledby="what-now-title">
-    <h1 id="what-now-title">What now?</h1>
+    <h1 id="what-now-title">Your next stop</h1>
     <div className="what-now-actions">
       <button type="button" className={locationOff ? "what-now-secondary" : "what-now-primary"} disabled={locating} aria-busy={locating}
         onClick={onNearMe}>
@@ -113,7 +113,7 @@ const COMPANY = [["solo", "Solo"], ["date", "Date"], ["friends", "Friends"], ["f
 function CompanyChips({ company, onCompany }) {
   if (!onCompany) return null;
   return <div className="company" role="radiogroup" aria-label="Who's with you?">
-    <span>Who’s with you?</span>
+    <span>Walking with</span>
     {COMPANY.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={company === id}
       className="chip" onClick={() => onCompany(id)}>{label}</button>)}
   </div>;
@@ -180,7 +180,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace}/>
 
     {!placesOnly && <>
-    <h2 id="more-walks" className="list-title">{tab === "favorites" ? "Favorites" : "Explore Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}</span></h2>
+    <h2 id="more-walks" className="list-title">{tab === "favorites" ? "Favorites" : "Walks in Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}</span></h2>
     <ul className="route-cards">
       {walks.map(walk => {
         return <li key={walk.id}>
