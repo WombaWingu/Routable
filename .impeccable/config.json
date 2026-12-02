@@ -11,6 +11,12 @@
         ],
         "createdAt": "2026-11-29T23:06:26.608Z",
         "reason": "assistant triage: .stars .half uses a hard 50% stop to draw a half-filled rating star, a data glyph, not decorative gradient text; predates this session"
+      },
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-11-30T13:09:12.195Z",
+        "reason": "Claude: Arial/Helvetica only draws the MBTA 'T' glyph in the map key and map labels (matches the existing .t-label rule); not a UI face"
       }
     ]
   }

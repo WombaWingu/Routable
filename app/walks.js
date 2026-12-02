@@ -1,3 +1,5 @@
+import { walkingMinutes } from "../lib/legs.mjs";
+
 export const walks = [
   {
     id: "newbury",
@@ -50,6 +52,7 @@ export function distanceInMeters(a, b) {
 
 export function walkStats(walk) {
   const meters = walk.meters ?? walk.path.slice(1).reduce((sum, point, index) => sum + distanceInMeters(walk.path[index], point), 0);
-  const minutes = Number.isFinite(walk.minutes) ? walk.minutes : meters / 75;
+  // walking minutes: the same per-leg count the walk page shows (lib/legs), so every screen agrees
+  const minutes = Number.isFinite(walk.minutes) ? walk.minutes : walk.stops?.length > 1 ? walkingMinutes(walk) : meters / 80;
   return { miles: (meters / 1609.344).toFixed(1), minutes: Math.round(minutes) };
 }

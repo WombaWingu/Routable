@@ -1,0 +1,10 @@
+// Cloudflare hosting: the static export in out/ served as assets (no server code).
+// Deploy: npm run build, remove out/dev (the dev-only fixture page), then `npx wrangler@4 deploy`.
+{
+  "name": "routable",
+  "compatibility_date": "2026-11-27",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  }
+}

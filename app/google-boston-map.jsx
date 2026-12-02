@@ -63,9 +63,28 @@ function fitWalks({ map, maps }, walks) {
   }
   const wide = map.getDiv().clientWidth >= 900;
   map.fitBounds(bounds, wide ? { top: 100, left: 450, right: 80, bottom: 60 }
-    : { top: 120, left: 40, right: 70, bottom: 40 });
+    : { top: 120, left: 40, right: 70, bottom: bottomInset(map, 120) });
   // On a phone downtown is wider than the screen (MIT to East Boston): stay at city level, centered on it.
   if (browsing) maps.event.addListenerOnce(map, "idle", () => { if (map.getZoom() < BROWSE_MIN_ZOOM) map.setZoom(BROWSE_MIN_ZOOM); });
+}
+
+// How much of the map the bottom sheet covers right now (phones: the Explore sheet sits over a full-height map), so
+// framing keeps what matters above it.
+function sheetInset(map) {
+  const sheetTop = document.querySelector(".bottom-sheet")?.getBoundingClientRect().top;
+  return sheetTop == null ? 0 : Math.max(0, Math.round(map.getDiv().getBoundingClientRect().bottom - sheetTop));
+}
+
+// The bottom margin for a fit: clear of the sheet, but always leaving at least 120 px of map between the margins.
+// With the sheet pulled to full height the raw inset is taller than the map, and fitBounds then shows a blank map.
+function bottomInset(map, top) {
+  return Math.max(40, Math.min(40 + sheetInset(map), map.getDiv().clientHeight - top - 120));
+}
+
+// How far down the turn-by-turn banner reaches over the map, so framing a stretch keeps it below the banner.
+function bannerInset(map) {
+  const banner = document.querySelector(".nav-banner")?.getBoundingClientRect();
+  return banner ? Math.max(0, Math.round(banner.bottom - map.getDiv().getBoundingClientRect().top)) + 16 : 0;
 }
 
 // Fit the map to a set of [lat, lng] points, leaving room for the top bar and the sheet/panel.
@@ -80,7 +99,10 @@ function fitPoints({ map, maps }, points, padding) {
     return;
   }
   const wide = map.getDiv().clientWidth >= 900;
-  map.fitBounds(bounds, padding ?? (wide ? { top: 100, left: 450, right: 80, bottom: 60 } : { top: 120, left: 40, right: 70, bottom: 40 }));
+  // Never fit closer than street level: past zoom 17 the map fills with house numbers you can't read while walking.
+  map.setOptions({ maxZoom: 17 });
+  map.fitBounds(bounds, padding ?? (wide ? { top: 100, left: 450, right: 80, bottom: 60 } : { top: Math.max(120, bannerInset(map)), left: 40, right: 70, bottom: bottomInset(map, Math.max(120, bannerInset(map))) }));
+  maps.event.addListenerOnce(map, "idle", () => map.setOptions({ maxZoom: 20 })); // pinch-zoom stays free
 }
 
 // Directions on the map: dotted walking, solid bike and car in the route blue, rides in their MBTA line color.
@@ -191,7 +213,7 @@ function placeMarker(context, place, onClick) {
 function locationDot({ map, maps }, point) {
   return new maps.Marker({
     map, position: mapPoint(point), title: "Your location", zIndex: 40, clickable: false,
-    icon: { path: maps.SymbolPath.CIRCLE, scale: 8, fillColor: "#4285F4", fillOpacity: 1, strokeColor: "#FFFFFF", strokeWeight: 3 },
+    icon: { path: maps.SymbolPath.CIRCLE, scale: 8, fillColor: "#1A5FD0", fillOpacity: 1, strokeColor: "#FFFFFF", strokeWeight: 3 }, // --gps: darker than the route, so you stand out on it
   });
 }
 
@@ -273,7 +295,7 @@ function drawRoute(maps, map, path, { active, draft, popular, favorite }) {
   return [...halos, under, over];
 }
 
-export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, popularIds, favoriteIds, highlight, location, following, onLocate, locationStatus, onPlaceClick, onMapClick, directions, showTransitToggle = true, alwaysShowPlaces = false }) {
+export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, skippedStops = [], popularIds, favoriteIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, alwaysShowPlaces = false }) {
   const container = useRef(null);
   const stops = useRef([]);
   const browseView = useRef(null);
@@ -295,6 +317,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const failed = useRef(onFail);
   failed.current = onFail;
 
+  const [tilesLoaded, setTilesLoaded] = useState(false); // until then the canvas shimmers instead of sitting flat grey
   useEffect(() => {
     let disposed = false;
     let poiClickListener, zoomListener;
@@ -326,6 +349,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
         if (event.latLng) mapClick.current?.([event.latLng.lat(), event.latLng.lng()]);
       });
       zoomListener = map.addListener("zoom_changed", () => setZoom(map.getZoom()));
+      maps.event.addListenerOnce(map, "tilesloaded", () => { if (!disposed) setTilesLoaded(true); });
       setContext({ map, maps, HtmlMarker: htmlMarkerClass(maps) });
     }).catch(() => {
       if (!disposed) fail("the script didn’t load (connection or API settings)");
@@ -808,16 +832,16 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     fitPoints(context, points);
   }, [context, directions]);
 
-  // Selected stop is bigger; stops you've already done on a walk turn blue with a check.
+  // Selected stop is bigger; stops you've already done on a walk turn blue with a check (a skipped one keeps its number).
   useEffect(() => {
     if (!context) return;
     stops.current.forEach((marker, index) => {
       marker.setIcon(stopMarkerIcon(context.maps, walk.stops[index], index + 1, {
-        selected: selected === index, done: index < doneStops, popular: popularIds?.has(walk.id), favorite: favoriteIds?.has(walk.id),
+        selected: selected === index, done: index < doneStops && !skippedStops.includes(index), popular: popularIds?.has(walk.id), favorite: favoriteIds?.has(walk.id),
       }));
       marker.setZIndex(selected === index ? 31 : 30);
     });
-  }, [context, walk, selected, doneStops, popularIds, favoriteIds]);
+  }, [context, walk, selected, doneStops, skippedStops, popularIds, favoriteIds]);
 
   // Showing the live location and moving the camera are separate. Request one
   // recenter when location mode is enabled, then let the user pan freely while
@@ -840,19 +864,20 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const level = areaLevel(zoom);
   const zoomClasses = [level.city && "zoom-city", level.hood && "zoom-hood", level.feature && "zoom-features", zoom >= 15 && "zoom-stops", zoom >= LABEL_ZOOM && "zoom-names"].filter(Boolean).join(" ");
 
-  return <section className={`map google-map ${zoomClasses}`} aria-label="Interactive Boston map">
+  return <section className={`map google-map ${zoomClasses}`} data-loaded={tilesLoaded || Boolean(mapError)} aria-label="Interactive Boston map">
     <div className="google-map-canvas" ref={container}/>
     {onLocate && <button className="locate-toggle transit-toggle catalog-button" type="button" disabled={!context}
       aria-label={following ? "Stop showing my location" : "Show my location"} aria-pressed={following}
       title={following ? "Stop showing my location" : "Show my location"} onClick={onLocate}>
-      <Icon name="locate" size={22}/>
+      <Icon name="locate" size={22}/><span className="map-button-label" aria-hidden="true">You</span>
     </button>}
     {showTransitToggle && <button className="transit-toggle catalog-button" type="button" disabled={!context}
       aria-label={transit ? "Hide T lines" : "Show T lines"} aria-pressed={transit}
       title={transit ? "Hide T lines" : "Show T lines"}
       onClick={() => setTransit(value => !value)}>
-      <HugeiconsIcon icon={MetroIcon} aria-hidden="true" />
+      <HugeiconsIcon icon={MetroIcon} aria-hidden="true" /><span className="map-button-label" aria-hidden="true">T lines</span>
     </button>}
-    {(mapError || !context || locationStatus) && <div className="map-notice" role={mapError ? "alert" : "status"}>{mapError || locationStatus || "Loading the map…"}</div>}
+    {(mapError || !context || locationStatus) && <div className="map-notice" role={mapError ? "alert" : "status"}>{mapError || locationStatus || "Loading the map…"}
+      {!mapError && locationStatus && onLocationRetry && <button type="button" className="inline-link map-notice-action" onClick={onLocationRetry}>Retry</button>}</div>}
   </section>;
 }

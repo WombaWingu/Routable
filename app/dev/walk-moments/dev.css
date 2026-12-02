@@ -1,0 +1,10 @@
+/* Dev only: frames that mimic the phone's bottom sheet (18px side padding, white) around each walking moment. */
+.dev-moments { display: grid; gap: 24px; justify-content: center; padding: 24px 0 96px; background: var(--canvas); min-height: 100vh; }
+.dev-frame { position: relative; width: min(390px, 100vw); padding: 0 18px; overflow: hidden; background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: 0 -6px 24px rgb(40 34 32 / .15); }
+.dev-frame .plan-bar { padding-bottom: 16px; }
+.dev-frame:nth-child(2) { padding: 18px; }
+.dev-note { color: var(--muted); font-size: var(--text-sm); }
+.dev-toggle { position: fixed; left: 50%; bottom: 16px; display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--sunk);
+  transform: translateX(-50%); font-family: system-ui, sans-serif; font-size: 13px; box-shadow: 0 2px 8px rgb(0 0 0 / .12); }
+.dev-toggle button { padding: 6px 12px; border: 0; border-radius: 99px; background: none; color: var(--muted); }
+.dev-toggle button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 700; }

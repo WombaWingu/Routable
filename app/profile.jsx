@@ -13,11 +13,43 @@ import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
 import { ROUTE_THEME, WALK_OPEN_STYLE } from "../lib/map-style.mjs";
 import { DEFAULT_PROFILE_AVATARS, isPresetAvatar, presetAvatarPath, validateProfileAvatar } from "../lib/profile-avatar.mjs";
 import { TopoArt } from "./topo-art";
+import { lineChipColors } from "./route-list";
+import { FINDS } from "../lib/walk-content.mjs";
+import { loadFound } from "../lib/finds.mjs";
+import { albumWalks, loadWalkPhotos } from "../lib/stop-photos.mjs";
 
-const T_LINE_COLORS = { Red: "#DA291C", Orange: "#ED8B00", Green: "#00843D", Blue: "#003DA5", Silver: "#7C878E" };
-const tLineColor = line => T_LINE_COLORS[line?.split("-")[0]] ?? "#575b53";
 
 // ---------- small pieces ----------
+
+// "Your Boston": the finds you've photographed on walks, grouped by neighborhood. Photos live on this device.
+function YourBoston() {
+  const [found, setFound] = useState({});
+  const [walks, setWalks] = useState([]); // your photos on the way, a group per walk, newest walk first
+  useEffect(() => { setFound(loadFound()); setWalks(albumWalks(loadWalkPhotos())); }, []);
+  const groups = useMemo(() => {
+    const byArea = new Map();
+    for (const find of FINDS) if (found[find.id] && find.name) byArea.set(find.area, [...(byArea.get(find.area) ?? []), find]);
+    return [...byArea];
+  }, [found]);
+  if (!groups.length && !walks.length) return null;
+  return <section className="your-boston card-block" aria-labelledby="your-boston-title">
+    <h2 id="your-boston-title">Your Boston</h2>
+    {walks.map(walk => <div key={walk.id} className="your-boston-area">
+      <h3>{walk.title} <span>{walk.shots.length}</span></h3>
+      <ul>{walk.shots.map(shot => <li key={shot.at}>
+        <img src={shot.photo} alt=""/>
+        {shot.to && <span>On the way to {shot.to}</span>}
+      </li>)}</ul>
+    </div>)}
+    {groups.map(([area, finds]) => <div key={area} className="your-boston-area">
+      <h3>{area} <span>{finds.length}</span></h3>
+      <ul>{finds.map(find => <li key={find.id}>
+        <img src={found[find.id].photo} alt=""/>
+        <span>{find.name}</span>
+      </li>)}</ul>
+    </div>)}
+  </section>;
+}
 export function Avatar({ name, size = 40, src = null, contain = false }) {
   const initials = (name || "You").trim().split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join("") || "Y";
   return <span className={`avatar${src ? " avatar-image" : ""}${contain ? " contain" : ""}`}
@@ -173,12 +205,13 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
   return <section className="rank-prompt" aria-labelledby={`rank-${newId}`}>
     <div className="rank-prompt-head">
       <strong id={`rank-${newId}`}>Which walk was better?</strong>
-      <span>{Math.min(asked + 1, total)} of ~{total}</span>
+      {total > 1 && <span>Question {Math.min(asked + 1, total)} of about {total}</span>}
     </div>
+    <p className="rank-why">A few quick picks put your walks in order, favorite first. It’s on your Profile.</p>
     <div className="rank-choices">
-      <button type="button" onClick={() => answer(true)}>{titleOf(newId)}<small>just finished</small></button>
+      <button type="button" onClick={() => answer(true)}>{titleOf(newId)}<small>the one you just did</small></button>
       <span className="rank-or">or</span>
-      <button type="button" onClick={() => answer(false)}>{titleOf(against)}<small>#{ranking.indexOf(against) + 1} on your list</small></button>
+      <button type="button" onClick={() => answer(false)}>{titleOf(against)}<small>{ranking.indexOf(against) === 0 ? "your favorite so far" : `your number ${ranking.indexOf(against) + 1}`}</small></button>
     </div>
     <button type="button" className="rank-tie" onClick={() => { ins.tie(); setAsked(n => n + 1); }}>Too close to call</button>
   </section>;
@@ -202,11 +235,12 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
   }, [draftAvatarFile]);
 
   useEffect(() => {
+    const opener = document.activeElement; // focus goes back here when Profile closes
     close.current?.focus();
     const onKey = event => { if (event.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
     document.documentElement.classList.add("profile-open");
-    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); };
+    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); opener?.focus?.(); };
   }, [onClose]);
 
   const months = useMemo(() => {
@@ -341,6 +375,8 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
         </div>
       </section>
 
+      <YourBoston/>
+
       <section className="profile-month card-block" aria-labelledby="month-title">
         <h2 id="month-title">This month</h2>
         <div className="month-stats">
@@ -395,7 +431,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                     <div><span>Stops</span><strong>{c.stops}</strong></div>
                     <div><span>Time</span><strong>{timeLabel(c.minutes)}</strong></div>
                   </div>
-                  {tStation && <span className="t-chip" style={{ background: tLineColor(tLine), color: "#fff" }}>
+                  {tStation && <span className="t-chip" style={lineChipColors(tLine)}>
                     <Icon name="train" size={14}/>{tStation}
                   </span>}
                   {(c.priceCategory || Number.isFinite(c.peopleWith)) && <div className="activity-details">

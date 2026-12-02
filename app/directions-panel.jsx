@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Icon } from "./icons";
 import { distanceLabel, minutesLabel, timeLabel } from "../lib/directions.mjs";
 
-export const TRAVEL_MODES = [["WALKING", "Walk", "walk"], ["BICYCLING", "Bike", "bike"], ["TRANSIT", "Transit", "train"], ["DRIVING", "Drive", "car"]];
+export const TRAVEL_MODES = [["WALKING", "Walk", "walk"], ["BICYCLING", "Bike", "bike"], ["TRANSIT", "T", "train"], ["DRIVING", "Drive", "car"]];
 const GOOGLE_MODE = { WALKING: "walking", BICYCLING: "bicycling", TRANSIT: "transit", DRIVING: "driving" };
 const LOADING = { WALKING: "walking", BICYCLING: "bike", TRANSIT: "transit", DRIVING: "driving" };
 const SEGMENT = { walk: ["Walk", "walk"], bike: ["Bike", "bike"], drive: ["Drive", "car"] };
