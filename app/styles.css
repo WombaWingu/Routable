@@ -40,7 +40,7 @@
   /* routes, stops and the app's accent: keep in step with ROUTE_THEME in lib/map-style.mjs */
   --route: #5B6CF0;        /* ultramarine: the walk line, its legend and pins that mirror the map; never UI chrome */
   --route-casing: #FFFFFF;
-  --route-glow: #A3ACF7;   /* light ultramarine: popular-route halo (ROUTE_THEME.glow), the walk on the sign-in */
+  --route-glow: #A3ACF7;   /* light ultramarine: the walk on the sign-in */
   --accent: #0A7F95;       /* the brand deep lagoon: primary buttons, the + button, the logo, selected fills */
   --accent-ink: #FFFFFF;   /* text and icons on lagoon fills (4.7:1) */
   --accent-dark: #086A7C;  /* lagoon for small text, links, borders and focus rings (6.2:1 on white) */
@@ -50,6 +50,7 @@
   --on-accent: #FFFFFF;    /* text on red and dark fills */
   --stop: #1B2A4A;
   --stop-ring: #5B6CF0;
+  --walked: #22A06B;       /* finished stops and walked legs (ROUTE_THEME.walked) */
   --favorite: #C2546B; /* hearted walks: the heart and their route on the map (ROUTE_THEME.favorite) */
   --favorite-soft: #F5D0D8;
   --yellow: #FFC21A;
@@ -483,7 +484,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .plan-stop strong { display: block; font-size: var(--text-md); }
 .plan-stop small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--text-sm); line-height: 1.35; }
 .stop-badge { display: grid; place-items: center; flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--stop); box-shadow: inset 0 0 0 2.5px var(--stop-ring); color: var(--on-accent); font-size: var(--text-xs); font-weight: 600; }
-.stop-badge.done { background: var(--route); }
+.stop-badge.done { background: var(--walked); }
 .keep-going { margin: 8px 0 12px; padding: 14px; border-radius: 16px; background: var(--accent-soft); }
 .keep-going h3 { margin: 0; font-size: var(--text-md); }
 .keep-going > p { margin: 4px 0 10px; color: var(--muted); font-size: var(--text-sm); }
@@ -1536,7 +1537,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .map-legend-swatch.k-line.is-popular { height: 7px; box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 4px var(--accent-line); }
 .map-legend-swatch.k-line.is-favorite { background: var(--favorite); }
 .map-legend-swatch.k-pin { flex-basis: 20px; margin: 0 4px; border-radius: 50%; background: var(--stop); box-shadow: 0 0 0 2px var(--stop-ring); }
-.map-legend-swatch.k-pin.is-done { background: var(--route); }
+.map-legend-swatch.k-pin.is-done { background: var(--walked); }
 .map-legend-swatch.k-t { flex-basis: 18px; height: 18px; margin: 0 5px; border: 2px solid var(--ink); border-radius: 50%; background: var(--surface); color: var(--ink); font-family: Arial, Helvetica, sans-serif; font-weight: 900; }
 @media (min-width: 900px) { .map-legend { top: 16px; right: 16px; } }
 

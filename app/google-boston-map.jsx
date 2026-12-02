@@ -27,7 +27,8 @@ function lineScale(zoom = 14) {
 
 function tLineWeights(zoom = 14) {
   const closeUp = lineScale(zoom);
-  return { outline: 4 + (10 * closeUp), color: 2 + (6 * closeUp) };
+  // Narrower than the walk (6px line, 10px casing) at every zoom, so the T stays reference, not the subject.
+  return { outline: 3 + (5 * closeUp), color: 1.5 + (3.5 * closeUp) };
 }
 
 // Browsing many walks: open on the ones in and around downtown (about 2.5 km), so routes are big enough to read,
@@ -271,11 +272,20 @@ function stopMarkerIcon(maps, stop, number, options) {
   return { url, scaledSize: new maps.Size(width, height), anchor: new maps.Point(anchor[0], anchor[1]) };
 }
 
-// Two lines per route: a white casing under the blue line. The open walk is at full strength, others dimmed.
-// Popular walks glow: soft light-blue halos under the casing, and they stay at full strength.
+function nearestIndex(path, point) {
+  let best = 0, bestDistance = Infinity;
+  path.forEach(([a, b], index) => {
+    const distance = (a - point[0]) ** 2 + (b - point[1]) ** 2;
+    if (distance < bestDistance) { bestDistance = distance; best = index; }
+  });
+  return best;
+}
+
+// Two lines per route: a white casing under the colored line. The open walk is at full strength, others dimmed.
+// Popular walks glow: a faint halo in their own line color under the casing, and they stay at full strength.
 // The editor's draft (straight lines between stops) is a dashed, lighter line.
 function drawRoute(maps, map, path, { active, draft, popular, favorite }) {
-  const { casing, glow, dimOpacity, draftOpacity, popularWeightBoost } = ROUTE_THEME;
+  const { casing, dimOpacity, draftOpacity, popularWeightBoost } = ROUTE_THEME;
   const boost = popular && !draft ? popularWeightBoost : 0;
   const lineWeight = ROUTE_THEME.lineWeight + boost;
   const casingWeight = ROUTE_THEME.casingWeight + boost;
@@ -283,7 +293,7 @@ function drawRoute(maps, map, path, { active, draft, popular, favorite }) {
   const opacity = draft ? draftOpacity : active || popular || favorite ? 1 : dimOpacity; // favorites stand out too
   const z = active ? 20 : favorite ? 14 : popular ? 10 : 4;
   const halos = boost ? POPULAR_ROUTE_HALOS.map(({ extraWeight, opacity }) => new maps.Polyline({
-    map, path, strokeColor: glow, strokeOpacity: opacity, strokeWeight: casingWeight + extraWeight, clickable: false, zIndex: z,
+    map, path, strokeColor: line, strokeOpacity: opacity, strokeWeight: casingWeight + extraWeight, clickable: false, zIndex: z,
   })) : [];
   const under = new maps.Polyline({ map, path, strokeColor: casing, strokeOpacity: opacity, strokeWeight: casingWeight, clickable: false, zIndex: z + 1 });
   const over = draft
@@ -660,6 +670,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     return () => { cancelAnimationFrame(frame); idle.remove(); for (const label of labels) label.setMap(null); };
   }, [context]);
 
+  // With a walk open the T lines step back, so the walk is the subject; they keep their colors for finding your station.
+  const walkOpen = Boolean(activeWalkId);
   useEffect(() => {
     if (!context) return;
     const layer = new context.maps.TransitLayer();
@@ -668,11 +680,11 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       const path = line.path.map(mapPoint);
       return {
         outline: new context.maps.Polyline({
-          map: context.map, path, strokeColor: "#111111", strokeOpacity: .96,
+          map: context.map, path, strokeColor: "#111111", strokeOpacity: walkOpen ? .18 : .3,
           clickable: false, zIndex: 12,
         }),
         color: new context.maps.Polyline({
-          map: context.map, path, strokeColor: line.color, strokeOpacity: 1,
+          map: context.map, path, strokeColor: line.color, strokeOpacity: walkOpen ? .4 : .7,
           clickable: false, zIndex: 13,
         }),
       };
@@ -694,7 +706,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
         overlay.color.setMap(null);
       }
     };
-  }, [context, transit]);
+  }, [context, transit, walkOpen]);
 
   useEffect(() => {
     if (!context) return;
@@ -750,6 +762,22 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       stops.current = [];
     };
   }, [context, walk, walks, onSelect, activeWalkId, popularIds, favoriteIds]);
+
+  // The part of the open walk you've already walked, in green, from the first stop to the last one you reached.
+  // shortcut: follows `walk.path` only; a walk drawn from several `paths` (T or bike legs) shows no green yet.
+  useEffect(() => {
+    if (!context || doneStops < 2 || !walk.path?.length) return;
+    const reached = walk.stops[Math.min(doneStops, walk.stops.length) - 1].point;
+    const end = nearestIndex(walk.path, reached);
+    if (end < 1) return;
+    const path = walk.path.slice(0, end + 1).map(mapPoint);
+    const { map, maps } = context;
+    const overlays = [
+      new maps.Polyline({ map, path, strokeColor: ROUTE_THEME.casing, strokeWeight: ROUTE_THEME.casingWeight, clickable: false, zIndex: 25 }),
+      new maps.Polyline({ map, path, strokeColor: ROUTE_THEME.walked, strokeWeight: ROUTE_THEME.lineWeight, clickable: false, zIndex: 26 }),
+    ];
+    return () => { for (const line of overlays) line.setMap(null); };
+  }, [context, walk, doneStops]);
 
   // In-app directions: dotted walking legs, solid bike and car legs, rides in their line's color, you and the destination.
   useEffect(() => {
