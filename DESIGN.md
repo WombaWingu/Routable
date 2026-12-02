@@ -4,10 +4,11 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
 
 ## Color
 
-- **Walk routes, the bottom-nav **+** button and the app's accent use `--route` blue (`#4A90E2`, `--route-dark` `#2B6CC4` for small text), defined on `:root` in `app/styles.css` and mirrored by `ROUTE_THEME` in `lib/map-style.mjs`. No purple.**
-  Why: blue is what ships and what the map styling matches. The older `design-qa.md` note asking for purple routes is superseded.
-  <!-- 2026-11-29: corrected after the critique found the + already renders blue; leftover purple shadows removed -->
-  <!-- 2026-11-29: conflict resolved, "write all and apply all of them" (keep blue) -->
+- **The brand accent is aqua (harbor water): `--accent` `#00B7B2` fills (primary buttons, the bottom-nav **+**, selected and done states) with `--accent-ink` `#04302F` text on them, never white, and `--accent-dark` `#00736F` for small text, links, borders and focus rings. Walk routes stay `--route` blue (`#3A82D9`), mirrored by `ROUTE_THEME` in `lib/map-style.mjs`; blue is only for the map line and the marks that mirror it (map key, legend, done stop pins, direction rails). Hearted walks use rose `--favorite` `#C2546B`, and their first stop carries a heart. No purple.**
+  Why: the palette critique (2026-12-01) found mint looked disabled in daylight (1.7:1 on the cream), teal `#008080` matched the Green Line, and a navy route merged with the navy stop pins. Aqua with dark ink passes (5.7:1), the blue route stands apart from the pins, and rose passes 3:1 on the map where pink `#DA8191` did not.
+- **Selected states are never a tint alone: a selected chip or toggle gets the `--accent-dark` edge at 2px (border plus a 1px inset shadow) or a full `--accent` fill.**
+  Why: the tint is about 1.1:1 against white and disappears outdoors.
+  <!-- 2026-12-01: "Aqua + blue route", "Deeper rose + heart badge", "Palette + selected chips" -->
 
 ## Tokens
 
@@ -15,7 +16,7 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
   Why: round 3 found 113 hex colors and 52 font sizes, and the drift showed. A small set keeps every screen speaking the same language.
   <!-- 2026-11-29: UI round 3, Phase 1 (typeset + colorize) -->
 - **Type scale: six steps, `--text-xs` 12 · `--text-sm` 14 · `--text-md` 16 · `--text-lg` 20 · `--text-xl` 28 · `--text-2xl` 40.** Fluid headings may `clamp()` between two steps.
-- **Colors by role:** `--ink`, `--muted`, `--faint`, `--surface`, `--canvas`, `--sunk`, `--line`, `--line-strong`, the `--route` blues with `--accent-soft` / `--accent-line`, and `--success` / `--danger` / `--warning` with their `-soft` fills. Map and MBTA colors have their own tokens because the world fixes them.
+- **Colors by role:** `--ink`, `--muted`, `--faint`, `--surface`, `--canvas`, `--sunk`, `--line`, `--line-strong`, `--route` (map blue only), the mint `--accent` / `--accent-ink` / `--accent-dark` / `--accent-press` with `--accent-soft` / `--accent-line`, and `--success` / `--danger` / `--warning` with their `-soft` fills. Map and MBTA colors have their own tokens because the world fixes them.
 
 ## Type
 
