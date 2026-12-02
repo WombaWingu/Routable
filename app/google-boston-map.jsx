@@ -89,6 +89,19 @@ function bannerInset(map) {
 }
 
 // Fit the map to a set of [lat, lng] points, leaving room for the top bar and the sheet/panel.
+// Phones: below the banner and clear of the sheet. On a short map (a tall card under it) the margins shrink with it,
+// so at least 100 px is left for the points; fixed margins on a 150 px map made Google zoom out to the whole city.
+function phonePadding(map) {
+  const height = map.getDiv().clientHeight;
+  let top = Math.max(120, bannerInset(map)), bottom = bottomInset(map, top);
+  if (top + bottom + 100 > height) {
+    const k = Math.max(0, height - 100) / (top + bottom);
+    top = Math.max(12, Math.round(top * k));
+    bottom = Math.max(12, Math.round(bottom * k));
+  }
+  return { top, left: 40, right: 70, bottom };
+}
+
 function fitPoints({ map, maps }, points, padding) {
   if (!points.length) return;
   const bounds = new maps.LatLngBounds();
@@ -102,7 +115,7 @@ function fitPoints({ map, maps }, points, padding) {
   const wide = map.getDiv().clientWidth >= 900;
   // Never fit closer than street level: past zoom 17 the map fills with house numbers you can't read while walking.
   map.setOptions({ maxZoom: 17 });
-  map.fitBounds(bounds, padding ?? (wide ? { top: 100, left: 450, right: 80, bottom: 60 } : { top: Math.max(120, bannerInset(map)), left: 40, right: 70, bottom: bottomInset(map, Math.max(120, bannerInset(map))) }));
+  map.fitBounds(bounds, padding ?? (wide ? { top: 100, left: 450, right: 80, bottom: 60 } : phonePadding(map)));
   maps.event.addListenerOnce(map, "idle", () => map.setOptions({ maxZoom: 20 })); // pinch-zoom stays free
 }
 
@@ -376,6 +389,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   // The map area changes size when the sheet's resting height changes (e.g. opening a walk): frame the walks again.
   const walksRef = useRef(walks);
   walksRef.current = walks;
+  const focusRef = useRef(focusPath); // during a walk the frame is the stretch or the stop, not every walk
+  focusRef.current = focusPath;
   useEffect(() => {
     if (!context || typeof ResizeObserver === "undefined") return;
     let lastHeight = container.current.clientHeight;
@@ -386,7 +401,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       lastHeight = height;
       // give Google a moment to pick up the new size first, or it frames for the old one
       clearTimeout(timer);
-      timer = setTimeout(() => fitWalks(context, walksRef.current), 150);
+      // a walk's stretch or stop keeps its frame when the card under the map grows, shrinks or is dragged down
+      timer = setTimeout(() => focusRef.current?.length ? fitPoints(context, focusRef.current) : fitWalks(context, walksRef.current), 150);
     });
     observer.observe(container.current);
     return () => { observer.disconnect(); clearTimeout(timer); };
@@ -840,7 +856,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     return () => { for (const line of overlays) line.setMap(null); };
   }, [context, legSegments]);
 
-  // During a walk: frame the turn-by-turn step you're on.
+  // During a walk: frame the turn-by-turn step you're on (the resize observer above keeps it framed as the map changes).
   useEffect(() => {
     if (context && focusPath?.length) fitPoints(context, focusPath);
   }, [context, focusPath]);

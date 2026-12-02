@@ -107,7 +107,7 @@ export const routeKey = route => route.stops.map(stop => stop.placeId).join();
 
 // "Start here": routes from your location or a place you picked (Start here on its card). Same look as "Keep going".
 // building: the key of the suggestion being built; its card says so (and "Still building…" after 6 s), the others wait.
-const COMPANY = [["date", "Date"], ["friends", "Friends"], ["family", "Family"]];
+const COMPANY = [["solo", "Solo"], ["date", "Date"], ["friends", "Friends"], ["family", "Family"]];
 
 // one tap says who you're with, so the app proposes the next stop and nobody has to say it out loud
 function CompanyChips({ company, onCompany }) {
