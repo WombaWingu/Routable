@@ -4,8 +4,8 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
 
 ## Color
 
-- **The brand accent is aqua (harbor water): `--accent` `#00B7B2` fills (primary buttons, the bottom-nav **+**, selected and done states) with `--accent-ink` `#04302F` text on them, never white, and `--accent-dark` `#00736F` for small text, links, borders and focus rings. Walk routes stay `--route` blue (`#3A82D9`), mirrored by `ROUTE_THEME` in `lib/map-style.mjs`; blue is only for the map line and the marks that mirror it (map key, legend, done stop pins, direction rails). Hearted walks use rose `--favorite` `#C2546B`, and their first stop carries a heart. No purple.**
-  Why: the palette critique (2026-12-01) found mint looked disabled in daylight (1.7:1 on the cream), teal `#008080` matched the Green Line, and a navy route merged with the navy stop pins. Aqua with dark ink passes (5.7:1), the blue route stands apart from the pins, and rose passes 3:1 on the map where pink `#DA8191` did not.
+- **The brand accent is deep lagoon: `--accent` `#0A7F95` fills (primary buttons, the bottom-nav **+**, the logo mark, selected and done states) with white `--accent-ink` text on them (4.7:1), `--accent-dark` `#086A7C` for small text, links, borders and focus rings, and `--accent-line` `#3E9AAD` for edges (3.3:1). Walk routes are `--route` ultramarine (`#5B6CF0`), mirrored by `ROUTE_THEME` in `lib/map-style.mjs`; ultramarine is only for the map line and the marks that mirror it (map key, legend, done stop pins, stop rings, direction rails). Hearted walks use rose `--favorite` `#C2546B`, and their first stop carries a heart. No purple.**
+  Why: research (2026-12-01) found aqua, mint and green crowded (Beli, AllTrails, Citymapper, Transit, the MBTA ferry); deep lagoon holds up in daylight (4.4:1 on the cream) and reads as harbor water rather than any one app. Ultramarine keeps the route cool next to the lagoon but clearly apart from it, from Google Maps blue and from every T line, and passes on the map (3.9:1) and against the navy pins (3.3:1). Coral was the color-wheel opposite but sits between the Red and Orange Lines and next to the rose favorites.
 - **Selected states are never a tint alone: a selected chip or toggle gets the `--accent-dark` edge at 2px (border plus a 1px inset shadow) or a full `--accent` fill.**
   Why: the tint is about 1.1:1 against white and disappears outdoors.
   <!-- 2026-12-01: "Aqua + blue route", "Deeper rose + heart badge", "Palette + selected chips" -->
@@ -16,7 +16,7 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
   Why: round 3 found 113 hex colors and 52 font sizes, and the drift showed. A small set keeps every screen speaking the same language.
   <!-- 2026-11-29: UI round 3, Phase 1 (typeset + colorize) -->
 - **Type scale: six steps, `--text-xs` 12 · `--text-sm` 14 · `--text-md` 16 · `--text-lg` 20 · `--text-xl` 28 · `--text-2xl` 40.** Fluid headings may `clamp()` between two steps.
-- **Colors by role:** `--ink`, `--muted`, `--faint`, `--surface`, `--canvas`, `--sunk`, `--line`, `--line-strong`, `--route` (map blue only), the mint `--accent` / `--accent-ink` / `--accent-dark` / `--accent-press` with `--accent-soft` / `--accent-line`, and `--success` / `--danger` / `--warning` with their `-soft` fills. Map and MBTA colors have their own tokens because the world fixes them.
+- **Colors by role:** `--ink`, `--muted`, `--faint`, `--surface`, `--canvas`, `--sunk`, `--line`, `--line-strong`, `--route` (map ultramarine only), the lagoon `--accent` / `--accent-ink` / `--accent-dark` / `--accent-press` with `--accent-soft` / `--accent-line`, and `--success` / `--danger` / `--warning` with their `-soft` fills. Map and MBTA colors have their own tokens because the world fixes them.
 
 ## Type
 
