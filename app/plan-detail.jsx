@@ -166,7 +166,7 @@ function EndButton({ disabled, onEnd }) {
     document.addEventListener("visibilitychange", hidden);
     return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("visibilitychange", hidden); };
   }, [asking]);
-  return <button ref={button} type="button" className={`plan-secondary ${asking ? "is-confirming" : ""}`} disabled={disabled}
+  return <button ref={button} type="button" className={`plan-secondary end-link ${asking ? "is-confirming" : ""}`} disabled={disabled}
     onClick={() => asking ? onEnd() : setAsking(true)}>{asking ? "End walk?" : "End"}</button>;
 }
 

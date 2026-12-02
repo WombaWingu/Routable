@@ -750,9 +750,12 @@ export function LogPage({ onLog, visible, sharedRoutes = [] }) {
   return <section className="log-page" aria-labelledby="log-page-title">
     <div className="log-page-content">
       <h1 id="log-page-title">Log a walk</h1>
+      <p className="log-page-lead">Keep a walk in your Profile: one you’re starting now, or one you already did.</p>
       <div className="log-page-actions">
-        <button type="button" className="log-page-action" onClick={() => setPage("previous")}>Log a past walk</button>
-        <button type="button" className="log-page-action log-page-action-primary" onClick={() => setPage("new")}>Start a new walk</button>
+        <button type="button" className="log-page-action log-page-action-primary" onClick={() => setPage("new")}>
+          <strong>Start a new walk</strong><small>Your route draws itself as you go.</small></button>
+        <button type="button" className="log-page-action" onClick={() => setPage("previous")}>
+          <strong>Log a past walk</strong><small>Add the places from one you already did.</small></button>
       </div>
     </div>
   </section>;

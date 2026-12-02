@@ -35,14 +35,14 @@ function YourBoston() {
   return <section className="your-boston card-block" aria-labelledby="your-boston-title">
     <h2 id="your-boston-title">Your Boston</h2>
     {walks.map(walk => <div key={walk.id} className="your-boston-area">
-      <h3>{walk.title} <span>{walk.shots.length}</span></h3>
+      <h3>{walk.title} <span>{walk.shots.length} {walk.shots.length === 1 ? "photo" : "photos"}</span></h3>
       <ul>{walk.shots.map(shot => <li key={shot.at}>
         <img src={shot.photo} alt=""/>
         {shot.to && <span>On the way to {shot.to}</span>}
       </li>)}</ul>
     </div>)}
     {groups.map(([area, finds]) => <div key={area} className="your-boston-area">
-      <h3>{area} <span>{finds.length}</span></h3>
+      <h3>{area} <span>{finds.length} {finds.length === 1 ? "find" : "finds"}</span></h3>
       <ul>{finds.map(find => <li key={find.id}>
         <img src={found[find.id].photo} alt=""/>
         <span>{find.name}</span>

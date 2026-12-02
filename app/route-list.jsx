@@ -43,7 +43,7 @@ export function costLabel(cost, note) {
 
 // A card's three facts: how long, what it costs, and who's done it (stops and the area are on the walk page and the map).
 export function summary(walk) {
-  const done = walk.completedUsers > 0 ? `${walk.completedUsers} ${walk.completedUsers === 1 ? "person" : "people"} completed` : null;
+  const done = walk.completedUsers > 0 ? `Walked by ${walk.completedUsers}` : null;
   return [duration(walk.durationMin), costLabel(walk.cost, walk.costNote), done].filter(Boolean).join(" · ");
 }
 
@@ -194,6 +194,9 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
             <span className="route-card-meta">{summary(walk)}</span>
             {walk.tStation && <span className="t-chip" style={lineChipColors(walk.tLines?.[0])}>
               <Icon name="train" size={14}/>{walk.tStation}
+              {/* a station on more than one line: a dot for each other line, like the walk page's "Orange / Green" */}
+              {[...new Set((walk.tLines ?? []).map(lineFamily))].slice(1).map(id =>
+                <span key={id} className="line-dot t-chip-extra" style={{ background: lineInfo(id)?.color }} aria-hidden="true"/>)}
             </span>}
             </span>
           </button>

@@ -375,6 +375,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .route-card-title { font-weight: 800; font-size: var(--text-md); letter-spacing: -.02em; }
 .route-card-meta { color: var(--muted); font-size: var(--text-sm); }
 .t-chip { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; padding: 3px 10px 3px 8px; border-radius: 99px; font-size: var(--text-xs); font-weight: 800; }
+.t-chip-extra { flex: none; width: 9px; height: 9px; margin-left: 1px; box-shadow: 0 0 0 1.5px var(--surface); }
 .route-empty { color: var(--muted); font-size: var(--text-sm); display: grid; gap: 6px; justify-items: start; padding: 8px 2px; }
 .search-empty { gap: 10px; color: var(--ink); }
 .search-empty p { margin: 0; }
@@ -503,7 +504,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
   border: 0; border-radius: 12px; font-size: var(--text-md); font-weight: 800;
   transition: transform 160ms var(--ease-out), background-color 160ms ease, color 160ms ease; }
 .what-now-primary { background: var(--accent); color: var(--accent-ink); }
-.what-now-secondary { background: var(--accent-soft); color: var(--accent-dark); }
+.what-now-secondary { background: var(--accent-soft); color: var(--accent-dark); box-shadow: inset 0 0 0 1px var(--accent-line); } /* an edge, so the tint holds in daylight */
 @media (hover: hover) and (pointer: fine) { .what-now-primary:not(:disabled):hover { background: var(--accent-press); } }
 .what-now-actions button:not(:disabled):active { transform: scale(.97); }
 .what-now-actions button:disabled { cursor: progress; }
@@ -511,9 +512,10 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .what-now-primary .spinner { border-color: rgb(255 255 255 / .35); border-top-color: var(--accent-ink); }
 .what-now-problem { margin: 0; color: var(--ink); font-size: var(--text-sm); }
 /* who you're with: a caption over three equal chips, so all three fit one row on a 375 px phone */
-.what-now .company { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
-.what-now .company > span { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--text-sm); font-weight: 700; }
+.what-now .company { display: grid; grid-template-columns: auto repeat(3, 1fr); align-items: center; gap: 6px; margin: 0; } /* the question sits beside its answers: one row, not two */
+.what-now .company > span { margin: 0 2px 0 0; color: var(--muted); font-size: var(--text-sm); font-weight: 700; line-height: 1.2; }
 .what-now .company .chip { justify-content: center; min-height: 44px; padding: 0 8px; }
+@media (max-width: 360px) { .what-now .company { grid-template-columns: repeat(3, 1fr); } .what-now .company > span { grid-column: 1 / -1; } } /* too narrow for the label beside three chips */
 .start-here .company { display: none; } /* the chips live in "What now?" ... */
 @media (max-width: 359px) { /* ... except on the smallest phones, where they fold into the suggestions panel */
   .what-now .company { display: none !important; }
@@ -595,7 +597,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .plan-primary:disabled { background: var(--accent-line); cursor: default; }
 
 /* profile avatars */
-.avatar { display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 50%; overflow: hidden; background: var(--yellow); color: var(--yellow-ink); border: 2px solid var(--yellow-ink); font-weight: 800; letter-spacing: -.02em; }
+.avatar { display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 50%; overflow: hidden; background: var(--accent-soft); color: var(--accent-dark); border: 2px solid var(--accent-dark); font-weight: 800; letter-spacing: -.02em; }
 .avatar-image { background: var(--surface); }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .avatar.contain img { padding: 9%; object-fit: contain; background: var(--surface); }
@@ -648,9 +650,10 @@ html:has(.app) { scroll-snap-type: y proximity; }
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent-dark);
+  color: var(--muted); /* the label reads like the other tabs; the + circle carries the color */
   cursor: pointer;
   transition: transform 160ms var(--ease-out);
+  position: relative;
 }
 .bottom-nav-log-circle {
   display: grid;
@@ -665,7 +668,9 @@ html:has(.app) { scroll-snap-type: y proximity; }
 }
 @media (hover: hover) and (pointer: fine) { .bottom-nav-log:hover .bottom-nav-log-circle { box-shadow: 0 5px 16px rgb(8 106 124 / .4); } }
 .bottom-nav-log:active { transform: scale(.94); }
-.bottom-nav-log[aria-current="page"] .bottom-nav-log-circle { box-shadow: 0 0 0 3px rgb(255 255 255 / .95), 0 0 0 5px var(--accent-dark); }
+.bottom-nav-log[aria-current="page"] { color: var(--ink); }
+/* the same short bar as the other tabs, under the label, so "you're here" looks one way everywhere */
+.bottom-nav-log[aria-current="page"]::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 14px; height: 3px; border-radius: 2px; background: var(--ink); transform: translateX(-50%); }
 .bottom-sheet, .profile-page { padding-bottom: var(--nav-clear); }
 .bottom-sheet:has(.plan-bar) { padding-bottom: 0; } /* the plan bar already keeps clear of the nav */
 @media (max-width: 899px) {
@@ -692,20 +697,20 @@ html.log-open, html.log-open body { overflow: hidden; }
   inset: 0;
   z-index: 50;
   display: grid;
-  place-items: center;
+  place-items: start center;
   overflow-y: auto;
-  padding: max(32px, env(safe-area-inset-top)) 20px calc(var(--nav-clear) + 16px);
-  background: var(--surface);
+  padding: max(56px, env(safe-area-inset-top)) 20px calc(var(--nav-clear) + 16px);
+  background: var(--canvas);
   overscroll-behavior: contain;
 }
 .log-page-content { width: min(100%, 480px); }
 .log-page-content h1 {
-  margin: 0 0 24px;
+  margin: 0 0 8px;
   color: var(--ink);
   font-size: clamp(var(--text-xl), 8vw, var(--text-2xl));
   line-height: 1;
-  text-align: center;
 }
+.log-page-lead { margin: 0 0 24px; color: var(--muted); font-size: var(--text-md); line-height: 1.45; }
 .log-page-actions { display: grid; gap: 14px; }
 .log-page-action {
   min-height: 82px;
@@ -719,8 +724,12 @@ html.log-open, html.log-open body { overflow: hidden; }
   font-size: var(--text-md);
   font-weight: 800;
   text-align: left;
+  display: grid;
+  gap: 4px;
   transition: transform 160ms var(--ease-out), box-shadow 150ms ease;
 }
+.log-page-action strong { font-size: var(--text-lg); }
+.log-page-action small { font-size: var(--text-sm); font-weight: 500; opacity: .85; }
 @media (hover: hover) and (pointer: fine) { .log-page-action:hover { transform: translateY(-2px); box-shadow: 0 9px 26px rgb(33 35 32 / .13); } }
 @media (prefers-reduced-motion: reduce) { .log-page-action:hover { transform: none; } }
 .log-page-action:active { transform: scale(.985); }
@@ -902,7 +911,7 @@ html.log-open, html.log-open body { overflow: hidden; }
 /* profile page */
 html.profile-open, html.profile-open body { overflow: hidden; }
 .profile-page { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: var(--canvas); overscroll-behavior: contain; }
-.profile-cover { position: relative; height: 170px; background: var(--ink); overflow: hidden; }
+.profile-cover { position: relative; height: 170px; background: linear-gradient(var(--harbor-night), var(--harbor-deep)); overflow: hidden; } /* the sign-in's lagoon night */
 .profile-cover .topo { position: absolute; inset: 0; width: 100%; height: 100%; }
 .profile-back { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px 8px 10px; border: 0; border-radius: 99px; background: var(--surface); font-weight: 800; box-shadow: 0 2px 8px rgb(0 0 0 / .20); }
 .profile-grid { display: grid; gap: 14px; max-width: 1180px; margin: 0 auto; padding: 0 16px 40px;
@@ -1185,7 +1194,10 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .dir-status { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: var(--text-sm); padding: 10px 0; }
 .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--accent-soft); border-top-color: var(--accent-dark); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.dir-error { padding: 12px; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-size: var(--text-sm); display: grid; gap: 8px; justify-items: start; }
+.dir-error { padding: 12px; border-radius: 12px; background: var(--sunk); color: var(--ink); font-size: var(--text-sm); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } /* a way forward, not an alarm */
+.dir-error p { flex-basis: 100%; margin: 0; }
+.dir-error .catalog-button { min-height: 44px; padding: 8px 14px; }
+.dir-error-primary { display: inline-flex; align-items: center; gap: 6px; border-color: var(--accent); background: var(--accent); color: var(--accent-ink); text-decoration: none; }
 .dir-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); }
 .dir-summary strong { font-size: var(--text-xl); letter-spacing: -.03em; color: var(--accent-dark); }
 .dir-summary span { color: var(--muted); font-size: var(--text-sm); }
@@ -1274,6 +1286,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .heart-button { position: relative; display: grid; place-items: center; flex: 0 0 42px; height: 42px; margin-top: 2px; padding: 0; border: 1px solid var(--line);
   border-radius: 50%; background: var(--surface); color: var(--label-land); transition: color .15s, border-color .15s, background .15s; }
 @media (hover: hover) and (pointer: fine) { .heart-button:hover { color: var(--favorite); border-color: var(--favorite-soft); } }
+.plan-secondary.end-link { padding: 0 14px; border-color: transparent; background: none; color: var(--muted); } /* stepping out is there, but never louder than the next stop */
 .plan-secondary.is-confirming { border-color: var(--danger); color: var(--danger); }
 .share-wrap { position: relative; flex: 0 0 42px; margin-top: 2px; }
 .share-button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 50%;

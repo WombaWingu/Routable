@@ -1225,7 +1225,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         highlight={selectedPlace}
         doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds}
         onPlaceClick={openPlace} directions={directionsMap}
-        following={following} locationStatus={locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
+        following={following} locationStatus={view === "directions" && dirState.status === "error" ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
       {navLeg && !navHidden && <NavBanner leg={navLeg} mode={navMode} entry={navEntry} steps={navList} index={navFollow.index}
@@ -1242,7 +1242,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     {/* Phones: transparent space over the map; scrolling the page pulls the sheet up over it. */}
     <div className="sheet-spacer" aria-hidden="true"><span ref={peekMark} className="sheet-peek-mark"/></div>
 
-    <section className="bottom-sheet" ref={sheet} inert={showProfile || undefined} aria-label={view === "edit" ? "Edit plan" : undefined}
+    <section className="bottom-sheet" ref={sheet} inert={showProfile || undefined} aria-label={view === "edit" ? "Edit walk" : undefined}
       aria-labelledby={view === "detail" ? "walk-title" : view === "list" ? "more-walks" : view === "directions" ? "directions-title" : undefined}>
       <button type="button" className="sheet-handle" onClick={toggleSheet} aria-label="Expand or collapse the panel"><span/></button>
       {view === "directions" && dirTarget

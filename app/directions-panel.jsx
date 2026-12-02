@@ -59,7 +59,6 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
 
   return <div className="directions-panel">
     <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>Back</button>
-    <div className="plan-label">Directions</div>
     <h2 id="directions-title">To {target.name}</h2>
     <p className="dir-from"><span className="dir-dot" aria-hidden="true"/>From your location</p>
 
@@ -72,6 +71,8 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
     {status === "loading" && <p className="dir-status" role="status"><span className="spinner" aria-hidden="true"/>Getting {LOADING[mode] ?? "walking"} directions…</p>}
     {status === "error" && <div className="dir-error" role="alert">
       <p>{error}</p>
+      {/* Google Maps finds you on its own, so it's the way forward when Routable can't. */}
+      <a className="catalog-button dir-error-primary" href={googleMaps} target="_blank" rel="noreferrer">Open in Google Maps <Icon name="external" size={14}/></a>
       <button type="button" className="catalog-button" onClick={onRetry}>Try again</button>
     </div>}
 
@@ -93,6 +94,6 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
       </ol>
     </>}
 
-    <p className="dir-voice"><a href={googleMaps} target="_blank" rel="noreferrer">Want voice navigation? Open in Google Maps <Icon name="external" size={13}/></a></p>
+    {status !== "error" && <p className="dir-voice"><a href={googleMaps} target="_blank" rel="noreferrer">Want voice navigation? Open in Google Maps <Icon name="external" size={13}/></a></p>}
   </div>;
 }

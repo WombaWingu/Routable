@@ -26,8 +26,8 @@ const bannerPaths = makePaths();
 export function TopoArt() {
   return <svg className="topo" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     {bannerPaths.map((d, index) => <path key={index} d={d} fill="none"
-      stroke={index % 4 === 0 ? "var(--yellow)" : "var(--route)"}
-      strokeOpacity={index % 4 === 0 ? 0.55 : 0.4} strokeWidth="1.4"
+      stroke={index % 4 === 0 ? "var(--route-glow)" : "var(--accent-line)"}
+      strokeOpacity={index % 4 === 0 ? 0.7 : 0.45} strokeWidth="1.4"
       strokeDasharray={index % 7 === 3 ? "5 6" : undefined}/>) }
   </svg>;
 }
