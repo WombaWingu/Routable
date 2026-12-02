@@ -25,6 +25,7 @@ import { compassTarget, takeCue, turnCue, wrongWay, nearStop } from "../lib/head
 import { distanceM } from "../lib/suggest.mjs";
 import { buzz, canBuzz } from "./haptics";
 import { ArrivalToast, HowItWorks, markSeenHowItWorks, seenHowItWorks } from "./walk-moments";
+import { hereLabel, voiceOf } from "../lib/prompts.mjs";
 import { MapKey } from "./map-key";
 import { FINDS } from "../lib/walk-content.mjs";
 import { findsForWalk } from "../lib/finds.mjs";
@@ -238,7 +239,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const walkLeg = view === "detail" && step != null && step > 0 && !arrived ? legs[step - 1] ?? null : null;
   const navLeg = walkLeg ?? dirLeg;
   // "You're here?": close to the stop on a good fix, the banner asks instead of pointing at a spot the route ends near.
-  // It never moves on by itself; the walker taps We're here. Once per stop (a new leg starts it over).
+  // It never moves on by itself; the walker taps Here. Once per stop (a new leg starts it over).
   const [nearHere, setNearHere] = useState(false);
   useEffect(() => { setNearHere(false); }, [walkLeg?.index]);
   useEffect(() => {
@@ -870,7 +871,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }
 
   // Skip this stop: on to the next one; the skipped stop stays on the walk, marked, and never counts as visited.
-  // The last stop has no skip (We're here · finish or End say what you mean there).
+  // The last stop has no skip (Finish the walk or End say what you mean there).
   function skipStop() {
     if (step == null || step >= walk.stops.length - 1) return;
     markSheet();
@@ -1079,7 +1080,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setCompletionError("");
     markSheet();
     if (step !== null && !arrived) {
-      setArrived(true); // We're here (the last stop too): the arrival card comes up; "Walk to …" or "Finish the walk" moves on
+      setArrived(true); // Here (the last stop too): the arrival card comes up; "Walk to …" or "Finish the walk" moves on
       return;
     }
     if (step === walk.stops.length - 1) {
@@ -1291,7 +1292,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)}
         onRetry={() => walkLeg ? ensureLeg(walkLeg.from, walkLeg.to, navMode) : loadDirections(dirTarget, dirMode, dirOrigin)}
         compass={compass} cue={navCue} buzz={compassOn ? buzzOn : null} onBuzz={toggleBuzz}
-        here={walkLeg && nearHere ? { name: walkLeg.to.name, onArrive: advance } : null}/>}
+        here={walkLeg && nearHere ? { name: walkLeg.to.name, onArrive: advance, label: hereLabel(company) } : null}/>}
       {walkPhase === "arrived" && <ArrivalToast key={`${walk.id}:${step}`} text={`Arrived at ${walk.stops[step].name}`}
         onAction={() => { markSheet(); setArrived(false); }}/>}
       {endedHere && <ArrivalToast key={`ended:${ended.at}`} text={`Walk ended at stop ${ended.step + 1} of ${walk.stops.length}`}
@@ -1331,7 +1332,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             onShare={sharedWalk(catalogWalks, walk.id) ? () => shareWalk({ title: walk.title, url: walkLink(window.location.origin, walk.id) })
               // your own and suggested walks have no public link: share the stops as text
               : walk.category === "Logged excursion" ? null
-              : () => shareWalk({ title: walk.title, text: `We're walking ${walk.stops.map(stop => stop.name).join(" → ")} on Routable` })}
+              : () => shareWalk({ title: walk.title, text: `${{ i: "I’m walking", we: "We’re walking" }[voiceOf(company)] ?? "Walking"} ${walk.stops.map(stop => stop.name).join(" → ")} on Routable` })}
             legs={legRows} travel={travel} onLegMode={setLegMode}
             onLegSteps={index => legs[index] && ensureLeg(legs[index].from, legs[index].to, modeOf(index))}
             navHidden={navHidden && Boolean(navLeg)} onShowNav={() => { setNavHidden(false); collapseSheet(); }}

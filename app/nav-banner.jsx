@@ -65,7 +65,7 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
         {here ? <>
           {/* close to the stop on a good fix: ask, never move on by itself */}
           <strong key="here" className="nav-here" aria-live="polite">You’re here: {here.name}</strong>
-          <button type="button" className="nav-here-button" onClick={here.onArrive}>We’re here</button>
+          <button type="button" className="nav-here-button" onClick={here.onArrive}>{here.label ?? "Here"}</button>
         </> : ready ? <>
           {/* only the instruction is live: a screen reader hears each new turn, not every few metres */}
           <strong aria-live="polite">{upcoming.instruction}</strong>

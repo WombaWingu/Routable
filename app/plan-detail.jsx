@@ -18,7 +18,7 @@ import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
 import { findsForLeg, findsForWalk, foundCount, loadFound, shrinkPhoto } from "../lib/finds.mjs";
 import { keepOriginal, loadWalkPhotos, makeShot, originalsFor, saveWalkPhotos, shotsFor, withShot } from "../lib/stop-photos.mjs";
-import { HUNT_COLORS, dareFor, promptFor } from "../lib/prompts.mjs";
+import { HUNT_COLORS, dareFor, hereLabel, promptFor, voiceOf } from "../lib/prompts.mjs";
 import { ArrivalCard, FindsRow, FinishCard, NextLeg, SnapButton } from "./walk-moments";
 import { resultShareText, shareWalk } from "../lib/share-link.mjs";
 import { PhotoCredit } from "./photo-credit";
@@ -304,7 +304,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
         </div>
         {onHowItWorks && <button type="button" className="walk-strip-help" aria-label="How a walk works" onClick={onHowItWorks}>?</button>}
       </div>
-      {firstWalk && step === 0 && <p className="walk-hint">Follow the map to the first stop, then tap We’re here.</p>}
+      {firstWalk && step === 0 && <p className="walk-hint">Follow the map to the first stop, then tap {hereLabel(company)}.</p>}
       {skipNote && <p className="walk-skip-note" role="status">Skipped {skipNote.name}.
         <button type="button" className="inline-link" onClick={() => onGoBack(skipNote.at)}>Undo</button></p>}
       <StopList stops={walk.stops} step={step} skipped={skipped} onGoBack={onGoBack}/>
@@ -393,7 +393,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
           // a long name would cut off mid-word; the Next line above already names it
           ? <button type="button" className="plan-primary" aria-label={`Walk to ${nextStop.name}`} onClick={onAdvance}>
               {nextStop.name.length > 18 ? "Walk to next stop" : `Walk to ${nextStop.name}`}</button>
-          // the one tap that saves the walk: its own words and mark, never the same button as every We're here
+          // the one tap that saves the walk: its own words and mark, never the same button as every Here
           : <button type="button" className="plan-primary is-finish" disabled={savingCompletion} onClick={onAdvance}>
               {savingCompletion ? "Saving…" : <><Icon name="check" size={18}/>Finish the walk</>}</button>}
       </div>
@@ -401,7 +401,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
     {complete && !walking && <div className="plan-bar">
       <button type="button" className="plan-secondary" onClick={onBack}>Done</button>
       <ShareResultButton title={walk.title} url={shareUrl} files={originalsFor(run)}
-        text={resultShareText({ title: walk.title, favorite: pick, found: foundCount(walkFinds, found), total: walkFinds.length })}/>
+        text={resultShareText({ title: walk.title, favorite: pick, found: foundCount(walkFinds, found), total: walkFinds.length, voice: voiceOf(company) })}/>
     </div>}
     {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !onDeleteActivity) && <div className="plan-bar">
       {walking
@@ -414,7 +414,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
         : !walking && onDeleteActivity
         ? <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>
         : <button type="button" className="plan-primary" disabled={savingCompletion} onClick={onAdvance}>
-            {!walking ? "Start walk" : "We’re here"}
+            {!walking ? "Start walk" : hereLabel(company)}
           </button>}
     </div>}
   </div>;

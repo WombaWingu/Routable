@@ -35,7 +35,7 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
     ["Start walk", "Follow the map to the first stop. Turn-by-turn directions show between stops."],
     hasFinds && ["Finds on the way", "Some stretches hide a Boston detail. Tap the finds row for a hint, then photograph it when you spot it."],
     ["Buzz means look", "With the compass on, the phone can buzz when it’s time to look: a turn, the stop, or the wrong way."],
-    ["We’re here", "Tap it when you arrive. The card shows the stop and how far the next one is; drag it down to see the map."],
+    ["I’m here / We’re here", "Tap it when you arrive. The card shows the stop and how far the next one is; drag it down to see the map."],
     ["A photo dare on the way", "Each stretch has one. Take it if you like: the photos develop at the end."],
     ["Pick a favorite", "At the end, pick your favorite stop and send the photos to your group."],
     walking && ["Stops and ending", "Tap Stops to see the whole walk. End stops it; Resume on the walk page picks it back up."],
@@ -209,7 +209,7 @@ export function NextLeg({ stop, minutes }) {
     {minutes != null && <em>{minutesLabel(minutes)}</em>}</p>;
 }
 
-// "Arrived at Mike's · Undo" for 5 seconds after tapping We're here, in case it was a slip; the same toast says
+// "Arrived at Mike's · Undo" for 5 seconds after tapping Here, in case it was a slip; the same toast says
 // "Walk ended at stop 2 of 4 · Resume". After 5 s it leaves (150 ms, quicker than its 200 ms entrance).
 // While a finger or the focus is on it, it waits (a time limit you can stop), and gets its 5 s again after.
 export function ArrivalToast({ text, action = "Undo", onAction, low = false }) {
