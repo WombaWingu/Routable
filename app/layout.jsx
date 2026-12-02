@@ -1,6 +1,7 @@
 import "./styles.css";
 
 export const metadata = {
+  metadataBase: new URL("https://routable.boston-routable.workers.dev"), // share tags need the live address, not localhost
   title: "Routable: walking routes around Boston",
   description: "Short walks around Boston with the stops in order, the route between them and the nearest T.",
   // a shared link shows the app's own picture and title (public/share.jpg, a still of the app)
