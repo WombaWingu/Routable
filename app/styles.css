@@ -1234,7 +1234,19 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .dir-steps em { flex-shrink: 0; color: var(--muted); font-style: normal; font-size: var(--text-xs); }
 .dir-voice { margin-top: 4px; font-size: var(--text-xs); }
 .dir-voice a { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
-.directions-start { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
+/* Directions to stop 1: right under the walk's facts, in the deep lagoon fill (--accent), so getting there is the first thing you see */
+.plan-detail .directions-start { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; margin: 4px 0 14px;
+  padding: 0 18px; border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-size: var(--text-md); font-weight: 800;
+  box-shadow: 0 6px 18px rgb(10 127 149 / .32); transition: transform 160ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
+.plan-detail .directions-start { justify-content: flex-start; min-height: 60px; padding: 8px 16px; text-align: left; }
+.plan-detail .directions-start > span { display: grid; min-width: 0; }
+.plan-detail .directions-start strong { font-size: var(--text-md); font-weight: 800; }
+.plan-detail .directions-start small { overflow: hidden; font-size: var(--text-sm); font-weight: 600; opacity: .9; white-space: nowrap; text-overflow: ellipsis; }
+.plan-detail .directions-start svg { flex: none; width: 36px; height: 36px; padding: 8px; border-radius: 50%; background: rgb(255 255 255 / .18); }
+.plan-detail .directions-start:not(:disabled):active { transform: scale(.97); }
+.plan-detail .directions-start:disabled { background: var(--sunk); color: var(--muted); box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { .plan-detail .directions-start:not(:disabled):hover { transform: translateY(-1px); background: var(--accent-press); box-shadow: 0 10px 24px rgb(10 127 149 / .36); } }
+@media (prefers-reduced-motion: reduce) { .plan-detail .directions-start:not(:disabled):active, .plan-detail .directions-start:hover { transform: none; } }
 .inline-link { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--accent-dark); font: inherit; font-weight: 700; font-size: var(--text-sm); }
 
 /* search bar: places found by name, above the walks */
@@ -1595,6 +1607,9 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .how-it-works p { margin: 2px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.4; }
 .how-it-works .plan-primary { width: 100%; }
 .how-it-works .welcome-link { display: block; margin: 8px auto 0; min-height: 44px; }
+.hunt-dialog > p { margin: -8px 0 16px; color: var(--muted); font-size: var(--text-md); line-height: 1.45; }
+.hunt-dialog .color-hunt-swatches { justify-content: space-between; margin-bottom: 20px; }
+.hunt-dialog .color-hunt-swatches button { width: 52px; height: 52px; }
 @media (prefers-reduced-motion: reduce) { .how-it-works[open] { animation-name: walk-fade; } }
 
 /* tap targets (accessibility pass): every control at least 44px tall, without moving the layout around it */
@@ -1671,10 +1686,6 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 /* first walk on this device: one line where it's needed, instead of a manual up front */
 .walk-hint { margin: 10px 0 0; padding: 9px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-dark); font-size: var(--text-sm); font-weight: 700; line-height: 1.35; }
 .walk-strip .walk-hint { margin: 0; }
-/* Color hunt, on the walk page before starting */
-.color-hunt { margin: 18px 0 6px; }
-.color-hunt h3 { margin: 0; font-size: var(--text-md); }
-.color-hunt p { margin: 2px 0 10px; color: var(--muted); font-size: var(--text-md); line-height: 1.45; }
 .color-hunt-swatches { display: flex; gap: 10px; }
 .color-hunt-swatches button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgb(0 0 0 / .12); border-radius: 50%; color: var(--on-accent);
   transition: transform 160ms var(--ease-out); }

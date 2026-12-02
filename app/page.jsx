@@ -174,6 +174,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // Favorites: walks you've hearted (this browser). The Favorites tab narrows the list and the map to them.
   const [listTab, setListTab] = useState("all");
   const favoriteIds = useMemo(() => new Set(profile.favorites ?? []), [profile.favorites]);
+  const completedIds = useMemo(() => new Set(profile.completions.map(item => item.walkId)), [profile.completions]); // green on the map
   const availableWalks = useMemo(() => {
     const all = [...applyFilters(catalogWalks, filters), ...customWalks.filter(item => matchesQuery(item, filters.query))];
     return listTab === "favorites" ? all.filter(item => favoriteIds.has(item.id)) : all;
@@ -1285,7 +1286,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         activeWalkId={view === "detail" ? selectedWalkId : null} onOpenWalk={openWalk}
         legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : walkFrame)}
         highlight={selectedPlace}
-        doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds}
+        doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
         onPlaceClick={openPlace} directions={directionsMap}
         following={following} locationStatus={view === "directions" && dirState.status === "error" ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
@@ -1354,7 +1355,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
                     collapseSheet();
                   } else openDirections({ name: walk.stops[0].name, point: walk.stops[0].point, placeId: walk.stops[0].placeId });
                 }}>
-                <Icon name="walk" size={16}/>Directions to {walk.stops[0].name}
+                <Icon name="walk" size={16}/><span><strong>Get directions</strong><small>to {walk.stops[0].name}</small></span>
               </button>}
             rankSlot={complete && !profile.ranking.includes(walk.id) && <RankPrompt newId={walk.id} ranking={profile.ranking}
               titleOf={id => allWalks.find(item => item.id === id)?.title ?? profile.completions.find(c => c.walkId === id)?.title ?? id}

@@ -297,14 +297,15 @@ function nearestIndex(path, point) {
 // Two lines per route: a white casing under the colored line. The open walk is at full strength, others dimmed.
 // Popular walks glow: a faint halo in their own line color under the casing, and they stay at full strength.
 // The editor's draft (straight lines between stops) is a dashed, lighter line.
-function drawRoute(maps, map, path, { active, draft, popular, favorite }) {
+function drawRoute(maps, map, path, { active, draft, popular, favorite, completed }) {
   const { casing, dimOpacity, draftOpacity, popularWeightBoost } = ROUTE_THEME;
   const boost = popular && !draft ? popularWeightBoost : 0;
   const lineWeight = ROUTE_THEME.lineWeight + boost;
   const casingWeight = ROUTE_THEME.casingWeight + boost;
-  const line = favorite ? ROUTE_THEME.favorite : ROUTE_THEME.line; // hearted walks are pink
-  const opacity = draft ? draftOpacity : active || popular || favorite ? 1 : dimOpacity; // favorites stand out too
-  const z = active ? 20 : favorite ? 14 : popular ? 10 : 4;
+  // walks you've finished are green (the walked green), hearted ones rose; both stand out at full strength
+  const line = completed && !draft ? ROUTE_THEME.walked : favorite ? ROUTE_THEME.favorite : ROUTE_THEME.line;
+  const opacity = draft ? draftOpacity : active || popular || favorite || completed ? 1 : dimOpacity;
+  const z = active ? 20 : completed ? 16 : favorite ? 14 : popular ? 10 : 4;
   const halos = boost ? POPULAR_ROUTE_HALOS.map(({ extraWeight, opacity }) => new maps.Polyline({
     map, path, strokeColor: line, strokeOpacity: opacity, strokeWeight: casingWeight + extraWeight, clickable: false, zIndex: z,
   })) : [];
@@ -318,7 +319,7 @@ function drawRoute(maps, map, path, { active, draft, popular, favorite }) {
   return [...halos, under, over];
 }
 
-export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, skippedStops = [], popularIds, favoriteIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, alwaysShowPlaces = false }) {
+export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, alwaysShowPlaces = false }) {
   const container = useRef(null);
   const stops = useRef([]);
   const browseView = useRef(null);
@@ -745,7 +746,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
         clickable: true, cursor: "pointer", zIndex: active ? 24 : 8,
       });
       const clickListener = hit.addListener("click", () => walkClick.current?.(item.id));
-      return [{ drawn: drawRoute(maps, map, path, { active: active || draft, draft, popular: popularIds?.has(item.id), favorite: favoriteIds?.has(item.id) }), hit, clickListener }];
+      return [{ drawn: drawRoute(maps, map, path, { active: active || draft, draft, popular: popularIds?.has(item.id), favorite: favoriteIds?.has(item.id), completed: completedIds?.has(item.id) }), hit, clickListener }];
     }));
     const popular = popularIds?.has(walk.id);
     const stopLabels = walk.stops.map(stop => textLabel(context, {
@@ -754,7 +755,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     stops.current = walk.stops.map((stop, index) => {
       const marker = new maps.Marker({
         map, position: mapPoint(stop.point), title: `Stop ${index + 1}: ${stop.name}`,
-        icon: stopMarkerIcon(maps, stop, index + 1, { popular, favorite: favoriteIds?.has(walk.id) }), zIndex: 30,
+        icon: stopMarkerIcon(maps, stop, index + 1, { popular, favorite: favoriteIds?.has(walk.id), completed: completedIds?.has(walk.id) }), zIndex: 30,
       });
       marker.addListener("click", () => onSelect(index));
       return marker;
@@ -777,7 +778,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       for (const label of stopLabels) label.setMap(null);
       stops.current = [];
     };
-  }, [context, walk, walks, onSelect, activeWalkId, popularIds, favoriteIds]);
+  }, [context, walk, walks, onSelect, activeWalkId, popularIds, favoriteIds, completedIds]);
 
   // The part of the open walk you've already walked, in green, from the first stop to the last one you reached.
   // shortcut: follows `walk.path` only; a walk drawn from several `paths` (T or bike legs) shows no green yet.
@@ -881,11 +882,11 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     if (!context) return;
     stops.current.forEach((marker, index) => {
       marker.setIcon(stopMarkerIcon(context.maps, walk.stops[index], index + 1, {
-        selected: selected === index, done: index < doneStops && !skippedStops.includes(index), popular: popularIds?.has(walk.id), favorite: favoriteIds?.has(walk.id),
+        selected: selected === index, done: index < doneStops && !skippedStops.includes(index), popular: popularIds?.has(walk.id), favorite: favoriteIds?.has(walk.id), completed: completedIds?.has(walk.id),
       }));
       marker.setZIndex(selected === index ? 31 : 30);
     });
-  }, [context, walk, selected, doneStops, skippedStops, popularIds, favoriteIds]);
+  }, [context, walk, selected, doneStops, skippedStops, popularIds, favoriteIds, completedIds]);
 
   // Showing the live location and moving the camera are separate. Request one
   // recenter when location mode is enabled, then let the user pan freely while
