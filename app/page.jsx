@@ -241,13 +241,17 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const navLeg = walkLeg ?? dirLeg;
   // "You're here?": close to the stop on a good fix, the banner asks instead of pointing at a spot the route ends near.
   // It never moves on by itself; the walker taps Here. Once per stop (a new leg starts it over).
+  // Directions to the first stop of the walk you came from: arriving there opens its arrival card, the walk started.
+  const toFirstStop = view === "directions" && dirFrom === "detail" && walk && step == null && dirTarget
+    && (dirTarget.placeId ? dirTarget.placeId === walk.stops[0].placeId : dirTarget.name === walk.stops[0].name);
+  const hereLeg = walkLeg ?? (toFirstStop ? dirLeg : null);
   const [nearHere, setNearHere] = useState(false);
-  useEffect(() => { setNearHere(false); }, [walkLeg?.index]);
+  useEffect(() => { setNearHere(false); }, [walkLeg?.index, hereLeg?.to.name]);
   useEffect(() => {
-    if (!walkLeg || !location || !walkLeg.to.point) return;
-    const meters = distanceM(location[0], location[1], walkLeg.to.point[0], walkLeg.to.point[1]);
+    if (!hereLeg || !location || !hereLeg.to.point) return;
+    const meters = distanceM(location[0], location[1], hereLeg.to.point[0], hereLeg.to.point[1]);
     setNearHere(shown => nearStop(shown, meters, accuracy));
-  }, [location, accuracy, walkLeg]);
+  }, [location, accuracy, hereLeg]);
   const navMode = walkLeg ? modeOf(walkLeg.index) : dirLeg ? dirMode : null;
   const navEntry = useMemo(() => walkLeg ? entryOf(walkLeg, navMode) : dirLeg ? { status: "ready", result: dirState.result } : null,
     [walkLeg, dirLeg, navMode, entryOf, dirState]);
@@ -706,10 +710,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // Coming back to the list (or first load) rests at peek, not closed.
   useLayoutEffect(() => {
     if (view === "list" && window.scrollY < 2) scrollSheetTo(peekY(), true);
+    if (view === "directions") scrollSheetTo(peekY());
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   // The map's bottom buttons ride up with the sheet, so they're never under it (direct transform writes, no re-render).
   useEffect(() => {
-    if (view !== "list") return;
+    if (view !== "list" && view !== "directions") return;
     let frame = 0;
     const lift = () => {
       frame = 0;
@@ -978,8 +983,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setDirMode(mode);
     setDirFocus(null);
     setDirFrom(view === "directions" ? dirFrom : view);
-    setView("directions");
-    collapseSheet();
+    setView("directions"); // the sheet settles at peek once it renders (below)
+    sheet.current?.scrollTo({ top: 0 });
     loadDirections(target, mode, null);
   }
 
@@ -1006,6 +1011,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     if (mode === dirMode) return;
     setDirMode(mode);
     loadDirections(dirTarget, mode, dirOrigin);
+  }
+
+  // At the first stop from its directions: straight to its arrival card, the walk started, no Back and Start.
+  function arriveFromDirections() {
+    closeDirections();
+    advance(); // not walking yet: starts the walk at stop 1
+    setArrived(true);
   }
 
   function closeDirections() {
@@ -1295,7 +1307,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)}
         onRetry={() => walkLeg ? ensureLeg(walkLeg.from, walkLeg.to, navMode) : loadDirections(dirTarget, dirMode, dirOrigin)}
         compass={compass} cue={navCue} buzz={compassOn ? buzzOn : null} onBuzz={toggleBuzz}
-        here={walkLeg && nearHere ? { name: walkLeg.to.name, onArrive: advance, label: hereLabel(company) } : null}/>}
+        here={hereLeg && nearHere ? { name: hereLeg.to.name, onArrive: walkLeg ? advance : arriveFromDirections, label: hereLabel(company) } : null}/>}
       {walkPhase === "arrived" && <ArrivalToast key={`${walk.id}:${step}`} text={`Arrived at ${walk.stops[step].name}`}
         onAction={() => { markSheet(); setArrived(false); }}/>}
       {endedHere && <ArrivalToast key={`ended:${ended.at}`} text={`Walk ended at stop ${ended.step + 1} of ${walk.stops.length}`}
@@ -1315,7 +1327,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       {view === "directions" && dirTarget
         ? <DirectionsPanel target={dirTarget} mode={dirMode} onMode={changeDirMode} state={dirState}
             focus={dirFocus} onFocus={index => { setDirFocus(index); collapseSheet(); }}
-            onBack={closeDirections} onRetry={() => loadDirections(dirTarget, dirMode, dirOrigin)}/>
+            onBack={closeDirections} onRetry={() => loadDirections(dirTarget, dirMode, dirOrigin)}
+            arrive={toFirstStop ? { label: hereLabel(company) === "Here" ? "I’m here" : hereLabel(company), onArrive: arriveFromDirections } : null}/>
         : view === "edit"
         ? <PlanEditor heading={forkOf?.heading ?? "New walk"} title={draftTitle} onTitle={setDraftTitle}
             places={draftPlaces} maxStops={maxStops} onMove={moveStop} onRemove={removeStop}

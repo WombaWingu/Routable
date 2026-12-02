@@ -26,14 +26,17 @@ function tap() {
   label.remove();
 }
 
-/** Play a cue by name ("heads-up", "ready", "left", "right", "ahead", "arrive", "wrong"); only the "look now" ones buzz. */
+/** Play a cue by name ("heads-up", "ready", "left", "right", "ahead", "arrive", "wrong"); only the "look now" ones buzz.
+ * Returns how it was sent: "vibrate", "ios-tap" or "none". */
 export function buzz(name) {
   if (vibrates()) {
     const pattern = BUZZ[name] ?? [];
     if (pattern.length) navigator.vibrate(pattern);
-    return;
+    return "vibrate";
   }
-  if (!iosSwitch()) return;
+  if (!iosSwitch()) return "none";
   const taps = TAPS[name] ?? 0;
-  for (let i = 0; i < taps; i++) setTimeout(tap, i * TAP_GAP_MS);
+  if (taps) tap(); // the first tap now, inside the tap that asked for it: Safari may drop ones started later
+  for (let i = 1; i < taps; i++) setTimeout(tap, i * TAP_GAP_MS);
+  return "ios-tap";
 }

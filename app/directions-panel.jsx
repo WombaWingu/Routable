@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { Icon } from "./icons";
+import { buzz } from "./haptics";
 import { distanceLabel, minutesLabel, timeLabel } from "../lib/directions.mjs";
 
 export const TRAVEL_MODES = [["WALKING", "Walk", "walk"], ["BICYCLING", "Bike", "bike"], ["TRANSIT", "T", "train"], ["DRIVING", "Drive", "car"]];
@@ -53,13 +54,17 @@ function TransitSegment({ segment, focused, onFocus }) {
   </li>;
 }
 
-export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, onBack, onRetry }) {
+export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, onBack, onRetry, arrive = null }) {
   const { status, result, error } = state;
   const googleMaps = `https://www.google.com/maps/dir/?api=1&destination=${target.point.join(",")}${target.placeId ? `&destination_place_id=${target.placeId}` : ""}&travelmode=${GOOGLE_MODE[mode] ?? "walking"}`;
 
   return <div className="directions-panel">
     <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>Back</button>
-    <h2 id="directions-title">To {target.name}</h2>
+    {/* the row the slim sheet keeps above the nav: where you're going and how long */}
+    <div className="dir-head">
+      <h2 id="directions-title">To {target.name}</h2>
+      {status === "ready" && result && <span className="dir-eta">{minutesLabel(result.minutes)}</span>}
+    </div>
     <p className="dir-from"><span className="dir-dot" aria-hidden="true"/>From your location</p>
 
     <div className="travel-modes dir-modes" role="group" aria-label="Travel mode">
@@ -78,13 +83,15 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
 
     {status === "ready" && result && <>
       <div className="dir-summary">
-        <strong>{minutesLabel(result.minutes)}</strong>
         <span>{distanceLabel(result.meters)} · arrive {timeLabel(result.arriveAt)}{result.fare ? ` · ${result.fare}` : ""}</span>
         {mode === "BICYCLING" && <small className="dir-bike-note">Bluebikes docks are all over Boston and Cambridge.</small>}
         {mode === "DRIVING" && <small className="dir-bike-note">Includes current traffic. Parking near many stops is tight; the T is often quicker.</small>}
         {focus != null && <button type="button" className="dir-show-all" onClick={() => onFocus(null)}>Show whole route</button>}
       </div>
       {result.warnings.length > 0 && <p className="route-warning">{result.warnings.join(" ")}</p>}
+      {/* there before the banner notices (or with location off): open the first stop's card yourself */}
+      {arrive && <button type="button" className="catalog-button dir-arrive" onClick={arrive.onArrive}>
+        <Icon name="check" size={18}/>{arrive.label}</button>}
       <ol className="dir-timeline">
         {result.segments.map((segment, i) => segment.kind === "transit"
           ? <TransitSegment key={i} segment={segment} focused={focus === i} onFocus={() => onFocus(i)}/>
@@ -94,6 +101,19 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
       </ol>
     </>}
 
+    <BuzzTest/>
     {status !== "error" && <p className="dir-voice"><a href={googleMaps} target="_blank" rel="noreferrer">Want voice navigation? Open in Google Maps <Icon name="external" size={13}/></a></p>}
   </div>;
+}
+
+// shortcut: a test-only control to check turn buzzes on a real phone; remove once buzzing is confirmed on iPhone and Android.
+function BuzzTest() {
+  const [result, setResult] = useState("");
+  const say = { vibrate: "Sent a vibration. Felt nothing? Check the phone isn't on silent or Do Not Disturb.",
+    "ios-tap": "Sent 3 iPhone taps. Felt nothing? Turn on Settings › Sounds & Haptics › System Haptics.",
+    none: "This browser can't buzz (needs Android Chrome, or Safari on iOS 18 or later)." };
+  return <p className="dir-buzz-test">
+    <button type="button" className="catalog-button" onClick={() => setResult(say[buzz("arrive")])}>Test buzz</button>
+    {result && <small role="status">{result}</small>}
+  </p>;
 }

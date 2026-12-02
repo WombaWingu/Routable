@@ -336,8 +336,10 @@ html:has(.app) { scroll-snap-type: y proximity; }
 /* Explore on phones: the sheet can be pulled down past peek to a slim bar (its title row above the nav), so the map
    runs full height under it. Three snap points: the spacer's top (closed), the peek mark, the sheet's top (full). */
 @media (max-width: 899px) { .app:has(.route-list) { --sheet-low: calc(var(--nav-clear) + 64px); } }
+/* Directions get the same three heights; the slim bar keeps Back and "To Mike's · 4 min", the map and compass get the rest */
+@media (max-width: 899px) { .app:has(.directions-panel) { --sheet-low: calc(var(--nav-clear) + 92px); } }
 .sheet-peek-mark { display: none; }
-.app:has(.route-list) .sheet-peek-mark { display: block; position: absolute; left: 0; top: calc(var(--peek) - var(--sheet-low)); width: 1px; height: 1px; scroll-snap-align: start; }
+.app:is(:has(.route-list), :has(.directions-panel)) .sheet-peek-mark { display: block; position: absolute; left: 0; top: calc(var(--peek) - var(--sheet-low)); width: 1px; height: 1px; scroll-snap-align: start; }
 .map-panel .transit-toggle { will-change: transform; }
 /* phones: notices sit at the top beside Map key, so one that appears late ("Loading the map…") is never under the sheet */
 @media (max-width: 899px) { .app:has(.route-list) .map-panel .map-notice { top: 12px; bottom: auto; left: 12px; right: auto; max-width: calc(100% - 140px); } }
@@ -1195,6 +1197,13 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .dir-dest-pin { display: block; width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--pin-dest); border: 4px solid var(--gps-ring); box-shadow: 4px 4px 0 var(--yellow); }
 .dir-dest-pin.dir-dest-reached { background: var(--route); }
 .directions-panel h2 { margin: 2px 0 2px; font-size: var(--text-xl); }
+.dir-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.dir-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dir-eta { flex-shrink: 0; font-size: var(--text-lg); font-weight: 800; color: var(--accent-dark); font-variant-numeric: tabular-nums; }
+.dir-arrive { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin: 0 0 14px; }
+.dir-buzz-test { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; }
+.dir-buzz-test .catalog-button { min-height: 44px; padding: 8px 14px; }
+.dir-buzz-test small { flex-basis: 100%; color: var(--muted); font-size: var(--text-xs); }
 .dir-from { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--text-sm); margin-bottom: 10px; }
 .dir-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--route); box-shadow: 0 0 0 4px rgb(91 108 240 / .20); }
 .dir-modes { margin-bottom: 12px; }
@@ -1206,8 +1215,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .dir-error p { flex-basis: 100%; margin: 0; }
 .dir-error .catalog-button { min-height: 44px; padding: 8px 14px; }
 .dir-error-primary { display: inline-flex; align-items: center; gap: 6px; border-color: var(--accent); background: var(--accent); color: var(--accent-ink); text-decoration: none; }
-.dir-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); }
-.dir-summary strong { font-size: var(--text-xl); letter-spacing: -.03em; color: var(--accent-dark); }
+.dir-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; padding: 10px 14px; border-radius: 14px; background: var(--accent-soft); }
 .dir-summary span { color: var(--muted); font-size: var(--text-sm); }
 .dir-show-all { margin-left: auto; padding: 4px 8px; border: 0; border-radius: 99px; background: var(--surface); color: var(--accent-dark); font-size: var(--text-xs); font-weight: 800; }
 .dir-timeline { list-style: none; margin: 0 0 12px; padding: 0; }
