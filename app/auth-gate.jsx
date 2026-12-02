@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { hasStoredProfile } from "../lib/profile-store.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
-import { DuskArt } from "./topo-art";
 
 const guestKey = "routable-guest-mode";
 
@@ -89,7 +88,7 @@ export function AuthGate({ children }) {
     setGuestName(null);
   }
 
-  if (!ready) return <main className="welcome" aria-busy="true"><DuskArt/><p role="status">Checking your session…</p></main>;
+  if (!ready) return <main className="welcome" aria-busy="true"><StreetPhoto/><p className="welcome-wait" role="status">Checking your session…</p></main>;
 
   if (user || guestConfirmed) {
     return children({ user, client, guestName: user ? null : guestName,
@@ -154,11 +153,11 @@ function Welcome({ client, startupError, onGuest }) {
   }
 
   return <main className="welcome">
-    <DuskArt/>
-    <section className="welcome-card" aria-labelledby="welcome-title">
+    <StreetPhoto/>
+    <section className="welcome-card" aria-labelledby="welcome-title" data-enter>
       <div className="brand"><span><Icon name="route" size={20}/></span>routable<span className="brand-period">.</span></div>
       <h1 id="welcome-title">{creating ? "Create account" : mode === "signin" ? "Sign in" : "Boston walks, ready to go"}</h1>
-      {!mode && <p className="welcome-pitch">Short walks around Boston with the stops in order, the route between them and the nearest T. No account needed.</p>}
+      {!mode && <p className="welcome-pitch">Two to five stops, from cannoli in the North End to bookshops in Harvard Square, with the route between them and the nearest T. No account needed.</p>}
       <>
         {(error || startupError) && <p className="editor-error" role="alert">{error || startupError}</p>}
         {confirmation && <p className="welcome-confirmation" role="status">{confirmation}</p>}
@@ -178,6 +177,14 @@ function Welcome({ client, startupError, onGuest }) {
           <button type="button" className="welcome-link" onClick={() => choose("signin")}>Sign in</button>
         </div>}
       </>
+      <p className="welcome-credit">Photo: Acorn Street by Seasider53, <a href="https://creativecommons.org/licenses/by/4.0" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
     </section>
   </main>;
+}
+
+// A cobbled Beacon Hill street running away from you: the walk, before you've taken it.
+// shortcut: a Wikimedia Commons stand-in (Seasider53, CC BY 4.0); swap in your own photograph of a Routable walk when you have one.
+function StreetPhoto() {
+  return <img className="welcome-photo" src="/img/acorn-street-800.jpg" srcSet="/img/acorn-street-800.jpg 800w, /img/acorn-street-1200.jpg 1200w"
+    sizes="(min-width: 900px) 55vw, 100vw" width="1200" height="1600" alt="" fetchPriority="high" decoding="async"/>;
 }
