@@ -13,6 +13,9 @@ import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
 import { ROUTE_THEME, WALK_OPEN_STYLE } from "../lib/map-style.mjs";
 import { DEFAULT_PROFILE_AVATARS, isPresetAvatar, presetAvatarPath, validateProfileAvatar } from "../lib/profile-avatar.mjs";
 import { TopoArt } from "./topo-art";
+import { HarborWater } from "./harbor-water";
+import Lenis from "lenis";
+import gsap from "gsap";
 import { lineChipColors } from "./route-list";
 import { FINDS } from "../lib/walk-content.mjs";
 import { loadFound } from "../lib/finds.mjs";
@@ -35,17 +38,15 @@ function YourBoston() {
   return <section className="your-boston card-block" aria-labelledby="your-boston-title">
     <h2 id="your-boston-title">Your Boston</h2>
     {walks.map(walk => <div key={walk.id} className="your-boston-area">
-      <h3>{walk.title} <span>{walk.shots.length}</span></h3>
+      <h3>{walk.title} <span>{walk.shots.length} {walk.shots.length === 1 ? "photo" : "photos"}</span></h3>
       <ul>{walk.shots.map(shot => <li key={shot.at}>
-        <img src={shot.photo} alt=""/>
-        {shot.to && <span>On the way to {shot.to}</span>}
+        <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
       </li>)}</ul>
     </div>)}
     {groups.map(([area, finds]) => <div key={area} className="your-boston-area">
-      <h3>{area} <span>{finds.length}</span></h3>
+      <h3>{area} <span>{finds.length} {finds.length === 1 ? "find" : "finds"}</span></h3>
       <ul>{finds.map(find => <li key={find.id}>
-        <img src={found[find.id].photo} alt=""/>
-        <span>{find.name}</span>
+        <img src={found[find.id].photo} alt={find.name}/>
       </li>)}</ul>
     </div>)}
   </section>;
@@ -204,7 +205,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
   const answer = better => { ins.answer(better); setAsked(n => n + 1); };
   return <section className="rank-prompt" aria-labelledby={`rank-${newId}`}>
     <div className="rank-prompt-head">
-      <strong id={`rank-${newId}`}>Which walk was better?</strong>
+      <strong id={`rank-${newId}`}>Compare two walks</strong>
       {total > 1 && <span>Question {Math.min(asked + 1, total)} of about {total}</span>}
     </div>
     <p className="rank-why">A few quick picks put your walks in order, favorite first. It’s on your Profile.</p>
@@ -219,7 +220,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
 
 // ---------- page ----------
 export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
-  nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onSample, onReset }) {
+  nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onSample, onReset, onLogPast, sharedKeys = null }) {
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.name);
   const [draftAvatarPath, setDraftAvatarPath] = useState(avatarPath);
@@ -317,8 +318,20 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
     }
   }
 
-  return <div className="profile-page" role="dialog" aria-modal="true" aria-labelledby="profile-name">
+  // Desktop wheel and trackpad scroll eases through Profile's long column (Lenis, driven by GSAP's ticker); touch keeps
+  // the phone's own scrolling, and reduced motion keeps the browser's.
+  const page = useRef(null);
+  useEffect(() => {
+    if (!page.current || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const lenis = new Lenis({ wrapper: page.current, content: page.current.querySelector(".profile-grid") ?? page.current, lerp: 0.12 }); // content: watched for growth
+    const tick = time => lenis.raf(time * 1000);
+    gsap.ticker.add(tick);
+    return () => { gsap.ticker.remove(tick); lenis.destroy(); };
+  }, []);
+
+  return <div ref={page} className="profile-page" role="dialog" aria-modal="true" aria-labelledby="profile-name">
     <div className="profile-cover">
+      <HarborWater/>
       <TopoArt/>
       <button ref={close} type="button" className="profile-back" onClick={onClose}><Icon name="arrowLeft" size={18}/>Map</button>
     </div>
@@ -393,7 +406,10 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
       </section>
 
       <section className="profile-feed" aria-labelledby="feed-title">
-        <h2 id="feed-title">Activity</h2>
+        <div className="feed-head">
+          <h2 id="feed-title">Activity</h2>
+          {onLogPast && <button type="button" className="plan-secondary feed-log" onClick={onLogPast}><Icon name="plus" size={16}/>Log a past walk</button>}
+        </div>
         {completions.length === 0
           ? <div className="feed-empty">
               <Icon name="route" size={28}/>
@@ -421,7 +437,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                   <header>
                     <Avatar name={profile.name} size={38} src={avatarUrl} contain={isPresetAvatar(avatarPath)}/>
                     <div>
-                      <small>{dayLabel(c.completedAt)} · {c.area}</small>
+                      <small>{dayLabel(c.completedAt)} · {c.area}{c.category === "Logged excursion" && " · Logged by hand"}{sharedKeys && (sharedKeys.has(c.id) ? " · Shared with friends" : " · Only me")}</small>
                       <h3>{c.title}</h3>
                     </div>
                     {ranking.includes(c.walkId) && <span className="rank-badge">#{ranking.indexOf(c.walkId) + 1}</span>}

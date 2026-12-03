@@ -1,4 +1,4 @@
-// Artwork for the profile banner (contour lines) and the welcome screen (a street grid at dusk with one lit walk).
+// Artwork for the profile banner: contour lines in the lagoon and route colors.
 
 function makePaths() {
   const out = [];
@@ -25,44 +25,8 @@ const bannerPaths = makePaths();
 export function TopoArt() {
   return <svg className="topo" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     {bannerPaths.map((d, index) => <path key={index} d={d} fill="none"
-      stroke={index % 4 === 0 ? "var(--yellow)" : "var(--route)"}
-      strokeOpacity={index % 4 === 0 ? 0.55 : 0.4} strokeWidth="1.4"
+      stroke={index % 4 === 0 ? "var(--route-glow)" : "var(--accent-line)"}
+      strokeOpacity={index % 4 === 0 ? 0.7 : 0.45} strokeWidth="1.4"
       strokeDasharray={index % 7 === 3 ? "5 6" : undefined}/>) }
-  </svg>;
-}
-
-// Two families of streets at old-Boston angles, slightly uneven like the North End, every fourth one a main street.
-function streetGrid() {
-  const lines = [];
-  const family = (angle, spacing, seed) => {
-    const a = (angle * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx;
-    for (let i = -14, offset = -14 * spacing; i <= 14; i++, offset += spacing * (0.55 + 0.9 * Math.abs(Math.sin(i * 1.7 + seed)))) {
-      const cx = 600 + nx * offset, cy = 450 + ny * offset;
-      lines.push({ d: `M${(cx - dx * 1200).toFixed(1)},${(cy - dy * 1200).toFixed(1)}L${(cx + dx * 1200).toFixed(1)},${(cy + dy * 1200).toFixed(1)}`, main: i % 4 === 0 });
-    }
-  };
-  family(-24, 64, 0.3);
-  family(62, 92, 1.9);
-  return lines;
-}
-
-const streets = streetGrid();
-// One walk along the streets (every leg runs at one of the two street angles), across the top where it stays visible above
-// the card on a phone and around it on a laptop.
-const walk = [[120, 520], [321, 431], [251, 299], [489, 193], [461, 140], [644, 59], [700, 165], [864, 92], [911, 180], [1094, 99]];
-const walkPath = walk.map(([x, y], index) => `${index ? "L" : "M"}${x},${y}`).join("");
-const lit = [walk[1], walk[3], walk[6], walk[9]];
-
-export function DuskArt() {
-  return <svg className="topo" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><filter id="dusk-glow" x="-2" y="-2" width="5" height="5"><feGaussianBlur stdDeviation="7"/></filter></defs>
-    {streets.map(({ d, main }, index) => <path key={index} d={d} stroke="var(--route)"
-      strokeOpacity={main ? 0.34 : 0.2} strokeWidth={main ? 2 : 1.1}/>)}
-    <path d={walkPath} fill="none" stroke="var(--yellow)" strokeOpacity=".8" strokeWidth="3"
-      strokeDasharray="6 7" strokeLinecap="round" strokeLinejoin="round"/>
-    {lit.map(([x, y]) => <g key={`${x},${y}`}>
-      <circle cx={x} cy={y} r="13" fill="var(--yellow)" opacity=".5" filter="url(#dusk-glow)"/>
-      <circle cx={x} cy={y} r="5" fill="var(--yellow)"/>
-    </g>)}
   </svg>;
 }

@@ -4,8 +4,11 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
 
 ## Color
 
-- **The brand accent is deep lagoon: `--accent` `#0A7F95` fills (primary buttons, the bottom-nav **+**, the logo mark, selected and done states) with white `--accent-ink` text on them (4.7:1), `--accent-dark` `#086A7C` for small text, links, borders and focus rings, and `--accent-line` `#3E9AAD` for edges (3.3:1). Walk routes are `--route` ultramarine (`#5B6CF0`), mirrored by `ROUTE_THEME` in `lib/map-style.mjs`; ultramarine is only for the map line and the marks that mirror it (map key, legend, done stop pins, stop rings, direction rails). Hearted walks use rose `--favorite` `#C2546B`, and their first stop carries a heart. No purple.**
+- **The brand accent is deep lagoon: `--accent` `#0A7F95` fills (primary buttons, the logo mark, selected and done states) with white `--accent-ink` text on them (4.7:1), `--accent-dark` `#086A7C` for small text, links, borders and focus rings, and `--accent-line` `#3E9AAD` for edges (3.3:1). Walk routes are `--route` ultramarine (`#5B6CF0`), mirrored by `ROUTE_THEME` in `lib/map-style.mjs`; ultramarine is only for the map line and the marks that mirror it (map key, legend, done stop pins, stop rings, direction rails). Hearted walks use rose `--favorite` `#C2546B`, and their first stop carries a heart. No purple.**
   Why: research (2026-12-01) found aqua, mint and green crowded (Beli, AllTrails, Citymapper, Transit, the MBTA ferry); deep lagoon holds up in daylight (4.4:1 on the cream) and reads as harbor water rather than any one app. Ultramarine keeps the route cool next to the lagoon but clearly apart from it, from Google Maps blue and from every T line, and passes on the map (3.9:1) and against the navy pins (3.3:1). Coral was the color-wheel opposite but sits between the Red and Orange Lines and next to the rose favorites.
+- **Walks you've finished are drawn in the walked green `--walked` / `ROUTE_THEME.walked` (#22A06B) on the map: their line, stop rings and glow. It wins over the favorite rose; the heart on stop 1 stays rose.**
+  Why: at a glance you see which walks you've done. It's the same green the walk already uses for legs walked and stops done, lighter than the Green Line.
+  <!-- 2026-12-02: "every route a user completed it should be green … on the general map" -->
 - **Selected states are never a tint alone: a selected chip or toggle gets the `--accent-dark` edge at 2px (border plus a 1px inset shadow) or a full `--accent` fill.**
   Why: the tint is about 1.1:1 against white and disappears outdoors.
   <!-- 2026-12-01: "Aqua + blue route", "Deeper rose + heart badge", "Palette + selected chips" -->
@@ -24,6 +27,11 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
   Why: a warm North End bakery-window serif gives the titles Boston character; the system face keeps body text fast and readable on Android, where Avenir is missing.
   <!-- 2026-11-29: founder picked Young Serif over Fraunces and Bricolage Grotesque -->
 
+- **Nothing on screen is under 13px (`--text-xs`), sentences people read are 16px, and labels are sentence case: no tracked all-caps.**
+  Why: /design-taste-frontend's type floor; 12px chips and spaced capitals were hard to read outdoors.
+  <!-- 2026-12-02: "using /design-taste-frontend rules critique the whole app … implement ALL" -->
+- **Grey text (`--muted`) is at least 7:1 on white and on the cream.** Why: grey carries whole sentences in this app.
+
 ## Motion
 
 - **Presses scale to `0.97` over `160ms var(--ease-out)`. Entrances use `var(--ease-out)`, and bottom sheets use `var(--ease-drawer)`. Never use the built-in `ease`, `ease-in` or `ease-in-out` keywords on `transform`.**
@@ -31,12 +39,31 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
   <!-- 2026-11-29: after /review-animations, "can you apply them" -->
 - **Hover effects that move or restyle a surface go inside `@media (hover: hover) and (pointer: fine)`.**
   Why: on phones a tap triggers hover, and an ungated hover leaves the element stuck in its hover state.
+- **Fine pointers get the hover layer: buttons step up 1px, linked cards lift 2px, photos that open something zoom to 1.03 in their frame, text links draw an underline.**
+  Why: /design-taste-frontend motion rules: every control answers the pointer.
 - **Every movement has a `prefers-reduced-motion: reduce` variant that keeps fades and drops motion. That includes JS smooth scrolling (use `scrollBehavior()` in `app/page.jsx`).**
   Why: people who turn motion down still get the state changes, just without the movement.
 - **Exits are faster than entrances** (e.g. the place card arrives in 200ms and leaves in 150ms; on phones 340ms in, 200ms out).
   Why: arriving is the moment the user watches, while leaving should get out of the way.
 
+- **Motion libraries have one job each: GSAP for a rare authored moment (the color cameo's entrance) and for driving Lenis; Lenis only for desktop wheel scroll inside Profile; Vanta WAVES on three.js only on the Profile cover, loaded when Profile opens. None of them run under reduced motion or on the map sheet (its page-scroll snapping is native).**
+  Why: the research arc (2026-12-03) keeps the phone a companion, not the activity; heavy effects stay where nobody is navigating.
+
+## Walking
+
+- **Bottom nav is Map | Profile. Starting a walk is Map's (Near me, Pick a place); logging a past walk is in Profile's Activity ("Log a past walk").**
+  Why: one canonical start; the old center Log button asked people to choose between two starts before they knew which fit.
+- **Who's coming is one control, "Walking with" (Solo / Date / Friends / Family), asked before Near me / Pick a place. It ranks the walk list and the suggestions; it is never also a filter.**
+- **Opening hours are said in words: Good now, Closes soon, A stop is closed, Hours unknown. Missing hours are never shown as closed. "Open now" is an opt-in filter, and map, list and counts use the same set.**
+- **The color cameo is optional and rare: once a walk, on one calm stretch, never near a turn, no score or streak.**
+- **iPhone browsers can't buzz; the app never promises a buzz. Pocket navigation hands each leg to Apple Maps or Google Maps.**
+- **Orange and Silver T badges keep near-black text: white fails contrast on those exact colors.**
+
 ## Copy
+
+- **Headings and form labels name a thing; they're never questions ("Date", "Walking with", "Your favorite stop"), and nothing ends in an exclamation mark. Buttons are a verb and what you get ("Sign in", "Find a next stop").**
+  Why: /design-taste-frontend copy rules: a label says what goes in, a question makes you stop and answer.
+- **No caption or label on a picture.** What a photo shows goes in its alt text; Google's author credit is the one exception (Google requires it).
 
 - **User-visible text calls it a "walk", never a plan, excursion or outing. The primary action is "Start walk". Internal ids, variable names and stored category values may keep their old names.**
   Why: one name for one thing, so people never wonder whether a "plan" and a "walk" are different.

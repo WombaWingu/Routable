@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
+import { AVAILABILITY_LABEL } from "../lib/availability.mjs";
 
 export const LINES = [
   { id: "Red", color: "#DA291C" },
@@ -43,7 +44,7 @@ export function costLabel(cost, note) {
 
 // A card's three facts: how long, what it costs, and who's done it (stops and the area are on the walk page and the map).
 export function summary(walk) {
-  const done = walk.completedUsers > 0 ? `${walk.completedUsers} ${walk.completedUsers === 1 ? "person" : "people"} completed` : null;
+  const done = walk.completedUsers > 0 ? `Walked by ${walk.completedUsers}` : null;
   return [duration(walk.durationMin), costLabel(walk.cost, walk.costNote), done].filter(Boolean).join(" · ");
 }
 
@@ -51,7 +52,7 @@ export function summary(walk) {
 function PlaceResults({ places, loading, onPick }) {
   if (!places.length && !loading) return null;
   return <section className="place-results" aria-labelledby="place-results-title">
-    <h3 id="place-results-title">Places{loading && <span className="spinner" aria-label="Searching places"/>}</h3>
+    <h2 id="place-results-title">Places{loading && <span className="spinner" aria-label="Searching places"/>}</h2>
     <ul>
       {places.map(place => <li key={place.placeId}>
         <button type="button" onClick={() => onPick(place)}>
@@ -70,7 +71,9 @@ function PlaceResults({ places, loading, onPick }) {
 // location fails, Pick a place takes the fill (same spots, only the fills swap) and one line says why.
 export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace }) {
   return <section className="what-now" aria-labelledby="what-now-title">
-    <h1 id="what-now-title">What now?</h1>
+    <h1 id="what-now-title">Your next stop</h1>
+    {/* who you're with first: it reorders the walks below and the suggestions, then Near me / Pick a place is the next tap */}
+    <CompanyChips company={company} onCompany={onCompany}/>
     <div className="what-now-actions">
       <button type="button" className={locationOff ? "what-now-secondary" : "what-now-primary"} disabled={locating} aria-busy={locating}
         onClick={onNearMe}>
@@ -80,7 +83,6 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
         <Icon name="arrive" size={18}/>Pick a place</button>
     </div>
     {problem && <p className="what-now-problem" role="alert">{problem}</p>}
-    <CompanyChips company={company} onCompany={onCompany}/>
   </section>;
 }
 
@@ -90,6 +92,12 @@ export function FavoritesChip({ on, count, onToggle }) {
   if (!on && count === 0) return null;
   return <button type="button" className="chip favorites-chip" aria-pressed={on} aria-label={`Favorites only, ${count}`} onClick={onToggle}>
     <Icon name="heart" size={16}/>{count}</button>;
+}
+
+// "Open now": opt-in. Hides walks with a stop known to be shut when you'd get there; unknown hours stay in.
+export function OpenNowChip({ on, onToggle }) {
+  return <button type="button" className="chip open-now-chip" aria-pressed={on} onClick={onToggle}>
+    <Icon name="clock" size={16}/>Open now</button>;
 }
 
 // One stop's Google photo as a square, the route drawing's grey until it loads (or when there's none).
@@ -107,20 +115,31 @@ export const routeKey = route => route.stops.map(stop => stop.placeId).join();
 
 // "Start here": routes from your location or a place you picked (Start here on its card). Same look as "Keep going".
 // building: the key of the suggestion being built; its card says so (and "Still building…" after 6 s), the others wait.
-const COMPANY = [["date", "Date"], ["friends", "Friends"], ["family", "Family"]];
+const COMPANY = [["solo", "Solo"], ["date", "Date"], ["friends", "Friends"], ["family", "Family"]];
 
 // one tap says who you're with, so the app proposes the next stop and nobody has to say it out loud
 function CompanyChips({ company, onCompany }) {
   if (!onCompany) return null;
   return <div className="company" role="radiogroup" aria-label="Who's with you?">
-    <span>Who’s with you?</span>
+    <span>Walking with</span>
     {COMPANY.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={company === id}
       className="chip" onClick={() => onCompany(id)}>{label}</button>)}
   </div>;
 }
 
+const INTENTS = [["eat", "Eat"], ["hang", "Hang out"], ["explore", "Explore"]];
+
+// The planner's known stops, numbered: A (where you start) and an optional B you already know.
+function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
+  return <li className="anchor-row">
+    <span className="anchor-badge" aria-hidden="true">{number}</span>
+    <span className="anchor-text"><strong>{name}</strong>{detail && <small>{detail}</small>}</span>
+    {onRemove && <button type="button" className="start-here-clear" aria-label={label} onClick={onRemove}><Icon name="close" size={16}/></button>}
+  </li>;
+}
+
 export function StartHere({ start, routes, lead = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
-  popular = [], onOpenWalk }) {
+  popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     setSlow(false);
@@ -137,7 +156,18 @@ export function StartHere({ start, routes, lead = null, error, onClear, onPick, 
     {error && <p className="start-here-error" role="alert">{error}</p>}
     {/* phones under 360 px: the chips fold in here instead of the "What now?" block */}
     <CompanyChips company={company} onCompany={onCompany}/>
-    {routes.length
+    {/* Known stops first. B is optional: one place is enough to start, and a second known place makes the third pick
+        fit the whole outing. Nothing here ever swaps a place you chose. */}
+    {(next || (onAddNext && routes.length > 0)) && <ol className="anchors" aria-label="Your stops so far">
+      <AnchorRow number={1} name={start.placeId ? start.name : "Your location"}/>
+      {next && <AnchorRow number={2} name={next.name} detail={nextMin ? `${nextMin} min walk from stop 1` : null}
+        onRemove={onRemoveNext} label={`Remove ${next.name}`}/>}
+    </ol>}
+    {!next && onAddNext && routes.length > 0 && <button type="button" className="add-anchor" onClick={onAddNext}>
+      <Icon name="plus" size={16}/>Add a place you already know</button>}
+    {next ? <ThirdStops thirds={thirds} next={next} onPick={onPick} building={building} buildError={buildError} slow={slow}
+        onStartTwo={start.placeId ? onStartTwo : null}/>
+    : routes.length
       ? <><p className="what-now-line">{lead ? `${lead}.` : ""} Tap one to start it.</p>
         <ul>
           {routes.map(route => { const key = routeKey(route); const busy = building === key; return <li key={key}>
@@ -160,27 +190,72 @@ export function StartHere({ start, routes, lead = null, error, onClear, onPick, 
             </button>
           </li>; })}
         </ul></>
-      : <><p>Nothing within 20 minutes of here yet. These are close to downtown:</p>
-        <ul className="search-empty-walks">{popular.map(walk => <li key={walk.id}>
-          <button type="button" className="inline-link" onClick={() => onOpenWalk(walk.id)}>{walk.title}<small>{walk.area}</small></button>
-        </li>)}</ul></>}
+      : <BuildFromHere start={start} build={build} onBuild={onBuild} popular={popular} onOpenWalk={onOpenWalk}/>}
   </section>;
+}
+
+// Third-stop choices after A and B: three different kinds of place, each with how far it is from B and why it fits.
+function ThirdStops({ thirds, next, onPick, building, buildError, slow, onStartTwo }) {
+  return <>
+    <h4 className="thirds-title" tabIndex={-1}>A third stop</h4>
+    {thirds.length
+      ? <ul className="thirds" aria-live="polite">{thirds.map(stop => { const key = routeKey({ stops: [next, stop] }); const busy = building === key;
+          return <li key={stop.placeId}>
+            <button type="button" className={busy ? "is-building" : ""} aria-busy={busy} disabled={Boolean(building) && !busy}
+              onClick={() => !busy && onPick({ stops: [next, stop] })}>
+              <span className="keep-going-head"><strong>{stop.name}</strong>
+                <span className="keep-going-time">{busy ? <><span className="spinner" aria-hidden="true"/>{slow ? "Still building…" : "Building…"}</>
+                  : <><Icon name="walk" size={14}/>{stop.walkMin} min</>}</span></span>
+              <small>{stop.reason}</small>
+              <span className="thirds-action">Add to walk</span>
+              {buildError === key && <small className="keep-going-error" role="alert">Couldn’t build this walk. Tap to try again.</small>}
+            </button>
+          </li>; })}</ul>
+      : <p>Nothing open fits within 15 minutes of {next.name}. Start with your two stops, or change the second one.</p>}
+    {onStartTwo && <button type="button" className="plan-secondary thirds-two" disabled={Boolean(building)} onClick={onStartTwo}>Start with 2 stops</button>}
+  </>;
+}
+
+// No curated walk near the start (Dorchester, say): say so plainly, then offer to put one together from Google's places
+// nearby, clearly marked as not a Routable walk. Too little nearby: hand over to Google Maps rather than invent a walk.
+function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
+  return <div className="build-here">
+    <p>Routable doesn’t have a walk near {start.placeId ? start.name : "you"} yet. Want one put together from places nearby?</p>
+    <div className="build-here-intents" role="group" aria-label="What for">
+      {INTENTS.map(([id, label]) => <button key={id} type="button" className="chip" aria-pressed={build?.intent === id}
+        aria-busy={build?.intent === id && build.status === "building"} disabled={build?.status === "building"} onClick={() => onBuild(id)}>
+        {build?.intent === id && build.status === "building" && <span className="spinner" aria-hidden="true"/>}{label}</button>)}
+    </div>
+    {build?.status === "none" && <p className="build-here-none" role="status">Not enough places nearby to make a walk.{" "}
+      <a href={build.mapsLink} target="_blank" rel="noreferrer">Look in Google Maps <Icon name="external" size={13}/></a></p>}
+    {build?.status === "error" && <p className="start-here-error" role="alert">Couldn’t reach Google’s places. Try again in a moment.</p>}
+    {popular.length > 0 && <>
+      <p className="build-here-or">Or one of the walks people like most:</p>
+      <ul className="search-empty-walks">{popular.map(walk => <li key={walk.id}>
+        <button type="button" className="inline-link" onClick={() => onOpenWalk(walk.id)}>{walk.title}<small>{walk.area}</small></button>
+      </li>)}</ul>
+    </>}
+  </div>;
 }
 
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
   tab = "all", favoriteIds = new Set(), whatNow = null, startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [],
-  picking = false }) {
+  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic }) {
   // Picking where you are: the search shows places only, so a walk card can't be mistaken for "here".
   const placesOnly = picking && query;
   return <section className="route-list" aria-label="What now and walks">
     {whatNow}
     {status && <p className="routes-status" role="status">{status}</p>}
+    {scopeBar}
     {filterBar}
     {startSlot}
     <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace}/>
 
     {!placesOnly && <>
-    <h2 id="more-walks" className="list-title">{tab === "favorites" ? "Favorites" : "Explore Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}</span></h2>
+    <div className="list-head">
+      <h2 id="more-walks" className="list-title">{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}{companyNote && ` · ${companyNote}`}</span></h2>
+      {listControl}
+    </div>
     <ul className="route-cards">
       {walks.map(walk => {
         return <li key={walk.id}>
@@ -192,8 +267,15 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
                 <path d="M12 20.5s-7.5-4.6-7.5-10.6A4.4 4.4 0 0 1 12 7.1a4.4 4.4 0 0 1 7.5 2.8c0 6-7.5 10.6-7.5 10.6z" fill="currentColor"/></svg>}
             </span>
             <span className="route-card-meta">{summary(walk)}</span>
+            {walk.sharedBy && <span className="route-card-shared">Shared by {walk.sharedBy}</span>}
+            {/* only what changes the plan: a stop closing or closed when you'd get there */}
+            {["closes-soon", "closed"].includes(availability?.get(walk.id)) && <span className={`route-card-hours is-${availability.get(walk.id)}`}>
+              {AVAILABILITY_LABEL[availability.get(walk.id)]}</span>}
             {walk.tStation && <span className="t-chip" style={lineChipColors(walk.tLines?.[0])}>
               <Icon name="train" size={14}/>{walk.tStation}
+              {/* a station on more than one line: a dot for each other line, like the walk page's "Orange / Green" */}
+              {[...new Set((walk.tLines ?? []).map(lineFamily))].slice(1).map(id =>
+                <span key={id} className="line-dot t-chip-extra" style={{ background: lineInfo(id)?.color }} aria-hidden="true"/>)}
             </span>}
             </span>
           </button>
@@ -204,8 +286,13 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     {hiddenByFilters > 0 && <p className="filter-hidden" role="status">
       {hiddenByFilters === 1 ? "1 more walk matches" : `${hiddenByFilters} more walks match`} your search with filters off.
       <button type="button" className="inline-link" onClick={onShowHidden}>Show {hiddenByFilters === 1 ? "it" : "them"}</button></p>}
-    {!walks.length && tab === "favorites" && !filtered && <p className="route-empty">No favorites yet. Open a walk and tap the heart to save it here.</p>}
-    {!walks.length && !(tab === "favorites" && !filtered) && (query && !filterCount && !hiddenByFilters
+    {!walks.length && tab === "friends" && !query && <div className="route-empty search-empty" role="status">
+      <p>No shared walks yet. When friends share a walk, it shows up here and on the map.</p>
+      <button type="button" className="plan-secondary" onClick={onExplorePublic}>Explore public walks</button>
+    </div>}
+    {!walks.length && tab === "friends" && query && <p className="route-empty">No friends’ walks match <b>“{query}”</b>.</p>}
+    {!walks.length && tab !== "friends" && tab === "favorites" && !filtered && <p className="route-empty">No favorites yet. Open a walk and tap the heart to save it here.</p>}
+    {!walks.length && tab !== "friends" && !(tab === "favorites" && !filtered) && (query && !filterCount && !hiddenByFilters
       // a search with no filters on: say what was searched, and offer a way on (never "filters" when there are none)
       ? <div className="route-empty search-empty" role="status">
           <p>{places.length || placesLoading ? <>No walks match <b>“{query}”</b>. The places above may still help.</>

@@ -3,7 +3,8 @@
 // The moments of doing a walk: arriving at a stop (the arrival card and its undo toast) and the finds
 // on the stretch you're walking (hint cards you check in with a photo).
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import gsap from "gsap";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
@@ -12,28 +13,32 @@ import { minutesLabel } from "../lib/directions.mjs";
 import { FIND_RADIUS_M, checkFind, saveFound, shrinkPhoto } from "../lib/finds.mjs";
 import { RouteThumb } from "./profile";
 import { PhotoCredit } from "./photo-credit";
+import { RouteSketch } from "./route-list";
 
-// First walk only: one screen on how a walk goes, before the first Start walk. "Start walk" goes on;
-// closing it (or Escape) just goes back to the walk page. It never shows again on this device.
+// "How a walk works": opened from the walk page's link or the ? while walking, never in the way of Start walk.
+// The first walk on a device explains itself in place instead (a hint line at the first stretch and first stop).
 const HOW_KEY = "routable.howItWorks.v1";
 export function seenHowItWorks() {
   try { return localStorage.getItem(HOW_KEY) === "1"; } catch { return true; } // no storage: don't nag every time
+}
+export function markSeenHowItWorks() {
+  try { localStorage.setItem(HOW_KEY, "1"); } catch {}
 }
 // walking: opened from the "?" during a walk, so it only explains (no Start walk; closing goes back to the walk).
 export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
   const dialog = useRef(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
   function start() {
-    try { localStorage.setItem(HOW_KEY, "1"); } catch {}
+    markSeenHowItWorks();
     onStart();
   }
   const steps = [
     ["Start walk", "Follow the map to the first stop. Turn-by-turn directions show between stops."],
     hasFinds && ["Finds on the way", "Some stretches hide a Boston detail. Tap the finds row for a hint, then photograph it when you spot it."],
-    ["Buzz means look", "With Buzz on, the phone buzzes when it’s time to look: a turn, the stop, or the wrong way. Keep Routable open with the screen on."],
-    ["We’re here", "Tap it when you arrive. You’ll see what to order there and how far the next stop is."],
-    ["Snap on the way", "Between stops there’s a photo idea for the stretch. Take one if you like; they collect at the end."],
-    ["Pick a favorite", "Choose your favorite stop as you go, then share the walk with your group at the end."],
+    ["Buzz means look", "With the compass on, the phone can buzz when it’s time to look: a turn, the stop, or the wrong way."],
+    ["I’m here / We’re here", "Tap it when you arrive. The card shows the stop and how far the next one is; drag it down to see the map."],
+    ["A photo dare on the way", "Each stretch has one. Take it if you like: the photos develop at the end."],
+    ["Pick a favorite", "At the end, pick your favorite stop and send the photos to your group."],
     walking && ["Stops and ending", "Tap Stops to see the whole walk. End stops it; Resume on the walk page picks it back up."],
     walking && ["Can’t see yourself?", "Allow location for this site in your browser settings. Turn-by-turn between stops still shows."],
   ].filter(Boolean);
@@ -53,7 +58,7 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
 }
 
 // A stop's Google photo with the credit Google requires; nothing at all when the place has no photo.
-function StopPhoto({ placeId, className }) {
+function StopPhoto({ placeId, className, walk = null }) {
   const [photo, setPhoto] = useState(undefined); // undefined: loading, null: none
   useEffect(() => {
     let active = true;
@@ -63,7 +68,9 @@ function StopPhoto({ placeId, className }) {
     return () => { active = false; };
   }, [placeId]);
   if (photo === null) return null;
-  return <figure className={`stop-hero ${className} ${photo ? "is-ready" : ""}`}>
+  return <figure className={`stop-hero ${className} ${photo ? "is-ready" : ""}`} data-sheet-drag>
+    {/* while the photo loads: the walk's own drawing, not a grey box */}
+    {walk && <RouteSketch walk={walk}/>}
     {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
     {photo && <img src={photo.src} alt=""/>}
     <PhotoCredit author={photo?.author}/>
@@ -86,9 +93,30 @@ function StopProgress({ here, total, skipped = [] }) {
   </div>;
 }
 
-// Snap something on the way: a camera button in the walking strip. It never blocks the walk: the photo saves
-// quietly, and the shots of this stretch line up next to the button as small thumbnails.
-export function SnapButton({ prompt = null, shots = [], onPhoto }) {
+// The photo dare for this stretch: who it's for and what to find, then Snap. Photos go on the walk's roll and stay
+// frosted until the finish card, where they develop together. It never blocks the walk.
+// Color cameo: a rare, optional "notice something" on one calm stretch. It arrives once (a short rise from where the
+// photo dare sits, GSAP so the swatch can land a beat after the card); reduced motion gets a plain fade.
+export function ColorCameo({ color, onDismiss }) {
+  const card = useRef(null);
+  useLayoutEffect(() => {
+    const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const ctx = gsap.context(() => {
+      if (reduce) { gsap.from(card.current, { opacity: 0, duration: 0.2 }); return; }
+      gsap.timeline({ defaults: { ease: "expo.out" } })
+        .from(card.current, { y: 10, opacity: 0, duration: 0.32 })
+        .from(".cameo-swatch", { scale: 0.6, opacity: 0, duration: 0.36 }, 0.08);
+    }, card);
+    return () => ctx.revert();
+  }, []);
+  return <div ref={card} className="cameo" role="status">
+    <span className={`cameo-swatch hunt-${color}`} aria-hidden="true"/>
+    <span className="cameo-text"><strong>Color cameo</strong>Something {color} turned up on this stretch. Snap it if you see it.</span>
+    <button type="button" className="inline-link" onClick={onDismiss}>Not now</button>
+  </div>;
+}
+
+export function SnapButton({ prompt = null, dare = null, taken = 0, roll = [], onPhoto }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function take(event) {
@@ -107,82 +135,90 @@ export function SnapButton({ prompt = null, shots = [], onPhoto }) {
       setBusy(false);
     }
   }
-  return <div className="snap">
-    {prompt && <p className="snap-prompt">{prompt}</p>}
-    <label className={`snap-take ${busy ? "is-busy" : ""}`}>
-      <input type="file" accept="image/*" capture="environment" onChange={take} disabled={busy} aria-label="Take a photo on the way"/>
-      <HugeiconsIcon icon={Camera01Icon} size={18}/>{busy ? "Saving…" : "Snap"}
-    </label>
-    {shots.length > 0 && <ul className="snap-shots" aria-label={`${shots.length} ${shots.length === 1 ? "photo" : "photos"} on this stretch`}>
-      {shots.slice(-4).map(shot => <li key={shot.at}><img src={shot.photo} alt=""/></li>)}
-      {shots.length > 4 && <li className="snap-more" aria-hidden="true">+{shots.length - 4}</li>}
-    </ul>}
+  const latest = roll.at(-1);
+  return <div className={`snap ${taken ? "is-done" : ""}`}>
+    {prompt && <p className="snap-prompt">
+      {taken > 0 && <span className="snap-check"><Icon name="check" size={14}/><span className="sr-only">Done: </span></span>}
+      <span>{dare && <b>{dare}: </b>}{dare ? prompt[0].toLowerCase() + prompt.slice(1) : prompt}</span></p>}
+    <div className="snap-row">
+      <label className={`snap-take ${busy ? "is-busy" : ""}`}>
+        <input type="file" accept="image/*" capture="environment" onChange={take} disabled={busy} aria-label={taken ? "Take another photo" : "Take a photo for this dare"}/>
+        <HugeiconsIcon icon={Camera01Icon} size={18}/>{busy ? "Saving…" : taken ? "Another" : "Snap"}
+      </label>
+      {roll.length > 0 && <span className="snap-roll" role="status">
+        <span className="snap-roll-frame" aria-hidden="true"><img key={latest.at} src={latest.photo} alt=""/></span>
+        {roll.length} on the roll
+      </span>}
+    </div>
     {error && <p className="find-error" role="alert">{error}</p>}
   </div>;
 }
 
-// Arrived at a stop: the place first (its photo and name), what to get there, then your favorite so far.
-export function ArrivalCard({ stop, order, visited, here = visited.length - 1, skipped = [], total, pick, onPick }) {
+// Arrived at a stop: the place first (its photo and name), what to get there, and where you are on the walk.
+// The photo and name are a drag handle for the sheet (page.jsx): pulled down, only the name and the bar stay.
+export function ArrivalCard({ stop, walk = null, order, here, skipped = [], total, hint = null }) {
   return <div className="arrival">
-    <StopPhoto placeId={stop.placeId} className="arrival-photo"/>
+    <StopPhoto placeId={stop.placeId} walk={walk} className="arrival-photo"/>
     <div className="arrival-body">
-      <h2 id="walk-title">{stop.name}</h2>
+      <h2 id="walk-title" data-sheet-drag>{stop.name}</h2>
       {total > 1 && <StopProgress here={here} total={total} skipped={skipped}/>}
       {(order || stop.note) && <p className="arrival-note">{order ? <>Order: <b>{order}</b></> : stop.note}</p>}
-      {visited.length >= 2 && <div className="arrival-picks" role="group" aria-labelledby="arrival-picks-title">
-        <h3 id="arrival-picks-title">Favorite so far?</h3>
-        {visited.map(item => <button key={item.id ?? item.name} type="button" aria-pressed={pick === item.name}
-          onClick={() => onPick(pick === item.name ? null : item.name)}>
-          <span>{item.name}</span>{pick === item.name && <Icon name="check" size={16}/>}
-        </button>)}
-      </div>}
+      {hint && <p className="walk-hint">{hint}</p>}
     </div>
   </div>;
 }
 
-// The end of a walk: first the walk you just did and what it added up to, then your favorite stop (its photo
-// when you've picked one, or the stops to pick from), then finds and the route. Sharing and Done are in the bar.
-// Time under 3 minutes means the walk was tapped through, so it's left out rather than shown as "1 min".
+// The end of a walk: the walk you just did, then the roll (the photos taken on the way develop here, each with the
+// dare it answered), your favorite stop (its photo once picked, or the stops to pick from), then what it added up to,
+// finds and the route. Sharing and Done are in the bar. Time under 3 minutes means the walk was tapped through, so it's
+// left out rather than shown as "1 min".
 export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [] }) {
   const favorite = walk.stops.find(stop => stop.name === pick) ?? null;
   const seen = walk.stops.filter((_, index) => !skipped.includes(index)); // a skipped stop can't be your favorite
   const foundShots = finds.filter(find => found[find.id]);
+  const facts = [
+    skipped.length ? `${seen.length} of ${walk.stops.length} stops` : `${walk.stops.length} stops`,
+    Number(stats.miles) < 0.1 ? "under 0.1 mi" : `${stats.miles} mi`,
+    took >= 3 && minutesLabel(took),
+    finds.length > 0 && `${foundShots.length} of ${finds.length} finds`,
+  ].filter(Boolean);
   return <section className="finish" aria-labelledby="walk-title">
     <div className="finish-head">
       <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>
       <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You did {walk.title}</h2>
-      <dl className="finish-stats">
-        <div><dt>{skipped.length ? "Stops visited" : "Stops"}</dt><dd>{skipped.length ? `${seen.length} of ${walk.stops.length}` : walk.stops.length}</dd></div>
-        <div><dt>Distance</dt><dd>{Number(stats.miles) < 0.1 ? "under 0.1 mi" : `${stats.miles} mi`}</dd></div>
-        {took >= 3 && <div><dt>Time</dt><dd>{minutesLabel(took)}</dd></div>}
-        {finds.length > 0 && <div><dt>Finds</dt><dd>{foundShots.length}/{finds.length}</dd></div>}
-      </dl>
+      <p className="finish-line">{facts.join(" · ")}</p>
     </div>
+    {shots.length > 0 && <section className="finish-roll" aria-labelledby="roll-title">
+      <h3 id="roll-title">Your roll <span>{shots.length}</span></h3>
+      <ul>{shots.map((shot, index) => <li key={shot.at} style={{ "--i": Math.min(index, 8) }}>
+        <figure>
+          {/* the dare stays with the photo for screen readers; no caption under the picture */}
+          <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
+        </figure>
+      </li>)}</ul>
+    </section>}
     {favorite
       ? <div className="finish-favorite">
           <StopPhoto key={favorite.name} placeId={favorite.placeId} className="finish-photo"/>
           <div className="finish-favorite-name">
-            <p><span>Favorite stop</span><strong>{favorite.name}</strong></p>
+            <p><span>Favorite stop</span><strong className={favorite.name.length > 28 ? "is-long" : ""}>{favorite.name}</strong></p>
             <button type="button" className="inline-link" onClick={() => onPick(null)}>Change</button>
           </div>
         </div>
       : <div className="finish-ask" role="group" aria-labelledby="finish-ask-title">
-          <h3 id="finish-ask-title">Favorite stop?</h3>
+          <h3 id="finish-ask-title">Your favorite stop</h3>
           {walk.stops.map((stop, index) => !skipped.includes(index) && <button key={stop.id ?? stop.name} type="button" onClick={() => onPick(stop.name)}>
             <span className="finish-ask-number" aria-hidden="true">{index + 1}</span>
             <span><strong>{stop.name}</strong>{stop.note && <small>{stop.note}</small>}</span>
           </button>)}
         </div>}
     <div className="finish-facts">
-      {shots.length > 0 && <section className="along-the-way" aria-labelledby="along-title">
-        <h3 id="along-title">Along the way <span>{shots.length}</span></h3>
-        <ul>{shots.map(shot => <li key={shot.at}>
-          <img src={shot.photo} alt={shot.to ? `On the way to ${shot.to}` : "On the way"}/>
+      {foundShots.length > 0 && <section className="finish-found" aria-labelledby="found-title">
+        <h3 id="found-title">Finds</h3>
+        <ul className="finish-finds">{foundShots.map(find => <li key={find.id}>
+          <img src={found[find.id].photo} alt={find.name}/>
         </li>)}</ul>
       </section>}
-      {foundShots.length > 0 && <ul className="finish-finds">{foundShots.map(find => <li key={find.id}>
-        <img src={found[find.id].photo} alt={find.name}/>
-      </li>)}</ul>}
       {walk.path?.length > 1 && <div className="finish-route"><RouteThumb path={walk.path}/></div>}
       {actions}
     </div>
@@ -195,17 +231,20 @@ export function NextLeg({ stop, minutes }) {
     {minutes != null && <em>{minutesLabel(minutes)}</em>}</p>;
 }
 
-// "Arrived at Mike's · Undo" for 5 seconds after tapping We're here, in case it was a slip; the same toast says
+// "Arrived at Mike's · Undo" for 5 seconds after tapping Here, in case it was a slip; the same toast says
 // "Walk ended at stop 2 of 4 · Resume". After 5 s it leaves (150 ms, quicker than its 200 ms entrance).
+// While a finger or the focus is on it, it waits (a time limit you can stop), and gets its 5 s again after.
 export function ArrivalToast({ text, action = "Undo", onAction, low = false }) {
   const [state, setState] = useState("shown"); // shown | leaving | gone
+  const [held, setHeld] = useState(false);
   useEffect(() => {
-    if (state === "gone") return;
+    if (state === "gone" || held) return;
     const timer = setTimeout(() => setState(state === "shown" ? "leaving" : "gone"), state === "shown" ? 5000 : 150);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [state, held]);
   if (state === "gone") return null;
-  return <div className={`arrival-toast ${low ? "is-low" : ""} ${state === "leaving" ? "is-leaving" : ""}`} role="status">
+  return <div className={`arrival-toast ${low ? "is-low" : ""} ${state === "leaving" ? "is-leaving" : ""}`} role="status"
+    onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
     <span>{text}</span>
     <button type="button" onClick={onAction}>{action}</button>
   </div>;

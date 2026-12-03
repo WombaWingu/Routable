@@ -25,6 +25,8 @@ const FIXTURES = {
       find("d2", "The harbor fog sculpture", "On the Greenway near Long Wharf, a sculpture that breathes mist.")],
     found: { d1: { photo: svgPhoto("found", "#2B6CC4") } },
     location: null, stats: { miles: "0.8" }, took: 74, pick: "Rose Kennedy Greenway",
+    shots: [["The best window on this block", "#C2546B"], ["Something the other one hasn’t noticed yet", "#0A7F95"], ["The two of you in a reflection", "#5B6CF0"]]
+      .map(([prompt, color], i) => ({ photo: svgPhoto(`${i + 1}`, color), at: `2026-12-02T20:0${i}:00Z`, prompt, to: "Long Wharf" })),
   },
   // Every field at its realistic worst: a custom walk title at the editor's 60-character limit, Google place names as
   // long as they come, a dropped pin with no place id (no photo), a place whose photo fails (offline / bad id),
@@ -44,6 +46,8 @@ const FIXTURES = {
       i % 3 === 0 ? "Look up above the second-floor windows on the corner: a weathered painted sign for a ship chandler that closed in 1931, half covered by a fire escape." : "Look down at the curb.",
       i === 3 ? "Built in 1874, reportedly to block a neighbor’s view; it’s about ten feet wide at its widest." : null)),
     found: Object.fromEntries([0, 3, 7].map(i => [`w${i}`, { photo: svgPhoto(`#${i + 1}`, "#0B7A3B") }])),
+    shots: Array.from({ length: 9 }, (_, i) => ({ photo: svgPhoto(`${i + 1}`, "#575B53"), at: `2026-12-02T21:0${i}:00Z`, to: "Long Wharf",
+      prompt: i === 2 ? null : i % 2 ? "Whoever spots a clock first takes this one, and the other one has to pose under it" : "Something red" })),
     location: [42.3700, -71.0600], stats: { miles: "12.4" }, took: 245, pick: "Christopher Columbus Waterfront Park and Rose Kennedy Rose Garden",
   },
   empty: {
@@ -75,7 +79,8 @@ export default function WalkMomentsDev() {
 
   return <main className="dev-moments">
     <section className="dev-frame bottom-sheet-like" aria-label="Arrival card">
-      <ArrivalCard stop={f.here} order={f.order} visited={f.visited} total={f.walk.stops.length + (data === "worst" ? 9 : 1)} pick={pick} onPick={setPick}/>
+      <ArrivalCard stop={f.here} walk={f.walk} order={f.order} here={f.visited.length - 1} total={f.walk.stops.length + (data === "worst" ? 9 : 1)}
+        hint={data === "demo" ? "Drag the card down to see the map. Your favorite stop gets picked at the end." : null}/>
       <div className="plan-bar arrival-bar"><NextLeg stop={f.next} minutes={f.nextMinutes}/>
         <button type="button" className="plan-primary">Walk to {f.next.name}</button></div>
     </section>
@@ -84,7 +89,7 @@ export default function WalkMomentsDev() {
       {!f.finds.length && <p className="dev-note">(0 finds: the row is hidden)</p>}
     </section>
     <section className="dev-frame bottom-sheet-like" aria-label="Finish card">
-      <FinishCard walk={f.walk} skipped={data === "worst" ? [1] : []} stats={f.stats} took={f.took} pick={pick} onPick={setPick} finds={f.finds} found={found}
+      <FinishCard walk={f.walk} skipped={data === "worst" ? [1] : []} stats={f.stats} took={f.took} pick={pick} onPick={setPick} finds={f.finds} found={found} shots={f.shots ?? []}
         actions={<div className="finish-actions"><button type="button" className="plan-secondary">Walk it again</button></div>}/>
     </section>
     <nav className="dev-toggle" aria-label="Fixture">

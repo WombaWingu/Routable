@@ -11,3 +11,6 @@
 *.log
 # design-checker cache (local)
 .impeccable/hook.cache.json
+
+# design-taste-frontend checker output
+.taste-skill/
