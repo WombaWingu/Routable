@@ -247,6 +247,7 @@ function placePin({ map, maps }, { point, name, placeId, primaryType, reached = 
 }
 
 // Zoomed in, the stops of routes that anyone has completed show a little card of photos.
+const POPULAR_STOPS_ZOOM = 15; // a first guess to field-test, not a standard
 const PHOTO_ZOOM = 16; // one level out from 17 shows twice the area
 const PHOTO_MIN_USERS = 1;
 
@@ -412,8 +413,10 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   // Exploring: our own place markers instead of Google's icons (or Google's if ours can't load). A walk is open, or a
   // place is selected (its card is open): no place icons at all, so only the walk's stops or that place show.
   const focused = Boolean(activeWalkId) || Boolean(highlight?.point);
-  const overviewStops = useMemo(() => focused || walk.stops.length ? [] : popularMapStops(walks, popularIds),
-    [focused, walk.stops.length, walks, popularIds]);
+  // Level of detail: zoomed out, each popular walk is one anchor; from street level, all its stops.
+  const cityView = zoom < POPULAR_STOPS_ZOOM;
+  const overviewStops = useMemo(() => focused || walk.stops.length ? [] : popularMapStops(walks, popularIds, { anchorsOnly: cityView }),
+    [focused, walk.stops.length, walks, popularIds, cityView]);
   const overviewPlaceIds = useMemo(() => new Set(overviewStops.map(({ stop }) => stop.placeId)), [overviewStops]);
   // Stops that can get a photo card while browsing: every stop with a Google place on any route that at least one person
   // have completed (not only the few highlighted as popular), once per place.

@@ -10,6 +10,7 @@ import { buzz } from "./haptics";
 import { distanceLabel, minutesLabel, timeLabel } from "../lib/directions.mjs";
 
 export const TRAVEL_MODES = [["WALKING", "Walk", "walk"], ["BICYCLING", "Bike", "bike"], ["TRANSIT", "T", "train"], ["DRIVING", "Drive", "car"]];
+const APPLE_MODE = { WALKING: "w", TRANSIT: "r", DRIVING: "d" }; // Apple Maps has no bike mode: walking
 const GOOGLE_MODE = { WALKING: "walking", BICYCLING: "bicycling", TRANSIT: "transit", DRIVING: "driving" };
 const LOADING = { WALKING: "walking", BICYCLING: "bike", TRANSIT: "transit", DRIVING: "driving" };
 const SEGMENT = { walk: ["Walk", "walk"], bike: ["Bike", "bike"], drive: ["Drive", "car"] };
@@ -56,6 +57,7 @@ function TransitSegment({ segment, focused, onFocus }) {
 
 export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, onBack, onRetry, arrive = null }) {
   const { status, result, error } = state;
+  const appleMaps = `https://maps.apple.com/?daddr=${target.point.join(",")}&dirflg=${APPLE_MODE[mode] ?? "w"}`;
   const googleMaps = `https://www.google.com/maps/dir/?api=1&destination=${target.point.join(",")}${target.placeId ? `&destination_place_id=${target.placeId}` : ""}&travelmode=${GOOGLE_MODE[mode] ?? "walking"}`;
 
   return <div className="directions-panel">
@@ -102,7 +104,10 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
     </>}
 
     <BuzzTest/>
-    {status !== "error" && <p className="dir-voice"><a href={googleMaps} target="_blank" rel="noreferrer">Want voice navigation? Open in Google Maps <Icon name="external" size={13}/></a></p>}
+    {/* A web page can't follow you with the screen locked, so pocket navigation is handed to the phone's map app. */}
+    {status !== "error" && <p className="dir-voice">Phone in your pocket? Open this leg for spoken turns:{" "}
+      <a href={appleMaps} target="_blank" rel="noreferrer">Apple Maps <Icon name="external" size={13}/></a>{" "}
+      <a href={googleMaps} target="_blank" rel="noreferrer">Google Maps <Icon name="external" size={13}/></a></p>}
   </div>;
 }
 
@@ -110,8 +115,7 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
 function BuzzTest() {
   const [result, setResult] = useState("");
   const say = { vibrate: "Sent a vibration. Felt nothing? Check the phone isn't on silent or Do Not Disturb.",
-    "ios-tap": "Sent 3 iPhone taps. Felt nothing? Turn on Settings › Sounds & Haptics › System Haptics.",
-    none: "This browser can't buzz (needs Android Chrome, or Safari on iOS 18 or later)." };
+    none: "This browser can't buzz. On iPhone, open this leg in Apple Maps for spoken turns with the phone in your pocket." };
   return <p className="dir-buzz-test">
     <button type="button" className="catalog-button" onClick={() => setResult(say[buzz("arrive")])}>Test buzz</button>
     {result && <small role="status">{result}</small>}

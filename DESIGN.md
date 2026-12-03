@@ -4,7 +4,7 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
 
 ## Color
 
-- **The brand accent is deep lagoon: `--accent` `#0A7F95` fills (primary buttons, the bottom-nav **+**, the logo mark, selected and done states) with white `--accent-ink` text on them (4.7:1), `--accent-dark` `#086A7C` for small text, links, borders and focus rings, and `--accent-line` `#3E9AAD` for edges (3.3:1). Walk routes are `--route` ultramarine (`#5B6CF0`), mirrored by `ROUTE_THEME` in `lib/map-style.mjs`; ultramarine is only for the map line and the marks that mirror it (map key, legend, done stop pins, stop rings, direction rails). Hearted walks use rose `--favorite` `#C2546B`, and their first stop carries a heart. No purple.**
+- **The brand accent is deep lagoon: `--accent` `#0A7F95` fills (primary buttons, the logo mark, selected and done states) with white `--accent-ink` text on them (4.7:1), `--accent-dark` `#086A7C` for small text, links, borders and focus rings, and `--accent-line` `#3E9AAD` for edges (3.3:1). Walk routes are `--route` ultramarine (`#5B6CF0`), mirrored by `ROUTE_THEME` in `lib/map-style.mjs`; ultramarine is only for the map line and the marks that mirror it (map key, legend, done stop pins, stop rings, direction rails). Hearted walks use rose `--favorite` `#C2546B`, and their first stop carries a heart. No purple.**
   Why: research (2026-12-01) found aqua, mint and green crowded (Beli, AllTrails, Citymapper, Transit, the MBTA ferry); deep lagoon holds up in daylight (4.4:1 on the cream) and reads as harbor water rather than any one app. Ultramarine keeps the route cool next to the lagoon but clearly apart from it, from Google Maps blue and from every T line, and passes on the map (3.9:1) and against the navy pins (3.3:1). Coral was the color-wheel opposite but sits between the Red and Orange Lines and next to the rose favorites.
 - **Walks you've finished are drawn in the walked green `--walked` / `ROUTE_THEME.walked` (#22A06B) on the map: their line, stop rings and glow. It wins over the favorite rose; the heart on stop 1 stays rose.**
   Why: at a glance you see which walks you've done. It's the same green the walk already uses for legs walked and stops done, lighter than the Green Line.
@@ -45,6 +45,19 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
   Why: people who turn motion down still get the state changes, just without the movement.
 - **Exits are faster than entrances** (e.g. the place card arrives in 200ms and leaves in 150ms; on phones 340ms in, 200ms out).
   Why: arriving is the moment the user watches, while leaving should get out of the way.
+
+- **Motion libraries have one job each: GSAP for a rare authored moment (the color cameo's entrance) and for driving Lenis; Lenis only for desktop wheel scroll inside Profile; Vanta WAVES on three.js only on the Profile cover, loaded when Profile opens. None of them run under reduced motion or on the map sheet (its page-scroll snapping is native).**
+  Why: the research arc (2026-12-03) keeps the phone a companion, not the activity; heavy effects stay where nobody is navigating.
+
+## Walking
+
+- **Bottom nav is Map | Profile. Starting a walk is Map's (Near me, Pick a place); logging a past walk is in Profile's Activity ("Log a past walk").**
+  Why: one canonical start; the old center Log button asked people to choose between two starts before they knew which fit.
+- **Who's coming is one control, "Walking with" (Solo / Date / Friends / Family), asked before Near me / Pick a place. It ranks the walk list and the suggestions; it is never also a filter.**
+- **Opening hours are said in words: Good now, Closes soon, A stop is closed, Hours unknown. Missing hours are never shown as closed. "Open now" is an opt-in filter, and map, list and counts use the same set.**
+- **The color cameo is optional and rare: once a walk, on one calm stretch, never near a turn, no score or streak.**
+- **iPhone browsers can't buzz; the app never promises a buzz. Pocket navigation hands each leg to Apple Maps or Google Maps.**
+- **Orange and Silver T badges keep near-black text: white fails contrast on those exact colors.**
 
 ## Copy
 

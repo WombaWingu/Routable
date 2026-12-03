@@ -3,7 +3,8 @@
 // The moments of doing a walk: arriving at a stop (the arrival card and its undo toast) and the finds
 // on the stretch you're walking (hint cards you check in with a photo).
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import gsap from "gsap";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
@@ -94,6 +95,27 @@ function StopProgress({ here, total, skipped = [] }) {
 
 // The photo dare for this stretch: who it's for and what to find, then Snap. Photos go on the walk's roll and stay
 // frosted until the finish card, where they develop together. It never blocks the walk.
+// Color cameo: a rare, optional "notice something" on one calm stretch. It arrives once (a short rise from where the
+// photo dare sits, GSAP so the swatch can land a beat after the card); reduced motion gets a plain fade.
+export function ColorCameo({ color, onDismiss }) {
+  const card = useRef(null);
+  useLayoutEffect(() => {
+    const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const ctx = gsap.context(() => {
+      if (reduce) { gsap.from(card.current, { opacity: 0, duration: 0.2 }); return; }
+      gsap.timeline({ defaults: { ease: "expo.out" } })
+        .from(card.current, { y: 10, opacity: 0, duration: 0.32 })
+        .from(".cameo-swatch", { scale: 0.6, opacity: 0, duration: 0.36 }, 0.08);
+    }, card);
+    return () => ctx.revert();
+  }, []);
+  return <div ref={card} className="cameo" role="status">
+    <span className={`cameo-swatch hunt-${color}`} aria-hidden="true"/>
+    <span className="cameo-text"><strong>Color cameo</strong>Something {color} turned up on this stretch. Snap it if you see it.</span>
+    <button type="button" className="inline-link" onClick={onDismiss}>Not now</button>
+  </div>;
+}
+
 export function SnapButton({ prompt = null, dare = null, taken = 0, roll = [], onPhoto }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

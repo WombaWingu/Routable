@@ -551,7 +551,7 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
   const canFinish = Boolean(name.trim() && locations.every(location => location.point) && route.status === "ready");
 
   return <section className="log-form-page" aria-labelledby="previous-excursion-title">
-    <button type="button" className="log-form-back" onClick={onBack} aria-label="Back to log options">← Back</button>
+    <button type="button" className="log-form-back" onClick={onBack} aria-label="Back to Profile">← Back</button>
     <div className="log-form-content">
       <div className="log-form-section">
         <label id="previous-excursion-title" htmlFor="excursion-name">Name your walk</label>
@@ -716,8 +716,11 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
   </section>;
 }
 
-export function LogPage({ onLog, visible, sharedRoutes = [] }) {
-  const [page, setPage] = useState("menu");
+// Log a past walk, opened from Profile's Activity. Starting a walk is Map's job (Pick a place / Near me), so the old
+// "Start a new walk" choice is gone from here. shortcut: NewExcursionForm and ActiveExcursion (walk with no plan) stay
+// below unreached until the founder decides whether "Walk freely" returns; delete them if it doesn't.
+export function LogPage({ onLog, visible, sharedRoutes = [], onClose }) {
+  const [page, setPage] = useState("previous");
   const [draft, setDraft] = useState(null);
   const [activeExcursion, setActiveExcursion] = useState(null);
   useEffect(() => {
@@ -732,7 +735,7 @@ export function LogPage({ onLog, visible, sharedRoutes = [] }) {
   if (page === "active") return <ActiveExcursion excursion={activeExcursion} visible={visible} sharedRoutes={sharedRoutes}
     onEnd={excursion => { setDraft(excursion); setPage("details"); }}/>;
 
-  if (page === "previous") return <PreviousExcursionForm initialDraft={draft} onBack={() => setPage("menu")}
+  if (page === "previous") return <PreviousExcursionForm initialDraft={draft} onBack={() => { setDraft(null); onClose?.(); }}
     onFinish={excursion => { setDraft(excursion); setPage("details"); }}/>;
 
   if (page === "details") return <ExcursionDetails excursion={draft} sharedRoutes={sharedRoutes}
@@ -742,21 +745,11 @@ export function LogPage({ onLog, visible, sharedRoutes = [] }) {
   if (page === "saved") return <section className="log-page" aria-labelledby="logged-title">
     <div className="log-page-content log-saved">
       <h1 id="logged-title">Walk logged</h1>
-      <p>Your route is now in your Profile activity.</p>
-      <button type="button" className="log-page-action log-page-action-primary" onClick={() => setPage("menu")}>Log another walk</button>
+      <p>It’s in your Profile activity, marked as logged by hand.</p>
+      <button type="button" className="log-page-action log-page-action-primary" onClick={() => { setPage("previous"); onClose?.(); }}>See it in Profile</button>
+      <button type="button" className="log-page-action" onClick={() => setPage("previous")}>Log another walk</button>
     </div>
   </section>;
 
-  return <section className="log-page" aria-labelledby="log-page-title">
-    <div className="log-page-content">
-      <h1 id="log-page-title">Log a walk</h1>
-      <p className="log-page-lead">Keep a walk in your Profile: one you’re starting now, or one you already did.</p>
-      <div className="log-page-actions">
-        <button type="button" className="log-page-action log-page-action-primary" onClick={() => setPage("new")}>
-          <strong>Start a new walk</strong><small>Your route draws itself as you go.</small></button>
-        <button type="button" className="log-page-action" onClick={() => setPage("previous")}>
-          <strong>Log a past walk</strong><small>Add the places from one you already did.</small></button>
-      </div>
-    </div>
-  </section>;
+  return null;
 }
