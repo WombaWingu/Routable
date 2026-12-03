@@ -98,7 +98,7 @@ a { color: inherit; }
 button:focus-visible, a:focus-visible, .map:focus-visible { outline: 3px solid var(--accent-dark); outline-offset: 3px; }
 [hidden] { display: none !important; }
 
-/* Sign-in: a real Boston street leads, the card rises over it like the app's own sheet (phones) or stands beside it */
+/* Sign-in: every walk drawn on the dark harbor leads (app/welcome-scene.jsx), the card rises over it like the app's own sheet (phones) or stands beside it */
 .welcome {
   position: relative;
   isolation: isolate;
@@ -107,15 +107,18 @@ button:focus-visible, a:focus-visible, .map:focus-visible { outline: 3px solid v
   grid-template-rows: minmax(26svh, 1fr) auto; /* the street takes whatever the card leaves, the card sits on the bottom edge */
   background: var(--harbor-night);
 }
-.welcome-photo {
+.welcome-scene {
   position: fixed;
   inset: 0 0 auto;
   z-index: -1;
   width: 100%;
-  height: 56svh;
-  object-fit: cover;
-  object-position: 50% 78%; /* the cobbles and the street's far end, not the sky */
+  height: 62svh; /* reaches under the card's rounded top, so no seam shows */
+  overflow: hidden;
+  /* what shows before the scene loads, and instead of it without WebGL: the same harbor, lit from where the city is */
+  background: radial-gradient(120% 80% at 50% 70%, var(--harbor-deep), var(--harbor-night) 70%);
 }
+.welcome-scene canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 900ms var(--ease-out); }
+.welcome-scene[data-ready] canvas { opacity: 1; }
 .welcome[aria-busy="true"] { place-items: end center; padding-bottom: 32px; grid-template-rows: auto; }
 .welcome-wait { margin: 0; padding: 10px 16px; border-radius: 99px; background: var(--paper); color: var(--ink); font-weight: 800; }
 .welcome-card {
@@ -131,7 +134,7 @@ button:focus-visible, a:focus-visible, .map:focus-visible { outline: 3px solid v
 }
 @media (min-width: 900px) {
   .welcome { grid-template-columns: 55fr 45fr; grid-template-rows: auto; align-items: center; background: var(--paper); }
-  .welcome-photo { position: sticky; top: 0; height: 100svh; grid-column: 1; grid-row: 1; object-position: 50% 60%; }
+  .welcome-scene { position: sticky; top: 0; height: 100svh; grid-column: 1; grid-row: 1; }
   .welcome-card { grid-column: 2; grid-row: 1; justify-self: center; width: min(100% - 48px, 420px); margin: 0; padding: 0; background: none; border-radius: 0; box-shadow: none; }
 }
 /* one entrance on load: the card comes up from where a sheet lives; reduced motion fades only */
@@ -143,8 +146,6 @@ button:focus-visible, a:focus-visible, .map:focus-visible { outline: 3px solid v
 }
 @keyframes welcome-rise { from { opacity: 0; transform: translateY(28px); } }
 @keyframes welcome-fade { from { opacity: 0; } }
-.welcome-credit { margin: 4px 0 0; color: var(--muted); font-size: var(--text-xs); }
-.welcome-credit a { color: inherit; }
 .welcome-card h1 { font-size: clamp(var(--text-xl), 8vw, var(--text-2xl)); }
 .welcome-pitch { margin: -4px 0 8px; color: var(--muted); font-size: var(--text-md); line-height: 1.45; }
 .welcome-actions, .welcome-card fieldset { display: grid; gap: 10px; }
