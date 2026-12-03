@@ -46,12 +46,12 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
 - **Exits are faster than entrances** (e.g. the place card arrives in 200ms and leaves in 150ms; on phones 340ms in, 200ms out).
   Why: arriving is the moment the user watches, while leaving should get out of the way.
 
-- **Motion libraries have one job each: GSAP for a rare authored moment (the color cameo's entrance) and for driving Lenis; Lenis only for desktop wheel scroll inside Profile; Vanta WAVES on three.js only on the Profile cover, loaded when Profile opens. None of them run under reduced motion or on the map sheet (its page-scroll snapping is native).**
+- **Motion libraries have one job each: GSAP for a rare authored moment (the color cameo's entrance, the sign-in's walk drawing) and for driving Lenis; Lenis only for desktop wheel scroll inside Profile; Vanta WAVES on three.js only on the Profile cover, loaded when Profile opens; plain three.js only for the sign-in background (`app/welcome-scene.jsx`: every walk on the dark harbor, one drawn at a time in route-glow). None of them run on the map sheet (its page-scroll snapping is native); under reduced motion they show one still frame or nothing.**
   Why: the research arc (2026-12-03) keeps the phone a companion, not the activity; heavy effects stay where nobody is navigating.
 
 ## Walking
 
-- **Bottom nav is Map | Profile. Starting a walk is Map's (Near me, Pick a place); logging a past walk is in Profile's Activity ("Log a past walk").**
+- **Bottom nav is Map | Feed | Profile. Starting a walk is Map's (Near me, Pick a place); logging a past walk is in Profile's Activity ("Log a past walk").**
   Why: one canonical start; the old center Log button asked people to choose between two starts before they knew which fit.
 - **Who's coming is one control, "Walking with" (Solo / Date / Friends / Family), asked before Near me / Pick a place. It ranks the walk list and the suggestions; it is never also a filter.**
 - **Opening hours are said in words: Good now, Closes soon, A stop is closed, Hours unknown. Missing hours are never shown as closed. "Open now" is an opt-in filter, and map, list and counts use the same set.**
