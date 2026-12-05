@@ -16,6 +16,8 @@ const paths = {
   fit: <path d="M8 4H4v4m12-4h4v4m0 8v4h-4m-12-4v4h4"/>,
   locate: <><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></>,
   check: <path d="m5 12 4 4L19 6"/>,
+  bookmark: <path d="M6.5 4h11v16L12 16l-5.5 4V4Z"/>,
+  image: <><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/></>,
   close: <path d="m6 6 12 12M18 6 6 18"/>,
   chevronDown: <path d="m6 9 6 6 6-6"/>,
   chevronUp: <path d="m6 15 6-6 6 6"/>,

@@ -1849,7 +1849,33 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .share-stops li::marker { color: var(--muted); font-weight: 700; }
 .share-meta { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .share-report { display: flex; flex-wrap: wrap; gap: 6px; }
-.share-actions { display: flex; }
+.share-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.share-actions > button { flex: 1 1 auto; white-space: nowrap; }
+.share-save[aria-pressed="true"] { border-color: var(--accent-dark); box-shadow: inset 0 0 0 1px var(--accent-dark); color: var(--accent-dark); }
+/* the card's one frame: a photo or the route sketch, same shape either way so the list never jumps */
+.share-media { aspect-ratio: 320 / 170; background: var(--sunk); }
+.share-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.share-photo { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.share-photo legend { padding: 0; margin-bottom: 8px; font-size: var(--text-sm); font-weight: 700; }
+.share-photo-row { display: flex; gap: 8px; overflow-x: auto; padding: 3px; margin: -3px; scrollbar-width: none; }
+.share-photo-row::-webkit-scrollbar { display: none; }
+.share-photo-none, .share-photo-add { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 64px; padding: 0 14px;
+  border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 700;
+  cursor: pointer; transition: transform 160ms var(--ease-out), border-color 150ms var(--ease-out); }
+.share-photo-pick { flex: 0 0 64px; height: 64px; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--sunk);
+  cursor: pointer; transition: transform 160ms var(--ease-out); }
+.share-photo-pick img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.share-photo-none[aria-pressed="true"], .share-photo-pick[aria-pressed="true"] { border: 2px solid var(--accent-dark); box-shadow: inset 0 0 0 1px var(--accent-dark); }
+.share-photo-none:active, .share-photo-add:active, .share-photo-pick:active { transform: scale(.97); }
+.share-photo-add:focus-within { outline: 3px solid var(--accent-dark); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .share-photo-none:hover, .share-photo-add:hover { border-color: var(--accent-line); transform: translateY(-1px); }
+  .share-photo-pick:hover img { transform: scale(1.03); }
+  .share-photo-pick img { transition: transform 200ms var(--ease-out); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-photo-none, .share-photo-add, .share-photo-pick, .share-photo-pick img { transition: none; transform: none; }
+}
 .share-actions .plan-secondary, .share-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .share-open { min-height: 44px; padding: 0 18px; font-size: var(--text-sm); }
 

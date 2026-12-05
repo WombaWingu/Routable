@@ -17,7 +17,7 @@ import { PlanEditor } from "./plan-editor";
 import { ProfilePage, RankPrompt } from "./profile";
 import { LogPage } from "./log-page";
 import { FeedPage, ShareSheet, useSocial } from "./feed";
-import { loadFeed, sharerName, shareToWalk } from "../lib/social.mjs";
+import { loadFeed, savedCopy, sharerName, shareToWalk } from "../lib/social.mjs";
 import { completeSharedRoute, deleteLoggedExcursion } from "../lib/log-excursion.mjs";
 import { walks as fallbackWalks, walkStats } from "./walks";
 import { buildWalkingRoute, googleMapsConfigured } from "../lib/google-maps.mjs";
@@ -48,6 +48,7 @@ import { completionFor, emptyProfile, guestDisplayName, loadProfile, saveProfile
 import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "../lib/profile-avatar.mjs";
 import { withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
 import { loadWalkSession, saveWalkSession, walkSessionKey } from "../lib/walk-session.mjs";
+import { feedOn } from "../lib/features.mjs";
 
 // If Google Maps fails (bad key, quota, offline) or throws while drawing, fall back to the built-in map instead of
 // taking the whole app down with it.
@@ -145,7 +146,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [showLog, setShowLog] = useState(false);
   // Friends: a signed-in account only (guests and anonymous sessions have no one to share with)
   const signedIn = supabaseReady && Boolean(userId);
-  const social = useSocial(signedIn ? client : null, signedIn ? userId : null);
+  const social = useSocial(feedOn && signedIn ? client : null, feedOn && signedIn ? userId : null); // off: no share button, no Friends scope
   const [showFeed, setShowFeed] = useState(false);
   const [shareFor, setShareFor] = useState(null); // { walk, completion }: the share sheet is open
   // Public / Friends: whose walks the list and the map show. Only offered once you have a friend; filters never change it.
@@ -1202,6 +1203,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     }
     if (step === walk.stops.length - 1) {
       const run = walkRun.current;
+      if (!run) return; // already finished: a second tap on Finish never saves the walk twice
       const completion = completionFor(walk, stats);
       if (walk.popularRouteId && run) {
         completing.current = true;
@@ -1241,6 +1243,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setStep(next);
     setSelected(next);
     setComplete(false);
+  }
+
+  // "Save for later" on a friend's share: a copy in your walks (places and order only); tap again to remove it
+  const savedIds = useMemo(() => new Set(profile.customWalks.map(item => item.id)), [profile.customWalks]);
+  function saveForLater(share) {
+    const copy = savedCopy(share);
+    updateProfile(old => ({ customWalks: old.customWalks.some(item => item.id === copy.id)
+      ? old.customWalks.filter(item => item.id !== copy.id) : [...old.customWalks, copy] }));
   }
 
   // "Walk this" on a friend's share: your own editable copy, never started for you
@@ -1544,14 +1554,18 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       onReset={() => updateProfile({ completions: [], ranking: [] })}
       onLogPast={() => { setShowProfile(false); setShowLog(true); }} sharedKeys={social.status === "ready" ? social.myShares : null}/>}
     {showFeed && <FeedPage client={client} me={userId} social={social} guest={!signedIn} onClose={closeFeed}
-      onSignIn={onExitGuest ?? null} onWalkThis={walkThis}/>}
-    {shareFor && <ShareSheet client={client} walk={shareFor.walk} completion={shareFor.completion}
-      sharedId={social.myShares.get(shareFor.completion.id) ?? null} onClose={() => setShareFor(null)}
-      onShared={id => social.setState(old => {
-        const myShares = new Map(old.myShares);
-        if (id) myShares.set(shareFor.completion.id, id); else myShares.delete(shareFor.completion.id);
-        return { ...old, myShares };
-      })}/>}
+      onSignIn={onExitGuest ?? null} onWalkThis={walkThis} savedIds={savedIds} onSave={saveForLater}/>}
+    {shareFor && (() => {
+      const sharedId = social.myShares.get(shareFor.completion.id) ?? null;
+      return <ShareSheet client={client} me={userId} walk={shareFor.walk} completion={shareFor.completion}
+        sharedId={sharedId} sharedPhoto={sharedId ? social.myPhotos.get(sharedId) ?? null : null} onClose={() => setShareFor(null)}
+        onShared={(id, photoPath) => social.setState(old => {
+          const myShares = new Map(old.myShares), myPhotos = new Map(old.myPhotos);
+          if (id) { myShares.set(shareFor.completion.id, id); myPhotos.set(id, photoPath ?? null); }
+          else { myPhotos.delete(myShares.get(shareFor.completion.id)); myShares.delete(shareFor.completion.id); }
+          return { ...old, myShares, myPhotos };
+        })}/>;
+    })()}
     <div hidden={!showLog}><LogPage visible={showLog} sharedRoutes={sharedRoutes} onLog={logPreviousExcursion}
       onClose={() => { setShowLog(false); setShowProfile(true); }}/></div>
     <nav className="bottom-nav" aria-label="Primary navigation">
@@ -1560,10 +1574,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         <HugeiconsIcon icon={MapIcon} size={22}/><span className="bottom-nav-label">Map</span>
       </button>
       {/* Map | Feed | Profile. Starting a walk lives on Map; logging a past one lives in Profile's Activity. */}
-      <button type="button" className="bottom-nav-button" aria-current={showFeed ? "page" : undefined}
-        onClick={() => { setShowLog(false); setShowProfile(false); setShowFeed(true); }}>
-        <HugeiconsIcon icon={UserGroupIcon} size={22}/><span className="bottom-nav-label">Feed</span>
-      </button>
+      {feedOn && <button type="button" className="bottom-nav-button" aria-current={showFeed ? "page" : undefined}
+          onClick={() => { setShowLog(false); setShowProfile(false); setShowFeed(true); }}>
+          <HugeiconsIcon icon={UserGroupIcon} size={22}/><span className="bottom-nav-label">Feed</span>
+        </button>}
       <button type="button" className="bottom-nav-button" aria-current={showProfile || showLog ? "page" : undefined}
         onClick={() => { setShowLog(false); setShowFeed(false); setShowProfile(true); }}>
         <HugeiconsIcon icon={UserIcon} size={22}/><span className="bottom-nav-label">Profile</span>

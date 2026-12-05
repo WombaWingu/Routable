@@ -5,11 +5,13 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { sharePhotosOn } from "../lib/features.mjs";
+import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
 import { Avatar, RouteThumb } from "./profile";
 import {
   acceptFriend, addFriend, blockPerson, endFriendship, friendIds, loadFeed, loadFriendships, loadMyShares, normalUsername,
   notSetUp, otherSide, publishShare, relationship, reportShare, saveUsername, searchPeople, sharedDay, sharerName,
-  shareProjection, unshare,
+  shareProjection, unshare, cleanSharePhoto, setSharePhoto, clearSharePhoto, sharePhotoUrls, savedId,
 } from "../lib/social.mjs";
 
 const PAGE = 20;
@@ -18,14 +20,15 @@ const problem = error => notSetUp(error) ? "missing" : "error";
 
 /** Your friendships, which walks you've shared and your username; refetched when the app comes back into view. */
 export function useSocial(client, me) {
-  const [state, setState] = useState({ status: me ? "loading" : "off", friendships: [], myShares: new Map(), username: null });
+  const [state, setState] = useState({ status: me ? "loading" : "off", friendships: [], myShares: new Map(), myPhotos: new Map(), username: null });
   const reload = useCallback(async () => {
     if (!me || !client) return;
     try {
       const [friendships, shares, profile] = await Promise.all([loadFriendships(client), loadMyShares(client, me),
         client.from("profiles").select("username").eq("id", me).single()]);
       if (profile.error) throw profile.error;
-      setState({ status: "ready", friendships, myShares: new Map(shares.map(share => [share.source_key, share.id])), username: profile.data?.username ?? null });
+      setState({ status: "ready", friendships, myShares: new Map(shares.map(share => [share.source_key, share.id])),
+        myPhotos: new Map(shares.map(share => [share.id, share.photo_path ?? null])), username: profile.data?.username ?? null });
     } catch (error) {
       setState(old => ({ ...old, status: problem(error) }));
     }
@@ -41,7 +44,7 @@ export function useSocial(client, me) {
 
 // ---------- the page ----------
 
-export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkThis }) {
+export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkThis, savedIds, onSave }) {
   const close = useRef(null);
   const search = useRef(null);
   const [feed, setFeed] = useState({ status: "loading", items: [], more: false });
@@ -71,6 +74,18 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
     document.addEventListener("visibilitychange", onFocus);
     return () => document.removeEventListener("visibilitychange", onFocus);
   }, [load]);
+
+  // Photos come as short-lived signed URLs, asked for once per path; one that can't be read keeps the route sketch.
+  const [photos, setPhotos] = useState({});
+  useEffect(() => {
+    const missing = feed.items.map(share => share.photo_path).filter(path => path && !(path in photos));
+    if (!missing.length) return;
+    let stale = false;
+    sharePhotoUrls(client, missing).then(urls => {
+      if (!stale) setPhotos(old => ({ ...old, ...Object.fromEntries(missing.map(path => [path, urls[path] ?? null])) }));
+    });
+    return () => { stale = true; };
+  }, [client, feed.items, photos]);
 
   async function act(run) { // a friend or share change: do it, then reload what it touches
     await run();
@@ -119,7 +134,9 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
               {feed.items.length > 0 && <ol className="feed-list">
                 {feed.items.map(share => <li key={share.id}>
                   <ShareCard share={share} mine={share.owner === me} onWalkThis={() => onWalkThis(share)}
-                    onUnshare={() => act(() => unshare(client, share.id))}
+                    photo={share.photo_path ? photos[share.photo_path] : null}
+                    saved={savedIds?.has(savedId(share))} onSave={onSave && share.owner !== me ? () => onSave(share) : null}
+                    onUnshare={() => act(() => unshare(client, share.id, share.photo_path))}
                     onReport={reason => reportShare(client, { userId: share.owner, shareId: share.id, reason })}
                     onBlock={() => act(() => blockPerson(client, share.owner))}
                     onUnfriend={() => act(() => endFriendship(client, me, share.owner))}/>
@@ -254,7 +271,8 @@ function UsernameRow({ client, me, social }) {
 
 // ---------- a shared walk ----------
 
-function ShareCard({ share, mine, onWalkThis, onUnshare, onReport, onBlock, onUnfriend }) {
+export function ShareCard({ share, mine, photo, saved, onSave, onWalkThis, onUnshare, onReport, onBlock, onUnfriend }) {
+  const [photoFailed, setPhotoFailed] = useState(false);
   const name = mine ? "You" : sharerName(share);
   const [reporting, setReporting] = useState(false);
   const [note, setNote] = useState("");
@@ -292,9 +310,18 @@ function ShareCard({ share, mine, onWalkThis, onUnshare, onReport, onBlock, onUn
           onClick={() => run(() => onReport(reason), "Thanks. We’ll take a look.").then(() => setReporting(false))}>{label}</button>)}
     </div>}
     {note && <p className="feed-status" role="status">{note}</p>}
-    <div className="activity-map"><RouteThumb path={share.stops.map(stop => stop.point)}/></div>
+    {/* one frame, one size: the photo when there is one, else the route sketch, so cards never jump */}
+    <div className="activity-map share-media">
+      {photo && !photoFailed
+        ? <img src={photo} alt={`A photo from ${name === "You" ? "your" : `${name}’s`} walk, ${share.title}`} onError={() => setPhotoFailed(true)}
+            ref={image => { if (image?.complete && !image.naturalWidth) setPhotoFailed(true); }}/> /* failed before React was listening */
+        : <RouteThumb path={share.stops.map(stop => stop.point)}/>}
+    </div>
     <div className="share-actions">
-      <button type="button" className="plan-secondary" onClick={onWalkThis}><Icon name="walk" size={16}/>Walk this</button>
+      <button type="button" className="plan-primary" onClick={onWalkThis}><Icon name="walk" size={16}/>Walk this</button>
+      {onSave && <button type="button" className="plan-secondary share-save" aria-pressed={saved} disabled={busy}
+        onClick={() => run(onSave, saved ? "" : "Saved to your walks.")}>
+        <Icon name={saved ? "check" : "bookmark"} size={16}/>{saved ? "Saved" : "Save for later"}</button>}
     </div>
   </article>;
 }
@@ -302,8 +329,11 @@ function ShareCard({ share, mine, onWalkThis, onUnshare, onReport, onBlock, onUn
 // ---------- sharing a finished walk ----------
 
 /** "Share with friends": Only me (the default) or Friends, a title you can change, and exactly what goes out. */
-export function ShareSheet({ client, walk, completion, sharedId, onShared, onClose }) {
+export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto = null, onShared, onClose }) {
   const [audience, setAudience] = useState(sharedId ? "friends" : "me");
+  // the photo friends see: none (the default), the one already shared, or a new pick (a photo from this walk or the phone)
+  const [photo, setPhoto] = useState(sharedPhoto ? { kind: "keep" } : { kind: "none" });
+  const [shots] = useState(() => sharePhotosOn ? shotsFor(loadWalkPhotos(), walk.id).slice(-6).reverse() : []);
   const [title, setTitle] = useState(walk.title);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -322,8 +352,22 @@ export function ShareSheet({ client, walk, completion, sharedId, onShared, onClo
     event.preventDefault();
     setSaving(true); setError("");
     try {
-      if (audience === "friends") onShared((await publishShare(client, projection)).id);
-      else { if (sharedId) await unshare(client, sharedId); onShared(null); }
+      if (audience === "friends") {
+        const share = await publishShare(client, projection);
+        let photoPath = share.photo_path ?? null;
+        onShared(share.id, photoPath);
+        if (sharePhotosOn) {
+          try {
+            if (photo.kind === "new") photoPath = await setSharePhoto(client, me, share, await cleanSharePhoto(photo.source));
+            else if (photo.kind === "none" && photoPath) { await clearSharePhoto(client, share); photoPath = null; }
+          } catch (failure) {
+            onShared(share.id, photoPath);
+            setError(`Shared without the new photo. ${offline() ? "You’re offline." : failure?.message || "The upload didn’t go through."} Try again.`);
+            return;
+          }
+          onShared(share.id, photoPath);
+        }
+      } else { if (sharedId) await unshare(client, sharedId, sharedPhoto); onShared(null, null); }
       onClose();
     } catch (failure) {
       setError(notSetUp(failure) ? "Friends isn’t set up yet." : offline() ? "You’re offline. Try again when you’re back." : failure?.message || "Couldn’t save. Try again.");
@@ -344,8 +388,10 @@ export function ShareSheet({ client, walk, completion, sharedId, onShared, onClo
       {audience === "friends" && (projection ? <>
         <label className="share-title" htmlFor="share-title-input">Title</label>
         <input id="share-title-input" className="share-title-input" value={title} maxLength={80} onChange={event => setTitle(event.target.value)}/>
-        <p className="share-what">Friends will see the title, these stops in order, about how long it took, and the day.
-          Never your location, the time, who you were with or your photos.</p>
+        <p className="share-what">Friends will see the title, these stops in order, about how long it took, and the day{photo.kind === "none"
+          ? ". Never your location, the time, who you were with or your photos."
+          : ", plus the one photo below with its location and time removed. Never your location, the time or who you were with."}</p>
+        {sharePhotosOn && <SharePhotoPicker shots={shots} photo={photo} setPhoto={setPhoto} hasShared={Boolean(sharedPhoto)}/>}
         <ol className="share-stops">{projection.stops.map((stop, index) => <li key={`${stop.placeId}:${index}`}>{stop.name}</li>)}</ol>
         {dropped > 0 && <p className="share-what">{dropped === 1 ? "1 stop isn’t a named place, so it’s left out." : `${dropped} stops aren’t named places, so they’re left out.`}</p>}
       </> : <p className="share-what">This walk has no named places to share, so it stays with you.</p>)}
@@ -357,4 +403,34 @@ export function ShareSheet({ client, walk, completion, sharedId, onShared, onClo
       </div>
     </form>
   </div>;
+}
+
+/** Pick at most one photo for a share: one from this walk, one from the phone, the one already shared, or none. */
+export function SharePhotoPicker({ shots, photo, setPhoto, hasShared }) {
+  const fileId = useId();
+  const [preview, setPreview] = useState(null);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  function pickFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    setPhoto({ kind: "new", source: file, preview: url });
+  }
+  const picked = shot => photo.kind === "new" && photo.source === shot.photo;
+  return <fieldset className="share-photo">
+    <legend>Photo</legend>
+    <div className="share-photo-row">
+      <button type="button" className="share-photo-none" aria-pressed={photo.kind === "none"} onClick={() => setPhoto({ kind: "none" })}>No photo</button>
+      {hasShared && <button type="button" className="share-photo-none" aria-pressed={photo.kind === "keep"} onClick={() => setPhoto({ kind: "keep" })}>Keep current</button>}
+      {shots.map((shot, index) => <button key={shot.at + index} type="button" className="share-photo-pick" aria-pressed={picked(shot)}
+        aria-label={`Share the photo ${shot.prompt ?? (shot.to ? `on the way to ${shot.to}` : "from this walk")}`}
+        onClick={() => setPhoto({ kind: "new", source: shot.photo, preview: shot.photo })}><img src={shot.photo} alt=""/></button>)}
+      {photo.kind === "new" && photo.preview === preview && <span className="share-photo-pick" aria-pressed="true"><img src={preview} alt="The photo you chose"/></span>}
+      <label className="share-photo-add" htmlFor={fileId}><Icon name="image" size={18}/>Choose photo</label>
+      <input id={fileId} className="sr-only" type="file" accept="image/*" onChange={pickFile}/>
+    </div>
+  </fieldset>;
 }
