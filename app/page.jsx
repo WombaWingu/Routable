@@ -47,6 +47,7 @@ import { addRecent, loadRecent, removeRecent, saveRecent } from "../lib/recent-s
 import { completionFor, emptyProfile, guestDisplayName, loadProfile, saveProfile, toggleFavorite } from "../lib/profile-store.mjs";
 import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "../lib/profile-avatar.mjs";
 import { withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
+import { loadWalkSession, saveWalkSession, walkSessionKey } from "../lib/walk-session.mjs";
 
 // If Google Maps fails (bad key, quota, offline) or throws while drawing, fall back to the built-in map instead of
 // taking the whole app down with it.
@@ -953,6 +954,29 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setEnded(null);
     collapseSheet();
   }
+
+  // A reload or a killed tab mid-walk comes back to that walk's page with Resume, never a fresh start.
+  // The walk is kept on this phone per account; it's cleared on finish or when no walk is in progress.
+  const sessionKey = walkSessionKey(userId);
+  const pendingSession = useRef(undefined); // undefined: not read yet; null: nothing to restore
+  useEffect(() => {
+    if (pendingSession.current === undefined) pendingSession.current = loadWalkSession(sessionKey);
+    const saved = pendingSession.current;
+    const savedWalk = saved && allWalks.find(item => item.id === saved.walkId);
+    if (!savedWalk) return; // its walk may still be loading
+    pendingSession.current = null;
+    if (view !== "list" || selectedWalkId || saved.step >= savedWalk.stops.length) return; // a link or tap got there first, or the walk changed
+    setSelectedWalkId(saved.walkId);
+    setView("detail");
+    setEnded(saved);
+  }, [allWalks]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (step != null) pendingSession.current = null; // a new walk started: it replaces any unrestored one
+    else if (pendingSession.current) return; // don't overwrite the saved walk before it has been offered back
+    const live = step != null && walk && !walk.id.startsWith("preview:")
+      ? { walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now() } : null;
+    saveWalkSession(sessionKey, live ?? (ended && !complete ? ended : null));
+  }, [step, arrived, skipped, ended, complete, walk?.id, sessionKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Skip this stop: on to the next one; the skipped stop stays on the walk, marked, and never counts as visited.
   // The last stop has no skip (Finish the walk or End say what you mean there).
