@@ -5,6 +5,7 @@ import { Icon } from "./icons";
 import { WelcomeScene } from "./welcome-scene";
 import { hasStoredProfile } from "../lib/profile-store.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
+import { normalUsername, usernameAvailable } from "../lib/social.mjs";
 
 const guestKey = "routable-guest-mode";
 
@@ -124,8 +125,13 @@ function Welcome({ client, startupError, onGuest }) {
     const email = fields.get("email").trim();
     const password = fields.get("password");
     const displayName = creating ? fields.get("name").trim() : "";
+    const username = creating ? normalUsername(fields.get("username")) : null;
     if (creating && !displayName) {
       setError("Enter a display name.");
+      return;
+    }
+    if (creating && !username) {
+      setError("Pick a username: 3 to 20 lowercase letters, numbers or _.");
       return;
     }
 
@@ -133,9 +139,13 @@ function Welcome({ client, startupError, onGuest }) {
     setError("");
     try {
       if (creating) {
+        if (await usernameAvailable(client, username) === false) {
+          setError(`@${username} is taken. Try another username.`);
+          return;
+        }
         const { data, error: authError } = await client.auth.signUp({
           email, password,
-          options: { data: { display_name: displayName }, emailRedirectTo: new URL("/", window.location.origin).href },
+          options: { data: { display_name: displayName, username }, emailRedirectTo: new URL("/", window.location.origin).href },
         });
         if (authError) throw authError;
         if (!data.session) {
@@ -165,6 +175,7 @@ function Welcome({ client, startupError, onGuest }) {
         {mode ? <form key={mode} onSubmit={submit}>
           <fieldset disabled={busy}>
             {creating && <label>Display name<input name="name" autoComplete="nickname" required maxLength={30}/></label>}
+            {creating && <UsernameField client={client}/>}
             <label>Email<input name="email" type="email" autoComplete="email" required/></label>
             <label>Password<input name="password" type="password" autoComplete={creating ? "new-password" : "current-password"}
               minLength={creating ? 6 : undefined} required/></label>
@@ -180,4 +191,27 @@ function Welcome({ client, startupError, onGuest }) {
       </>
     </section>
   </main>;
+}
+
+/** Sign-up's username: what friends search for. Checked as you type; it can't be changed later. */
+function UsernameField({ client }) {
+  const [value, setValue] = useState("");
+  const [status, setStatus] = useState(null); // null | "checking" | "free" | "taken"
+  const name = normalUsername(value);
+  useEffect(() => {
+    if (!name || !client) { setStatus(null); return; }
+    let stale = false;
+    setStatus("checking");
+    const timer = setTimeout(() => usernameAvailable(client, name)
+      .then(free => { if (!stale) setStatus(free === null ? null : free ? "free" : "taken"); }), 350);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [client, name]);
+  const hint = status === "taken" ? `@${name} is taken.` : status === "free" ? `@${name} is free.`
+    : value && !name ? "Use 3 to 20 lowercase letters, numbers or _." : "Friends find you by this. It can’t be changed later.";
+  return <label>Username
+    <input name="username" value={value} onChange={event => setValue(event.target.value.toLowerCase().replace(/^@/, ""))} required
+      minLength={3} maxLength={20} pattern="[a-z0-9_]{3,20}" autoComplete="username" autoCapitalize="none" spellCheck={false}
+      aria-describedby="username-signup-hint" aria-invalid={status === "taken" || undefined}/>
+    <small id="username-signup-hint" className="welcome-hint" data-status={status ?? undefined} aria-live="polite">{hint}</small>
+  </label>;
 }

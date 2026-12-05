@@ -237,7 +237,7 @@ function InviteLink() {
   return <button type="button" className="inline-link" onClick={invite}>{copied ? "link copied" : "send an invite"}</button>;
 }
 
-/** Your username: the one thing friends search for. */
+/** Your username: the one thing friends search for. Accounts made before sign-up asked for one pick it here, once. */
 function UsernameRow({ client, me, social }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -252,8 +252,8 @@ function UsernameRow({ client, me, social }) {
       setEditing(false);
     } catch (failure) { setError(failure.message || "Couldn’t save your username."); } finally { setSaving(false); }
   }
-  if (!editing && social.username) return <p className="username-row">Friends find you as <strong>@{social.username}</strong>{" "}
-    <button type="button" className="inline-link" onClick={() => { setDraft(social.username); setEditing(true); }}>Change</button></p>;
+  // set at sign-up (or once here, for older accounts) and fixed after that
+  if (social.username) return <p className="username-row">Friends find you as <strong>@{social.username}</strong></p>;
   if (!editing) return <p className="username-row">Pick a username so friends can find you.{" "}
     <button type="button" className="inline-link" onClick={() => { setDraft(""); setEditing(true); }}>Choose username</button></p>;
   return <form className="username-form" onSubmit={save}>
@@ -264,7 +264,7 @@ function UsernameRow({ client, me, social }) {
       <button type="submit" className="plan-primary person-button" disabled={saving || !normalUsername(draft)}>{saving ? "Saving…" : "Save"}</button>
       <button type="button" className="plan-secondary person-button" onClick={() => setEditing(false)}>Cancel</button>
     </div>
-    <small id="username-hint">3 to 20 lowercase letters, numbers or _.</small>
+    <small id="username-hint">3 to 20 lowercase letters, numbers or _. It can’t be changed later.</small>
     {error && <p className="editor-error" role="alert">{error}</p>}
   </form>;
 }

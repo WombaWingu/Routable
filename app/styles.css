@@ -162,6 +162,9 @@ button:focus-visible, a:focus-visible, .map:focus-visible { outline: 3px solid v
   border-radius: 10px;
 }
 .welcome-card input:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
+.welcome-hint { color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
+.welcome-hint[data-status="free"] { color: var(--success); }
+.welcome-hint[data-status="taken"] { color: var(--danger); }
 .welcome-link { min-height: 44px; border: 0; background: transparent; font-weight: 700; color: var(--accent-dark); }
 .welcome-confirmation { padding: 12px; border-radius: 10px; background: var(--warning-soft); line-height: 1.5; }
 .profile-account-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
