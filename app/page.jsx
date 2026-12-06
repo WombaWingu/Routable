@@ -16,7 +16,7 @@ import { PlanDetail } from "./plan-detail";
 import { PlanEditor } from "./plan-editor";
 import { DayRow } from "./day-row";
 import { EventsSection } from "./events-section";
-import { afterWord, eventEnd, eventsOnDay, lateNight } from "../lib/my-events.mjs";
+import { afterWord, eventEnd, eventsOnDay, lateNight, walkWhen } from "../lib/my-events.mjs";
 import { ProfilePage, RankPrompt } from "./profile";
 import { LogPage } from "./log-page";
 import { FeedPage, ShareSheet, useSocial } from "./feed";
@@ -319,7 +319,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // "You're here?": close to the stop on a good fix, the banner asks instead of pointing at a spot the route ends near.
   // It never moves on by itself; the walker taps Here. Once per stop (a new leg starts it over).
   // Directions to the first stop of the walk you came from: arriving there opens its arrival card, the walk started.
-  const firstStopClosed = useMemo(() => walk?.stops.length ? walkAvailability(walk, when).stops[0] === "closed" : false, [walk, when]);
+  const firstStopClosed = useMemo(() => walk?.stops.length ? walkAvailability(walk, walkWhen(walk, when)).stops[0] === "closed" : false, [walk, when]);
   const toFirstStop = view === "directions" && dirFrom === "detail" && walk && step == null && dirTarget
     && (dirTarget.placeId ? dirTarget.placeId === walk.stops[0].placeId : dirTarget.name === walk.stops[0].name);
   const hereLeg = walkLeg ?? (toFirstStop ? dirLeg : null);
@@ -559,7 +559,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     // Named after where it goes, so Profile isn't a column of "From …". straightEstimate: time it the way its
     // suggestion card did, so the card's minutes and the walk page's agree.
     const walk = { ...built, id: `preview:${Date.now()}`, title: `${stops[0].name} to ${stops.at(-1).name}`, area: "Suggested for you",
-      category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops, straightEstimate: true, ...meta };
+      category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops, straightEstimate: true,
+      ...(startWhen && { afterEventAt: startWhen.toISOString() }), ...meta }; // its hours are judged when the event lets out
     setPreviewWalk(walk);
     changeRoute(walk.id);
     setView("detail");
@@ -1549,7 +1550,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             building={building} error={routeError}
             savingOuting={savingOuting} saveFeedback={saveFeedback}/>
         : view === "detail" && walk
-        ? <PlanDetail walk={walk} when={when} planDay={planDay} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
+        ? <PlanDetail walk={walk} when={walkWhen(walk, when)} planDay={planDay} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
             complete={complete} selected={selected}
             shareUrl={sharedWalk(catalogWalks, walk.id) ? walkLink(window.location.origin, walk.id) : null}
             favorite={favoriteIds.has(walk.id)} onFavorite={() => updateProfile(old => ({ favorites: toggleFavorite(old.favorites, walk.id) }))}
