@@ -28,7 +28,7 @@ function Review({ review }) {
       </div>
     </div>
     {review.text && <p>{long && !more ? `${review.text.slice(0, 220).trimEnd()}…` : review.text}
-      {long && <button type="button" onClick={() => setMore(value => !value)}>{more ? "Less" : "More"}</button>}</p>}
+      {long && <button type="button" aria-expanded={more} aria-label={more ? `Show less of ${review.author}’s review` : `Read all of ${review.author}’s review`} onClick={() => setMore(value => !value)}>{more ? "Less" : "More"}</button>}</p>}
   </li>;
 }
 
@@ -44,7 +44,6 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
   const [error, setError] = useState("");
   const [showHours, setShowHours] = useState(false);
   const [attempt, setAttempt] = useState(0); // Try again after a failed load
-  const [allActions, setAllActions] = useState(false);
 
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
@@ -96,12 +95,6 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
           <span>Stop {onWalk.position} of {onWalk.total} · {onWalk.title}</span>
           {onWalk.note && <p>{onWalk.note}</p>}
         </div>}
-        {!onWalk && onWalks.length > 0 && <div className="place-walks">
-          <span>On {onWalks.length} {onWalks.length === 1 ? "walk" : "walks"}</span>
-          <ul>{onWalks.slice(0, 3).map(item => <li key={item.id}>
-            <button type="button" className="inline-link" onClick={() => { dialog.current.close(); onOpenWalk?.(item.id); }}>{item.title}</button>
-          </li>)}</ul>
-        </div>}
         {(p.rating || p.type || p.price) && <p className="place-line">
           {p.rating && <><strong>{p.rating.toFixed(1)}</strong> <Stars rating={p.rating}/> {p.ratingCount != null && <span>({p.ratingCount.toLocaleString()})</span>}</>}
           {[p.type, p.price].filter(Boolean).map(text => <span key={text}> · {text}</span>)}
@@ -114,12 +107,15 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
         </button>}
         {showHours && <ul className="place-hours">{p.hours.map(line => <li key={line}>{line}</li>)}</ul>}
 
-        <div className="place-actions">
-          {/* four fit a phone row; a fifth folds behind More */}
-          {(actions.length > 4 && !allActions ? actions.slice(0, 3) : actions).map(action => action.node)}
-          {actions.length > 4 && !allActions && <button type="button" onClick={() => setAllActions(true)}><span><Icon name="chevronDown" size={18}/></span>More</button>}
-        </div>
+        {/* name, rating, hours, then what you can do: the actions sit high, where a thumb looks first; all five fit a phone row */}
+        <div className="place-actions">{actions.map(action => action.node)}</div>
         {lead === "start" && <p className="place-action-hint">Start here finds short walks that begin at this place.</p>}
+        {!onWalk && onWalks.length > 0 && <div className="place-walks">
+          <span>On {onWalks.length} {onWalks.length === 1 ? "walk" : "walks"}</span>
+          <ul>{onWalks.slice(0, 3).map(item => <li key={item.id}>
+            <button type="button" className="inline-link" onClick={() => { dialog.current.close(); onOpenWalk?.(item.id); }}>{item.title}</button>
+          </li>)}</ul>
+        </div>}
 
         {error && <p className="editor-error" role="alert">{error}{" "}
           <button type="button" className="inline-link" onClick={() => setAttempt(count => count + 1)}>Try again</button></p>}

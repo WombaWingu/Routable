@@ -392,7 +392,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
             ? <button type="button" className="plan-secondary" disabled={signingOut || savingName || savingOuting} onClick={signOut}>
                 {signingOut ? "Signing out…" : "Sign out"}
               </button>
-            : onExitGuest && <button type="button" className="plan-secondary" disabled={savingOuting} onClick={onExitGuest}>Sign in or create an account</button>}
+            : onExitGuest && <button type="button" className="plan-primary" disabled={savingOuting} onClick={onExitGuest}>Sign in or create an account</button>}
         </div>
         {onExitGuest && <p className="profile-guest-note">You’re a guest, so your walks are saved in this browser only. Clearing this site’s data removes them.</p>}
       </section>
@@ -436,18 +436,13 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                 const tStation = c.tStation ?? linkedWalk?.tStation;
                 const tLine = c.tLines?.[0] ?? linkedWalk?.tLines?.[0];
                 return <li key={c.id}>
-                <article className="activity activity-open" role="button" tabIndex={0} aria-label={`Open ${c.title}`}
-                  onClick={() => onOpenWalk(c.walkId, c.id)}
-                  onKeyDown={event => {
-                    if (event.key !== "Enter" && event.key !== " ") return;
-                    event.preventDefault();
-                    onOpenWalk(c.walkId, c.id);
-                  }}>
+                {/* the title is the real button; its ::after stretches over the card, so screen readers keep the card's content */}
+                <article className="activity activity-open">
                   <header>
                     {/* your own walks: no avatar on each one, so everything sits on one left edge */}
                     <div>
                       <small>{dayLabel(c.completedAt)} · {c.area}{c.category === "Logged excursion" && " · Logged by hand"}{sharedKeys && (sharedKeys.has(c.id) ? " · Shared with friends" : " · Only me")}</small>
-                      <h3>{c.title}</h3>
+                      <h3><button type="button" className="activity-link" onClick={() => onOpenWalk(c.walkId, c.id)}>{c.title}</button></h3>
                     </div>
                     {ranking.includes(c.walkId) && <span className="rank-badge">#{ranking.indexOf(c.walkId) + 1}</span>}
                   </header>

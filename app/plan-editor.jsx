@@ -13,13 +13,13 @@ const legMinutes = (a, b) => walkMinutes(...point(a), ...point(b));
 
 export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, onRemove, lastChange, onUndo,
   onCancel, onSave, building, error, savingOuting, saveFeedback, nearby = [], catalogPlaces = [], canSearchGoogle = false,
-  onAddPlace, onAddSearch, onPickOnMap }) {
+  onAddPlace, onAddSearch, onPickOnMap, unchanged = false }) {
   const [adding, setAdding] = useState(false);
   const legs = places.slice(1).map((place, index) => legMinutes(places[index], place));
   const totalWalk = legs.reduce((sum, min) => sum + min, 0);
   const full = places.length >= maxStops;
   const busy = building || savingOuting;
-  const canSave = places.length >= 2 && title.trim() && !busy;
+  const canSave = places.length >= 2 && title.trim() && !busy && !unchanged;
   const missingPlaceId = places.some(place => !place.placeId);
 
   return <div className="plan-editor">
@@ -30,12 +30,6 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
       <input disabled={busy} value={title} onChange={event => onTitle(event.target.value)} maxLength={60} placeholder="Name your walk"/>
     </label>
     <p className="plan-meta">{places.length} {places.length === 1 ? "stop" : "stops"}{places.length > 1 && ` · about ${totalWalk} min walking`}</p>
-
-    {/* the last change, said out loud (a screen reader hears each move) and undoable */}
-    <div className="editor-undo-slot" role="status">{lastChange && <div className="editor-undo">
-      <span>{lastChange}</span>
-      <button type="button" disabled={busy} onClick={onUndo}>Undo</button>
-    </div>}</div>
 
     <ol className="editor-stops">
       {places.map((place, index) => <li key={place.osm_id}>
@@ -82,9 +76,15 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
     {saveFeedback && <p className={saveFeedback.error ? "editor-error" : "plan-meta"}
       role={saveFeedback.error ? "alert" : "status"}>{saveFeedback.message}</p>}
     <div className="plan-bar">
+      {/* the last change, said out loud (a screen reader hears each move) and undoable. It lives in the bar, so the
+          stop list never jumps under a thumb that is tapping Move again */}
+      <div className="editor-undo-slot" role="status">{lastChange && <div className="editor-undo">
+        <span>{lastChange}</span>
+        <button type="button" disabled={busy} onClick={onUndo}>Undo</button>
+      </div>}</div>
       <button type="button" className="plan-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
       <button type="button" className="plan-primary" onClick={onSave} disabled={!canSave}>
-        {savingOuting ? "Saving…" : building ? "Building route…" : places.length < 2 ? "Add at least 2 stops" : !title.trim() ? "Name your walk" : "Save walk"}
+        {savingOuting ? "Saving…" : building ? "Building route…" : places.length < 2 ? "Add at least 2 stops" : !title.trim() ? "Name your walk" : unchanged ? "No changes yet" : "Save walk"}
       </button>
     </div>
   </div>;

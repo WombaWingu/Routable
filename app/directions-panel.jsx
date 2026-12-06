@@ -67,13 +67,13 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
       <h2 id="directions-title">To {target.name}</h2>
       {status === "ready" && result && <span className="dir-eta">{minutesLabel(result.minutes)}</span>}
     </div>
-    {lost ? <p className="dir-from is-off">Location is off</p>
-      : <p className="dir-from"><span className="dir-dot" aria-hidden="true"/>From your location</p>}
+    {/* location off: the error below says so once, and the modes wait until there's a start point */}
+    {!lost && <p className="dir-from"><span className="dir-dot" aria-hidden="true"/>From your location</p>}
 
-    <div className="travel-modes dir-modes" role="group" aria-label="Travel mode">
+    {!lost && <div className="travel-modes dir-modes" role="group" aria-label="Travel mode">
       {TRAVEL_MODES.map(([value, label, icon]) => <button key={value} type="button"
-        aria-pressed={mode === value} disabled={lost} onClick={() => onMode(value)}><Icon name={icon} size={16}/>{label}</button>)}
-    </div>
+        aria-pressed={mode === value} onClick={() => onMode(value)}><Icon name={icon} size={16}/>{label}</button>)}
+    </div>}
 
     {status === "locating" && <p className="dir-status" role="status"><span className="spinner" aria-hidden="true"/>Finding your location…</p>}
     {status === "loading" && <p className="dir-status" role="status"><span className="spinner" aria-hidden="true"/>Getting {LOADING[mode] ?? "walking"} directions…</p>}
@@ -81,6 +81,7 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
       <p>{error}</p>
       {/* Google Maps finds you on its own, so it's the way forward when Routable can't. */}
       <a className="catalog-button dir-error-primary" href={googleMaps} target="_blank" rel="noreferrer">Open in Google Maps <Icon name="external" size={14}/></a>
+      <a className="catalog-button dir-error-link" href={appleMaps} target="_blank" rel="noreferrer">Apple Maps <Icon name="external" size={14}/></a>
       {/* denied: the browser won't ask again, so say where to switch it on instead of a retry that can't work */}
       {denied ? <p className="dir-error-help">To use your location, allow it for this site in your browser’s settings (on iPhone: Settings › Apps › Safari › Location), then reopen directions.</p>
         : <button type="button" className="catalog-button" onClick={onRetry}>Try again</button>}

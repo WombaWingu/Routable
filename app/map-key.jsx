@@ -8,6 +8,7 @@ const ROWS = [
   ["k-line", "A walk"],
   ["k-line is-popular", "A popular walk: lots of people finished it"],
   ["k-line is-favorite", "A walk you hearted"],
+  ["k-line is-walked", "A walk you’ve finished"],
   ["k-pin", "Stops on the open walk, in order"],
   ["k-pin is-done", "Stops you’ve reached"],
   ["k-t", "T station"],

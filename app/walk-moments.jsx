@@ -188,15 +188,6 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
       <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You did {walk.title}</h2>
       <p className="finish-line">{facts.join(" · ")}</p>
     </div>
-    {shots.length > 0 && <section className="finish-roll" aria-labelledby="roll-title">
-      <h3 id="roll-title">Your roll <span>{shots.length}</span></h3>
-      <ul>{shots.map((shot, index) => <li key={shot.at} style={{ "--i": Math.min(index, 8) }}>
-        <figure>
-          {/* the dare stays with the photo for screen readers; no caption under the picture */}
-          <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
-        </figure>
-      </li>)}</ul>
-    </section>}
     {favorite
       ? <div className="finish-favorite">
           <StopPhoto key={favorite.name} placeId={favorite.placeId} className="finish-photo"/>
@@ -212,6 +203,16 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
             <span><strong>{stop.name}</strong>{stop.note && <small>{stop.note}</small>}</span>
           </button>)}
         </div>}
+    {/* the one question first; the roll follows, so picking a favorite never sits below the fold */}
+    {shots.length > 0 && <section className="finish-roll" aria-labelledby="roll-title">
+      <h3 id="roll-title">Your roll <span>{shots.length}</span></h3>
+      <ul>{shots.map((shot, index) => <li key={shot.at} style={{ "--i": Math.min(index, 8) }}>
+        <figure>
+          {/* the dare stays with the photo for screen readers; no caption under the picture */}
+          <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
+        </figure>
+      </li>)}</ul>
+    </section>}
     <div className="finish-facts">
       {foundShots.length > 0 && <section className="finish-found" aria-labelledby="found-title">
         <h3 id="found-title">Finds</h3>

@@ -26,6 +26,7 @@ export function AuthGate({ children }) {
   const [guestConfirmed, setGuestConfirmed] = useState(false);
   const [guestName, setGuestName] = useState(null);
   const [error, setError] = useState("");
+  const [welcomeMode, setWelcomeMode] = useState(null); // "signin" when you leave guest mode from a Sign in button
   const [recovering, setRecovering] = useState(false); // opened from a reset-password email: set a new password first
 
   useEffect(() => {
@@ -98,6 +99,8 @@ export function AuthGate({ children }) {
 
   function exitGuest() {
     // Keep the anonymous Supabase session so re-entry can reuse its saved outings.
+    // Every way out of guest mode is a "Sign in" tap, so it lands on the form, not the welcome pitch.
+    setWelcomeMode("signin");
     guestPreference(false);
     setGuestConfirmed(false);
     setGuestName(null);
@@ -112,17 +115,20 @@ export function AuthGate({ children }) {
       onSignOut: user ? signOut : null, onExitGuest: user ? null : exitGuest });
   }
 
-  return <Welcome client={client} startupError={error} onGuest={enterGuest}/>;
+  return <Welcome client={client} startupError={error} onGuest={enterGuest} initialMode={welcomeMode}/>;
 }
 
-function Welcome({ client, startupError, onGuest }) {
-  const [mode, setMode] = useState(null);
+function Welcome({ client, startupError, onGuest, initialMode = null }) {
+  const [mode, setMode] = useState(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const creating = mode === "create";
+  const alert = (error || startupError) && <p className="editor-error" role="alert">{error || startupError}</p>;
 
   const card = useRef(null);
+  // opened straight on the form (from a guest's Sign in button): start in the email field
+  useEffect(() => { if (initialMode) card.current?.querySelector("form input")?.focus(); }, [initialMode]);
   function choose(nextMode) {
     setError("");
     setConfirmation("");
@@ -205,7 +211,7 @@ function Welcome({ client, startupError, onGuest }) {
       <h1 id="welcome-title" tabIndex={-1}>{creating ? "Create an account" : mode === "signin" ? "Sign in" : "Boston walks, ready to go"}</h1>
       {!mode && <p className="welcome-pitch">Two to five stops, from cannoli in the North End to bookshops in Harvard Square, with the route between them and the nearest T. No account needed.</p>}
       <>
-        {(error || startupError) && <p className="editor-error" role="alert">{error || startupError}</p>}
+        {!mode && alert}
         {confirmation && <p className="welcome-confirmation" role="status">{confirmation}</p>}
         {mode ? <form key={mode} onSubmit={submit}>
           <fieldset disabled={busy}>
@@ -213,7 +219,9 @@ function Welcome({ client, startupError, onGuest }) {
             {creating && <UsernameField client={client}/>}
             <label>Email<input name="email" type="email" autoComplete="email" required/></label>
             <label>Password<input name="password" type="password" autoComplete={creating ? "new-password" : "current-password"}
-              minLength={creating ? 6 : undefined} required/></label>
+              minLength={creating ? 6 : undefined} aria-describedby={creating ? "password-hint" : undefined} required/></label>
+            {creating && <small id="password-hint" className="welcome-hint">At least 6 characters.</small>}
+            {alert}{/* right above the button you'll tap again */}
             <button type="submit" className="plan-primary">{busy ? "Please wait…" : creating ? "Create an account" : "Sign in"}</button>
             {!creating && <button type="button" className="welcome-link" onClick={resetPassword}>Reset password</button>}
             <button type="button" className="welcome-link" onClick={() => choose(creating ? "signin" : "create")}>{creating ? "Sign in instead" : "Create an account instead"}</button>
