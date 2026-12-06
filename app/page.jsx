@@ -506,6 +506,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   function planAround(event) {
     startFromPlace({ name: event.venueName, point: event.point, placeId: event.placeId ?? undefined });
     setAfterEvent(event);
+    sheet.current?.scrollTo({ top: 0, behavior: scrollBehavior() }); // the side panel (wide screens) is scrolled down to the event
   }
   // A suggested route opens as a walk you can start right away. Saving is optional: Modify opens the editor.
   // suggesting: the suggestion being built (its card shows a spinner); buildToken drops a result nobody waits for any more.
