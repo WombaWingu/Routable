@@ -35,7 +35,7 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
   const steps = [
     ["Start walk", "Follow the map to the first stop. Turn-by-turn directions show between stops."],
     hasFinds && ["Finds on the way", "Some stretches hide a Boston detail. Tap the finds row for a hint, then photograph it when you spot it."],
-    ["Buzz means look", "With the compass on, the phone can buzz when it’s time to look: a turn, the stop, or the wrong way."],
+    ["Buzz means look", "With the compass on, phones that support it buzz when it’s time to look: a turn, the stop, or the wrong way. Keep an eye on the screen too."],
     ["I’m here / We’re here", "Tap it when you arrive. The card shows the stop and how far the next one is; drag it down to see the map."],
     ["A photo dare on the way", "Each stretch has one. Take it if you like: the photos develop at the end."],
     ["Pick a favorite", "At the end, pick your favorite stop and send the photos to your group."],
@@ -188,15 +188,6 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
       <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You did {walk.title}</h2>
       <p className="finish-line">{facts.join(" · ")}</p>
     </div>
-    {shots.length > 0 && <section className="finish-roll" aria-labelledby="roll-title">
-      <h3 id="roll-title">Your roll <span>{shots.length}</span></h3>
-      <ul>{shots.map((shot, index) => <li key={shot.at} style={{ "--i": Math.min(index, 8) }}>
-        <figure>
-          {/* the dare stays with the photo for screen readers; no caption under the picture */}
-          <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
-        </figure>
-      </li>)}</ul>
-    </section>}
     {favorite
       ? <div className="finish-favorite">
           <StopPhoto key={favorite.name} placeId={favorite.placeId} className="finish-photo"/>
@@ -212,6 +203,16 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
             <span><strong>{stop.name}</strong>{stop.note && <small>{stop.note}</small>}</span>
           </button>)}
         </div>}
+    {/* the one question first; the roll follows, so picking a favorite never sits below the fold */}
+    {shots.length > 0 && <section className="finish-roll" aria-labelledby="roll-title">
+      <h3 id="roll-title">Your roll <span>{shots.length}</span></h3>
+      <ul>{shots.map((shot, index) => <li key={shot.at} style={{ "--i": Math.min(index, 8) }}>
+        <figure>
+          {/* the dare stays with the photo for screen readers; no caption under the picture */}
+          <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
+        </figure>
+      </li>)}</ul>
+    </section>}
     <div className="finish-facts">
       {foundShots.length > 0 && <section className="finish-found" aria-labelledby="found-title">
         <h3 id="found-title">Finds</h3>
@@ -258,7 +259,7 @@ export function FindsRow({ finds, found, onFound, location }) {
   return <section className="finds" aria-label="Finds on this stretch">
     <button type="button" className="finds-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       <span>Finds on this stretch</span>
-      <b>{count ? `${count} of ${finds.length} found` : finds.length}</b>
+      <b>{count ? `${count} of ${finds.length} found` : `${finds.length} to find`}</b>
       <Icon name={open ? "chevronUp" : "chevronDown"} size={16}/>
     </button>
     {open && <ul className="find-cards">

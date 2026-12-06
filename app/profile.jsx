@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { ConfirmStep } from "./confirm-step";
 import { walkStats } from "./walks";
 import { sampleActivity } from "../lib/profile-store.mjs";
 import { Inserter } from "../lib/ranking.mjs";
@@ -93,7 +94,8 @@ export function RouteThumb({ path }) {
         });
         overlays = [
           new maps.Polyline({ map, path: mapPath, strokeColor: ROUTE_THEME.casing, strokeWeight: 7, strokeOpacity: 1 }),
-          new maps.Polyline({ map, path: mapPath, strokeColor: ROUTE_THEME.line, strokeWeight: 4, strokeOpacity: 1 }),
+          // a finished walk: the walked green, as on the overview map (every thumb here is a walk someone did)
+          new maps.Polyline({ map, path: mapPath, strokeColor: ROUTE_THEME.walked, strokeWeight: 4, strokeOpacity: 1 }),
           // start and end dots: a fixed size on screen (a Circle is sized in meters and swallows short routes)
           ...[mapPath[0], mapPath.at(-1)].map(position => new maps.Marker({
             map, position, clickable: false,
@@ -185,6 +187,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
   const others = useMemo(() => ranking.filter(id => id !== newId), [ranking, newId]);
   const inserter = useRef(null);
   const [asked, setAsked] = useState(0);
+  const [skipped, setSkipped] = useState(false); // Not now: this walk stays unranked
   if (!inserter.current || inserter.current.key !== `${newId}|${others.join()}`) {
     inserter.current = { key: `${newId}|${others.join()}`, ins: new Inserter(others, newId) };
   }
@@ -200,7 +203,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
     }
   }, [ins, asked, onDone]);
 
-  if (ins.done) return null;
+  if (ins.done || skipped) return null;
   const against = ins.next();
   const answer = better => { ins.answer(better); setAsked(n => n + 1); };
   return <section className="rank-prompt" aria-labelledby={`rank-${newId}`}>
@@ -208,13 +211,16 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
       <strong id={`rank-${newId}`}>Compare two walks</strong>
       {total > 1 && <span>Question {Math.min(asked + 1, total)} of about {total}</span>}
     </div>
-    <p className="rank-why">A few quick picks put your walks in order, favorite first. It’s on your Profile.</p>
+    <p className="rank-why">A few quick picks put your walks in order. Each walk on your Profile shows its place: #1 is your favorite.</p>
     <div className="rank-choices">
       <button type="button" onClick={() => answer(true)}>{titleOf(newId)}<small>the one you just did</small></button>
       <span className="rank-or">or</span>
       <button type="button" onClick={() => answer(false)}>{titleOf(against)}<small>{ranking.indexOf(against) === 0 ? "your favorite so far" : `your number ${ranking.indexOf(against) + 1}`}</small></button>
     </div>
-    <button type="button" className="rank-tie" onClick={() => { ins.tie(); setAsked(n => n + 1); }}>Too close to call</button>
+    <div className="rank-footer">
+      <button type="button" className="rank-tie" onClick={() => { ins.tie(); setAsked(n => n + 1); }}>Too close to call</button>
+      <button type="button" className="rank-tie" onClick={() => setSkipped(true)}>Not now</button>
+    </div>
   </section>;
 }
 
@@ -224,6 +230,8 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.name);
   const [draftAvatarPath, setDraftAvatarPath] = useState(avatarPath);
+  const [clearing, setClearing] = useState(false);
+  const clearButton = useRef(null);
   const [draftAvatarFile, setDraftAvatarFile] = useState(null);
   const [savingName, setSavingName] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -384,8 +392,9 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
             ? <button type="button" className="plan-secondary" disabled={signingOut || savingName || savingOuting} onClick={signOut}>
                 {signingOut ? "Signing out…" : "Sign out"}
               </button>
-            : onExitGuest && <button type="button" className="plan-secondary" disabled={savingOuting} onClick={onExitGuest}>Exit guest mode</button>}
+            : onExitGuest && <button type="button" className="plan-primary" disabled={savingOuting} onClick={onExitGuest}>Sign in or create an account</button>}
         </div>
+        {onExitGuest && <p className="profile-guest-note">You’re a guest, so your walks are saved in this browser only. Clearing this site’s data removes them.</p>}
       </section>
 
       <YourBoston/>
@@ -394,7 +403,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
         <h2 id="month-title">This month</h2>
         <div className="month-stats">
           <div><span>Distance</span><strong>{thisMonth.miles} mi</strong></div>
-          <div><span>Duration</span><strong>{timeLabel(thisMonth.minutes)}</strong></div>
+          <div><span>Time</span><strong>{timeLabel(thisMonth.minutes)}</strong></div>
           <div><span>Walks</span><strong>{thisMonth.plans}</strong></div>
         </div>
         <div className="month-chart" role="img" aria-label={`Miles walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
@@ -427,18 +436,13 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                 const tStation = c.tStation ?? linkedWalk?.tStation;
                 const tLine = c.tLines?.[0] ?? linkedWalk?.tLines?.[0];
                 return <li key={c.id}>
-                <article className="activity activity-open" role="button" tabIndex={0} aria-label={`Open ${c.title}`}
-                  onClick={() => onOpenWalk(c.walkId, c.id)}
-                  onKeyDown={event => {
-                    if (event.key !== "Enter" && event.key !== " ") return;
-                    event.preventDefault();
-                    onOpenWalk(c.walkId, c.id);
-                  }}>
+                {/* the title is the real button; its ::after stretches over the card, so screen readers keep the card's content */}
+                <article className="activity activity-open">
                   <header>
-                    <Avatar name={profile.name} size={38} src={avatarUrl} contain={isPresetAvatar(avatarPath)}/>
+                    {/* your own walks: no avatar on each one, so everything sits on one left edge */}
                     <div>
                       <small>{dayLabel(c.completedAt)} · {c.area}{c.category === "Logged excursion" && " · Logged by hand"}{sharedKeys && (sharedKeys.has(c.id) ? " · Shared with friends" : " · Only me")}</small>
-                      <h3>{c.title}</h3>
+                      <h3><button type="button" className="activity-link" onClick={() => onOpenWalk(c.walkId, c.id)}>{c.title}</button></h3>
                     </div>
                     {ranking.includes(c.walkId) && <span className="rank-badge">#{ranking.indexOf(c.walkId) + 1}</span>}
                   </header>
@@ -464,10 +468,13 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
             </ol>}
       </section>
 
-      {completions.length > 0 && <p className="profile-footer">
-        Saved in this browser only.{" "}
-        <button type="button" onClick={() => { if (window.confirm("Clear your activity and ranking? Your saved walks stay.")) onReset(); }}>Clear activity</button>
-      </p>}
+      {completions.length > 0 && (clearing
+        ? <ConfirmStep text="This removes your activity and ranking from this browser. Your saved walks stay." action="Clear activity"
+            home={clearButton} onCancel={() => setClearing(false)} onConfirm={() => { setClearing(false); onReset(); }}/>
+        : <p className="profile-footer">
+            Saved in this browser only.{" "}
+            <button ref={clearButton} type="button" onClick={() => setClearing(true)}>Clear activity</button>
+          </p>)}
     </div>
   </div>;
 }

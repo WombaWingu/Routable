@@ -19,7 +19,8 @@ import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
 import { findsForLeg, findsForWalk, foundCount, loadFound, shrinkPhoto } from "../lib/finds.mjs";
 import { keepOriginal, loadWalkPhotos, makeShot, originalsFor, saveWalkPhotos, shotsFor, withShot } from "../lib/stop-photos.mjs";
 import { cameoFor, dareFor, hereLabel, promptFor, voiceOf } from "../lib/prompts.mjs";
-import { AVAILABILITY_LABEL, walkAvailability } from "../lib/availability.mjs";
+import { availabilityLabel, walkAvailability } from "../lib/availability.mjs";
+import { dayWord } from "../lib/plan-day.mjs";
 import { ArrivalCard, ColorCameo, FindsRow, FinishCard, NextLeg, SnapButton } from "./walk-moments";
 import { resultShareText, shareWalk } from "../lib/share-link.mjs";
 import { PhotoCredit } from "./photo-credit";
@@ -35,7 +36,7 @@ function reasonFor(route, typeOf) {
   const first = route.stops[0];
   const outdoors = first && groupOf(typeOf(first.placeId)) === "outdoors";
   const reasons = (first?.reasons ?? []).filter(reason => !(outdoors && reason === "Open now"));
-  return reasons.find(reason => reason.includes("people")) ?? reasons.find(reason => reason === "Open now")
+  return reasons.find(reason => reason.includes("went here next")) ?? reasons.find(reason => reason === "Open now")
     ?? reasons.find(reason => !reason.endsWith("min walk")) ?? "Nearby";
 }
 
@@ -218,7 +219,7 @@ function ShareButton({ onShare, title }) {
   </span>;
 }
 
-export function PlanDetail({ walk, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
+export function PlanDetail({ walk, when = undefined, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, company = null, onFork, onHowItWorks, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
   favorite = false, onFavorite, onShare, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false, completionError }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
@@ -255,7 +256,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
   }, [onCameoStretch, cameoState, calm]);
   useEffect(() => { if (cameoState === "up" && !onCameoStretch) setCameoState("done"); }, [cameoState, onCameoStretch]);
   const hunt = cameoState === "up" && calm ? cameo.color : null;
-  const availability = useMemo(() => walkAvailability(walk), [walk]);
+  const availability = useMemo(() => walkAvailability(walk, when), [walk, when]);
   const startedAt = useRef(null);
   useEffect(() => {
     if (step === 0) { startedAt.current = Date.now(); setPick(null); setTook(null); setRun(crypto.randomUUID()); }
@@ -305,7 +306,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
             {lines.length > 0 && <span className="t-card-lines" aria-hidden="true">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>}
             Meet at <strong>{walk.tStation}</strong>{lines.length > 0 && <span className="plan-meet-lines">{lines.map(line => line.id).join(" / ")} Line</span>}</p>}
           <p className="plan-meta">{meta}</p>
-          <PlanHours walk={walk} availability={availability}/>
+          <PlanHours walk={walk} availability={availability} planDay={planDay} onSwap={step == null ? () => onFork([]) : null}/>
           {/* the first thing to do is get to stop 1, so Directions sits up here, not under the stops */}
           {routing}
           <WalkHero walk={walk} favorite={favorite} onOpen={() => onSelectStop(0)}/>
@@ -323,31 +324,49 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
       {firstWalk && step === 0 && <p className="walk-hint">Follow the map to the first stop, then tap {hereLabel(company)}.</p>}
       {skipNote && <p className="walk-skip-note" role="status">Skipped {skipNote.name}.
         <button type="button" className="inline-link" onClick={() => onGoBack(skipNote.at)}>Undo</button></p>}
-      <StopList stops={walk.stops} step={step} skipped={skipped} onGoBack={onGoBack}/>
+      <StopList stops={walk.stops} step={step} skipped={skipped} onGoBack={onGoBack} onSkip={onSkip}/>
       {step === 0
         ? <button type="button" className="inline-link" onClick={() => onDirections(stopTarget(here))}><Icon name="walk" size={14}/>Directions from where you are</button>
         : navHidden && <button type="button" className="inline-link" onClick={onShowNav}><Icon name="straight" size={14}/>Show turn-by-turn</button>}
-      <div className="walk-strip-actions">
-        {hunt && <ColorCameo color={hunt} onDismiss={() => setCameoState("done")}/>}
-        <SnapButton prompt={prompt} dare={hunt ? null : dareFor(company)} taken={walkShots.filter(shot => shot.to === here.name).length}
-          roll={walkShots} onPhoto={async file => { await snap(file); if (hunt) setCameoState("done"); }}/>
-        {onSkip && <button type="button" className="inline-link walk-skip" onClick={onSkip}>Skip this stop</button>}
-      </div>
-      <FindsRow finds={legFinds} found={found} onFound={setFound} location={location}/>
+      {/* one moment per stretch, so a walker glances once: this stretch's finds, else the photo dare */}
+      {legFinds.length > 0
+        ? <FindsRow finds={legFinds} found={found} onFound={setFound} location={location}/>
+        : <div className="walk-strip-actions">
+            {hunt && <ColorCameo color={hunt} onDismiss={() => setCameoState("done")}/>}
+            <SnapButton prompt={prompt} dare={hunt ? null : dareFor(company)} taken={walkShots.filter(shot => shot.to === here.name).length}
+              roll={walkShots} onPhoto={async file => { await snap(file); if (hunt) setCameoState("done"); }}/>
+          </div>}
     </div>}
     {walking && arrived && <ArrivalCard stop={here} walk={walk} order={here.placeId ? ORDER_LINES[here.placeId] : null}
       here={step} skipped={skipped} total={walk.stops.length}
       hint={firstWalk && step === 0 ? "Drag the card down to see the map. Your favorite stop gets picked at the end." : null}/>}
     {completionError && <p className="route-warning" role="alert">{completionError}</p>}
     {complete && <FinishCard walk={walk} skipped={skipped} shots={walkShots} stats={stats} took={took} pick={pick} onPick={setPick} finds={walkFinds} found={found}
-      actions={<div className="finish-actions">
-        {keepGoing.length > 0 && <button type="button" className="plan-secondary" onClick={() =>
-          document.getElementById("keep-going-title")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
-          Find a next stop</button>}
-        {shareSlot}
-        <button type="button" className="inline-link" disabled={savingCompletion} onClick={onAdvance}>Walk it again</button>
-        {rankSlot && <CompareLink>{rankSlot}</CompareLink>}
-      </div>}/>}
+      actions={<>
+        <div className="finish-actions">{shareSlot}</div>
+        {/* one thing to do at the end (share, or Done in the bar); everything after it waits here */}
+        <details className="finish-next">
+          <summary>What next<Icon name="chevronDown" size={16}/></summary>
+          {keepGoing.length > 0 && <section className="keep-going" aria-labelledby="keep-going-title">
+            <h3 id="keep-going-title">Keep going after {last.name}</h3>
+            <p>Add a short stretch nearby, picked from where people go next and what’s open.</p>
+            <ul>
+              {keepGoing.map(route => <li key={route.stops.map(stop => stop.placeId).join()}>
+                <button type="button" onClick={() => onFork(route.stops)}>
+                  <span className="keep-going-path">{route.stops.map((stop, index) => <span key={stop.placeId}>
+                    {index > 0 && <Icon name="arrow" size={13}/>}{stop.name}
+                  </span>)}</span>
+                  <small>+{route.walkMin} min walk · {reasonFor(route, id => placeTypes.get(id))}</small>
+                </button>
+              </li>)}
+            </ul>
+          </section>}
+          <div className="finish-next-links">
+            <button type="button" className="inline-link" disabled={savingCompletion} onClick={onAdvance}>Walk it again</button>
+            {rankSlot && <CompareLink>{rankSlot}</CompareLink>}
+          </div>
+        </details>
+      </>}/>}
     {!complete && notices}
 
     {!walking && !complete && legs.length > 0 && travel && <p className="plan-travel">
@@ -374,26 +393,11 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
     </ol>}
 
     {/* Getting there: the T stop is where the group meets, then one Directions button to the first stop */}
-    {!walking && !complete && (walk.tStation || onHowItWorks) && <section className="getting-there" aria-labelledby="getting-there-title">
-      <h3 id="getting-there-title">Getting there</h3>
-      {walk.tStation && <p className="getting-there-note">{walk.tStation} is the nearest T stop to {walk.stops[0].name}.</p>}
+    {!walking && !complete && onHowItWorks && <section className="getting-there" aria-label="Help">
+      {/* the meeting T stop is already in the header ("Meet at Haymarket"): no second line saying it */}
       {onHowItWorks && <button type="button" className="inline-link how-link" onClick={onHowItWorks}>How a walk works</button>}
     </section>}
 
-    {complete && keepGoing.length > 0 && <section className="keep-going" aria-labelledby="keep-going-title">
-      <h3 id="keep-going-title">Keep going after {last.name}</h3>
-      <p>Add a short stretch nearby, picked from where people go next and what’s open.</p>
-      <ul>
-        {keepGoing.map(route => <li key={route.stops.map(stop => stop.placeId).join()}>
-          <button type="button" onClick={() => onFork(route.stops)}>
-            <span className="keep-going-path">{route.stops.map((stop, index) => <span key={stop.placeId}>
-              {index > 0 && <Icon name="arrow" size={13}/>}{stop.name}
-            </span>)}</span>
-            <small>+{route.walkMin} min walk · {reasonFor(route, id => placeTypes.get(id))}</small>
-          </button>
-        </li>)}
-      </ul>
-    </section>}
 
     {!walking && loggedExcursion && onDeleteActivity && <div className="excursion-footer-actions">
       <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>
@@ -436,7 +440,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
 }
 
 // "Stops · 2 of 4" in the walking strip: the whole walk at a glance (done, here, next) without leaving the walk.
-function StopList({ stops, step, skipped = [], onGoBack }) {
+function StopList({ stops, step, skipped = [], onGoBack, onSkip }) {
   const [open, setOpen] = useState(false);
   return <div className="walk-stops">
     <button type="button" className="walk-stops-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
@@ -448,6 +452,8 @@ function StopList({ stops, step, skipped = [], onGoBack }) {
         <span className="walk-stops-name">{stop.name}<span className="sr-only">{skip ? ", skipped" : index < step ? ", visited" : index === step ? ", heading here now" : ""}</span></span>
         {skip && onGoBack && <button type="button" className="inline-link" onClick={() => onGoBack(index)}
           aria-label={`Go back to ${stop.name}`}>Go back</button>}
+        {index === step && onSkip && <button type="button" className="inline-link" onClick={onSkip}
+          aria-label={`Skip ${stop.name}`}>Skip</button>}
       </li>; })}</ol>}
   </div>;
 }
@@ -476,11 +482,14 @@ function WalkHero({ walk, favorite, onOpen }) {
 
 // "Available now" on the walk page: the stop that would be shut or closing when you'd get there, starting now. Hours
 // come from Google; a stop without them is said to be unknown, never closed.
-function PlanHours({ walk, availability }) {
+function PlanHours({ walk, availability, planDay = null, onSwap }) {
   const { status, stops } = availability;
-  if (status === "good") return <p className="plan-hours is-good"><Icon name="check" size={14}/>{AVAILABILITY_LABEL.good}: every stop with hours is open when you’d get there</p>;
-  if (status === "unknown") return <p className="plan-hours">{AVAILABILITY_LABEL.unknown}: check before you go</p>;
+  const then = planDay ? ` ${dayWord(planDay)}` : ""; // "when you'd get there on Sat"
+  if (status === "good") return <p className="plan-hours is-good"><Icon name="check" size={14}/><span>{availabilityLabel("good", planDay)}: every stop with hours is open when you’d get there{then}</span></p>;
+  if (status === "unknown") return <p className="plan-hours">{availabilityLabel("unknown", planDay)}: check before you go</p>;
   const index = stops.indexOf(status);
-  return <p className={`plan-hours is-${status}`}>{AVAILABILITY_LABEL[status]}: {walk.stops[index].name}
-    {status === "closed" ? " is closed when you’d get there" : " closes soon after you’d get there"}</p>;
+  return <p className={`plan-hours is-${status}`}>{availabilityLabel(status, planDay)}: {walk.stops[index].name}
+    {status === "closed" ? ` is closed when you’d get there${then}.` : ` closes soon after you’d get there${then}.`}
+    {/* a way forward, not just a warning: swap the stop in your own copy of the walk */}
+    {status === "closed" && onSwap && <button type="button" className="plan-swap" onClick={onSwap}>Swap {walk.stops[index].name}</button>}</p>;
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadGoogleMaps } from "../lib/google-maps.mjs";
-import { fetchDirections, minutesLabel } from "../lib/directions.mjs";
+import { distanceLabel, fetchDirections, minutesLabel } from "../lib/directions.mjs";
 import { getLocationOnce, watchUserLocation } from "../lib/location.mjs";
 import { endPlaceSearchSession, googlePlaceSuggestions, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
@@ -70,7 +70,7 @@ function PlaceField({ fieldId, location, number, onChange }) {
         </button>
       </li>)}
     </ul>}
-    {location.point && <span className="log-place-selected">✓ Location {number} selected</span>}
+    {location.point && <span className="log-place-selected">✓ Stop {number} set</span>}
   </div>;
 }
 
@@ -116,12 +116,13 @@ function RouteBuilderMap({ locationNumber, locations, current, route, onPick }) 
     } catch {}
   }
 
-  const status = mapFailed ? `The map isn’t available right now. Search for location ${locationNumber} above instead.`
-    : route.status === "building" ? "Building the walk’s route…"
-    : route.status === "error" ? route.error
-    : route.path.length ? "Route updated."
-    : current?.point ? `Tap another place to change location ${locationNumber}.`
-    : `Tap a place or anywhere on the map to choose location ${locationNumber}.`;
+  const status = mapFailed ? "The map isn’t available right now. Search for each stop instead."
+    : !current ? (route.path.length ? `${distanceLabel(route.meters)} · ${minutesLabel(route.minutes)}. Tap “Pick on the map” under a stop to change it.` : "")
+    : current.point ? `Tap another place to change stop ${locationNumber}.`
+    : `Tap a place or anywhere on the map to choose stop ${locationNumber}.`;
+  // the route's result, separate from what a tap does next
+  const routeLine = route.status === "building" ? "Building the walk’s route…"
+    : route.status === "ready" && route.path.length && current ? `${distanceLabel(route.meters)} · ${minutesLabel(route.minutes)}` : "";
 
   return <>
     <div className="log-start-map" hidden={mapFailed}>
@@ -129,7 +130,7 @@ function RouteBuilderMap({ locationNumber, locations, current, route, onPick }) 
         onOpenWalk={noop} focusPath={focusPath} popularIds={BUILDER_ROUTE_IDS}
         onPlaceClick={pickPlace} onMapClick={pickMapPoint} showTransitToggle={false} alwaysShowPlaces/>
     </div>
-    <p className={`log-map-status${route.status === "error" ? " error" : ""}`} role="status">{status}</p>
+    <p className="log-map-status" role="status">{[routeLine, status].filter(Boolean).join(". ")}</p>
   </>;
 }
 
@@ -137,7 +138,7 @@ function ExcursionStopPicker({ fieldId, label, stop, number, onChange }) {
   return <>
     <label htmlFor={fieldId}>{label}</label>
     <PlaceField fieldId={fieldId} location={stop} number={number} onChange={onChange}/>
-    <p className="log-map-prompt">Or pick location {number} on the map</p>
+    <p className="log-map-prompt">Or pick stop {number} on the map</p>
     {stop.point && !stop.placeId &&
       <p className="log-map-status">Choose a searchable place or address to save this stop.</p>}
     <RouteBuilderMap locationNumber={number} locations={[stop]} current={stop} route={EMPTY_ROUTE} onPick={onChange}/>
@@ -221,7 +222,7 @@ function NewExcursionForm({ onBack, onBegin, initialDraft }) {
           placeholder="Example: Saturday in the North End" autoComplete="off"/>
       </div>
       <div className="log-form-section log-location-section">
-        <ExcursionStopPicker fieldId="new-excursion-first-stop" label="Where to first?"
+        <ExcursionStopPicker fieldId="new-excursion-first-stop" label="First stop"
           stop={firstStop} number={1} onChange={setFirstStop}/>
       </div>
       <div className="log-transport-choice">
@@ -492,6 +493,7 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
   const [route, setRoute] = useState(initialDraft?.route ?? { status: "idle", path: [], meters: 0, minutes: 0, error: "" });
   const routeKey = locations.filter(location => location.point).map(location => location.point.join(",")).join("|")
     + `|${legModes.join("|")}`;
+  const [routeTry, setRouteTry] = useState(0); // Try again on a route that failed
 
   useEffect(() => {
     const selected = locations.filter(location => location.point);
@@ -502,10 +504,18 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
     let stale = false;
     setRoute(old => ({ ...old, status: "building", error: "" }));
     const timer = setTimeout(() => {
-      Promise.all(selected.slice(1).map((destination, index) =>
+      Promise.allSettled(selected.slice(1).map((destination, index) =>
         fetchDirections(selected[index].point, destination.point, legModes[index] ?? "WALKING")))
-        .then(legs => {
+        .then(results => {
           if (stale) return;
+          // name the leg that failed, so you know which pair of places to check
+          const failed = results.findIndex(result => result.status === "rejected");
+          if (failed >= 0) {
+            const from = selected[failed].label || `stop ${failed + 1}`, to = selected[failed + 1].label || `stop ${failed + 2}`;
+            setRoute({ status: "error", path: [], meters: 0, minutes: 0, error: `Couldn’t build the route from ${from} to ${to}.` });
+            return;
+          }
+          const legs = results.map(result => result.value);
           const path = legs.flatMap((leg, index) => index ? leg.path.slice(1) : leg.path);
           setRoute({
             status: "ready",
@@ -520,7 +530,7 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
         .catch(() => { if (!stale) setRoute({ status: "error", path: [], meters: 0, minutes: 0, error: "Couldn’t build one of the routes between these places." }); });
     }, 250);
     return () => { stale = true; clearTimeout(timer); };
-  }, [routeKey]);
+  }, [routeKey, routeTry]);
 
   function updateLocation(id, patch) {
     setLocations(current => current.map(location => location.id === id ? { ...location, ...patch } : location));
@@ -546,6 +556,12 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
     setLegModes(current => current.map((value, modeIndex) => modeIndex === index ? mode : value));
   }
 
+  // The stop a map tap fills: the one you asked for, else the first still empty (none once every stop is set).
+  const [pickingId, setPickingId] = useState(null);
+  const mapBox = useRef(null);
+  const visible = locations.filter((location, index) => index === 0 || locations[index - 1].point);
+  const mapTarget = visible.find(location => location.id === pickingId) ?? visible.find(location => !location.point) ?? null;
+  const mapTargetNumber = mapTarget ? locations.indexOf(mapTarget) + 1 : null;
   const hasMinimumLocations = locations[0].point && locations[1].point;
   const canAdd = Boolean(locations.at(-1).point);
   const canFinish = Boolean(name.trim() && locations.every(location => location.point) && route.status === "ready");
@@ -559,6 +575,11 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
           placeholder="Example: Saturday in the North End" autoComplete="off"/>
       </div>
 
+      {/* one map for the whole walk: it fills whichever stop is being chosen and shows the route as it grows */}
+      <div className="log-form-section log-map-section" ref={mapBox}>
+        <RouteBuilderMap locationNumber={mapTargetNumber} locations={locations} current={mapTarget} route={route}
+          onPick={patch => { if (!mapTarget) return; updateLocation(mapTarget.id, patch); setPickingId(null); }}/>
+      </div>
       {locations.map((location, index) => {
         if (index > 0 && !locations[index - 1].point) return null;
         const number = index + 1;
@@ -566,7 +587,7 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
         return <div className="log-form-section log-location-section" key={location.id}>
           {index > 0 && <div className="log-transport-choice">
             <span>Getting there</span>
-            <div className="travel-modes" role="group" aria-label={`Travel mode from location ${index} to ${number}`}>
+            <div className="travel-modes" role="group" aria-label={`Travel mode from stop ${index} to ${number}`}>
               {TRAVEL_MODES.map(([mode, label, icon]) => <button key={mode} type="button"
                 aria-pressed={(legModes[index - 1] ?? "WALKING") === mode} onClick={() => setLegMode(index - 1, mode)}>
                 <Icon name={icon} size={15}/>{label}
@@ -574,24 +595,26 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
             </div>
           </div>}
           <div className="log-location-heading">
-            <label htmlFor={fieldId}>{number}. {index === 0 ? "Where did you start?" : "Where did you go next?"}</label>
+            <label htmlFor={fieldId}>{number}. {index === 0 ? "Starting place" : "Next stop"}</label>
             {locations.length > 2 && <button type="button" className="log-remove-location"
-              onClick={() => removeLocation(location.id)} aria-label={`Remove location ${number}${location.label ? `, ${location.label}` : ""}`}>
+              onClick={() => removeLocation(location.id)} aria-label={`Remove stop ${number}${location.label ? `, ${location.label}` : ""}`}>
               <Icon name="close" size={16}/>
             </button>}
           </div>
           <PlaceField fieldId={fieldId} location={location} number={number}
             onChange={patch => updateLocation(location.id, patch)}/>
-          <p className="log-map-prompt">Or pick location {number} on the map</p>
-          <RouteBuilderMap locationNumber={number} locations={locations} current={location} route={route}
-            onPick={patch => updateLocation(location.id, patch)}/>
+          <button type="button" className="inline-link log-map-pick" aria-pressed={mapTarget?.id === location.id}
+            onClick={() => { setPickingId(location.id); mapBox.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }}>
+            <Icon name="locate" size={15}/>{mapTarget?.id === location.id ? "Choosing on the map" : "Pick on the map"}</button>
         </div>;
       })}
 
+      {route.status === "error" && <p className="log-route-error" role="alert">{route.error}{" "}
+        <button type="button" className="inline-link" onClick={() => setRouteTry(count => count + 1)}>Try again</button></p>}
       {hasMinimumLocations && <div className="log-form-actions">
-        <button type="button" className="log-add-location" onClick={addLocation} disabled={!canAdd} aria-label="Add another location">+</button>
+        <button type="button" className="log-add-location" onClick={addLocation} disabled={!canAdd} aria-label="Add another stop">+</button>
         <button type="button" className="log-finish" disabled={!canFinish}
-          onClick={() => onFinish({ name: name.trim(), locations, legModes, route })}>Finish</button>
+          onClick={() => onFinish({ name: name.trim(), locations, legModes, route })}>Add details</button>
       </div>}
     </div>
   </section>;
@@ -705,7 +728,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
             <button type="button" onClick={() => removeImage(image.id)} aria-label="Remove image">×</button>
           </figure>)}
         </div>}
-        {!loggedExcursionDatabaseReady && <p className="log-database-note">Connect Supabase to upload images. The walk can still be saved locally without them.</p>}
+        {!loggedExcursionDatabaseReady && <p className="log-database-note">Photo uploads aren’t set up here yet. Your walk still saves on this device without them.</p>}
       </section>
 
       {error && <p className="log-save-error" role="alert">{error}</p>}

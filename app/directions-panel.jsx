@@ -6,7 +6,6 @@
 
 import { useState } from "react";
 import { Icon } from "./icons";
-import { buzz } from "./haptics";
 import { distanceLabel, minutesLabel, timeLabel } from "../lib/directions.mjs";
 
 export const TRAVEL_MODES = [["WALKING", "Walk", "walk"], ["BICYCLING", "Bike", "bike"], ["TRANSIT", "T", "train"], ["DRIVING", "Drive", "car"]];
@@ -56,7 +55,8 @@ function TransitSegment({ segment, focused, onFocus }) {
 }
 
 export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, onBack, onRetry, arrive = null }) {
-  const { status, result, error } = state;
+  const { status, result, error, noLocation = false, denied = false } = state;
+  const lost = status === "error" && noLocation;
   const appleMaps = `https://maps.apple.com/?daddr=${target.point.join(",")}&dirflg=${APPLE_MODE[mode] ?? "w"}`;
   const googleMaps = `https://www.google.com/maps/dir/?api=1&destination=${target.point.join(",")}${target.placeId ? `&destination_place_id=${target.placeId}` : ""}&travelmode=${GOOGLE_MODE[mode] ?? "walking"}`;
 
@@ -67,12 +67,13 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
       <h2 id="directions-title">To {target.name}</h2>
       {status === "ready" && result && <span className="dir-eta">{minutesLabel(result.minutes)}</span>}
     </div>
-    <p className="dir-from"><span className="dir-dot" aria-hidden="true"/>From your location</p>
+    {/* location off: the error below says so once, and the modes wait until there's a start point */}
+    {!lost && <p className="dir-from"><span className="dir-dot" aria-hidden="true"/>From your location</p>}
 
-    <div className="travel-modes dir-modes" role="group" aria-label="Travel mode">
+    {!lost && <div className="travel-modes dir-modes" role="group" aria-label="Travel mode">
       {TRAVEL_MODES.map(([value, label, icon]) => <button key={value} type="button"
         aria-pressed={mode === value} onClick={() => onMode(value)}><Icon name={icon} size={16}/>{label}</button>)}
-    </div>
+    </div>}
 
     {status === "locating" && <p className="dir-status" role="status"><span className="spinner" aria-hidden="true"/>Finding your location…</p>}
     {status === "loading" && <p className="dir-status" role="status"><span className="spinner" aria-hidden="true"/>Getting {LOADING[mode] ?? "walking"} directions…</p>}
@@ -80,7 +81,12 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
       <p>{error}</p>
       {/* Google Maps finds you on its own, so it's the way forward when Routable can't. */}
       <a className="catalog-button dir-error-primary" href={googleMaps} target="_blank" rel="noreferrer">Open in Google Maps <Icon name="external" size={14}/></a>
-      <button type="button" className="catalog-button" onClick={onRetry}>Try again</button>
+      <a className="catalog-button dir-error-link" href={appleMaps} target="_blank" rel="noreferrer">Apple Maps <Icon name="external" size={14}/></a>
+      {/* denied: the browser won't ask again, so say where to switch it on instead of a retry that can't work */}
+      {denied ? <p className="dir-error-help">To use your location, allow it for this site in your browser’s settings (on iPhone: Settings › Apps › Safari › Location), then reopen directions.</p>
+        : <button type="button" className="catalog-button" onClick={onRetry}>Try again</button>}
+      {/* already standing at the first stop: start the walk without a location */}
+      {arrive && lost && <button type="button" className="catalog-button" onClick={arrive.onArrive}><Icon name="check" size={18}/>{arrive.label}</button>}
     </div>}
 
     {status === "ready" && result && <>
@@ -91,8 +97,8 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
         {focus != null && <button type="button" className="dir-show-all" onClick={() => onFocus(null)}>Show whole route</button>}
       </div>
       {result.warnings.length > 0 && <p className="route-warning">{result.warnings.join(" ")}</p>}
-      {/* there before the banner notices (or with location off): open the first stop's card yourself */}
-      {arrive && <button type="button" className="catalog-button dir-arrive" onClick={arrive.onArrive}>
+      {/* close to the first stop: the big button; still far away, a quiet link, so one stray tap can't start the walk */}
+      {arrive?.near && <button type="button" className="catalog-button dir-arrive" onClick={arrive.onArrive}>
         <Icon name="check" size={18}/>{arrive.label}</button>}
       <ol className="dir-timeline">
         {result.segments.map((segment, i) => segment.kind === "transit"
@@ -101,9 +107,10 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
         <li className="dir-seg end"><span className="dir-rail" aria-hidden="true"><Icon name="check" size={16}/></span>
           <div className="dir-seg-body"><strong>{target.name}</strong></div></li>
       </ol>
+      {arrive && !arrive.near && <p className="dir-arrive-quiet">Already at the stop:{" "}
+        <button type="button" className="inline-link" onClick={arrive.onArrive}>{arrive.label}</button></p>}
     </>}
 
-    <BuzzTest/>
     {/* A web page can't follow you with the screen locked, so pocket navigation is handed to the phone's map app. */}
     {status !== "error" && <p className="dir-voice">Phone in your pocket? Open this leg for spoken turns:{" "}
       <a href={appleMaps} target="_blank" rel="noreferrer">Apple Maps <Icon name="external" size={13}/></a>{" "}
@@ -111,13 +118,3 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
   </div>;
 }
 
-// shortcut: a test-only control to check turn buzzes on a real phone; remove once buzzing is confirmed on iPhone and Android.
-function BuzzTest() {
-  const [result, setResult] = useState("");
-  const say = { vibrate: "Sent a vibration. Felt nothing? Check the phone isn't on silent or Do Not Disturb.",
-    none: "This browser can't buzz. On iPhone, open this leg in Apple Maps for spoken turns with the phone in your pocket." };
-  return <p className="dir-buzz-test">
-    <button type="button" className="catalog-button" onClick={() => setResult(say[buzz("arrive")])}>Test buzz</button>
-    {result && <small role="status">{result}</small>}
-  </p>;
-}

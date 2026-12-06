@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
-import { AVAILABILITY_LABEL } from "../lib/availability.mjs";
+import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
 
 export const LINES = [
   { id: "Red", color: "#DA291C" },
@@ -49,12 +49,15 @@ export function summary(walk) {
 }
 
 // Places whose name matches the search: our walks' stops first, then Google's. Tapping one opens its place card.
-function PlaceResults({ places, loading, onPick }) {
+// limit: under the walks while searching, a few places and a "More places", so the walks stay the answer
+function PlaceResults({ places, loading, onPick, limit = Infinity }) {
+  const [all, setAll] = useState(false);
   if (!places.length && !loading) return null;
+  const shown = all ? places : places.slice(0, limit);
   return <section className="place-results" aria-labelledby="place-results-title">
     <h2 id="place-results-title">Places{loading && <span className="spinner" aria-label="Searching places"/>}</h2>
     <ul>
-      {places.map(place => <li key={place.placeId}>
+      {shown.map(place => <li key={place.placeId}>
         <button type="button" onClick={() => onPick(place)}>
           <span className="place-result-icon" aria-hidden="true"><Icon name={place.source === "walks" ? "route" : "search"} size={15}/></span>
           <span className="place-result-text">
@@ -64,6 +67,7 @@ function PlaceResults({ places, loading, onPick }) {
         </button>
       </li>)}
     </ul>
+    {shown.length < places.length && <button type="button" className="inline-link place-results-more" onClick={() => setAll(true)}>More places</button>}
   </section>;
 }
 
@@ -95,9 +99,9 @@ export function FavoritesChip({ on, count, onToggle }) {
 }
 
 // "Open now": opt-in. Hides walks with a stop known to be shut when you'd get there; unknown hours stay in.
-export function OpenNowChip({ on, onToggle }) {
+export function OpenNowChip({ on, later = false, onToggle }) {
   return <button type="button" className="chip open-now-chip" aria-pressed={on} onClick={onToggle}>
-    <Icon name="clock" size={16}/>Open now</button>;
+    <Icon name="clock" size={16}/>{later ? "Open then" : "Open now"}</button>;
 }
 
 // One stop's Google photo as a square, the route drawing's grey until it loads (or when there's none).
@@ -120,7 +124,7 @@ const COMPANY = [["solo", "Solo"], ["date", "Date"], ["friends", "Friends"], ["f
 // one tap says who you're with, so the app proposes the next stop and nobody has to say it out loud
 function CompanyChips({ company, onCompany }) {
   if (!onCompany) return null;
-  return <div className="company" role="radiogroup" aria-label="Who's with you?">
+  return <div className="company" role="radiogroup" aria-label="Walking with">
     <span>Walking with</span>
     {COMPANY.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={company === id}
       className="chip" onClick={() => onCompany(id)}>{label}</button>)}
@@ -138,7 +142,7 @@ function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
   </li>;
 }
 
-export function StartHere({ start, routes, lead = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
+export function StartHere({ start, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
   popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -154,6 +158,7 @@ export function StartHere({ start, routes, lead = null, error, onClear, onPick, 
       <button type="button" className="start-here-clear" aria-label="Clear starting point" onClick={onClear}><Icon name="close" size={16}/></button>
     </div>
     {error && <p className="start-here-error" role="alert">{error}</p>}
+    {note && <p className="day-note">{note}</p>}
     {/* phones under 360 px: the chips fold in here instead of the "What now?" block */}
     <CompanyChips company={company} onCompany={onCompany}/>
     {/* Known stops first. B is optional: one place is enough to start, and a second known place makes the third pick
@@ -240,22 +245,30 @@ function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
 
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
   tab = "all", favoriteIds = new Set(), whatNow = null, startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [],
-  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic }) {
+  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic, planDay = null, daySlot = null }) {
   // Picking where you are: the search shows places only, so a walk card can't be mistaken for "here".
   const placesOnly = picking && query;
+  // searching for something: the planner steps aside, walks answer first and places follow
+  const searching = Boolean(query) && !picking;
+  const statusOf = id => availability?.get(id);
+  // night or a holiday: one line, not a red label on every card. Judged on every walk, not the filtered list,
+  // so narrowing a search never turns the same label red.
+  const quietClosed = mostlyClosed([...(availability?.keys() ?? [])].map(id => ({ id })), statusOf);
   return <section className="route-list" aria-label="What now and walks">
-    {whatNow}
+    {!searching && whatNow}
     {status && <p className="routes-status" role="status">{status}</p>}
     {scopeBar}
     {filterBar}
-    {startSlot}
-    <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace}/>
+    {!searching && startSlot}
+    {!searching && <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace}/>}
 
     {!placesOnly && <>
+    {daySlot}
     <div className="list-head">
       <h2 id="more-walks" className="list-title">{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}{companyNote && ` · ${companyNote}`}</span></h2>
       {listControl}
     </div>
+    {quietClosed && <p className="list-closed-note">{planDay ? "Most places are closed then. Walks you can do then come first." : "Most places are closed right now. Walks you can do now come first."}</p>}
     <ul className="route-cards">
       {walks.map(walk => {
         return <li key={walk.id}>
@@ -269,8 +282,8 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
             <span className="route-card-meta">{summary(walk)}</span>
             {walk.sharedBy && <span className="route-card-shared">Shared by {walk.sharedBy}</span>}
             {/* only what changes the plan: a stop closing or closed when you'd get there */}
-            {["closes-soon", "closed"].includes(availability?.get(walk.id)) && <span className={`route-card-hours is-${availability.get(walk.id)}`}>
-              {AVAILABILITY_LABEL[availability.get(walk.id)]}</span>}
+            {["closes-soon", "closed"].includes(availability?.get(walk.id)) && <span className={`route-card-hours is-${availability.get(walk.id)}${quietClosed ? " is-quiet" : ""}`}>
+              {availabilityLabel(availability.get(walk.id), planDay)}</span>}
             {walk.tStation && <span className="t-chip" style={lineChipColors(walk.tLines?.[0])}>
               <Icon name="train" size={14}/>{walk.tStation}
               {/* a station on more than one line: a dot for each other line, like the walk page's "Orange / Green" */}
@@ -295,7 +308,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     {!walks.length && tab !== "friends" && !(tab === "favorites" && !filtered) && (query && !filterCount && !hiddenByFilters
       // a search with no filters on: say what was searched, and offer a way on (never "filters" when there are none)
       ? <div className="route-empty search-empty" role="status">
-          <p>{places.length || placesLoading ? <>No walks match <b>“{query}”</b>. The places above may still help.</>
+          <p>{places.length || placesLoading ? <>No walks match <b>“{query}”</b>. The places below may still help.</>
             : <>No walks or places match <b>“{query}”</b>.</>}</p>
           <button type="button" className="plan-secondary" onClick={onClear}>Clear search</button>
           {suggestions.length > 0 && <>
@@ -307,6 +320,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
         </div>
       : !hiddenByFilters && <p className="route-empty">{filtered ? "No walks match these filters." : "No walks yet."}
           {filtered && <button type="button" className="cancel" onClick={onClear}>Clear filters</button>}</p>)}
+    {searching && <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace} limit={3}/>}
     </>}
   </section>;
 }

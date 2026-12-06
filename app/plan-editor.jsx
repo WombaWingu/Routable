@@ -1,21 +1,25 @@
 "use client";
 
-// Plan editor inside the bottom sheet: name the plan, reorder stops with up/down, remove (with undo),
-// add stops by tapping places on the map, then save. The map above shows the draft as you edit.
+// Plan editor inside the bottom sheet: name the plan, reorder stops with up/down, remove, add stops (nearby, by name,
+// or by tapping the map), undo any change, then save. The map above shows the draft as you edit.
 
+import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { walkMinutes } from "../lib/suggest.mjs";
+import { MIN_GOOGLE_CHARS, googlePlaceSuggestions, localPlaceMatches, mergePlaceResults } from "../lib/place-search.mjs";
 
 const point = place => [Number(place.latitude), Number(place.longitude)];
 const legMinutes = (a, b) => walkMinutes(...point(a), ...point(b));
 
-export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, onRemove, removed, onUndo,
-  onCancel, onSave, building, error, savingOuting, saveFeedback }) {
+export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, onRemove, lastChange, onUndo,
+  onCancel, onSave, building, error, savingOuting, saveFeedback, nearby = [], catalogPlaces = [], canSearchGoogle = false,
+  onAddPlace, onAddSearch, onPickOnMap, unchanged = false }) {
+  const [adding, setAdding] = useState(false);
   const legs = places.slice(1).map((place, index) => legMinutes(places[index], place));
   const totalWalk = legs.reduce((sum, min) => sum + min, 0);
   const full = places.length >= maxStops;
   const busy = building || savingOuting;
-  const canSave = places.length >= 2 && title.trim() && !busy;
+  const canSave = places.length >= 2 && title.trim() && !busy && !unchanged;
   const missingPlaceId = places.some(place => !place.placeId);
 
   return <div className="plan-editor">
@@ -26,11 +30,6 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
       <input disabled={busy} value={title} onChange={event => onTitle(event.target.value)} maxLength={60} placeholder="Name your walk"/>
     </label>
     <p className="plan-meta">{places.length} {places.length === 1 ? "stop" : "stops"}{places.length > 1 && ` · about ${totalWalk} min walking`}</p>
-
-    {removed && <div className="editor-undo" role="status">
-      <span>Removed {removed.place.name}</span>
-      <button type="button" disabled={busy} onClick={onUndo}>Undo</button>
-    </div>}
 
     <ol className="editor-stops">
       {places.map((place, index) => <li key={place.osm_id}>
@@ -50,14 +49,26 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
       </li>)}
     </ol>
 
-    <div className={`editor-add ${full ? "full" : ""}`}>
-      <span className="editor-add-icon"><Icon name={full ? "check" : "plus"} size={18}/></span>
+    {full ? <div className="editor-add full">
+      <span className="editor-add-icon"><Icon name="check" size={18}/></span>
       <span>
-        <strong>{full ? "Your walk is full" : "Add a stop"}</strong>
-        <small>{full ? `Walks have up to ${maxStops} stops. Remove one to add another.` : "Tap any café, shop or sight on the map, then choose “Add to walk”."}</small>
+        <strong>Your walk is full</strong>
+        <small>Walks have up to {maxStops} stops. Remove one to add another.</small>
       </span>
       <span className="editor-count">{places.length}/{maxStops}</span>
-    </div>
+    </div> : <>
+      <button type="button" className="editor-add" aria-expanded={adding} aria-controls="editor-add-panel" disabled={busy}
+        onClick={() => setAdding(open => !open)}>
+        <span className="editor-add-icon"><Icon name={adding ? "minus" : "plus"} size={18}/></span>
+        <span>
+          <strong>Add a stop</strong>
+          <small>Nearby, by name, or on the map</small>
+        </span>
+        <span className="editor-count">{places.length}/{maxStops}</span>
+      </button>
+      {adding && <AddStop nearby={nearby} catalogPlaces={catalogPlaces} canSearchGoogle={canSearchGoogle} busy={busy}
+        onAdd={onAddPlace} onAddSearch={onAddSearch} onPickOnMap={onPickOnMap}/>}
+    </>}
 
     {error && <p className="editor-error" role="alert">{error}</p>}
 
@@ -65,10 +76,62 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
     {saveFeedback && <p className={saveFeedback.error ? "editor-error" : "plan-meta"}
       role={saveFeedback.error ? "alert" : "status"}>{saveFeedback.message}</p>}
     <div className="plan-bar">
+      {/* the last change, said out loud (a screen reader hears each move) and undoable. It lives in the bar, so the
+          stop list never jumps under a thumb that is tapping Move again */}
+      <div className="editor-undo-slot" role="status">{lastChange && <div className="editor-undo">
+        <span>{lastChange}</span>
+        <button type="button" disabled={busy} onClick={onUndo}>Undo</button>
+      </div>}</div>
       <button type="button" className="plan-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
       <button type="button" className="plan-primary" onClick={onSave} disabled={!canSave}>
-        {savingOuting ? "Saving…" : building ? "Building route…" : places.length < 2 ? "Add at least 2 stops" : "Save walk"}
+        {savingOuting ? "Saving…" : building ? "Building route…" : places.length < 2 ? "Add at least 2 stops" : !title.trim() ? "Name your walk" : unchanged ? "No changes yet" : "Save walk"}
       </button>
     </div>
+  </div>;
+}
+
+const asDraftPlace = place => ({
+  placeId: place.placeId, osm_id: `google:${place.placeId}`, name: place.name, latitude: place.lat, longitude: place.lng,
+  address: place.address ?? "", tags: { description: place.note ?? "" },
+});
+
+/** The "Add a stop" panel: stops near the walk first; typing searches our stops, then Google's. */
+function AddStop({ nearby, catalogPlaces, canSearchGoogle, busy, onAdd, onAddSearch, onPickOnMap }) {
+  const [query, setQuery] = useState("");
+  const [google, setGoogle] = useState({ query: "", results: [] });
+  useEffect(() => {
+    if (!canSearchGoogle || query.trim().length < MIN_GOOGLE_CHARS) return;
+    let stale = false;
+    const timer = setTimeout(() => googlePlaceSuggestions(query)
+      .then(results => { if (!stale) setGoogle({ query, results }); })
+      .catch(() => {}), 300); // our own stops still show
+    return () => { stale = true; clearTimeout(timer); };
+  }, [query, canSearchGoogle]);
+  const results = query.trim() ? mergePlaceResults(localPlaceMatches(catalogPlaces, query), google.query === query ? google.results : []) : [];
+
+  return <div className="editor-add-panel" id="editor-add-panel">
+    <label className="editor-add-search">
+      <span className="sr-only">Search places</span>
+      <Icon name="search" size={16}/>
+      <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search places" autoComplete="off" enterKeyHint="search"/>
+    </label>
+    {query.trim() ? <ul className="editor-add-list">
+      {results.map(result => <li key={result.placeId}>
+        <button type="button" disabled={busy} onClick={() => { onAddSearch(result); setQuery(""); }}>
+          <Icon name="plus" size={16}/><span><strong>{result.name}</strong>{result.detail && <small>{result.detail}</small>}</span>
+        </button>
+      </li>)}
+      {!results.length && <li className="editor-add-empty">No places match “{query.trim()}”.</li>}
+    </ul> : nearby.length > 0 && <>
+      <p className="editor-add-label">Near your stops</p>
+      <ul className="editor-add-list">
+        {nearby.map(({ place, min, from }) => <li key={place.placeId}>
+          <button type="button" disabled={busy} onClick={() => onAdd(asDraftPlace(place))}>
+            <Icon name="plus" size={16}/><span><strong>{place.name}</strong><small>{min} min from {from}</small></span>
+          </button>
+        </li>)}
+      </ul>
+    </>}
+    <button type="button" className="inline-link editor-add-map" onClick={onPickOnMap}><Icon name="locate" size={16}/>Pick on the map</button>
   </div>;
 }

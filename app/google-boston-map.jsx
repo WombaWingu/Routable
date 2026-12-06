@@ -413,9 +413,9 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   // Exploring: our own place markers instead of Google's icons (or Google's if ours can't load). A walk is open, or a
   // place is selected (its card is open): no place icons at all, so only the walk's stops or that place show.
   const focused = Boolean(activeWalkId) || Boolean(highlight?.point);
-  // Level of detail: zoomed out, each popular walk is one anchor; from street level, all its stops.
+  // Level of detail: zoomed out, popular walks show only their glowing lines; from street level, all their stops.
   const cityView = zoom < POPULAR_STOPS_ZOOM;
-  const overviewStops = useMemo(() => focused || walk.stops.length ? [] : popularMapStops(walks, popularIds, { anchorsOnly: cityView }),
+  const overviewStops = useMemo(() => focused || walk.stops.length || cityView ? [] : popularMapStops(walks, popularIds),
     [focused, walk.stops.length, walks, popularIds, cityView]);
   const overviewPlaceIds = useMemo(() => new Set(overviewStops.map(({ stop }) => stop.placeId)), [overviewStops]);
   // Stops that can get a photo card while browsing: every stop with a Google place on any route that at least one person

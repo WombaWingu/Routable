@@ -5,11 +5,14 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { ConfirmStep } from "./confirm-step";
+import { sharePhotosOn } from "../lib/features.mjs";
+import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
 import { Avatar, RouteThumb } from "./profile";
 import {
   acceptFriend, addFriend, blockPerson, endFriendship, friendIds, loadFeed, loadFriendships, loadMyShares, normalUsername,
   notSetUp, otherSide, publishShare, relationship, reportShare, saveUsername, searchPeople, sharedDay, sharerName,
-  shareProjection, unshare,
+  shareProjection, unshare, cleanSharePhoto, setSharePhoto, clearSharePhoto, sharePhotoUrls, savedId,
 } from "../lib/social.mjs";
 
 const PAGE = 20;
@@ -18,14 +21,15 @@ const problem = error => notSetUp(error) ? "missing" : "error";
 
 /** Your friendships, which walks you've shared and your username; refetched when the app comes back into view. */
 export function useSocial(client, me) {
-  const [state, setState] = useState({ status: me ? "loading" : "off", friendships: [], myShares: new Map(), username: null });
+  const [state, setState] = useState({ status: me ? "loading" : "off", friendships: [], myShares: new Map(), myPhotos: new Map(), username: null });
   const reload = useCallback(async () => {
     if (!me || !client) return;
     try {
       const [friendships, shares, profile] = await Promise.all([loadFriendships(client), loadMyShares(client, me),
         client.from("profiles").select("username").eq("id", me).single()]);
       if (profile.error) throw profile.error;
-      setState({ status: "ready", friendships, myShares: new Map(shares.map(share => [share.source_key, share.id])), username: profile.data?.username ?? null });
+      setState({ status: "ready", friendships, myShares: new Map(shares.map(share => [share.source_key, share.id])),
+        myPhotos: new Map(shares.map(share => [share.id, share.photo_path ?? null])), username: profile.data?.username ?? null });
     } catch (error) {
       setState(old => ({ ...old, status: problem(error) }));
     }
@@ -41,15 +45,24 @@ export function useSocial(client, me) {
 
 // ---------- the page ----------
 
-export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkThis }) {
+export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkThis, savedIds, onSave }) {
   const close = useRef(null);
   const search = useRef(null);
   const [feed, setFeed] = useState({ status: "loading", items: [], more: false });
+  // Friends (your username, search, the list) waits behind one button once you have friends: the feed is the point.
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const showFriends = friendsOpen || !social.friends.length;
+  const openFriends = () => { setFriendsOpen(true); setTimeout(() => search.current?.focus()); };
 
   useEffect(() => {
     const opener = document.activeElement;
     close.current?.focus();
-    const onKey = event => { if (event.key === "Escape") onClose(); };
+    const onKey = event => {
+      if (event.key !== "Escape") return;
+      const menu = document.querySelector(".share-more[open]"); // Escape closes an open ••• menu first, not the whole Feed
+      if (menu) { menu.open = false; menu.querySelector("summary")?.focus(); return; }
+      onClose();
+    };
     document.addEventListener("keydown", onKey);
     document.documentElement.classList.add("profile-open");
     return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); opener?.focus?.(); };
@@ -71,6 +84,18 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
     document.addEventListener("visibilitychange", onFocus);
     return () => document.removeEventListener("visibilitychange", onFocus);
   }, [load]);
+
+  // Photos come as short-lived signed URLs, asked for once per path; one that can't be read keeps the route sketch.
+  const [photos, setPhotos] = useState({});
+  useEffect(() => {
+    const missing = feed.items.map(share => share.photo_path).filter(path => path && !(path in photos));
+    if (!missing.length) return;
+    let stale = false;
+    sharePhotoUrls(client, missing).then(urls => {
+      if (!stale) setPhotos(old => ({ ...old, ...Object.fromEntries(missing.map(path => [path, urls[path] ?? null])) }));
+    });
+    return () => { stale = true; };
+  }, [client, feed.items, photos]);
 
   async function act(run) { // a friend or share change: do it, then reload what it touches
     await run();
@@ -102,7 +127,10 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
             <div><button type="button" className="plan-secondary" onClick={onClose}>Explore walks</button></div>
           </div>
         : <>
-            <FindFriends client={client} me={me} social={social} inputRef={search} act={act}/>
+            {social.friends.length > 0 && <button type="button" className="chip feed-friends-toggle" aria-expanded={showFriends}
+              aria-controls="find-friends" onClick={() => showFriends ? setFriendsOpen(false) : openFriends()}>
+              <Icon name="search" size={15}/>Friends · {social.friends.length}<Icon name={showFriends ? "chevronUp" : "chevronDown"} size={15}/></button>}
+            <FindFriends client={client} me={me} social={social} inputRef={search} act={act} compact={!showFriends}/>
             <section className="feed-shares" aria-labelledby="feed-shares-title">
               <h2 id="feed-shares-title">Shared walks</h2>
               {feed.status === "loading" && <p className="feed-status" role="status">Loading shared walks…</p>}
@@ -115,11 +143,13 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
                     <p>When friends share a walk, it’ll appear here.</p></div>
                 : <div className="feed-empty"><Icon name="route" size={28}/><strong>Find friends to see their walks</strong>
                     <p>Search for a friend’s username above. Once they accept, the walks they share show up here.</p>
-                    <div><button type="button" className="plan-primary" onClick={() => search.current?.focus()}>Find friends</button></div></div>)}
+                    <div><button type="button" className="plan-primary" onClick={openFriends}>Find friends</button></div></div>)}
               {feed.items.length > 0 && <ol className="feed-list">
                 {feed.items.map(share => <li key={share.id}>
                   <ShareCard share={share} mine={share.owner === me} onWalkThis={() => onWalkThis(share)}
-                    onUnshare={() => act(() => unshare(client, share.id))}
+                    photo={share.photo_path ? photos[share.photo_path] : null}
+                    saved={savedIds?.has(savedId(share))} onSave={onSave && share.owner !== me ? () => onSave(share) : null}
+                    onUnshare={() => act(() => unshare(client, share.id, share.photo_path))}
                     onReport={reason => reportShare(client, { userId: share.owner, shareId: share.id, reason })}
                     onBlock={() => act(() => blockPerson(client, share.owner))}
                     onUnfriend={() => act(() => endFriendship(client, me, share.owner))}/>
@@ -134,11 +164,13 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
 
 // ---------- Find friends ----------
 
-function FindFriends({ client, me, social, inputRef, act }) {
+// compact: only friend requests waiting for you (they need an answer); the rest opens from the Friends button
+function FindFriends({ client, me, social, inputRef, act, compact = false }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null); // null: nothing searched yet
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState("");
+  const [removing, setRemoving] = useState(null); // the friend whose Remove is asking first
   const searchId = useId();
 
   useEffect(() => {
@@ -159,7 +191,16 @@ function FindFriends({ client, me, social, inputRef, act }) {
   const incoming = social.friendships.filter(row => row.status === "pending" && row.addressee === me).map(row => otherSide(row, me));
   const friends = social.friendships.filter(row => row.status === "accepted").map(row => otherSide(row, me));
 
-  return <section className="find-friends card-block" aria-labelledby="find-friends-title">
+  const requests = incoming.length > 0 && <>
+    <h3 className="people-title">Requests</h3>
+    <ul className="people">{incoming.map(person => <PersonRow key={person.id} person={person} state="incoming" busy={busy === person.id}
+      onAdd={() => run(person.id, () => acceptFriend(client, me, person.id))}
+      onCancel={() => run(person.id, () => endFriendship(client, me, person.id))}/>)}</ul>
+  </>;
+  if (compact) return requests ? <section className="find-friends card-block" aria-label="Friend requests">{requests}
+    {error && <p className="editor-error" role="alert">{error}</p>}</section> : null;
+
+  return <section className="find-friends card-block" id="find-friends" aria-labelledby="find-friends-title">
     <h2 id="find-friends-title">Find friends</h2>
     <UsernameRow client={client} me={me} social={social}/>
     <label className="find-friends-field" htmlFor={searchId}>
@@ -175,22 +216,19 @@ function FindFriends({ client, me, social, inputRef, act }) {
       : <p className="feed-status">No one found. Check the username or <InviteLink/>.</p>)}
     {error && <p className="editor-error" role="alert">{error}</p>}
 
-    {incoming.length > 0 && <>
-      <h3 className="people-title">Requests</h3>
-      <ul className="people">{incoming.map(person => <PersonRow key={person.id} person={person} state="incoming" busy={busy === person.id}
-        onAdd={() => run(person.id, () => acceptFriend(client, me, person.id))}
-        onCancel={() => run(person.id, () => endFriendship(client, me, person.id))}/>)}</ul>
-    </>}
+    {requests}
     {friends.length > 0 && <>
       <h3 className="people-title">Friends <span>{friends.length}</span></h3>
       <ul className="people">{friends.map(person => <PersonRow key={person.id} person={person} state="friends" busy={busy === person.id}
-        onCancel={() => window.confirm(`Remove ${person.name} as a friend? You’ll stop seeing each other’s shared walks.`)
-          && run(person.id, () => endFriendship(client, me, person.id))}/>)}</ul>
+        onCancel={() => setRemoving(person.id)}
+        confirm={removing === person.id && <ConfirmStep text={`You’ll stop seeing each other’s shared walks.`} action={`Remove ${person.name}`}
+          busy={busy === person.id} onCancel={() => setRemoving(null)}
+          onConfirm={() => run(person.id, () => endFriendship(client, me, person.id)).then(() => setRemoving(null))}/>}/>)}</ul>
     </>}
   </section>;
 }
 
-function PersonRow({ person, state, busy, onAdd, onCancel }) {
+function PersonRow({ person, state, busy, onAdd, onCancel, confirm = null }) {
   return <li className="person">
     <Avatar name={person.name} size={36}/>
     <span className="person-name"><strong>{person.name}</strong>{person.username && <small>@{person.username}</small>}</span>
@@ -205,6 +243,7 @@ function PersonRow({ person, state, busy, onAdd, onCancel }) {
       {state === "friends" && <button type="button" className="plan-secondary person-button is-quiet" disabled={busy} onClick={onCancel}
         aria-label={`Remove ${person.name} as a friend`}>Friends</button>}
     </span>
+    {confirm}
   </li>;
 }
 
@@ -220,7 +259,7 @@ function InviteLink() {
   return <button type="button" className="inline-link" onClick={invite}>{copied ? "link copied" : "send an invite"}</button>;
 }
 
-/** Your username: the one thing friends search for. */
+/** Your username: the one thing friends search for. Accounts made before sign-up asked for one pick it here, once. */
 function UsernameRow({ client, me, social }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -235,8 +274,8 @@ function UsernameRow({ client, me, social }) {
       setEditing(false);
     } catch (failure) { setError(failure.message || "Couldn’t save your username."); } finally { setSaving(false); }
   }
-  if (!editing && social.username) return <p className="username-row">Friends find you as <strong>@{social.username}</strong>{" "}
-    <button type="button" className="inline-link" onClick={() => { setDraft(social.username); setEditing(true); }}>Change</button></p>;
+  // set at sign-up (or once here, for older accounts) and fixed after that
+  if (social.username) return <p className="username-row">Friends find you as <strong>@{social.username}</strong></p>;
   if (!editing) return <p className="username-row">Pick a username so friends can find you.{" "}
     <button type="button" className="inline-link" onClick={() => { setDraft(""); setEditing(true); }}>Choose username</button></p>;
   return <form className="username-form" onSubmit={save}>
@@ -247,18 +286,20 @@ function UsernameRow({ client, me, social }) {
       <button type="submit" className="plan-primary person-button" disabled={saving || !normalUsername(draft)}>{saving ? "Saving…" : "Save"}</button>
       <button type="button" className="plan-secondary person-button" onClick={() => setEditing(false)}>Cancel</button>
     </div>
-    <small id="username-hint">3 to 20 lowercase letters, numbers or _.</small>
+    <small id="username-hint">3 to 20 lowercase letters, numbers or _. It can’t be changed later.</small>
     {error && <p className="editor-error" role="alert">{error}</p>}
   </form>;
 }
 
 // ---------- a shared walk ----------
 
-function ShareCard({ share, mine, onWalkThis, onUnshare, onReport, onBlock, onUnfriend }) {
+export function ShareCard({ share, mine, photo, saved, onSave, onWalkThis, onUnshare, onReport, onBlock, onUnfriend }) {
+  const [photoFailed, setPhotoFailed] = useState(false);
   const name = mine ? "You" : sharerName(share);
   const [reporting, setReporting] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(null); // { text, action, task } while the menu asks first
   async function run(task, done = "") {
     setBusy(true); setNote("");
     try { await task(); if (done) setNote(done); } catch { setNote("That didn’t go through. Try again."); } finally { setBusy(false); }
@@ -270,31 +311,43 @@ function ShareCard({ share, mine, onWalkThis, onUnshare, onReport, onBlock, onUn
         <small>{name} · {sharedDay(share.shared_on)}{share.area && ` · ${share.area}`}</small>
         <h3>{share.title}</h3>
       </div>
-      <details className="share-more">
+      <details className="share-more" onToggle={event => { if (!event.currentTarget.open) setConfirming(null); }}>
         <summary aria-label={`More for ${share.title}`}><span aria-hidden="true">•••</span></summary>
         <div className="share-menu">
-          {mine
-            ? <button type="button" disabled={busy} onClick={() => window.confirm("Stop sharing this walk? Friends won’t see it any more.") && run(onUnshare)}>Stop sharing</button>
+          {confirming
+            ? <ConfirmStep text={confirming.text} action={confirming.action} busy={busy} onCancel={() => setConfirming(null)}
+                onConfirm={() => run(confirming.task).then(() => setConfirming(null))}/>
+            : mine
+            ? <button type="button" disabled={busy} onClick={() => setConfirming({ text: "Friends won’t see this walk any more.", action: "Stop sharing", task: onUnshare })}>Stop sharing</button>
             : <>
                 <button type="button" onClick={() => setReporting(value => !value)} aria-expanded={reporting}>Report</button>
-                <button type="button" disabled={busy} onClick={() => window.confirm(`Remove ${name} as a friend?`) && run(onUnfriend)}>Remove friend</button>
+                <button type="button" disabled={busy} onClick={() => setConfirming({ text: "You’ll stop seeing each other’s shared walks.", action: `Remove ${name}`, task: onUnfriend })}>Remove friend</button>
                 <button type="button" className="is-danger" disabled={busy}
-                  onClick={() => window.confirm(`Block ${name}? You won’t see each other’s walks, and they can’t find or add you.`) && run(onBlock)}>Block</button>
+                  onClick={() => setConfirming({ text: "You won’t see each other’s walks, and they can’t find or add you.", action: `Block ${name}`, task: onBlock })}>Block</button>
               </>}
         </div>
       </details>
     </header>
     <ol className="share-stops">{share.stops.map((stop, index) => <li key={`${stop.placeId}:${index}`}>{stop.name}</li>)}</ol>
     {share.minutes && <p className="share-meta"><Icon name="clock" size={15}/>About {share.minutes} min</p>}
-    {reporting && <div className="share-report" role="group" aria-label="Why are you reporting this?">
+    {reporting && <div className="share-report" role="group" aria-label="Reason for the report">
       {[["spam", "Spam"], ["offensive", "Offensive"], ["unsafe", "Unsafe place"], ["other", "Something else"]].map(([reason, label]) =>
         <button key={reason} type="button" className="chip" disabled={busy}
           onClick={() => run(() => onReport(reason), "Thanks. We’ll take a look.").then(() => setReporting(false))}>{label}</button>)}
     </div>}
     {note && <p className="feed-status" role="status">{note}</p>}
-    <div className="activity-map"><RouteThumb path={share.stops.map(stop => stop.point)}/></div>
+    {/* one frame, one size: the photo when there is one, else the route sketch, so cards never jump */}
+    <div className="activity-map share-media">
+      {photo && !photoFailed
+        ? <img src={photo} alt={`A photo from ${name === "You" ? "your" : `${name}’s`} walk, ${share.title}`} onError={() => setPhotoFailed(true)}
+            ref={image => { if (image?.complete && !image.naturalWidth) setPhotoFailed(true); }}/> /* failed before React was listening */
+        : <RouteThumb path={share.stops.map(stop => stop.point)}/>}
+    </div>
     <div className="share-actions">
-      <button type="button" className="plan-secondary" onClick={onWalkThis}><Icon name="walk" size={16}/>Walk this</button>
+      <button type="button" className="plan-primary" onClick={onWalkThis}><Icon name="walk" size={16}/>Walk this</button>
+      {onSave && <button type="button" className="plan-secondary share-save" aria-pressed={saved} disabled={busy}
+        onClick={() => run(onSave, saved ? "" : "Saved to your walks.")}>
+        <Icon name={saved ? "check" : "bookmark"} size={16}/>{saved ? "Saved" : "Save for later"}</button>}
     </div>
   </article>;
 }
@@ -302,8 +355,11 @@ function ShareCard({ share, mine, onWalkThis, onUnshare, onReport, onBlock, onUn
 // ---------- sharing a finished walk ----------
 
 /** "Share with friends": Only me (the default) or Friends, a title you can change, and exactly what goes out. */
-export function ShareSheet({ client, walk, completion, sharedId, onShared, onClose }) {
+export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto = null, onShared, onClose }) {
   const [audience, setAudience] = useState(sharedId ? "friends" : "me");
+  // the photo friends see: none (the default), the one already shared, or a new pick (a photo from this walk or the phone)
+  const [photo, setPhoto] = useState(sharedPhoto ? { kind: "keep" } : { kind: "none" });
+  const [shots] = useState(() => sharePhotosOn ? shotsFor(loadWalkPhotos(), walk.id).slice(-6).reverse() : []);
   const [title, setTitle] = useState(walk.title);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -322,8 +378,22 @@ export function ShareSheet({ client, walk, completion, sharedId, onShared, onClo
     event.preventDefault();
     setSaving(true); setError("");
     try {
-      if (audience === "friends") onShared((await publishShare(client, projection)).id);
-      else { if (sharedId) await unshare(client, sharedId); onShared(null); }
+      if (audience === "friends") {
+        const share = await publishShare(client, projection);
+        let photoPath = share.photo_path ?? null;
+        onShared(share.id, photoPath);
+        if (sharePhotosOn) {
+          try {
+            if (photo.kind === "new") photoPath = await setSharePhoto(client, me, share, await cleanSharePhoto(photo.source));
+            else if (photo.kind === "none" && photoPath) { await clearSharePhoto(client, share); photoPath = null; }
+          } catch (failure) {
+            onShared(share.id, photoPath);
+            setError(`Shared without the new photo. ${offline() ? "You’re offline." : failure?.message || "The upload didn’t go through."} Try again.`);
+            return;
+          }
+          onShared(share.id, photoPath);
+        }
+      } else { if (sharedId) await unshare(client, sharedId, sharedPhoto); onShared(null, null); }
       onClose();
     } catch (failure) {
       setError(notSetUp(failure) ? "Friends isn’t set up yet." : offline() ? "You’re offline. Try again when you’re back." : failure?.message || "Couldn’t save. Try again.");
@@ -344,8 +414,10 @@ export function ShareSheet({ client, walk, completion, sharedId, onShared, onClo
       {audience === "friends" && (projection ? <>
         <label className="share-title" htmlFor="share-title-input">Title</label>
         <input id="share-title-input" className="share-title-input" value={title} maxLength={80} onChange={event => setTitle(event.target.value)}/>
-        <p className="share-what">Friends will see the title, these stops in order, about how long it took, and the day.
-          Never your location, the time, who you were with or your photos.</p>
+        <p className="share-what">Friends will see the title, these stops in order, about how long it took, and the day{photo.kind === "none"
+          ? ". Never your location, the time, who you were with or your photos."
+          : ", plus the one photo below with its location and time removed. Never your location, the time or who you were with."}</p>
+        {sharePhotosOn && <SharePhotoPicker shots={shots} photo={photo} setPhoto={setPhoto} hasShared={Boolean(sharedPhoto)}/>}
         <ol className="share-stops">{projection.stops.map((stop, index) => <li key={`${stop.placeId}:${index}`}>{stop.name}</li>)}</ol>
         {dropped > 0 && <p className="share-what">{dropped === 1 ? "1 stop isn’t a named place, so it’s left out." : `${dropped} stops aren’t named places, so they’re left out.`}</p>}
       </> : <p className="share-what">This walk has no named places to share, so it stays with you.</p>)}
@@ -357,4 +429,34 @@ export function ShareSheet({ client, walk, completion, sharedId, onShared, onClo
       </div>
     </form>
   </div>;
+}
+
+/** Pick at most one photo for a share: one from this walk, one from the phone, the one already shared, or none. */
+export function SharePhotoPicker({ shots, photo, setPhoto, hasShared }) {
+  const fileId = useId();
+  const [preview, setPreview] = useState(null);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  function pickFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    setPhoto({ kind: "new", source: file, preview: url });
+  }
+  const picked = shot => photo.kind === "new" && photo.source === shot.photo;
+  return <fieldset className="share-photo">
+    <legend>Photo</legend>
+    <div className="share-photo-row">
+      <button type="button" className="share-photo-none" aria-pressed={photo.kind === "none"} onClick={() => setPhoto({ kind: "none" })}>No photo</button>
+      {hasShared && <button type="button" className="share-photo-none" aria-pressed={photo.kind === "keep"} onClick={() => setPhoto({ kind: "keep" })}>Keep current</button>}
+      {shots.map((shot, index) => <button key={shot.at + index} type="button" className="share-photo-pick" aria-pressed={picked(shot)}
+        aria-label={`Share the photo ${shot.prompt ?? (shot.to ? `on the way to ${shot.to}` : "from this walk")}`}
+        onClick={() => setPhoto({ kind: "new", source: shot.photo, preview: shot.photo })}><img src={shot.photo} alt=""/></button>)}
+      {photo.kind === "new" && photo.preview === preview && <span className="share-photo-pick" aria-pressed="true"><img src={preview} alt="The photo you chose"/></span>}
+      <label className="share-photo-add" htmlFor={fileId}><Icon name="image" size={18}/>Choose photo</label>
+      <input id={fileId} className="sr-only" type="file" accept="image/*" onChange={pickFile}/>
+    </div>
+  </fieldset>;
 }

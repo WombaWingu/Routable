@@ -8,6 +8,8 @@ import { Icon } from "./icons";
 import { PhotoCredit } from "./photo-credit";
 import { fetchPlaceProfile, todaysHours } from "../lib/place-profile.mjs";
 
+const HOURS_WORD = { open: "Open now", "closes-soon": "Closes soon", closed: "Closed now" };
+
 function Stars({ rating }) {
   return <span className="stars" aria-hidden="true">
     {[1, 2, 3, 4, 5].map(i => <span key={i} className={rating >= i - 0.25 ? "on" : rating >= i - 0.75 ? "half" : ""}>★</span>)}
@@ -26,7 +28,7 @@ function Review({ review }) {
       </div>
     </div>
     {review.text && <p>{long && !more ? `${review.text.slice(0, 220).trimEnd()}…` : review.text}
-      {long && <button type="button" onClick={() => setMore(value => !value)}>{more ? "Less" : "More"}</button>}</p>}
+      {long && <button type="button" aria-expanded={more} aria-label={more ? `Show less of ${review.author}’s review` : `Read all of ${review.author}’s review`} onClick={() => setMore(value => !value)}>{more ? "Less" : "More"}</button>}</p>}
   </li>;
 }
 
@@ -41,15 +43,16 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
   const [showHours, setShowHours] = useState(false);
+  const [attempt, setAttempt] = useState(0); // Try again after a failed load
 
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
     let active = true;
     setProfile(null); setError(""); setShowHours(false);
     fetchPlaceProfile(placeId).then(result => { if (active) setProfile(result); })
-      .catch(() => { if (active) setError("Couldn’t load this place’s details. Try again in a moment."); });
+      .catch(() => { if (active) setError("Couldn’t load this place’s details."); });
     return () => { active = false; };
-  }, [placeId]);
+  }, [placeId, attempt]);
 
   // Merge, never replace: what the app already knew (name, point) stays when Google's answer leaves it out.
   const p = profile
@@ -92,28 +95,30 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
           <span>Stop {onWalk.position} of {onWalk.total} · {onWalk.title}</span>
           {onWalk.note && <p>{onWalk.note}</p>}
         </div>}
+        {(p.rating || p.type || p.price) && <p className="place-line">
+          {p.rating && <><strong>{p.rating.toFixed(1)}</strong> <Stars rating={p.rating}/> {p.ratingCount != null && <span>({p.ratingCount.toLocaleString()})</span>}</>}
+          {[p.type, p.price].filter(Boolean).map(text => <span key={text}> · {text}</span>)}
+        </p>}
+        {(p.status || today) && <button type="button" className="place-hours-toggle" aria-expanded={showHours} onClick={() => setShowHours(value => !value)}
+          disabled={!p.hours.length}>
+          {p.status && <strong className={p.status}>{HOURS_WORD[p.status]}</strong>}
+          {today && <span>{p.status ? " · " : ""}Today {today}</span>}
+          {p.hours.length > 0 && <Icon name={showHours ? "chevronUp" : "chevronDown"} size={15}/>}
+        </button>}
+        {showHours && <ul className="place-hours">{p.hours.map(line => <li key={line}>{line}</li>)}</ul>}
+
+        {/* name, rating, hours, then what you can do: the actions sit high, where a thumb looks first; all five fit a phone row */}
+        <div className="place-actions">{actions.map(action => action.node)}</div>
+        {lead === "start" && <p className="place-action-hint">Start here finds short walks that begin at this place.</p>}
         {!onWalk && onWalks.length > 0 && <div className="place-walks">
           <span>On {onWalks.length} {onWalks.length === 1 ? "walk" : "walks"}</span>
           <ul>{onWalks.slice(0, 3).map(item => <li key={item.id}>
             <button type="button" className="inline-link" onClick={() => { dialog.current.close(); onOpenWalk?.(item.id); }}>{item.title}</button>
           </li>)}</ul>
         </div>}
-        {(p.rating || p.type || p.price) && <p className="place-line">
-          {p.rating && <><strong>{p.rating.toFixed(1)}</strong> <Stars rating={p.rating}/> {p.ratingCount != null && <span>({p.ratingCount.toLocaleString()})</span>}</>}
-          {[p.type, p.price].filter(Boolean).map(text => <span key={text}> · {text}</span>)}
-        </p>}
-        {(p.openNow != null || today) && <button type="button" className="place-hours-toggle" aria-expanded={showHours} onClick={() => setShowHours(value => !value)}
-          disabled={!p.hours.length}>
-          {p.openNow != null && <strong className={p.openNow ? "open" : "closed"}>{p.openNow ? "Open now" : "Closed"}</strong>}
-          {today && <span>{p.openNow != null ? " · " : ""}Today {today}</span>}
-          {p.hours.length > 0 && <Icon name={showHours ? "chevronUp" : "chevronDown"} size={15}/>}
-        </button>}
-        {showHours && <ul className="place-hours">{p.hours.map(line => <li key={line}>{line}</li>)}</ul>}
 
-        <div className="place-actions">{actions.map(action => action.node)}</div>
-        {lead === "start" && <p className="place-action-hint">Start here finds short walks that begin at this place.</p>}
-
-        {error && <p className="editor-error" role="alert">{error}</p>}
+        {error && <p className="editor-error" role="alert">{error}{" "}
+          <button type="button" className="inline-link" onClick={() => setAttempt(count => count + 1)}>Try again</button></p>}
         {!profile && !error && <div className="place-loading" aria-hidden="true"><span/><span/><span/></div>}
         {p.summary && <p className="place-summary">{p.summary}</p>}
         {p.address && <p className="place-address"><Icon name="locate" size={16}/>{p.address}</p>}
