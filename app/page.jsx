@@ -43,7 +43,8 @@ import { saveOuting } from "../lib/save-outing.mjs";
 import { loadRoutes, routesForMap } from "../lib/routes.mjs";
 import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery, optionCounts, rankForCompany } from "../lib/route-filters.mjs";
 import { closedLast, mostlyClosed, walkAvailability } from "../lib/availability.mjs";
-import { DEFAULT_START_MIN, hoursNote, keepDay, planDays, planWhen } from "../lib/plan-day.mjs";
+import { bostonDayKey, DEFAULT_START_MIN, hoursNote, keepDay, planDays, planWhen } from "../lib/plan-day.mjs";
+import { loadEvents } from "../lib/events.mjs";
 import { bestInsertIndex, buildSuggestData, chainNearby, nearbyForDraft, routesFromStart, thirdStops } from "../lib/suggest-data.mjs";
 import { placesForView } from "../lib/nearby-places.mjs";
 import { sharedWalk, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
@@ -233,7 +234,18 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // "Start here" after an event uses the event's end; everything else keeps the day you picked
   const [afterEvent, setAfterEvent] = useState(null); // the event "Start here" begins after, if any
   const startWhen = useMemo(() => afterEvent ? eventEnd(afterEvent, when) : null, [afterEvent, when]);
-  const dayEvents = profile.myEvents; // the city's events join these once they load
+  // the city's events for Today and the picked day; a failed load leaves just your own, with no error card
+  const [cityEvents, setCityEvents] = useState({}); // dayKey -> events
+  const todayKey = bostonDayKey(clock);
+  useEffect(() => {
+    if (!eventsOn || !client) return;
+    let stale = false;
+    for (const day of new Set([todayKey, planDay].filter(Boolean))) {
+      loadEvents(client, day).then(list => { if (!stale) setCityEvents(old => ({ ...old, [day]: list })); }).catch(() => {});
+    }
+    return () => { stale = true; };
+  }, [client, todayKey, planDay]);
+  const dayEvents = useMemo(() => [...profile.myEvents, ...Object.values(cityEvents).flat()], [profile.myEvents, cityEvents]);
   const availability = useMemo(() => new Map(catalogWalks.map(item => [item.id, walkAvailability(item, when).status])), [catalogWalks, when]);
   // the walks every list, map and count starts from: one eligible set, so the map, the list and the chip counts agree
   const eligibleWalks = useMemo(() => openNow ? catalogWalks.filter(item => availability.get(item.id) !== "closed") : catalogWalks,

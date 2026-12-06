@@ -30,7 +30,7 @@ export function EventsSection({ events, dayKey, onPlanAround, onAdd, onRemove, p
           <small>{event.venueName} · {eventTimeLabel(event)}{event.priceNote ? ` · ${event.priceNote}` : ""}</small>
           {event.source === "mine" && <span className="event-tag">Yours</span>}
           {event.url && <a className="event-link" href={event.url} target="_blank" rel="noopener noreferrer">
-            Tickets on Ticketmaster<Icon name="external" size={14}/></a>}
+            {event.source === "ticketmaster" ? "Tickets on Ticketmaster" : "More info"}<Icon name="external" size={14}/></a>}
         </div>
         <div className="event-actions">
           <button type="button" className="chip event-after" onClick={() => onPlanAround(event)}>Find stops after it</button>
