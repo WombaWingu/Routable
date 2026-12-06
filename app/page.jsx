@@ -39,8 +39,8 @@ import { getLocationOnce, locationRetryable, watchUserLocation } from "../lib/lo
 import { saveOuting } from "../lib/save-outing.mjs";
 import { loadRoutes, routesForMap } from "../lib/routes.mjs";
 import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery, optionCounts, rankForCompany } from "../lib/route-filters.mjs";
-import { walkAvailability } from "../lib/availability.mjs";
-import { buildSuggestData, chainNearby, routesFromStart, thirdStops } from "../lib/suggest-data.mjs";
+import { closedLast, mostlyClosed, walkAvailability } from "../lib/availability.mjs";
+import { bestInsertIndex, buildSuggestData, chainNearby, nearbyForDraft, routesFromStart, thirdStops } from "../lib/suggest-data.mjs";
 import { placesForView } from "../lib/nearby-places.mjs";
 import { sharedWalk, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
 import { addRecent, loadRecent, removeRecent, saveRecent } from "../lib/recent-searches.mjs";
@@ -171,7 +171,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [view, setView] = useState("list"); // sheet shows: "list" of walks, one plan's "detail", or the plan "edit"or
   const [forkOf, setForkOf] = useState(null);    // { heading } for the editor
   const [draftTitle, setDraftTitle] = useState("");
-  const [removed, setRemoved] = useState(null);   // last removed stop, for Undo
+  const [editHistory, setEditHistory] = useState([]); // earlier drafts, newest last: Undo steps back one change
+  const [editStart, setEditStart] = useState(null);   // what the editor opened with, to tell a real edit from none
+  const [discarded, setDiscarded] = useState(null);   // a cancelled draft with changes, for "Edits discarded · Undo"
   const [editFrom, setEditFrom] = useState("list");
   // In-app directions: where to, how, and the result. Your location is used for the request only, never stored.
   const [dirTarget, setDirTarget] = useState(null);        // { name, point, placeId? }
@@ -194,6 +196,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const lastTurnAt = useRef(0);
   const catalogWalks = useMemo(() => rankedWalks.map(item => withNearestTStop(item, rankedWalks)), [rankedWalks]);
   const suggestData = useMemo(() => buildSuggestData(catalogWalks), [catalogWalks]);
+  // "Add a stop" in the editor: stops from our walks a short walk from the draft
+  const draftNearby = useMemo(() => view !== "edit" ? [] : nearbyForDraft(suggestData.places,
+    draftPlaces.map(place => ({ placeId: place.placeId, name: place.name, point: [Number(place.latitude), Number(place.longitude)] }))),
+  [view, draftPlaces, suggestData]);
   const customWalks = useMemo(() => profile.customWalks.map(item => withExcursionCardMeta(item, catalogWalks)), [profile.customWalks, catalogWalks]);
   const [previewWalk, setPreviewWalk] = useState(null); // a Start here route opened without saving it
   const allWalks = useMemo(() => [...catalogWalks, ...customWalks, ...friendWalks, ...(previewWalk ? [previewWalk] : [])], [catalogWalks, customWalks, friendWalks, previewWalk]);
@@ -220,9 +226,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     [catalogWalks, openNow, availability]);
   const availableWalks = useMemo(() => {
     if (friendsScope) return friendWalks.filter(item => matchesQuery(item, filters.query));
-    const all = [...rankForCompany(applyFilters(eligibleWalks, filters), company), ...customWalks.filter(item => matchesQuery(item, filters.query))];
+    const ranked = closedLast(rankForCompany(applyFilters(eligibleWalks, filters), company), id => availability.get(id));
+    const all = [...ranked, ...customWalks.filter(item => matchesQuery(item, filters.query))];
     return listTab === "favorites" ? all.filter(item => favoriteIds.has(item.id)) : all;
-  }, [eligibleWalks, filters, company, customWalks, listTab, favoriteIds, friendsScope, friendWalks]);
+  }, [eligibleWalks, filters, company, customWalks, listTab, favoriteIds, friendsScope, friendWalks, availability]);
   // Searching with filters on: how many catalog walks the search alone would show that the filters (Open now too) hide.
   const hiddenByFilters = useMemo(() => !filters.query.trim() || listTab !== "all" || friendsScope ? 0
     : applyFilters(catalogWalks, { ...emptyFilters, query: filters.query }).length - applyFilters(eligibleWalks, filters).length,
@@ -286,6 +293,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // "You're here?": close to the stop on a good fix, the banner asks instead of pointing at a spot the route ends near.
   // It never moves on by itself; the walker taps Here. Once per stop (a new leg starts it over).
   // Directions to the first stop of the walk you came from: arriving there opens its arrival card, the walk started.
+  const firstStopClosed = useMemo(() => walk?.stops.length ? walkAvailability(walk, clock).stops[0] === "closed" : false, [walk, clock]);
   const toFirstStop = view === "directions" && dirFrom === "detail" && walk && step == null && dirTarget
     && (dirTarget.placeId ? dirTarget.placeId === walk.stops[0].placeId : dirTarget.name === walk.stops[0].name);
   const hereLeg = walkLeg ?? (toFirstStop ? dirLeg : null);
@@ -729,10 +737,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }
 
   const [locationTry, setLocationTry] = useState(0); // Retry on the map's location message starts the watch again
+  const [locationLost, setLocationLost] = useState(false); // no fix while tracking: stays until one comes, unlike the timed message
   useEffect(() => {
     if (!trackLocation) return;
     if (!window.isSecureContext || !navigator.geolocation) {
       setLocationStatus("Location needs a secure connection (HTTPS) or localhost.");
+      setLocationLost(true);
       setFollowing(false);
       return;
     }
@@ -742,13 +752,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         setLocation(nextLocation);
         setAccuracy(nextAccuracy);
         setLocationStatus("");
+        setLocationLost(false);
       },
       onError: message => {
         setLocationStatus(message);
+        setLocationLost(true);
         setFollowing(false);
       },
     });
-    return () => { stop(); setLocation(null); }; // turned off: forget where you were
+    return () => { stop(); setLocation(null); setLocationLost(false); }; // turned off: forget where you were
   }, [trackLocation, locationTry]);
   function retryLocation() {
     setLocationStatus("");
@@ -1106,7 +1118,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       setDirState({ status: "ready", result });
     } catch (error) {
       const quota = /quota|RESOURCE_EXHAUSTED/i.test(error?.message ?? "");
-      setDirState({ status: "error", error: quota ? "Google’s directions limit is used up for today. Try again later, or use Google Maps below."
+      // no fix on where you are: the panel stops claiming "from your location" and the mode chips can't help
+      const noLocation = !origin, denied = noLocation && /is off for Routable|secure connection/.test(error?.message ?? "");
+      setDirState({ status: "error", noLocation, denied, error: quota ? "Google’s directions limit is used up for today. Try again later, or use Google Maps below."
         : error?.message || "Couldn’t get directions. Try again." });
     }
   }
@@ -1264,7 +1278,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setDraftTitle(title);
     setSaveFeedback(null);
     setForkOf({ heading });
-    setRemoved(null);
+    setEditHistory([]);
+    setEditStart({ ids: places.slice(0, maxStops).map(place => place.osm_id).join("|"), title });
+    setDiscarded(null);
     setRouteError("");
     setEditFrom(view === "edit" ? editFrom : view);
     setView("edit");
@@ -1276,9 +1292,30 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   function addPlace(place) {
     if (building || savingOuting) return;
     if (view !== "edit") return startEditing([place], "My walk", "New walk");
-    setDraftPlaces(items => items.length >= maxStops || items.some(item => item.osm_id === place.osm_id) ? items : [...items, place]);
-    setRemoved(null);
+    if (draftPlaces.length >= maxStops || draftPlaces.some(item => item.osm_id === place.osm_id)) return;
+    // where it adds the least walking, not blindly at the end (stop 1 stays: it's where you meet)
+    const index = bestInsertIndex(draftPlaces.map(item => [Number(item.latitude), Number(item.longitude)]),
+      [Number(place.latitude), Number(place.longitude)]);
+    changeDraft([...draftPlaces.slice(0, index), place, ...draftPlaces.slice(index)], `Added ${place.name} as stop ${index + 1}`);
     setRouteError("");
+  }
+
+  const addPlaceRef = useRef(addPlace);
+  addPlaceRef.current = addPlace;
+
+  // Every edit can be undone, one step at a time; the message says what the last change was.
+  function changeDraft(next, message) {
+    setEditHistory(history => [...history.slice(-19), { places: draftPlaces, message }]);
+    setDraftPlaces(next);
+  }
+
+  // From the editor's search: our own stops come with a point; Google's need one looked up first.
+  function addFromSearch(result) {
+    // through the ref: the lookup can finish after more edits, and must add to the draft as it is then
+    const add = point => addPlaceRef.current(asPlace({ placeId: result.placeId, name: result.name, point, address: result.detail }));
+    if (result.point) return add(result.point);
+    fetchPlaceProfile(result.placeId).then(profile => profile.point ? add(profile.point) : Promise.reject())
+      .catch(() => setRouteError(`Couldn’t add ${result.name}. Try again.`));
   }
 
   // What the place card's add button says: add it, it's already in the plan, or the plan is full.
@@ -1290,31 +1327,32 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }
 
   function moveStop(index, change) {
-    setDraftPlaces(items => {
-      const next = [...items];
-      const target = index + change;
-      if (target < 0 || target >= next.length) return items;
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
+    const target = index + change;
+    if (target < 0 || target >= draftPlaces.length) return;
+    const next = [...draftPlaces];
+    [next[index], next[target]] = [next[target], next[index]];
+    changeDraft(next, `Moved ${draftPlaces[index].name} to stop ${target + 1}`);
     setSelected(null);
   }
 
   function removeStop(index) {
-    setRemoved({ place: draftPlaces[index], index });
-    setDraftPlaces(items => items.filter((_, i) => i !== index));
+    changeDraft(draftPlaces.filter((_, i) => i !== index), `Removed ${draftPlaces[index].name}`);
     setSelected(null);
   }
 
-  function undoRemove() {
-    if (!removed) return;
-    setDraftPlaces(items => items.length >= maxStops ? items : [...items.slice(0, removed.index), removed.place, ...items.slice(removed.index)]);
-    setRemoved(null);
+  function undoEdit() {
+    const last = editHistory.at(-1);
+    if (!last) return;
+    setDraftPlaces(last.places);
+    setEditHistory(history => history.slice(0, -1));
   }
 
   function cancelEditing() {
+    // Edits made: keep them a moment, so a slip of the thumb on Cancel can be undone.
+    const changed = draftPlaces.map(place => place.osm_id).join("|") !== editStart?.ids || draftTitle !== editStart?.title;
+    setDiscarded(changed ? { places: draftPlaces, title: draftTitle, heading: forkOf?.heading ?? "New walk", from: editFrom, at: Date.now() } : null);
     setDraftPlaces([]);
-    setRemoved(null);
+    setEditHistory([]);
     setRouteError("");
     setView(editFrom === "edit" ? "detail" : editFrom);
     collapseSheet();
@@ -1388,7 +1426,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       changeRoute(saved.id);
       setView("detail");
       setDraftPlaces([]);
-      setRemoved(null);
+      setEditHistory([]);
       collapseSheet();
       return routeNote || true;
     } catch {
@@ -1434,10 +1472,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       {navLeg && !navHidden && <NavBanner leg={navLeg} mode={navMode} entry={navEntry} steps={navList} index={navFollow.index}
         metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)}
         onRetry={() => walkLeg ? ensureLeg(walkLeg.from, walkLeg.to, navMode) : loadDirections(dirTarget, dirMode, dirOrigin)}
-        compass={compass} cue={navCue} buzz={compassOn ? buzzOn : null} onBuzz={toggleBuzz}
+        compass={compass} cue={navCue} buzz={compassOn ? buzzOn : null} onBuzz={toggleBuzz} lost={locationLost && !location}
         here={hereLeg && nearHere ? { name: hereLeg.to.name, onArrive: walkLeg ? advance : arriveFromDirections, label: hereLabel(company) } : null}/>}
       {walkPhase === "arrived" && <ArrivalToast key={`${walk.id}:${step}`} text={`Arrived at ${walk.stops[step].name}`}
         onAction={() => { markSheet(); setArrived(false); }}/>}
+      {discarded && view !== "edit" && <ArrivalToast key={`discarded:${discarded.at}`} text="Edits discarded" low
+        onAction={() => startEditing(discarded.places, discarded.title, discarded.heading)}/>}
       {endedHere && <ArrivalToast key={`ended:${ended.at}`} text={`Walk ended at stop ${ended.step + 1} of ${walk.stops.length}`}
         action="Resume" onAction={resumeWalk} low/>}
     </div>
@@ -1456,11 +1496,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         ? <DirectionsPanel target={dirTarget} mode={dirMode} onMode={changeDirMode} state={dirState}
             focus={dirFocus} onFocus={index => { setDirFocus(index); collapseSheet(); }}
             onBack={closeDirections} onRetry={() => loadDirections(dirTarget, dirMode, dirOrigin)}
-            arrive={toFirstStop ? { label: hereLabel(company) === "Here" ? "I’m here" : hereLabel(company), onArrive: arriveFromDirections } : null}/>
+            arrive={toFirstStop ? { label: hereLabel(company) === "Here" ? "I’m here" : hereLabel(company), onArrive: arriveFromDirections, near: nearHere } : null}/>
         : view === "edit"
         ? <PlanEditor heading={forkOf?.heading ?? "New walk"} title={draftTitle} onTitle={setDraftTitle}
             places={draftPlaces} maxStops={maxStops} onMove={moveStop} onRemove={removeStop}
-            removed={removed} onUndo={undoRemove} onCancel={cancelEditing} onSave={savePlan}
+            lastChange={editHistory.at(-1)?.message ?? null} onUndo={undoEdit} onCancel={cancelEditing} onSave={savePlan}
+            nearby={draftNearby} catalogPlaces={suggestData.places} canSearchGoogle={googleMapsConfigured}
+            onAddPlace={addPlace} onAddSearch={addFromSearch} onPickOnMap={collapseSheet}
             building={building} error={routeError}
             savingOuting={savingOuting} saveFeedback={saveFeedback}/>
         : view === "detail" && walk
@@ -1498,7 +1540,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
                     collapseSheet();
                   } else openDirections({ name: walk.stops[0].name, point: walk.stops[0].point, placeId: walk.stops[0].placeId });
                 }}>
-                <Icon name="walk" size={16}/><span><strong>Get directions</strong><small>to {walk.stops[0].name}</small></span>
+                <Icon name="walk" size={16}/><span><strong>Get directions</strong><small>to {walk.stops[0].name}{firstStopClosed && " (closed then)"}</small></span>
               </button>}
             shareSlot={complete && shareButton}
             rankSlot={complete && !profile.ranking.includes(walk.id) && <RankPrompt newId={walk.id} ranking={profile.ranking}

@@ -36,7 +36,7 @@ export function PlacesCatalog() {
 
   return <details className="sheet places-catalog" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>Browse Boston places</summary>
-    {!placesConfigured ? <p>Connect Supabase to browse the places catalog.</p> : <>
+    {!placesConfigured ? <p>The places list isn’t set up here yet.</p> : <>
       <form className="places-filters" onSubmit={event => {
         event.preventDefault();
         setSearch(nameInput.trim());

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { WelcomeScene } from "./welcome-scene";
 import { hasStoredProfile } from "../lib/profile-store.mjs";
@@ -26,6 +26,7 @@ export function AuthGate({ children }) {
   const [guestConfirmed, setGuestConfirmed] = useState(false);
   const [guestName, setGuestName] = useState(null);
   const [error, setError] = useState("");
+  const [recovering, setRecovering] = useState(false); // opened from a reset-password email: set a new password first
 
   useEffect(() => {
     let active = true;
@@ -43,11 +44,21 @@ export function AuthGate({ children }) {
       return;
     }
 
+    // Accounts slow or unreachable (a weak signal outdoors): stop waiting; the walks work without them.
+    const slow = setTimeout(() => {
+      if (!active) return;
+      setError("Accounts are slow to answer right now. You can still see the walks.");
+      setReady(true);
+    }, 5000);
+
     import("../lib/supabase.mjs").then(({ supabase }) => {
       if (!active) return;
       setClient(supabase);
       subscription = supabase.auth.onAuthStateChange((event, session) => {
         if (!active) return;
+        clearTimeout(slow);
+        setError(old => old.startsWith("Accounts are slow") ? "" : old); // answered after all
+        if (event === "PASSWORD_RECOVERY") setRecovering(true);
         const account = session?.user && !session.user.is_anonymous ? session.user : null;
         if (account) {
           guestPreference(false);
@@ -62,12 +73,14 @@ export function AuthGate({ children }) {
       }).data.subscription;
     }).catch(() => {
       if (!active) return;
+      clearTimeout(slow);
       setError("Accounts aren’t working right now. You can still browse and walk without one.");
       setReady(true);
     });
 
     return () => {
       active = false;
+      clearTimeout(slow);
       subscription?.unsubscribe();
     };
   }, []);
@@ -90,7 +103,9 @@ export function AuthGate({ children }) {
     setGuestName(null);
   }
 
-  if (!ready) return <main className="welcome" aria-busy="true"><div className="welcome-scene" aria-hidden="true"/><p className="welcome-wait" role="status">Checking your session…</p></main>;
+  if (recovering && client) return <NewPassword client={client} onDone={() => setRecovering(false)}/>;
+  // A returning guest goes straight in; the session check settles behind the walks.
+  if (!ready && !guestConfirmed) return <main className="welcome" aria-busy="true"><div className="welcome-scene" aria-hidden="true"/><p className="welcome-wait" role="status">Checking your session…</p></main>;
 
   if (user || guestConfirmed) {
     return children({ user, client, guestName: user ? null : guestName,
@@ -107,10 +122,30 @@ function Welcome({ client, startupError, onGuest }) {
   const [confirmation, setConfirmation] = useState("");
   const creating = mode === "create";
 
+  const card = useRef(null);
   function choose(nextMode) {
     setError("");
     setConfirmation("");
     setMode(nextMode);
+    // the tapped button goes away: put focus on the new form's first field, or back on the title
+    requestAnimationFrame(() => (card.current?.querySelector("form input") ?? card.current?.querySelector("h1"))?.focus());
+  }
+
+  async function resetPassword(event) {
+    const email = event.currentTarget.form?.elements.email.value.trim();
+    if (!email) { setError("Enter your email above, then tap Reset password."); return; }
+    if (!client) { setError("Accounts aren’t working right now. You can still browse and walk without one."); return; }
+    setBusy(true);
+    setError("");
+    try {
+      const { error: resetError } = await client.auth.resetPasswordForEmail(email, { redirectTo: new URL("/", window.location.origin).href });
+      if (resetError) throw resetError;
+      setConfirmation(`If ${email} has an account, a link to set a new password is on its way.`);
+    } catch (resetError) {
+      setError(friendlyAuthError(resetError));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submit(event) {
@@ -165,9 +200,9 @@ function Welcome({ client, startupError, onGuest }) {
 
   return <main className="welcome">
     <WelcomeScene/>
-    <section className="welcome-card" aria-labelledby="welcome-title" data-enter>
+    <section ref={card} className="welcome-card" aria-labelledby="welcome-title" data-enter>
       <div className="brand"><span><Icon name="route" size={20}/></span>routable<span className="brand-period">.</span></div>
-      <h1 id="welcome-title">{creating ? "Create account" : mode === "signin" ? "Sign in" : "Boston walks, ready to go"}</h1>
+      <h1 id="welcome-title" tabIndex={-1}>{creating ? "Create an account" : mode === "signin" ? "Sign in" : "Boston walks, ready to go"}</h1>
       {!mode && <p className="welcome-pitch">Two to five stops, from cannoli in the North End to bookshops in Harvard Square, with the route between them and the nearest T. No account needed.</p>}
       <>
         {(error || startupError) && <p className="editor-error" role="alert">{error || startupError}</p>}
@@ -179,7 +214,9 @@ function Welcome({ client, startupError, onGuest }) {
             <label>Email<input name="email" type="email" autoComplete="email" required/></label>
             <label>Password<input name="password" type="password" autoComplete={creating ? "new-password" : "current-password"}
               minLength={creating ? 6 : undefined} required/></label>
-            <button type="submit" className="plan-primary">{busy ? "Please wait…" : creating ? "Create account" : "Sign in"}</button>
+            <button type="submit" className="plan-primary">{busy ? "Please wait…" : creating ? "Create an account" : "Sign in"}</button>
+            {!creating && <button type="button" className="welcome-link" onClick={resetPassword}>Reset password</button>}
+            <button type="button" className="welcome-link" onClick={() => choose(creating ? "signin" : "create")}>{creating ? "Sign in instead" : "Create an account instead"}</button>
             <button type="button" className="welcome-link" onClick={() => choose(null)}>Back to welcome</button>
           </fieldset>
         </form> : <div className="welcome-actions">
@@ -214,4 +251,37 @@ function UsernameField({ client }) {
       aria-describedby="username-signup-hint" aria-invalid={status === "taken" || undefined}/>
     <small id="username-signup-hint" className="welcome-hint" data-status={status ?? undefined} aria-live="polite">{hint}</small>
   </label>;
+}
+
+/** Opened from the reset email: Supabase has signed you in for this one step; choose the new password. */
+function NewPassword({ client, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const { error: updateError } = await client.auth.updateUser({ password: new FormData(event.currentTarget).get("password") });
+      if (updateError) throw updateError;
+      onDone();
+    } catch (updateError) {
+      setError(friendlyAuthError(updateError));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <main className="welcome">
+    <WelcomeScene/>
+    <section className="welcome-card" aria-labelledby="welcome-title">
+      <div className="brand"><span><Icon name="route" size={20}/></span>routable<span className="brand-period">.</span></div>
+      <h1 id="welcome-title">New password</h1>
+      {error && <p className="editor-error" role="alert">{error}</p>}
+      <form onSubmit={submit}><fieldset disabled={busy}>
+        <label>New password<input name="password" type="password" autoComplete="new-password" minLength={6} required autoFocus/></label>
+        <small className="welcome-hint">At least 6 characters.</small>
+        <button type="submit" className="plan-primary">{busy ? "Saving…" : "Save password"}</button>
+      </fieldset></form>
+    </section>
+  </main>;
 }

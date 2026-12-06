@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
-import { AVAILABILITY_LABEL } from "../lib/availability.mjs";
+import { AVAILABILITY_LABEL, mostlyClosed } from "../lib/availability.mjs";
 
 export const LINES = [
   { id: "Red", color: "#DA291C" },
@@ -49,12 +49,15 @@ export function summary(walk) {
 }
 
 // Places whose name matches the search: our walks' stops first, then Google's. Tapping one opens its place card.
-function PlaceResults({ places, loading, onPick }) {
+// limit: under the walks while searching, a few places and a "More places", so the walks stay the answer
+function PlaceResults({ places, loading, onPick, limit = Infinity }) {
+  const [all, setAll] = useState(false);
   if (!places.length && !loading) return null;
+  const shown = all ? places : places.slice(0, limit);
   return <section className="place-results" aria-labelledby="place-results-title">
     <h2 id="place-results-title">Places{loading && <span className="spinner" aria-label="Searching places"/>}</h2>
     <ul>
-      {places.map(place => <li key={place.placeId}>
+      {shown.map(place => <li key={place.placeId}>
         <button type="button" onClick={() => onPick(place)}>
           <span className="place-result-icon" aria-hidden="true"><Icon name={place.source === "walks" ? "route" : "search"} size={15}/></span>
           <span className="place-result-text">
@@ -64,6 +67,7 @@ function PlaceResults({ places, loading, onPick }) {
         </button>
       </li>)}
     </ul>
+    {shown.length < places.length && <button type="button" className="inline-link place-results-more" onClick={() => setAll(true)}>More places</button>}
   </section>;
 }
 
@@ -120,7 +124,7 @@ const COMPANY = [["solo", "Solo"], ["date", "Date"], ["friends", "Friends"], ["f
 // one tap says who you're with, so the app proposes the next stop and nobody has to say it out loud
 function CompanyChips({ company, onCompany }) {
   if (!onCompany) return null;
-  return <div className="company" role="radiogroup" aria-label="Who's with you?">
+  return <div className="company" role="radiogroup" aria-label="Walking with">
     <span>Walking with</span>
     {COMPANY.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={company === id}
       className="chip" onClick={() => onCompany(id)}>{label}</button>)}
@@ -243,19 +247,24 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
   picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic }) {
   // Picking where you are: the search shows places only, so a walk card can't be mistaken for "here".
   const placesOnly = picking && query;
+  // searching for something: the planner steps aside, walks answer first and places follow
+  const searching = Boolean(query) && !picking;
+  const statusOf = id => availability?.get(id);
+  const quietClosed = mostlyClosed(walks, statusOf); // night or a holiday: one line, not a red label on every card
   return <section className="route-list" aria-label="What now and walks">
-    {whatNow}
+    {!searching && whatNow}
     {status && <p className="routes-status" role="status">{status}</p>}
     {scopeBar}
     {filterBar}
-    {startSlot}
-    <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace}/>
+    {!searching && startSlot}
+    {!searching && <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace}/>}
 
     {!placesOnly && <>
     <div className="list-head">
       <h2 id="more-walks" className="list-title">{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}{companyNote && ` · ${companyNote}`}</span></h2>
       {listControl}
     </div>
+    {quietClosed && <p className="list-closed-note">Most places are closed right now. Walks you can do now come first.</p>}
     <ul className="route-cards">
       {walks.map(walk => {
         return <li key={walk.id}>
@@ -269,7 +278,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
             <span className="route-card-meta">{summary(walk)}</span>
             {walk.sharedBy && <span className="route-card-shared">Shared by {walk.sharedBy}</span>}
             {/* only what changes the plan: a stop closing or closed when you'd get there */}
-            {["closes-soon", "closed"].includes(availability?.get(walk.id)) && <span className={`route-card-hours is-${availability.get(walk.id)}`}>
+            {["closes-soon", "closed"].includes(availability?.get(walk.id)) && <span className={`route-card-hours is-${availability.get(walk.id)}${quietClosed ? " is-quiet" : ""}`}>
               {AVAILABILITY_LABEL[availability.get(walk.id)]}</span>}
             {walk.tStation && <span className="t-chip" style={lineChipColors(walk.tLines?.[0])}>
               <Icon name="train" size={14}/>{walk.tStation}
@@ -295,7 +304,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     {!walks.length && tab !== "friends" && !(tab === "favorites" && !filtered) && (query && !filterCount && !hiddenByFilters
       // a search with no filters on: say what was searched, and offer a way on (never "filters" when there are none)
       ? <div className="route-empty search-empty" role="status">
-          <p>{places.length || placesLoading ? <>No walks match <b>“{query}”</b>. The places above may still help.</>
+          <p>{places.length || placesLoading ? <>No walks match <b>“{query}”</b>. The places below may still help.</>
             : <>No walks or places match <b>“{query}”</b>.</>}</p>
           <button type="button" className="plan-secondary" onClick={onClear}>Clear search</button>
           {suggestions.length > 0 && <>
@@ -307,6 +316,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
         </div>
       : !hiddenByFilters && <p className="route-empty">{filtered ? "No walks match these filters." : "No walks yet."}
           {filtered && <button type="button" className="cancel" onClick={onClear}>Clear filters</button>}</p>)}
+    {searching && <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace} limit={3}/>}
     </>}
   </section>;
 }

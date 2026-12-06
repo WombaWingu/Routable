@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { ConfirmStep } from "./confirm-step";
 import { sharePhotosOn } from "../lib/features.mjs";
 import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
 import { Avatar, RouteThumb } from "./profile";
@@ -48,11 +49,20 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
   const close = useRef(null);
   const search = useRef(null);
   const [feed, setFeed] = useState({ status: "loading", items: [], more: false });
+  // Friends (your username, search, the list) waits behind one button once you have friends: the feed is the point.
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const showFriends = friendsOpen || !social.friends.length;
+  const openFriends = () => { setFriendsOpen(true); setTimeout(() => search.current?.focus()); };
 
   useEffect(() => {
     const opener = document.activeElement;
     close.current?.focus();
-    const onKey = event => { if (event.key === "Escape") onClose(); };
+    const onKey = event => {
+      if (event.key !== "Escape") return;
+      const menu = document.querySelector(".share-more[open]"); // Escape closes an open ••• menu first, not the whole Feed
+      if (menu) { menu.open = false; menu.querySelector("summary")?.focus(); return; }
+      onClose();
+    };
     document.addEventListener("keydown", onKey);
     document.documentElement.classList.add("profile-open");
     return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); opener?.focus?.(); };
@@ -117,7 +127,10 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
             <div><button type="button" className="plan-secondary" onClick={onClose}>Explore walks</button></div>
           </div>
         : <>
-            <FindFriends client={client} me={me} social={social} inputRef={search} act={act}/>
+            {social.friends.length > 0 && <button type="button" className="chip feed-friends-toggle" aria-expanded={showFriends}
+              aria-controls="find-friends" onClick={() => showFriends ? setFriendsOpen(false) : openFriends()}>
+              <Icon name="search" size={15}/>Friends · {social.friends.length}<Icon name={showFriends ? "chevronUp" : "chevronDown"} size={15}/></button>}
+            <FindFriends client={client} me={me} social={social} inputRef={search} act={act} compact={!showFriends}/>
             <section className="feed-shares" aria-labelledby="feed-shares-title">
               <h2 id="feed-shares-title">Shared walks</h2>
               {feed.status === "loading" && <p className="feed-status" role="status">Loading shared walks…</p>}
@@ -130,7 +143,7 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
                     <p>When friends share a walk, it’ll appear here.</p></div>
                 : <div className="feed-empty"><Icon name="route" size={28}/><strong>Find friends to see their walks</strong>
                     <p>Search for a friend’s username above. Once they accept, the walks they share show up here.</p>
-                    <div><button type="button" className="plan-primary" onClick={() => search.current?.focus()}>Find friends</button></div></div>)}
+                    <div><button type="button" className="plan-primary" onClick={openFriends}>Find friends</button></div></div>)}
               {feed.items.length > 0 && <ol className="feed-list">
                 {feed.items.map(share => <li key={share.id}>
                   <ShareCard share={share} mine={share.owner === me} onWalkThis={() => onWalkThis(share)}
@@ -151,11 +164,13 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
 
 // ---------- Find friends ----------
 
-function FindFriends({ client, me, social, inputRef, act }) {
+// compact: only friend requests waiting for you (they need an answer); the rest opens from the Friends button
+function FindFriends({ client, me, social, inputRef, act, compact = false }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null); // null: nothing searched yet
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState("");
+  const [removing, setRemoving] = useState(null); // the friend whose Remove is asking first
   const searchId = useId();
 
   useEffect(() => {
@@ -176,7 +191,16 @@ function FindFriends({ client, me, social, inputRef, act }) {
   const incoming = social.friendships.filter(row => row.status === "pending" && row.addressee === me).map(row => otherSide(row, me));
   const friends = social.friendships.filter(row => row.status === "accepted").map(row => otherSide(row, me));
 
-  return <section className="find-friends card-block" aria-labelledby="find-friends-title">
+  const requests = incoming.length > 0 && <>
+    <h3 className="people-title">Requests</h3>
+    <ul className="people">{incoming.map(person => <PersonRow key={person.id} person={person} state="incoming" busy={busy === person.id}
+      onAdd={() => run(person.id, () => acceptFriend(client, me, person.id))}
+      onCancel={() => run(person.id, () => endFriendship(client, me, person.id))}/>)}</ul>
+  </>;
+  if (compact) return requests ? <section className="find-friends card-block" aria-label="Friend requests">{requests}
+    {error && <p className="editor-error" role="alert">{error}</p>}</section> : null;
+
+  return <section className="find-friends card-block" id="find-friends" aria-labelledby="find-friends-title">
     <h2 id="find-friends-title">Find friends</h2>
     <UsernameRow client={client} me={me} social={social}/>
     <label className="find-friends-field" htmlFor={searchId}>
@@ -192,22 +216,19 @@ function FindFriends({ client, me, social, inputRef, act }) {
       : <p className="feed-status">No one found. Check the username or <InviteLink/>.</p>)}
     {error && <p className="editor-error" role="alert">{error}</p>}
 
-    {incoming.length > 0 && <>
-      <h3 className="people-title">Requests</h3>
-      <ul className="people">{incoming.map(person => <PersonRow key={person.id} person={person} state="incoming" busy={busy === person.id}
-        onAdd={() => run(person.id, () => acceptFriend(client, me, person.id))}
-        onCancel={() => run(person.id, () => endFriendship(client, me, person.id))}/>)}</ul>
-    </>}
+    {requests}
     {friends.length > 0 && <>
       <h3 className="people-title">Friends <span>{friends.length}</span></h3>
       <ul className="people">{friends.map(person => <PersonRow key={person.id} person={person} state="friends" busy={busy === person.id}
-        onCancel={() => window.confirm(`Remove ${person.name} as a friend? You’ll stop seeing each other’s shared walks.`)
-          && run(person.id, () => endFriendship(client, me, person.id))}/>)}</ul>
+        onCancel={() => setRemoving(person.id)}
+        confirm={removing === person.id && <ConfirmStep text={`You’ll stop seeing each other’s shared walks.`} action={`Remove ${person.name}`}
+          busy={busy === person.id} onCancel={() => setRemoving(null)}
+          onConfirm={() => run(person.id, () => endFriendship(client, me, person.id)).then(() => setRemoving(null))}/>}/>)}</ul>
     </>}
   </section>;
 }
 
-function PersonRow({ person, state, busy, onAdd, onCancel }) {
+function PersonRow({ person, state, busy, onAdd, onCancel, confirm = null }) {
   return <li className="person">
     <Avatar name={person.name} size={36}/>
     <span className="person-name"><strong>{person.name}</strong>{person.username && <small>@{person.username}</small>}</span>
@@ -222,6 +243,7 @@ function PersonRow({ person, state, busy, onAdd, onCancel }) {
       {state === "friends" && <button type="button" className="plan-secondary person-button is-quiet" disabled={busy} onClick={onCancel}
         aria-label={`Remove ${person.name} as a friend`}>Friends</button>}
     </span>
+    {confirm}
   </li>;
 }
 
@@ -277,6 +299,7 @@ export function ShareCard({ share, mine, photo, saved, onSave, onWalkThis, onUns
   const [reporting, setReporting] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(null); // { text, action, task } while the menu asks first
   async function run(task, done = "") {
     setBusy(true); setNote("");
     try { await task(); if (done) setNote(done); } catch { setNote("That didn’t go through. Try again."); } finally { setBusy(false); }
@@ -288,23 +311,26 @@ export function ShareCard({ share, mine, photo, saved, onSave, onWalkThis, onUns
         <small>{name} · {sharedDay(share.shared_on)}{share.area && ` · ${share.area}`}</small>
         <h3>{share.title}</h3>
       </div>
-      <details className="share-more">
+      <details className="share-more" onToggle={event => { if (!event.currentTarget.open) setConfirming(null); }}>
         <summary aria-label={`More for ${share.title}`}><span aria-hidden="true">•••</span></summary>
         <div className="share-menu">
-          {mine
-            ? <button type="button" disabled={busy} onClick={() => window.confirm("Stop sharing this walk? Friends won’t see it any more.") && run(onUnshare)}>Stop sharing</button>
+          {confirming
+            ? <ConfirmStep text={confirming.text} action={confirming.action} busy={busy} onCancel={() => setConfirming(null)}
+                onConfirm={() => run(confirming.task).then(() => setConfirming(null))}/>
+            : mine
+            ? <button type="button" disabled={busy} onClick={() => setConfirming({ text: "Friends won’t see this walk any more.", action: "Stop sharing", task: onUnshare })}>Stop sharing</button>
             : <>
                 <button type="button" onClick={() => setReporting(value => !value)} aria-expanded={reporting}>Report</button>
-                <button type="button" disabled={busy} onClick={() => window.confirm(`Remove ${name} as a friend?`) && run(onUnfriend)}>Remove friend</button>
+                <button type="button" disabled={busy} onClick={() => setConfirming({ text: "You’ll stop seeing each other’s shared walks.", action: `Remove ${name}`, task: onUnfriend })}>Remove friend</button>
                 <button type="button" className="is-danger" disabled={busy}
-                  onClick={() => window.confirm(`Block ${name}? You won’t see each other’s walks, and they can’t find or add you.`) && run(onBlock)}>Block</button>
+                  onClick={() => setConfirming({ text: "You won’t see each other’s walks, and they can’t find or add you.", action: `Block ${name}`, task: onBlock })}>Block</button>
               </>}
         </div>
       </details>
     </header>
     <ol className="share-stops">{share.stops.map((stop, index) => <li key={`${stop.placeId}:${index}`}>{stop.name}</li>)}</ol>
     {share.minutes && <p className="share-meta"><Icon name="clock" size={15}/>About {share.minutes} min</p>}
-    {reporting && <div className="share-report" role="group" aria-label="Why are you reporting this?">
+    {reporting && <div className="share-report" role="group" aria-label="Reason for the report">
       {[["spam", "Spam"], ["offensive", "Offensive"], ["unsafe", "Unsafe place"], ["other", "Something else"]].map(([reason, label]) =>
         <button key={reason} type="button" className="chip" disabled={busy}
           onClick={() => run(() => onReport(reason), "Thanks. We’ll take a look.").then(() => setReporting(false))}>{label}</button>)}

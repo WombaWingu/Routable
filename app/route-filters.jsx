@@ -11,9 +11,9 @@ import { CATEGORIES, FILTER_GROUPS, activeChips, emptyFilters, panelCount, toggl
 
 const lineColor = id => LINES.find(line => line.id === id)?.color;
 const groups = ids => ids.map(id => FILTER_GROUPS.find(group => group.id === id));
-// The two questions a group actually asks first; the rest wait behind "More filters".
-const MAIN = groups(["with", "cost"]);
-const MORE = groups(["when", "time", "line"]);
+// The two questions almost everyone asks first (how long, how much); the rest wait behind "More filters".
+const MAIN = groups(["time", "cost"]);
+const MORE = groups(["when", "line", "with"]);
 
 export function RouteFilters({ filters, onChange, counts, optionCounts = {}, resultCount, onExpand, beside = null, placeholder = "Walks, places", onLeave,
   recents = [], onRecent, onRemoveRecent, onClearRecents }) {
@@ -42,7 +42,8 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
 
   // Categories live in the panel, so the first screen shows search, Filters, then walks.
   const picked = inPanel + filters.categories.length;
-  return <div className="route-filter-bar">
+  // Escape closes from the toggle too, not only from inside the panel
+  return <div className="route-filter-bar" onKeyDown={event => { if (event.key === "Escape" && open) setOpen(false); }}>
     <div className="filter-top">
       <div className="filter-search">
         <Icon name="search" size={17}/>

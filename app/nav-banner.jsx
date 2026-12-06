@@ -33,7 +33,7 @@ function playCue(el, name) {
   if (frames) el.animate(reduce ? BLINK : frames, { ...options, easing });
 }
 
-export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz, here = null }) {
+export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz, here = null, lost = false }) {
   const status = entry?.status ?? "loading";
   const current = steps[index];
   const next = steps[index + 1];
@@ -52,6 +52,8 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
 
   // Glance first: the turn and how far. "Then", the step arrows and Buzz wait behind the chevron.
   const [open, setOpen] = useState(false);
+  // no location: the banner can't follow you, so the step arrows come out instead of hiding behind the chevron
+  useEffect(() => { if (lost) setOpen(true); }, [lost]);
   const cueTarget = useRef(null);
   useEffect(() => { if (cue) playCue(cueTarget.current, cue.name); }, [cue]);
 
@@ -93,6 +95,7 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
       </span>
     </div>
 
+    {lost && status === "ready" && <p className="nav-lost" role="status">Location is off, so the turns won’t follow you. Use the arrows to step through them.</p>}
     {status === "ready" && steps.length > 0 && open && <div className="nav-bottom" id="nav-details">
       <span className="nav-then">
         {then ? <>Then <Icon name={maneuverIcon(then)} size={15}/><span>{then.instruction}</span></> : <span>{VERB[mode] ?? "Walking"} to {leg.to.name}</span>}
