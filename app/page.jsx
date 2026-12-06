@@ -14,6 +14,7 @@ import { PlaceProfile } from "./place-profile";
 import { DirectionsPanel } from "./directions-panel";
 import { PlanDetail } from "./plan-detail";
 import { PlanEditor } from "./plan-editor";
+import { DayRow } from "./day-row";
 import { ProfilePage, RankPrompt } from "./profile";
 import { LogPage } from "./log-page";
 import { FeedPage, ShareSheet, useSocial } from "./feed";
@@ -40,6 +41,7 @@ import { saveOuting } from "../lib/save-outing.mjs";
 import { loadRoutes, routesForMap } from "../lib/routes.mjs";
 import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery, optionCounts, rankForCompany } from "../lib/route-filters.mjs";
 import { closedLast, mostlyClosed, walkAvailability } from "../lib/availability.mjs";
+import { DEFAULT_START_MIN, hoursNote, keepDay, planDays, planWhen } from "../lib/plan-day.mjs";
 import { bestInsertIndex, buildSuggestData, chainNearby, nearbyForDraft, routesFromStart, thirdStops } from "../lib/suggest-data.mjs";
 import { placesForView } from "../lib/nearby-places.mjs";
 import { sharedWalk, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
@@ -173,6 +175,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [draftTitle, setDraftTitle] = useState("");
   const [editHistory, setEditHistory] = useState([]); // earlier drafts, newest last: Undo steps back one change
   const [editStart, setEditStart] = useState(null);   // what the editor opened with, to tell a real edit from none
+  const [mapPicking, setMapPicking] = useState(false); // "Pick on the map": a prompt over the map until a place is added or Done
   const [discarded, setDiscarded] = useState(null);   // a cancelled draft with changes, for "Edits discarded · Undo"
   const [editFrom, setEditFrom] = useState("list");
   // In-app directions: where to, how, and the result. Your location is used for the request only, never stored.
@@ -220,7 +223,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [openNow, setOpenNow] = useState(false);
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => { const timer = setInterval(() => setClock(new Date()), 60_000); return () => clearInterval(timer); }, []);
-  const availability = useMemo(() => new Map(catalogWalks.map(item => [item.id, walkAvailability(item, clock).status])), [catalogWalks, clock]);
+  // Planning ahead: the day you're looking at (null = Today, i.e. now) and when you'd set off that day.
+  const [planDay, setPlanDay] = useState(null);
+  const [planMinutes, setPlanMinutes] = useState(DEFAULT_START_MIN);
+  useEffect(() => { setPlanDay(day => keepDay(day, clock)); }, [clock]); // past midnight, a day that's gone falls back to Today
+  const when = useMemo(() => planWhen(planDay, planMinutes, clock), [planDay, planMinutes, clock]);
+  // "Start here" after an event uses the event's end; everything else keeps the day you picked
+  const [startWhen, setStartWhen] = useState(null);
+  const availability = useMemo(() => new Map(catalogWalks.map(item => [item.id, walkAvailability(item, when).status])), [catalogWalks, when]);
   // the walks every list, map and count starts from: one eligible set, so the map, the list and the chip counts agree
   const eligibleWalks = useMemo(() => openNow ? catalogWalks.filter(item => availability.get(item.id) !== "closed") : catalogWalks,
     [catalogWalks, openNow, availability]);
@@ -293,7 +303,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // "You're here?": close to the stop on a good fix, the banner asks instead of pointing at a spot the route ends near.
   // It never moves on by itself; the walker taps Here. Once per stop (a new leg starts it over).
   // Directions to the first stop of the walk you came from: arriving there opens its arrival card, the walk started.
-  const firstStopClosed = useMemo(() => walk?.stops.length ? walkAvailability(walk, clock).stops[0] === "closed" : false, [walk, clock]);
+  const firstStopClosed = useMemo(() => walk?.stops.length ? walkAvailability(walk, when).stops[0] === "closed" : false, [walk, when]);
   const toFirstStop = view === "directions" && dirFrom === "detail" && walk && step == null && dirTarget
     && (dirTarget.placeId ? dirTarget.placeId === walk.stops[0].placeId : dirTarget.name === walk.stops[0].name);
   const hereLeg = walkLeg ?? (toFirstStop ? dirLeg : null);
@@ -395,13 +405,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // Pick a place, then optionally a second place you already know (B): the third stop is picked for the whole outing.
   const [next, setNext] = useState(null); // { name, point, placeId }
   useEffect(() => { setNext(null); }, [start]);
-  const thirds = useMemo(() => start && next ? thirdStops(start, next, suggestData, { company, when: clock }) : [],
-    [start, next, suggestData, company, clock]);
+  const thirds = useMemo(() => start && next ? thirdStops(start, next, suggestData, { company, when: startWhen ?? when }) : [],
+    [start, next, suggestData, company, startWhen, when]);
   const nextMin = start && next ? walkMinutes(start.point[0], start.point[1], next.point[0], next.point[1]) : null;
   // "Build from here": no curated walk near the start, so one is put together from Google's places nearby on request.
   const [build, setBuild] = useState(null); // { intent, status: "building" | "none" | "error", mapsLink }
   useEffect(() => { setBuild(null); }, [start]);
-  const startRoutes = useMemo(() => routesFromStart(start, suggestData, undefined, company), [start, suggestData, company]);
+  useEffect(() => { if (!start) setStartWhen(null); }, [start]);
+  const startRoutes = useMemo(() => routesFromStart(start, suggestData, startWhen ?? when, company), [start, suggestData, startWhen, when, company]);
   // The Near me error belongs to that tap: it goes after a few seconds, or with the next search or tab.
   useEffect(() => {
     if (!startError) return;
@@ -1298,7 +1309,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       [Number(place.latitude), Number(place.longitude)]);
     changeDraft([...draftPlaces.slice(0, index), place, ...draftPlaces.slice(index)], `Added ${place.name} as stop ${index + 1}`);
     setRouteError("");
+    if (mapPicking) { setMapPicking(false); expandSheet(); } // picked on the map: back to the editor to see it
   }
+
+  useEffect(() => { if (view !== "edit") setMapPicking(false); }, [view]);
 
   const addPlaceRef = useRef(addPlace);
   addPlaceRef.current = addPlace;
@@ -1469,6 +1483,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         following={following} locationStatus={view === "directions" && dirState.status === "error" ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
+      {view === "edit" && mapPicking && <div className="map-pick-note" role="status">
+        <span>Tap a place on the map to add it to your walk.</span>
+        <button type="button" onClick={() => { setMapPicking(false); expandSheet(); }}>Done</button>
+      </div>}
       {navLeg && !navHidden && <NavBanner leg={navLeg} mode={navMode} entry={navEntry} steps={navList} index={navFollow.index}
         metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)}
         onRetry={() => walkLeg ? ensureLeg(walkLeg.from, walkLeg.to, navMode) : loadDirections(dirTarget, dirMode, dirOrigin)}
@@ -1502,11 +1520,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             places={draftPlaces} maxStops={maxStops} onMove={moveStop} onRemove={removeStop}
             lastChange={editHistory.at(-1)?.message ?? null} onUndo={undoEdit} onCancel={cancelEditing} onSave={savePlan}
             nearby={draftNearby} catalogPlaces={suggestData.places} canSearchGoogle={googleMapsConfigured}
-            onAddPlace={addPlace} onAddSearch={addFromSearch} onPickOnMap={collapseSheet}
+            onAddPlace={addPlace} onAddSearch={addFromSearch} onPickOnMap={() => { setMapPicking(true); collapseSheet(); }}
+            unchanged={forkOf?.heading?.startsWith("Modifying") && draftPlaces.map(place => place.osm_id).join("|") === editStart?.ids && draftTitle === editStart?.title}
             building={building} error={routeError}
             savingOuting={savingOuting} saveFeedback={saveFeedback}/>
         : view === "detail" && walk
-        ? <PlanDetail walk={walk} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
+        ? <PlanDetail walk={walk} when={when} planDay={planDay} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
             complete={complete} selected={selected}
             shareUrl={sharedWalk(catalogWalks, walk.id) ? walkLink(window.location.origin, walk.id) : null}
             favorite={favoriteIds.has(walk.id)} onFavorite={() => updateProfile(old => ({ favorites: toggleFavorite(old.favorites, walk.id) }))}
@@ -1573,7 +1592,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
               {[["public", "Public"], ["friends", "Friends"]].map(([value, label]) =>
                 <button key={value} type="button" aria-pressed={scope === value} onClick={() => setScope(value)}>{label}</button>)}
             </div>}
-            listControl={<OpenNowChip on={openNow} onToggle={() => setOpenNow(on => !on)}/>}/>}
+            planDay={planDay}
+            daySlot={!friendsScope && <DayRow days={planDays(clock)} planDay={planDay} onDay={setPlanDay}
+              minutes={planMinutes} onMinutes={setPlanMinutes} note={hoursNote(planDay, clock)}/>}
+            listControl={<OpenNowChip on={openNow} later={Boolean(planDay)} onToggle={() => setOpenNow(on => !on)}/>}/>}
     </section>
     {showHowTo && walk && <HowItWorks hasFinds={findsForWalk(FINDS, walk).length > 0} walking={step != null}
       onStart={() => { setShowHowTo(false); advance(); }} onClose={() => setShowHowTo(false)}/>}

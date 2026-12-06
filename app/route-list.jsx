@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
-import { AVAILABILITY_LABEL, mostlyClosed } from "../lib/availability.mjs";
+import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
 
 export const LINES = [
   { id: "Red", color: "#DA291C" },
@@ -99,9 +99,9 @@ export function FavoritesChip({ on, count, onToggle }) {
 }
 
 // "Open now": opt-in. Hides walks with a stop known to be shut when you'd get there; unknown hours stay in.
-export function OpenNowChip({ on, onToggle }) {
+export function OpenNowChip({ on, later = false, onToggle }) {
   return <button type="button" className="chip open-now-chip" aria-pressed={on} onClick={onToggle}>
-    <Icon name="clock" size={16}/>Open now</button>;
+    <Icon name="clock" size={16}/>{later ? "Open then" : "Open now"}</button>;
 }
 
 // One stop's Google photo as a square, the route drawing's grey until it loads (or when there's none).
@@ -244,13 +244,15 @@ function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
 
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
   tab = "all", favoriteIds = new Set(), whatNow = null, startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [],
-  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic }) {
+  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic, planDay = null, daySlot = null }) {
   // Picking where you are: the search shows places only, so a walk card can't be mistaken for "here".
   const placesOnly = picking && query;
   // searching for something: the planner steps aside, walks answer first and places follow
   const searching = Boolean(query) && !picking;
   const statusOf = id => availability?.get(id);
-  const quietClosed = mostlyClosed(walks, statusOf); // night or a holiday: one line, not a red label on every card
+  // night or a holiday: one line, not a red label on every card. Judged on every walk, not the filtered list,
+  // so narrowing a search never turns the same label red.
+  const quietClosed = mostlyClosed([...(availability?.keys() ?? [])].map(id => ({ id })), statusOf);
   return <section className="route-list" aria-label="What now and walks">
     {!searching && whatNow}
     {status && <p className="routes-status" role="status">{status}</p>}
@@ -260,11 +262,12 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     {!searching && <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace}/>}
 
     {!placesOnly && <>
+    {daySlot}
     <div className="list-head">
       <h2 id="more-walks" className="list-title">{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}{companyNote && ` · ${companyNote}`}</span></h2>
       {listControl}
     </div>
-    {quietClosed && <p className="list-closed-note">Most places are closed right now. Walks you can do now come first.</p>}
+    {quietClosed && <p className="list-closed-note">{planDay ? "Most places are closed then. Walks you can do then come first." : "Most places are closed right now. Walks you can do now come first."}</p>}
     <ul className="route-cards">
       {walks.map(walk => {
         return <li key={walk.id}>
@@ -279,7 +282,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
             {walk.sharedBy && <span className="route-card-shared">Shared by {walk.sharedBy}</span>}
             {/* only what changes the plan: a stop closing or closed when you'd get there */}
             {["closes-soon", "closed"].includes(availability?.get(walk.id)) && <span className={`route-card-hours is-${availability.get(walk.id)}${quietClosed ? " is-quiet" : ""}`}>
-              {AVAILABILITY_LABEL[availability.get(walk.id)]}</span>}
+              {availabilityLabel(availability.get(walk.id), planDay)}</span>}
             {walk.tStation && <span className="t-chip" style={lineChipColors(walk.tLines?.[0])}>
               <Icon name="train" size={14}/>{walk.tStation}
               {/* a station on more than one line: a dot for each other line, like the walk page's "Orange / Green" */}

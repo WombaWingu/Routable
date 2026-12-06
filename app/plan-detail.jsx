@@ -19,7 +19,8 @@ import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
 import { findsForLeg, findsForWalk, foundCount, loadFound, shrinkPhoto } from "../lib/finds.mjs";
 import { keepOriginal, loadWalkPhotos, makeShot, originalsFor, saveWalkPhotos, shotsFor, withShot } from "../lib/stop-photos.mjs";
 import { cameoFor, dareFor, hereLabel, promptFor, voiceOf } from "../lib/prompts.mjs";
-import { AVAILABILITY_LABEL, walkAvailability } from "../lib/availability.mjs";
+import { availabilityLabel, walkAvailability } from "../lib/availability.mjs";
+import { dayWord } from "../lib/plan-day.mjs";
 import { ArrivalCard, ColorCameo, FindsRow, FinishCard, NextLeg, SnapButton } from "./walk-moments";
 import { resultShareText, shareWalk } from "../lib/share-link.mjs";
 import { PhotoCredit } from "./photo-credit";
@@ -218,7 +219,7 @@ function ShareButton({ onShare, title }) {
   </span>;
 }
 
-export function PlanDetail({ walk, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
+export function PlanDetail({ walk, when = undefined, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, company = null, onFork, onHowItWorks, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
   favorite = false, onFavorite, onShare, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false, completionError }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
@@ -255,7 +256,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
   }, [onCameoStretch, cameoState, calm]);
   useEffect(() => { if (cameoState === "up" && !onCameoStretch) setCameoState("done"); }, [cameoState, onCameoStretch]);
   const hunt = cameoState === "up" && calm ? cameo.color : null;
-  const availability = useMemo(() => walkAvailability(walk), [walk]);
+  const availability = useMemo(() => walkAvailability(walk, when), [walk, when]);
   const startedAt = useRef(null);
   useEffect(() => {
     if (step === 0) { startedAt.current = Date.now(); setPick(null); setTook(null); setRun(crypto.randomUUID()); }
@@ -305,7 +306,7 @@ export function PlanDetail({ walk, stats, suggestData, step, arrived = false, lo
             {lines.length > 0 && <span className="t-card-lines" aria-hidden="true">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>}
             Meet at <strong>{walk.tStation}</strong>{lines.length > 0 && <span className="plan-meet-lines">{lines.map(line => line.id).join(" / ")} Line</span>}</p>}
           <p className="plan-meta">{meta}</p>
-          <PlanHours walk={walk} availability={availability} onSwap={step == null ? () => onFork([]) : null}/>
+          <PlanHours walk={walk} availability={availability} planDay={planDay} onSwap={step == null ? () => onFork([]) : null}/>
           {/* the first thing to do is get to stop 1, so Directions sits up here, not under the stops */}
           {routing}
           <WalkHero walk={walk} favorite={favorite} onOpen={() => onSelectStop(0)}/>
@@ -481,13 +482,14 @@ function WalkHero({ walk, favorite, onOpen }) {
 
 // "Available now" on the walk page: the stop that would be shut or closing when you'd get there, starting now. Hours
 // come from Google; a stop without them is said to be unknown, never closed.
-function PlanHours({ walk, availability, onSwap }) {
+function PlanHours({ walk, availability, planDay = null, onSwap }) {
   const { status, stops } = availability;
-  if (status === "good") return <p className="plan-hours is-good"><Icon name="check" size={14}/>{AVAILABILITY_LABEL.good}: every stop with hours is open when you’d get there</p>;
-  if (status === "unknown") return <p className="plan-hours">{AVAILABILITY_LABEL.unknown}: check before you go</p>;
+  const then = planDay ? ` ${dayWord(planDay)}` : ""; // "when you'd get there on Sat"
+  if (status === "good") return <p className="plan-hours is-good"><Icon name="check" size={14}/><span>{availabilityLabel("good", planDay)}: every stop with hours is open when you’d get there{then}</span></p>;
+  if (status === "unknown") return <p className="plan-hours">{availabilityLabel("unknown", planDay)}: check before you go</p>;
   const index = stops.indexOf(status);
-  return <p className={`plan-hours is-${status}`}>{AVAILABILITY_LABEL[status]}: {walk.stops[index].name}
-    {status === "closed" ? " is closed when you’d get there." : " closes soon after you’d get there."}
+  return <p className={`plan-hours is-${status}`}>{availabilityLabel(status, planDay)}: {walk.stops[index].name}
+    {status === "closed" ? ` is closed when you’d get there${then}.` : ` closes soon after you’d get there${then}.`}
     {/* a way forward, not just a warning: swap the stop in your own copy of the walk */}
-    {status === "closed" && onSwap && <button type="button" className="inline-link" onClick={onSwap}>Swap it</button>}</p>;
+    {status === "closed" && onSwap && <button type="button" className="plan-swap" onClick={onSwap}>Swap {walk.stops[index].name}</button>}</p>;
 }

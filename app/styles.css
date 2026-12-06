@@ -637,20 +637,26 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .editor-title span { font-size: var(--text-xs); font-weight: 700; color: var(--muted); }
 .editor-title input { width: 100%; min-height: 46px; padding: 9px 12px; font: inherit; font-size: var(--text-lg); font-weight: 800; letter-spacing: -.02em; color: var(--ink); border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); }
 .editor-title input:focus { outline: none; border-color: var(--accent-dark); box-shadow: 0 0 0 3px rgb(10 127 149 / .15); }
-.editor-undo { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; padding: 9px 12px; border-radius: 12px; background: var(--ink); color: var(--on-accent); font-size: var(--text-sm); }
-.editor-undo button { border: 0; background: none; color: var(--yellow); font-weight: 800; padding: 4px 6px; }
+.plan-editor .plan-bar { flex-wrap: wrap; }
+.plan-bar .editor-undo-slot { flex: 1 0 100%; }
+.plan-bar .editor-undo-slot:empty { margin-bottom: -10px; } /* no empty row while nothing has changed */
+.editor-undo { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: var(--ink); color: var(--on-accent); font-size: var(--text-sm); }
+.editor-undo button { min-height: 44px; margin: -12px -6px; border: 0; background: none; color: var(--yellow); font-weight: 800; padding: 4px 10px; }
 .editor-stops { list-style: none; margin: 0 0 12px; padding: 0; }
 .editor-stop { display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .editor-stop-text { flex: 1; min-width: 0; }
 .editor-stop-text strong { display: block; line-height: 1.25; }
 .editor-stop-text small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-xs); margin-top: 1px; }
-.editor-controls { display: flex; gap: 2px; flex-shrink: 0; }
-.editor-controls button { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 10px; background: var(--sunk); color: var(--ink); }
+.editor-controls { display: flex; gap: 6px; flex-shrink: 0; }
+.editor-controls button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: var(--sunk); color: var(--ink); }
 @media (hover: hover) and (pointer: fine) {
   .editor-controls button:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-dark); }
   .editor-controls button:last-child:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
 }
+.editor-controls button:last-child { color: var(--danger); } /* remove reads as remove before any hover */
 .editor-controls button:disabled { opacity: .3; cursor: default; }
+.map-pick-note { position: absolute; z-index: 6; top: 12px; left: 12px; right: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 16px; background: var(--ink); color: var(--on-accent); font-size: var(--text-sm); font-weight: 700; line-height: 1.35; box-shadow: 0 10px 30px rgb(20 12 60 / .3); }
+.map-pick-note button { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 99px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 800; }
 .editor-leg { display: flex; align-items: center; gap: 6px; padding: 5px 0 5px 20px; margin-left: 2px; border-left: 2px dotted var(--accent-line); color: var(--muted); font-size: var(--text-xs); font-weight: 700; }
 .editor-add { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; border: 1.5px dashed var(--accent-line); border-radius: 14px; background: var(--surface); }
 .editor-add.full { border-style: solid; border-color: var(--line); background: var(--canvas); }
@@ -1193,8 +1199,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .place-hours-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -10px 0; padding: 2px 0; border: 0; background: none; font-size: var(--text-sm); color: var(--muted); }
 .place-hours-toggle .open { color: var(--success); } .place-hours-toggle .closes-soon { color: var(--warning); } .place-hours-toggle .closed { color: var(--danger); }
 .place-hours { list-style: none; margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--canvas); font-size: var(--text-sm); line-height: 1.7; }
-.place-actions { display: flex; gap: 4px; margin: 14px 0 12px; overflow-x: auto; scrollbar-width: none; }
-.place-actions a, .place-actions button { display: grid; justify-items: center; gap: 4px; flex: 0 0 auto; min-width: 64px; padding: 0; border: 0; background: none; color: var(--accent-dark); font-size: var(--text-xs); font-weight: 700; text-decoration: none; }
+.place-actions { display: flex; gap: 8px; margin: 14px 0 12px; overflow-x: auto; scrollbar-width: none; }
+.place-actions a, .place-actions button { display: grid; justify-items: center; align-content: start; gap: 4px; flex: 1 1 0; min-width: 56px; text-align: center; padding: 0; border: 0; background: none; color: var(--accent-dark); font-size: var(--text-xs); font-weight: 700; text-decoration: none; }
 .place-actions span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--accent-soft); }
 .place-actions button:disabled { color: var(--muted); cursor: default; }
 .place-actions button:disabled span { background: var(--sunk); }
@@ -1208,7 +1214,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .google-map[data-loaded="false"] { background: linear-gradient(110deg, var(--sunk) 25%, var(--canvas) 45%, var(--sunk) 65%); background-size: 220% 100%; animation: route-thumb-loading 1.6s linear infinite; }
 /* the one action that fits where you are leads (filled); the rest stay soft */
 .place-actions .is-lead span { background: var(--accent); color: var(--accent-ink); }
-.place-action-hint { margin: -6px 0 12px; color: var(--muted); font-size: var(--text-md); line-height: 1.45; }
+.place-action-hint { margin: -6px 0 12px; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
 .place-walks { margin: 4px 0 10px; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); }
 .place-walks > span { color: var(--accent-dark); font-size: var(--text-xs); font-weight: 800; }
 .place-walks ul { margin: 0; padding: 0; list-style: none; }
@@ -1659,6 +1665,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .map-legend-swatch.k-line { height: 5px; border-radius: 3px; background: var(--route); box-shadow: 0 0 0 1.5px var(--surface); }
 .map-legend-swatch.k-line.is-popular { height: 7px; box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 4px var(--accent-line); }
 .map-legend-swatch.k-line.is-favorite { background: var(--favorite); }
+.map-legend-swatch.k-line.is-walked { background: var(--walked); }
 .map-legend-swatch.k-pin { flex-basis: 20px; margin: 0 4px; border-radius: 50%; background: var(--stop); box-shadow: 0 0 0 2px var(--stop-ring); }
 .map-legend-swatch.k-pin.is-done { background: var(--walked); }
 .map-legend-swatch.k-t { flex-basis: 18px; height: 18px; margin: 0 5px; border: 2px solid var(--ink); border-radius: 50%; background: var(--surface); color: var(--ink); font-family: Arial, Helvetica, sans-serif; font-weight: 900; }
@@ -1765,7 +1772,11 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .hunt-white { background: var(--hunt-white); border-color: var(--line-strong); }
 /* "Available now" on the walk page and the cards: status in words, color only backs them up */
 .plan-hours { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.4; }
-.plan-hours.is-good { color: var(--success); }
+.plan-hours.is-good { flex-wrap: nowrap; align-items: flex-start; color: var(--success); } /* the tick stays beside its sentence */
+.plan-hours.is-good svg { flex: none; margin-top: 3px; }
+.plan-swap { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--accent-dark); border-radius: 99px; background: var(--surface); color: var(--accent-dark); font: inherit; font-size: var(--text-sm); font-weight: 800; transition: transform 160ms var(--ease-out); }
+.plan-swap:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .plan-swap:active { transform: none; } }
 .plan-hours.is-closes-soon { color: var(--warning); }
 .plan-hours.is-closed { color: var(--danger); }
 
@@ -1902,6 +1913,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .share-report { display: flex; flex-wrap: wrap; gap: 6px; }
 .share-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .share-actions > button { flex: 1 1 auto; white-space: nowrap; }
+.share-actions > .plan-primary { flex: 2 1 0; } /* Walk this is the point of the card: the wider button */
 .share-save[aria-pressed="true"] { border-color: var(--accent-dark); box-shadow: inset 0 0 0 1px var(--accent-dark); color: var(--accent-dark); }
 /* the card's one frame: a photo or the route sketch, same shape either way so the list never jumps */
 .share-media { aspect-ratio: 320 / 170; background: var(--sunk); }
@@ -1962,3 +1974,17 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 
 /* Feed: one button for friends once you have some, so shared walks lead */
 .feed-friends-toggle { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+
+/* ---------- planning ahead: the day row and start time ---------- */
+.day-plan { display: grid; gap: 8px; margin: 4px 0 12px; }
+.day-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.day-row::-webkit-scrollbar { display: none; }
+.day-chip { min-height: 44px; color: var(--ink); transition: transform 160ms var(--ease-out); }
+.day-chip:active { transform: scale(0.97); }
+.day-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.day-chip:focus-visible, .time-chip:focus-within { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
+.time-chip { justify-self: start; min-height: 44px; color: var(--accent-dark); }
+.time-chip select { appearance: none; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.time-chip select:focus { outline: none; }
+.day-note { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+@media (prefers-reduced-motion: reduce) { .day-chip:active { transform: none; } }
