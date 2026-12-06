@@ -142,7 +142,7 @@ function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
   </li>;
 }
 
-export function StartHere({ start, routes, lead = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
+export function StartHere({ start, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
   popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -158,6 +158,7 @@ export function StartHere({ start, routes, lead = null, error, onClear, onPick, 
       <button type="button" className="start-here-clear" aria-label="Clear starting point" onClick={onClear}><Icon name="close" size={16}/></button>
     </div>
     {error && <p className="start-here-error" role="alert">{error}</p>}
+    {note && <p className="day-note">{note}</p>}
     {/* phones under 360 px: the chips fold in here instead of the "What now?" block */}
     <CompanyChips company={company} onCompany={onCompany}/>
     {/* Known stops first. B is optional: one place is enough to start, and a second known place makes the third pick

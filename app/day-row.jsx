@@ -6,8 +6,8 @@
 import { Icon } from "./icons";
 import { TIME_STEP_MIN } from "../lib/plan-day.mjs";
 
-const TIMES = Array.from({ length: 1440 / TIME_STEP_MIN }, (_, i) => i * TIME_STEP_MIN);
-const timeLabel = min => {
+export const TIMES = Array.from({ length: 1440 / TIME_STEP_MIN }, (_, i) => i * TIME_STEP_MIN);
+export const timeLabel = min => {
   const hour = Math.floor(min / 60);
   return `${hour % 12 || 12}:${String(min % 60).padStart(2, "0")} ${hour < 12 ? "am" : "pm"}`;
 };

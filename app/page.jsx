@@ -15,6 +15,8 @@ import { DirectionsPanel } from "./directions-panel";
 import { PlanDetail } from "./plan-detail";
 import { PlanEditor } from "./plan-editor";
 import { DayRow } from "./day-row";
+import { EventsSection } from "./events-section";
+import { afterWord, eventEnd, eventsOnDay, lateNight } from "../lib/my-events.mjs";
 import { ProfilePage, RankPrompt } from "./profile";
 import { LogPage } from "./log-page";
 import { FeedPage, ShareSheet, useSocial } from "./feed";
@@ -50,7 +52,7 @@ import { completionFor, emptyProfile, guestDisplayName, loadProfile, saveProfile
 import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "../lib/profile-avatar.mjs";
 import { withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
 import { loadWalkSession, saveWalkSession, walkSessionKey } from "../lib/walk-session.mjs";
-import { feedOn } from "../lib/features.mjs";
+import { eventsOn, feedOn } from "../lib/features.mjs";
 
 // If Google Maps fails (bad key, quota, offline) or throws while drawing, fall back to the built-in map instead of
 // taking the whole app down with it.
@@ -229,7 +231,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   useEffect(() => { setPlanDay(day => keepDay(day, clock)); }, [clock]); // past midnight, a day that's gone falls back to Today
   const when = useMemo(() => planWhen(planDay, planMinutes, clock), [planDay, planMinutes, clock]);
   // "Start here" after an event uses the event's end; everything else keeps the day you picked
-  const [startWhen, setStartWhen] = useState(null);
+  const [afterEvent, setAfterEvent] = useState(null); // the event "Start here" begins after, if any
+  const startWhen = useMemo(() => afterEvent ? eventEnd(afterEvent, when) : null, [afterEvent, when]);
+  const dayEvents = profile.myEvents; // the city's events join these once they load
   const availability = useMemo(() => new Map(catalogWalks.map(item => [item.id, walkAvailability(item, when).status])), [catalogWalks, when]);
   // the walks every list, map and count starts from: one eligible set, so the map, the list and the chip counts agree
   const eligibleWalks = useMemo(() => openNow ? catalogWalks.filter(item => availability.get(item.id) !== "closed") : catalogWalks,
@@ -411,7 +415,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // "Build from here": no curated walk near the start, so one is put together from Google's places nearby on request.
   const [build, setBuild] = useState(null); // { intent, status: "building" | "none" | "error", mapsLink }
   useEffect(() => { setBuild(null); }, [start]);
-  useEffect(() => { if (!start) setStartWhen(null); }, [start]);
+  useEffect(() => { if (!start) setAfterEvent(null); }, [start]);
   const startRoutes = useMemo(() => routesFromStart(start, suggestData, startWhen ?? when, company), [start, suggestData, startWhen, when, company]);
   // The Near me error belongs to that tap: it goes after a few seconds, or with the next search or tab.
   useEffect(() => {
@@ -433,6 +437,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setLocationOff(false);
     setPicking(false);
     setStartLocating(true);
+    setAfterEvent(null);
     try {
       setStart({ name: "your location", point: location ?? await getLocationOnce() });
       scrollSheetTo(sheetTop()); // the answer comes up, not left under the nav
@@ -490,11 +495,17 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     }
   }
   function startFromPlace(place) {
+    setAfterEvent(null);
     setStartError("");
     setLocationOff(false);
     setStart(place); // the search stays: back from a suggestion, you're where you were
     setView("list");
     scrollSheetTo(sheetTop());
+  }
+  // "Find stops after it": suggestions start at the venue, timed for when the event lets out
+  function planAround(event) {
+    startFromPlace({ name: event.venueName, point: event.point, placeId: event.placeId ?? undefined });
+    setAfterEvent(event);
   }
   // A suggested route opens as a walk you can start right away. Saving is optional: Modify opens the editor.
   // suggesting: the suggestion being built (its card shows a spinner); buildToken drops a result nobody waits for any more.
@@ -1571,7 +1582,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             whatNow={<WhatNow locating={startLocating} locationOff={locationOff} company={company} onCompany={chooseCompany}
               problem={locationOff ? "Location isn’t available, so pick where you are instead." : startError}
               onNearMe={startFromLocation} onPickPlace={beginPicking}/>}
-            startSlot={<StartHere start={start} routes={startRoutes} lead={whatNowLine(startRoutes[0], company)}
+            startSlot={<StartHere start={start} routes={startRoutes} lead={afterEvent
+              ? [afterWord(afterEvent), whatNowLine(startRoutes[0], company)].filter(Boolean).join(": ") : whatNowLine(startRoutes[0], company)}
+              note={afterEvent && lateNight(startWhen) ? (startRoutes.length ? "Most places are closed by then. Here’s what’s open late." : "Most places are closed by then.") : null}
               onClear={() => setStart(null)} onPick={planFromStart} building={suggesting} buildError={buildError}
               company={company} onCompany={chooseCompany} popular={catalogWalks.filter(item => popularIds.has(item.id)).slice(0, 3)} onOpenWalk={openWalk}
               next={next} nextMin={nextMin} onAddNext={() => beginPicking("next")} onRemoveNext={() => setNext(null)} thirds={thirds}
@@ -1593,8 +1606,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
                 <button key={value} type="button" aria-pressed={scope === value} onClick={() => setScope(value)}>{label}</button>)}
             </div>}
             planDay={planDay}
-            daySlot={!friendsScope && <DayRow days={planDays(clock)} planDay={planDay} onDay={setPlanDay}
-              minutes={planMinutes} onMinutes={setPlanMinutes} note={hoursNote(planDay, clock)}/>}
+            daySlot={!friendsScope && <>
+              <DayRow days={planDays(clock)} planDay={planDay} onDay={setPlanDay}
+                minutes={planMinutes} onMinutes={setPlanMinutes} note={hoursNote(planDay, clock)}/>
+              {eventsOn && (planDay || eventsOnDay(dayEvents, planDays(clock)[0].key).length > 0) &&
+                <EventsSection events={dayEvents} dayKey={planDay ?? planDays(clock)[0].key} now={clock} onPlanAround={planAround}
+                  onAdd={event => updateProfile(old => ({ myEvents: [...old.myEvents, event] }))}
+                  onRemove={id => updateProfile(old => ({ myEvents: old.myEvents.filter(event => event.id !== id) }))}
+                  places={suggestData.places} canSearchGoogle={googleMapsConfigured}/>}
+            </>}
             listControl={<OpenNowChip on={openNow} later={Boolean(planDay)} onToggle={() => setOpenNow(on => !on)}/>}/>}
     </section>
     {showHowTo && walk && <HowItWorks hasFinds={findsForWalk(FINDS, walk).length > 0} walking={step != null}
