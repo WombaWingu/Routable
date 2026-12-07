@@ -54,7 +54,7 @@ import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "..
 import { withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
 import { loadWalkSession, saveWalkSession, walkSessionKey } from "../lib/walk-session.mjs";
 import { eventsOn, feedOn, lobbiesOn } from "../lib/features.mjs";
-import { acceptInvite, createLobby, isNewer, leaveLobby, loadMyLobbies, loadPeople, lobbyError, lobbyStops, placesFromLobby, removePerson, saveLobby, subscribeLobby } from "../lib/lobby.mjs";
+import { acceptInvite, createLobby, leaveLobby, loadLobby, loadMyLobbies, loadPeople, lobbyError, lobbyKey, lobbyStops, placesFromLobby, remoteChange, removePerson, saveLobby, saveOutcome, subscribeLobby } from "../lib/lobby.mjs";
 import { LobbyBar, WithFriends } from "./lobby-bar";
 import { InviteSheet, JoinSheet } from "./lobby-sheets";
 import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
@@ -1320,6 +1320,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setSaveFeedback(null);
     setForkOf({ heading });
     setEditHistory([]);
+    setLobby(null); // a private edit is never saved into a shared walk (openLobby sets it again right after)
+    setLobbyPeople([]);
     setEditStart({ ids: places.slice(0, maxStops).map(place => place.osm_id).join("|"), title });
     setDiscarded(null);
     setRouteError("");
@@ -1439,8 +1441,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [lobbyBusy, setLobbyBusy] = useState(null);
   const lobbyRef = useRef(null);
   lobbyRef.current = lobby;
-  const syncedKey = useRef("");
-  const keyOf = (title, stops) => JSON.stringify([title.trim(), stops]);
+  const putLobby = row => { lobbyRef.current = row; setLobby(row); }; // the ref at once, so a save straight after sends the new version
+  const peopleRef = useRef([]);
+  peopleRef.current = lobbyPeople;
+  const syncedKey = useRef("");   // what the group has, as far as you know
+  const savingKey = useRef(null); // what's being saved right now, if anything
+  const inFlight = useRef(Promise.resolve());
   const lobbyReady = lobbiesOn && Boolean(client && lobbyMe);
 
   const refreshLobbies = useCallback(() => {
@@ -1450,8 +1456,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   useEffect(() => { refreshLobbies(); }, [refreshLobbies, view]);
 
   function showLobby(row) {
-    setLobby(row);
-    syncedKey.current = keyOf(row.title, row.stops);
+    putLobby(row);
+    syncedKey.current = lobbyKey(row.title, row.stops);
     setDraftPlaces(placesFromLobby(row));
     setDraftTitle(row.title);
     setEditHistory([]);
@@ -1462,8 +1468,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setLobbyNotice("");
     setLobbyPeople([]);
   }
+  async function openFresh(row) {
+    try { openLobby(await loadLobby(client, row.id)); } catch (error) { setFriendsNotice(lobbyError(error)); }
+  }
   function closeLobby(message = "") {
-    setLobby(null);
+    putLobby(null);
     setLobbyPeople([]);
     setDraftPlaces([]);
     setEditHistory([]);
@@ -1483,7 +1492,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     } catch (error) { setPlanNotice(lobbyError(error)); }
   }
   async function walkLobby() {
-    if (await createWalk()) { setLobby(null); setLobbyPeople([]); }
+    if (await createWalk()) { putLobby(null); setLobbyPeople([]); }
   }
   async function leaveThisLobby() {
     try { await leaveLobby(client, lobby.id); closeLobby(); } catch (error) { setLobbyNotice(lobbyError(error)); }
@@ -1494,7 +1503,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   async function answerInvite(row, join) {
     setLobbyBusy(row.id);
     try {
-      if (join) { await acceptInvite(client, row.id); openLobby(row); } else await leaveLobby(client, row.id);
+      if (join) { await acceptInvite(client, row.id); await openFresh(row); } else await leaveLobby(client, row.id);
       refreshLobbies();
     } catch (error) { setFriendsNotice(lobbyError(error)); } finally { setLobbyBusy(null); }
   }
@@ -1514,7 +1523,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     reloadPeople();
     return subscribeLobby(client, lobby.id, {
       onLobby: row => {
-        if (!isNewer(row, lobbyRef.current)) return; // your own save echoing back
+        const change = remoteChange(row, lobbyRef.current, savingKey.current);
+        if (change === "ignore") return;
+        if (change === "echo") { syncedKey.current = lobbyKey(row.title, row.stops); putLobby(row); return; }
         showLobby(row);
         setLobbyNotice("");
       },
@@ -1523,24 +1534,52 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     });
   }, [lobby?.id, client, reloadPeople]);
 
+  // leaving the editor any other way (a place's walk list, the map) leaves the lobby too
+  useEffect(() => {
+    if (view !== "edit" && lobbyRef.current) { putLobby(null); setLobbyPeople([]); }
+  }, [view]);
+
+  // One save at a time, sent with the latest version; an answer for a lobby you've left is dropped.
+  function saveDraft(title, stops) {
+    const sent = lobbyRef.current;
+    if (!sent || savingKey.current) return inFlight.current;
+    savingKey.current = lobbyKey(title, stops);
+    inFlight.current = (async () => {
+      try {
+        const result = await saveLobby(client, sent, { title, stops });
+        const outcome = saveOutcome(result, sent.id, lobbyRef.current?.id);
+        if (outcome === "saved") {
+          syncedKey.current = lobbyKey(result.lobby.title, result.lobby.stops);
+          putLobby(result.lobby); // re-runs the save effect, which sends any change made meanwhile
+          setLobbyNotice("");
+        } else if (outcome === "conflict") { // someone changed it first: show theirs, never overwrite it
+          const who = peopleRef.current.find(person => person.user_id === result.lobby.updated_by);
+          showLobby(result.lobby);
+          setLobbyNotice(`${who?.display_name?.trim() || who?.username || "Someone"} just changed this walk.`);
+        }
+      } catch (error) {
+        if (lobbyRef.current?.id === sent.id) setLobbyNotice(lobbyError(error));
+      } finally { savingKey.current = null; }
+    })();
+    return inFlight.current;
+  }
   // save each change for the group a moment after it's made (typing a name waits until you pause)
   useEffect(() => {
-    if (!lobby || view !== "edit") return;
+    if (!lobby || view !== "edit" || !draftTitle.trim()) return;
     const { stops } = lobbyStops(draftPlaces);
-    const key = keyOf(draftTitle, stops);
-    if (key === syncedKey.current || !draftTitle.trim()) return;
-    const timer = setTimeout(async () => {
-      try {
-        const result = await saveLobby(client, lobbyRef.current, { title: draftTitle, stops });
-        if (result.applied) { setLobby(result.lobby); syncedKey.current = keyOf(result.lobby.title, result.lobby.stops); setLobbyNotice(""); return; }
-        // someone changed it first: show theirs, never overwrite it
-        const who = lobbyPeople.find(person => person.user_id === result.lobby.updated_by);
-        showLobby(result.lobby);
-        setLobbyNotice(`${who?.display_name?.trim() || who?.username || "Someone"} just changed this walk.`);
-      } catch (error) { setLobbyNotice(lobbyError(error)); }
-    }, 600);
+    if (lobbyKey(draftTitle, stops) === syncedKey.current) return;
+    const timer = setTimeout(() => saveDraft(draftTitle, stops), 600);
     return () => clearTimeout(timer);
-  }, [lobby, view, draftPlaces, draftTitle, client, lobbyPeople]);
+  }, [lobby, view, draftPlaces, draftTitle, client]);
+  // Close: the last change goes out first, so "every change is saved" holds
+  async function closeLobbyEditor() {
+    const { stops } = lobbyStops(draftPlaces);
+    if (draftTitle.trim() && lobbyKey(draftTitle, stops) !== syncedKey.current) {
+      await inFlight.current;
+      if (lobbyKey(draftTitle, stops) !== syncedKey.current) await saveDraft(draftTitle, stops);
+    }
+    closeLobby();
+  }
 
   // Modify: copy this plan's stops into the editor.
   // Continue: start a follow-up plan from this plan's last stop plus the picked "Keep going" stops.
@@ -1688,7 +1727,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         : view === "edit"
         ? <PlanEditor heading={forkOf?.heading ?? "New walk"} title={draftTitle} onTitle={setDraftTitle}
             places={draftPlaces} maxStops={maxStops} onMove={moveStop} onRemove={removeStop}
-            lastChange={editHistory.at(-1)?.message ?? null} onUndo={undoEdit} onCancel={lobby ? () => closeLobby() : cancelEditing} onSave={lobby ? walkLobby : savePlan}
+            lastChange={editHistory.at(-1)?.message ?? null} onUndo={undoEdit} onCancel={lobby ? closeLobbyEditor : cancelEditing} onSave={lobby ? walkLobby : savePlan}
             nearby={draftNearby} catalogPlaces={suggestData.places} canSearchGoogle={googleMapsConfigured}
             onAddPlace={addPlace} onAddSearch={addFromSearch} onPickOnMap={() => { setMapPicking(true); collapseSheet(); }}
             unchanged={forkOf?.heading?.startsWith("Modifying") && draftPlaces.map(place => place.osm_id).join("|") === editStart?.ids && draftTitle === editStart?.title}
@@ -1770,7 +1809,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             </div>}
             planDay={planDay}
             friendsSlot={lobbyReady && !friendsScope && <WithFriends joined={myLobbies.joined} invited={myLobbies.invited} notice={friendsNotice}
-              onOpen={openLobby} onAccept={row => answerInvite(row, true)} onDecline={row => answerInvite(row, false)} busyId={lobbyBusy}/>}
+              onOpen={openFresh} onAccept={row => answerInvite(row, true)} onDecline={row => answerInvite(row, false)} busyId={lobbyBusy}/>}
             daySlot={!friendsScope && <>
               <DayRow days={planDays(clock)} planDay={planDay} onDay={setPlanDay}
                 minutes={planMinutes} onMinutes={setPlanMinutes} note={hoursNote(planDay, clock)}/>

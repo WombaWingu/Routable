@@ -99,13 +99,18 @@ export function JoinSheet({ client, token, session, onJoined, onClose }) {
     try {
       const id = await joinByLink(client, token);
       onJoined(await loadLobby(client, id));
-    } catch (failure) { setError(lobbyError(failure)); setBusy(false); }
+    } catch (failure) {
+      // full, expired or reset since the preview, or you can't join: say so and offer nothing else
+      if (["42501", "23514"].includes(failure?.code)) setPreview(null);
+      setError(lobbyError(failure));
+      setBusy(false);
+    }
   }
 
   if (preview === undefined) return <Sheet title="Opening the link…" onClose={onClose}>
     <div className="share-sheet-actions"><button type="button" className="plan-secondary" onClick={onClose}>Close</button></div>
   </Sheet>;
-  if (!preview) return <Sheet title="This link doesn’t work any more" onClose={onClose}>
+  if (!preview) return <Sheet title={error ? "Can’t join this walk" : "This link doesn’t work any more"} onClose={onClose}>
     <p className="share-what">{error || "This link has expired or was turned off. Ask for a new one."}</p>
     <div className="share-sheet-actions"><button type="button" className="plan-primary" onClick={onClose}>Close</button></div>
   </Sheet>;

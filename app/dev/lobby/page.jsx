@@ -27,6 +27,9 @@ const fakeClient = {
 };
 const noSession = async () => {};
 const expiredClient = { rpc: async () => ({ data: [], error: null }) };
+// previews fine, then the join is refused: someone took the last place in the meantime
+const fullClient = { rpc: async name => name === "lobby_preview" ? fakeClient.rpc(name)
+  : { data: null, error: { code: "23514", message: "This walk is full (8 people)." } } };
 const friends = [{ id: "m", name: "Maya" }, { id: "a", name: "Alex" }, { id: "b", name: "Bea" }];
 
 export default function LobbyDev() {
@@ -41,6 +44,8 @@ export default function LobbyDev() {
     <button type="button" className="chip" onClick={() => setSheet("invite")}>Invite sheet</button>
     <button type="button" className="chip" onClick={() => setSheet("join")}>Join sheet</button>
     <button type="button" className="chip" onClick={() => setSheet("expired")}>Expired link</button>
+    <button type="button" className="chip" onClick={() => setSheet("full")}>Full walk</button>
+    {sheet === "full" && <JoinSheet client={fullClient} token={"c".repeat(64)} session={noSession} onJoined={noop} onClose={() => setSheet(null)}/>}
     {sheet === "invite" && <InviteSheet client={fakeClient} lobby={lobby} people={people} friends={friends} isOwner onClose={() => setSheet(null)}/>}
     {sheet === "join" && <JoinSheet client={fakeClient} token={"a".repeat(64)} session={noSession} onJoined={noop} onClose={() => setSheet(null)}/>}
     {sheet === "expired" && <JoinSheet client={expiredClient} token={"b".repeat(64)} session={noSession} onJoined={noop} onClose={() => setSheet(null)}/>}
