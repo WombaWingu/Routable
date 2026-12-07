@@ -3,7 +3,9 @@
 // Dev only: the "edit with friends" pieces (who's in it, With friends in the walk list) with sample people, without a
 // signed-in account or the lobby tables. Not linked from the app, and a 404 in production builds.
 
+import { useState } from "react";
 import { notFound } from "next/navigation";
+import { InviteSheet, JoinSheet } from "../../lobby-sheets";
 import { LobbyBar, WithFriends } from "../../lobby-bar";
 
 const now = new Date();
@@ -18,7 +20,17 @@ const people = [
   { user_id: "i", display_name: "Ivy Featherstonehaugh-Montgomery", status: "invited" },
 ];
 
+// a stand-in database: a link that's on until next week, and a preview for any token
+const fakeClient = {
+  from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { token: "a".repeat(64), expires_at: ago(-60 * 24 * 6) }, error: null }) }) }) }),
+  rpc: async name => name === "lobby_preview" ? { data: [{ lobby_id: "L", title: "Saturday in the North End", owner_name: "Maya", people: 3 }], error: null } : { data: null, error: null },
+};
+const noSession = async () => {};
+const expiredClient = { rpc: async () => ({ data: [], error: null }) };
+const friends = [{ id: "m", name: "Maya" }, { id: "a", name: "Alex" }, { id: "b", name: "Bea" }];
+
 export default function LobbyDev() {
+  const [sheet, setSheet] = useState(null);
   if (process.env.NODE_ENV === "production") notFound();
   const noop = () => {};
   return <main style={{ maxWidth: 420, margin: "0 auto", padding: 16, display: "grid", gap: 14 }}>
@@ -26,5 +38,11 @@ export default function LobbyDev() {
     <LobbyBar lobby={{ ...lobby, owner: "m", version: 1 }} people={people.slice(0, 2)} me="me" now={now} notice="" onInvite={noop} onLeave={noop} onRemove={noop}/>
     <WithFriends joined={[lobby, { ...lobby, id: "L2", title: "Harvard Square bookshops and a very long name for a walk", stops: stops.slice(0, 1) }]}
       invited={[{ ...lobby, id: "L3", inviter: "Maya" }]} notice="" onOpen={noop} onAccept={noop} onDecline={noop}/>
+    <button type="button" className="chip" onClick={() => setSheet("invite")}>Invite sheet</button>
+    <button type="button" className="chip" onClick={() => setSheet("join")}>Join sheet</button>
+    <button type="button" className="chip" onClick={() => setSheet("expired")}>Expired link</button>
+    {sheet === "invite" && <InviteSheet client={fakeClient} lobby={lobby} people={people} friends={friends} isOwner onClose={() => setSheet(null)}/>}
+    {sheet === "join" && <JoinSheet client={fakeClient} token={"a".repeat(64)} session={noSession} onJoined={noop} onClose={() => setSheet(null)}/>}
+    {sheet === "expired" && <JoinSheet client={expiredClient} token={"b".repeat(64)} session={noSession} onJoined={noop} onClose={() => setSheet(null)}/>}
   </main>;
 }

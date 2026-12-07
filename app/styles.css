@@ -2050,3 +2050,13 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .lobby-actions .chip:active, .lobby-people button:active, .with-friends-open:active, .with-friends-link:active { transform: none; }
 }
+.lobby-invite-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.lobby-invite-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; border-bottom: 1px solid var(--line); font-weight: 700; }
+.lobby-invite-list li:last-child { border-bottom: 0; }
+.lobby-invite-list .chip, .lobby-link .chip { min-height: 44px; transition: transform 160ms var(--ease-out); }
+.lobby-invite-list .chip:active, .lobby-link .chip:active { transform: scale(0.97); }
+.lobby-invited { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--text-sm); }
+.lobby-link { display: grid; gap: 8px; justify-items: start; padding-top: 12px; border-top: 1px solid var(--line); }
+.lobby-link-on { margin: 0; font-weight: 700; }
+.lobby-link .share-what:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .lobby-invite-list .chip:active, .lobby-link .chip:active { transform: none; } }

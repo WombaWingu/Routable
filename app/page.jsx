@@ -20,7 +20,7 @@ import { afterWord, eventEnd, eventsOnDay, lateNight, walkWhen } from "../lib/my
 import { ProfilePage, RankPrompt } from "./profile";
 import { LogPage } from "./log-page";
 import { FeedPage, ShareSheet, useSocial } from "./feed";
-import { loadFeed, savedCopy, sharerName, shareToWalk } from "../lib/social.mjs";
+import { loadFeed, otherSide, savedCopy, sharerName, shareToWalk } from "../lib/social.mjs";
 import { completeSharedRoute, deleteLoggedExcursion } from "../lib/log-excursion.mjs";
 import { walks as fallbackWalks, walkStats } from "./walks";
 import { buildWalkingRoute, googleMapsConfigured } from "../lib/google-maps.mjs";
@@ -56,6 +56,9 @@ import { loadWalkSession, saveWalkSession, walkSessionKey } from "../lib/walk-se
 import { eventsOn, feedOn, lobbiesOn } from "../lib/features.mjs";
 import { acceptInvite, createLobby, isNewer, leaveLobby, loadMyLobbies, loadPeople, lobbyError, lobbyStops, placesFromLobby, removePerson, saveLobby, subscribeLobby } from "../lib/lobby.mjs";
 import { LobbyBar, WithFriends } from "./lobby-bar";
+import { InviteSheet, JoinSheet } from "./lobby-sheets";
+import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
+import { excursionSession } from "../lib/log-excursion.mjs";
 
 // If Google Maps fails (bad key, quota, offline) or throws while drawing, fall back to the built-in map instead of
 // taking the whole app down with it.
@@ -1402,7 +1405,32 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
 
   // ---------- editing a walk with friends (a lobby) ----------
   // Every change saves for the whole group straight away; others' changes arrive live. Only named places go in.
-  const lobbyMe = userId; // guests who joined by link get theirs in Task 3
+  // guests (no account) take part through the anonymous session the app already uses to save their walks
+  const [guestLobbyId, setGuestLobbyId] = useState(null);
+  useEffect(() => {
+    if (!lobbiesOn || !client || userId) return;
+    client.auth.getSession().then(({ data }) => { if (data.session?.user?.is_anonymous) setGuestLobbyId(data.session.user.id); }).catch(() => {});
+  }, [client, userId]);
+  const lobbyMe = userId ?? guestLobbyId;
+  const lobbySession = useCallback(async () => {
+    if (userId) return;
+    const { userId: id } = await excursionSession(client);
+    setGuestLobbyId(id);
+  }, [client, userId]);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  // a shared link (?lobby=<token>) opens the join sheet once; nothing is joined without a tap
+  const [joinToken, setJoinToken] = useState(null);
+  useEffect(() => {
+    if (!lobbiesOn || !client) return;
+    const url = new URL(window.location.href);
+    const token = lobbyTokenFromSearch(url.search);
+    if (!url.searchParams.has("lobby")) return;
+    url.searchParams.delete("lobby");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    if (token) setJoinToken(token);
+  }, [client]);
+  const friendList = useMemo(() => social.friendships.filter(row => row.status === "accepted").map(row => otherSide(row, userId)),
+    [social.friendships, userId]);
   const [lobby, setLobby] = useState(null);           // the lobby row being edited, or null
   const [lobbyPeople, setLobbyPeople] = useState([]);
   const [lobbyNotice, setLobbyNotice] = useState("");
@@ -1450,6 +1478,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     try {
       const row = await createLobby(client, { title: walk.title, stops });
       openLobby(row);
+      setInviteOpen(true);
       setLobbyNotice(dropped ? `${dropped === 1 ? "1 stop isn’t a named place" : `${dropped} stops aren’t named places`}, so ${dropped === 1 ? "it’s" : "they’re"} left out.` : "");
     } catch (error) { setPlanNotice(lobbyError(error)); }
   }
@@ -1665,7 +1694,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             unchanged={forkOf?.heading?.startsWith("Modifying") && draftPlaces.map(place => place.osm_id).join("|") === editStart?.ids && draftTitle === editStart?.title}
             lobbyMode={Boolean(lobby)}
             lobbySlot={lobby && <LobbyBar lobby={lobby} people={lobbyPeople} me={lobbyMe} now={clock} notice={lobbyNotice}
-              onInvite={null} onLeave={leaveThisLobby} onRemove={removeFromThisLobby}/>}
+              onInvite={userId ? () => setInviteOpen(true) : null} onLeave={leaveThisLobby} onRemove={removeFromThisLobby}/>}
             building={building} error={routeError}
             savingOuting={savingOuting} saveFeedback={saveFeedback}/>
         : view === "detail" && walk
@@ -1674,7 +1703,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             shareUrl={sharedWalk(catalogWalks, walk.id) ? walkLink(window.location.origin, walk.id) : null}
             favorite={favoriteIds.has(walk.id)} onFavorite={() => updateProfile(old => ({ favorites: toggleFavorite(old.favorites, walk.id) }))}
             onDirections={openDirections}
-            onWithFriends={lobbyReady && walk.stops.some(stop => stop.placeId) ? startLobby : null}
+            onWithFriends={lobbyReady && userId && walk.stops.some(stop => stop.placeId) ? startLobby : null}
             onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }}
             onSelectStop={index => { selectStop(index); collapseSheet(); }}
             onAdvance={advance} savingCompletion={savingCompletion} completionError={completionError}
@@ -1775,6 +1804,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       onLogPast={() => { setShowProfile(false); setShowLog(true); }} sharedKeys={social.status === "ready" ? social.myShares : null}/>}
     {showFeed && <FeedPage client={client} me={userId} social={social} guest={!signedIn} onClose={closeFeed}
       onSignIn={onExitGuest ?? null} onWalkThis={walkThis} savedIds={savedIds} onSave={saveForLater}/>}
+    {inviteOpen && lobby && <InviteSheet client={client} lobby={lobby} people={lobbyPeople} friends={friendList}
+      isOwner={lobby.owner === lobbyMe} onClose={() => setInviteOpen(false)}/>}
+    {joinToken && <JoinSheet client={client} token={joinToken} session={lobbySession} onClose={() => setJoinToken(null)}
+      onJoined={row => { setJoinToken(null); openLobby(row); }}/>}
     {shareFor && (() => {
       const sharedId = social.myShares.get(shareFor.completion.id) ?? null;
       return <ShareSheet client={client} me={userId} walk={shareFor.walk} completion={shareFor.completion}
