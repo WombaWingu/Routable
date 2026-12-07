@@ -142,9 +142,9 @@ declare
   me uuid := auth.uid();
   made public.lobbies;
 begin
-  if me is null or private.is_guest() then perform private.lobby_denied('Sign in to start planning with friends.'); end if;
+  if me is null or private.is_guest() then perform private.lobby_denied('Sign in to edit a walk with friends.'); end if;
   if (select count(*) from public.lobbies where owner = me) >= 20 then
-    perform private.lobby_refused('You have 20 plans going. Leave one to start another.');
+    perform private.lobby_refused('You have 20 shared walks going. Leave one to start another.');
   end if;
   insert into public.lobbies (owner, title, plan_date, stops, updated_by)
     values (me, btrim(title), plan_date, coalesce(stops, '[]'), me)
@@ -163,7 +163,7 @@ declare
   me uuid := auth.uid();
   saved public.lobbies;
 begin
-  if private.lobby_status(lobby, me) is distinct from 'joined' then perform private.lobby_denied('Join the plan to change it.'); end if;
+  if private.lobby_status(lobby, me) is distinct from 'joined' then perform private.lobby_denied('Join to change this walk.'); end if;
   update public.lobbies l
     set title = btrim(edit_lobby.title), plan_date = edit_lobby.plan_date, stops = coalesce(edit_lobby.stops, '[]'),
         version = l.version + 1, updated_by = me, updated_at = now()
@@ -182,13 +182,13 @@ declare
   me uuid := auth.uid();
 begin
   if private.is_guest() or private.lobby_status(lobby, me) is distinct from 'joined' then
-    perform private.lobby_denied('Join the plan to invite people.');
+    perform private.lobby_denied('Join to invite people.');
   end if;
   if not private.are_friends(me, friend) then perform private.lobby_denied('You can only invite friends. Share a link instead.'); end if;
   perform 1 from public.lobbies where id = lobby for update; -- one join at a time, so the cap holds
   if private.lobby_status(lobby, friend) is not null then return; end if;
-  if (select count(*) from public.lobby_members where lobby_id = lobby) >= 8 then perform private.lobby_refused('This plan is full (8 people).'); end if;
-  if private.blocked_in_lobby(lobby, friend) then perform private.lobby_denied('They can''t be added to this plan.'); end if;
+  if (select count(*) from public.lobby_members where lobby_id = lobby) >= 8 then perform private.lobby_refused('This walk is full (8 people).'); end if;
+  if private.blocked_in_lobby(lobby, friend) then perform private.lobby_denied('They can''t be added to this walk.'); end if;
   insert into public.lobby_members (lobby_id, user_id, status, invited_by) values (lobby, friend, 'invited', me);
 end;
 $$;
@@ -200,7 +200,7 @@ declare
   me uuid := auth.uid();
 begin
   if private.lobby_status(lobby, me) is distinct from 'invited' then perform private.lobby_denied('There''s no invite to accept.'); end if;
-  if private.blocked_in_lobby(lobby, me) then perform private.lobby_denied('You can''t join this plan.'); end if;
+  if private.blocked_in_lobby(lobby, me) then perform private.lobby_denied('You can''t join this walk.'); end if;
   update public.lobby_members set status = 'joined' where lobby_id = lobby and user_id = me;
 end;
 $$;
@@ -228,7 +228,7 @@ declare
   me uuid := auth.uid();
 begin
   if not exists (select 1 from public.lobbies where id = lobby and owner = me) or member = me then
-    perform private.lobby_denied('Only the person who started the plan can remove people.');
+    perform private.lobby_denied('Only the person who started this walk can remove people.');
   end if;
   delete from public.lobby_members where lobby_id = lobby and user_id = member;
   update public.lobby_links set token = replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')
@@ -244,7 +244,7 @@ declare
   me uuid := auth.uid();
 begin
   if not exists (select 1 from public.lobbies where id = lobby and owner = me) then
-    perform private.lobby_denied('Only the person who started the plan can share a link.');
+    perform private.lobby_denied('Only the person who started this walk can share a link.');
   end if;
   if not enabled then
     delete from public.lobby_links where lobby_id = lobby;
@@ -283,13 +283,13 @@ begin
   if target is null then perform private.lobby_refused('This link has expired or was turned off. Ask for a new one.'); end if;
   perform 1 from public.lobbies where id = target for update; -- one join at a time, so the cap holds
   if private.lobby_status(target, me) = 'joined' then return target; end if;
-  if private.blocked_in_lobby(target, me) then perform private.lobby_denied('You can''t join this plan.'); end if;
+  if private.blocked_in_lobby(target, me) then perform private.lobby_denied('You can''t join this walk.'); end if;
   if private.lobby_status(target, me) = 'invited' then
     update public.lobby_members set status = 'joined' where lobby_id = target and user_id = me;
     return target;
   end if;
   if (select count(*) from public.lobby_members where lobby_id = target) >= 8 then
-    perform private.lobby_refused('This plan is full (8 people).');
+    perform private.lobby_refused('This walk is full (8 people).');
   end if;
   insert into public.lobby_members (lobby_id, user_id, status) values (target, me, 'joined');
   return target;
