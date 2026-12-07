@@ -4,12 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MetroIcon } from "@hugeicons/core-free-icons";
 import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
-import { EXPLORE_GOOGLE_ICONS_STYLE, EXPLORE_STYLE, HIDE_GOOGLE_PARK_T_NAMES, ICON_PATHS, POPULAR_ROUTE_HALOS, ROUTE_THEME, WALK_OPEN_STYLE, destinationPin, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
+import { HIDE_GOOGLE_PARK_T_NAMES, ICON_PATHS, MAP_STYLES, POPULAR_ROUTE_HALOS, ROUTE_THEME, destinationPin, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
 import { CELL_DEG, LABEL_ZOOM, MIN_ZOOM as PLACES_MIN_ZOOM, colorFor, isRealPark, minZoomFor, parkAndTNames, parkWeight, placesForView } from "../lib/nearby-places.mjs";
 import { CITIES, FEATURES, NEIGHBORHOODS, areaLevel } from "../lib/area-labels.mjs";
 import mbtaLines from "./data/mbta-lines.json";
 import { Icon } from "./icons";
 import { fetchPlacePhotos, fetchPlaceType } from "../lib/place-profile.mjs";
+import { useResolvedTheme } from "./theme";
+import { useNavigationCamera } from "./use-navigation-camera";
+import { navMapId } from "../lib/features.mjs";
 
 // Most places and park names on screen at once, at zoom 15 / 16 / 17+, whatever the screen size (a phone's screen
 // size usually allows fewer: about 10 / 15 / 24 places and 4 / 5 / 9 park names).
@@ -121,21 +124,21 @@ function fitPoints({ map, maps }, points, padding) {
 
 // Directions on the map: dotted walking, solid bike and car in the route blue, rides in their MBTA line color.
 // Returns the lines to remove later.
-function drawSegments({ map, maps }, segments) {
+function drawSegments({ map, maps }, segments, palette = ROUTE_THEME) {
   const overlays = [];
   for (const segment of segments ?? []) {
     const path = segment.path.map(mapPoint);
     if (path.length < 2) continue;
     if (segment.kind === "transit") {
-      overlays.push(new maps.Polyline({ map, path, strokeColor: ROUTE_THEME.casing, strokeWeight: 10, clickable: false, zIndex: 22 }));
+      overlays.push(new maps.Polyline({ map, path, strokeColor: palette.casing, strokeWeight: 10, clickable: false, zIndex: 22 }));
       overlays.push(new maps.Polyline({ map, path, strokeColor: segment.line.color, strokeWeight: 6, clickable: false, zIndex: 23 }));
     } else if (segment.kind === "bike" || segment.kind === "drive") {
-      overlays.push(new maps.Polyline({ map, path, strokeColor: ROUTE_THEME.casing, strokeWeight: ROUTE_THEME.casingWeight, clickable: false, zIndex: 22 }));
-      overlays.push(new maps.Polyline({ map, path, strokeColor: ROUTE_THEME.line, strokeWeight: ROUTE_THEME.lineWeight, clickable: false, zIndex: 23 }));
+      overlays.push(new maps.Polyline({ map, path, strokeColor: palette.casing, strokeWeight: palette.casingWeight, clickable: false, zIndex: 22 }));
+      overlays.push(new maps.Polyline({ map, path, strokeColor: palette.line, strokeWeight: palette.lineWeight, clickable: false, zIndex: 23 }));
     } else {
       overlays.push(new maps.Polyline({
         map, path, strokeOpacity: 0, clickable: false, zIndex: 24,
-        icons: [{ icon: { path: maps.SymbolPath.CIRCLE, scale: 3, fillColor: ROUTE_THEME.line, fillOpacity: 1, strokeColor: ROUTE_THEME.casing, strokeWeight: 1.5 }, offset: "0", repeat: "11px" }],
+        icons: [{ icon: { path: maps.SymbolPath.CIRCLE, scale: 3, fillColor: palette.line, fillOpacity: 1, strokeColor: palette.casing, strokeWeight: 1.5 }, offset: "0", repeat: "11px" }],
       }));
     }
   }
@@ -180,6 +183,7 @@ function htmlMarkerClass(maps) {
       this.div.style.left = `${at.x}px`;
       this.div.style.top = `${at.y}px`;
     }
+    setPoint(point) { this.position = new maps.LatLng(point[0], point[1]); this.draw(); }
     onRemove() { this.div.remove(); }
   };
 }
@@ -224,10 +228,10 @@ function placeMarker(context, place, onClick) {
 // bigger when selected, blue with a check once you've done it.
 // Where you are: Google's blue dot (Google blue with a white ring), as in Google Maps. The Maps JS API has no
 // built-in one, so it's drawn the same way.
-function locationDot({ map, maps }, point) {
+function locationDot({ map, maps }, point, palette = ROUTE_THEME) {
   return new maps.Marker({
     map, position: mapPoint(point), title: "Your location", zIndex: 40, clickable: false,
-    icon: { path: maps.SymbolPath.CIRCLE, scale: 8, fillColor: "#1A5FD0", fillOpacity: 1, strokeColor: "#FFFFFF", strokeWeight: 3 }, // --gps: darker than the route, so you stand out on it
+    icon: { path: maps.SymbolPath.CIRCLE, scale: 8, fillColor: palette.gps, fillOpacity: 1, strokeColor: palette.gpsRing, strokeWeight: 3 }, // apart from the route, so you stand out on it
   });
 }
 
@@ -298,13 +302,13 @@ function nearestIndex(path, point) {
 // Two lines per route: a white casing under the colored line. The open walk is at full strength, others dimmed.
 // Popular walks glow: a faint halo in their own line color under the casing, and they stay at full strength.
 // The editor's draft (straight lines between stops) is a dashed, lighter line.
-function drawRoute(maps, map, path, { active, draft, popular, favorite, completed }) {
-  const { casing, dimOpacity, draftOpacity, popularWeightBoost } = ROUTE_THEME;
+function drawRoute(maps, map, path, { active, draft, popular, favorite, completed }, palette = ROUTE_THEME) {
+  const { casing, dimOpacity, draftOpacity, popularWeightBoost } = palette;
   const boost = popular && !draft ? popularWeightBoost : 0;
-  const lineWeight = ROUTE_THEME.lineWeight + boost;
-  const casingWeight = ROUTE_THEME.casingWeight + boost;
+  const lineWeight = palette.lineWeight + boost;
+  const casingWeight = palette.casingWeight + boost;
   // walks you've finished are green (the walked green), hearted ones rose; both stand out at full strength
-  const line = completed && !draft ? ROUTE_THEME.walked : favorite ? ROUTE_THEME.favorite : ROUTE_THEME.line;
+  const line = completed && !draft ? palette.walked : favorite ? palette.favorite : palette.line;
   const opacity = draft ? draftOpacity : active || popular || favorite || completed ? 1 : dimOpacity;
   const z = active ? 20 : completed ? 16 : favorite ? 14 : popular ? 10 : 4;
   const halos = boost ? POPULAR_ROUTE_HALOS.map(({ extraWeight, opacity }) => new maps.Polyline({
@@ -320,8 +324,10 @@ function drawRoute(maps, map, path, { active, draft, popular, favorite, complete
   return [...halos, under, over];
 }
 
-export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, alwaysShowPlaces = false }) {
+export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, alwaysShowPlaces = false, navCamera = null }) {
   const container = useRef(null);
+  const theme = useResolvedTheme();
+  const palette = routeTheme(theme);
   const stops = useRef([]);
   const browseView = useRef(null);
   const previousActiveWalk = useRef(activeWalkId);
@@ -342,6 +348,24 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const failed = useRef(onFail);
   failed.current = onFail;
 
+  // The walking camera (one owner while a walking leg is followed). Called before the other camera effects so its
+  // ownership is settled first.
+  const camera = useNavigationCamera({
+    context, nav: navCamera, palette,
+    view: () => {
+      const map = context?.map;
+      if (!map) return null;
+      const div = map.getDiv(), width = div.clientWidth, height = div.clientHeight;
+      if (width < 900) return { width, height, top: bannerInset(map), bottom: sheetInset(map) }; // phones: sheet below
+      // wide: the panel sits on the left and the banner beside it, so the clear map is right of the panel
+      const panel = document.querySelector(".bottom-sheet")?.getBoundingClientRect();
+      const left = panel ? Math.max(0, Math.round(panel.right - div.getBoundingClientRect().left)) : 0;
+      return { width, height, top: bannerInset(map), left: Math.min(left, width - 200) };
+    },
+    fit: points => context && fitPoints(context, points),
+  });
+  const cameraOwned = camera.owned;
+
   const [tilesLoaded, setTilesLoaded] = useState(false); // until then the canvas shimmers instead of sitting flat grey
   useEffect(() => {
     let disposed = false;
@@ -358,9 +382,15 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     loadGoogleMaps().then(async maps => {
       const { Map } = await maps.importLibrary("maps");
       if (disposed) return;
-      // No mapId on purpose: Google ignores `styles` on a map that has one.
+      // No mapId unless the walking camera has a vector one (below): Google ignores `styles` on a map that has one.
       const map = new Map(container.current, {
-        center: { lat: 42.355, lng: -71.07 }, zoom: 14, styles: EXPLORE_STYLE,
+        // With a vector map ID the walking camera can turn heading-up (app/use-navigation-camera.js checks what Google
+        // gave us); the ID's cloud style replaces ours, in the scheme the page had when the map loaded.
+        // shortcut: a theme switch reaches a map-ID map on the next load; recreate the map if that matters.
+        ...(navMapId ? { mapId: navMapId, renderingType: maps.RenderingType?.VECTOR ?? "VECTOR",
+          colorScheme: document.documentElement.dataset.theme === "dark" ? "DARK" : "LIGHT" } : {}),
+        center: { lat: 42.355, lng: -71.07 }, zoom: 14,
+        styles: MAP_STYLES[document.documentElement.dataset.theme === "dark" ? "dark" : "light"].explore,
         disableDefaultUI: true, keyboardShortcuts: true, gestureHandling: "greedy",
         clickableIcons: true, maxZoom: 20, minZoom: 3,
       });
@@ -404,7 +434,10 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       // give Google a moment to pick up the new size first, or it frames for the old one
       clearTimeout(timer);
       // a walk's stretch or stop keeps its frame when the card under the map grows, shrinks or is dragged down
-      timer = setTimeout(() => focusRef.current?.length ? fitPoints(context, focusRef.current) : fitWalks(context, walksRef.current), 150);
+      timer = setTimeout(() => {
+        if (cameraOwned.current) return; // the walking camera re-aims itself
+        if (focusRef.current?.length) fitPoints(context, focusRef.current); else fitWalks(context, walksRef.current);
+      }, 150);
     });
     observer.observe(container.current);
     return () => { observer.disconnect(); clearTimeout(timer); };
@@ -437,9 +470,10 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const ourTopNames = !nearbyFailed && !parkNamesFailed && zoom >= PLACES_MIN_ZOOM;
   useEffect(() => {
     if (!context) return;
-    const base = focused ? WALK_OPEN_STYLE : nearbyFailed ? EXPLORE_GOOGLE_ICONS_STYLE : EXPLORE_STYLE;
+    const styles = MAP_STYLES[theme];
+    const base = focused ? styles.walkOpen : nearbyFailed ? styles.googleIcons : styles.explore;
     context.map.setOptions({ styles: ourTopNames ? [...base, ...HIDE_GOOGLE_PARK_T_NAMES] : base, clickableIcons: !focused });
-  }, [context, focused, nearbyFailed, ourTopNames]);
+  }, [context, focused, nearbyFailed, ourTopNames, theme]);
 
   // Load places for the area on screen whenever the map settles (lib/nearby-places.mjs caches by area). Also with a
   // walk open: its park and T names come from the same data.
@@ -526,7 +560,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     const markers = overviewStops.map(({ stop, walkId }) => {
       const marker = new maps.Marker({
         map, position: mapPoint(stop.point), title: stop.name,
-        icon: stopMarkerIcon(maps, stop, null, { popular: true }), zIndex: 28,
+        icon: stopMarkerIcon(maps, stop, null, { popular: true, theme }), zIndex: 28,
       });
       const listener = marker.addListener("click", () => {
         if (stop.placeId && placeClick.current) {
@@ -543,7 +577,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
         marker.setMap(null);
       }
     };
-  }, [context, overviewStops]);
+  }, [context, overviewStops, theme]);
 
   // Zoomed in close: a photo card on every popular stop on screen, updated as you pan.
   useEffect(() => {
@@ -728,13 +762,17 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     };
   }, [context, transit, walkOpen]);
 
+  const lastPalette = useRef(palette);
   useEffect(() => {
     if (!context) return;
     const { map, maps } = context;
+    // a theme switch only recolors: the camera, the open walk and the browse view stay where they are
+    const recolorOnly = lastPalette.current !== palette;
+    lastPalette.current = palette;
     const wasActive = previousActiveWalk.current;
     const enteringWalk = !wasActive && Boolean(activeWalkId);
     const leavingWalk = Boolean(wasActive) && !activeWalkId;
-    if (enteringWalk) {
+    if (enteringWalk && !recolorOnly) {
       const center = map.getCenter();
       browseView.current = center ? { center: center.toJSON(), zoom: map.getZoom() } : null;
     }
@@ -749,7 +787,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
         clickable: true, cursor: "pointer", zIndex: active ? 24 : 8,
       });
       const clickListener = hit.addListener("click", () => walkClick.current?.(item.id));
-      return [{ drawn: drawRoute(maps, map, path, { active: active || draft, draft, popular: popularIds?.has(item.id), favorite: favoriteIds?.has(item.id), completed: completedIds?.has(item.id) }), hit, clickListener }];
+      return [{ drawn: drawRoute(maps, map, path, { active: active || draft, draft, popular: popularIds?.has(item.id), favorite: favoriteIds?.has(item.id), completed: completedIds?.has(item.id) }, palette), hit, clickListener }];
     }));
     const popular = popularIds?.has(walk.id);
     const stopLabels = walk.stops.map(stop => textLabel(context, {
@@ -758,12 +796,14 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     stops.current = walk.stops.map((stop, index) => {
       const marker = new maps.Marker({
         map, position: mapPoint(stop.point), title: `Stop ${index + 1}: ${stop.name}`,
-        icon: stopMarkerIcon(maps, stop, index + 1, { popular, favorite: favoriteIds?.has(walk.id), completed: completedIds?.has(walk.id) }), zIndex: 30,
+        icon: stopMarkerIcon(maps, stop, index + 1, { popular, favorite: favoriteIds?.has(walk.id), completed: completedIds?.has(walk.id), theme }), zIndex: 30,
       });
       marker.addListener("click", () => onSelect(index));
       return marker;
     });
-    if (leavingWalk && browseView.current) {
+    if (recolorOnly) {
+      // keep the frame
+    } else if (leavingWalk && browseView.current) {
       map.setCenter(browseView.current.center);
       map.setZoom(browseView.current.zoom);
       browseView.current = null;
@@ -781,7 +821,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       for (const label of stopLabels) label.setMap(null);
       stops.current = [];
     };
-  }, [context, walk, walks, onSelect, activeWalkId, popularIds, favoriteIds, completedIds]);
+  }, [context, walk, walks, onSelect, activeWalkId, popularIds, favoriteIds, completedIds, palette, theme]);
 
   // The part of the open walk you've already walked, in green, from the first stop to the last one you reached.
   // shortcut: follows `walk.path` only; a walk drawn from several `paths` (T or bike legs) shows no green yet.
@@ -793,11 +833,11 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     const path = walk.path.slice(0, end + 1).map(mapPoint);
     const { map, maps } = context;
     const overlays = [
-      new maps.Polyline({ map, path, strokeColor: ROUTE_THEME.casing, strokeWeight: ROUTE_THEME.casingWeight, clickable: false, zIndex: 25 }),
-      new maps.Polyline({ map, path, strokeColor: ROUTE_THEME.walked, strokeWeight: ROUTE_THEME.lineWeight, clickable: false, zIndex: 26 }),
+      new maps.Polyline({ map, path, strokeColor: palette.casing, strokeWeight: palette.casingWeight, clickable: false, zIndex: 25 }),
+      new maps.Polyline({ map, path, strokeColor: palette.walked, strokeWeight: palette.lineWeight, clickable: false, zIndex: 26 }),
     ];
     return () => { for (const line of overlays) line.setMap(null); };
-  }, [context, walk, doneStops]);
+  }, [context, walk, doneStops, palette]);
 
   // In-app directions: dotted walking legs, solid bike and car legs, rides in their line's color, you and the destination.
   useEffect(() => {
@@ -809,10 +849,10 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       destinationName: directions.destinationName,
       duration: directions.duration,
     }];
-    const overlays = directions.approachPath?.length ? [] : drawSegments(context, directions.segments);
+    const overlays = directions.approachPath?.length ? [] : drawSegments(context, directions.segments, palette);
     const markers = [];
     if (directions.origin) {
-      markers.push(locationDot(context, directions.origin));
+      markers.push(locationDot(context, directions.origin, palette));
     }
     for (const leg of legs) {
       markers.push(placePin(context, {
@@ -822,10 +862,10 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       const { path } = leg;
       if (path.length < 2) continue;
       overlays.push(new maps.Polyline({
-        map, path: path.map(mapPoint), strokeColor: ROUTE_THEME.line, strokeWeight: 4,
+        map, path: path.map(mapPoint), strokeColor: palette.line, strokeWeight: 4,
         strokeOpacity: leg.completed ? 0.75 : 0, clickable: false, zIndex: leg.completed ? 34 : 35,
         icons: leg.completed ? [] : [{
-          icon: { path: maps.SymbolPath.CIRCLE, scale: 3, strokeOpacity: 0, fillColor: ROUTE_THEME.line, fillOpacity: 1 },
+          icon: { path: maps.SymbolPath.CIRCLE, scale: 3, strokeOpacity: 0, fillColor: palette.line, fillOpacity: 1 },
           offset: "0", repeat: "11px",
         }],
       }));
@@ -844,7 +884,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       for (const line of overlays) line.setMap(null);
       for (const marker of markers) marker.setMap(null);
     };
-  }, [context, directions]);
+  }, [context, directions, palette]);
 
   // A place picked from the search bar: a pin where it is.
   useEffect(() => {
@@ -856,18 +896,18 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   // Legs of the open walk that you ride or bike.
   useEffect(() => {
     if (!context || !legSegments?.length) return;
-    const overlays = drawSegments(context, legSegments);
+    const overlays = drawSegments(context, legSegments, palette);
     return () => { for (const line of overlays) line.setMap(null); };
-  }, [context, legSegments]);
+  }, [context, legSegments, palette]);
 
   // During a walk: frame the turn-by-turn step you're on (the resize observer above keeps it framed as the map changes).
   useEffect(() => {
-    if (context && focusPath?.length) fitPoints(context, focusPath);
-  }, [context, focusPath]);
+    if (context && focusPath?.length && !cameraOwned.current) fitPoints(context, focusPath);
+  }, [context, focusPath]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Frame the whole trip, or just the step the user tapped.
   useEffect(() => {
-    if (!context || !directions) return;
+    if (!context || !directions || cameraOwned.current) return;
     if (directions.excursionLegs) {
       const points = directions.excursionLegs.flatMap(leg => [...leg.path, leg.destination]);
       fitPoints(context, points, 44);
@@ -885,11 +925,11 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     if (!context) return;
     stops.current.forEach((marker, index) => {
       marker.setIcon(stopMarkerIcon(context.maps, walk.stops[index], index + 1, {
-        selected: selected === index, done: index < doneStops && !skippedStops.includes(index), popular: popularIds?.has(walk.id), favorite: favoriteIds?.has(walk.id), completed: completedIds?.has(walk.id),
+        selected: selected === index, done: index < doneStops && !skippedStops.includes(index), popular: popularIds?.has(walk.id), favorite: favoriteIds?.has(walk.id), completed: completedIds?.has(walk.id), theme,
       }));
       marker.setZIndex(selected === index ? 31 : 30);
     });
-  }, [context, walk, selected, doneStops, skippedStops, popularIds, favoriteIds, completedIds]);
+  }, [context, walk, selected, doneStops, skippedStops, popularIds, favoriteIds, completedIds, theme]);
 
   // Showing the live location and moving the camera are separate. Request one
   // recenter when location mode is enabled, then let the user pan freely while
@@ -899,14 +939,14 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   }, [following]);
 
   useEffect(() => {
-    if (!context || !location) return;
-    const dot = locationDot(context, location);
+    if (!context || !location || camera.active) return; // following a leg: the walking camera draws you
+    const dot = locationDot(context, location, palette);
     if (following && centerOnNextLocation.current) {
       context.map.panTo(mapPoint(location));
       centerOnNextLocation.current = false;
     }
     return () => dot.setMap(null);
-  }, [context, location, following]);
+  }, [context, location, following, palette, camera.active]);
 
   // Which of our labels show at this zoom (see .zoom-* rules in app/styles.css).
   const level = areaLevel(zoom);
@@ -925,7 +965,16 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       onClick={() => setTransit(value => !value)}>
       <HugeiconsIcon icon={MetroIcon} aria-hidden="true" /><span className="map-button-label" aria-hidden="true">T lines</span>
     </button>}
-    {(mapError || !context || locationStatus) && <div className="map-notice" role={mapError ? "alert" : "status"}>{mapError || locationStatus || "Loading the map…"}
+    {camera.active && <div className="nav-camera" role="group" aria-label="Map view">
+      {camera.mode !== "follow" && <button type="button" className="nav-recenter" onClick={camera.recenter}>
+        <Icon name="locate" size={18}/>{camera.mode === "overview" ? "Resume follow" : "Recenter"}</button>}
+      {camera.canRotate && <button type="button" className="nav-camera-button" onClick={() => camera.setOrientation(camera.orientation === "north" ? "heading" : "north")}>
+        <Icon name="arrow" size={20}/><span className="map-button-label">{camera.orientation === "north" ? "Heading up" : "North up"}</span></button>}
+      <button type="button" className="nav-camera-button" aria-pressed={camera.mode === "overview"}
+        onClick={camera.mode === "overview" ? camera.recenter : camera.overview}>
+        <Icon name="fit" size={20}/><span className="map-button-label">Overview</span></button>
+    </div>}
+    {(mapError || !context || locationStatus || camera.status) && <div className="map-notice" role={mapError ? "alert" : "status"}>{mapError || locationStatus || camera.status || "Loading the map…"}
       {!mapError && locationStatus && onLocationRetry && <button type="button" className="inline-link map-notice-action" onClick={onLocationRetry}>Retry</button>}</div>}
   </section>;
 }

@@ -26,6 +26,7 @@ import { walks as fallbackWalks, walkStats } from "./walks";
 import { buildWalkingRoute, googleMapsConfigured } from "../lib/google-maps.mjs";
 import { followSteps, legFresh, legKey, legMinutes, legsOf, navSteps, splitPathAtStops, travelTotal } from "../lib/legs.mjs";
 import { NavBanner } from "./nav-banner";
+import { useThemeChoice } from "./theme";
 import { compassTarget, takeCue, turnCue, wrongWay, nearStop } from "../lib/heading.mjs";
 import { distanceM, walkMinutes } from "../lib/suggest.mjs";
 import { buzz, canBuzz } from "./haptics";
@@ -53,7 +54,7 @@ import { completionFor, emptyProfile, guestDisplayName, loadProfile, saveProfile
 import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "../lib/profile-avatar.mjs";
 import { withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
 import { loadWalkSession, saveWalkSession, walkSessionKey } from "../lib/walk-session.mjs";
-import { eventsOn, feedOn } from "../lib/features.mjs";
+import { eventsOn, feedOn, navCameraOn } from "../lib/features.mjs";
 
 // If Google Maps fails (bad key, quota, offline) or throws while drawing, fall back to the built-in map instead of
 // taking the whole app down with it.
@@ -109,6 +110,7 @@ export default function Home() {
 }
 
 function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
+  const [themeChoice, setThemeChoice] = useThemeChoice(); // System / Light / Dark, set in Profile
   const userId = user?.id;
   const [mapFailed, setMapFailed] = useState(false); // Google Maps broke: show the built-in map
   const [routeCatalog, setWalks] = useState(fallbackWalks);
@@ -125,6 +127,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [following, setFollowing] = useState(false);
   const [location, setLocation] = useState(null);
   const [accuracy, setAccuracy] = useState(null); // meters, from the same fix as location
+  const [motion, setMotion] = useState(null); // { course, speed, at } from the same fix: the walking camera's direction
   const [locationStatus, setLocationStatus] = useState("");
   const [step, setStep] = useState(null);
   const [arrived, setArrived] = useState(false); // at stop `step` (the arrival card is up), not yet walking on
@@ -346,6 +349,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // Until the leg's route is in, frame the whole stretch (both stops), so the map isn't left on the last stop.
   const navFocus = useMemo(() => !walkLeg || navHidden ? null : navEntry?.status === "ready"
     ? (navStep?.path?.length ? navStep.path : [navLeg.to.point]) : [navLeg.from.point, navLeg.to.point], [walkLeg, navLeg, navHidden, navEntry, navStep]);
+
+  // The walking camera (app/use-navigation-camera.js): on a walking leg the map follows you, route ahead. It never
+  // moves a step on or marks a stop; the banner and the leg stay the authority for those.
+  const navOverview = useMemo(() => navLeg ? [navLeg.from.point, navLeg.to.point, ...navList.flatMap(item => item.path ?? [])].filter(Boolean) : null,
+    [navLeg, navList]);
+  const navFix = useMemo(() => location ? { point: location, accuracy, ...motion } : null, [location, accuracy, motion]);
+  const navCamera = useMemo(() => navCameraOn && navLeg && navMode === "WALKING"
+    ? { session: navKey, fix: navFix, metersToTurn: navFollow.metersLeft, overview: navOverview } : null,
+  [navLeg, navMode, navKey, navFix, navFollow.metersLeft, navOverview]);
 
   const mapWalk = view === "directions" ? emptyWalk : draftWalk ?? (view === "detail" ? walkForMap : null) ?? emptyWalk;
   const mapWalks = useMemo(() => view === "directions" ? []
@@ -784,9 +796,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     }
     setLocationStatus("Finding your location…");
     const stop = watchUserLocation(navigator.geolocation, {
-      onLocation: (nextLocation, nextAccuracy) => {
+      onLocation: (nextLocation, nextAccuracy, nextMotion) => {
         setLocation(nextLocation);
         setAccuracy(nextAccuracy);
+        setMotion(nextMotion ?? null);
         setLocationStatus("");
         setLocationLost(false);
       },
@@ -796,7 +809,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         setFollowing(false);
       },
     });
-    return () => { stop(); setLocation(null); setLocationLost(false); }; // turned off: forget where you were
+    return () => { stop(); setLocation(null); setMotion(null); setLocationLost(false); }; // turned off: forget where you were
   }, [trackLocation, locationTry]);
   function retryLocation() {
     setLocationStatus("");
@@ -1505,7 +1518,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         highlight={selectedPlace}
         doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
         onPlaceClick={openPlace} directions={directionsMap}
-        following={following} locationStatus={view === "directions" && dirState.status === "error" ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
+        following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
       {view === "edit" && mapPicking && <div className="map-pick-note" role="status">
@@ -1644,6 +1657,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         tags: { description: place.summary ?? "" },
       })}/>}
     {showProfile && <ProfilePage profile={{ ...profile, name: displayName }} walks={allWalks} onClose={closeProfile}
+      theme={themeChoice} onTheme={setThemeChoice}
       avatarPath={userId ? accountAvatarPath : profile.avatarPath ?? null}
       avatarUrl={userId ? accountAvatarUrl : presetAvatarSource(profile.avatarPath)} canUploadAvatar={Boolean(userId)}
       onSaveProfile={saveProfileSettings} nameLoading={nameLoading} nameError={nameError}

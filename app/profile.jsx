@@ -11,7 +11,8 @@ import { walkStats } from "./walks";
 import { sampleActivity } from "../lib/profile-store.mjs";
 import { Inserter } from "../lib/ranking.mjs";
 import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
-import { ROUTE_THEME, WALK_OPEN_STYLE } from "../lib/map-style.mjs";
+import { MAP_STYLES, routeTheme } from "../lib/map-style.mjs";
+import { useResolvedTheme } from "./theme";
 import { DEFAULT_PROFILE_AVATARS, isPresetAvatar, presetAvatarPath, validateProfileAvatar } from "../lib/profile-avatar.mjs";
 import { TopoArt } from "./topo-art";
 import { HarborWater } from "./harbor-water";
@@ -63,9 +64,11 @@ export function Avatar({ name, size = 40, src = null, contain = false }) {
 /** A non-interactive mini Google map showing the route in its real Boston context. */
 export function RouteThumb({ path }) {
   const mapElement = useRef(null);
+  const theme = useResolvedTheme();
 
   useEffect(() => {
     if (!mapElement.current || !path?.length) return;
+    const ROUTE_THEME = routeTheme(theme);
     let disposed = false;
     let overlays = [];
     let map;
@@ -79,12 +82,12 @@ export function RouteThumb({ path }) {
         map = new maps.Map(mapElement.current, {
           center: mapPoint(path[0]),
           zoom: 14,
-          styles: WALK_OPEN_STYLE,
+          styles: MAP_STYLES[theme].walkOpen,
           disableDefaultUI: true,
           clickableIcons: false,
           gestureHandling: "none",
           keyboardShortcuts: false,
-          backgroundColor: "#F4F4F2",
+          backgroundColor: MAP_STYLES[theme].walkOpen[0].stylers[0].color, // the land color, so no flash before tiles
         });
         const bounds = new maps.LatLngBounds();
         const mapPath = path.map(point => {
@@ -124,7 +127,7 @@ export function RouteThumb({ path }) {
       overlays.forEach(overlay => overlay.setMap(null));
       mapsCleanup(map);
     };
-  }, [path]);
+  }, [path, theme]);
 
   if (!path?.length) return <div className="route-thumb empty"/>;
   return <div ref={mapElement} className="route-thumb" aria-hidden="true"/>;
@@ -226,7 +229,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
 
 // ---------- page ----------
 export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
-  nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onSample, onReset, onLogPast, sharedKeys = null }) {
+  nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onSample, onReset, onLogPast, sharedKeys = null, theme = "system", onTheme = null }) {
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.name);
   const [draftAvatarPath, setDraftAvatarPath] = useState(avatarPath);
@@ -395,6 +398,13 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
             : onExitGuest && <button type="button" className="plan-primary" disabled={savingOuting} onClick={onExitGuest}>Sign in or create an account</button>}
         </div>
         {onExitGuest && <p className="profile-guest-note">You’re a guest, so your walks are saved in this browser only. Clearing this site’s data removes them.</p>}
+        {onTheme && <fieldset className="theme-choice">
+          <legend>Appearance</legend>
+          <div className="theme-segments">
+            {[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([value, label]) =>
+              <button key={value} type="button" aria-pressed={theme === value} onClick={() => onTheme(value)}>{label}</button>)}
+          </div>
+        </fieldset>}
       </section>
 
       <YourBoston/>

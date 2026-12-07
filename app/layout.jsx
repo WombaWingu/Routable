@@ -1,4 +1,5 @@
 import "./styles.css";
+import { THEME_COLOR, THEME_SCRIPT } from "../lib/theme.mjs";
 
 export const metadata = {
   metadataBase: new URL("https://routable.boston-routable.workers.dev"), // share tags need the live address, not localhost
@@ -15,8 +16,18 @@ export const metadata = {
   icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };
 
-export const viewport = { themeColor: "#f8f7f2", viewportFit: "cover" };
+export const viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
+  ],
+  viewportFit: "cover",
+};
 
 export default function Layout({ children }) {
-  return <html lang="en"><body>{children}</body></html>;
+  // The theme script sets data-theme before first paint, so React sees an attribute the server didn't render.
+  return <html lang="en" suppressHydrationWarning>
+    <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }}/></head>
+    <body>{children}</body>
+  </html>;
 }

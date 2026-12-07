@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { POPULAR_ROUTE_HALOS, ROUTE_THEME, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
+import { useResolvedTheme } from "./theme";
+import { POPULAR_ROUTE_HALOS, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
 import { clamp, fitRoute, MAX_ZOOM, MIN_ZOOM, project, tileLayout, unproject } from "./map-math";
 
 const baseURL = "https://basemaps.cartocdn.com/rastertiles/voyager";
@@ -27,8 +28,8 @@ function Tile({ tile, onLoad, onFail }) {
   />;
 }
 
-function PopularPin({ stop, number = null, x, y, selected = false, done = false, onClick }) {
-  const marker = stopMarker(number, { icon: placeIconFor(stop.primaryType, stop.name), selected, done, popular: true });
+function PopularPin({ stop, number = null, x, y, selected = false, done = false, theme, onClick }) {
+  const marker = stopMarker(number, { icon: placeIconFor(stop.primaryType, stop.name), selected, done, popular: true, theme });
   return <button type="button" data-map-ui className={`pin popular-pin${selected ? " selected" : ""}`}
     style={{ left: x, top: y, width: marker.width, height: marker.height, transform: `translate(-${marker.anchor[0]}px, -${marker.anchor[1]}px)` }}
     onClick={onClick} aria-label={number == null ? stop.name : `Stop ${number}: ${stop.name}`}
@@ -39,6 +40,8 @@ function PopularPin({ stop, number = null, x, y, selected = false, done = false,
 
 export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus }) {
   const element = useRef(null);
+  const theme = useResolvedTheme();
+  const ROUTE_THEME = routeTheme(theme); // day or night route colors
   const lastFit = useRef("");
   const browseView = useRef(null);
   const previousActiveWalk = useRef(activeWalkId);
@@ -192,12 +195,12 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     {overviewStops.map(({ key, stop, walkId }) => {
       const [x, y] = screen(stop.point);
       if (x < 0 || x > size.width || y < 0 || y > size.height) return null;
-      return <PopularPin key={key} stop={stop} x={x} y={y} onClick={() => onOpenWalk?.(walkId)}/>;
+      return <PopularPin theme={theme} key={key} stop={stop} x={x} y={y} onClick={() => onOpenWalk?.(walkId)}/>;
     })}
     {walk.stops.map((stop, index) => {
       const [x, y] = screen(stop.point);
       if (x < 0 || x > size.width || y < 0 || y > size.height) return null;
-      if (popularIds?.has(walk.id)) return <PopularPin key={stop.id ?? index} stop={stop} number={index + 1} x={x} y={y}
+      if (popularIds?.has(walk.id)) return <PopularPin theme={theme} key={stop.id ?? index} stop={stop} number={index + 1} x={x} y={y}
         selected={selected === index} done={index < doneStops && !skippedStops.includes(index)} onClick={() => onSelect(index)}/>;
       return <button data-map-ui className={`pin ${selected === index ? "selected" : ""}`} key={stop.name}
         style={{ left: x, top: y }} onClick={() => onSelect(index)}

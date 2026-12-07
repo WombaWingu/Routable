@@ -13,6 +13,10 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
   Why: the tint is about 1.1:1 against white and disappears outdoors.
   <!-- 2026-12-01: "Aqua + blue route", "Deeper rose + heart badge", "Palette + selected chips" -->
 
+- **Dark mode ("harbor at dusk") is a second set of values for the same tokens, in `:root[data-theme="dark"]`: blue-charcoal canvas `#101820`, surface `#19242D`, raised `#23313B` (dialogs), off-white ink `#F2F3EE`. The lagoon fill `#0A7F95` and the navy stops and banner stay exactly as they are; links, focus and selected edges use the lighter lagoon `#78CDD8`, the route the night ultramarine `#7889FF` on a dark casing, favorites `#E68196`. Text on an `--ink` fill uses `--on-ink`, never `--on-accent`. Appearance is System / Light / Dark in Profile.**
+  Why: the light theme stays unchanged; the dark one keeps the harbor identity and holds the same contrast targets (New features/Routable_Dark_Mode_Colour_Strategy.docx).
+- **The map has its own dark palette (`DARK_MONO_STYLE`, `ROUTE_THEMES.dark` in `lib/map-style.mjs`), never `invert()` or an overlay: that would flip the route, photos and T colors.**
+
 ## Tokens
 
 - **Colors and font sizes come from the tokens on `:root` in `app/styles.css`. No raw hex colors or font sizes anywhere else in the stylesheet.**
@@ -57,6 +61,8 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
 - **Opening hours are said in words: Good now, Closes soon, A stop is closed, Hours unknown. Missing hours are never shown as closed. "Open now" is an opt-in filter, and map, list and counts use the same set.**
 - **The color cameo is optional and rare: once a walk, on one calm stretch, never near a turn, no score or streak.**
 - **iPhone browsers can't buzz; the app never promises a buzz. Pocket navigation hands each leg to Apple Maps or Google Maps.**
+- **On a walking leg the map follows you, overhead (tilt 0), the walker centered across and 64% down the map the banner and sheet leave clear, never past zoom 17. Heading up only with a vector map ID (`NEXT_PUBLIC_GOOGLE_MAP_ID`), north up otherwise. A pan, pinch, wheel or arrow key hands the map to you until Recenter; the camera never moves a step on or marks a stop. `NEXT_PUBLIC_NAV_CAMERA=off` turns it off.**
+  Why: glance and know where you are and which way to go, without fighting the map (New features/Routable_Navigation_Camera_Design_and_Build_Report.docx).
 - **Orange and Silver T badges keep near-black text: white fails contrast on those exact colors.**
 
 ## Copy
