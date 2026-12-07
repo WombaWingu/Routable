@@ -13,7 +13,7 @@ const legMinutes = (a, b) => walkMinutes(...point(a), ...point(b));
 
 export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, onRemove, lastChange, onUndo,
   onCancel, onSave, building, error, savingOuting, saveFeedback, nearby = [], catalogPlaces = [], canSearchGoogle = false,
-  onAddPlace, onAddSearch, onPickOnMap, unchanged = false }) {
+  onAddPlace, onAddSearch, onPickOnMap, unchanged = false, lobbyMode = false, lobbySlot = null }) {
   const [adding, setAdding] = useState(false);
   const legs = places.slice(1).map((place, index) => legMinutes(places[index], place));
   const totalWalk = legs.reduce((sum, min) => sum + min, 0);
@@ -30,6 +30,7 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
       <input disabled={busy} value={title} onChange={event => onTitle(event.target.value)} maxLength={60} placeholder="Name your walk"/>
     </label>
     <p className="plan-meta">{places.length} {places.length === 1 ? "stop" : "stops"}{places.length > 1 && ` · about ${totalWalk} min walking`}</p>
+    {lobbySlot}
 
     <ol className="editor-stops">
       {places.map((place, index) => <li key={place.osm_id}>
@@ -72,7 +73,7 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
 
     {error && <p className="editor-error" role="alert">{error}</p>}
 
-    {missingPlaceId && <p className="plan-meta">Some stops aren’t Google places, so this walk will only be saved on this device.</p>}
+    {missingPlaceId && !lobbyMode && <p className="plan-meta">Some stops aren’t Google places, so this walk will only be saved on this device.</p>}
     {saveFeedback && <p className={saveFeedback.error ? "editor-error" : "plan-meta"}
       role={saveFeedback.error ? "alert" : "status"}>{saveFeedback.message}</p>}
     <div className="plan-bar">
@@ -82,10 +83,18 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
         <span>{lastChange}</span>
         <button type="button" disabled={busy} onClick={onUndo}>Undo</button>
       </div>}</div>
+      {lobbyMode ? <>
+        {/* every change is already saved for the group: Close just leaves; Walk this makes your own copy to walk */}
+        <button type="button" className="plan-secondary" onClick={onCancel} disabled={busy}>Close</button>
+        <button type="button" className="plan-primary" onClick={onSave} disabled={places.length < 2 || busy}>
+          {building ? "Building route…" : places.length < 2 ? "Add at least 2 stops" : "Walk this"}
+        </button>
+      </> : <>
       <button type="button" className="plan-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
       <button type="button" className="plan-primary" onClick={onSave} disabled={!canSave}>
         {savingOuting ? "Saving…" : building ? "Building route…" : places.length < 2 ? "Add at least 2 stops" : !title.trim() ? "Name your walk" : unchanged ? "No changes yet" : "Save walk"}
       </button>
+      </>}
     </div>
   </div>;
 }

@@ -221,7 +221,7 @@ function ShareButton({ onShare, title }) {
 
 export function PlanDetail({ walk, when = undefined, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, company = null, onFork, onHowItWorks, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
-  favorite = false, onFavorite, onShare, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false, completionError }) {
+  favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false, completionError }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
   const label = [theme, walk.area].filter(Boolean).join(" · ");
@@ -301,6 +301,8 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
           </div>
           {/* what kind of walk and where, under the title (not a shouting label above it) */}
           {label && <p className="plan-theme">{label}</p>}
+          {onWithFriends && <button type="button" className="inline-link with-friends-link" onClick={onWithFriends}>
+            <Icon name="walk" size={16}/>Edit with friends</button>}
           {/* where to meet is the first real-world instruction, so it sits right under the title */}
           {walk.tStation && <p className="plan-meet">
             {lines.length > 0 && <span className="t-card-lines" aria-hidden="true">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>}

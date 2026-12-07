@@ -1,0 +1,30 @@
+"use client";
+
+// Dev only: the "edit with friends" pieces (who's in it, With friends in the walk list) with sample people, without a
+// signed-in account or the lobby tables. Not linked from the app, and a 404 in production builds.
+
+import { notFound } from "next/navigation";
+import { LobbyBar, WithFriends } from "../../lobby-bar";
+
+const now = new Date();
+const ago = min => new Date(now - min * 60_000).toISOString();
+const stops = [{ name: "Mike's Pastry", placeId: "p1", point: [42.36417, -71.05421] }, { name: "Modern Pastry", placeId: "p2", point: [42.3632, -71.0546] }];
+const lobby = { id: "L", owner: "me", title: "Saturday in the North End", version: 4, updated_by: "m", updated_at: ago(5), stops };
+const people = [
+  { user_id: "me", display_name: "Pavlo", status: "joined", is_owner: true },
+  { user_id: "m", display_name: "Maya", status: "joined" },
+  { user_id: "s", display_name: "", username: "sam_b", status: "joined" },
+  { user_id: "g", display_name: null, username: null, status: "joined" },
+  { user_id: "i", display_name: "Ivy Featherstonehaugh-Montgomery", status: "invited" },
+];
+
+export default function LobbyDev() {
+  if (process.env.NODE_ENV === "production") notFound();
+  const noop = () => {};
+  return <main style={{ maxWidth: 420, margin: "0 auto", padding: 16, display: "grid", gap: 14 }}>
+    <LobbyBar lobby={lobby} people={people} me="me" now={now} notice="Maya just changed this walk." onInvite={noop} onLeave={noop} onRemove={noop}/>
+    <LobbyBar lobby={{ ...lobby, owner: "m", version: 1 }} people={people.slice(0, 2)} me="me" now={now} notice="" onInvite={noop} onLeave={noop} onRemove={noop}/>
+    <WithFriends joined={[lobby, { ...lobby, id: "L2", title: "Harvard Square bookshops and a very long name for a walk", stops: stops.slice(0, 1) }]}
+      invited={[{ ...lobby, id: "L3", inviter: "Maya" }]} notice="" onOpen={noop} onAccept={noop} onDecline={noop}/>
+  </main>;
+}
