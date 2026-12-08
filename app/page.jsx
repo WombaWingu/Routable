@@ -17,7 +17,7 @@ import { ProfilePage, RankPrompt } from "./profile";
 import { LogPage } from "./log-page";
 import { completeSharedRoute, deleteLoggedExcursion } from "../lib/log-excursion.mjs";
 import { walks as fallbackWalks, walkStats } from "./walks";
-import { buildWalkingRoute, googleMapsConfigured } from "../lib/google-maps.mjs";
+import { buildWalkingRoute, googleMapRenders, googleMapsConfigured } from "../lib/google-maps.mjs";
 import { followSteps, legFresh, legKey, legMinutes, legsOf, navSteps, splitPathAtStops, travelTotal } from "../lib/legs.mjs";
 import { NavBanner } from "./nav-banner";
 import { compassTarget, takeCue, turnCue, wrongWay } from "../lib/heading.mjs";
@@ -1018,7 +1018,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // Not walking (before starting, or after End/Finish): frame the whole walk, not the last turn-by-turn zoom.
   const walkFrame = useMemo(() => view === "detail" && step == null && walk ? walk.stops.map(stop => stop.point) : null, [view, step, walk?.id]);
   const arrivedFrame = useMemo(() => walkPhase === "arrived" && walk?.stops[step] ? [walk.stops[step].point] : null, [walkPhase, walk, step]); // by id: re-frame only when the walk changes, not on every rebuild
-  const MapView = googleMapsConfigured && !mapFailed ? GoogleBostonMap : BostonMap;
+  const MapView = googleMapRenders && !mapFailed ? GoogleBostonMap : BostonMap;
   return <main className="app" data-walk={walkPhase ?? undefined}>
     <div className="map-panel">
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
