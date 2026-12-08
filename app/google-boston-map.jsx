@@ -5,11 +5,11 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { MetroIcon } from "@hugeicons/core-free-icons";
 import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
 import { EXPLORE_GOOGLE_ICONS_STYLE, EXPLORE_STYLE, HIDE_GOOGLE_PARK_T_NAMES, ICON_PATHS, POPULAR_ROUTE_HALOS, ROUTE_THEME, WALK_OPEN_STYLE, destinationPin, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
-import { CELL_DEG, LABEL_ZOOM, MIN_ZOOM as PLACES_MIN_ZOOM, colorFor, isRealPark, minZoomFor, parkAndTNames, parkWeight, placesForView } from "../lib/nearby-places.mjs";
+import { CELL_DEG, LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, autoNewCells, colorFor, isRealPark, minZoomFor, parkAndTNames, parkWeight, placesForView } from "../lib/nearby-places.mjs";
 import { CITIES, FEATURES, NEIGHBORHOODS, areaLevel } from "../lib/area-labels.mjs";
 import mbtaLines from "./data/mbta-lines.json";
 import { Icon } from "./icons";
-import { fetchPlacePhotos, fetchPlaceType } from "../lib/place-profile.mjs";
+import { fetchPlaceType } from "../lib/place-profile.mjs";
 
 // Most places and park names on screen at once, at zoom 15 / 16 / 17+, whatever the screen size (a phone's screen
 // size usually allows fewer: about 10 / 15 / 24 places and 4 / 5 / 9 park names).
@@ -246,39 +246,23 @@ function placePin({ map, maps }, { point, name, placeId, primaryType, reached = 
   return marker;
 }
 
-// Zoomed in, the stops of routes that anyone has completed show a little card of photos.
+// Zoomed in, the stops of routes that anyone has completed show a little name card.
 const POPULAR_STOPS_ZOOM = 15; // a first guess to field-test, not a standard
 const PHOTO_ZOOM = 16; // one level out from 17 shows twice the area
 const PHOTO_MIN_USERS = 1;
 
-// A card above a popular stop's marker: its 2 photos side by side, its name and the photographers' names (Google
-// requires the credit). Tapping it opens the place. Hidden if the place has no photos.
+// A card above a popular stop's marker: its name. Tapping it opens the place, where its photos are. (No photos here:
+// Google bills each one, and cards appear as you pan.)
 function photoCard(context, stop, onClick) {
   const card = document.createElement("div");
-  card.className = "map-photo-card loading";
+  card.className = "map-photo-card";
   card.setAttribute("role", "button");
-  card.setAttribute("aria-label", `Photos of ${stop.name}`);
-  const row = document.createElement("div");
-  row.className = "map-photo-row";
+  card.setAttribute("aria-label", `Open ${stop.name}`);
   const name = document.createElement("span");
   name.className = "map-photo-name";
   name.textContent = stop.name;
-  const credit = document.createElement("span");
-  credit.className = "map-photo-credit";
-  card.append(row, name, credit);
-  const marker = addHtmlMarker(context, { point: stop.point, label: stop.name, content: card, onClick, zIndex: 45, transform: "translate(-50%, calc(-100% - 20px))" });
-  fetchPlacePhotos(stop.placeId, 2, 240).then(photos => {
-    if (!photos.length) { card.hidden = true; return; }
-    for (const photo of photos) {
-      const img = document.createElement("img");
-      img.src = photo.src; // no referrerPolicy: Google checks the referrer against the key's website restrictions
-      img.alt = "";
-      row.append(img);
-    }
-    credit.textContent = [...new Set(photos.map(photo => photo.author))].join(", ");
-    card.classList.remove("loading");
-  }).catch(() => { card.hidden = true; });
-  return marker;
+  card.append(name);
+  return addHtmlMarker(context, { point: stop.point, label: stop.name, content: card, onClick, zIndex: 45, transform: "translate(-50%, calc(-100% - 20px))" });
 }
 
 function stopMarkerIcon(maps, stop, number, options) {
@@ -441,14 +425,22 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     context.map.setOptions({ styles: ourTopNames ? [...base, ...HIDE_GOOGLE_PARK_T_NAMES] : base, clickableIcons: !focused });
   }, [context, focused, nearbyFailed, ourTopNames]);
 
-  // Load places for the area on screen whenever the map settles (lib/nearby-places.mjs caches by area). Also with a
-  // walk open: its park and T names come from the same data.
+  // Places for the area on screen (lib/nearby-places.mjs keeps each searched cell for the page). Searches are billed:
+  // once the map has sat still for SETTLE_MS it searches one new cell on its own, none while the camera follows you
+  // or a walking leg is navigated (those camera moves are not exploring), and "Search this area" fills the rest.
+  // Also with a walk open: its park and T names come from the same data.
+  const [unsearched, setUnsearched] = useState(0);
+  const searchView = useRef(null);
+  const navigating = false; // this branch has no walking camera; `following` covers the camera tracking you
+  const autoCells = autoNewCells({ following, navigating });
+  const autoCellsRef = useRef(autoCells);
+  autoCellsRef.current = autoCells;
   useEffect(() => {
     if (!context || nearbyFailed) return;
     const { map } = context;
-    let stale = false;
-    const load = () => {
-      if (!alwaysShowPlaces && map.getZoom() < PLACES_MIN_ZOOM) return;
+    let stale = false, timer = null;
+    const load = maxNew => {
+      if (!alwaysShowPlaces && map.getZoom() < PLACES_MIN_ZOOM) { setUnsearched(0); return; }
       const bounds = map.getBounds(), center = map.getCenter();
       if (!bounds || !center) return;
       const visible = bounds.toJSON();
@@ -460,16 +452,20 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
         east: center.lng() + CELL_DEG * 1.5,
         west: center.lng() - CELL_DEG * 1.5,
       } : visible;
-      placesForView({ north, south, east, west }, [center.lat(), center.lng()]).then(({ places, failed, parkNamesFailed: parksDown }) => {
+      placesForView({ north, south, east, west }, [center.lat(), center.lng()], { maxNew }).then(({ places, failed, parkNamesFailed: parksDown, unsearched: left }) => {
         if (stale) return;
         if (parksDown) setParkNamesFailed(true);
         if (failed && !places.length) setNearbyFailed(true);
         else setNearby(places);
+        setUnsearched(left);
       });
     };
-    const idle = map.addListener("idle", load);
-    load();
-    return () => { stale = true; idle.remove(); };
+    searchView.current = () => load(MAX_NEW_CELLS);
+    const settled = () => { clearTimeout(timer); timer = setTimeout(() => load(autoCellsRef.current), SETTLE_MS); };
+    const idle = map.addListener("idle", settled);
+    const moving = map.addListener("bounds_changed", () => clearTimeout(timer)); // still moving: wait for it to stop
+    settled();
+    return () => { stale = true; clearTimeout(timer); idle.remove(); moving.remove(); searchView.current = null; };
   }, [context, nearbyFailed, alwaysShowPlaces]);
 
   // Park and T station names: always shown from zoom 15, on the top layer, in every mode. Other names and icons
@@ -925,6 +921,10 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       onClick={() => setTransit(value => !value)}>
       <HugeiconsIcon icon={MetroIcon} aria-hidden="true" /><span className="map-button-label" aria-hidden="true">T lines</span>
     </button>}
+    {/* the rest of the view, on a tap: the map searches only one new area on its own (Nearby Search is billed) */}
+    {unsearched > 0 && !following && !navigating && (alwaysShowPlaces || zoom >= PLACES_MIN_ZOOM) &&
+      <button type="button" className="search-area" onClick={() => searchView.current?.()}>
+        <Icon name="search" size={18}/>Search this area</button>}
     {(mapError || !context || locationStatus) && <div className="map-notice" role={mapError ? "alert" : "status"}>{mapError || locationStatus || "Loading the map…"}
       {!mapError && locationStatus && onLocationRetry && <button type="button" className="inline-link map-notice-action" onClick={onLocationRetry}>Retry</button>}</div>}
   </section>;

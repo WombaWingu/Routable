@@ -4,7 +4,6 @@
 
 import { Icon } from "./icons";
 import { useEffect, useRef, useState } from "react";
-import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
 import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
@@ -104,15 +103,10 @@ export function OpenNowChip({ on, later = false, onToggle }) {
     <Icon name="clock" size={16}/>{later ? "Open then" : "Open now"}</button>;
 }
 
-// One stop's Google photo as a square, the route drawing's grey until it loads (or when there's none).
-function StopThumb({ placeId }) {
-  const [photo, setPhoto] = useState(null);
-  useEffect(() => {
-    let active = true;
-    if (placeId) fetchPlacePhoto(placeId, 240).then(found => active && setPhoto(found)).catch(() => {});
-    return () => { active = false; };
-  }, [placeId]);
-  return <span className={`keep-going-thumb ${photo ? "is-ready" : ""}`}>{photo && <img src={photo.src} alt="" loading="lazy"/>}</span>;
+// One stop's square: the route drawing's grey. (No Google photo here: each one is billed, and these cards come in
+// numbers as you scroll; the place's photos are one tap away.)
+function StopThumb() {
+  return <span className="keep-going-thumb"/>;
 }
 
 export const routeKey = route => route.stops.map(stop => stop.placeId).join();
@@ -187,7 +181,7 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
                   : <><Icon name="walk" size={14}/>{start.placeId ? route.walkMin : Math.max(1, route.walkMin - (route.stops[0]?.walkMin ?? 0))} min</>}</span>
               </span>
               <span className="keep-going-photos">{route.stops.map((stop, index) => <span key={stop.placeId} className="keep-going-stop">
-                <StopThumb placeId={stop.placeId}/>
+                <StopThumb/>
                 <small><b>{index + (start.placeId ? 2 : 1)}</b>{stop.name}</small>
               </span>)}</span>
               {busy && <span className="sr-only" role="status">{slow ? "Still building your walk" : "Building your walk"}</span>}
@@ -338,57 +332,43 @@ export function RouteSketch({ walk, favorite }) {
   </svg>;
 }
 
-// Premade walks use a Google photo from one of their stops. Logged excursions use only a photo the user uploaded.
-// Until it loads, or when there is no permitted photo, the card shows the route drawing instead.
+// Logged excursions show a photo the user uploaded; premade walks show their route drawing. (No Google photos in the
+// list: each one is billed and the list is long. A walk's photo loads when you open it.)
 function CardPhoto({ walk, favorite }) {
   const box = useRef(null);
   const [photo, setPhoto] = useState(null);
   const userExcursion = walk.category === "Logged excursion" || String(walk.id).startsWith("logged:");
-  const placeIds = (walk.stops ?? []).map(stop => stop.placeId).filter(Boolean);
   const photoPaths = walk.photoPaths ?? [];
-  const key = userExcursion ? `uploaded:${walk.activityId ?? ""}:${photoPaths.join(",")}` : placeIds.join(",");
+  const key = `uploaded:${walk.activityId ?? ""}:${photoPaths.join(",")}`;
 
   useEffect(() => {
     setPhoto(null);
-    if ((!userExcursion && !placeIds.length) || (userExcursion && !photoPaths.length && !walk.activityId) || !box.current) return;
+    if (!userExcursion || (!photoPaths.length && !walk.activityId) || !box.current) return;
     let active = true;
     const observer = new IntersectionObserver(async entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
-      if (userExcursion) {
-        try {
-          const { supabase } = await import("../lib/supabase.mjs");
-          let paths = photoPaths;
-          if (!paths.length && walk.activityId) {
-            const { data, error } = await supabase.from("activity_photos").select("storage_path")
-              .eq("activity_id", walk.activityId).limit(1);
-            if (error) throw error;
-            paths = (data ?? []).map(item => item.storage_path).filter(Boolean);
-          }
-          if (!paths.length) return;
-          const { data, error } = await supabase.storage.from("activity-photos").createSignedUrl(paths[0], 60 * 60);
+      try {
+        const { supabase } = await import("../lib/supabase.mjs");
+        let paths = photoPaths;
+        if (!paths.length && walk.activityId) {
+          const { data, error } = await supabase.from("activity_photos").select("storage_path")
+            .eq("activity_id", walk.activityId).limit(1);
           if (error) throw error;
-          if (active && data?.signedUrl) setPhoto({ src: data.signedUrl });
-        } catch {}
-        return;
-      }
-      for (const placeId of placeIds.slice(0, 3)) { // first stop with a photo (most have one)
-        try {
-          const found = await fetchPlacePhoto(placeId);
-          if (found) { if (active) setPhoto(found); return; }
-        } catch { return; }
-      }
+          paths = (data ?? []).map(item => item.storage_path).filter(Boolean);
+        }
+        if (!paths.length) return;
+        const { data, error } = await supabase.storage.from("activity-photos").createSignedUrl(paths[0], 60 * 60);
+        if (error) throw error;
+        if (active && data?.signedUrl) setPhoto({ src: data.signedUrl });
+      } catch {}
     }, { rootMargin: "200px" });
     observer.observe(box.current);
     return () => { active = false; observer.disconnect(); };
   }, [key, userExcursion]);
 
   return <span className="route-card-media" ref={box}>
-    {photo ? <>
-      {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
-      <img className="route-card-photo" src={photo.src} alt="" loading="lazy" onError={() => setPhoto(null)}/>
-      {/* visible credit (Google requires it), but kept out of the card's name so a screen reader hears the walk first */}
-      {photo.author && <span className="route-card-credit" aria-hidden="true">{photo.author.name}</span>}
-    </> : <RouteSketch walk={walk} favorite={favorite}/>}
+    {photo ? <img className="route-card-photo" src={photo.src} alt="" loading="lazy" onError={() => setPhoto(null)}/>
+      : <RouteSketch walk={walk} favorite={favorite}/>}
   </span>;
 }

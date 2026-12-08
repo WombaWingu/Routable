@@ -9,6 +9,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
+import { googlePhotosOn } from "../lib/features.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
 import { FIND_RADIUS_M, checkFind, saveFound, shrinkPhoto } from "../lib/finds.mjs";
 import { RouteThumb } from "./profile";
@@ -58,16 +59,18 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
 }
 
 // A stop's Google photo with the credit Google requires; nothing at all when the place has no photo.
-function StopPhoto({ placeId, className, walk = null }) {
+// google={false}: the walk's drawing only, no request (arriving mid-walk: no billed photos during navigation).
+function StopPhoto({ placeId, className, walk = null, google = true }) {
   const [photo, setPhoto] = useState(undefined); // undefined: loading, null: none
   useEffect(() => {
     let active = true;
     setPhoto(undefined);
-    if (!placeId) { setPhoto(null); return; }
+    if (!google) return; // stays on the drawing
+    if (!placeId || !googlePhotosOn) { setPhoto(null); return; }
     fetchPlacePhoto(placeId, 900).then(result => active && setPhoto(result)).catch(() => active && setPhoto(null));
     return () => { active = false; };
-  }, [placeId]);
-  if (photo === null) return null;
+  }, [placeId, google]);
+  if (photo === null || (!google && !walk)) return null;
   return <figure className={`stop-hero ${className} ${photo ? "is-ready" : ""}`} data-sheet-drag>
     {/* while the photo loads: the walk's own drawing, not a grey box */}
     {walk && <RouteSketch walk={walk}/>}
@@ -158,7 +161,7 @@ export function SnapButton({ prompt = null, dare = null, taken = 0, roll = [], o
 // The photo and name are a drag handle for the sheet (page.jsx): pulled down, only the name and the bar stay.
 export function ArrivalCard({ stop, walk = null, order, here, skipped = [], total, hint = null }) {
   return <div className="arrival">
-    <StopPhoto placeId={stop.placeId} walk={walk} className="arrival-photo"/>
+    <StopPhoto placeId={stop.placeId} walk={walk} google={false} className="arrival-photo"/>
     <div className="arrival-body">
       <h2 id="walk-title" data-sheet-drag>{stop.name}</h2>
       {total > 1 && <StopProgress here={here} total={total} skipped={skipped}/>}
