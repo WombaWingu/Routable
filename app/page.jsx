@@ -23,7 +23,7 @@ import { FeedPage, ShareSheet, useSocial } from "./feed";
 import { loadFeed, otherSide, savedCopy, sharerName, shareToWalk } from "../lib/social.mjs";
 import { completeSharedRoute, deleteLoggedExcursion } from "../lib/log-excursion.mjs";
 import { walks as fallbackWalks, walkStats } from "./walks";
-import { buildWalkingRoute, googleMapsConfigured } from "../lib/google-maps.mjs";
+import { buildWalkingRoute, googleMapRenders, googleMapsConfigured } from "../lib/google-maps.mjs";
 import { followSteps, legFresh, legKey, legMinutes, legsOf, navSteps, splitPathAtStops, travelTotal } from "../lib/legs.mjs";
 import { NavBanner } from "./nav-banner";
 import { useThemeChoice } from "./theme";
@@ -1679,7 +1679,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // At a stop: this stop and the next one, so the group sees where they're going before walking on.
   const arrivedFrame = useMemo(() => walkPhase === "arrived" && walk?.stops[step]
     ? [walk.stops[step].point, walk.stops[step + 1]?.point].filter(Boolean) : null, [walkPhase, walk, step]); // by id: re-frame only when the walk changes, not on every rebuild
-  const MapView = googleMapsConfigured && !mapFailed ? GoogleBostonMap : BostonMap;
+  const MapView = googleMapRenders && !mapFailed ? GoogleBostonMap : BostonMap;
   // Share with friends: the walk you just finished, or a finished one opened from Profile
   const shareCompletion = !walk || social.status !== "ready" ? null
     : complete ? profile.completions.find(item => item.walkId === walk.id)
