@@ -6,6 +6,7 @@ import { MapIcon, UserGroupIcon, UserIcon } from "@hugeicons/core-free-icons";
 import { AuthGate } from "./auth-gate";
 import { BostonMap } from "./boston-map";
 import { GoogleBostonMap } from "./google-boston-map";
+import { ApiMonitor } from "./api-monitor";
 import { Icon } from "./icons";
 import { FavoritesChip, OpenNowChip, RouteList, StartHere, WhatNow, routeKey } from "./route-list";
 import { whatNowLine } from "../lib/what-now.mjs";
@@ -1889,5 +1890,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         <HugeiconsIcon icon={UserIcon} size={22}/><span className="bottom-nav-label">Profile</span>
       </button>
     </nav>
+    {process.env.NODE_ENV !== "production" && <ApiMonitor/>}
   </main>;
 }
