@@ -4,6 +4,7 @@
 
 import { Icon } from "./icons";
 import { useEffect, useRef, useState } from "react";
+import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
 import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
@@ -332,22 +333,28 @@ export function RouteSketch({ walk, favorite }) {
   </svg>;
 }
 
-// Logged excursions show a photo the user uploaded; premade walks show their route drawing. (No Google photos in the
-// list: each one is billed and the list is long. A walk's photo loads when you open it.)
+// Logged excursions show a photo the user uploaded. Premade walks show their first stop's Google photo: one per card,
+// loaded only when the card nears the screen (each one is billed). Until it loads, or when there's no photo, the card
+// shows the route drawing.
 function CardPhoto({ walk, favorite }) {
   const box = useRef(null);
   const [photo, setPhoto] = useState(null);
   const userExcursion = walk.category === "Logged excursion" || String(walk.id).startsWith("logged:");
+  const coverId = (walk.stops ?? []).find(stop => stop.placeId)?.placeId ?? null;
   const photoPaths = walk.photoPaths ?? [];
-  const key = `uploaded:${walk.activityId ?? ""}:${photoPaths.join(",")}`;
+  const key = userExcursion ? `uploaded:${walk.activityId ?? ""}:${photoPaths.join(",")}` : coverId;
 
   useEffect(() => {
     setPhoto(null);
-    if (!userExcursion || (!photoPaths.length && !walk.activityId) || !box.current) return;
+    if ((userExcursion ? !photoPaths.length && !walk.activityId : !coverId) || !box.current) return;
     let active = true;
     const observer = new IntersectionObserver(async entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
+      if (!userExcursion) {
+        fetchPlacePhoto(coverId).then(found => { if (active && found) setPhoto(found); }).catch(() => {});
+        return;
+      }
       try {
         const { supabase } = await import("../lib/supabase.mjs");
         let paths = photoPaths;
@@ -368,7 +375,11 @@ function CardPhoto({ walk, favorite }) {
   }, [key, userExcursion]);
 
   return <span className="route-card-media" ref={box}>
-    {photo ? <img className="route-card-photo" src={photo.src} alt="" loading="lazy" onError={() => setPhoto(null)}/>
-      : <RouteSketch walk={walk} favorite={favorite}/>}
+    {photo ? <>
+      {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
+      <img className="route-card-photo" src={photo.src} alt="" loading="lazy" onError={() => setPhoto(null)}/>
+      {/* visible credit (Google requires it), but kept out of the card's name so a screen reader hears the walk first */}
+      {photo.author && <span className="route-card-credit" aria-hidden="true">{photo.author.name}</span>}
+    </> : <RouteSketch walk={walk} favorite={favorite}/>}
   </span>;
 }
