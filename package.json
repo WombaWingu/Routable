@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:live": "NEXT_PUBLIC_GOOGLE_MODE=live next dev",
     "build": "node scripts/welcome-lines.mjs && next build --webpack",
     "test": "node --test"
   },
