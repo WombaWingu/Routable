@@ -4,7 +4,6 @@
 
 import { Icon } from "./icons";
 import { useEffect, useRef, useState } from "react";
-import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
 
@@ -175,46 +174,36 @@ function RouteSketch({ walk, favorite }) {
   </svg>;
 }
 
-// Premade walks use a Google photo from one of their stops. Logged excursions use only a photo the user uploaded.
-// Until it loads, or when there is no permitted photo, the card shows the route drawing instead.
+// Logged excursions show a photo the user uploaded; premade walks show their route drawing. (No Google photos in the
+// list: each one is billed and the list is long. A walk's photo loads when you open it.)
 function CardPhoto({ walk, favorite }) {
   const box = useRef(null);
   const [photo, setPhoto] = useState(null);
   const userExcursion = walk.category === "Logged excursion" || String(walk.id).startsWith("logged:");
-  const placeIds = (walk.stops ?? []).map(stop => stop.placeId).filter(Boolean);
   const photoPaths = walk.photoPaths ?? [];
-  const key = userExcursion ? `uploaded:${walk.activityId ?? ""}:${photoPaths.join(",")}` : placeIds.join(",");
+  const key = `uploaded:${walk.activityId ?? ""}:${photoPaths.join(",")}`;
 
   useEffect(() => {
     setPhoto(null);
-    if ((!userExcursion && !placeIds.length) || (userExcursion && !photoPaths.length && !walk.activityId) || !box.current) return;
+    if (!userExcursion || (!photoPaths.length && !walk.activityId) || !box.current) return;
     let active = true;
     const observer = new IntersectionObserver(async entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
-      if (userExcursion) {
-        try {
-          const { supabase } = await import("../lib/supabase.mjs");
-          let paths = photoPaths;
-          if (!paths.length && walk.activityId) {
-            const { data, error } = await supabase.from("activity_photos").select("storage_path")
-              .eq("activity_id", walk.activityId).limit(1);
-            if (error) throw error;
-            paths = (data ?? []).map(item => item.storage_path).filter(Boolean);
-          }
-          if (!paths.length) return;
-          const { data, error } = await supabase.storage.from("activity-photos").createSignedUrl(paths[0], 60 * 60);
+      try {
+        const { supabase } = await import("../lib/supabase.mjs");
+        let paths = photoPaths;
+        if (!paths.length && walk.activityId) {
+          const { data, error } = await supabase.from("activity_photos").select("storage_path")
+            .eq("activity_id", walk.activityId).limit(1);
           if (error) throw error;
-          if (active && data?.signedUrl) setPhoto({ src: data.signedUrl });
-        } catch {}
-        return;
-      }
-      for (const placeId of placeIds.slice(0, 3)) { // first stop with a photo (most have one)
-        try {
-          const found = await fetchPlacePhoto(placeId);
-          if (found) { if (active) setPhoto(found); return; }
-        } catch { return; }
-      }
+          paths = (data ?? []).map(item => item.storage_path).filter(Boolean);
+        }
+        if (!paths.length) return;
+        const { data, error } = await supabase.storage.from("activity-photos").createSignedUrl(paths[0], 60 * 60);
+        if (error) throw error;
+        if (active && data?.signedUrl) setPhoto({ src: data.signedUrl });
+      } catch {}
     }, { rootMargin: "200px" });
     observer.observe(box.current);
     return () => { active = false; observer.disconnect(); };

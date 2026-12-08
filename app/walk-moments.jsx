@@ -8,6 +8,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
+import { googlePhotosOn } from "../lib/features.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
 import { FIND_RADIUS_M, checkFind, saveFound, shrinkPhoto } from "../lib/finds.mjs";
 import { RouteThumb } from "./profile";
@@ -44,15 +45,16 @@ export function HowItWorks({ hasFinds, onStart, onClose }) {
 }
 
 // A stop's Google photo with the credit Google requires; nothing at all when the place has no photo.
-function StopPhoto({ placeId, className }) {
+// google={false}: no request (arriving mid-walk: no billed photos during navigation).
+function StopPhoto({ placeId, className, google = true }) {
   const [photo, setPhoto] = useState(undefined); // undefined: loading, null: none
   useEffect(() => {
     let active = true;
     setPhoto(undefined);
-    if (!placeId) { setPhoto(null); return; }
+    if (!google || !placeId || !googlePhotosOn) { setPhoto(null); return; }
     fetchPlacePhoto(placeId, 900).then(result => active && setPhoto(result)).catch(() => active && setPhoto(null));
     return () => { active = false; };
-  }, [placeId]);
+  }, [placeId, google]);
   if (photo === null) return null;
   return <figure className={`stop-hero ${className} ${photo ? "is-ready" : ""}`}>
     {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
@@ -79,7 +81,7 @@ function StopProgress({ here, total }) {
 // Arrived at a stop: the place first (its photo and name), what to get there, then your favorite so far.
 export function ArrivalCard({ stop, order, visited, total, pick, onPick }) {
   return <div className="arrival">
-    <StopPhoto placeId={stop.placeId} className="arrival-photo"/>
+    <StopPhoto placeId={stop.placeId} google={false} className="arrival-photo"/>
     <div className="arrival-body">
       <h2 id="walk-title">{stop.name}</h2>
       {total > 1 && <StopProgress here={visited.length - 1} total={total}/>}
