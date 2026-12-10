@@ -607,16 +607,9 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .what-now-actions .spinner { width: 16px; height: 16px; border-width: 2px; animation-duration: .6s; }
 .what-now-primary .spinner { border-color: rgb(255 255 255 / .35); border-top-color: var(--accent-ink); }
 .what-now-problem { margin: 0; color: var(--ink); font-size: var(--text-sm); }
-/* who you're with: a caption over three equal chips, so all three fit one row on a 375 px phone */
-.what-now .company { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; } /* four answers fill the row; the question sits above them */
-.what-now .company > span { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
-.what-now .company .chip { justify-content: center; min-width: 0; min-height: 44px; padding: 0 6px; }
-.start-here .company { display: none; } /* the chips live in "What now?" ... */
-@media (max-width: 359px) { /* ... except on the smallest phones, where they fold into the suggestions panel */
-  .what-now .company { display: none !important; }
-  .what-now-actions button { gap: 6px; padding: 0 8px; font-size: var(--text-sm); white-space: nowrap; }
-  .start-here .company { display: flex; }
-}
+/* the heading and who you're with share one line; the picker drops under the heading only if the line runs out */
+.what-now-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+@media (max-width: 359px) { .what-now-actions button { gap: 6px; padding: 0 8px; font-size: var(--text-sm); white-space: nowrap; } }
 @media (prefers-reduced-motion: reduce) { .what-now-actions button:not(:disabled):active { transform: none; } }
 .favorites-chip { min-height: 44px; padding: 0 12px; border-radius: 12px; color: var(--favorite); }
 .favorites-chip[aria-pressed="true"] { background: var(--favorite); border-color: var(--favorite); color: var(--on-accent); }
@@ -750,6 +743,9 @@ button.editor-add[aria-expanded="true"] { border-style: solid; border-color: var
 .avatar.contain img { padding: 9%; object-fit: contain; background: var(--surface); }
 
 /* persistent floating navigation */
+/* placeholders: the theme's muted ink (7:1+), not the browser's grey, which fell to 3.4:1 on the dark surface */
+::placeholder { color: var(--muted); opacity: 1; }
+
 .bottom-nav {
   position: fixed;
   z-index: 70;
@@ -787,6 +783,10 @@ button.editor-add[aria-expanded="true"] { border-style: solid; border-color: var
 .bottom-nav-button:active { transform: scale(.97); }
 .bottom-nav-button { position: relative; }
 .bottom-nav-button[aria-current="page"] { background: transparent; color: var(--ink); }
+/* friend requests waiting: a small count on the Feed icon's corner, in the accent so it reads as "for you", not as an error */
+.nav-count { position: absolute; top: 2px; left: calc(50% + 4px); display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 99px; background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 2px var(--surface);
+  font-size: var(--text-xs); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 /* the tab you're on: ink plus a short bar under the label, so it doesn't rely on color alone. No motion: it's tapped all day */
 .bottom-nav-button[aria-current="page"]::after { content: ""; position: absolute; left: 50%; bottom: 1px; width: 14px; height: 3px; border-radius: 2px; background: var(--ink); transform: translateX(-50%); }
 .bottom-sheet, .profile-page { padding-bottom: var(--nav-clear); }
@@ -1006,6 +1006,15 @@ html.log-open, html.log-open body { overflow: hidden; }
   box-shadow: 0 3px 12px rgb(33 35 32 / .05);
 }
 .log-detail-field input { min-height: 56px; }
+.log-detail-field > label { color: var(--ink); font-family: var(--font-display); font-size: var(--text-lg); font-weight: 400; letter-spacing: -.01em; }
+/* People: − count +, all one row; the number is typed or stepped */
+.people-stepper { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; max-width: 240px; }
+.people-stepper input { text-align: center; font-variant-numeric: tabular-nums; }
+.people-stepper button { display: grid; place-items: center; min-height: 56px; border: 1px solid var(--line-strong); border-radius: 15px;
+  background: var(--surface); color: var(--ink); transition: transform 160ms var(--ease-out); }
+.people-stepper button:active { transform: scale(0.97); }
+.people-stepper button:disabled { color: var(--muted); opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .people-stepper button:active { transform: none; } }
 .log-detail-field textarea { resize: vertical; line-height: 1.45; }
 .log-detail-field input:focus, .log-detail-field textarea:focus { border-color: var(--accent-dark); box-shadow: 0 0 0 3px rgb(10 127 149 / .18); }
 .log-detail-field small { margin-top: -4px; color: var(--muted); font-size: var(--text-xs); }
@@ -1885,14 +1894,6 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .keep-going-stop small b { flex: none; color: var(--accent-dark); }
 
 /* "Who's with you?": three chips above the suggestions; the picked one fills */
-.company { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 2px; }
-.company > span { margin-right: 4px; color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
-.keep-going .company .chip { display: inline-flex; width: auto; } /* not the suggestion-card button layout */
-.company .chip { min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-weight: 500;
-  transition: transform 160ms var(--ease-out), background-color 150ms ease, color 150ms ease; }
-.company .chip:active { transform: scale(.97); }
-.company .chip[aria-checked="true"] { border-color: var(--accent-dark); background: var(--accent-soft); color: var(--accent-dark); box-shadow: inset 0 0 0 1px var(--accent-dark); }
-@media (prefers-reduced-motion: reduce) { .company .chip:active { transform: none; } }
 
 /* glance banner: close and the details chevron stack on the right; the details row opens under the turn */
 .nav-side { display: grid; flex: none; gap: 10px; justify-items: center; } /* room between Hide and the expand arrow, so a slip doesn't hide the turns */
@@ -2063,17 +2064,25 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 
 /* ---------- planning ahead: the day row and start time ---------- */
 .day-plan { display: grid; gap: 8px; margin: 4px 0 12px; }
-.day-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px; scrollbar-width: none; overscroll-behavior-x: contain; }
-.day-row::-webkit-scrollbar { display: none; }
-.day-chip { min-height: 44px; color: var(--ink); transition: transform 160ms var(--ease-out); }
-.day-chip:active { transform: scale(0.97); }
-.day-chip[aria-pressed="true"] { border-color: var(--accent-dark); background: var(--accent-soft); color: var(--accent-dark); box-shadow: inset 0 0 0 1px var(--accent-dark); }
-.day-chip:focus-visible, .time-chip:focus-within { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
+.time-chip:focus-within { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
+/* Day and Walking with: a chip wrapping a native select, so one tap opens the system list. The whole chip is the target
+   (the select is stretched over it); a choice other than the default gets the selected-chip edge, like Open now. */
+.list-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.day-picker, .company-picker { position: relative; min-height: 44px; padding: 0; border-radius: 12px; color: var(--accent-dark); overflow: hidden; }
+.day-picker > svg, .company-picker > svg { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.day-picker > svg:first-child, .company-picker > svg:first-child { left: 12px; }
+.day-picker > svg:last-child, .company-picker > svg:last-child { right: 10px; }
+/* the select is the whole chip, so a tap anywhere on it opens the list */
+.day-picker select, .company-picker select { appearance: none; align-self: stretch; min-height: 42px; padding: 0 30px 0 34px; border: 0;
+  background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.day-picker select:focus, .company-picker select:focus { outline: none; }
+.day-picker:focus-within, .company-picker:focus-within { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
+.day-picker.is-set, .company-picker.is-set { border-color: var(--accent-dark); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-dark); }
+.day-picker.is-set select, .company-picker.is-set select { color: var(--accent-dark); }
 .time-chip { justify-self: start; min-height: 44px; color: var(--accent-dark); }
 .time-chip select { appearance: none; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
 .time-chip select:focus { outline: none; }
 .day-note { margin: 0; color: var(--muted); font-size: var(--text-sm); }
-@media (prefers-reduced-motion: reduce) { .day-chip:active { transform: none; } }
 
 /* ---------- planning ahead: events on the day ---------- */
 .day-events { display: grid; gap: 8px; margin: 0 0 12px; }
@@ -2130,8 +2139,18 @@ html.profile-open, html.profile-open body { overflow: hidden; }
   border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; transition: transform 160ms var(--ease-out); }
 .with-friends-open span { display: grid; gap: 2px; min-width: 0; }
 .with-friends-open small { color: var(--muted); font-size: var(--text-sm); }
+.with-friends-walk { display: grid; gap: 8px; }
+.with-friends-row { display: flex; gap: 8px; align-items: stretch; }
+.with-friends-row .with-friends-open { flex: 1; min-width: 0; }
+.with-friends-open strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.with-friends-delete { display: grid; place-items: center; flex: none; width: 48px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--surface); color: var(--muted); transition: transform 160ms var(--ease-out), color 160ms var(--ease-out); }
+.with-friends-delete[aria-expanded="true"] { color: var(--danger); border-color: currentColor; }
+@media (hover: hover) and (pointer: fine) { .with-friends-delete:hover { color: var(--danger); } }
+.with-friends-delete:active { transform: scale(0.97); }
+.with-friends-delete:disabled { opacity: .5; }
 @media (prefers-reduced-motion: reduce) {
-  .lobby-actions .chip:active, .lobby-people button:active, .with-friends-open:active, .with-friends-link:active { transform: none; }
+  .lobby-actions .chip:active, .lobby-people button:active, .with-friends-open:active, .with-friends-link:active, .with-friends-delete:active { transform: none; }
 }
 .lobby-invite-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .lobby-invite-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; border-bottom: 1px solid var(--line); font-weight: 500; }

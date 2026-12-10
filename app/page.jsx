@@ -15,7 +15,7 @@ import { PlaceProfile } from "./place-profile";
 import { DirectionsPanel } from "./directions-panel";
 import { PlanDetail } from "./plan-detail";
 import { PlanEditor } from "./plan-editor";
-import { DayRow } from "./day-row";
+import { DayPicker, DayPlan } from "./day-row";
 import { EventsSection } from "./events-section";
 import { afterWord, eventEnd, eventsOnDay, lateNight, walkWhen } from "../lib/my-events.mjs";
 import { ProfilePage, RankPrompt } from "./profile";
@@ -229,7 +229,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   useEffect(() => { try { setCompany(localStorage.getItem("routable.company.v1")); } catch {} }, []);
   function chooseCompany(next) {
     setCompany(next);
-    try { localStorage.setItem("routable.company.v1", next); } catch {}
+    try { if (next) localStorage.setItem("routable.company.v1", next); else localStorage.removeItem("routable.company.v1"); } catch {}
   }
   // "Open now" (opt-in): each walk checked against its stops' hours at the time you'd reach them, re-checked each minute.
   const [openNow, setOpenNow] = useState(false);
@@ -1445,6 +1445,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     if (token) setJoinToken(token);
   }, [client]);
+  // friend requests waiting for your answer: a count on the Feed tab, so a request is never missed
+  const friendRequests = social.friendships.filter(row => row.status === "pending" && row.addressee === userId).length;
   const friendList = useMemo(() => social.friendships.filter(row => row.status === "accepted").map(row => otherSide(row, userId)),
     [social.friendships, userId]);
   const [lobby, setLobby] = useState(null);           // the lobby row being edited, or null
@@ -1513,6 +1515,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }
   async function removeFromThisLobby(person) {
     try { await removePerson(client, lobby.id, person.user_id); } catch (error) { setLobbyNotice(lobbyError(error)); }
+  }
+  // from the With friends list: the owner deletes the walk for everyone, anyone else leaves it (same call, leave_lobby)
+  async function deleteLobbyFromList(row) {
+    setLobbyBusy(row.id);
+    try {
+      await leaveLobby(client, row.id);
+      setMyLobbies(old => ({ ...old, joined: old.joined.filter(item => item.id !== row.id) }));
+      setFriendsNotice(row.owner === lobbyMe ? `Deleted “${row.title}”.` : `You left “${row.title}”.`);
+    } catch (error) { setFriendsNotice(lobbyError(error)); } finally { setLobbyBusy(null); refreshLobbies(); }
   }
   async function answerInvite(row, join) {
     setLobbyBusy(row.id);
@@ -1823,17 +1834,20 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             </div>}
             planDay={planDay}
             friendsSlot={lobbyReady && !friendsScope && <WithFriends joined={myLobbies.joined} invited={myLobbies.invited} notice={friendsNotice}
-              onOpen={openFresh} onAccept={row => answerInvite(row, true)} onDecline={row => answerInvite(row, false)} busyId={lobbyBusy}/>}
+              onOpen={openFresh} onAccept={row => answerInvite(row, true)} onDecline={row => answerInvite(row, false)} busyId={lobbyBusy}
+              me={lobbyMe} onDelete={deleteLobbyFromList}/>}
             daySlot={!friendsScope && <>
-              <DayRow days={planDays(clock)} planDay={planDay} onDay={setPlanDay}
-                minutes={planMinutes} onMinutes={setPlanMinutes} note={hoursNote(planDay, clock)}/>
+              <DayPlan planDay={planDay} minutes={planMinutes} onMinutes={setPlanMinutes} note={hoursNote(planDay, clock)}/>
               {eventsOn && (planDay || eventsOnDay(dayEvents, planDays(clock)[0].key).length > 0) &&
                 <EventsSection events={dayEvents} dayKey={planDay ?? planDays(clock)[0].key} now={clock} onPlanAround={planAround}
                   onAdd={event => updateProfile(old => ({ myEvents: [...old.myEvents, event] }))}
                   onRemove={id => updateProfile(old => ({ myEvents: old.myEvents.filter(event => event.id !== id) }))}
                   places={suggestData.places} canSearchGoogle={googleMapsConfigured}/>}
             </>}
-            listControl={<OpenNowChip on={openNow} later={Boolean(planDay)} onToggle={() => setOpenNow(on => !on)}/>}/>}
+            listControl={<div className="list-controls">
+              {!friendsScope && <DayPicker days={planDays(clock)} planDay={planDay} onDay={setPlanDay}/>}
+              <OpenNowChip on={openNow} later={Boolean(planDay)} onToggle={() => setOpenNow(on => !on)}/>
+            </div>}/>}
     </section>
     {showHowTo && walk && <HowItWorks hasFinds={findsForWalk(FINDS, walk).length > 0} walking={step != null}
       onStart={() => { setShowHowTo(false); advance(); }} onClose={() => setShowHowTo(false)}/>}
@@ -1882,8 +1896,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       </button>
       {/* Map | Feed | Profile. Starting a walk lives on Map; logging a past one lives in Profile's Activity. */}
       {feedOn && <button type="button" className="bottom-nav-button" aria-current={showFeed ? "page" : undefined}
+          aria-label={friendRequests > 0 ? `Feed, ${friendRequests} friend ${friendRequests === 1 ? "request" : "requests"} waiting` : undefined}
           onClick={() => { setShowLog(false); setShowProfile(false); setShowFeed(true); }}>
           <HugeiconsIcon icon={UserGroupIcon} size={22}/><span className="bottom-nav-label">Feed</span>
+          {friendRequests > 0 && <span className="nav-count" aria-hidden="true">{friendRequests > 9 ? "9+" : friendRequests}</span>}
         </button>}
       <button type="button" className="bottom-nav-button" aria-current={showProfile || showLog ? "page" : undefined}
         onClick={() => { setShowLog(false); setShowFeed(false); setShowProfile(true); }}>

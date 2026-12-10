@@ -13,6 +13,7 @@ const paths = {
   clock: <><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></>,
   plus: <path d="M5 12h14m-7-7v14"/>,
   minus: <path d="M5 12h14"/>,
+  trash: <path d="M4.5 7h15M10 4h4M6.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-12.5M10 11v6m4-6v6"/>,
   fit: <path d="M8 4H4v4m12-4h4v4m0 8v4h-4m-12-4v4h4"/>,
   locate: <><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></>,
   check: <path d="m5 12 4 4L19 6"/>,
