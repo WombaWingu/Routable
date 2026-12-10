@@ -6,5 +6,8 @@
   "assets": {
     "directory": "./out",
     "not_found_handling": "404-page"
-  }
+  },
+  // Cloudflare's GitHub builds run `npx wrangler preview` (a separate preview URL, never production), which needs
+  // this block even when empty. Production still only changes on a manual `npx wrangler@4 deploy`.
+  "previews": {}
 }
