@@ -12,12 +12,21 @@ export const timeLabel = min => {
   return `${hour % 12 || 12}:${String(min % 60).padStart(2, "0")} ${hour < 12 ? "am" : "pm"}`;
 };
 
-export function DayRow({ days, planDay, onDay, minutes, onMinutes, note = null }) {
+// One chip, not a row of 14: most people plan for today, and the rest is one tap into the system list.
+export function DayPicker({ days, planDay, onDay }) {
+  return <label className={`chip day-picker${planDay ? " is-set" : ""}`}>
+    <Icon name="clock" size={16}/>
+    <select aria-label="Day" value={planDay ?? ""} onChange={event => onDay(event.target.value || null)}>
+      {days.map(day => <option key={day.key} value={day.isToday ? "" : day.key}>{day.label}</option>)}
+    </select>
+    <Icon name="chevronDown" size={14}/>
+  </label>;
+}
+
+// On another day: when you'd set off, and what the hours mean then. Nothing on Today.
+export function DayPlan({ planDay, minutes, onMinutes, note = null }) {
+  if (!planDay && !note) return null;
   return <div className="day-plan">
-    <div className="day-row" role="group" aria-label="Day">
-      {days.map(day => <button key={day.key} type="button" className="chip day-chip"
-        aria-pressed={day.isToday ? !planDay : planDay === day.key} onClick={() => onDay(day.isToday ? null : day.key)}>{day.label}</button>)}
-    </div>
     {planDay && <label className="chip time-chip">
       <Icon name="clock" size={16}/><span>Starting</span>
       <select aria-label="Start time" value={minutes} onChange={event => onMinutes(Number(event.target.value))}>
