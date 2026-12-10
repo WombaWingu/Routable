@@ -10,3 +10,8 @@ Parked from the collectibles brainstorm on 2026-11-29 (the curated-finds version
 - **Group race for finds.** The first friend to photograph a find wins it. Needs shared state between phones.
 - **Open "spot it" prompts.** Generic targets on any walk (a red door, a T sign). No curation needed, but less Boston-specific and hard to verify.
 - **AI photo checking for finds.** Only worth it if the honor system plus a distance check gets abused.
+
+Deferred from /qa on 2026-12-10 (live site):
+
+- **Photo credit cut off on walk-list covers.** The credit chip shows "Joh…", "mo…". Google requires the photo's author to be shown; the walk page shows the full name. Low.
+- **Welcome scene is blank without WebGL.** The 3D scene leaves an empty dark panel when WebGL fails (seen in a headless browser). Check on a real phone in low-power mode before adding a static fallback. Low.
