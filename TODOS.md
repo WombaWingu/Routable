@@ -15,3 +15,8 @@ Deferred from /qa on 2026-12-10 (live site):
 
 - **Photo credit cut off on walk-list covers.** The credit chip shows "Joh…", "mo…". Google requires the photo's author to be shown; the walk page shows the full name. Low.
 - **Welcome scene is blank without WebGL.** The 3D scene leaves an empty dark panel when WebGL fails (seen in a headless browser). Check on a real phone in low-power mode before adding a static fallback. Low.
+
+Deferred from /plan-ceo-review on 2026-12-10 (API cost balance). Revisit after the Dec 13 notes.
+
+- **Our own cover photos for the curated walks.** A browse visit loads about 7 Google photos ($0.007 each after 1,000 free a month), so photos are the first limit we'd hit. Licensed or team-shot covers for the curated walks would remove most of them. Effort M (sourcing photos plus credits). Deferred because of the feature freeze until Dec 13.
+- **Load reviews only when opened.** RICH_FIELDS (lib/place-profile.mjs:9-13) asks for reviews on every place tap, which bills at the highest Places tier. Fetch reviews only when the reviews section is opened. Effort S. It changes UI behaviour, so it waits until after the freeze.
