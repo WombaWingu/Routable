@@ -4,6 +4,17 @@ The gate: by 31 January 2027, ten testers from outside the team finish a walk, a
 
 This is a **feasibility check, not a retention result**. Ten to thirty people can show that the loop works end to end and where it breaks. They cannot show a repeat rate, an A/B lift or product-market fit. Report counts with their denominators ("4 of 10"). Never report a bare percentage.
 
+## Decided before any data (19 December 2026)
+
+The founder fixed these rules before the first outside tester and before analytics was switched on, so they can't be tuned to the results. Sources: PROGRESS.md decisions 12 and 15; the reasons are in `docs/reviews/2026-12-19-p0-specs-review.md`, F5.
+
+- **The gate above governs 31 January, as written:** a *start* of a *different* walk, on a later day, unprompted by the team.
+- **The 30-day north star** (decision 12) is a different measure: a *completed* walk on a later day within 30 days of the first completion. The same route counts, and so do the app's own prompts; only the team's prompts are excluded.
+- **Each is reported next to the other, never instead of it.** So are the variants: a different route only, self-prompted only, and partial walks with 2 or more stops.
+- **Who counts.** Only enrolled testers count toward the gate. Each tester opens a personal link once, and their events carry that tester code. The table linking each code to a name stays in the tester sheet, never in the database. Numbers for all traffic are secondary.
+- **Switching off.** Someone who switches analytics off sends one last "analytics off" note and nothing after it. From that day they count as *not observed*, not as *not returning*.
+- **What the gate is.** On 31 January it is an existence check with counts and their denominators ("1 of 10"), not a rate: most testers' 30-day windows will still be open.
+
 ## What gets recorded
 
 `walk_events` (migration `20261219014557_walk_history_and_events.sql`) gets one row when a walk starts and one when it finishes:

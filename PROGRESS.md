@@ -63,12 +63,21 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
     - Choices: re-encode them or remove them, and optionally narrow the avatar bucket to JPEG (a migration).
     - New uploads keep 2048 px JPEG copies (avatars 512 px), not originals: the lead's call (Op 12).
 
-15. From the spec review (Op 13); asked 19 Dec, with recommendations:
+15. ~~From the spec review (Op 13).~~ **Decided 19 Dec ("Yes, all five"), as recommended.** The rules are written into `docs/memos/go-no-go-measurement.md` before any data exists. The questions were:
     - **Accounts for outside testers (D1).** Supabase's built-in email only reaches the team's addresses, so an outside tester most likely can't confirm an account today, and a guest can't become one. Options: custom email sending from a domain you control, or Google sign-in.
     - **Which definition governs the 31 January gate (D2).** The memo's (a tester *starts* a *different* walk, unprompted) or decision 12's (a *completed* walk, the same route counts).
     - **Tester codes (D3),** so the gate counts only enrolled testers.
     - **A final "analytics off" note (D4),** so people who switch analytics off count as not observed rather than as not returning.
     - **CAPTCHA on guest sign-in (D7).**
+    - **The answers:**
+      - **D1:** custom email sending from a domain you own, through a free email service.
+        - You create that account, and you paste its key into Supabase's SMTP settings, because a key is a credential the team never enters.
+        - The team gives you every other value and then checks it works.
+        - Turning on manual linking, so a guest can become an account, is a production step for later.
+      - **D2:** the memo's gate governs 31 January; decision 12 governs the 30-day north star. Each is reported next to the other.
+      - **D3:** testers are counted by tester codes, each from a personal link opened once.
+      - **D4:** switching analytics off sends one last note, so that person counts as not observed.
+      - **D7:** no CAPTCHA for the pilot. Turn it on before any public launch.
 
 Product, privacy and cost (after wave 2's directions and specs):
 9. Sync design: per-item rows, now specified (`docs/designs/2026-12-19-p0-sync-foundation.md` §14, Op 9).
