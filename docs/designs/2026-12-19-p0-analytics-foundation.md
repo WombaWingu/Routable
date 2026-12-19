@@ -407,7 +407,7 @@ All views follow the same rules:
 - They count **people** after exclusions, except activation and social conversion, which count **browsers** (re-review F24, §4). The north star and the gate also have an **enrolled-tester** line, one unit per tester code (re-review F30).
 - Days are Boston days. "Later day" means a later `occurred_on`.
 - **One censoring rule,** `analytics.window_outcome(opened, success, days, off_on)`:
-  - A window closes at *window + 7 days* after it opens. The 7 days are grace for events queued offline (decision 18); first-walk completion, whose 12 hours end by the next day, closes 8 days after the start.
+  - A window closes at *window + 8 days* after it opens: an event dated its last day can arrive up to 7 days later (decision 18's grace for events queued offline), so it is final from the 8th day after (re-check L1; *window + 7* closed it a day early). First-walk completion, whose 12 hours end by the next day, closes 9 days after the start.
   - A success seen inside the window is `succeeded` once the window has closed, `succeeded_window_open` until then.
   - Someone who switched analytics off inside the window is `switched_off` (D4): not observed, never "not returning".
   - Otherwise it is `not_yet_observed` until the window closes, then `not_within_<n>_days`.
@@ -415,15 +415,15 @@ All views follow the same rules:
 
 | View | Numerator | Denominator | Window (closes after) |
 |---|---|---|---|
-| `north_star_30d` (**the headline**, decision 12) | first completers whose **different walk session completed** on a **later day** within 30 days, the same route included, with any cue except `team` | first completers whose window has closed | 30 days (32) |
-| `north_star_30d_different_route` | the same, but the second walk's `walk_id` differs from every walk completed on the first day (re-review F26) | the same | 30 days (32) |
-| `north_star_30d_self_only` | the same, but the second walk had no prompt of any kind (cue `self`) | the same | 30 days (32) |
-| `north_star_30d_partial_2plus` | the same, but a walk ended early after 2+ stops also counts, as the first or the second | the same | 30 days (32) |
-| `second_start_30d` | the same as the headline, with a *start* instead of a completion | the same | 30 days (32) |
-| `activation_7d` | browsers whose first `walk_started` falls within 7 days of their first `app_opened` | browsers whose window has closed | 7 days (9) |
-| `first_walk_completion` | first walk sessions completed within 12 h of their start (`ms_since_start`, measured on the device) | first walk sessions observed for 3+ days | 12 h (3 days, because there is no time of day) |
-| `memory_retrieval_30d` | people who viewed a memory 8+ days old within 30 days of their first memory | people whose window has closed | 30 days (32) |
-| `social_conversion_14d` | recipients' browsers that started a walk within 14 days of first opening a shared link | browsers whose window has closed | 14 days (16) |
+| `north_star_30d` (**the headline**, decision 12) | first completers whose **different walk session completed** on a **later day** within 30 days, the same route included, not prompted by the team (`unit_prompts`) | first completers whose window has closed | 30 days (38) |
+| `north_star_30d_different_route` | the same, but the second walk's `walk_id` differs from every walk completed on the first day (re-review F26) | the same | 30 days (38) |
+| `north_star_30d_self_only` | the same, but the second walk had no prompt of any kind (cue `self`) | the same | 30 days (38) |
+| `north_star_30d_partial_2plus` | the same, but a walk ended early after 2+ stops also counts, as the first or the second | the same | 30 days (38) |
+| `second_start_30d` | the same as the headline, with a *start* instead of a completion | the same | 30 days (38) |
+| `activation_7d` | browsers whose first `walk_started` falls within 7 days of their first `app_opened` | browsers whose window has closed | 7 days (15) |
+| `first_walk_completion` | first walk sessions completed within 12 h of their start (`ms_since_start`, measured on the device) | first walk sessions observed for 9+ days | 12 h (9 days: there is no time of day, so it ends the next day, plus the 8-day close) |
+| `memory_retrieval_30d` | people who viewed a memory 8+ days old within 30 days of their first memory | people whose window has closed | 30 days (38) |
+| `social_conversion_14d` | recipients' browsers that started a walk within 14 days of first opening a shared link | browsers whose window has closed | 14 days (22) |
 | `recommendation_acceptance_weekly` | suggestion-sourced opens started in the same app open | suggestions shown | per Boston week |
 | `decision_time_weekly` | median and range of `ms_since_open` at the first start of an app open | app opens with a start | per Boston week; no target |
 | `api_spend_weekly` | estimated Google spend (prices must match `PRICE_USD` in `lib/api-budget.mjs`) | completed walks | per Boston week |
@@ -443,7 +443,7 @@ All views follow the same rules:
 - **Also shown:** finishers still inside their 30 days, and finishers who switched off without a second start.
 - **Columns:** `people` (enrolled), `finished_a_walk`, `started_a_different_walk`, `of_which_after_own_cue_can_overlap`, `of_which_from_link_or_feed_can_overlap`, `finishers_inside_30_days`, `finishers_switched_off`, and `reading`.
 - **It is labelled "existence, not a rate":** counts with their denominators. Window-open cases are included, because on 31 January almost every tester is still inside their window. `reading` also says the two "of which" counts can overlap.
-- **Final from 7 February 2027:** a start on or before 31 January can arrive up to 7 days late (decision 18), so the rows can still grow until then; `reading` says so.
+- **Final from 8 February 2027:** a start dated 31 January can arrive up to 7 days late, on 7 February (decision 18), so the rows can still grow until then; `reading` says so (re-check L1; it said 7 February, a day early).
 - *Calendar events:* a start from a calendar reminder arrives with `origin` `saved` or `today` today. Until a calendar entry point sets its own `origin`, those count as "own cue" only through `today`. Recorded so the gap isn't mistaken for a result.
 
 **Team prompts** (`analytics.unit_prompts`; re-check H1): every dated entry in `analytics.team_prompts` (by person) or `analytics.tester_prompts` (by tester code, F13: the team doesn't know a guest tester's person id) that reaches a unit: by person for any of its people, by code for any code they carried, from any device or session (re-review F25). A start is prompted when such an entry is dated from the unit's first walk day through the start's day, both included. Prompted starts never count as a return in the gate, the north star and its variants, or `second_start_30d`. It isn't a cue of the session, because it depends on the unit's first walk, which for a tester may be on another device. *(Before: a `team` cue for an entry within 7 days before the start, which missed a prompt 8+ days back and dropped a start after an onboarding message before the first walk.)*
@@ -485,7 +485,7 @@ The decision rules are the researcher's proposals (research §6 and §10), to be
 
 ## 8. Validation [PGlite 0.3.16, Postgres 17.5]: 71/71
 
-Run on the 19 repo migrations (as renamed to production's versions), then the companion's m1, then this m2; one check applies m2 without m1. Every check passes. Fixtures that seed history write each event as received on its own day (`seedEvents` in the harness), since `log_events` takes nothing more than 2 days late.
+Run on the 19 repo migrations (as renamed to production's versions), then the companion's m1, then this m2; one check applies m2 without m1. Every check passes. Fixtures that seed history write each event as received on its own day (`seedEvents` in the harness), since `log_events` takes nothing more than 7 days late (decision 18).
 
 **`analytics.test.mjs` (27):**
 - **Applying:** m2 applies after m1, and applies again unchanged.
@@ -504,7 +504,7 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
   - a browse-only visitor can erase this install's events
   - deleting walk history also erases the person's analytics (decision 12)
 - **Metrics:**
-  - activation 7 d, per browser: a start 5 days after the first open succeeds, one 10 days after doesn't, a start 10 days ago is a success with its window still open (it closes at 14 days, decision 18), and 3 days of follow-up is not yet observed
+  - activation 7 d, per browser: a start 5 days after the first open succeeds, one 10 days after doesn't, a start 10 days ago is a success with its window still open (it closes at 15 days, decision 18 and re-check L1), and 3 days of follow-up is not yet observed
   - the north star per person matches the definitions across the synthetic timelines: windows, same day, day 35, partial, team prompts, open windows, a resumed walk
   - an internal device never appears
   - a guest who claims their walks into the account is one person
@@ -587,7 +587,7 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 - `window_outcome` closes a 30-day window at 37 days and a 7-day one at 14
 - first-walk completion: unfinished 7 days on is not yet observed, 8 days on not within 12 hours
 - after the prune, an event dated the erasure day from another browser and sent 7 days later is still ignored; records go after 14 days
-- one tester counted once as a different walk and under both cues; the gate's columns and `reading` say the counts can overlap and are final from 7 February
+- one tester counted once as a different walk and under both cues; the gate's columns and `reading` say the counts can overlap and are final from 8 February (re-check L1)
 
 **Tests in the repo:**
 
@@ -611,8 +611,8 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 6. **Tester codes** (D3): a personal `?tester=` link, `analytics.pilot_testers` with no names, and a gate that counts only enrolled codes.
 7. **Switching off** (D4): one last `analytics_off`, then nothing, and "not observed" in every view.
 8. **Analytics ships before the sync client** (O2, the lead).
-   - **The app stops writing `walk_events` once the analytics client ships** (the lead, 19 Dec): `walk_started` and `walk_ended` carry the same facts. Until then the table has a daily cap of 200 rows per person, counted by the server's insert time (`20261219190200_walk_events_daily_cap.sql`, re-review F35). Existing rows stay the person's own log, for export and "Delete my walk history".
-9. **Decision 18** (the founder, "Yes, all three"): activation and social conversion count browsers (§7.2); the gate counts a tester under every cue, and its columns say the counts can overlap; events may arrive up to 7 days late, so windows close at *window + 7 days*, erasure records are kept 14 days, and the gate is final from 7 February 2027.
+   - **The app stops writing `walk_events` once the analytics client ships** (the lead, 19 Dec): `walk_started` and `walk_ended` carry the same facts. Until then the table has a daily cap of 200 rows per person, counted by the server's insert time (`20261219232505_walk_events_daily_cap.sql`, live since 19 Dec; re-review F35). Existing rows stay the person's own log, for export and "Delete my walk history".
+9. **Decision 18** (the founder, "Yes, all three"): activation and social conversion count browsers (§7.2); the gate counts a tester under every cue, and its columns say the counts can overlap; events may arrive up to 7 days late, so windows close at *window + 8 days* and the gate is final from 8 February 2027 (re-check L1 corrected *+ 7* and 7 February, each a day early), and erasure records are kept 14 days.
 10. **Pilot testers stay guests** (decision 17): no accounts at enrolment; a tester can re-enter their code in Profile, and `tester_code_entered` counts how often (§3).
 11. **The lead's calls on the re-review:** the visitor cap at pilot scale (10,000 a day); the anonymous-user cleanup held until F32 was fixed; m2 applied after these fixes, and analytics switched on only after O7 passes; m1 waits for the sync client.
 

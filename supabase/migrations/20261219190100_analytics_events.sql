@@ -403,7 +403,8 @@ select distinct u.population, u.unit, t.prompted_on from analytics.units u
 create or replace view analytics.switched_off as
 select person_id, min(occurred_on) as off_on from analytics.events_eligible where name = 'analytics_off' group by 1;
 
--- One censoring rule for every windowed metric. A window closes `days` + 7 days after it opens (7 days' grace for events
+-- One censoring rule for every windowed metric. A window closes `days` + 8 days after it opens: an event dated its last
+-- day can still arrive 7 days later, so it is final from the 8th day after (re-check L1; 7 days' grace for events
 -- queued offline, the most log_events accepts; decision 18); until then a unit is "not yet observed", never churn. A
 -- success seen stays a success. Someone who switched analytics off inside the window is 'switched_off': not observed,
 -- never "not returning" (D4).
@@ -411,9 +412,9 @@ create or replace function analytics.window_outcome(opened date, success date, d
 returns text language sql stable set search_path = '' as $$
   select case
     when success is not null and success <= opened + days then
-      case when (now() at time zone 'America/New_York')::date - opened >= days + 7 then 'succeeded' else 'succeeded_window_open' end
+      case when (now() at time zone 'America/New_York')::date - opened >= days + 8 then 'succeeded' else 'succeeded_window_open' end
     when off_on is not null and off_on <= opened + days then 'switched_off'
-    when (now() at time zone 'America/New_York')::date - opened >= days + 7 then 'not_within_' || days || '_days'
+    when (now() at time zone 'America/New_York')::date - opened >= days + 8 then 'not_within_' || days || '_days'
     else 'not_yet_observed' end
 $$;
 revoke all on function analytics.window_outcome(date, date, integer, date) from public, anon, authenticated;
@@ -493,13 +494,13 @@ comment on view analytics.activation_7d is 'v1 2026-12-19 (decided): first app o
 
 -- first walk completed within 12 hours of its start, from the duration measured on the device (no clock times needed);
 -- of two walks started on the first day, the better result, so row order never decides it (review F26). The 12 hours end
--- by the next day at the latest, and close 7 days after that (decision 18)
+-- by the next day at the latest, and close on the 8th day after that (decision 18; re-check L1)
 create or replace view analytics.first_walk_completion as
 with today as (select (now() at time zone 'America/New_York')::date as d)
 select distinct on (w.person_id) w.person_id, w.walk_session, w.started_on, w.outcome,
   case when w.completed_after_ms is not null and w.completed_after_ms <= 43200000 then 'completed_within_12h'
        when o.off_on is not null and o.off_on <= w.started_on + 1 then 'switched_off'
-       when today.d - w.started_on >= 8 then case when w.outcome = 'partial' then 'partial' else 'not_within_12h' end
+       when today.d - w.started_on >= 9 then case when w.outcome = 'partial' then 'partial' else 'not_within_12h' end
        else 'not_yet_observed' end as result
 from analytics.walk_sessions w cross join today left join analytics.switched_off o using (person_id)
 order by w.person_id, w.started_on, w.completed_after_ms nulls last, w.outcome, w.walk_session;
@@ -567,7 +568,8 @@ comment on view analytics.api_spend_weekly is 'v1 2026-12-19 (decided): per Bost
 -- testers who finished a walk, and of them who then started a different walk (a walk_id other than every walk finished
 -- on their first day) on a later Boston day with no team prompt. Cues they set up themselves and shared links are shown
 -- as "of which", not removed; a tester whose different walks came from both counts under both, so the two can overlap
--- (decision 18). Events arrive up to 7 days late, so the counts are final from 7 February 2027.
+-- (decision 18). Events arrive up to 7 days late, so one dated 31 January can land on 7 February: the counts are final
+-- from 8 February 2027 (re-check L1).
 -- A tester is a code (one personal link), so a tester's devices count once. An existence
 -- check with denominators, not a rate: window-open cases are included and shown. All traffic is the secondary line.
 create or replace view analytics.gate_2027_01_31 as
@@ -596,7 +598,7 @@ select p.population,
   'existence, not a rate: counts with their denominators; window-open cases included; the two of_which counts can overlap '
     '(a tester counts under every cue they started from); a tester''s walks count from the enrolment day, the first day any of '
     'their browsers or accounts carried the code, by any of them (decision 19); unprompted: no team prompt dated from the '
-    'first walk''s day through the start''s day; final from 7 February 2027 (events arrive up to 7 days late)' as reading
+    'first walk''s day through the start''s day; final from 8 February 2027 (an event dated 31 January can arrive up to 7 February)' as reading
 from (values ('enrolled testers'), ('all traffic')) p(population)
 cross join today
 left join firsts f on f.population = p.population

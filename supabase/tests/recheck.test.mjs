@@ -55,3 +55,22 @@ const erasures = async () => (await q(`select count(*)::int n from private.analy
     near.inserted === 50 && near.capped === 50 && at.inserted === 0 && at.capped === 100 && others.every(r => r.inserted === 10),
     JSON.stringify({ near, at, others }));
 }
+
+// --- L1: a window is final from the 8th day after its last day, when nothing dated inside it can still arrive -------------
+{
+  const shift = (day, k) => { const t = new Date(`${day}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
+  const L = await (async () => { const id = uuid(); await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${id}@example.invalid`]); return id; })();
+  const I = uuid(), ws = uuid(), first = shift(today, -37);
+  await db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, received_on, app_version, had_session)
+    values ($1, $2, $3, $4, 0, 'walk_started', $5, $6, $6, 't', true), ($7, $2, $3, $4, 1, 'walk_ended', $8, $6, $6, 't', true)`,
+    [dayUuidV7(first), I, L, uuid(), { walk_session: ws, walk_id: "freedom-trail", source_kind: "premade", origin: "catalogue" }, first,
+     dayUuidV7(first), { walk_session: ws, status: "completed", stops_reached: 4, stops_total: 4, ms_since_start: 3600000 }]);
+  const north = async () => (await q(`select outcome from analytics.north_star_30d where person_id = $1`, [L]))[0]?.outcome;
+  const before = await north();
+  const ws2 = uuid(), day30 = shift(first, 30);   // the window's last day, 7 days ago: still accepted today
+  const late = await log(L, [{ ...ev("walk_started", { walk_session: ws2, walk_id: "harborwalk", source_kind: "premade", origin: "catalogue" }, { install: I, day: day30 }) },
+    { ...ev("walk_ended", { walk_session: ws2, status: "completed", stops_reached: 4, stops_total: 4, ms_since_start: 3600000 }, { install: I, day: day30 }) }]);
+  const after = await north();
+  ok("L1: a first walk 37 days ago without a second is not yet a 'no', because a walk dated its window's last day can still arrive, and does",
+    before === "not_yet_observed" && late.inserted === 2 && after === "succeeded_window_open", JSON.stringify({ before, late, after }));
+}
