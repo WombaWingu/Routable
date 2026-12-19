@@ -132,9 +132,11 @@ test.describe("a walk in progress on a wide screen", () => {
 });
 
 // F9 (durability spec, 2026-12-19): the walk-ended toast cut the stop name off ("Charles River Esplan…"). It wraps
-// to two lines instead, at 390 and 320.
-for (const width of [390, 320]) test(`${width}px: the walk-ended toast names the whole stop, wrapping instead of cutting it off`, async ({ page }) => {
+// instead, at 390 and 320, and grows at large text (N4, re-review 2026-12-19: 150% and 200% still cut it).
+for (const [width, textSize] of [[390, 100], [320, 100], [390, 150], [320, 200]]) test(`${width}px, ${textSize}% text: the walk-ended toast names the whole stop, wrapping instead of cutting it off`, async ({ page }) => {
   await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+  if (textSize !== 100) await page.addInitScript(size => document.addEventListener("DOMContentLoaded", () =>
+    document.head.append(Object.assign(document.createElement("style"), { textContent: `html { font-size: ${size}% !important; }` }))), textSize);
   await page.goto("/?walk=esplanade-sunset-loop");
   await page.getByRole("button", { name: "Start walk" }).click();
   await page.getByRole("button", { name: "I’m here" }).click();

@@ -109,6 +109,24 @@ test.describe("320×568, 200% text", () => {
   });
 });
 
+// O1 (re-review 2026-12-19): at 390 with 200% text Resume walk was the narrower button, on two lines, beside a one-line
+// Start over. The main action is never the smaller one: side by side it's the wider, and stacked both are full width.
+for (const [width, height, textSize] of [[390, 844, 100], [390, 844, 200], [320, 568, 200]]) {
+  test(`${width}px, ${textSize}% text: Resume walk is never narrower than Start over`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => localStorage.setItem("routable.walkSession.v1.guest", JSON.stringify({ walkId: "freedom-trail-lite",
+      step: 1, arrived: false, skipped: [], run: null, at: Date.now() })));
+    await page.goto("/?walk=freedom-trail-lite");
+    if (textSize !== 100) await page.addStyleTag({ content: `html { font-size: ${textSize}% !important; }` });
+    const resume = page.getByRole("button", { name: "Resume walk" });
+    await expect(resume).toBeVisible();
+    await page.waitForTimeout(400);
+    const [r, s] = [await resume.boundingBox(), await page.getByRole("button", { name: "Start over" }).boundingBox()];
+    expect(r.width, `Resume ${JSON.stringify(r)}, Start over ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(s.width - 1);
+    if (r.width > s.width + 1) expect(Math.abs(r.y - s.y), "side by side when Resume is wider").toBeLessThan(2);
+  });
+}
+
 // N2, N3, N10 (re-review 2026-12-19): a resumed walk records what it would have without the reload.
 const profileOf = page => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile") ?? "{}"));
 async function finishWalk(page) {
