@@ -152,7 +152,8 @@ revoke all on function public.put_profile_items(jsonb, bigint) from public, anon
 grant execute on function public.put_profile_items(jsonb, bigint) to authenticated;
 
 -- 3. "Delete my walk history" (the designer's 4A scope): every item but settings, the walk log, logged walks with their
---    stops and photo rows, walks shared with friends, and the legacy row, in one transaction. One marker remains, so a
+--    stops and photo rows, walks shared with friends, and the legacy row (read-only after the sync deploy, kept 90 days
+--    as a backup: sync spec §6), in one transaction. One marker remains, so a
 --    device that hasn't heard can't write the old history back. Photo files can't be deleted from SQL
 --    (storage.protect_objects_delete), so their paths are queued for the person's own devices to remove (section 7).
 create table if not exists public.file_deletions (
@@ -225,23 +226,7 @@ end $$;
 revoke all on function public.confirm_file_deletions() from public, anon;
 grant execute on function public.confirm_file_deletions() to authenticated;
 
--- 4. Legacy row during the migration window: server clock on every write; refused once the account has been reset in
---    the new store (an old tab must not write deleted history back into the backup).
-create or replace function private.profile_state_guard()
-returns trigger language plpgsql security definer set search_path = '' as $$
-begin
-  if exists (select 1 from public.profile_items p where p.user_id = new.user_id and p.key = 'reset:all') then
-    raise exception 'Reload Routable to keep saving your walks.' using errcode = '55000';
-  end if;
-  new.updated_at := now();
-  return new;
-end $$;
-revoke all on function private.profile_state_guard() from public, anon, authenticated;
-drop trigger if exists profile_state_guard on public.profile_state;
-create trigger profile_state_guard before insert or update on public.profile_state
-  for each row execute function private.profile_state_guard();
-
--- 5. Guest -> existing account. While still a guest, the device registers a secret it made; after signing in it
+-- 4. Guest -> existing account. While still a guest, the device registers a secret it made; after signing in it
 --    redeems the secret. Only the guest session can register a claim on its own rows, and only the holder of the
 --    secret can redeem it, once, within 24 hours (the secret sits beside the guest's refresh token, which already
 --    grants more than this; 24 h lets the outbox retry a redeem that failed offline).
@@ -330,7 +315,7 @@ end $$;
 revoke all on function public.redeem_guest_claim(text, uuid[], boolean) from public, anon;
 grant execute on function public.redeem_guest_claim(text, uuid[], boolean) to authenticated;
 
--- 6. Photos of claimed walks stay in the guest's folder (Storage can't rename across owners from SQL), so reading and
+-- 5. Photos of claimed walks stay in the guest's folder (Storage can't rename across owners from SQL), so reading and
 --    deleting also follow ownership of the activity_photos row. Uploads stay own-folder only.
 --    That is safe only if a row can't point at someone else's file (review F1): a client may write a photo row only for
 --    a file in its own folder for that walk, <uid>/<activity id>/..., as lib/log-excursion.mjs builds it. A claim moves

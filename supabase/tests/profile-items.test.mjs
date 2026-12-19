@@ -128,15 +128,21 @@ ok("D5/L2: a device that hasn't seen the reset writes nothing; it is told 'reset
   staleCreate.length === 1 && staleCreate[0].outcome === "reset" && Number(staleCreate[0].item_version) === marker && leaked === 0);
 const ackCreate = one(await put(A, [{ key: "walk:offline-1", value: { status: "completed", walkId: "esplanade" } }], marker));
 ok("after acknowledging the reset, the device's kept walk lands (policy decided on the device)", ackCreate.outcome === "applied");
-const oldClient = await fails(() => as(A, `insert into public.profile_state (data) values ('{"completions":[{"id":"old"}]}') on conflict (user_id) do update set data = excluded.data`));
-ok("an old cached client can't write deleted history back into the legacy row after a reset", Boolean(oldClient), oldClient ?? "");
 const marker2 = Number((await as(A, `select public.reset_walk_history() as m`)).rows[0].m);
 ok("a second reset gets a newer marker", marker2 > marker);
 
-// --- legacy row: server clock ------------------------------------------------------------------------------------------------
-await as(B, `insert into public.profile_state (data, updated_at) values ('{"completions":[]}', '2001-01-01')`);
-const bState = (await db.query(`select updated_at > now() - interval '1 minute' as fresh from public.profile_state where user_id = $1`, [B])).rows[0];
-ok("legacy profile_state.updated_at is the server's clock, whatever the client sends", bState.fresh === true);
+// --- legacy row after the sync deploy (O1): the deploy's revoke, then old tabs can't write; the import can still read ---
+const L = "00000000-0000-4000-8000-0000000000c1"; // an account of its own: it gets reset here
+await db.query(`insert into auth.users (id, email) values ($1, 'l@example.invalid')`, [L]);
+await as(L, `insert into public.profile_state (data) values ('{"completions":[{"id":"before-deploy"}]}')`);
+await db.exec(`revoke insert, update on public.profile_state from authenticated`); // sync spec §11, the deploy step
+const oldTab = await fails(() => as(L, `insert into public.profile_state (data) values ('{"completions":[]}') on conflict (user_id) do update set data = excluded.data`));
+const imported = (await as(L, `select data -> 'completions' -> 0 ->> 'id' id from public.profile_state`)).rows[0]?.id;
+await as(L, `select public.reset_walk_history()`);
+const legacyLeft = (await db.query(`select count(*)::int n from public.profile_state where user_id = $1`, [L])).rows[0].n;
+ok("after the deploy's revoke an old tab can't write the legacy row, the new build can still read it to import, and a reset still deletes it",
+  /permission denied/.test(oldTab ?? "") && imported === "before-deploy" && legacyLeft === 0, `${oldTab}; read ${imported}; left ${legacyLeft}`);
+await db.exec(`grant insert, update on public.profile_state to authenticated`); // the rollback, so later tests see today's grants
 
 // --- guest -> existing account claim -----------------------------------------------------------------------------------------
 await db.exec(`insert into storage.buckets (id, name) values ('activity-photos', 'activity-photos') on conflict do nothing`);
