@@ -100,7 +100,8 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - critical reviewer: independent review of `fix/p0-integrity` (`75816ef..0df2207`);
-  - a second critical reviewer, in a fresh context: independent review of the two specs before any build.
+  - a second critical reviewer, in a fresh context: independent review of the two specs before any build;
+  - engineer, in `../Routable-sync` (`feat/p0-sync`): the SQL and its tests only (Op 10). No client code until the spec review is in.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -116,6 +117,22 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 10 · 2026-12-19 · Sync build started: worktree, PGlite on Postgres 17, the first finding
+
+- **Approval:** your six build decisions ("Yes, all six"), recorded in decisions 9 and 12 before any analytics data exists.
+- **Worktree:** `../Routable-sync` on branch `feat/p0-sync`, made from `5656919`.
+- **Dependency:** `@electric-sql/pglite` 0.3.16, a dev dependency of about 21 MB, pinned exactly (`881a990`).
+  - It reports PostgreSQL 17.5 (`server_version_num` 170005).
+  - Production runs 17.12, so the SQL tests now run on the same major version. The specs' suites had run on PGlite 0.6.3, which is Postgres 19.
+- **The specs' suites on Postgres 17.5** (copies; the originals are untouched): sync 48/48, interleavings 4/4, backfill 10/10, analytics 23/24.
+- **The failure, and what it exposed:**
+  - The analytics test reads the event id's date with `uuid_extract_timestamp()`. On Postgres 17 that returns null for version-7 UUIDs; it handles them only from 18. `uuidv7()` doesn't exist on 17 either. Both were confirmed on 0.3.16.
+  - The migration doesn't call either function, so the test, not the SQL, is wrong on 17.
+  - It also exposed a gap. The spec says the database refuses time of day, but nothing stops a client from sending an event id whose timestamp carries it. Truncating the id is left to the app.
+  - Both go to the engineer: the test first, then a database check.
+- **Scope of this step:** the migrations and SQL tests in the repo, run by `npm test` on Postgres 17. Client code waits for the independent spec review.
+- **Production:** untouched.
 
 ### Op 9 · 2026-12-19 · Sync and analytics foundations specified (engineer, P0 wave 2)
 
