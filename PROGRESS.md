@@ -73,7 +73,7 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
       - **D1:** custom email sending from a domain you own, through a free email service.
         - You create that account, and you paste its key into Supabase's SMTP settings, because a key is a credential the team never enters.
         - The team gives you every other value and then checks it works.
-        - **19 Dec, 21:37 UTC:** the founder saved the SMTP settings. The Auth logs show the configuration reloading and the email limit moving off the built-in sender's 2 an hour. The test sign-up is still to come; at 21:39 there had been no sign-up or email since the morning.
+        - **19 Dec, 21:37 UTC:** the founder connected Supabase to Resend, not Gmail (founder's message). Resend sends only to its own account's address, from `onboarding@resend.dev`, until a domain is verified in Resend, so testers would get nothing without one. Asked whether a domain is verified. The Auth logs show the configuration reloading and the email limit moving off the built-in sender's 2 an hour. The test sign-up is still to come; at 21:39 there had been no sign-up or email since the morning.
         - **Unsettled:** whether a guest becoming an account by email needs "manual linking" turned on.
           - Supabase's anonymous sign-in guide says converting a guest needs it.
           - The engineer reads the identity-linking guide as needing it only for OAuth.
