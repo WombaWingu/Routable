@@ -62,7 +62,9 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
 
 Product, privacy and cost (after wave 2's directions and specs):
 9. Sync design: per-item rows, now specified (`docs/designs/2026-12-19-p0-sync-foundation.md` §14, Op 9).
-    - Before the build: whether guests sync too (`SYNC_GUESTS`; recommended: not in P0), and adding PGlite as a dev dependency (a package download).
+    - Before the build, decided 19 Dec ("Yes, all six"):
+      - no guest sync in P0, so `SYNC_GUESTS` stays off and Safari guests get the 7-day warning (decision 10);
+      - add PGlite 0.3.16 as a dev dependency, kept only if it reports Postgres 17 like production.
     - Later, each with its own yes:
       - applying the migrations and deploying;
       - stages 2 and 3 of retiring the old backup;
@@ -81,11 +83,15 @@ Product, privacy and cost (after wave 2's directions and specs):
     - Safari guests are told about the 7-day rule.
 11. ~~Sign-out, guest walks into an account, deletion versus an offline phone.~~ Folded into 10.
 12. Analytics, now specified (`docs/designs/2026-12-19-p0-analytics-foundation.md` §9, Op 9).
-    - Before the build:
-      - the consent default;
-      - EU time zones;
-      - whether "Delete my walk history" also erases analytics;
-      - the metric definitions (second walk, which cues count, what counts as meaningful), fixed before any data arrives.
+    - Before the build, decided 19 Dec ("Yes, all six"):
+      - **Consent:** analytics is on, with a one-line notice at first launch and an off switch in Profile. Pilot testers also sign a research consent.
+      - **EU time zones:** a device in a `Europe/*` time zone sends nothing. The research suggests a lawyer check this before a public launch.
+      - **Deletion:** "Delete my walk history" also erases that person's analytics.
+      - **Metric definitions,** fixed now, before any data exists:
+        - a second walk is any completed walk on a later day within 30 days of the first completion, and the same route again counts;
+        - walks the app prompted count, and only the team's own are excluded;
+        - only completed walks count as meaningful.
+      - **Reported alongside, never instead:** a different route only, self-prompted only, and partial walks with 2+ stops.
     - Later, each with its own yes: retention by hand or with `pg_cron`, adding the team's ids, deploying with analytics on.
 13. Discovery imagery and Google terms: no Google photos on the list, the cover source, replacing stored Google content in `routes.json`, the attribution exception to DESIGN.md, a Places UI Kit trial, a capped live billing check, the daily photo quota.
 14. A walk in progress: may people look at another walk while one runs (that needs a "back to your walk" control); where a walk waiting for Resume shows up; whether starting a different walk replaces it (today it does: one at a time).
