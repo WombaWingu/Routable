@@ -32,5 +32,32 @@ test("the finished walk is in history once, and survives a reload", async ({ pag
   await expect.poll(count).toBe(1);
   await page.goto("/"); // the walk's own page hides the tab bar
   await page.getByRole("button", { name: "Profile" }).click();
-  await expect(page.getByText("Esplanade Sunset Loop").first()).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "You" }).getByRole("button", { name: "Esplanade Sunset Loop" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "You" })).toContainText("saved in this browser only");
+});
+
+test("a reload mid-walk comes back to the same stop, still walking", async ({ page }) => {
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await page.getByRole("button", { name: "I’m here" }).click();
+  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Resume walk" }).click();
+  await expect(page.locator("#walk-title")).toHaveText("Charles River Esplanade");
+  await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
+});
+
+test("a finished walk can be deleted from Profile and stays deleted after a reload", async ({ page }) => {
+  await walkAll(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: "Esplanade Sunset Loop" }).click();
+  page.on("dialog", dialog => dialog.accept());
+  for (let i = 0; i < 2; i++) { // a two-tap confirm, or one tap and a browser confirm
+    const del = page.getByRole("button", { name: /^Delete/ }).filter({ visible: true }).last();
+    if (await del.count()) await del.click();
+  }
+  await page.reload();
+  const left = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.length);
+  expect(left).toBe(0);
 });

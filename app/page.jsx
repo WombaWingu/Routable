@@ -1135,7 +1135,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     const savedWalk = saved && allWalks.find(item => item.id === saved.walkId);
     if (!savedWalk) return; // its walk may still be loading
     pendingSession.current = null;
-    if (view !== "list" || selectedWalkId || saved.step >= savedWalk.stops.length) return; // a link or tap got there first, or the walk changed
+    if (saved.step >= savedWalk.stops.length) return; // the walk changed
+    // a reload on the walk's own link (?walk=) is the same walk: still offer it back; a link to another walk wins
+    if (selectedWalkId && selectedWalkId !== saved.walkId) return;
+    if (!selectedWalkId && view !== "list") return;
     setSelectedWalkId(saved.walkId);
     setView("detail");
     setEnded(saved);
