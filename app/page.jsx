@@ -61,7 +61,7 @@ import { LobbyBar, WithFriends } from "./lobby-bar";
 import { InviteSheet, JoinSheet } from "./lobby-sheets";
 import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
 import { excursionSession } from "../lib/log-excursion.mjs";
-import { deleteHistory, exportHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, recordWalkEvent, remoteShape, sameProfile, walkSource, withTombstone } from "../lib/profile-sync.mjs";
+import { deleteHistory, exportHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, recordWalkEvent, remoteShape, sameProfile, walkSource, withRetries, withTombstone } from "../lib/profile-sync.mjs";
 import { newAreas, routablePicks, walkedAreas, walksFromHere } from "../lib/your-boston.mjs";
 import { discoverPicks, tasteDetail, tasteOf } from "../lib/discover.mjs";
 import { addList, listsWith, removeList, toggleInList } from "../lib/lists.mjs";
@@ -725,62 +725,58 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   useEffect(() => {
     if (profileLoaded) saveProfile(profile);
   }, [profile, profileLoaded]);
-  // Signed in: the account's history joins this browser's once, then every change goes up after a short pause.
+  // Signed in: the account's history joins this browser's once (and again on return), then every change goes up after a
+  // short pause. Each is tried three times before the finish card says it couldn't reach the account (§9.5).
   const [historySynced, setHistorySynced] = useState(false);
-  const [syncTry, setSyncTry] = useState(0); // Try again (or back online): pull and save again
+  const [syncTry, setSyncTry] = useState(0); // Try again, or back online: pull and save again
+  // A save's state, and which save it is: "Saving…" counts its 3 s from the moment a save starts, never from page load (N1).
+  const [sync, setSync] = useState({ state: "idle", id: 0 }); // idle (nothing to save yet) | saving | synced | failed
   useEffect(() => {
-    if (!profileLoaded || !supabaseReady || !userId || historySynced) return;
+    if (!profileLoaded || !supabaseReady || !userId) return;
+    const toSave = hasHistory(profile);
+    if (historySynced && !toSave) return; // never writes an empty row (after "Delete my walk history" too)
+    if (toSave) setSync(old => old.state === "saving" ? old : { state: "saving", id: old.id + 1 });
     let active = true;
-    pullProfile(client, userId)
-      .then(remote => {
-        if (!active) return;
+    const run = historySynced ? () => pushProfile(client, userId, profile) : () => pullProfile(client, userId);
+    const timer = setTimeout(() => withRetries(run, () => active).then(result => {
+      if (!active) return;
+      if (!historySynced) {
         // A browser that last held someone else's history starts from this account's instead of mixing the two;
-        // a guest's walks (no owner yet) join the first account that signs in.
-        setProfile(old => ({ ...(old.owner && old.owner !== userId ? { ...emptyProfile(), ...remote, name: old.name } : mergeProfiles(old, remote ?? {})), owner: userId }));
+        // a guest's walks (no owner yet) join the first account that signs in. The merged profile goes up next.
+        setProfile(old => ({ ...(old.owner && old.owner !== userId ? { ...emptyProfile(), ...result, name: old.name } : mergeProfiles(old, result ?? {})), owner: userId }));
         setHistorySynced(true);
-      })
-      .catch(() => {}); // offline: stays on this browser's copy and tries again on Try again, online, or next time Planner mounts
-    return () => { active = false; };
-  }, [client, userId, profileLoaded, historySynced, syncTry]);
+        return;
+      }
+      setSync(old => ({ ...old, state: "synced" }));
+      // another phone added something: show it here too (only when it differs, or this would save forever)
+      if (!sameProfile(result, profile)) setProfile(old => mergeProfiles(old, remoteShape(result)));
+    }, () => active && setSync(old => old.state === "saving" ? { ...old, state: "failed" } : old)), historySynced ? 1500 : 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [client, userId, profileLoaded, profile, historySynced, syncTry]);
   useEffect(() => {
     if (!historySynced) return;
     const back = () => { if (document.visibilityState === "visible") setHistorySynced(false); }; // pulls and merges again
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
   }, [historySynced]);
-  // Where your history is, said on the finish card: "device" (a guest, or no account set up), "saving", "synced",
-  // "failed" (kept on this phone; Try again, or it goes up by itself when the connection is back), "offline".
-  const [syncState, setSyncState] = useState("saving");
+  const [slowSave, setSlowSave] = useState(0); // the save that's been going 3 s
   useEffect(() => {
-    if (!historySynced || !hasHistory(profile)) return; // never writes an empty row (after "Delete my walk history" too)
-    let active = true;
-    setSyncState("saving");
-    const timer = setTimeout(() => {
-      pushProfile(client, userId, profile).then(merged => {
-        if (!active) return;
-        setSyncState("synced");
-        // another phone added something: show it here too (only when it differs, or this would save forever)
-        if (!sameProfile(merged, profile)) setProfile(old => mergeProfiles(old, remoteShape(merged)));
-      }, () => active && setSyncState("failed"));
-    }, 1500);
-    return () => { active = false; clearTimeout(timer); };
-  }, [client, userId, profile, historySynced, syncTry]);
-  // "Saving…" never lasts beyond 3 s (durability spec, F3): past that it says where the walk is, and keeps trying.
-  const syncing = !supabaseReady || !userId ? "device" : !historySynced ? "saving" : syncState;
-  const [savingTooLong, setSavingTooLong] = useState(false);
-  useEffect(() => {
-    setSavingTooLong(false);
-    if (syncing !== "saving") return;
-    const timer = setTimeout(() => setSavingTooLong(true), 3000);
+    if (sync.state !== "saving") return;
+    const timer = setTimeout(() => setSlowSave(sync.id), 3000);
     return () => clearTimeout(timer);
-  }, [syncing, syncTry]);
-  const savedWhere = syncing === "saving" && savingTooLong ? (globalThis.navigator?.onLine === false ? "offline" : "failed") : syncing;
+  }, [sync.state, sync.id]);
+  // Where your history is, said on the finish card (durability spec §9.5): "device" (a guest, or no account set up),
+  // "saving" (3 s at most), "trying" (still going, nothing to tap), "synced", "offline" (goes up by itself when the
+  // connection is back), "failed" (its tries are spent: Try again).
+  const savedWhere = !supabaseReady || !userId ? "device" : sync.state === "synced" ? "synced"
+    : globalThis.navigator?.onLine === false ? "offline" : sync.state === "failed" ? "failed"
+    : sync.state === "saving" && slowSave === sync.id ? "trying" : "saving";
   useEffect(() => {
-    if (savedWhere !== "failed" && savedWhere !== "offline") return;
+    if (sync.state === "idle" || sync.state === "synced") return;
     const again = () => setSyncTry(value => value + 1);
     window.addEventListener("online", again);
     return () => window.removeEventListener("online", again);
-  }, [savedWhere]);
+  }, [sync.state]);
   // Where the walk on screen was opened from, for the walk log: feed, catalogue, suggestion, from_here, saved, today.
   const walkOrigin = useRef("catalogue");
   const logWalk = (walkItem, kind, sessionId) => {

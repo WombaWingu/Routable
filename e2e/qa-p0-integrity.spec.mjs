@@ -363,7 +363,6 @@ test.describe("finish card, signed in", () => {
   // state stayed "saving" from the moment the page opened; the 3 s timer ran out long before the walk ended. On finish it
   // says "Couldn't reach your account" with Try again while the save is going through, then flips to Saved.
   test("an account's first walk, account reachable: the finish never says it couldn't reach the account", async ({ page }) => {
-    defect("QA-D2: false 'Couldn’t reach your account' on an account's first finished walk");
     await signIn(page);
     await watchSaved(page);
     await finish(page);

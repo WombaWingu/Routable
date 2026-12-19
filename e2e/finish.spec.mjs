@@ -90,9 +90,11 @@ test("where the walk is kept is said above the fold on a phone", async ({ page }
   expect(box.y + box.height).toBeLessThan(page.viewportSize().height - 80); // above the Done / Share bar
 });
 
-// F3 (durability spec, 2026-12-19): signed in, but the account can't be reached. "Saving to your account…" never
-// resolved. It now lasts at most 3 s, then says where the walk is, with Try again.
-test("signed in with the account unreachable: the finish says where the walk is within 3 s, never Saving for good", async ({ page }) => {
+// F3 and N9 (durability spec §9.5, 2026-12-19): signed in, but the account can't be reached. "Saving to your
+// account…" lasts at most 3 s; while it's still trying, a calm line with nothing to tap; only once its attempts (about
+// 1 s, 4 s and 10 s) have failed, "Couldn't reach your account yet." with Try again.
+test("signed in with the account unreachable: Saving for 3 s at most, still trying with nothing to tap, then Try again", async ({ page }) => {
+  test.setTimeout(45_000);
   const me = fakeUser("acct-1");
   await fakeSupabase(page, { account: me });
   await page.route(/\/rest\/v1\//, route => route.abort("internetdisconnected")); // the account's data can't be reached
@@ -100,7 +102,9 @@ test("signed in with the account unreachable: the finish says where the walk is 
   await walkAll(page, { signedIn: true });
   const saved = page.locator(".finish-saved");
   await expect(saved).toBeVisible();
-  await expect(saved).toContainText("Saved on this phone. Couldn’t reach your account.", { timeout: 3500 });
+  await expect(saved).toHaveText("Saved on this phone. Still saving to your account…", { timeout: 3500 });
+  await expect(saved.getByRole("button")).toHaveCount(0); // nothing has failed yet
+  await expect(saved).toContainText("Saved on this phone. Couldn’t reach your account yet.", { timeout: 15_000 });
   await page.unroute(/\/rest\/v1\//); // the account is back: Try again reads it and saves the walk
   await saved.getByRole("button", { name: "Try again" }).click();
   await expect(saved).toContainText("Saved to your Boston", { timeout: 6000 });
