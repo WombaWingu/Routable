@@ -5,7 +5,8 @@
 **Lead decisions (19 Dec, recorded in PROGRESS Op 15; the designer's text below is unchanged):**
 - **Line 2 reads "Walking to {stop}"** wherever this spec says "Next: {stop}" (section 0, 9.1, 9.5, AC-1). That keeps the founder's word from decision 14 and still names the stop. It ellipsizes at 320 like any line 2, and "At {stop}" is unchanged.
 - **DESIGN.md:** the five changes in section 11 are accepted. They land in DESIGN.md in the same branch as the build, so the rules and the app change together.
-- **Durability spec:** changes 2–4 in section 12 are accepted. Change 1 follows the founder's answer to question 2 in section 13.
+- **Founder, decision 16 ("Yes, both"):** ending from the bar on another screen shows the walk's finish card, and reopening within 12 hours with a walk on goes straight back into the walk.
+- **Durability spec:** all four changes in section 12 are accepted and noted at the top of that spec.
 - **Analytics:** the events in section 14 go into the analytics allowlist on `feat/p0-sync` before analytics ships. AC-19 is tested once the analytics client exists.
 - **Design check:** the `cramped-padding` findings on `mocks/walking-bar.html` are recorded as an exception, because Resume and End are full-bleed buttons that carry their own inset.
 

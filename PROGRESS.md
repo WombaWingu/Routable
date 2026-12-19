@@ -95,7 +95,7 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
       - **D4:** switching analytics off sends one last note, so that person counts as not observed.
       - **D7:** no CAPTCHA for the pilot. Turn it on before any public launch.
 
-16. From the walking-bar spec (Op 15); asked 19 Dec, with recommendations:
+16. ~~From the walking-bar spec (Op 15).~~ **Decided 19 Dec ("Yes, both"), as recommended:** the finish card after ending from the bar, and straight back into the walk on reopening. Both specs are updated. The questions were:
     - **Ending from the bar on another screen:** show the walk's finish card, the same landing as End on the walk (recommended), or stay put with a short "Walk ended" note.
     - **Reopening within 12 hours with a walk still on:** go straight back into the walk (recommended), or to the walk list with the bar.
 
