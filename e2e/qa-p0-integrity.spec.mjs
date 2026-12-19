@@ -295,7 +295,8 @@ test.describe("photos", () => {
     await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
     await page.getByRole("button", { name: "Edit profile" }).click();
     await page.locator(".profile-avatar-upload input[type=file]").setInputFiles(broken);
-    await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveText("That photo couldn’t be opened. Choose a JPEG copy instead; most photo apps can export one.");
+    // the lead's O3 call (Op 19): the message names the file, as Log a walk does
+    await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveText("pier.jpg couldn’t be opened. Choose a JPEG copy instead; most photo apps can export one.");
     await expect(page.getByRole("button", { name: "Sailboat" })).toHaveAttribute("aria-pressed", "true");
     expect(sb.log.filter(entry => entry.path.startsWith("/storage/v1/") && entry.method !== "GET")).toEqual([]);
   });

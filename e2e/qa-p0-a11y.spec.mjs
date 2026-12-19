@@ -62,11 +62,23 @@ const surfaces = {
     await page.getByRole("button", { name: "End walk", exact: true }).click();
     await expect(page.locator(".arrival-toast")).toBeVisible();
   },
-  "finish, account unreachable": async page => {
+  // The lead's N9 call (Op 18): within 3 s a line that says it's still saving, with nothing to tap; "Couldn't reach your
+  // account yet." with Try again only once its tries are spent, about 9.5 s after the finish. Both states are scanned.
+  "finish, account unreachable": async (page, scan) => {
+    test.setTimeout(60_000);
     await signIn(page);
     await page.route(/\/rest\/v1\//, route => route.abort("internetdisconnected"));
     await walkAll(page);
-    await expect(page.locator(".finish-saved")).toContainText("Couldn’t reach your account", { timeout: 3500 });
+    const finishedAt = Date.now();
+    const saved = page.locator(".finish-saved");
+    await expect(saved).toHaveText("Saved on this phone. Still saving to your account…", { timeout: 4000 });
+    expect(Date.now() - finishedAt, "the still-saving line by about 3 s").toBeLessThan(4000);
+    await expect(saved.getByRole("button")).toHaveCount(0);
+    await scan();
+    await expect(saved).toHaveText("Saved on this phone. Couldn’t reach your account yet.Try again", { timeout: 12_000 });
+    const failedAfter = Date.now() - finishedAt;
+    expect(failedAfter, "the failure once the tries are spent, about 9.5 s").toBeGreaterThan(8000);
+    await expect(saved.getByRole("button", { name: "Try again" })).toBeVisible();
   },
   "Log page, a HEIC refused": async page => {
     await toLogDetails(page);
@@ -96,11 +108,14 @@ for (const scheme of ["light", "dark"]) for (const [name, open] of Object.entrie
   test(`QA a11y: ${name}, ${scheme}: no WCAG A/AA violations`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-    await open(page);
+    const scan = async () => {
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .exclude(".leaflet-tile-pane").exclude(".map-tiles").analyze();
+      expect(violations.map(v => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+    };
+    await open(page, scan); // a surface with more than one state scans the earlier ones itself
     await page.waitForTimeout(600);
-    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .exclude(".leaflet-tile-pane").exclude(".map-tiles").analyze();
-    expect(violations.map(v => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+    await scan();
   });
 }
 
