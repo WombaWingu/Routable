@@ -180,7 +180,15 @@ export function ArrivalCard({ stop, walk = null, order, here, skipped = [], tota
 // zone in `actions`. Unfound finds never show: only what you found counts. Sharing and Done are in the bar. Time under
 // 3 minutes means the walk was tapped through, so it's left out rather than shown as "1 min". No Google call renders
 // here: the route is the app's own drawing.
-export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null }) {
+// Where the walk was kept, in plain words: never "saved" for a walk that only lives on this phone.
+const SAVED = {
+  device: "Saved on this phone. Sign in to keep it on all your devices.",
+  saving: "Saving to your account…",
+  synced: "Saved to your Boston",
+  failed: "Saved on this phone. Couldn’t reach your account.",
+};
+
+export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null, savedWhere = "device", onRetrySave }) {
   const [skipAsk, setSkipAsk] = useState(false);
   const favorite = walk.stops.find(stop => stop.name === pick) ?? null;
   const seen = walk.stops.filter((_, index) => !skipped.includes(index)); // a skipped stop can't be your favorite
@@ -225,7 +233,8 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
     </section>}
     <p className="finish-kept" role="status">
       {milestone && <strong>{milestone}</strong>}
-      <span><Icon name="check" size={14}/>Saved to your Boston</span>
+      <span data-saved={savedWhere}>{savedWhere !== "saving" && <Icon name="check" size={14}/>}{SAVED[savedWhere] ?? SAVED.device}</span>
+      {savedWhere === "failed" && onRetrySave && <button type="button" className="inline-link" onClick={onRetrySave}>Try again</button>}
     </p>
     <div className="finish-facts">
       {foundShots.length > 0 && <section className="finish-found" aria-labelledby="found-title">

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test.mjs";
 test.use({ viewport: { width: 320, height: 568 } });
 for (const scheme of ["light", "dark"]) test(`320px, ${scheme}: the walking bar fits without overflow`, async ({ page }) => {
   await page.emulateMedia({ colorScheme: scheme });

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test.mjs";
 test.use({ viewport: { width: 320, height: 568 } });
 test("320px: the turn banner leaves most of the map, and I'm here is the only filled button with the card up", async ({ page }) => {
   await page.goto("/?walk=esplanade-sunset-loop");

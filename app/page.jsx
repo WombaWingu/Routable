@@ -51,7 +51,7 @@ import { bestInsertIndex, buildSuggestData, chainNearby, nearbyForDraft, nextSto
 import { placesForView } from "../lib/nearby-places.mjs";
 import { sharedWalk, shareIdFromSearch, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
 import { addRecent, loadRecent, removeRecent, saveRecent } from "../lib/recent-searches.mjs";
-import { completionFor, emptyProfile, guestDisplayName, loadProfile, saveProfile, toggleFavorite } from "../lib/profile-store.mjs";
+import { completionFor, emptyProfile, withCompletion, guestDisplayName, loadProfile, saveProfile, toggleFavorite } from "../lib/profile-store.mjs";
 import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "../lib/profile-avatar.mjs";
 import { nearestArea, withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
 import { loadWalkSession, saveWalkSession, walkSessionKey } from "../lib/walk-session.mjs";
@@ -158,7 +158,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [daySheetFor, setDaySheetFor] = useState(null); // walk id: "Pick a day" is open for it
   const [listSheetFor, setListSheetFor] = useState(null); // walk id: "Add to a list" is open for it
   const [savingCompletion, setSavingCompletion] = useState(false);
-  const [completionError, setCompletionError] = useState("");
   const walkRun = useRef(null);
   const completing = useRef(false);
   const [profile, setProfile] = useState(emptyProfile); // name, finished plans, ranking, saved plans (this browser)
@@ -733,11 +732,26 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       .catch(() => {}); // offline: stays on this browser's copy and tries again next time Planner mounts
     return () => { active = false; };
   }, [client, userId, profileLoaded, historySynced]);
+  // Where your history is, said on the finish card: "device" (a guest, or no account set up), "saving", "synced",
+  // "failed" (kept on this phone; Try again, or it goes up by itself when the connection is back).
+  const [syncState, setSyncState] = useState("saving");
+  const [syncTry, setSyncTry] = useState(0);
   useEffect(() => {
     if (!historySynced || !hasHistory(profile)) return; // never writes an empty row (after "Delete my walk history" too)
-    const timer = setTimeout(() => { pushProfile(client, userId, profile).catch(() => {}); }, 1500);
-    return () => clearTimeout(timer);
-  }, [client, userId, profile, historySynced]);
+    let active = true;
+    setSyncState("saving");
+    const timer = setTimeout(() => {
+      pushProfile(client, userId, profile).then(() => active && setSyncState("synced"), () => active && setSyncState("failed"));
+    }, 1500);
+    return () => { active = false; clearTimeout(timer); };
+  }, [client, userId, profile, historySynced, syncTry]);
+  useEffect(() => {
+    if (syncState !== "failed") return;
+    const again = () => setSyncTry(value => value + 1);
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [syncState]);
+  const savedWhere = !supabaseReady || !userId ? "device" : !historySynced ? "saving" : syncState;
   // Where the walk on screen was opened from, for the walk log: feed, catalogue, suggestion, from_here, saved, today.
   const walkOrigin = useRef("catalogue");
   const logWalk = (walkItem, kind, sessionId) => {
@@ -1083,7 +1097,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setSkipToast(null);
     setArrived(false);
     walkRun.current = null;
-    setCompletionError("");
     setPlanNotice("");
     setSelected(null);
     setStep(null);
@@ -1357,7 +1370,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   async function advance() {
     if (completing.current) return;
     setSkipToast(null); // moving on: a skip can't be undone from here any more
-    setCompletionError("");
     markSheet();
     if (step !== null && !arrived) {
       setArrived(true); // Here (the last stop too): the arrival card comes up; "Walk to …" or "Finish the walk" moves on
@@ -1366,7 +1378,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     if (step === walk.stops.length - 1) {
       const run = walkRun.current;
       if (!run) return; // already finished: a second tap on Finish never saves the walk twice
-      const completion = completionFor(walk, stats);
+      const completion = completionFor(walk, stats, new Date(), run.activityId); // the session's id: finishing twice is one entry
       if (walk.popularRouteId && run) {
         completing.current = true;
         setSavingCompletion(true);
@@ -1374,9 +1386,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
           await completeSharedRoute({ ...run, popularRouteId: walk.popularRouteId });
           completion.activityId = run.activityId;
           void refreshSharedRoutes();
-        } catch (error) {
-          if (walkRun.current === run) setCompletionError(friendlyError(error, "Couldn’t save the finished walk. Try again."));
-          return;
+        } catch {
+          // The walk is yours either way: it's kept in your history below; only the walk's public "finished" count
+          // misses this one. shortcut: no retry of the count, add a queue if those counts start to matter.
         } finally {
           completing.current = false;
           setSavingCompletion(false);
@@ -1385,7 +1397,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       // one quiet line for the finish card, only when true: a first, fifth or tenth walk, or a new neighborhood
       setFinishMilestone(milestoneFor({ count: profile.completions.length + 1, added: newAreas(completion, profile.completions, allWalks) }));
       // done: a day planned for this walk (today or before) has happened, so Home stops showing it
-      updateProfile(old => ({ completions: [completion, ...old.completions],
+      updateProfile(old => ({ completions: withCompletion(old.completions, completion),
         plans: (old.plans ?? []).filter(item => !(item.walkId === walk.id && item.day && item.day <= bostonDayKey(new Date()))) }));
       logWalk(walk, "finished", run.activityId);
       if (walkRun.current === run) {
@@ -1953,7 +1965,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             onWithFriends={lobbyReady && userId && walk.stops.some(stop => stop.placeId) ? startLobby : null}
             onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }}
             onSelectStop={index => { selectStop(index); collapseSheet(); }}
-            onAdvance={advance} savingCompletion={savingCompletion} completionError={completionError}
+            onAdvance={advance} savingCompletion={savingCompletion}
             onEndWalk={endWalk} onFork={fork} company={company} firstWalk={firstWalk} resume={endedHere ? { stop: endedHere.step + 1, onResume: resumeWalk } : null} skipped={skipped} onGoBack={goBackTo} skipNote={skipToast && walkPhase === "walking" ? { at: skipToast.at, name: walk.stops[skipToast.at].name } : null} onSkip={step != null && step < walk.stops.length - 1 ? skipStop : null}
             onShare={sharedWalk(catalogWalks, walk.id) ? () => shareWalk({ title: walk.title, url: walkLink(window.location.origin, walk.id) })
               // your own and suggested walks have no public link: share the stops as text
@@ -1962,7 +1974,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             legs={legRows} travel={travel} onLegMode={setLegMode}
             onLegSteps={index => legs[index] && ensureLeg(legs[index].from, legs[index].to, modeOf(index))}
             calm={/* a turn coming up: no color cameo */ !navStep || !Number.isFinite(navFollow.metersLeft) || navFollow.metersLeft >= 80}
-            onNextTurn={nextTurn} navHidden={navHidden && Boolean(navLeg)} onShowNav={() => { setNavHidden(false); collapseSheet(); }}
+            onNextTurn={nextTurn} savedWhere={savedWhere} onRetrySave={() => setSyncTry(value => value + 1)} navHidden={navHidden && Boolean(navLeg)} onShowNav={() => { setNavHidden(false); collapseSheet(); }}
             onDeleteActivity={selectedCompletionId ? deleteSelectedActivity
               : profile.customWalks.some(item => item.id === walk.id) ? deleteSelectedCustomWalk : null}
             deleteLabel={walk.category === "Logged excursion" || profile.customWalks.some(item => item.id === walk.id) ? "Delete walk" : "Delete activity"}

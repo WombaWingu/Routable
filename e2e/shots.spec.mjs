@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { test } from "./test.mjs";
 // Evidence screenshots for the review report (not an assertion test).
 test("walking leg 1→2, phone", async ({ page }) => {
   await page.goto("/?walk=esplanade-sunset-loop");
