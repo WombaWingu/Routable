@@ -40,7 +40,7 @@ for (const id of ["esplanade", `logged:${u}`, `custom:${u}`, `share:${u}`, `save
 const results = [];
 const send = async (events, token) => { const r = (await as(token, `select public.log_events($1::jsonb) j`, [JSON.stringify(events)])).rows[0].j; results.push(r); return r; };
 const storage = (() => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })();
-const device = createAnalytics({ storage, send, enabled: () => true, session: async () => ({ userId: ids.A, token: ids.A }), link: async () => {}, warn: () => {} });
+const device = createAnalytics({ storage, send, enabled: () => true, session: async () => ({ userId: ids.A, token: ids.A, anonymous: false }), link: async () => {}, warn: () => {} });
 storage.setItem("rt2:tester", "k7q2m9x4"); storage.setItem("rt2:internal", "1");
 const kept = shapes.filter(([name, props]) => device.track(name, props));
 const trimmed = device.queued().filter((e, i) => !isDeepStrictEqual(e.props, kept[i]?.[1])).map(e => e.name);
@@ -87,4 +87,15 @@ const unexplained = stricter.filter(c => !(typeof c.props[c.key] === "string" &&
 ok(`the device's prop check agrees with private.analytics_event_ok on ${cases.length} cases: never looser, stricter only for decimals and clock times`,
   looser.length === 0 && unexplained.length === 0 && stricter.length > 0,
   JSON.stringify({ looser: looser.slice(0, 5), unexplained: unexplained.slice(0, 5), stricter: stricter.length }));
+// M4: hash walk ids, through the real log_events (one account, one browser: under its caps)
+const hashed = [];
+for (let i = 0; i < 900; i++) hashed.push(await analyticsWalkId({ id: `custom:${1766170927512 + i}`, stops: [{ id: `google:${i}` }, { id: `osm:${i * 7}` }] }));
+const m4 = [];
+const second = createAnalytics({ storage: (() => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })(),
+  send: async (events, token) => { const r = await send(events, token); m4.push(r); return r; }, enabled: () => true,
+  session: async () => ({ userId: ids.B, token: ids.B, anonymous: false }), link: async () => {}, warn: () => {} });
+hashed.forEach(walk_id => second.track("walk_started", { walk_session: uuid(), walk_id, source_kind: "custom", origin: "saved" }));
+await second.flush();
+ok("M4: 900 hash walk ids, each a walk_started through the real log_events, all come back inserted",
+  second.queued().length === 0 && m4.reduce((n, r) => n + r.inserted, 0) === 900 && m4.every(r => r.invalid === 0), JSON.stringify({ left: second.queued().length, m4: m4.slice(0, 2) }));
 ok("bostonDay on the device is the database's Boston day", bostonDay() === (await db.query(`select (now() at time zone 'America/New_York')::date::text d`)).rows[0].d);
