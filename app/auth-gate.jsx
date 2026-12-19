@@ -6,6 +6,7 @@ import { WelcomeScene } from "./welcome-scene";
 import { hasStoredProfile } from "../lib/profile-store.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { normalUsername, usernameAvailable } from "../lib/social.mjs";
+import { shareIdFromSearch, walkIdFromSearch } from "../lib/share-link.mjs";
 
 const guestKey = "routable-guest-mode";
 
@@ -28,6 +29,16 @@ export function AuthGate({ children }) {
   const [error, setError] = useState("");
   const [welcomeMode, setWelcomeMode] = useState(null); // "signin" when you leave guest mode from a Sign in button
   const [recovering, setRecovering] = useState(false); // opened from a reset-password email: set a new password first
+  // The walk link this page opened with (?walk= or ?share=), read before any planner takes it off the address bar. A
+  // stored session can remount the guest planner as the account's once it resolves (D1), so the link is handed to each
+  // planner until the one for whoever the session answered ("guest" or the account's id) has opened it.
+  const loadLink = useRef(null);
+  const answeredFor = useRef(undefined); // undefined until the session's first answer
+  const usedBy = useRef(new Set());
+  const linkUsed = useRef(planner => {
+    usedBy.current.add(planner);
+    if (planner === answeredFor.current) loadLink.current = null;
+  }).current;
 
   useEffect(() => {
     let active = true;
@@ -36,6 +47,8 @@ export function AuthGate({ children }) {
     // A shared walk link (?walk=) goes straight to the walk; signing in can wait until someone wants to save.
     const query = new URLSearchParams(window.location.search);
     const sharedWalk = query.has("walk") || query.has("share");
+    const link = { walk: walkIdFromSearch(window.location.search), share: shareIdFromSearch(window.location.search) };
+    loadLink.current ??= link.walk || link.share ? link : null; // ??=: Strict Mode runs this twice
     setGuestConfirmed(choice === "1" || (choice === null && (hasStoredProfile() || sharedWalk)));
 
     const callbackError = new URLSearchParams(window.location.hash.slice(1)).get("error_description");
@@ -62,6 +75,10 @@ export function AuthGate({ children }) {
         setError(old => old.startsWith("Accounts are slow") ? "" : old); // answered after all
         if (event === "PASSWORD_RECOVERY") setRecovering(true);
         const account = session?.user && !session.user.is_anonymous ? session.user : null;
+        if (answeredFor.current === undefined) {
+          answeredFor.current = account?.id ?? "guest";
+          if (usedBy.current.has(answeredFor.current)) loadLink.current = null; // the planner that opened it stays
+        }
         if (account) {
           guestPreference(false);
           setGuestConfirmed(false);
@@ -113,7 +130,7 @@ export function AuthGate({ children }) {
 
   if (user || guestConfirmed) {
     return children({ user, client, guestName: user ? null : guestName,
-      onSignOut: user ? signOut : null, onExitGuest: user ? null : exitGuest });
+      onSignOut: user ? signOut : null, onExitGuest: user ? null : exitGuest, link: loadLink.current, onLinkUsed: linkUsed });
   }
 
   return <Welcome client={client} startupError={error} onGuest={enterGuest} initialMode={welcomeMode}/>;

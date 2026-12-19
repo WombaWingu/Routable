@@ -2,13 +2,8 @@ import { test, expect } from "./test.mjs";
 import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 
 // A guest walks the whole thing: no account, no location, no photo.
-// signedIn: open the walk from the list once the account is in. A signed-in deep link can land on the list (F11 in the
-// durability spec: the planner remounts when the session resolves), which is a separate defect.
-async function walkAll(page, { signedIn = false } = {}) {
-  if (signedIn) {
-    await page.goto("/");
-    await page.getByRole("button", { name: /^Esplanade Sunset Loop/ }).first().click();
-  } else await page.goto("/?walk=esplanade-sunset-loop");
+async function walkAll(page) {
+  await page.goto("/?walk=esplanade-sunset-loop"); // signed in too: the link survives the planner's remount (D1, F11)
   await page.getByRole("button", { name: "Start walk" }).click();
   for (;;) {
     await page.getByRole("button", { name: /^I’m here$/ }).click();
@@ -99,7 +94,7 @@ test("signed in with the account unreachable: Saving for 3 s at most, still tryi
   await fakeSupabase(page, { account: me });
   await page.route(/\/rest\/v1\//, route => route.abort("internetdisconnected")); // the account's data can't be reached
   await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
-  await walkAll(page, { signedIn: true });
+  await walkAll(page);
   const saved = page.locator(".finish-saved");
   await expect(saved).toBeVisible();
   await expect(saved).toHaveText("Saved on this phone. Still saving to your account…", { timeout: 3500 });
@@ -114,7 +109,7 @@ test("signed in with the account reachable: the finish says Saved to your Boston
   const me = fakeUser("acct-1");
   const sb = await fakeSupabase(page, { account: me });
   await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
-  await walkAll(page, { signedIn: true });
+  await walkAll(page);
   await expect(page.locator(".finish-saved")).toContainText("Saved to your Boston", { timeout: 6000 });
   expect(sb.db.profile_state.length).toBe(1);
 });

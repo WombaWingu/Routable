@@ -49,7 +49,7 @@ import { bostonDayKey, DEFAULT_START_MIN, hoursNote, keepDay, planDays, planWhen
 import { loadEvents } from "../lib/events.mjs";
 import { bestInsertIndex, buildSuggestData, chainNearby, nearbyForDraft, nextStopIdeas, routesFromStart, thirdStops } from "../lib/suggest-data.mjs";
 import { placesForView } from "../lib/nearby-places.mjs";
-import { sharedWalk, shareIdFromSearch, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
+import { sharedWalk, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
 import { addRecent, loadRecent, removeRecent, saveRecent } from "../lib/recent-searches.mjs";
 import { completionFor, emptyProfile, withCompletion, guestDisplayName, loadProfile, saveProfile, toggleFavorite } from "../lib/profile-store.mjs";
 import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "../lib/profile-avatar.mjs";
@@ -127,7 +127,7 @@ export default function Home() {
   return <AuthGate>{account => <Planner key={account.user?.id ?? "guest"} {...account}/>}</AuthGate>;
 }
 
-function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
+function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null, onLinkUsed = () => {} }) {
   const [themeChoice, setThemeChoice] = useThemeChoice(); // System / Light / Dark, set in Profile
   const userId = user?.id;
   const [mapFailed, setMapFailed] = useState(false); // Google Maps broke: show the built-in map
@@ -656,23 +656,34 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     return () => controller.abort();
   }, []);
 
-  // The walk a link opened this page with (?walk=<id> or ?share=<uuid>), read before either handler clears it, so a
-  // walk in progress coming back after a reload never wins over a link (declared first: effects run in this order).
-  const linkAtLoad = useRef(null);
-  useEffect(() => {
-    const share = shareIdFromSearch(window.location.search);
-    linkAtLoad.current ??= walkIdFromSearch(window.location.search) ?? (share && `share:${share}`); // ??=: Strict Mode runs this twice
-  }, []);
+  // The walk a link opened this page with (?walk=<id> or ?share=<uuid>), as AuthGate read it before any planner took it
+  // off the address bar (a planner can remount once the session answers: D1). A walk in progress coming back after a
+  // reload never wins over a link.
+  const linkAtLoad = useRef(undefined);
+  if (linkAtLoad.current === undefined) linkAtLoad.current = link?.walk ?? (link?.share ? `share:${link.share}` : null); // null once spent
+  const dropParam = name => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(name)) return;
+    url.searchParams.delete(name); // the link has done its job; later taps shouldn't reopen it
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  };
+  // A share link that can't open leaves the walk in progress to come back as it would have without the link (N5).
+  const linkFailed = message => {
+    linkAtLoad.current = null;
+    pendingSession.current = undefined; // read again: the restore offers it with Resume
+    setWalksStatus(message);
+  };
   // A walk shared by link (?share=<uuid>): open it as a preview anyone can walk, signed in or not. It's read through
   // walk_share_by_link only; a stopped share comes back empty and says so.
+  const shareHandled = useRef(false);
   useEffect(() => {
-    const url = new URL(window.location.href);
-    const id = shareIdFromSearch(url.search);
-    if (!id || !supabaseReady) return;
-    url.searchParams.delete("share");
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    const id = link?.share;
+    if (!id || !supabaseReady || shareHandled.current) return;
+    shareHandled.current = true;
+    dropParam("share");
     import("../lib/supabase.mjs").then(({ supabase }) => loadLinkShare(supabase, id)).then(share => {
-      if (!share) { setWalksStatus("That walk isn’t shared anymore, so here are all the walks."); return; }
+      onLinkUsed(userId ?? "guest");
+      if (!share) { linkFailed("That walk isn’t shared anymore, so here are all the walks."); return; }
       const walk = shareToWalk(share);
       setLinkShare(share);
       walkOrigin.current = "link";
@@ -680,22 +691,23 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       changeRoute(walk.id);
       setView("detail");
       collapseSheet();
-    }).catch(() => setWalksStatus("Couldn’t open that walk link. Here are all the walks."));
-  }, []);
+    }).catch(() => { onLinkUsed(userId ?? "guest"); linkFailed("Couldn’t open that walk link. Here are all the walks."); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A shared link (?walk=<id>) opens that premade walk once the walks have loaded.
+  // A link (?walk=<id>) opens that premade walk once the walks have loaded; your own walk's id (its page's address,
+  // reloaded) opens it from your profile (D3): a custom walk, a friend's walk saved for later, a logged walk.
   const linkHandled = useRef(false);
   useEffect(() => {
-    if (linkHandled.current || walksStatus === "Loading premade walks…") return;
+    if (linkHandled.current || walksStatus === "Loading premade walks…" || !profileLoaded) return;
     linkHandled.current = true;
-    const url = new URL(window.location.href);
-    const id = walkIdFromSearch(url.search);
+    const id = link?.walk;
     if (!id) return;
-    url.searchParams.delete("walk"); // the link has done its job; later taps shouldn't reopen it
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    dropParam("walk");
+    onLinkUsed(userId ?? "guest");
     if (sharedWalk(catalogWalks, id)) openWalk(id, false, null, "link"); // at peek: the route on the map is the first thing a link shows
+    else if (customWalks.some(item => item.id === id)) openWalk(id, false, null, "saved");
     else setWalksStatus("That walk link doesn’t match any walk, so here are all of them.");
-  }, [walksStatus, catalogWalks]);
+  }, [walksStatus, catalogWalks, profileLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refreshSharedRoutes = useCallback(async () => {
     if (!client) return;

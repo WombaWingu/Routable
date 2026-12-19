@@ -136,7 +136,6 @@ test.describe("signed-in deep links", () => {
   });
 
   test("no guest choice stored, token refreshed as the walks load: ?walk opens the walk every time", async ({ page }) => {
-    defect("QA-D1: the guest planner takes ?walk off the address bar, then remounts as the account's");
     test.setTimeout(90_000);
     // every load is a first one: one signed-in load writes routable-guest-mode=0 and a fresh token, and the race is gone
     await signIn(page, { guestMode: null, expired: true, everyLoad: true });
@@ -146,7 +145,6 @@ test.describe("signed-in deep links", () => {
   });
 
   test("no guest choice stored: a friend's ?share link opens the walk when signed in", async ({ page }) => {
-    defect("QA-D1: the guest planner takes ?share off the address bar, then remounts as the account's");
     await signIn(page, { guestMode: null });
     expect(await opened(page, `/?share=${SHARE}`, "Harbor afternoon")).toBe(true);
   });
@@ -155,7 +153,6 @@ test.describe("signed-in deep links", () => {
   // a reload there lands on the list with "That walk link doesn't match any walk". Guests and accounts alike; the same
   // on the base branch (code reading: the link handler is unchanged).
   test("a reload on your own walk's page opens your walk again", async ({ page }) => {
-    defect("QA-D3: ?walk=custom:… is written to the address bar but only catalogue walks open from it");
     const stops = [{ id: "a", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] }, { id: "b", placeId: "pb", name: "Paul Revere Mall", point: [42.3657, -71.0526] }];
     await signIn(page, { profile: { customWalks: [{ id: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", symbol: "route", outingId: null, description: "x", stops, path: stops.map(s => s.point) }] } });
     await page.goto("/");
