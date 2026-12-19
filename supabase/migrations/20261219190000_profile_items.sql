@@ -65,6 +65,8 @@ create policy "own items: change" on public.profile_items for update to authenti
 
 -- 2. The one write path. Each item: { key, value, deleted, base }. base null = "create"; base n = "I last saw version n".
 --    Lands only if base still matches; otherwise returns the server's row so the device can merge and resend.
+--    Limits, so one session can't fill the database (review F2): no guests while guests don't sync (decision 9), 600 KB a
+--    call (the device sends at most 512 KB), and per account 5,000 items and 10 MB (production's one profile: 30, 27 KB).
 create or replace function public.put_profile_items(items jsonb, seen_reset bigint default 0)
 returns table (item_key text, outcome text, item_version bigint, item_deleted boolean, item_value jsonb)
 language plpgsql security invoker set search_path = '' as $$
@@ -76,11 +78,17 @@ declare
   val jsonb;
   reset_at bigint;
   r public.profile_items;
+  n_items bigint; n_bytes bigint;   -- what the account holds, counted once per call under its lock
 begin
   if me is null then raise exception 'Sign in to save to your account.' using errcode = '42501'; end if;
+  -- SYNC_GUESTS is off: turning it on means replacing this line, after reviewing the limits below for free sessions
+  if coalesce(((select auth.jwt()) ->> 'is_anonymous')::boolean, false) then
+    raise exception 'Guests keep their walks on this device. Create an account to save them to it.' using errcode = '42501';
+  end if;
   if jsonb_typeof(items) is distinct from 'array' or jsonb_array_length(items) not between 1 and 100 then
     raise exception 'Send between 1 and 100 items.' using errcode = '22023';
   end if;
+  if octet_length(items::text) > 614400 then raise exception 'Send at most 600 KB at once.' using errcode = '22023'; end if;
   perform set_config('routable.write_path', 'rpc', true);
   perform pg_advisory_xact_lock(7301, hashtext(me::text)); -- resets and writes for this account take turns
   select p.version into reset_at from public.profile_items p where p.user_id = me and p.key = 'reset:all';
@@ -89,14 +97,20 @@ begin
     return query select 'reset:all'::text, 'reset'::text, reset_at, true, null::jsonb;
     return;
   end if;
+  select count(*), coalesce(sum(pg_column_size(p.value)), 0) into n_items, n_bytes from public.profile_items p where p.user_id = me;
   for it in select e from jsonb_array_elements(items) e loop
     k := it ->> 'key';
-    del := coalesce((it ->> 'deleted')::boolean, false);
-    val := case when del then null else it -> 'value' end;
     item_key := k; item_value := null;
     begin
+      del := coalesce((it ->> 'deleted')::boolean, false); -- converted inside the block: a bad field fails this item only
+      val := case when del then null else it -> 'value' end;
       if k is null or split_part(k, ':', 1) = 'reset' then
         raise exception 'Not a profile item.' using errcode = '22023';
+      end if;
+      -- shortcut: an edit counts its whole new value (not the difference) toward 10 MB, so an account within 128 KB of
+      -- the limit may see an edit refused; fine while accounts hold kilobytes, revisit if any approaches the limit
+      if n_bytes + coalesce(pg_column_size(val), 0) > 10485760 then
+        raise exception 'This account holds 10 MB of walks and saves. Delete some to save more.' using errcode = '22023';
       end if;
       if split_part(k, ':', 1) = 'memory' and not del and exists (select 1 from public.profile_items p
           where p.user_id = me and p.key = val ->> 'walk' and p.deleted) then
@@ -108,12 +122,17 @@ begin
           where p.user_id = me and p.key = k and p.version = (it ->> 'base')::bigint
           returning p.* into r;
       else
+        if n_items >= 5000 then
+          raise exception 'This account holds 5,000 walks and saves. Delete some to save more.' using errcode = '22023';
+        end if;
         insert into public.profile_items as p (user_id, key, kind, value, deleted)
           values (me, k, split_part(k, ':', 1), val, del)
           on conflict (user_id, key) do nothing
           returning p.* into r;
+        if found then n_items := n_items + 1; end if;
       end if;
       if found then
+        n_bytes := n_bytes + coalesce(pg_column_size(val), 0);
         outcome := 'applied'; item_version := r.version; item_deleted := r.deleted;
       else
         select p.* into r from public.profile_items p where p.user_id = me and p.key = k;
@@ -313,6 +332,22 @@ grant execute on function public.redeem_guest_claim(text, uuid[], boolean) to au
 
 -- 6. Photos of claimed walks stay in the guest's folder (Storage can't rename across owners from SQL), so reading and
 --    deleting also follow ownership of the activity_photos row. Uploads stay own-folder only.
+--    That is safe only if a row can't point at someone else's file (review F1): a client may write a photo row only for
+--    a file in its own folder for that walk, <uid>/<activity id>/..., as lib/log-excursion.mjs builds it. A claim moves
+--    the activity, never the row, so claimed rows keep their guest path.
+create or replace function private.activity_photo_path()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if (select auth.role()) in ('anon', 'authenticated')
+     and (storage.foldername(new.storage_path))[1:2] is distinct from array[(select auth.uid())::text, new.activity_id::text] then
+    raise exception 'A photo must sit in your own folder for this walk.' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke all on function private.activity_photo_path() from public, anon, authenticated;
+drop trigger if exists activity_photo_path on public.activity_photos;
+create trigger activity_photo_path before insert or update of storage_path, activity_id on public.activity_photos
+  for each row execute function private.activity_photo_path();
 create index if not exists activity_photos_storage_path_idx on public.activity_photos (storage_path);
 drop policy if exists "Read claimed activity photos" on storage.objects;
 drop policy if exists "Delete claimed activity photos" on storage.objects;

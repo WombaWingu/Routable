@@ -9,6 +9,9 @@ const as = actor(db);
 const put = (user, items, seen = 0) => as(user, `select * from public.put_profile_items($1::jsonb, $2)`, [JSON.stringify(items), seen]).then(r => r.rows);
 const pull = (user, cursor = 0) => as(user, `select key, value, deleted, version from public.profile_items where version > $1 order by version`, [cursor]).then(r => r.rows);
 const one = rows => rows[0];
+// Guests don't sync (decision 9), so the claim tests seed the items a guest would hold if SYNC_GUESTS were on
+const seedItems = (user, items) => db.query(`insert into public.profile_items (user_id, key, kind, value)
+  select $1, x.key, split_part(x.key, ':', 1), x.value from jsonb_to_recordset($2::jsonb) as x(key text, value jsonb)`, [user, JSON.stringify(items)]);
 
 // --- create, retry, update, stale base ---------------------------------------------------------------------------
 let r = one(await put(A, [{ key: "fav:esplanade", value: {} }]));
@@ -144,7 +147,7 @@ const path = `${G}/${gAct}/p.jpg`;
 await as(G, `insert into storage.objects (bucket_id, name) values ('activity-photos', $1)`, [path]);
 await as(G, `insert into public.activity_photos (activity_id, storage_path) values ($1, $2)`, [gAct, path]);
 await as(G, `insert into public.walk_events (session_id, walk_id, kind, source) values (gen_random_uuid(), 'esplanade', 'started', 'premade')`);
-await put(G, [{ key: "fav:castle-island", value: {} }]);
+await seedItems(G, [{ key: "fav:castle-island", value: {} }]);
 const bBefore = (await as(B, `select count(*)::int n from storage.objects where name = $1`, [path])).rows[0].n;
 ok("before the claim, the account can't read the guest's photo (the L8 orphaning)", bBefore === 0);
 const token = "ab".repeat(32);
@@ -185,7 +188,7 @@ const s1 = "5e550000-0000-4000-8000-000000000001", s2 = "5e550000-0000-4000-8000
 for (const sid of [s1, s2]) await as(H, `insert into public.walk_events (session_id, walk_id, kind, source) values ($1, 'esplanade', 'finished', 'premade')`, [sid]);
 await as(H, `insert into public.activities (id, name, status) values ($1, 'Logged loop', 'completed')`, [s2]);
 await as(H, `insert into public.activities (name, status) values ('Saved outing', 'planned')`);
-await put(H, [{ key: `walk:${s1}`, value: { status: "completed" } }, { key: `walk:${s2}`, value: { status: "logged" } },
+await seedItems(H, [{ key: `walk:${s1}`, value: { status: "completed" } }, { key: `walk:${s2}`, value: { status: "logged" } },
   { key: "memory:m2", value: { walk: `walk:${s2}`, type: "photo", stored: "device" } }, { key: "fav:harbor", value: {} }]);
 const subToken = "12".repeat(32);
 await as(H, `select public.begin_guest_claim($1)`, [subToken]);

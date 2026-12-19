@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 
 const MIGRATIONS = new URL("../migrations/", import.meta.url);
@@ -72,3 +73,14 @@ export const fails = async fn => { try { await fn(); return null; } catch (e) { 
 
 /** One named check. The suites compute in order against one database, then each result is its own test. */
 export const ok = (name, pass, detail = "") => test(name, () => assert.ok(pass, String(detail)));
+
+/** UUIDv7 whose timestamp is the day only (midnight UTC of the Boston calendar day): ordered by day, no time of day. */
+export function dayUuidV7(dayKey) {
+  const [y, m, d] = dayKey.split("-").map(Number);
+  let ms = BigInt(Date.UTC(y, m - 1, d));
+  const b = webcrypto.getRandomValues(new Uint8Array(16));
+  for (let i = 5; i >= 0; i--) { b[i] = Number(ms & 0xffn); ms >>= 8n; }
+  b[6] = 0x70 | (b[6] & 0x0f); b[8] = 0x80 | (b[8] & 0x3f);
+  const h = [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}

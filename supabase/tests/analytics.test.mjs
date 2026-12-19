@@ -1,7 +1,7 @@
 // analytics_events: the write path, privacy limits, and the metric views with their censoring (analytics spec), on
 // synthetic timelines.
 import { webcrypto } from "node:crypto";
-import { boot, actor, fails, ok, ids, migrationSql } from "./pglite.mjs";
+import { boot, actor, fails, ok, ids, migrationSql, dayUuidV7 } from "./pglite.mjs";
 
 const db = await boot();
 const again = await fails(() => db.exec(migrationSql("_analytics_events.sql")));
@@ -9,16 +9,6 @@ ok("the analytics migration applies again unchanged (idempotent)", again === nul
 const as = actor(db);
 const { A, B, G } = ids;
 
-/** UUIDv7 whose timestamp is the day only (midnight UTC of the Boston calendar day): ordered by day, no time of day. */
-export function dayUuidV7(dayKey) {
-  const [y, m, d] = dayKey.split("-").map(Number);
-  let ms = BigInt(Date.UTC(y, m - 1, d));
-  const b = webcrypto.getRandomValues(new Uint8Array(16));
-  for (let i = 5; i >= 0; i--) { b[i] = Number(ms & 0xffn); ms >>= 8n; }
-  b[6] = 0x70 | (b[6] & 0x0f); b[8] = 0x80 | (b[8] & 0x3f);
-  const h = [...b].map(x => x.toString(16).padStart(2, "0")).join("");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
 const today = (await db.query(`select (now() at time zone 'America/New_York')::date::text d`)).rows[0].d;
 const dayMinus = k => { const t = new Date(`${today}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - k); return t.toISOString().slice(0, 10); };
 const uuid = () => webcrypto.randomUUID();
