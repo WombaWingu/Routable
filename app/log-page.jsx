@@ -632,6 +632,18 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
   </section>;
 }
 
+// A picked photo's thumbnail. Its address is made and revoked by the same effect, so a remount (Strict Mode's practice
+// one in development) makes a fresh one instead of showing a revoked address as a photo that can't be opened (N8).
+function PhotoThumb({ file, alt, onError }) {
+  const [src, setSrc] = useState(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return src && <img src={src} alt={alt} onError={onError}/>;
+}
+
 function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
   const kept = excursion.details ?? {}; // what you'd entered before stepping back to the route
   const [date, setDate] = useState(kept.date ?? todayValue);
@@ -640,18 +652,14 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
   const peopleWith = Number(peopleText || 0);
   const stepPeople = by => setPeopleText(String(Math.min(99, Math.max(0, peopleWith + by))));
   const [comments, setComments] = useState(kept.comments ?? "");
-  const previewUrls = useRef([]);
-  const [images, setImages] = useState(() => (kept.files ?? []).map(file => {
-    const preview = URL.createObjectURL(file);
-    previewUrls.current.push(preview);
-    return { file, preview, id: crypto.randomUUID() };
-  }));
+  const [images, setImages] = useState(() => (kept.files ?? []).map(file => ({ file, id: crypto.randomUUID() })));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [refused, setRefused] = useState([]); // photos this browser couldn't open, taken back out as soon as they were picked
   const back = () => onBack({ date, priceCategory, peopleText, comments, files: images.map(image => image.file) });
-
-  useEffect(() => () => previewUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
+  // a refusal shows under the picker, which can sit at the bottom of the screen: bring it into view (QA O1)
+  const refusal = useRef(null);
+  useEffect(() => { if (refused.length) refusal.current?.scrollIntoView({ block: "nearest" }); }, [refused]);
 
   function addImages(event) {
     const incoming = [...event.target.files];
@@ -660,11 +668,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
     const valid = incoming.filter(usablePhoto);
     if (valid.length !== incoming.length) setError("Use photos no larger than 20 MB each.");
     const available = Math.max(0, 8 - images.length);
-    const next = valid.slice(0, available).map(file => {
-      const preview = URL.createObjectURL(file);
-      previewUrls.current.push(preview);
-      return { file, preview, id: crypto.randomUUID() };
-    });
+    const next = valid.slice(0, available).map(file => ({ file, id: crypto.randomUUID() }));
     setImages(current => [...current, ...next]);
   }
 
@@ -675,11 +679,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
   }
 
   function removeImage(id) {
-    setImages(current => {
-      const removed = current.find(image => image.id === id);
-      if (removed) URL.revokeObjectURL(removed.preview);
-      return current.filter(image => image.id !== id);
-    });
+    setImages(current => current.filter(image => image.id !== id));
   }
 
   async function save() {
@@ -762,11 +762,11 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
         </label>
         {images.length > 0 && <div className="log-photo-grid">
           {images.map((image, index) => <figure key={image.id}>
-            <img src={image.preview} alt={`Photo ${index + 1} of ${images.length}`} onError={() => refuseImage(image)}/>
+            <PhotoThumb file={image.file} alt={`Photo ${index + 1} of ${images.length}`} onError={() => refuseImage(image)}/>
             <button type="button" onClick={() => removeImage(image.id)} aria-label={`Remove photo ${index + 1}`}>×</button>
           </figure>)}
         </div>}
-        {refused.length > 0 && <p className="log-save-error" role="alert">{refusedPhotosMessage(refused)}</p>}
+        {refused.length > 0 && <p ref={refusal} className="log-save-error" role="alert">{refusedPhotosMessage(refused)}</p>}
         {!loggedExcursionDatabaseReady && <p className="log-database-note">Photo uploads aren’t set up here yet. Your walk still saves on this device without them.</p>}
       </section>
 

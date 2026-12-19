@@ -51,6 +51,45 @@ test("profile picture: a HEIC is refused when picked, and Save keeps the picture
   const input = page.locator(".profile-avatar-upload input[type=file]");
   expect(await input.getAttribute("accept")).not.toMatch(/heic|heif/);
   await input.setInputFiles(heic);
-  await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveText("That photo is a HEIC file, which this browser can’t open. Choose a JPEG copy instead; most photo apps can export one.");
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveText("IMG_7.HEIC is a HEIC photo, which this browser can’t open. Choose a JPEG copy instead; most photo apps can export one.");
   await expect(page.getByRole("button", { name: "Sailboat" })).toHaveAttribute("aria-pressed", "true");
+});
+
+// QA O1 (2026-12-19): the refusal appeared below the picker, off screen; a sighted user saw nothing happen.
+test("Log page: a refusal that lands off screen is brought into view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await toLogDetails(page);
+  await page.locator(".log-photo-picker input[type=file]").setInputFiles(heic);
+  const alert = page.getByRole("alert").filter({ hasText: /HEIC/ });
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(300);
+  const [box, nav] = [await alert.boundingBox(), await page.getByRole("navigation", { name: "Primary navigation" }).boundingBox()];
+  expect(box.y + box.height, "above the floating tab bar").toBeLessThanOrEqual(nav.y);
+});
+
+// N7 (re-review 2026-12-19): a long file name at 320 with 200% text pushed the message and Save walk off the screen.
+test("Log page: a long file name in a refusal wraps inside the screen at 320 with 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await toLogDetails(page);
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await page.locator(".log-photo-picker input[type=file]").setInputFiles({ ...heic, name: "PXL_20261219_164512345_RAW-01_MP_COVER_PORTRAIT.HEIC" });
+  const alert = page.getByRole("alert").filter({ hasText: /HEIC/ });
+  await expect(alert).toContainText("PXL_20261219_164512345_RAW-01_MP_COVER_PORTRAIT.HEIC");
+  for (const box of [await alert.boundingBox(), await page.getByRole("button", { name: "Save walk" }).boundingBox()]) expect(box.x + box.width).toBeLessThanOrEqual(320);
+  expect(await alert.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+// N8 (re-review 2026-12-19): in development, going back to the route and returning dropped the photos with a false
+// "can't open them" (the thumbnails' addresses were made once and revoked by Strict Mode's practice unmount).
+test("Log page: photos picked, then back to the route and again: they're all still there", async ({ page }) => {
+  await toLogDetails(page);
+  await page.locator(".log-photo-picker input[type=file]").setInputFiles([photo, { ...photo, name: "pier.png" }]);
+  await expect(page.getByRole("img", { name: /^Photo \d of 2$/ })).toHaveCount(2);
+  await page.getByRole("button", { name: /Back to route/ }).click();
+  await expect(page.getByRole("button", { name: "Add details" })).toBeEnabled();
+  await page.getByRole("button", { name: "Add details" }).evaluate(el => el.click());
+  await expect(page.getByRole("img", { name: /^Photo \d of 2$/ })).toHaveCount(2);
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("img", { name: /^Photo \d of 2$/ })).toHaveCount(2);
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
 });

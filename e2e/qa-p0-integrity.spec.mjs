@@ -315,7 +315,6 @@ test.describe("photos", () => {
 
   // Defect (QA 2026-12-19, low): the profile picture's file-type message still says "image" (lib/profile-avatar.mjs).
   test("profile picture: a file that isn't a photo is refused in the words the app uses (photo, not image)", async ({ page }) => {
-    defect("QA-D4: validateProfileAvatar says 'Choose an image file.'");
     await signIn(page);
     await page.goto("/");
     await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
@@ -382,7 +381,6 @@ test.describe("finish card, signed in", () => {
 test.describe("copy", () => {
   // QA-D5 (low): at 320 with 200% text the toast needs three lines; it's clamped at two, so the stop name is cut.
   test("the walk-ended toast keeps the whole stop name at 320 with 200% text", async ({ page }) => {
-    defect("QA-D5: the toast is clamped at two lines, which 200% text at 320 overflows");
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto("/?walk=esplanade-sunset-loop");
     await page.getByRole("button", { name: "Start walk" }).click();
