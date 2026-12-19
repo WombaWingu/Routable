@@ -61,3 +61,19 @@ test("a finished walk can be deleted from Profile and stays deleted after a relo
   const left = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.length);
   expect(left).toBe(0);
 });
+
+test("Download my walks gives readable JSON with the walk; Delete my walk history empties it", async ({ page }) => {
+  await walkAll(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Profile" }).click();
+  const you = page.getByRole("dialog", { name: "You" });
+  const [download] = await Promise.all([page.waitForEvent("download"), you.getByRole("button", { name: "Download my walks" }).click()]);
+  const json = JSON.parse(await (await download.createReadStream()).toArray().then(parts => Buffer.concat(parts).toString()));
+  expect(json.profile.completions.map(item => item.walkId)).toContain("esplanade-sunset-loop");
+  page.on("dialog", dialog => dialog.accept());
+  for (let i = 0; i < 2; i++) {
+    const del = you.getByRole("button", { name: /Delete/ }).filter({ visible: true }).last();
+    if (await del.count()) await del.click();
+  }
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.length)).toBe(0);
+});
