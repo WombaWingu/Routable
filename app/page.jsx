@@ -41,7 +41,7 @@ import { endPlaceSearchSession, googlePlaceSuggestions, localPlaceMatches, merge
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
 import { fetchDirections } from "../lib/directions.mjs";
 import { getLocationOnce, locationErrorMessage, locationRetryable, watchUserLocation } from "../lib/location.mjs";
-import { saveOuting } from "../lib/save-outing.mjs";
+import { deleteSavedOuting, saveOuting } from "../lib/save-outing.mjs";
 import { loadRoutes, routesForMap } from "../lib/routes.mjs";
 import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery, optionCounts, rankForCompany } from "../lib/route-filters.mjs";
 import { closedLast, mostlyClosed, walkAvailability } from "../lib/availability.mjs";
@@ -1388,10 +1388,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
 
   async function deleteSelectedCustomWalk() {
     if (!walk || !profile.customWalks.some(item => item.id === walk.id)) throw new Error("This walk could not be found.");
-    if (supabaseReady && userId) {
-      const { error } = await client.from("activities").delete().eq("name", walk.title);
-      if (error) throw error;
-    }
+    // Online, only this walk's own row, by id (never by title, which also took a logged walk of the same name with its
+    // photos and shares): a logged walk goes with its photos, as from Profile; a saved one is its own planned row.
+    if (walk.category === "Logged excursion") {
+      if (walk.activityId) { await deleteLoggedExcursion({ activityId: walk.activityId, photoPaths: walk.photoPaths ?? [] }); void refreshSharedRoutes(); }
+    } else if (supabaseReady && client) await deleteSavedOuting(client, walk);
     updateProfile(old => ({
       removed: [...(old.removed ?? []), walk.id, ...old.completions.filter(item => item.walkId === walk.id).map(item => item.id)],
       customWalks: old.customWalks.filter(item => item.id !== walk.id),
@@ -1795,13 +1796,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     setSaveFeedback(null);
     let notice = "Saved on this device only, so it won’t show on your other phones.";
     const placeIds = draftPlaces.map(stop => stop.placeId);
+    let outingId = null;
     if (supabaseReady && placeIds.every(Boolean)) {
       const key = `${draftTitle.trim()}|${placeIds.join(",")}`;
-      if (savedOuting.current !== key) { // don't save twice if only the route step failed and they retry
+      if (savedOuting.current?.key !== key) { // don't save twice if only the route step failed and they retry
         setSavingOuting(true);
         try {
-          await saveOuting(draftTitle, placeIds);
-          savedOuting.current = key;
+          savedOuting.current = { key, id: await saveOuting(draftTitle, placeIds) };
         } catch (error) {
           setSaveFeedback({ error: true, message: friendlyError(error, "Couldn’t save the walk. Try again.") });
           return;
@@ -1809,13 +1810,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
           setSavingOuting(false);
         }
       }
+      outingId = savedOuting.current.id; // the walk keeps its row's id, so Delete removes exactly that row
       notice = "Walk saved.";
     }
-    const result = await createWalk();
+    const result = await createWalk(outingId);
     if (result) setPlanNotice(notice + (typeof result === "string" ? result : ""));
   }
 
-  async function createWalk() {
+  async function createWalk(outingId = null) {
     if (building || draftPlaces.length < 2 || !draftTitle.trim()) return false;
     const stops = draftPlaces.map(place => ({
       id: place.osm_id, placeId: place.placeId ?? null, name: place.name, point: [Number(place.latitude), Number(place.longitude)],
@@ -1835,7 +1837,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       }
       const saved = {
         ...route, id: `custom:${Date.now()}`, title: draftTitle.trim(), area: "Your walk", category: "Custom walk",
-        symbol: "route", description: "Visit your selected places in the order shown.", stops,
+        symbol: "route", description: "Visit your selected places in the order shown.", stops, ...(outingId && { outingId }),
       };
       updateProfile(old => ({ customWalks: [...old.customWalks, saved] }));
       changeRoute(saved.id);
