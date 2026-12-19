@@ -1,6 +1,6 @@
 -- First-party, insert-only usage events and versioned metric views (docs/designs/2026-12-19-p0-analytics-foundation.md).
 -- Target: production Postgres 17.12; uses nothing newer than 17. Applies after the profile_items migration.
--- Tests: supabase/tests/analytics.test.mjs. Provisional version: renamed to production's when applied.
+-- Tests: supabase/tests/analytics.test.mjs, attacks-analytics.test.mjs, metrics.test.mjs. Provisional version: renamed to production's when applied.
 begin;
 
 -- 1. What may be logged: event names and, per event, the prop keys allowed. Values are booleans, whole numbers or short
@@ -172,7 +172,7 @@ create policy "link own install" on public.analytics_installs for insert to auth
 create policy "see own installs" on public.analytics_installs for select to authenticated
   using (user_id = (select auth.uid()));
 
--- 4. Erasure, with "Delete my walk history" (if the founder says so) or on its own: your events, plus the events this
+-- 4. Erasure, with "Delete my walk history" (decision 12) or on its own: your events, plus the events this
 --    browser logged before you signed in. Another person's signed-in events on a shared browser stay theirs.
 create or replace function public.forget_my_analytics(p_install uuid default null)
 returns integer language plpgsql security definer set search_path = '' as $$
