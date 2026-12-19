@@ -97,9 +97,12 @@ Product, privacy and cost (after wave 2's directions and specs):
       - **Reported alongside, never instead:** a different route only, self-prompted only, and partial walks with 2+ stops.
     - Later, each with its own yes: retention by hand or with `pg_cron`, adding the team's ids, deploying with analytics on.
 13. Discovery imagery and Google terms: no Google photos on the list, the cover source, replacing stored Google content in `routes.json`, the attribution exception to DESIGN.md, a Places UI Kit trial, a capped live billing check, the daily photo quota.
-14. A walk in progress: may people look at another walk while one runs (that needs a "back to your walk" control); where a walk waiting for Resume shows up; whether starting a different walk replaces it (today it does: one at a time).
+14. ~~A walk in progress.~~ **Decided 19 Dec ("Yes, walking bar").** The original question: may people look at another walk while one runs (that needs a "back to your walk" control); where a walk waiting for Resume shows up; whether starting a different walk replaces it (today it does: one at a time).
     - The review (Op 12) adds evidence. Opening a friend's link mid-walk and tapping Start silently ends the walk in progress (H1). Refusing to leave the walk makes every walk link a dead end.
-    - **Asked 19 Dec, recommended:** a persistent walking bar on every screen, "Walking: <walk> · Resume · End". It lets people browse freely, and starting another walk asks first, naming the walk it would end. Still one walk at a time.
+    - **Decided:** a persistent walking bar on every screen while a walk is on, "Walking: <walk> · Resume · End".
+      - People browse freely, and the bar always brings them back.
+      - Starting another walk asks first, naming the walk it would end. Still one walk at a time.
+      - This replaces refuse-and-return and fixes H1. The designer specs it, then it's built after fix pass 2 merges.
 
 ## Next: P0 wave 2
 
@@ -115,6 +118,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - scripted burst deleted (Op 8);
   - sync and analytics specs (Op 9);
   - independent review of `fix/p0-integrity` (Op 12).
+- **Walking bar (decision 14):** the designer specs it: directions, every state, mocks. The "Walk this" path (L2) waits for it.
 - **Merge order:** after fix pass 2 and QA, `fix/p0-integrity` merges into `feat/phase1-engagement` first. `feat/p0-sync` then takes that in before its client build, because both touch `app/page.jsx`.
 - **Then:** your before-the-build answers (9 and 12) and the spec review → build the sync foundation, tests first (PGlite for SQL), then the durability experience on top of it, as decided in 10 → independent review and QA → production steps one at a time with your approval.
 
