@@ -1,6 +1,6 @@
 # Super Plan gap analysis, 19 December 2026
 
-Branch `feat/phase1-engagement`, commit `ceb6916` (local; on top of the pushed `cde1ea1`). Production: Cloudflare version `e920ff42` (deployed before `ceb6916`, so the sync, zoom-cost and caching fixes below are **not live yet**).
+Branch `feat/phase1-engagement`, pushed at `b3b531f`. Production: Cloudflare version `f961c994` (19 Dec), deployed from `b3b531f`, so the sync, zoom-cost, caching and Next up changes below **are live**. Checked on the live site: hashed files served with `max-age=31536000, immutable`; the new code is served; zooming the map made 0 Nearby Searches (only the 4 card-photo lookups and 3 photos from the first load); `/dev` returns 404.
 
 ## Classes
 
