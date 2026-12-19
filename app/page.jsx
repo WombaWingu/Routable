@@ -656,6 +656,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     return () => controller.abort();
   }, []);
 
+  // The walk a link opened this page with (?walk=<id> or ?share=<uuid>), read before either handler clears it, so a
+  // walk in progress coming back after a reload never wins over a link (declared first: effects run in this order).
+  const linkAtLoad = useRef(null);
+  useEffect(() => {
+    const share = shareIdFromSearch(window.location.search);
+    linkAtLoad.current ??= walkIdFromSearch(window.location.search) ?? (share && `share:${share}`); // ??=: Strict Mode runs this twice
+  }, []);
   // A walk shared by link (?share=<uuid>): open it as a preview anyone can walk, signed in or not. It's read through
   // walk_share_by_link only; a stopped share comes back empty and says so.
   useEffect(() => {
@@ -1146,12 +1153,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // The walk is kept on this phone per account; it's cleared on finish or when no walk is in progress.
   const sessionKey = walkSessionKey(userId);
   const pendingSession = useRef(undefined); // undefined: not read yet; null: nothing to restore
-  const linkAtLoad = useRef(null); // the ?walk= this page opened with, read before its handler clears it
   useEffect(() => {
-    if (pendingSession.current === undefined) {
-      pendingSession.current = loadWalkSession(sessionKey);
-      linkAtLoad.current = walkIdFromSearch(window.location.search);
-    }
+    if (pendingSession.current === undefined) pendingSession.current = loadWalkSession(sessionKey);
     const saved = pendingSession.current;
     if (!saved) return;
     const known = allWalks.find(item => item.id === saved.walkId);

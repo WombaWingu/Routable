@@ -62,3 +62,25 @@ test("a session whose walk can't come back is cleared once the walks have loaded
   await page.getByRole("button", { name: "See the walks" }).click(); // a first visit starts on the welcome
   await expect.poll(() => session(page)).toBeNull();
 });
+
+// L1 (review 2026-12-19): a friend's link opened mid-walk lost to the walk in progress in 3 of 10 runs. The restore
+// read the link from the address bar after the share handler had cleared it, so it chose the walk in progress whenever
+// that walk was ready first. Holding the share back makes that order certain: the walk in progress must never show.
+test("a friend's share link opened while a walk is on opens the friend's walk, never the walk in progress", async ({ page }) => {
+  await fakeSupabase(page, { rpcs: { walk_share_by_link: ({ share_id }) => share_id === SHARE ? [share] : [] } });
+  await page.route(/walk_share_by_link/, async route => { await new Promise(done => setTimeout(done, 1500)); await route.fallback(); });
+  await page.addInitScript(() => {
+    localStorage.setItem("routable.walkSession.v1.guest", JSON.stringify({ walkId: "freedom-trail-lite", step: 1, arrived: false,
+      skipped: [], run: { activityId: "run-1", startedAt: new Date().toISOString() }, at: Date.now() }));
+    window.__seen = []; // every walk page title the sheet shows, in order
+    new MutationObserver(() => {
+      const title = document.querySelector("#sheet h1, #sheet h2")?.textContent ?? null;
+      if (window.__seen.at(-1) !== title) window.__seen.push(title);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  await page.goto(`/?share=${SHARE}`);
+  await expect(page.getByRole("heading", { name: "Harbor afternoon" }).first()).toBeVisible();
+  const seen = await page.evaluate(() => window.__seen);
+  expect(seen.filter(title => /Freedom Trail/.test(title ?? ""))).toEqual([]);
+  expect((await session(page)).walkId).toBe("freedom-trail-lite"); // still kept for Resume on its own page
+});
