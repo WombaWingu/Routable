@@ -42,3 +42,7 @@ Phase 1 walking fixes: see `2026-12-19-phase0-baseline.md`.
 2. **Not run:** real Google map (billed; needs your OK for `dev:live`), physical iPhone (notch, sun glare), landscape, 200% text, VoiceOver.
 3. **Review items left as opinion, not defects:** Profile puts Appearance above Your Boston; Feed has a "← Map" button that repeats the tab; floating nav covers the search row at rest on Home; dark mode shows light mock tiles (real dark Google style unverified).
 4. **Not done from the plan:** Mobbin/Design Arc research was done for the walking screen only, not for every surface; no video evidence of Back/framing/completion; no network-count-per-journey report.
+
+## Live Google check (attempted)
+
+Ran `dev:live` on localhost:3011 (own build folder via `NEXT_DIST_DIR`, so the mock server on :3000 kept running). Google refused the map: `RefererNotAllowedMapError`, the key's website restrictions don't include localhost:3011. 1 call counted ($0.02 estimate). **Observed:** the app fell back to its own map within a few seconds and the walk stayed usable, which is correct. **Not tested:** the real Google map, directions and Places on a walk. Needs localhost:3011 added to the key's allowed referrers, or the :3000 mock server stopped so live can use :3000.
