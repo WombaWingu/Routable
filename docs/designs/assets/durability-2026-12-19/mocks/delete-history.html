@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- Concept mock, illustrative data. Recommended direction 4A: one complete deletion that says exactly what goes, what stays, and what other phones do. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Delete my walk history (concept mock, illustrative data)</title>
+<link rel="stylesheet" href="harbor.css">
+<style>
+  .error { color: var(--danger); font-weight: 600; }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body data-state="account">
+<main class="profile">
+  <div class="section-head"><h2>Activity</h2></div>
+  <article class="activity" data-show="account guest failed" aria-labelledby="a1">
+    <div><small>Dec 12 · North End</small><h3 id="a1">Cannoli Showdown</h3></div>
+    <div class="activity-stats"><p><span>Distance</span><strong>1.5 mi</strong></p><p><span>Stops</span><strong>5</strong></p><p><span>Time</span><strong>2 hr 5 min</strong></p></div>
+  </article>
+  <p class="empty" data-show="done">No walks yet. The ones you walk show up here.</p>
+
+  <footer class="footer">
+    <p data-show="account failed">Saved to your account, so your walks are on every phone you sign in on.</p>
+    <p data-show="guest">Saved in this browser only.</p>
+    <button type="button" data-show="account guest failed">Download my walks</button>
+    <button type="button" class="is-danger" aria-expanded="true" data-show="account guest failed">Delete my walk history</button>
+
+    <div class="confirm-step" role="group" aria-label="Delete my walk history" data-show="account failed">
+      <p>This deletes, from your account and every phone you’re signed in on:</p>
+      <ul>
+        <li>every walk you finished, ended early or logged, with its photos</li>
+        <li>your favorites, rankings, saved walks, planned days and lists</li>
+        <li>walks you shared with friends</li>
+      </ul>
+      <p>Your account, name and friends stay. Your camera roll isn’t touched. A phone that’s offline deletes them when it next connects. This can’t be undone.</p>
+      <button type="button" class="inline-link" style="justify-self:start">Download my walks first</button>
+      <p class="error" role="alert" data-show="failed">Couldn’t reach your account, so nothing was deleted. Try again.</p>
+      <div class="confirm-step-actions">
+        <button type="button" class="is-danger">Delete my walk history</button>
+        <button type="button" autofocus>Cancel</button>
+      </div>
+    </div>
+
+    <div class="confirm-step" role="group" aria-label="Delete my walk history" data-show="guest">
+      <p>This deletes everything Routable keeps in this browser:</p>
+      <ul>
+        <li>every walk you finished or ended early, with its photos</li>
+        <li>your favorites, rankings, saved walks, planned days and lists</li>
+      </ul>
+      <p>Your camera roll isn’t touched. This can’t be undone.</p>
+      <button type="button" class="inline-link" style="justify-self:start">Download my walks first</button>
+      <div class="confirm-step-actions">
+        <button type="button" class="is-danger">Delete my walk history</button>
+        <button type="button" autofocus>Cancel</button>
+      </div>
+    </div>
+
+    <p class="status-line" role="status" data-show="done"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Your walk history is deleted from your account and this phone.</span></p>
+  </footer>
+</main>
+<nav class="nav" aria-label="Main"><span>Map</span><span>Feed</span><span class="is-on" aria-current="page">Profile</span></nav>
+<script src="mock.js"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Concept mock, illustrative data. Recommended direction 5A: a guest's finish says plainly where the walk is kept. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Finish as a guest (concept mock, illustrative data)</title>
+<link rel="stylesheet" href="harbor.css">
+</head>
+<body data-state="safari">
+<main>
+  <div class="map-strip" aria-hidden="true">
+    <svg viewBox="0 0 390 120" preserveAspectRatio="xMidYMid slice">
+      <path d="M40 96 C 100 70, 140 80, 190 56 S 290 24, 350 40" fill="none" stroke="var(--walked)" stroke-width="6" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <section class="sheet" aria-labelledby="finish-title">
+    <header class="finish-head">
+      <span class="finish-check" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      <h2 id="finish-title">You walked Esplanade Sunset Loop</h2>
+      <p class="finish-line">4 stops · 2.2 mi · 1 hr 25 min</p>
+      <p class="finish-saved" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>
+        <span data-show="safari">Saved in this browser only. Safari can clear it after a week without a visit.</span>
+        <span data-show="other">Saved in this browser only. Clearing this site’s data removes it.</span>
+        <button type="button" class="inline-link">Create an account to keep it</button></p>
+    </header>
+    <section class="finish-ask" aria-labelledby="favorite-title">
+      <h3 id="favorite-title">Your favorite stop</h3>
+      <button type="button" class="stop-choice"><span class="stop-number">1</span><span>Longfellow Bridge<small>Skyline view from the bridge</small></span></button>
+      <button type="button" class="stop-choice"><span class="stop-number">2</span><span>Charles River Esplanade<small>Walk the river path</small></span></button>
+      <button type="button" class="stop-choice"><span class="stop-number">3</span><span>Hatch Shell<small>Stop at the bandshell</small></span></button>
+      <button type="button" class="stop-choice"><span class="stop-number">4</span><span>Public Garden<small>Finish in the garden</small></span></button>
+      <button type="button" class="skip">Skip</button>
+    </section>
+  </section>
+  <div class="bar">
+    <button type="button" class="plan-secondary">Done</button>
+    <button type="button" class="plan-primary">Share this walk</button>
+  </div>
+</main>
+<script src="mock.js"></script>
+</body>
+</html>

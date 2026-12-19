@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Concept mock, illustrative data. Recommended directions 1A + 5A: honest totals, kinds of walk, and where each is kept. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your Boston activity (concept mock, illustrative data)</title>
+<link rel="stylesheet" href="harbor.css">
+</head>
+<body data-state="account">
+<main class="profile">
+  <section class="card" aria-labelledby="month-title">
+    <h2 id="month-title">This month</h2>
+    <div class="month">
+      <p><span>Distance</span><strong>3.7 mi</strong></p>
+      <p><span>Time</span><strong>4 hr 45 min</strong></p>
+      <p><span>Walks</span><strong>3</strong></p>
+    </div>
+  </section>
+
+  <div class="section-head"><h2>Activity</h2><button type="button" class="plan-secondary" style="min-height:44px;padding:0 14px">Log a past walk</button></div>
+
+  <article class="activity" aria-labelledby="a1">
+    <div><small>Today · Esplanade</small><h3 id="a1">Esplanade Sunset Loop</h3></div>
+    <div class="tags"><span class="tag">Ended at Charles River Esplanade</span>
+    <span class="tag is-device" data-show="account"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>On this phone only</span></div>
+    <div class="activity-stats"><p><span>Stops</span><strong>2</strong></p><p><span>Time</span><strong>1 hr 10 min</strong></p></div>
+    <div class="sketch" aria-hidden="true"><svg viewBox="0 0 320 96" preserveAspectRatio="xMidYMid meet"><path d="M60 72 C 110 52, 150 56, 196 40" fill="none" stroke="var(--walked)" stroke-width="5" stroke-linecap="round"/></svg></div>
+  </article>
+
+  <article class="activity" aria-labelledby="a2">
+    <div><small>Dec 12 · North End</small><h3 id="a2">Cannoli Showdown</h3></div>
+    <div class="activity-stats"><p><span>Distance</span><strong>1.5 mi</strong></p><p><span>Stops</span><strong>5</strong></p><p><span>Time</span><strong>2 hr 5 min</strong></p></div>
+    <div class="sketch" aria-hidden="true"><svg viewBox="0 0 320 96" preserveAspectRatio="xMidYMid meet"><path d="M90 70 C 120 30, 170 80, 210 40 S 240 20, 250 30" fill="none" stroke="var(--route)" stroke-width="5" stroke-linecap="round"/></svg></div>
+  </article>
+
+  <article class="activity" aria-labelledby="a3">
+    <div><small>Dec 8 · Back Bay</small><h3 id="a3">Newbury Street Window Walk</h3></div>
+    <span class="tag">Logged by hand</span>
+    <div class="activity-stats"><p><span>Distance</span><strong>2.2 mi</strong></p><p><span>Time</span><strong>1 hr 30 min</strong></p></div>
+  </article>
+
+  <footer class="footer">
+    <p class="status-line" data-show="account" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg><span>1 walk is only on this phone so far. Routable tries again whenever you’re online.</span></p>
+    <button type="button" class="inline-link" data-show="account">Save it now</button>
+    <p data-show="account-synced">Saved to your account, so your walks are on every phone you sign in on.</p>
+    <p data-show="guest">Saved in this browser only. Safari can clear it after a week without a visit.</p>
+    <button type="button" class="inline-link" data-show="guest">Create an account to keep your walks</button>
+    <button type="button">Download my walks</button>
+    <button type="button" class="is-danger">Delete my walk history</button>
+  </footer>
+</main>
+<nav class="nav" aria-label="Main"><span>Map</span><span>Feed</span><span class="is-on" aria-current="page">Profile</span></nav>
+<script src="mock.js"></script>
+</body>
+</html>

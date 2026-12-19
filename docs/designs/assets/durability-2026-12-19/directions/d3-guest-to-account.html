@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Decision 3: guest to account (directions)</title><link rel="stylesheet" href="directions.css"></head>
+<body>
+<h1>Decision 3: a guest becomes an account</h1>
+<p class="question">New account: every direction keeps everything, because the guest’s account is upgraded in place (same id, same rows, same photo paths). The open question is signing into an account that already has walks while this browser holds guest walks. Illustrative data.</p>
+<div class="row">
+
+<section class="dir"><span class="verdict">Not chosen</span><h2>3A. Merge automatically, then say so</h2>
+  <div class="phone"><div class="s">After sign-in:</div><div class="box">Added 2 walks from this browser to your account · Undo</div><div class="map"></div></div>
+  <dl><dt>Moment</dt><dd>Just signed in; wants to get on with it.</dd>
+  <dt>Flow</dt><dd>Sign in → guest walks move → a toast with Undo.</dd>
+  <dt>Optimises</dt><dd>Zero decisions when the guest was you.</dd>
+  <dt>Costs</dt><dd>On a shared browser, a stranger’s guest walks land in your account. Undo after the walks have synced to other phones is hard to make true.</dd>
+  <dt>Fails when</dt><dd>The guest wasn’t you, or the toast is missed.</dd></dl>
+</section>
+
+<section class="dir is-pick"><span class="verdict">Recommended</span><h2>3B. Show what would move, then choose</h2>
+  <div class="phone"><div class="t">Walks from this browser</div><div class="s">You walked these before you signed in.</div><div class="box">Esplanade Sunset Loop · Today · 3 photos</div><div class="box">Cannoli Showdown · Dec 12</div><div class="s">Also 4 favorites and 1 planned day</div><div class="b fill">Add them to my account</div><div class="b">Leave them on this browser</div></div>
+  <dl><dt>Moment</dt><dd>Signed in on a device that has walks from before.</dd>
+  <dt>Flow</dt><dd>Sign in → only if the browser has guest history: this step → Add (claim) or Leave (they stay with the browser’s guest).</dd>
+  <dt>Optimises</dt><dd>Consent with a real preview; safe on shared devices; nothing is lost either way.</dd>
+  <dt>Costs</dt><dd>One extra step, shown once per sign-in with guest history.</dd>
+  <dt>Fails when</dt><dd>A long list at 320 px: show 2 walks and “and 3 more”, and let the card scroll.</dd></dl>
+  <p class="source">Observed: Pinterest names the consequence before a merge. No device-to-account merge preview was found on Mobbin (a gap).</p>
+</section>
+
+<section class="dir"><span class="verdict">Not chosen</span><h2>3C. Decide on the sign-in form</h2>
+  <div class="phone"><div class="t">Sign in</div><div class="box">Email</div><div class="box">Password</div><div class="s">☑ Add walks from this browser (2)</div><div class="b fill">Sign in</div></div>
+  <dl><dt>Moment</dt><dd>Typing credentials; attention is on the password.</dd>
+  <dt>Flow</dt><dd>A checkbox, on by default, decides before sign-in.</dd>
+  <dt>Optimises</dt><dd>No extra screen.</dd>
+  <dt>Costs</dt><dd>Easy to miss; on by default has the same shared-device risk as 3A; no preview of what moves.</dd>
+  <dt>Fails when</dt><dd>People never read it.</dd></dl>
+  <p class="source">Observed: WhatsApp web’s “Stay logged in on this browser” checkbox on the sign-in card.</p>
+</section>
+
+<section class="dir"><span class="verdict">Not chosen</span><h2>3D. Don’t merge now, offer later</h2>
+  <div class="phone"><div class="s">Signed in. Your account’s walks only.</div><div class="box">Profile, later: Walks from before you signed in · Add</div></div>
+  <dl><dt>Moment</dt><dd>Signs in; guest walks seem to vanish.</dd>
+  <dt>Flow</dt><dd>Sign in → guest walks hidden → a Profile row offers to add them.</dd>
+  <dt>Optimises</dt><dd>No interruption at sign-in.</dd>
+  <dt>Costs</dt><dd>The walks look lost at the moment people check for them, which is the exact distrust R1 is fixing.</dd>
+  <dt>Fails when</dt><dd>The Profile row is never found.</dd></dl>
+</section>
+</div>
+</body></html>

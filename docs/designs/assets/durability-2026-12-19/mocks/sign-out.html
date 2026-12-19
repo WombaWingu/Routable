@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Concept mock, illustrative data. Recommended direction 2A: sign-out clears this browser, and checks first that nothing would be lost. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign out (concept mock, illustrative data)</title>
+<link rel="stylesheet" href="harbor.css">
+<style>
+  .who { display: grid; justify-items: center; gap: 8px; padding-top: 8px; text-align: center; }
+  .avatar { display: grid; place-items: center; width: 88px; height: 88px; border: 4px solid var(--accent); border-radius: 50%; background: var(--accent-soft); color: var(--accent-dark); font-size: 2.5rem; font-weight: 600; }
+  .who h1 { margin: 4px 0 0; }
+  .who p { color: var(--muted); }
+  .signout { display: grid; gap: 10px; }
+  .welcome h1 { font-size: var(--text-2xl); line-height: 1.02; }
+</style>
+</head>
+<body data-state="unsynced">
+<main class="profile" data-show="unsynced offline photos">
+  <div class="who">
+    <span class="avatar" aria-hidden="true">S</span>
+    <h1>Sam</h1>
+    <p>Boston, MA</p>
+  </div>
+  <div class="signout">
+    <button type="button" class="plan-secondary" aria-expanded="true">Sign out</button>
+    <div class="confirm-step" role="group" aria-labelledby="signout-text">
+      <p id="signout-text" data-show="unsynced">Esplanade Sunset Loop hasn’t reached your account yet, so signing out now would remove it from this browser.</p>
+      <p data-show="offline">You’re offline, so Esplanade Sunset Loop hasn’t reached your account yet. Signing out now would remove it from this browser.</p>
+      <p data-show="photos">4 photos from your walks are kept only in this browser. Save them to your phone before you sign out.</p>
+      <button type="button" class="inline-link" style="justify-self:start" data-show="unsynced">Try saving it again</button>
+      <div class="confirm-step-actions">
+        <button type="button" class="is-primary" data-show="photos">Save 4 photos</button>
+        <button type="button" class="is-danger" data-show="unsynced offline">Sign out and remove it</button>
+        <button type="button" autofocus data-show="unsynced offline">Stay signed in</button>
+        <button type="button" class="is-danger" data-show="photos">Sign out without them</button>
+        <button type="button" data-show="photos">Cancel</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="night welcome" data-show="signed-out">
+  <div class="toast" role="status">Signed out. Your walks are in your account.</div>
+  <div class="night-lines" aria-hidden="true"><svg viewBox="0 0 390 400" preserveAspectRatio="xMidYMid slice"><path d="M40 380 C 90 300, 140 330, 180 250 S 260 160, 300 90" fill="none" stroke="#3E9AAD" stroke-width="1.5" opacity=".7"/><path d="M180 250 C 210 240, 240 260, 270 230" fill="none" stroke="#A3ACF7" stroke-width="3" stroke-linecap="round"/></svg></div>
+  <section class="auth-card" aria-labelledby="welcome-title">
+    <h1 id="welcome-title">Boston walks, ready to go</h1>
+    <p class="lede">Pick a walk, follow the stops, and keep the ones you loved.</p>
+    <button type="button" class="plan-primary wide">See the walks</button>
+    <button type="button" class="plan-secondary wide">Sign in</button>
+  </section>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

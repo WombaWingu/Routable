@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Concept mock, illustrative data. Recommended direction 3B: a guest signing into an account that already has walks sees what would move, and chooses. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Walks from this browser (concept mock, illustrative data)</title>
+<link rel="stylesheet" href="harbor.css">
+<style>.after { color: var(--muted); font-size: var(--text-sm); text-align: center; }</style>
+</head>
+<body data-state="existing">
+<div class="night">
+  <div class="night-lines" aria-hidden="true"><svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice"><path d="M30 280 C 90 220, 150 240, 190 170 S 280 90, 330 50" fill="none" stroke="#3E9AAD" stroke-width="1.5" opacity=".7"/></svg></div>
+
+  <section class="auth-card" aria-labelledby="claim-title" data-show="existing">
+    <h1 id="claim-title">Walks from this browser</h1>
+    <p class="lede">You walked these before you signed in. Add them to keep them with your other walks.</p>
+    <ul class="claim-list">
+      <li><strong>Esplanade Sunset Loop</strong><span>Today · ended at Charles River Esplanade · 3 photos</span></li>
+      <li><strong>Cannoli Showdown</strong><span>Dec 12 · 5 stops</span></li>
+      <li><span>Also 4 favorites and 1 planned day</span></li>
+    </ul>
+    <button type="button" class="plan-primary wide">Add them to my account</button>
+    <button type="button" class="plan-secondary wide">Leave them on this browser</button>
+    <p class="after">If you leave them, they stay in this browser, separate from your account.</p>
+  </section>
+
+  <section class="auth-card" aria-labelledby="create-title" data-show="new">
+    <h1 id="create-title">Create an account</h1>
+    <div class="field"><label for="n">Display name</label><input id="n" autocomplete="nickname"></div>
+    <div class="field"><label for="e">Email</label><input id="e" type="email" autocomplete="email"></div>
+    <div class="field"><label for="p">Password</label><input id="p" type="password" autocomplete="new-password"></div>
+    <p class="keep-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Your 2 walks, 4 favorites and 3 photos come with you.</span></p>
+    <button type="button" class="plan-primary wide">Create account</button>
+  </section>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>
