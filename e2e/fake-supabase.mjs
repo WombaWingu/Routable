@@ -70,7 +70,14 @@ export async function fakeSupabase(page, { account = null, rpcs = {} } = {}) {
       if (table === "activities" && made.some(row => nameTaken(db.activities, row))) {
         return json(409, { code: "23505", message: "duplicate key value violates unique constraint \"activities_user_name_unique\"" });
       }
+      // an upsert (Prefer: resolution=…) on a table keyed by user_id updates that row, as Postgres does (T3)
+      const upsert = /resolution=(merge|ignore)-duplicates/.exec(request.headers().prefer ?? "")?.[1];
       if (table === "places") made.forEach(row => { if (!db.places.some(place => place.google_place_id === row.google_place_id)) db.places.push(row); });
+      else if (upsert && table === "profile_state") made.forEach(row => {
+        const old = db[table].findIndex(other => other.user_id === row.user_id);
+        if (old < 0) db[table].push(row);
+        else if (upsert === "merge") db[table][old] = { ...db[table][old], ...row, id: db[table][old].id };
+      });
       else db[table].push(...made);
       entry.inserted = made.map(row => row.id);
       return /return=representation/.test(request.headers().prefer ?? "") ? json(201, single ? made[0] : made) : json(201);
