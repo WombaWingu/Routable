@@ -42,7 +42,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). Never tried on a street | reviewer, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided, and the 7-day limit is being built | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21) | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
 | R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested | photo researcher, lead (counts), 19 Dec |
 | R13 | Design transformation across all journeys | Partial | Walking researched in depth; six journeys had a light Mobbin pass (19 Dec). Design Arc and SVG Lab are not installed here | lead, 19 Dec |
 | R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2) | reviewer, 19 Dec |
@@ -107,7 +107,7 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
     - **Yes (recommended):** a tester's returns then count from any device, after Safari clears its storage, and from the home-screen app. Each tester signs up once and confirms by email, so the email sender has to reach them first.
     - **No:** testers stay guests, and Profile gets a place to re-enter the code. A tester whose phone loses the code counts as someone new unless they notice.
 
-18. ~~From the sync fixes (Op 20).~~ **Decided 19 Dec ("Yes, all three"), as recommended,** and written into the memo's dated section. The engineer moves the lateness limit from 2 days to 7. The rules were:
+18. ~~From the sync fixes (Op 20).~~ **Decided 19 Dec ("Yes, all three"), as recommended,** and written into the memo's dated section. The engineer built it in `b9e28bc` (Op 21). The rules were:
     - **Activation and social conversion count browsers, not people** (recommended). Counting people split one guest into two, so both read about 0 (F24). A person who uses two browsers counts twice.
     - **The gate's breakdown counts a tester under every cue that led to a qualifying start** (recommended). The sub-counts can then add up to more than the total. Before, the pick depended on row order (F26).
     - **Events may arrive up to 7 days late** (recommended; the engineer built 2). A phone that stays offline for a few days then doesn't turn a real return into a "no". A late walk can almost only add a return, so a "yes" on 31 January stands, and a "no" becomes final on 7 February instead of 2 February.
@@ -158,8 +158,8 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - engineer: fix pass 3 on `fix/p0-integrity` (Ops 18 and 19), tests first. Then the reviewer re-checks the fixes, QA re-runs, and the branch merges;
-  - critical reviewer: re-check of the sync fixes, `9895657..39dfff7` (Op 20);
-  - sync engineer: a daily cap on today's `walk_events` table, as a small separate migration (Op 20). Then the 7-day lateness limit (decision 18).
+  - critical reviewer: re-check of the sync fixes, `9895657..b9e28bc` (Ops 20 and 21);
+  - sync engineer: the analytics client module, `lib/analytics.mjs`, in new files only (Op 21). Wiring it into the app waits for the walking bar.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -171,7 +171,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - spec review (Op 13), the SQL fixes (Op 16) and their re-review (Op 17);
   - walking-bar spec (Op 15).
 - **Walking bar (decision 14):** specified (Op 15). It's built on a branch from `feat/phase1-engagement` once the fix branch merges. QA turns AC-1–19 into e2e tests, and the designer checks the build. It also closes L2.
-- **Analytics client next (O2):** `lib/analytics.mjs` can be built alongside the walking bar, because it's a new file. Its wiring into `app/page.jsx` waits for the walking bar. It starts once the client spec carries the re-review's changes (Op 17), and it's switched on only after the gate dry run (O7).
+- **Analytics client next (O2):** `lib/analytics.mjs` can be built alongside the walking bar, because it's a new file. Its wiring into `app/page.jsx` waits for the walking bar. The module is being built now (Op 21). It's switched on only after the re-check; then m2 is applied and the app deployed, each with your yes.
 - **Before testers start, on a real iPhone** (no agent can do these):
   - when a photo is picked, Safari hands over a JPEG, now that HEIC isn't accepted (QA, Op 19);
   - an app added to the home screen keeps the tester code (decision 17).
@@ -182,6 +182,31 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 21 · 2026-12-19 · The `walk_events` cap and decision 18, built
+
+- **Engineer** (`feat/p0-sync`, `39dfff7..b9e28bc`, 2 commits), tests first.
+  - **The `walk_events` cap** (`04df31b`):
+    - It's a separate migration, `20261219190200_walk_events_daily_cap.sql`.
+    - At most 200 rows per person per Boston day, which is 100 walks. It counts by the server's clock, which it now sets itself.
+    - A guest's bulk insert of 10,000 rows is refused whole, and the app's normal writes still go in.
+    - Rollback is one line for the trigger and one for the function.
+  - **Decision 18** (`b9e28bc`):
+    - Events may arrive up to 7 days late, and windows close 7 days after they end.
+    - Erasure records are kept 14 days.
+    - The gate's breakdown columns are labelled as overlapping, and its reading says it's final from 7 February.
+    - Every expected value that changed was worked out from the rule before the run; the commit message lists them. No O7 count changed.
+  - **The engineer's counts:** SQL 150/150; `npm test` 419 + 7; build OK; e2e 47/47.
+- **The lead's checks:**
+  - The two commits are on a clean tree, with no secrets in the diff.
+  - The SQL suites, re-run on a clean copy of `b9e28bc`: 150/150.
+  - Read the cap migration. It counts a person's rows with their own permissions, so it needs a policy that lets them read those rows. Production has one ("own walk events: read"), and the test inserts as the same role.
+- **Now:**
+  - The reviewer's re-check covers `9895657..b9e28bc`.
+  - The engineer starts the analytics client module (`lib/analytics.mjs`) in new files only. Wiring it into the app waits for the walking bar.
+- **Production:** untouched.
+  - The cap, m2 and later m1 each need your yes.
+  - The cap and m2 can go together after the re-check.
 
 ### Op 20 · 2026-12-19 · Fixes for the sync re-review
 
