@@ -143,6 +143,7 @@ create table if not exists public.analytics_events (
   -- logged under a guest or account session. Kept when a deleted guest's user_id goes null, so an account on the same
   -- browser never adopts that guest's events (review F32)
   had_session boolean not null default false,
+  guest_session boolean not null default false,   -- logged under a guest (anonymous) session: the guests' daily pool (re-check M2)
   constraint analytics_events_allowed check (private.analytics_event_ok(name, props)),
   -- at most 7 days late (decision 18): the views' grace for offline queues, so nobody can send a finished history at
   -- once (review F30)
@@ -154,6 +155,7 @@ create index if not exists analytics_events_install_day on public.analytics_even
 create index if not exists analytics_events_user_day on public.analytics_events (user_id, received_on); -- erasure and the session cap
 create index if not exists analytics_events_name_day on public.analytics_events (name, occurred_on);
 create index if not exists analytics_events_visitor_day on public.analytics_events (received_on) where not had_session; -- the visitor cap
+create index if not exists analytics_events_guest_day on public.analytics_events (received_on) where guest_session; -- the guests' pool
 
 -- Clients never touch the table. One function writes it: user_id comes from the session, never from the request; a
 -- retried event is ignored by event_id; an invalid event is skipped and counted, so it can't block the device's queue.
@@ -177,15 +179,18 @@ create index if not exists analytics_erasures_install on private.analytics_erasu
 revoke all on private.analytics_erasures from public, anon, authenticated;
 alter table private.analytics_erasures enable row level security;
 
--- Caps, counted once per call (review F2, F3, F35): per day, 1,000 events per install, 2,000 per session and 10,000 for all
--- browse-only visitors together (about 3 MB; the spec estimates 10–30 KB per person). At a cap the call stops, and the
--- rest of the batch comes back as 'capped' (always its tail), so the device keeps those events for a later day.
+-- Caps, counted once per call (review F2, F3, F35; re-check M2): per day, 1,000 events per install; 2,000 per account
+-- session and 300 per guest session (the spec estimates 10–30 KB, about 30–90 events, per person); 10,000 for all
+-- browse-only visitors together and 30,000 for all guest sessions together (about 3 MB and 10 MB). At a cap the call
+-- stops, and the rest of the batch comes back as 'capped' (always its tail), so the device keeps those events for a later
+-- day: a full pool delays events, it loses none.
 -- Walk and memory events need a session; without one they come back as 'needs_session', and the device keeps them until
 -- the guest session exists (review F4, F27).
 create or replace function public.log_events(events jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := (select auth.uid());
+  guest boolean := me is not null and coalesce(((select auth.jwt()) ->> 'is_anonymous')::boolean, false);
   today date := (now() at time zone 'America/New_York')::date;
   erased_day date;        -- the caller's last erasure (by session, or for a visitor by browser)
   erased_by uuid;         -- the browser that asked for it
@@ -193,6 +198,7 @@ declare
   e public.analytics_events;
   inserted integer := 0; ignored integer := 0; invalid integer := 0; capped integer := 0; needs_session integer := 0; n integer;
   used integer;           -- today's events so far: the session's, or all visitors' together
+  pool integer := 0;      -- today's events from all guest sessions together
   inst uuid; inst_used integer;
 begin
   if jsonb_typeof(events) is distinct from 'array' or jsonb_array_length(events) not between 1 and 100 then
@@ -203,6 +209,7 @@ begin
   else
     select count(*) into used from public.analytics_events a where a.user_id = me and a.received_on = today;
     select r.erased_on, r.install_id into erased_day, erased_by from private.analytics_erasures r where r.user_id = me;
+    if guest then select count(*) into pool from public.analytics_events a where a.guest_session and a.received_on = today; end if;
   end if;
   for x in select v from jsonb_array_elements(events) v loop
     begin
@@ -222,16 +229,16 @@ begin
       if e.occurred_on < erased_day or (e.occurred_on = erased_day and e.install_id is distinct from erased_by) then
         ignored := ignored + 1; continue;
       end if;
-      if inst_used >= 1000 or used >= (case when me is null then 10000 else 2000 end) then
+      if inst_used >= 1000 or used >= (case when me is null then 10000 when guest then 300 else 2000 end) or pool >= 30000 then
         capped := jsonb_array_length(events) - inserted - ignored - invalid - needs_session;
         exit;
       end if;
-      insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, received_on, app_version, internal, tester, had_session)
+      insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, received_on, app_version, internal, tester, had_session, guest_session)
         values (e.event_id, e.install_id, me, e.session_id, e.seq, e.name, coalesce(e.props, '{}'::jsonb), e.occurred_on, today,
-                e.app_version, coalesce(e.internal, false), e.tester, me is not null)
+                e.app_version, coalesce(e.internal, false), e.tester, me is not null, guest)
         on conflict (event_id) do nothing;
       get diagnostics n = row_count;
-      if n = 1 then inserted := inserted + 1; used := used + 1; inst_used := inst_used + 1; else ignored := ignored + 1; end if;
+      if n = 1 then inserted := inserted + 1; used := used + 1; inst_used := inst_used + 1; pool := pool + guest::int; else ignored := ignored + 1; end if;
     exception when data_exception or integrity_constraint_violation then
       invalid := invalid + 1;
     end;

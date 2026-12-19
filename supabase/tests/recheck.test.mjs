@@ -29,3 +29,29 @@ const erasures = async () => (await q(`select count(*)::int n from private.analy
   ok("M1: the anon key's log-then-forget loop (200 times one install, then 300 installs) erases each event and adds 0 erasure rows",
     erased === 500 && await erasures() === before, JSON.stringify({ erased, rows: (await erasures()) - before }));
 }
+
+// --- M2: guest sessions, 300 events a day each and 30,000 a day for all of them together (the lead's call) --------------------
+{
+  const guest = async () => { const id = uuid(); await db.query(`insert into auth.users (id, is_anonymous) values ($1, true)`, [id]); return id; };
+  const account = async () => { const id = uuid(); await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${id}@example.invalid`]); return id; };
+  const batch = (n, install = uuid()) => Array.from({ length: n }, () => ev("feed_opened", {}, { install }));
+  const sum = rs => rs.reduce((t, r) => ({ inserted: t.inserted + r.inserted, capped: t.capped + r.capped }), { inserted: 0, capped: 0 });
+  const G1 = await guest(), A1 = await account();
+  const g = sum([await log(G1, batch(100)), await log(G1, batch(100)), await log(G1, batch(99)), await log(G1, batch(3))]);
+  const a = sum([await log(A1, batch(100)), await log(A1, batch(100)), await log(A1, batch(99)), await log(A1, batch(3))]);
+  ok("M2: one guest session logs at most 300 events a day, the rest 'capped' (they wait on the device); an account still 2,000",
+    g.inserted === 300 && g.capped === 2 && a.inserted === 302 && a.capped === 0, JSON.stringify({ g, a }));
+
+  // the pool: seed today's guest-session events up to 29,950, as many guests would
+  const guestsToday = (await q(`select count(*)::int n from public.analytics_events e join auth.users u on u.id = e.user_id
+    where u.is_anonymous and e.received_on = $1`, [today]))[0].n;
+  const filler = await guest();
+  await db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, had_session, guest_session)
+    select overlay(gen_random_uuid()::text placing $1 from 1 for 13)::uuid, gen_random_uuid(), $2, gen_random_uuid(), 0, 'feed_opened', '{}', $3, 'seed', true, true
+    from generate_series(1, $4)`, [dayUuidV7(today).slice(0, 13), filler, today, 29950 - guestsToday]);
+  const near = await log(await guest(), batch(100)), at = await log(await guest(), batch(100));
+  const others = [await log(await account(), batch(10)), await log(null, batch(10))];
+  ok("M2: all guest sessions together log at most 30,000 events a day: the batch that crosses it is 'capped' from there; accounts and visitors aren't",
+    near.inserted === 50 && near.capped === 50 && at.inserted === 0 && at.capped === 100 && others.every(r => r.inserted === 10),
+    JSON.stringify({ near, at, others }));
+}

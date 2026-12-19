@@ -76,7 +76,7 @@ export function actor(db) {
 /** Seeds analytics history as it arrived: each event received on its own day, with a session when it has a user. */
 export const seedEvents = (db, rows) => db.query(`insert into public.analytics_events
   select * from jsonb_populate_recordset(null::public.analytics_events, $1::jsonb)`,
-  [JSON.stringify(rows.map(r => ({ props: {}, internal: false, tester: null, received_on: r.occurred_on, had_session: r.user_id != null, ...r })))]);
+  [JSON.stringify(rows.map(r => ({ props: {}, internal: false, tester: null, received_on: r.occurred_on, had_session: r.user_id != null, guest_session: false, ...r })))]);   // history: outside today's guest pool
 
 /** The error message, or null when fn succeeds. */
 export const fails = async fn => { try { await fn(); return null; } catch (e) { return e.message; } };

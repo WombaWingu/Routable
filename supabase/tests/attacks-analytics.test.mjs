@@ -83,10 +83,13 @@ await db.exec(`alter table public.analytics_events disable trigger user`); // se
 const X = uuid();
 await seed(999, { install: X });
 const gToday = (await db.query(`select count(*)::int n from public.analytics_events where user_id = $1 and received_on = $2`, [G, today])).rows[0].n;
-await seed(1999 - gToday, { user: G });
+await seed(299 - gToday, { user: G });   // a guest session: 300 a day since the re-check's M2 (was 2,000, which accounts keep)
+const bToday = (await db.query(`select count(*)::int n from public.analytics_events where user_id = $1 and received_on = $2`, [B, today])).rows[0].n;
+await seed(1999 - bToday, { user: B });
 await db.exec(`alter table public.analytics_events enable trigger user`);
 const perInstall = await log(null, [ev("feed_opened", {}, { install_id: X }), ev("feed_opened", {}, { install_id: X })]);
 const perGuest = await log(G, [ev("feed_opened"), ev("feed_opened")]);
+const perAccount = await log(B, [ev("feed_opened"), ev("feed_opened")]);
 const visitorsToday = (await db.query(`select count(*)::int n from public.analytics_events where not had_session and received_on = $1`, [today])).rows[0].n;
 await db.exec(`alter table public.analytics_events disable trigger user`);
 await seed(9950 - visitorsToday);   // the visitor cap is 10,000 since re-review F35 (was 100,000)
@@ -95,8 +98,9 @@ const t0 = performance.now();
 const nearCap = await log(null, Array.from({ length: 100 }, () => ev("app_opened", { entry: "direct" })));
 const atCap = await log(null, Array.from({ length: 100 }, () => ev("app_opened", { entry: "direct" })));
 const ms2 = Math.round(performance.now() - t0);
-ok("F2: one session logs at most 2,000 events a day and one install 1,000, counted once per call; the rest come back as 'capped'",
-  perInstall.inserted === 1 && perInstall.capped === 1 && perGuest.inserted === 1 && perGuest.capped === 1, JSON.stringify({ perInstall, perGuest }));
+ok("F2: an account session logs at most 2,000 events a day, a guest session 300 (M2) and one install 1,000, counted once per call; the rest come back as 'capped'",
+  perInstall.inserted === 1 && perInstall.capped === 1 && perGuest.inserted === 1 && perGuest.capped === 1 && perAccount.inserted === 1 && perAccount.capped === 1,
+  JSON.stringify({ perInstall, perGuest, perAccount }));
 ok("F3: at the 10,000 visitor cap a batch comes back 'capped', not 'ignored' (which the device treats as delivered); no per-row trigger counts",
   nearCap.inserted === 50 && nearCap.capped === 50 && atCap.inserted === 0 && atCap.capped === 100 && atCap.ignored === 0 && triggers === 0,
   `${JSON.stringify({ nearCap, atCap })}; per-row triggers ${triggers}; two calls ${ms2} ms`);

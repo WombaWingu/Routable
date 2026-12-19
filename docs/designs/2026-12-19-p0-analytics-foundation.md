@@ -28,7 +28,7 @@
   - A retried event is ignored by `event_id`.
   - An invalid event, or one malformed field, is skipped and counted; the rest of the batch lands.
   - Browse-only visitors (no session) can log, but walk and memory events need a session, so nobody can invent walkers with the public key. Without one they come back `needs_session`, and the device keeps them until the guest session exists (re-review F27).
-  - Daily caps: 1,000 events per install, 2,000 per session, 10,000 for all visitors together (about 3 MB, re-review F35). What a cap stops comes back as `capped`, and the device keeps it.
+  - Daily caps: 1,000 events per install; 2,000 per account session and 300 per guest session; 10,000 for all visitors together (about 3 MB, re-review F35) and 30,000 for all guest sessions together (about 10 MB, re-check M2). What a cap stops comes back as `capped`, and the device keeps it.
   - An event may be at most 7 days late (decision 18), the views' grace for offline queues, so nobody can send a finished history at once (re-review F30).
   - Every count has a maximum, and every prop a metric reads has a list of allowed values (re-review F31).
 - **Identity** is a random install id in localStorage. There is no fingerprinting. Signing in links the install to the account.
@@ -68,7 +68,7 @@
 
 The flood guards (review F2, F3, F4):
 - **Batches** of at most 100.
-- **Daily caps:** 1,000 events per install; 2,000 per session (a guest or an account); 10,000 for all visitors together (re-review F35: about 3 MB a day, where the spec's 10–30 KB a person leaves room for hundreds of real visitors).
+- **Daily caps:** 1,000 events per install; 2,000 per account session; 300 per guest session (re-check M2, the lead's call: the spec's 10–30 KB a person is about 30–90 events, and 2,000 let one guest store about 0.7 MB a day, with a fresh allowance per guest and per day); 10,000 for all visitors together (re-review F35: about 3 MB a day, room for hundreds of real visitors); 30,000 for all guest sessions together (re-check M2: about 10 MB a day, whatever the number of guests). A guest is read from the JWT's `is_anonymous`, and each event records it (`guest_session`). At a cap, events wait on the device for the next Boston day, so a full pool delays events and loses none. *Before:* one IP's free guest sessions (30 an hour by Supabase's default, not checked in production) could store about 549 MB a day, past the Free plan's 500 MB, where Supabase can make the database read-only for everyone.
   - Each cap is counted once per call, not per row, so a full cap costs one count, not a trigger per event.
   - What a cap stops comes back as `capped`, which the device keeps, rather than `ignored`, which it treats as delivered.
 - **Walk and memory events need a session** (`walk_started`, `walk_ended`, `memory_created`, `memory_viewed`). Without one, anyone with the publishable key could invent walkers and move the north star. They come back `needs_session`, which the device keeps (re-review F27).
@@ -324,6 +324,11 @@ The database enforces the allowlist [PGlite]:
 - a malformed app version is refused
 
 **Outside our table:** Supabase's API gateway logs keep the IP and time of every `log_events` call for the platform's own log retention (review F22). They aren't in our database or our metrics. The first-run notice must say so, rather than claiming "no IP".
+
+**Daily check, read-only** (re-check M2; the lead runs it until decision 7's move to Pro):
+- `select pg_size_pretty(pg_database_size(current_database())), (select count(*) from public.analytics_events where received_on = (now() at time zone 'America/New_York')::date) as events_today, (select count(*) from public.walk_events where (created_at at time zone 'America/New_York')::date = (now() at time zone 'America/New_York')::date) as walk_rows_today;`
+- Normal is a few MB a day. The worst case analytics can add is about 13 MB a day plus 0.7 MB per account. `walk_events` isn't pooled: 200 rows (about 80 KB) per guest a day (see the decisions).
+- **Above 250 MB, or 25 MB in a day:** tell the founder. The stop needs their yes: `revoke execute on function public.log_events(jsonb) from anon, authenticated;` stops all analytics writes at once (devices keep their queues; `grant` it back to resume).
 
 **Retention:**
 - `private.analytics_prune()` deletes raw events older than 13 months.
