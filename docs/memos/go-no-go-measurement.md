@@ -15,6 +15,9 @@ The founder fixed these rules before the first outside tester and before analyti
 - **Switching off.** Someone who switches analytics off sends one last "analytics off" note and nothing after it. From that day they count as *not observed*, not as *not returning*.
 - **What the gate is.** On 31 January it is an existence check with counts and their denominators ("1 of 10"), not a rate: most testers' 30-day windows will still be open.
 - **Testers stay guests** (decision 17). A tester counts only while their browser keeps the tester code. Safari can clear it after 7 days away, and an app added to the home screen may not have it at all. Until the tester re-enters the code in Profile or reopens their personal link, their walks don't count. This can hide a real return, so it can only push the gate toward "no", never toward "yes". How many codes were re-entered in Profile is reported next to the gate.
+- **Activation and social conversion count browsers, not people** (decision 18). Counting people split each guest into two identities, so both read about 0. Someone who uses two browsers counts twice.
+- **The gate's breakdown** (after their own cue, from a link) counts a tester under every cue that led to a qualifying start (decision 18). The sub-counts can add up to more than the total, and are labelled that way.
+- **Late events** (decision 18): an event may arrive up to 7 days after its day; later ones are dropped. A 30-day window counts as closed 7 days after it ends. A late walk can almost only add a return, so a "yes" on 31 January stands, and a "no" becomes final on 7 February.
 
 ## What gets recorded
 
