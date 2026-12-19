@@ -169,6 +169,10 @@ begin
   delete from public.activities a where a.user_id = me;     -- logged walks; stops and photo rows cascade
   delete from public.walk_events w where w.user_id = me;
   delete from public.profile_state s where s.user_id = me;
+  -- their usage analytics go too, in this same transaction (founder, 19 Dec); the analytics migration applies after this one
+  if to_regprocedure('public.forget_my_analytics(uuid)') is not null then
+    perform public.forget_my_analytics(null);
+  end if;
   -- everything the history holds goes; settings (the avatar path) stay, as they do today
   delete from public.profile_items p where p.user_id = me and p.kind not in ('reset', 'setting');
   insert into public.profile_items as p (user_id, key, kind, value) values (me, 'reset:all', 'reset', '{}')

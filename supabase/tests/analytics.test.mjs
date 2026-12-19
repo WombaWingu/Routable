@@ -103,6 +103,18 @@ ok("forget: my events and this browser's pre-sign-in events go; another person's
   forgot >= 3 && leftX.length === 1 && leftX[0] === B, `deleted ${forgot}; left ${leftX.join(",")}`);
 const anonForget = (await as(null, `select public.forget_my_analytics($1) n`, [Y])).rows[0].n;
 ok("a browse-only visitor can erase this install's events", anonForget === 1);
+const Q = uuid(), V = uuid();
+await insert(null, [ev("app_opened", { entry: "direct" }, { install_id: Q })]);               // B's browser before signing in
+await insert(B, [ev("app_opened", { entry: "direct" }, { install_id: Q }), ev("feed_opened", {}, { install_id: V })]);
+await insert(A, [ev("app_opened", { entry: "direct" }, { install_id: Q })]);                  // A on B's browser
+await insert(null, [ev("app_opened", { entry: "direct" }, { install_id: V })]);               // V was never linked to B
+await as(B, `insert into public.analytics_installs (install_id) values ($1)`, [Q]);
+await as(B, `select public.reset_walk_history()`);
+const afterReset = (await db.query(`select install_id = $1 as on_q, coalesce(user_id::text, 'none') u from public.analytics_events
+  where install_id in ($1, $2) or user_id = $3 order by 1, 2`, [Q, V, B])).rows.map(r => `${r.on_q ? "Q" : "V"}:${r.u}`);
+const bLinks = (await db.query(`select count(*)::int n from public.analytics_installs where user_id = $1`, [B])).rows[0].n;
+ok("deleting walk history also erases the person's analytics (founder, 19 Dec): their events anywhere, their linked browser's pre-sign-in events, their install links; others' stay",
+  afterReset.join() === `V:none,Q:${A}` && bLinks === 0, `${afterReset.join()}; links ${bLinks}`);
 
 // --- metric views: synthetic timelines --------------------------------------------------------------------------------------
 await db.exec(`delete from public.analytics_events`);
