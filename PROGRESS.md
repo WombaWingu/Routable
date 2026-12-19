@@ -42,8 +42,8 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). Never tried on a street | reviewer, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap can go live. m2 waits for M1. Switching on waits for H1, M5 (decision 19), the client fixes M3 and M4, random codes and a real-iPhone check | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
-| R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested | photo researcher, lead (counts), 19 Dec |
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). m2 waits for M1. Switching on waits for H1, M5 (decision 19), the client fixes M3 and M4, random codes and a real-iPhone check | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
+| R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; finished walks also keep Google's route line for good, and it syncs to the account (Op 24); off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested | photo researcher, lead (counts), 19 Dec |
 | R13 | Design transformation across all journeys | Partial | Walking researched in depth; six journeys had a light Mobbin pass (19 Dec). Design Arc and SVG Lab are not installed here | lead, 19 Dec |
 | R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2) | reviewer, 19 Dec |
 | V | Physical-device and real-world protocol; 10 outside testers | Missing | Two-device procedure written (QA §8); pre-registered metrics and H1–H6 decision rules proposed (researcher §6). Recruitment and the real-walk protocol not written | QA, researcher, 19 Dec |
@@ -161,7 +161,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Next: P0 wave 2
 
 - **In progress:**
-  - engineer: fix pass 3 on `fix/p0-integrity` (Ops 18 and 19), tests first. Then the reviewer re-checks the fixes, QA re-runs, and the branch merges;
+  - critical reviewer and QA: re-check and re-run of fix pass 3 on `fix/p0-integrity`, `a52efc4..685e13d` (Op 24). If both agree, the branch merges;
   - sync engineer: M3 and M4 in the analytics client first, then the re-check's SQL fixes (Op 22), tests first. Wiring the client into the app waits for the walking bar.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -185,6 +185,66 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 24 · 2026-12-19 · Fix pass 3 done; re-check and QA started
+
+- **Engineer** (`fix/p0-integrity`, `b8960ff..685e13d`, 9 commits, one per item or cluster), tests first. This covers the fixes from Ops 18 and 19:
+  - the page clock is pinned in e2e (N6, T1, T2);
+  - saving: a still-saving line, and "Couldn't reach your account yet." only after the tries fail, at about 9.5 s (N1, N9, D2);
+  - links: a first signed-in load keeps `?walk` and `?share`, your own walks reopen, and the walk in progress is never hidden (D1, D3, N5);
+  - a walk kept over a reload keeps its route numbers, heart and origin (N2, N3, N10);
+  - a saved walk can be started: Start walk leads its bar, and Delete walk sits at the end of its page (X1);
+  - large text: the toast, Resume and long names (N4, D5, the re-review's O1, N7);
+  - photos:
+    - the profile picture message names the file (D4, O3);
+    - a refusal comes into view (QA O1);
+    - thumbnails survive a remount (N8);
+  - a guest's finish says "Saved in this browser only" (X2);
+  - small items (N12, O5, T3).
+- **The engineer's counts:**
+  - `npm test` 300 + 7; build OK.
+  - e2e: 122 of 125. The 3 failures are QA tests that still expect the behaviour the lead's N9 and O3 calls replaced.
+  - All six of QA's defect marks are off.
+- **The lead's checks:**
+  - the 9 commits are on a clean tree, with no stash left and no secrets in the diff;
+  - QA's files changed only by the six removed marks.
+- **The lead's answers to the engineer's questions:**
+  - **The Google route line in the 12-hour walk session:** allowed. The photo-and-cost research shows Routes coordinates may be kept for up to 30 days.
+  - **Finished walks keep the route line for good, and it syncs.** That breaks the 30-day limit. It isn't new, and it joins R12 and decision 13 (replacing stored Google content).
+  - **Delete walk at the end of the page (X1):** accepted for now; the re-check judges it.
+  - **QA's two outdated assertions:** QA changes them and says so in its commit message.
+  - **The guest finish wording:** stays until decision 8.
+- **Limits the engineer reported:**
+  - D3 on a fresh browser: a walk that exists only in the account shows "doesn't match" until the profile has loaded.
+  - A past walk opened from history still shows Delete activity, with no Start walk.
+  - QA's O4, the walk title running under the buttons at 200% text, stays with R14.
+  - The engineer made one path-limited `git stash` by mistake and popped it at once. The stash list is empty.
+- **Now:**
+  - The critical reviewer re-checks `a52efc4..685e13d`.
+  - QA updates its two assertions and re-runs everything.
+  - The branch merges into `feat/phase1-engagement` only if both agree.
+
+### Op 23 · 2026-12-19 · The `walk_events` daily cap, live in production (a production change with your yes)
+
+- **Your yes:** "Yes, apply it" (19 Dec), to putting the cap live on its own, before m2.
+- **Before:** production matched what was reviewed.
+  - `walk_events` had 15 rows, at most 1 per person today, and no triggers.
+  - The app's write (`recordWalkEvent` in `lib/profile-sync.mjs`) never sends `created_at` or `on_date`, so stamping the server's time changes nothing for it.
+- **Applied:** `20261219190200_walk_events_daily_cap.sql` from `feat/p0-sync` (`b9e28bc`), without its begin and commit.
+  - Supabase stamped it `20261219232505_walk_events_daily_cap`, so production now has 20 migrations.
+  - The file is on this branch under that name, with the same content; the sync engineer renames theirs to match.
+- **Checked in production:**
+  - The trigger runs before each insert, row by row.
+  - Its function has an empty search path and isn't security definer. Neither guests nor signed-in users can call it directly.
+  - A check that always rolls back: 201 rows in one statement, all backdated to 2020, were refused at row 201. 200 rows passed the cap and failed only on the made-up user's foreign key.
+  - There were still 15 rows afterwards.
+- **Rollback:** `drop trigger walk_events_daily_cap on public.walk_events; drop function private.walk_events_daily_cap();`
+- **Effect:**
+  - A guest can no longer fill the database with one request: each person gets at most 200 walk records per Boston day, which is 100 walks.
+  - People never see a refusal, because the app's write is fire-and-forget.
+- **Not checked:**
+  - Two inserts at the same moment near 200 can each get through.
+  - Production's hourly limit on new guest accounts, which sets how fast many guests together could add rows.
 
 ### Op 22 · 2026-12-19 · Re-check of the sync fixes
 
