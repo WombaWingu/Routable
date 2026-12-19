@@ -73,8 +73,14 @@ function PlaceResults({ places, loading, onPick, limit = Infinity }) {
 
 // "What now?": the screen's first question, answered from where you are or a place you name. Near me leads; when
 // location fails, Pick a place takes the fill (same spots, only the fills swap) and one line says why.
-export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace }) {
+export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace, today = null, picks = [], onOpenPick = null, onHidePick = null }) {
   return <section className="what-now" aria-labelledby="what-now-title">
+    {/* the day you picked for a walk: on that day only, one row above the question, one tap to the walk */}
+    {today && <button type="button" className="today-walk" onClick={today.onOpen}>
+      <span className="today-walk-sketch" aria-hidden="true"><RouteSketch walk={today.walk}/></span>
+      <span><small>Today{today.time ? `, around ${today.time}` : ""}</small><strong>{today.walk.title}</strong></span>
+      <Icon name="chevronRight" size={18}/>
+    </button>}
     {/* who you're with sits on the heading's line: one compact picker, still answered before Near me / Pick a place */}
     <div className="what-now-head">
       <h1 id="what-now-title">Find a walk</h1>
@@ -89,6 +95,17 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
         <Icon name="arrive" size={18}/>Pick a place</button>
     </div>
     {problem && <p className="what-now-problem" role="alert">{problem}</p>}
+    {/* no plan yet: three walks that fit now and who you're with, each with the reason it's here */}
+    {picks.length > 0 && onOpenPick && <div className="right-now">
+      <p className="right-now-title" id="right-now-title">Right now</p>
+      <ul className="right-now-list" aria-labelledby="right-now-title">{picks.map(pick => <li key={pick.walk.id}>
+        <button type="button" onClick={() => onOpenPick(pick.walk.id)}>
+          <small>{pick.label}</small><strong>{pick.walk.title}</strong><span>{pick.reason}</span>
+        </button>
+        {onHidePick && <button type="button" className="right-now-hide" aria-label={`Not for me: hide ${pick.walk.title}`} onClick={() => onHidePick(pick.walk.id)}>
+          <Icon name="close" size={16}/></button>}
+      </li>)}</ul>
+    </div>}
   </section>;
 }
 

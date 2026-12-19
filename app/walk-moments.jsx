@@ -12,7 +12,6 @@ import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { googlePhotosOn } from "../lib/features.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
 import { FIND_RADIUS_M, checkFind, saveFound, shrinkPhoto } from "../lib/finds.mjs";
-import { RouteThumb } from "./profile";
 import { PhotoCredit } from "./photo-credit";
 import { RouteSketch } from "./route-list";
 
@@ -169,11 +168,13 @@ export function ArrivalCard({ stop, walk = null, order, here, skipped = [], tota
   </div>;
 }
 
-// The end of a walk: the walk you just did, then the roll (the photos taken on the way develop here, each with the
-// dare it answered), your favorite stop (its photo once picked, or the stops to pick from), then what it added up to,
-// finds and the route. Sharing and Done are in the bar. Time under 3 minutes means the walk was tapped through, so it's
-// left out rather than shown as "1 min".
-export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [] }) {
+// The end of a walk, in the order the moment wants: closure (you did it, what it added up to), your favorite moment
+// (or Skip), the roll developing, what it left on your map (one quiet line, only when true), then a quieter "From here"
+// zone in `actions`. Unfound finds never show: only what you found counts. Sharing and Done are in the bar. Time under
+// 3 minutes means the walk was tapped through, so it's left out rather than shown as "1 min". No Google call renders
+// here: the route is the app's own drawing.
+export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null }) {
+  const [skipAsk, setSkipAsk] = useState(false);
   const favorite = walk.stops.find(stop => stop.name === pick) ?? null;
   const seen = walk.stops.filter((_, index) => !skipped.includes(index)); // a skipped stop can't be your favorite
   const foundShots = finds.filter(find => found[find.id]);
@@ -181,7 +182,7 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
     skipped.length ? `${seen.length} of ${walk.stops.length} stops` : `${walk.stops.length} stops`,
     Number(stats.miles) < 0.1 ? "under 0.1 mi" : `${stats.miles} mi`,
     took >= 3 && minutesLabel(took),
-    finds.length > 0 && `${foundShots.length} of ${finds.length} finds`,
+    foundShots.length > 0 && `${foundShots.length} ${foundShots.length === 1 ? "find" : "finds"}`,
   ].filter(Boolean);
   return <section className="finish" aria-labelledby="walk-title">
     <div className="finish-head">
@@ -197,12 +198,13 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
             <button type="button" className="inline-link" onClick={() => onPick(null)}>Change</button>
           </div>
         </div>
-      : <div className="finish-ask" role="group" aria-labelledby="finish-ask-title">
+      : !skipAsk && <div className="finish-ask" role="group" aria-labelledby="finish-ask-title">
           <h3 id="finish-ask-title">Your favorite stop</h3>
           {walk.stops.map((stop, index) => !skipped.includes(index) && <button key={stop.id ?? stop.name} type="button" onClick={() => onPick(stop.name)}>
             <span className="finish-ask-number" aria-hidden="true">{index + 1}</span>
             <span><strong>{stop.name}</strong>{stop.note && <small>{stop.note}</small>}</span>
           </button>)}
+          <button type="button" className="inline-link finish-skip" onClick={() => setSkipAsk(true)}>Skip</button>
         </div>}
     {/* the one question first; the roll follows, so picking a favorite never sits below the fold */}
     {shots.length > 0 && <section className="finish-roll" aria-labelledby="roll-title">
@@ -214,6 +216,10 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
         </figure>
       </li>)}</ul>
     </section>}
+    <p className="finish-kept" role="status">
+      {milestone && <strong>{milestone}</strong>}
+      <span><Icon name="check" size={14}/>Saved to your Boston</span>
+    </p>
     <div className="finish-facts">
       {foundShots.length > 0 && <section className="finish-found" aria-labelledby="found-title">
         <h3 id="found-title">Finds</h3>
@@ -221,7 +227,7 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
           <img src={found[find.id].photo} alt={find.name}/>
         </li>)}</ul>
       </section>}
-      {walk.path?.length > 1 && <div className="finish-route"><RouteThumb path={walk.path}/></div>}
+      {walk.stops.length > 1 && <div className="finish-route" aria-hidden="true"><RouteSketch walk={walk}/></div>}
       {actions}
     </div>
   </section>;
@@ -260,7 +266,7 @@ export function FindsRow({ finds, found, onFound, location }) {
   return <section className="finds" aria-label="Finds on this stretch">
     <button type="button" className="finds-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       <span>Finds on this stretch</span>
-      <b>{count ? `${count} of ${finds.length} found` : `${finds.length} to find`}</b>
+      <b>{count ? `${count} found` : finds.length === 1 ? "One here" : `${finds.length} here`}</b>
       <Icon name={open ? "chevronUp" : "chevronDown"} size={16}/>
     </button>
     {open && <ul className="find-cards">

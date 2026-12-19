@@ -1176,7 +1176,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
     grid-template-areas: "id feed album" "id feed month" "id feed footer"; grid-template-rows: auto auto 1fr; } /* a long feed stretches the last row, not the gap above This month */
   .profile-id { position: sticky; top: 20px; margin-top: -64px; }
   .profile-feed { padding-top: 22px; grid-row: 1 / span 3; }
-  .your-boston { margin-top: 22px; }
+  .profile-kept { margin-top: 22px; }
   .profile-month { margin-top: 22px; }
 }
 
@@ -2179,3 +2179,166 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .api-monitor-scenario { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .api-monitor-scenario select { min-height: 32px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
 @media (hover: hover) and (pointer: fine) { .api-monitor-toggle:hover { color: var(--ink); } }
+
+/* ---------- Phase 1: finish card 2.0, From here, Pick a day, Today, Your Boston ---------- */
+.finish-ask .finish-skip { justify-self: start; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--muted); font-weight: 500; }
+.finish-kept { display: grid; gap: 4px; margin: 0; padding: 14px 18px 18px; animation: finish-rise 360ms var(--ease-out) 260ms both; }
+.finish-kept strong { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 400; line-height: 1.2; text-wrap: balance; }
+.finish-kept span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
+.finish-kept span svg { color: var(--success); }
+.finish .finish-route { display: grid; place-items: center; border: 0; }
+.finish-route .route-sketch { width: 132px; height: 132px; }
+
+.from-here { display: grid; gap: 10px; margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+.from-here h3 { margin: 0; color: var(--muted); font-size: var(--text-md); font-weight: 600; }
+.from-here-walks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.from-here-walks button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 12px 8px 8px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); color: var(--ink); text-align: left; transition: transform 160ms var(--ease-out), border-color 150ms ease; }
+.from-here-walks button:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .from-here-walks button:hover { border-color: var(--accent-line); transform: translateY(-1px); } }
+.from-here-walks strong { display: block; font-size: var(--text-md); font-weight: 600; overflow-wrap: anywhere; }
+.from-here-walks small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--text-sm); }
+.from-here-sketch { display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 10px; background: var(--sunk); }
+.from-here-sketch .route-sketch { width: 44px; height: 44px; }
+.from-here .finish-next { margin-top: 0; border-top: 0; }
+.keep-going-list { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.keep-going-list button { display: grid; gap: 4px; width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left;
+  transition: transform 160ms var(--ease-out); }
+.keep-going-list button:active { transform: scale(.97); }
+.keep-going-list small { color: var(--muted); font-size: var(--text-sm); }
+
+.pick-day-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 2px; }
+
+.day-sheet h2 { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 400; line-height: 1.2; text-wrap: balance; }
+.day-chips { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.day-chips legend { margin-bottom: 8px; font-size: var(--text-sm); font-weight: 500; }
+.day-chips .chip-row, .chip-scroll { display: flex; gap: 8px; margin: 0; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.chip-scroll .chip { scroll-snap-align: start; }
+.day-chips .chip { min-height: 44px; padding: 0 14px; transition: transform 160ms var(--ease-out); }
+.day-chips .chip:active { transform: scale(.97); }
+.day-hours { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--success-soft); color: var(--ink); font-size: var(--text-sm); }
+.day-hours.is-warning { background: var(--warning-soft); color: var(--warning); font-weight: 500; }
+.day-sheet-actions > * { flex: 1; }
+.day-sheet-clear { justify-self: center; min-height: 44px; color: var(--muted); }
+
+.today-walk { display: flex; align-items: center; gap: 12px; width: 100%; margin: 4px 0 14px; padding: 10px 12px 10px 10px; border: 2px solid var(--accent-dark); border-radius: 16px;
+  background: var(--accent-soft); color: var(--ink); text-align: left; transition: transform 160ms var(--ease-out); }
+.today-walk:active { transform: scale(.97); }
+.today-walk > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
+.today-walk small { color: var(--accent-dark); font-size: var(--text-sm); font-weight: 600; }
+.today-walk strong { font-size: var(--text-md); font-weight: 600; overflow-wrap: anywhere; }
+.today-walk > svg { flex-shrink: 0; color: var(--accent-dark); }
+.today-walk-sketch { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: 10px; background: var(--surface); }
+.today-walk-sketch .route-sketch { width: 40px; height: 40px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .finish-kept { animation-name: walk-fade; }
+  .from-here-walks button:active, .keep-going-list button:active, .day-chips .chip:active, .today-walk:active { transform: none; }
+}
+
+/* Your Boston, Phase 1: neighborhoods by name (no total), each opening its walks; the colors strip */
+.your-boston-lede { margin: -4px 0 10px; color: var(--muted); font-size: var(--text-md); }
+.your-boston ul.area-names { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
+.area-names .chip { min-height: 40px; transition: transform 160ms var(--ease-out); }
+.area-names .chip:active { transform: scale(.97); }
+.area-panel { display: grid; gap: 10px; margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--sunk); animation: finish-rise 240ms var(--ease-out) both; }
+.your-boston ul.area-walks { display: grid; grid-template-columns: none; gap: 0; }
+.area-walks .inline-link { min-height: 44px; text-align: left; }
+.your-boston-colors { margin-top: 18px; }
+.your-boston ul.color-strip { display: flex; grid-template-columns: none; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.color-strip li { position: relative; flex: 0 0 88px; scroll-snap-align: start; }
+.color-strip img { aspect-ratio: 4 / 5; }
+.color-dot { position: absolute; left: 8px; bottom: 8px; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface), 0 1px 3px rgb(0 0 0 / .25); }
+.your-boston-photos { margin-top: 14px; border-top: 1px solid var(--line); }
+.your-boston-photos summary { display: flex; align-items: center; gap: 6px; min-height: 48px; color: var(--accent-dark); font-weight: 500; cursor: pointer; list-style: none; }
+.your-boston-photos summary::-webkit-details-marker { display: none; }
+.your-boston-photos summary svg { transition: transform 160ms var(--ease-out); }
+.your-boston-photos[open] summary svg { transform: rotate(180deg); }
+.profile-footer p { margin: 0; }
+.profile-footer-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin-top: 4px; }
+.profile-footer-actions button { display: inline-flex; align-items: center; gap: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  .area-panel { animation-name: walk-fade; }
+  .area-names .chip:active { transform: none; }
+}
+
+/* Feed: From Routable (curated, never styled as a person) and the end of the list */
+.routable-picks { display: grid; gap: 8px; margin-top: 22px; }
+.routable-picks h2 { margin: 0; font-size: var(--text-lg); }
+.routable-picks-note { margin: 0 0 4px; color: var(--muted); font-size: var(--text-sm); }
+.routable-picks ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.routable-picks button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 12px 8px 8px; border: 1px dashed var(--line-strong); border-radius: 14px;
+  background: var(--surface); color: var(--ink); text-align: left; transition: transform 160ms var(--ease-out), border-color 150ms ease; }
+.routable-picks button:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .routable-picks button:hover { border-color: var(--accent-line); transform: translateY(-1px); } }
+.routable-picks button > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
+.routable-picks strong { font-size: var(--text-md); font-weight: 600; overflow-wrap: anywhere; }
+.routable-picks small { color: var(--muted); font-size: var(--text-sm); }
+.routable-picks button > svg { flex-shrink: 0; color: var(--muted); }
+.feed-end { margin: 18px 0 0; color: var(--muted); font-size: var(--text-sm); text-align: center; }
+@media (prefers-reduced-motion: reduce) { .routable-picks button:active { transform: none; } }
+
+/* Share sheet: the link to a walk shared by link */
+.share-link-row { display: grid; gap: 4px; margin: 0; }
+.share-link-row span { color: var(--muted); font-size: var(--text-sm); }
+.share-link-row input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--sunk); color: var(--ink); font-size: var(--text-sm); }
+
+/* Find a walk: "Right now", three walks for someone without a plan, side by side and swipeable */
+.right-now { display: grid; gap: 6px; margin-top: 14px; }
+.right-now-title { margin: 0; color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
+.right-now-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(208px, 72%); gap: 8px; margin: 0 -4px; padding: 2px 4px 6px;
+  list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.right-now-list::-webkit-scrollbar { display: none; }
+.right-now-list li { scroll-snap-align: start; }
+.right-now-list button { display: grid; gap: 2px; align-content: start; width: 100%; height: 100%; min-height: 96px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); text-align: left;
+  transition: transform 160ms var(--ease-out), border-color 150ms ease; }
+.right-now-list button:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .right-now-list button:hover { border-color: var(--accent-line); } }
+.right-now-list small { color: var(--accent-dark); font-size: var(--text-sm); font-weight: 600; }
+.right-now-list strong { font-size: var(--text-md); font-weight: 600; overflow-wrap: anywhere; }
+.right-now-list span { color: var(--muted); font-size: var(--text-sm); }
+@media (prefers-reduced-motion: reduce) { .right-now-list button:active { transform: none; } }
+
+/* Right now: "Not for me" sits in the card's corner, a 44px target */
+.right-now-list li { position: relative; }
+.right-now-hide { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0;
+  padding: 0; border: 0; border-radius: 12px; background: none; color: var(--muted); }
+.right-now-list li > button:first-child { padding-right: 40px; }
+@media (hover: hover) and (pointer: fine) { .right-now-hide:hover { color: var(--ink); } }
+
+/* Add to a list */
+.list-sheet-lists { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.list-sheet-lists button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); color: var(--ink); font-size: var(--text-md); text-align: left; transition: border-color 150ms ease, transform 160ms var(--ease-out); }
+.list-sheet-lists button:active { transform: scale(.98); }
+.list-sheet-lists button[aria-pressed="true"] { border-color: var(--accent-line); }
+.list-sheet-tick { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--accent-dark); }
+.list-sheet-lists button[aria-pressed="true"] .list-sheet-tick { border-color: var(--accent-line); }
+.list-sheet-new { display: flex; gap: 8px; }
+.list-sheet-new input { flex: 1; min-width: 0; }
+
+/* Profile: your lists, and what Routable has learned */
+.your-lists, .learned { display: grid; gap: 12px; }
+.your-lists h2, .learned h2 { margin: 0; }
+.your-list { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.your-list:first-of-type { border-top: 0; padding-top: 0; }
+.your-list h3 { margin: 0; font-size: var(--text-md); font-weight: 600; }
+.your-list ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.your-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.your-list-remove { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); }
+.your-list-empty, .learned-note { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.your-list-delete { justify-self: start; color: var(--muted); }
+.learned-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.learned-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.learned-list li > span { display: grid; min-width: 0; }
+.learned-list small { color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.learned-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; color: var(--muted); font-size: var(--text-sm); }
+@media (prefers-reduced-motion: reduce) { .list-sheet-lists button:active { transform: none; } }
+
+/* Where a walk's hours come from */
+.plan-hours-wrap { display: grid; gap: 2px; }
+.plan-hours-source { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.profile-kept { grid-area: album; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.profile-kept > * { grid-area: auto; margin-top: 0; }
+.profile-kept:empty { display: none; }

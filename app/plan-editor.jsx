@@ -132,11 +132,11 @@ function AddStop({ nearby, catalogPlaces, canSearchGoogle, busy, onAdd, onAddSea
       </li>)}
       {!results.length && <li className="editor-add-empty">No places match “{query.trim()}”.</li>}
     </ul> : nearby.length > 0 && <>
-      <p className="editor-add-label">Near your stops</p>
+      <p className="editor-add-label">{nearby[0]?.reason ? "Good next stops" : "Near your stops"}</p>
       <ul className="editor-add-list">
-        {nearby.map(({ place, min, from }) => <li key={place.placeId}>
+        {nearby.map(({ place, min, from, reason }) => <li key={place.placeId}>
           <button type="button" disabled={busy} onClick={() => onAdd(asDraftPlace(place))}>
-            <Icon name="plus" size={16}/><span><strong>{place.name}</strong><small>{min} min from {from}</small></span>
+            <Icon name="plus" size={16}/><span><strong>{place.name}</strong><small>{reason ?? `${min} min from ${from}`}</small></span>
           </button>
         </li>)}
       </ul>

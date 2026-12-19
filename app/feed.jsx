@@ -9,6 +9,8 @@ import { ConfirmStep } from "./confirm-step";
 import { sharePhotosOn } from "../lib/features.mjs";
 import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
 import { Avatar, RouteThumb } from "./profile";
+import { RouteSketch, duration } from "./route-list";
+import { shareLinkUrl, shareWalk } from "../lib/share-link.mjs";
 import { isPresetAvatar, profileAvatarUrls } from "../lib/profile-avatar.mjs";
 import {
   acceptFriend, addFriend, blockPerson, endFriendship, friendIds, loadFeed, loadFriendships, loadMyShares, normalUsername,
@@ -22,7 +24,7 @@ const problem = error => notSetUp(error) ? "missing" : "error";
 
 /** Your friendships, which walks you've shared and your username; refetched when the app comes back into view. */
 export function useSocial(client, me) {
-  const [state, setState] = useState({ status: me ? "loading" : "off", friendships: [], myShares: new Map(), myPhotos: new Map(), username: null });
+  const [state, setState] = useState({ status: me ? "loading" : "off", friendships: [], myShares: new Map(), myPhotos: new Map(), myLinks: new Set(), username: null });
   const reload = useCallback(async () => {
     if (!me || !client) return;
     try {
@@ -30,7 +32,8 @@ export function useSocial(client, me) {
         client.from("profiles").select("username").eq("id", me).single()]);
       if (profile.error) throw profile.error;
       setState({ status: "ready", friendships, myShares: new Map(shares.map(share => [share.source_key, share.id])),
-        myPhotos: new Map(shares.map(share => [share.id, share.photo_path ?? null])), username: profile.data?.username ?? null });
+        myPhotos: new Map(shares.map(share => [share.id, share.photo_path ?? null])),
+        myLinks: new Set(shares.filter(share => share.audience === "link").map(share => share.id)), username: profile.data?.username ?? null });
     } catch (error) {
       setState(old => ({ ...old, status: problem(error) }));
     }
@@ -64,7 +67,24 @@ const avatarOf = (urls, path) => ({ src: path ? urls[path] ?? null : null, conta
 
 // ---------- the page ----------
 
-export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkThis, savedIds, onSave }) {
+// "From Routable": a couple of curated walks for this time of year, labelled as Routable's and drawn as walks (a route
+// sketch, no avatar), so they never pass for a friend. They give the Feed something to open before friends join.
+function RoutablePicks({ picks, onOpen }) {
+  if (!picks?.length || !onOpen) return null;
+  return <section className="routable-picks" aria-labelledby="routable-picks-title">
+    <h2 id="routable-picks-title">From Routable</h2>
+    <p className="routable-picks-note">Walks we picked for this time of year.</p>
+    <ul>{picks.map(walk => <li key={walk.id}>
+      <button type="button" onClick={() => onOpen(walk.id)}>
+        <span className="from-here-sketch" aria-hidden="true"><RouteSketch walk={walk}/></span>
+        <span><strong>{walk.title}</strong><small>{[walk.area, duration(walk.durationMin)].filter(Boolean).join(" · ")}</small></span>
+        <Icon name="chevronRight" size={18}/>
+      </button>
+    </li>)}</ul>
+  </section>;
+}
+
+export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkThis, savedIds, onSave, picks = [], onOpenWalk = null }) {
   const close = useRef(null);
   const search = useRef(null);
   const [feed, setFeed] = useState({ status: "loading", items: [], more: false });
@@ -134,7 +154,7 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
     </header>
     <div className="profile-grid feed-grid">
       {guest
-        ? <div className="feed-empty">
+        ? <><div className="feed-empty">
             <Icon name="route" size={28}/>
             <strong>Sign in to connect</strong>
             <p>Add friends by username and see the walks they choose to share. Nothing of yours is shared unless you pick Friends.</p>
@@ -143,6 +163,7 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
               <button type="button" className="plan-secondary" onClick={onClose}>Explore walks</button>
             </div>
           </div>
+          <RoutablePicks picks={picks} onOpen={onOpenWalk}/></>
         : !setUp
         ? <div className="feed-empty" role="status">
             <Icon name="route" size={28}/>
@@ -180,7 +201,9 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
                 </li>)}
               </ol>}
               {feed.more && <button type="button" className="plan-secondary feed-more" onClick={() => load(feed.items.at(-1).created_at)}>Show more</button>}
+              {feed.status === "ready" && feed.items.length > 0 && !feed.more && <p className="feed-end">You’re all caught up</p>}
             </section>
+            <RoutablePicks picks={picks} onOpen={onOpenWalk}/>
           </>}
     </div>
   </div>;
@@ -379,8 +402,10 @@ export function ShareCard({ share, mine, avatar = null, photo, saved, onSave, on
 // ---------- sharing a finished walk ----------
 
 /** "Share with friends": Only me (the default) or Friends, a title you can change, and exactly what goes out. */
-export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto = null, onShared, onClose }) {
-  const [audience, setAudience] = useState(sharedId ? "friends" : "me");
+export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto = null, sharedByLink = false, onShared, onClose }) {
+  const [audience, setAudience] = useState(!sharedId ? "me" : sharedByLink ? "link" : "friends");
+  const [copied, setCopied] = useState(sharedByLink && sharedId ? shareLinkUrl(window.location.origin, sharedId) : null);
+  const shared = audience !== "me"; // friends, or friends and anyone with the link
   // the photo friends see: none (the default), the one already shared, or a new pick (a photo from this walk or the phone)
   const [photo, setPhoto] = useState(sharedPhoto ? { kind: "keep" } : { kind: "none" });
   const [shots] = useState(() => sharePhotosOn ? shotsFor(loadWalkPhotos(), walk.id).slice(-6).reverse() : []);
@@ -402,20 +427,26 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
     event.preventDefault();
     setSaving(true); setError("");
     try {
-      if (audience === "friends") {
-        const share = await publishShare(client, projection);
+      if (shared) {
+        const share = await publishShare(client, projection, audience);
         let photoPath = share.photo_path ?? null;
-        onShared(share.id, photoPath);
+        onShared(share.id, photoPath, audience);
+        if (audience === "link") {
+          const url = shareLinkUrl(window.location.origin, share.id);
+          const how = await shareWalk({ title: share.title, url, text: `${share.title}, a walk on Routable` });
+          setCopied(url);
+          if (how === "failed") { setError("Shared. Copy the link below to send it."); return; }
+        }
         if (sharePhotosOn) {
           try {
             if (photo.kind === "new") photoPath = await setSharePhoto(client, me, share, await cleanSharePhoto(photo.source));
             else if (photo.kind === "none" && photoPath) { await clearSharePhoto(client, share); photoPath = null; }
           } catch (failure) {
-            onShared(share.id, photoPath);
+            onShared(share.id, photoPath, audience);
             setError(`Shared without the new photo. ${offline() ? "You’re offline." : failure?.message || "The upload didn’t go through."} Try again.`);
             return;
           }
-          onShared(share.id, photoPath);
+          onShared(share.id, photoPath, audience);
         }
       } else { if (sharedId) await unshare(client, sharedId, sharedPhoto); onShared(null, null); }
       onClose();
@@ -429,27 +460,29 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
       <h2 id="share-sheet-title">Share this walk</h2>
       <fieldset className="share-audience">
         <legend>Who can see it</legend>
-        {[["me", "Only me", "It stays in your Activity."], ["friends", "Friends", "Friends see it in their Feed and on their map."]].map(([value, label, hint]) =>
+        {[["me", "Only me", "It stays in your Activity."], ["friends", "Friends", "Friends see it in their Feed and on their map."],
+          ["link", "Friends and anyone with the link", "The link opens the stops without an account. Stop sharing and it stops working."]].map(([value, label, hint]) =>
           <label key={value} className="share-option" data-on={audience === value || undefined}>
             <input type="radio" name="audience" value={value} checked={audience === value} onChange={() => setAudience(value)}/>
             <span><strong>{label}</strong><small>{hint}</small></span>
           </label>)}
       </fieldset>
-      {audience === "friends" && (projection ? <>
+      {shared && (projection ? <>
         <label className="share-title" htmlFor="share-title-input">Title</label>
         <input id="share-title-input" className="share-title-input" value={title} maxLength={80} onChange={event => setTitle(event.target.value)}/>
-        <p className="share-what">Friends will see the title, these stops in order, about how long it took, and the day{photo.kind === "none"
+        <p className="share-what">{audience === "link" ? "Anyone with the link sees the title, these stops in order and about how long it takes, never your name. " : ""}Friends will see the title, these stops in order, about how long it took, and the day{photo.kind === "none"
           ? ". Never your location, the time, who you were with or your photos."
           : ", plus the one photo below with its location and time removed. Never your location, the time or who you were with."}</p>
         {sharePhotosOn && <SharePhotoPicker shots={shots} photo={photo} setPhoto={setPhoto} hasShared={Boolean(sharedPhoto)}/>}
         <ol className="share-stops">{projection.stops.map((stop, index) => <li key={`${stop.placeId}:${index}`}>{stop.name}</li>)}</ol>
         {dropped > 0 && <p className="share-what">{dropped === 1 ? "1 stop isn’t a named place, so it’s left out." : `${dropped} stops aren’t named places, so they’re left out.`}</p>}
       </> : <p className="share-what">This walk has no named places to share, so it stays with you.</p>)}
+      {copied && audience === "link" && <p className="share-link-row"><span>Link</span><input readOnly value={copied} aria-label="Link to this walk" onFocus={event => event.target.select()}/></p>}
       {error && <p className="editor-error" role="alert">{error}</p>}
       <div className="share-sheet-actions">
         <button type="button" className="plan-secondary" onClick={onClose}>Cancel</button>
-        <button type="submit" className="plan-primary" disabled={saving || (audience === "friends" && !projection)}>
-          {saving ? "Saving…" : audience === "friends" ? (sharedId ? "Update share" : "Share with friends") : sharedId ? "Stop sharing" : "Done"}</button>
+        <button type="submit" className="plan-primary" disabled={saving || (shared && !projection)}>
+          {saving ? "Saving…" : audience === "link" ? "Share the link" : audience === "friends" ? (sharedId ? "Update share" : "Share with friends") : sharedId ? "Stop sharing" : "Done"}</button>
       </div>
     </form>
   </div>;
