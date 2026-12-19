@@ -63,7 +63,7 @@ ok("minimisation enforced by the database: unknown events/props, free text, deci
 const designer = [ev("walk_ended", { walk_session: "s", status: "ended_early", stops_reached: 2, stops_total: 4, minutes: 31, kept: true, reason: "timeout" }),
   ev("signout_started", { unsynced_items: 1, browser_only_photos: 4, online: false }), ev("history_reset_applied", { removed_local: 3, kept_in_progress: 1 }),
   ev("prompt_acted", { prompt: "guest_durability", where: "finish", browser: "safari" })];
-const dRes = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.stringify(designer)])).rows[0].j;
+const dRes = (await as(G, `select public.log_events($1::jsonb) j`, [JSON.stringify(designer)])).rows[0].j; // walk events need a session (F4)
 ok("the durability spec's events (§13) are accepted with their props", dRes.inserted === 4 && dRes.invalid === 0, JSON.stringify(dRes));
 const mixed = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.stringify([rejects["free text (spaces)"], ev("feed_opened", {})])])).rows[0].j;
 ok("one invalid event is skipped and counted; the valid one in the same batch is kept", mixed.inserted === 1 && mixed.invalid === 1, JSON.stringify(mixed));
@@ -73,10 +73,14 @@ const timed = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.str
 const timedKept = (await db.query(`select count(*)::int n from public.analytics_events where event_id = any($1::uuid[])`, [timeOfDayIds])).rows[0].n;
 ok("an event_id whose first 48 bits aren't a midnight (a full-millisecond UUIDv7, a random v4) is skipped and counted",
   timed.invalid === 2 && timed.inserted === 0 && timedKept === 0, `${JSON.stringify(timed)}; kept ${timedKept}`);
-await db.exec(`insert into public.analytics_events (event_id, install_id, session_id, seq, name, props, occurred_on, app_version)
-  select overlay(gen_random_uuid()::text placing '${dayUuidV7(today).slice(0, 13)}' from 1 for 13)::uuid, '${INSTALL}', '${SESSION}', g, 'feed_opened', '{}', current_date, 'cap' from generate_series(1, 1100) g`);
+const flood = { inserted: 0, capped: 0 };
+for (let call = 0; call < 11; call++) {
+  const r = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.stringify(Array.from({ length: 100 }, () => ev("feed_opened")))])).rows[0].j;
+  flood.inserted += r.inserted; flood.capped += r.capped;
+}
 const capped = (await db.query(`select count(*)::int n from public.analytics_events where install_id = $1`, [INSTALL])).rows[0].n;
-ok("a flood from one install is capped at 1,000 a day, dropped quietly", capped === 1000, `${capped} kept`);
+ok("a flood from one install is capped at 1,000 a day; the rest come back as 'capped'", capped === 1000 && flood.capped === 1100 - flood.inserted,
+  `${capped} kept; ${JSON.stringify(flood)}`);
 
 // --- identity and erasure ----------------------------------------------------------------------------------------------------
 const X = uuid(), Y = uuid();
@@ -138,16 +142,19 @@ await add("P11 resumed: ended early, then completed", (u, i) => {
   const [s1, e1] = walk(u, i, 40, "ended_early", { reached: 1 });
   return [s1, e1, { ...e1, event_id: dayUuidV7(e1.occurred_on), props: { ...e1.props, status: "completed", stops_reached: 4 } }, ...walk(u, i, 32, "completed")];
 });
-// P10: first walk as a guest (anonymous id) on install Z, second as the account the guest later signed in to on Z
+// P10: first walk as a guest (anonymous id) on install Z, then the guest signs in to an account on Z and claims its
+// walks (redeem_guest_claim moves the chosen walks' events; F6: without a claim they stay the guest's), then a second walk
 const Z = uuid();
 await db.query(`delete from public.analytics_installs`);
 rows.push(...walk(G, Z, 40, "completed"), ...walk(A, Z, 35, "completed"));
 people["P10 guest then account"] = A;
 await db.query(`insert into public.analytics_installs (install_id, user_id) values ($1, $2)`, [Z, A]);
+const claimP10 = () => db.query(`update public.analytics_events set user_id = $1 where user_id = $2`, [A, G]); // what the claim does
 await db.query(`insert into analytics.team_prompts (person_id, prompted_on) values ($1, $2)`, [people["P8 second team-prompted"], dayMinus(38)]);
 await db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, internal)
   select event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, coalesce(internal, false)
   from jsonb_to_recordset($1::jsonb) as x(event_id uuid, install_id uuid, user_id uuid, session_id uuid, seq int, name text, props jsonb, occurred_on date, app_version text, internal boolean)`, [JSON.stringify(rows)]);
+await claimP10();
 // activation: first app open, then a first walk start within 7 days
 const open = (user, ago) => ({ event_id: dayUuidV7(dayMinus(ago)), install_id: uuid(), user_id: user, session_id: uuid(), seq: 0, name: "app_opened", props: { entry: "direct" }, occurred_on: dayMinus(ago), app_version: "t" });
 const P12 = await mk("P12 opened 3 days ago, no walk yet");
@@ -171,7 +178,7 @@ const got = Object.fromEntries(Object.keys(want).map(k => [k, ns[people[k]]]));
 const wrong = Object.entries(want).filter(([k, v]) => got[k] !== v);
 ok("north star per person: windows, same-day, partial, team prompts and censoring as defined", wrong.length === 0, JSON.stringify(wrong));
 ok("an internal (team) device never appears", ns[people["P9 internal device"]] === undefined);
-ok("a guest who signs in on the same install is one person (guest walk + account walk)", Object.keys(ns).filter(p => p === G).length === 0);
+ok("a guest who claims their walks into the account is one person (guest walk + account walk)", Object.keys(ns).filter(p => p === G).length === 0);
 const sum = Object.fromEntries((await db.query(`select * from analytics.metric_summary`)).rows.map(r => [r.metric, [Number(r.numerator), Number(r.denominator), Number(r.not_yet_observed)]]));
 ok("north star summary: 3 / 8, with 2 people not yet observed (not counted as churn); activation 2 / 3 with 1 not yet observed",
   JSON.stringify(sum.north_star_30d) === "[3,8,2]" && JSON.stringify(sum.activation_7d) === "[2,3,1]", JSON.stringify(sum));

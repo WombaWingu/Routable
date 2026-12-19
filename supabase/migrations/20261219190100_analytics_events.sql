@@ -57,7 +57,9 @@ returns boolean language sql immutable set search_path = '' as $$
           or not (jsonb_typeof(e.value) = 'boolean'
                or (jsonb_typeof(e.value) = 'number' and (e.value #>> '{}')::numeric = trunc((e.value #>> '{}')::numeric)
                    and abs((e.value #>> '{}')::numeric) < 1000000000)
-               or (jsonb_typeof(e.value) = 'string' and (e.value #>> '{}') ~ '^[A-Za-z0-9_:.-]{1,64}$')))
+               or (jsonb_typeof(e.value) = 'string' and (e.value #>> '{}') ~ '^[A-Za-z0-9_:.-]{1,64}$'
+                   -- no clock inside a token, such as a Date.now() id (review F8); UUIDs are random, so set aside first
+                   and regexp_replace(e.value #>> '{}', '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', '', 'gi') !~ '[0-9]{10}')))
   from spec
 $$;
 revoke all on function private.analytics_event_ok(text, jsonb) from public, anon, authenticated;
@@ -82,23 +84,9 @@ create table if not exists public.analytics_events (
   constraint analytics_events_id_day_only check (('x' || left(replace(event_id::text, '-', ''), 12))::bit(48)::bigint % 86400000 = 0)
 );
 create index if not exists analytics_events_install_day on public.analytics_events (install_id, received_on);
-create index if not exists analytics_events_user on public.analytics_events (user_id);
+create index if not exists analytics_events_user_day on public.analytics_events (user_id, received_on); -- erasure and the session cap
 create index if not exists analytics_events_name_day on public.analytics_events (name, occurred_on);
 create index if not exists analytics_events_visitor_day on public.analytics_events (received_on) where user_id is null; -- the visitor cap
-
--- Browse-only visitors write with the publishable key and no session, so a flood is capped per install and per day.
-create or replace function private.analytics_cap()
-returns trigger language plpgsql security definer set search_path = '' as $$
-begin
-  if (select count(*) from public.analytics_events e where e.install_id = new.install_id and e.received_on = new.received_on) >= 1000
-     or (new.user_id is null and (select count(*) from public.analytics_events e where e.user_id is null and e.received_on = new.received_on) >= 100000) then
-    return null; -- dropped quietly: the client has nothing useful to do with an error here
-  end if;
-  return new;
-end $$;
-revoke all on function private.analytics_cap() from public, anon, authenticated;
-drop trigger if exists analytics_cap on public.analytics_events;
-create trigger analytics_cap before insert on public.analytics_events for each row execute function private.analytics_cap();
 
 -- Clients never touch the table. One function writes it: user_id comes from the session, never from the request; a
 -- retried event is ignored by event_id; an invalid event is skipped and counted, so it can't block the device's queue.
@@ -107,30 +95,59 @@ create trigger analytics_cap before insert on public.analytics_events for each r
 revoke all on public.analytics_events from anon, authenticated;
 alter table public.analytics_events enable row level security;   -- and no policies: direct access is refused
 
+-- Caps, counted once per call (review F2, F3): per day, 1,000 events per install, 2,000 per session and 100,000 for all
+-- browse-only visitors together. At a cap the call stops, and the rest of the batch comes back as 'capped' (always its
+-- tail), so the device keeps those events for a later day instead of taking them as delivered.
 create or replace function public.log_events(events jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  e record;
   me uuid := (select auth.uid());
-  inserted integer := 0; duplicate integer := 0; invalid integer := 0; n integer;
+  today date := (now() at time zone 'America/New_York')::date;
+  reset_on date;          -- the day of the caller's last "Delete my walk history"
+  x jsonb;
+  e public.analytics_events;
+  inserted integer := 0; ignored integer := 0; invalid integer := 0; capped integer := 0; n integer;
+  used integer;           -- today's events so far: the session's, or all visitors' together
+  inst uuid; inst_used integer;
 begin
   if jsonb_typeof(events) is distinct from 'array' or jsonb_array_length(events) not between 1 and 100 then
     raise exception 'Send between 1 and 100 events.' using errcode = '22023';
   end if;
-  for e in select * from jsonb_to_recordset(events) as x(event_id uuid, install_id uuid, session_id uuid, seq integer,
-      name text, props jsonb, occurred_on date, app_version text, internal boolean) loop
+  if me is null then
+    select count(*) into used from public.analytics_events a where a.user_id is null and a.received_on = today;
+  else
+    select count(*) into used from public.analytics_events a where a.user_id = me and a.received_on = today;
+    select (p.updated_at at time zone 'America/New_York')::date into reset_on
+      from public.profile_items p where p.user_id = me and p.key = 'reset:all';
+  end if;
+  for x in select v from jsonb_array_elements(events) v loop
     begin
-      insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, internal)
-        values (e.event_id, e.install_id, me, e.session_id, e.seq, e.name, coalesce(e.props, '{}'::jsonb), e.occurred_on,
+      e := jsonb_populate_record(null::public.analytics_events, x); -- converted inside the block: a bad field fails this event only
+      -- a walk always starts a guest session (app/page.jsx), so a walk logged without one is invented (review F4)
+      if me is null and e.name in ('walk_started', 'walk_ended') then
+        raise exception 'A walk needs a session.' using errcode = '22023';
+      end if;
+      -- queued before "Delete my walk history", on this or another device: erased means erased (review F7)
+      if e.occurred_on <= reset_on then ignored := ignored + 1; continue; end if;
+      if e.install_id is distinct from inst then
+        inst := e.install_id;
+        select count(*) into inst_used from public.analytics_events a where a.install_id = inst and a.received_on = today;
+      end if;
+      if inst_used >= 1000 or used >= (case when me is null then 100000 else 2000 end) then
+        capped := jsonb_array_length(events) - inserted - ignored - invalid;
+        exit;
+      end if;
+      insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, received_on, app_version, internal)
+        values (e.event_id, e.install_id, me, e.session_id, e.seq, e.name, coalesce(e.props, '{}'::jsonb), e.occurred_on, today,
                 e.app_version, coalesce(e.internal, false))
         on conflict (event_id) do nothing;
       get diagnostics n = row_count;
-      if n = 1 then inserted := inserted + 1; else duplicate := duplicate + 1; end if; -- 0 rows: a retry, or over the cap
+      if n = 1 then inserted := inserted + 1; used := used + 1; inst_used := inst_used + 1; else ignored := ignored + 1; end if;
     exception when data_exception or integrity_constraint_violation then
       invalid := invalid + 1;
     end;
   end loop;
-  return jsonb_build_object('inserted', inserted, 'ignored', duplicate, 'invalid', invalid);
+  return jsonb_build_object('inserted', inserted, 'ignored', ignored, 'invalid', invalid, 'capped', capped);
 end $$;
 revoke all on function public.log_events(jsonb) from public;
 grant execute on function public.log_events(jsonb) to anon, authenticated;
@@ -188,8 +205,9 @@ create table if not exists analytics.team_installs (install_id uuid primary key)
 -- the pilot's dated prompt log: a tester was nudged by the team on that day (no free text)
 create table if not exists analytics.team_prompts (person_id uuid not null, prompted_on date not null, primary key (person_id, prompted_on));
 
--- One person per event: a permanent account if the event has one; else the single account this install signed in to;
--- else the guest's anonymous id; else the install.
+-- One person per event: a permanent account if the event has one; for an event logged without a session, the single
+-- account this install signed in to; else the guest's anonymous id; else the install. A guest session's events stay
+-- the guest's until a claim moves them, so one browser shared by two people never merges them (review F6).
 create or replace view analytics.events_resolved as
 with links as (
   select i.install_id, (array_agg(i.user_id))[1] as user_id, count(*) as accounts
@@ -197,7 +215,7 @@ with links as (
   group by i.install_id)
 select e.*,
   coalesce(case when u.is_anonymous is false then e.user_id end,
-           case when l.accounts = 1 then l.user_id end,
+           case when e.user_id is null and l.accounts = 1 then l.user_id end,
            e.user_id, e.install_id) as person_id
 from public.analytics_events e
 left join auth.users u on u.id = e.user_id

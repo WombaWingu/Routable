@@ -307,8 +307,10 @@ begin
       and not exists (select 1 from public.profile_items q where q.user_id = me and q.key = p.key);
   get diagnostics n_items = row_count;
   delete from public.profile_items p where p.user_id = claim.guest_id and p.key = any(chosen);
-  if to_regclass('public.analytics_events') is not null then -- the same person, whatever they chose to bring
-    execute 'update public.analytics_events set user_id = $1 where user_id = $2' using me, claim.guest_id;
+  -- analytics follow the same choice (review F6): the chosen walks' events, or all of the guest's when p_walks is null
+  if to_regclass('public.analytics_events') is not null then
+    execute 'update public.analytics_events set user_id = $1 where user_id = $2 and ($3 is null or props ->> ''walk_session'' = any($3::text[]))'
+      using me, claim.guest_id, p_walks;
   end if;
   return jsonb_build_object('walk_events', n_events, 'activities', n_activities, 'items', n_items);
 end $$;
