@@ -36,6 +36,15 @@
         ],
         "createdAt": "2026-12-19T18:07:04.219Z",
         "reason": "lead triage: .map-strip is an aria-hidden SVG map crop that fills its strip edge to edge by design, like the app's own map; the stop numbers sit inside their pins, well clear of the edges."
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "docs/designs/assets/walking-bar-2026-12-19/**"
+        ],
+        "createdAt": "2026-12-19T21:21:24.432Z",
+        "reason": "lead triage: these concept mocks reproduce Routable's documented Harbor canvas (--canvas #F8F7F2 in app/styles.css and DESIGN.md), so the cream is the product's palette, not a reflex. Whether the app keeps it is a separate R13 design question."
       }
     ]
   }
