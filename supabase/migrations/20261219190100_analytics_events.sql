@@ -46,7 +46,8 @@ returns boolean language sql immutable set search_path = '' as $$
       "history_delete_download_tapped": ["scope"],
       "history_deleted": ["scope", "walks", "photos"],
       "history_delete_failed": ["scope", "kind"],
-      "history_reset_applied": ["removed_local", "kept_in_progress"]
+      "history_reset_applied": ["removed_local", "kept_in_progress"],
+      "analytics_off": []
     }'::jsonb as allowed)
   select coalesce(spec.allowed ? p_name, false)
      and jsonb_typeof(p_props) = 'object'
@@ -78,6 +79,7 @@ create table if not exists public.analytics_events (
   received_on date not null default ((now() at time zone 'America/New_York')::date),
   app_version text not null check (app_version ~ '^[A-Za-z0-9._-]{1,40}$'),
   internal boolean not null default false,          -- a team device that opted in with ?internal=1
+  tester text check (tester ~ '^[a-z0-9]{6,12}$'),  -- a pilot tester's code from their personal ?tester= link (D3); never a name
   constraint analytics_events_allowed check (private.analytics_event_ok(name, props)),
   constraint analytics_events_day check (occurred_on between received_on - 400 and received_on + 1),
   -- the id's timestamp (its first 48 bits, in ms) must be a midnight, so no time of day can arrive inside it
@@ -137,9 +139,9 @@ begin
         capped := jsonb_array_length(events) - inserted - ignored - invalid;
         exit;
       end if;
-      insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, received_on, app_version, internal)
+      insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, received_on, app_version, internal, tester)
         values (e.event_id, e.install_id, me, e.session_id, e.seq, e.name, coalesce(e.props, '{}'::jsonb), e.occurred_on, today,
-                e.app_version, coalesce(e.internal, false))
+                e.app_version, coalesce(e.internal, false), e.tester)
         on conflict (event_id) do nothing;
       get diagnostics n = row_count;
       if n = 1 then inserted := inserted + 1; used := used + 1; inst_used := inst_used + 1; else ignored := ignored + 1; end if;
@@ -204,6 +206,8 @@ create table if not exists analytics.team_users (user_id uuid primary key);
 create table if not exists analytics.team_installs (install_id uuid primary key);
 -- the pilot's dated prompt log: a tester was nudged by the team on that day (no free text)
 create table if not exists analytics.team_prompts (person_id uuid not null, prompted_on date not null, primary key (person_id, prompted_on));
+-- enrolled pilot testers by code only (D3); which code is whose stays in the team's tester sheet, never here
+create table if not exists analytics.pilot_testers (code text primary key check (code ~ '^[a-z0-9]{6,12}$'), joined_on date not null);
 
 -- One person per event: a permanent account if the event has one; for an event logged without a session, the single
 -- account this install signed in to; else the guest's anonymous id; else the install. A guest session's events stay
@@ -227,10 +231,10 @@ where not r.internal
   and not exists (select 1 from analytics.team_installs t where t.install_id = r.install_id)
   and not exists (select 1 from analytics.team_users t where t.user_id in (r.person_id, r.user_id));
 
--- One row per walk session: when it started, how it ended, where the start came from.
+-- One row per walk session: which walk, when it started, how it ended, where the start came from.
 create or replace view analytics.walk_sessions as
 with starts as (
-  select distinct on (props ->> 'walk_session') props ->> 'walk_session' as walk_session, person_id,
+  select distinct on (props ->> 'walk_session') props ->> 'walk_session' as walk_session, person_id, props ->> 'walk_id' as walk_id,
     occurred_on as started_on, props ->> 'origin' as origin, props ->> 'prompt' as prompt
   from analytics.events_eligible where name = 'walk_started' and props ? 'walk_session'
   order by props ->> 'walk_session', occurred_on, seq),
@@ -241,7 +245,7 @@ ends as (
     max(occurred_on) as last_end_on,
     max((props ->> 'stops_reached')::int) as stops_reached
   from analytics.events_eligible where name = 'walk_ended' and props ? 'walk_session' group by 1)
-select s.*, e.completed_on, e.completed_after_ms, e.stops_reached,
+select s.*, e.completed_on, e.completed_after_ms, e.stops_reached, e.last_end_on as ended_on,
   case when e.completed_on is not null then 'completed' when e.walk_session is not null then 'partial' else 'open' end as outcome,
   case when exists (select 1 from analytics.team_prompts t where t.person_id = s.person_id
                     and t.prompted_on between s.started_on - 7 and s.started_on) then 'team'
@@ -250,27 +254,65 @@ select s.*, e.completed_on, e.completed_after_ms, e.stops_reached,
        else 'self' end as cue
 from starts s left join ends e using (walk_session);
 
--- Censoring: a window closes window + 2 days after it opens (2 days' grace for events queued offline). Until then a
--- person is "not yet observed": in neither the numerator nor the denominator, never counted as churn.
-create or replace view analytics.north_star_30d as
+-- D4: someone who switches analytics off sends one last analytics_off (the day only) and nothing after.
+create or replace view analytics.switched_off as
+select person_id, min(occurred_on) as off_on from analytics.events_eligible where name = 'analytics_off' group by 1;
+
+-- One censoring rule for every windowed metric. A window closes `days` + 2 days after it opens (2 days' grace for events
+-- queued offline); until then a person is "not yet observed", never churn. A success seen stays a success. Someone who
+-- switched analytics off inside the window is 'switched_off': not observed, never "not returning" (D4).
+create or replace function analytics.window_outcome(opened date, success date, days integer, off_on date)
+returns text language sql stable set search_path = '' as $$
+  select case
+    when success is not null and success <= opened + days then
+      case when (now() at time zone 'America/New_York')::date - opened >= days + 2 then 'succeeded' else 'succeeded_window_open' end
+    when off_on is not null and off_on <= opened + days then 'switched_off'
+    when (now() at time zone 'America/New_York')::date - opened >= days + 2 then 'not_within_' || days || '_days'
+    else 'not_yet_observed' end
+$$;
+revoke all on function analytics.window_outcome(date, date, integer, date) from public, anon, authenticated;
+
+-- The north star and the three numbers reported beside it, never instead of it (decision 12; founder, 19 Dec). A
+-- person's first meaningful walk, then a second on a later Boston day within 30 days, any cue but the team's.
+--   headline: completed walks; the same route counts.   different_route: the second is another walk_id.
+--   self_only: the second had no prompt of any kind (cue 'self').   partial_2plus: a walk ended early after 2+ stops
+--   also counts, as the first or the second.
+create or replace view analytics.north_star_30d_variants as
 with today as (select (now() at time zone 'America/New_York')::date as d),
+walks as (
+  select v.variant, w.person_id, w.walk_session, w.walk_id, w.cue,
+    coalesce(w.completed_on, case when v.variant = 'partial_2plus' and w.stops_reached >= 2 then w.ended_on end) as walked_on
+  from analytics.walk_sessions w
+  cross join (values ('headline'), ('different_route'), ('self_only'), ('partial_2plus')) v(variant)),
 firsts as (
-  select distinct on (person_id) person_id, walk_session, completed_on as first_on
-  from analytics.walk_sessions where completed_on is not null order by person_id, completed_on, walk_session),
+  select distinct on (variant, person_id) variant, person_id, walk_session, walk_id, walked_on as first_on
+  from walks where walked_on is not null order by variant, person_id, walked_on, walk_session),
 seconds as (
-  select f.person_id, min(w.completed_on) as second_on
-  from firsts f join analytics.walk_sessions w on w.person_id = f.person_id and w.walk_session <> f.walk_session
-   and w.completed_on > f.first_on and w.completed_on <= f.first_on + 30 and w.cue <> 'team'
-  group by f.person_id)
-select f.person_id, f.first_on, today.d - f.first_on as days_observed, s.second_on,
-  case when today.d - f.first_on >= 32 then case when s.second_on is not null then 'succeeded' else 'not_within_30_days' end
-       when s.second_on is not null then 'succeeded_window_open' else 'not_yet_observed' end as outcome
-from firsts f cross join today left join seconds s using (person_id);
-comment on view analytics.north_star_30d is 'v1 2026-12-19 (draft): first completed walk; a different walk session completed on a later Boston day within 30 days; any cue but team; partial walks excluded. Definitions are the founder''s to confirm.';
+  select f.variant, f.person_id, min(w.walked_on) as second_on
+  from firsts f join walks w on w.variant = f.variant and w.person_id = f.person_id and w.walk_session <> f.walk_session
+   and w.walked_on > f.first_on and w.walked_on <= f.first_on + 30 and w.cue <> 'team'
+   and (f.variant <> 'different_route' or w.walk_id is distinct from f.walk_id)
+   and (f.variant <> 'self_only' or w.cue = 'self')
+  group by 1, 2)
+select f.variant, f.person_id, f.first_on, today.d - f.first_on as days_observed, s.second_on,
+  analytics.window_outcome(f.first_on, s.second_on, 30, o.off_on) as outcome
+from firsts f cross join today left join seconds s using (variant, person_id) left join analytics.switched_off o using (person_id);
+
+create or replace view analytics.north_star_30d as
+select person_id, first_on, days_observed, second_on, outcome from analytics.north_star_30d_variants where variant = 'headline';
+comment on view analytics.north_star_30d is 'v1 2026-12-19 (decided): first completed walk; a different walk session completed on a later Boston day within 30 days, the same route included; any cue but the team''s; partial walks excluded. Decision 12.';
+create or replace view analytics.north_star_30d_different_route as
+select person_id, first_on, days_observed, second_on, outcome from analytics.north_star_30d_variants where variant = 'different_route';
+comment on view analytics.north_star_30d_different_route is 'v1 2026-12-19 (decided): the north star, with a second walk whose walk_id differs from the first''s. Reported beside the headline, never instead.';
+create or replace view analytics.north_star_30d_self_only as
+select person_id, first_on, days_observed, second_on, outcome from analytics.north_star_30d_variants where variant = 'self_only';
+comment on view analytics.north_star_30d_self_only is 'v1 2026-12-19 (decided): the north star, with a second walk that had no prompt of any kind (cue self). Reported beside the headline, never instead.';
+create or replace view analytics.north_star_30d_partial_2plus as
+select person_id, first_on, days_observed, second_on, outcome from analytics.north_star_30d_variants where variant = 'partial_2plus';
+comment on view analytics.north_star_30d_partial_2plus is 'v1 2026-12-19 (decided): the north star, where a walk ended early after 2+ stops also counts as the first or the second. Reported beside the headline, never instead.';
 
 create or replace view analytics.second_start_30d as
-with today as (select (now() at time zone 'America/New_York')::date as d),
-firsts as (
+with firsts as (
   select distinct on (person_id) person_id, walk_session, completed_on as first_on
   from analytics.walk_sessions where completed_on is not null order by person_id, completed_on, walk_session),
 seconds as (
@@ -278,30 +320,30 @@ seconds as (
   from firsts f join analytics.walk_sessions w on w.person_id = f.person_id and w.walk_session <> f.walk_session
    and w.started_on > f.first_on and w.started_on <= f.first_on + 30 and w.cue <> 'team'
   group by f.person_id)
-select f.person_id, f.first_on, today.d - f.first_on as days_observed, s.second_on,
-  case when today.d - f.first_on >= 32 then case when s.second_on is not null then 'succeeded' else 'not_within_30_days' end
-       when s.second_on is not null then 'succeeded_window_open' else 'not_yet_observed' end as outcome
-from firsts f cross join today left join seconds s using (person_id);
+select f.person_id, f.first_on, (now() at time zone 'America/New_York')::date - f.first_on as days_observed, s.second_on,
+  analytics.window_outcome(f.first_on, s.second_on, 30, o.off_on) as outcome
+from firsts f left join seconds s using (person_id) left join analytics.switched_off o using (person_id);
+comment on view analytics.second_start_30d is 'v1 2026-12-19 (decided): first completed walk; a start of any other walk session on a later Boston day within 30 days, any cue but the team''s.';
 
 create or replace view analytics.activation_7d as
-with today as (select (now() at time zone 'America/New_York')::date as d),
-opened as (select person_id, min(occurred_on) as first_open from analytics.events_eligible where name = 'app_opened' group by 1),
+with opened as (select person_id, min(occurred_on) as first_open from analytics.events_eligible where name = 'app_opened' group by 1),
 started as (select person_id, min(started_on) as first_start from analytics.walk_sessions group by 1)
-select o.person_id, o.first_open, today.d - o.first_open as days_observed, s.first_start,
-  case when s.first_start is not null and s.first_start <= o.first_open + 7
-         then case when today.d - o.first_open >= 9 then 'succeeded' else 'succeeded_window_open' end
-       when today.d - o.first_open >= 9 then 'not_within_7_days' else 'not_yet_observed' end as outcome
-from opened o cross join today left join started s using (person_id);
+select o.person_id, o.first_open, (now() at time zone 'America/New_York')::date - o.first_open as days_observed, s.first_start,
+  analytics.window_outcome(o.first_open, s.first_start, 7, f.off_on) as outcome
+from opened o left join started s using (person_id) left join analytics.switched_off f using (person_id);
+comment on view analytics.activation_7d is 'v1 2026-12-19 (decided): first app open; a first walk started within 7 days.';
 
 -- first walk completed within 12 hours of its start, from the duration measured on the device (no clock times needed)
 create or replace view analytics.first_walk_completion as
 with today as (select (now() at time zone 'America/New_York')::date as d)
 select distinct on (w.person_id) w.person_id, w.walk_session, w.started_on, w.outcome,
   case when w.completed_after_ms is not null and w.completed_after_ms <= 43200000 then 'completed_within_12h'
+       when o.off_on is not null and o.off_on <= w.started_on + 1 then 'switched_off'
        when today.d - w.started_on >= 3 then case when w.outcome = 'partial' then 'partial' else 'not_within_12h' end
        else 'not_yet_observed' end as result
-from analytics.walk_sessions w cross join today
+from analytics.walk_sessions w cross join today left join analytics.switched_off o using (person_id)
 order by w.person_id, w.started_on, w.walk_session;
+comment on view analytics.first_walk_completion is 'v1 2026-12-19 (decided): a person''s first walk, completed within 12 hours of its start (device-measured duration).';
 
 -- memory retrieval: entry = first memory made; success = a memory 8+ days old viewed within 30 days of that
 create or replace view analytics.memory_retrieval_30d as
@@ -311,9 +353,9 @@ views as (select f.person_id, min(e.occurred_on) as viewed_on from firsts f
   join analytics.events_eligible e on e.person_id = f.person_id and e.name = 'memory_viewed'
    and e.props ->> 'age_bucket' in ('8_30', '31_plus') and e.occurred_on <= f.first_on + 30 group by 1)
 select f.person_id, f.first_on, today.d - f.first_on as days_observed, v.viewed_on,
-  case when today.d - f.first_on >= 32 then case when v.viewed_on is not null then 'succeeded' else 'not_within_30_days' end
-       when v.viewed_on is not null then 'succeeded_window_open' else 'not_yet_observed' end as outcome
-from firsts f cross join today left join views v using (person_id);
+  analytics.window_outcome(f.first_on, v.viewed_on, 30, o.off_on) as outcome
+from firsts f cross join today left join views v using (person_id) left join analytics.switched_off o using (person_id);
+comment on view analytics.memory_retrieval_30d is 'v1 2026-12-19 (decided): first memory made; a memory 8+ days old viewed within 30 days.';
 
 -- social conversion: entry = first shared link opened; success = any walk started within 14 days
 create or replace view analytics.social_conversion_14d as
@@ -322,9 +364,9 @@ firsts as (select person_id, min(occurred_on) as first_on from analytics.events_
 starts as (select f.person_id, min(w.started_on) as started_on from firsts f
   join analytics.walk_sessions w on w.person_id = f.person_id and w.started_on between f.first_on and f.first_on + 14 group by 1)
 select f.person_id, f.first_on, today.d - f.first_on as days_observed, s.started_on,
-  case when today.d - f.first_on >= 16 then case when s.started_on is not null then 'succeeded' else 'not_within_14_days' end
-       when s.started_on is not null then 'succeeded_window_open' else 'not_yet_observed' end as outcome
-from firsts f cross join today left join starts s using (person_id);
+  analytics.window_outcome(f.first_on, s.started_on, 14, o.off_on) as outcome
+from firsts f cross join today left join starts s using (person_id) left join analytics.switched_off o using (person_id);
+comment on view analytics.social_conversion_14d is 'v1 2026-12-19 (decided): first shared link opened; any walk started within 14 days.';
 
 -- recommendation acceptance, per Boston week: suggestion-sourced opens started in the same app open / suggestions shown
 create or replace view analytics.recommendation_acceptance_weekly as
@@ -334,6 +376,7 @@ select date_trunc('week', e.occurred_on)::date as week,
       and s.props ->> 'walk_id' = e.props ->> 'walk_id' and s.seq > e.seq)) as numerator,
   coalesce(sum((e.props ->> 'count')::int) filter (where e.name = 'suggestions_shown'), 0) as denominator
 from analytics.events_eligible e where e.name in ('walk_opened', 'suggestions_shown') group by 1;
+comment on view analytics.recommendation_acceptance_weekly is 'v1 2026-12-19 (decided): per Boston week, suggestion-sourced opens started in the same app open, over suggestions shown.';
 
 -- decision time: the first start of each app open, ms since the app opened (median and range, no target)
 create or replace view analytics.decision_time_weekly as
@@ -342,6 +385,7 @@ with firsts as (select distinct on (session_id) session_id, occurred_on, (props 
 select date_trunc('week', occurred_on)::date as week, count(*) as sessions,
   percentile_cont(0.5) within group (order by ms) as median_ms, min(ms) as min_ms, max(ms) as max_ms
 from firsts group by 1;
+comment on view analytics.decision_time_weekly is 'v1 2026-12-19 (decided): per Boston week, ms from app open to the first walk start (median and range, no target).';
 
 -- Google spend per completed walk, per Boston week. Prices must match PRICE_USD in lib/api-budget.mjs.
 create or replace view analytics.api_spend_weekly as
@@ -355,36 +399,79 @@ walks as (select date_trunc('week', completed_on)::date as week, count(*) as com
 select coalesce(s.week, w.week) as week, coalesce(s.usd, 0) as usd, coalesce(w.completed, 0) as completed_walks,
   round(coalesce(s.usd, 0) / nullif(w.completed, 0), 4) as usd_per_completed_walk
 from spend s full join walks w using (week);
+comment on view analytics.api_spend_weekly is 'v1 2026-12-19 (decided): per Boston week, Google spend at lib/api-budget.mjs prices per completed walk.';
 
--- numerator / denominator for each metric, with the people still inside their window shown separately
+-- The 31 January 2027 gate (docs/memos/go-no-go-measurement.md; founder, D2 and D3): by that day, enrolled testers who
+-- finished a walk, and of them who then started a different walk (another walk_id) on a later Boston day with no team
+-- prompt. Cues they set up themselves and shared links are shown as "of which", not removed. A tester is a code (one
+-- personal link), so a tester's devices count once. An existence check with denominators, not a rate: window-open
+-- cases are included and shown. All traffic is the secondary line.
+create or replace view analytics.gate_2027_01_31 as
+with today as (select least((now() at time zone 'America/New_York')::date, date '2027-01-31') as d),
+units as (
+  select distinct 'enrolled testers' as population, t.code as unit, r.person_id
+  from analytics.pilot_testers t join analytics.events_eligible r on r.tester = t.code
+  union all
+  select distinct 'all traffic', r.person_id::text, r.person_id from analytics.events_eligible r),
+walks as (select u.population, u.unit, w.* from units u join analytics.walk_sessions w using (person_id) where w.started_on <= date '2027-01-31'),
+firsts as (
+  select distinct on (population, unit) population, unit, walk_session, walk_id, completed_on as first_on
+  from walks where completed_on <= date '2027-01-31' order by population, unit, completed_on, walk_session),
+seconds as (
+  select distinct on (f.population, f.unit) f.population, f.unit, w.cue, w.origin
+  from firsts f join walks w on w.population = f.population and w.unit = f.unit and w.walk_id is distinct from f.walk_id
+   and w.started_on > f.first_on and w.cue <> 'team'
+  order by f.population, f.unit, w.started_on, w.walk_session),
+off as (select u.population, u.unit, min(o.off_on) as off_on from units u join analytics.switched_off o using (person_id) group by 1, 2)
+select p.population,
+  case p.population when 'enrolled testers' then (select count(*) from analytics.pilot_testers)
+       else (select count(distinct person_id) from analytics.events_eligible) end as people,   -- enrolled, or seen
+  count(f.unit) as finished_a_walk,                                                             -- of people
+  count(s.unit) as started_a_different_walk,                                                    -- of finished_a_walk
+  count(s.unit) filter (where s.origin in ('today', 'from_here')) as of_which_after_own_cue,
+  count(s.unit) filter (where s.cue = 'social') as of_which_from_link_or_feed,
+  count(f.unit) filter (where today.d - f.first_on < 30) as finishers_inside_30_days,
+  count(f.unit) filter (where s.unit is null and o.off_on is not null) as finishers_switched_off,
+  'existence, not a rate: counts with their denominators; window-open cases included' as reading
+from (values ('enrolled testers'), ('all traffic')) p(population)
+cross join today
+left join firsts f on f.population = p.population
+left join seconds s on s.population = f.population and s.unit = f.unit
+left join off o on o.population = f.population and o.unit = f.unit
+group by p.population, today.d;
+comment on view analytics.gate_2027_01_31 is 'v1 2026-12-19 (decided): the memo''s gate (D2), enrolled testers by code (D3): finished a walk; then started a different walk on a later Boston day with no team prompt, by 31 January 2027. Existence, not a rate.';
+
+-- numerator / denominator for each metric, with the people not yet observed (window open, or switched off) apart
 create or replace view analytics.metric_summary as
-select 'north_star_30d' as metric, count(*) filter (where outcome = 'succeeded') as numerator,
-  count(*) filter (where outcome in ('succeeded', 'not_within_30_days')) as denominator,
-  count(*) filter (where outcome in ('not_yet_observed', 'succeeded_window_open')) as not_yet_observed
-from analytics.north_star_30d
+select 'north_star_30d' || case v.variant when 'headline' then '' else '_' || v.variant end as metric,   -- a row each, even at 0
+  count(*) filter (where n.outcome = 'succeeded') as numerator,
+  count(*) filter (where n.outcome in ('succeeded', 'not_within_30_days')) as denominator,
+  count(*) filter (where n.outcome not in ('succeeded', 'not_within_30_days')) as not_yet_observed
+from (values ('headline'), ('different_route'), ('self_only'), ('partial_2plus')) v(variant)
+left join analytics.north_star_30d_variants n using (variant) group by v.variant
 union all
 select 'second_start_30d', count(*) filter (where outcome = 'succeeded'),
   count(*) filter (where outcome in ('succeeded', 'not_within_30_days')),
-  count(*) filter (where outcome in ('not_yet_observed', 'succeeded_window_open'))
+  count(*) filter (where outcome not in ('succeeded', 'not_within_30_days'))
 from analytics.second_start_30d
 union all
 select 'activation_7d', count(*) filter (where outcome = 'succeeded'),
   count(*) filter (where outcome in ('succeeded', 'not_within_7_days')),
-  count(*) filter (where outcome in ('not_yet_observed', 'succeeded_window_open'))
+  count(*) filter (where outcome not in ('succeeded', 'not_within_7_days'))
 from analytics.activation_7d
 union all
 select 'first_walk_completion_12h', count(*) filter (where result = 'completed_within_12h'),
-  count(*) filter (where result <> 'not_yet_observed'), count(*) filter (where result = 'not_yet_observed')
+  count(*) filter (where result not in ('not_yet_observed', 'switched_off')), count(*) filter (where result in ('not_yet_observed', 'switched_off'))
 from analytics.first_walk_completion
 union all
 select 'memory_retrieval_30d', count(*) filter (where outcome = 'succeeded'),
   count(*) filter (where outcome in ('succeeded', 'not_within_30_days')),
-  count(*) filter (where outcome in ('not_yet_observed', 'succeeded_window_open'))
+  count(*) filter (where outcome not in ('succeeded', 'not_within_30_days'))
 from analytics.memory_retrieval_30d
 union all
 select 'social_conversion_14d', count(*) filter (where outcome = 'succeeded'),
   count(*) filter (where outcome in ('succeeded', 'not_within_14_days')),
-  count(*) filter (where outcome in ('not_yet_observed', 'succeeded_window_open'))
+  count(*) filter (where outcome not in ('succeeded', 'not_within_14_days'))
 from analytics.social_conversion_14d;
 
 revoke all on all tables in schema analytics from public, anon, authenticated;
