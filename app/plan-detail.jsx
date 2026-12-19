@@ -44,7 +44,7 @@ function reasonFor(route, typeOf) {
 const MODE = { WALKING: ["Walk", "walk"], BICYCLING: ["Bike", "bike"], TRANSIT: ["T", "train"] };
 
 // Between two stops: how long it takes, how you're going (walk, bike or T), and its steps on request.
-function LegRow({ leg, current, onMode, onSteps }) {
+function LegRow({ leg, current, onMode, onSteps, landmarks = [] }) {
   const [open, setOpen] = useState(false);
   const { mode, entry, minutes } = leg;
   const result = entry?.status === "ready" ? entry.result : null;
@@ -75,6 +75,13 @@ function LegRow({ leg, current, onMode, onSteps }) {
       {mode === "TRANSIT" && result && !ride && <p className="plan-leg-hint">No T ride helps here, so this is walking the whole way.</p>}
       {mode === "BICYCLING" && bikeNotQuicker(leg, entry) && <p className="plan-leg-hint">
         Walking is quicker here (about {minutesLabel(leg.estimateMin)}): bikes have to go around one-way streets and walk-only paths.</p>}
+      {/* what you'll pass between these stops, so the stretch is part of the walk and not only time (the photo check comes on the walk) */}
+      {landmarks.length > 0 && <ul className="leg-landmarks" aria-label={`On the way to ${leg.to.name}`}>
+        {landmarks.map(find => <li key={find.id}>
+          <span className="leg-landmark-mark" aria-hidden="true"><Icon name="star" size={14}/></span>
+          <span><strong>{find.name}</strong><small>{find.why ?? find.hint}</small></span>
+        </li>)}
+      </ul>}
       {open && result && <ol className="dir-steps">{navSteps(result, leg.to.name).slice(0, -1).map((step, i) => <li key={i}>
         <span>{step.instruction}{step.note && <small>{step.note}</small>}</span>
         {step.meters > 0 && <em>{distanceLabel(step.meters)}</em>}
@@ -398,7 +405,8 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
         const price = PRICE[stop.priceLevel];
         const leg = index > 0 ? legs[index - 1] : null;
         return <Fragment key={stop.id ?? stop.name}>
-        {leg && <LegRow leg={leg} current={walking && step === index} onMode={mode => onLegMode(leg.index, mode)} onSteps={() => onLegSteps(leg.index)}/>}
+        {leg && <LegRow leg={leg} current={walking && step === index} onMode={mode => onLegMode(leg.index, mode)} onSteps={() => onLegSteps(leg.index)}
+          landmarks={findsForLeg(FINDS, walk.stops[index - 1], stop)}/>}
         <li className="plan-stop">
           <button type="button" onClick={() => onSelectStop(index)} aria-pressed={selected === index}>
             <span className={`stop-badge ${walking && index < step ? "done" : ""}`}>{walking && index < step ? <Icon name="check" size={14}/> : index + 1}</span>

@@ -24,6 +24,7 @@ import { loadFound } from "../lib/finds.mjs";
 import { albumWalks, loadWalkPhotos } from "../lib/stop-photos.mjs";
 import { cameoShots, walkedAreas } from "../lib/your-boston.mjs";
 import { tasteDetail } from "../lib/discover.mjs";
+import { earnedBadges } from "../lib/badges.mjs";
 
 // Your lists: collections you made, each a list of its walks. Never a goal: no sizes, no "x of y".
 function YourLists({ lists = [], walks, onOpenWalk, onListToggle, onDeleteList }) {
@@ -75,6 +76,32 @@ function Learned({ profile, walks, onForgetTaste, onUnhideAll }) {
 // "Your Boston": the city as you've walked it. The neighborhoods your walks went through (names only, never a total
 // to finish), each opening its walks and photos; the color cameos you caught; your finds; the photos on the way.
 // Photos live on this device.
+const badgeDay = iso => new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
+
+// Badges: only the ones you've earned, each a stamp with its day; tap one for what earned it. No locked ones, no count.
+function Badges({ completions }) {
+  const [found, setFound] = useState({});
+  const [open, setOpen] = useState(null);
+  useEffect(() => setFound(loadFound()), []);
+  const badges = useMemo(() => earnedBadges(completions, found), [completions, found]);
+  if (!badges.length) return null;
+  const chosen = badges.find(badge => badge.id === open);
+  return <section className="badges card-block" aria-labelledby="badges-title">
+    <h2 id="badges-title">Badges</h2>
+    <ul className="badge-grid">
+      {badges.map((badge, index) => <li key={badge.id}>
+        <button type="button" className={`badge tone-${index % 4}`} aria-pressed={open === badge.id}
+          onClick={() => setOpen(open === badge.id ? null : badge.id)}>
+          <span className="badge-stamp"><Icon name={badge.icon} size={22}/></span>
+          <span className="badge-name">{badge.name}</span>
+          <span className="badge-day">{badgeDay(badge.earnedAt)}</span>
+        </button>
+      </li>)}
+    </ul>
+    <p className="badge-why" role="status">{chosen ? `${chosen.line}${chosen.title ? `: ${chosen.title}` : ""}, ${badgeDay(chosen.earnedAt)}.` : ""}</p>
+  </section>;
+}
+
 function YourBoston({ completions, walks, onOpenWalk }) {
   const [found, setFound] = useState({});
   const [album, setAlbum] = useState({});
@@ -500,6 +527,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
       {/* one grid cell for what you've kept: Your Boston, your lists, and what Routable has learned (each hides when empty) */}
       <div className="profile-kept">
         <YourBoston completions={completions} walks={walks} onOpenWalk={onOpenWalk}/>
+        <Badges completions={completions}/>
         {onListToggle && <YourLists lists={profile.lists} walks={walks} onOpenWalk={onOpenWalk} onListToggle={onListToggle} onDeleteList={onDeleteList}/>}
         {onForgetTaste && <Learned profile={profile} walks={walks} onForgetTaste={onForgetTaste} onUnhideAll={onUnhideAll}/>}
       </div>

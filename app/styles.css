@@ -2342,3 +2342,55 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .profile-kept { grid-area: album; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
 .profile-kept > * { grid-area: auto; margin-top: 0; }
 .profile-kept:empty { display: none; }
+/* a shared photo keeps its route: the drawing sits in the photo's corner on a map-colored tile */
+.share-media { position: relative; }
+.share-media-route { position: absolute; left: 10px; bottom: 10px; display: grid; padding: 3px; border-radius: 13px;
+  background: var(--surface); box-shadow: 0 2px 10px rgb(0 0 0 / 0.22); }
+.share-media-route .route-sketch { width: 64px; height: 64px; }
+/* swipe rows: the row slides over two colored halves; left deletes (red), right marks walked (green) */
+.swipe-row { position: relative; border-radius: 16px; overflow: hidden; touch-action: pan-y; }
+.swipe-under { position: absolute; inset: 0; display: flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 16px;
+  font-weight: 600; font-size: var(--text-sm); pointer-events: none; }
+.swipe-under.is-right { justify-content: flex-start; color: var(--success); background: var(--success-soft); }
+.swipe-under.is-left { justify-content: flex-end; color: var(--danger); background: var(--danger-soft); }
+.swipe-top { position: relative; background: var(--canvas); transition: transform 240ms var(--ease-drawer); }
+.swipe-top.is-moving { transition: none; } /* the finger leads; the transition only for letting go */
+.with-friends-done { display: grid; place-items: center; flex: none; width: 48px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--surface); color: var(--muted); transition: transform 160ms var(--ease-out), color 160ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .with-friends-done:hover { color: var(--success); } }
+.with-friends-done:active { transform: scale(0.97); }
+.with-friends-done:disabled { opacity: .5; }
+.with-friends-undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.with-friends-undo button { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent-dark); font-weight: 600; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  .swipe-top { transition: none; }
+  .with-friends-done:active { transform: none; }
+}
+/* Badges: earned stamps, three to a row; each tone is a soft fill with its own ink, so the row reads as a set */
+.badges { display: grid; gap: 12px; }
+.badges h2 { margin: 0; }
+.badge-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.badge { display: grid; justify-items: center; gap: 3px; width: 100%; padding: 8px 2px 10px; border: 0; border-radius: 14px;
+  background: none; color: var(--ink); text-align: center; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.badge[aria-pressed="true"] { background: var(--sunk); }
+.badge:active { transform: scale(0.97); }
+.badge-stamp { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 4px; border-radius: 50%;
+  color: var(--ink-stamp); background: var(--fill-stamp);
+  box-shadow: inset 0 0 0 2px var(--fill-stamp), inset 0 0 0 3.5px var(--ink-stamp); } /* a stamp's double ring */
+.badge.tone-0 { --fill-stamp: var(--accent-soft); --ink-stamp: var(--accent-dark); }
+.badge.tone-1 { --fill-stamp: var(--warning-soft); --ink-stamp: var(--warning); }
+.badge.tone-2 { --fill-stamp: var(--success-soft); --ink-stamp: var(--success); }
+.badge.tone-3 { --fill-stamp: var(--favorite-soft); --ink-stamp: var(--favorite); }
+.badge-name { font-size: var(--text-sm); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.badge-day { color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.badge-why { min-height: 1.4em; margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.badge-why:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .badge:active { transform: none; } }
+/* landmarks between stops on a walk's page: what the stretch shows you, before you go */
+.leg-landmarks { display: grid; gap: 8px; margin: 8px 0 2px; padding: 0; list-style: none; }
+.leg-landmarks li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--warning-soft); }
+.leg-landmark-mark { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%;
+  color: var(--warning); background: var(--surface); }
+.leg-landmarks span:last-child { display: grid; gap: 2px; min-width: 0; }
+.leg-landmarks strong { font-size: var(--text-sm); }
+.leg-landmarks small { color: var(--muted); font-size: var(--text-sm); line-height: 1.35; }

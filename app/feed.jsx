@@ -383,11 +383,15 @@ export function ShareCard({ share, mine, avatar = null, photo, saved, onSave, on
           onClick={() => run(() => onReport(reason), "Thanks. We’ll take a look.").then(() => setReporting(false))}>{label}</button>)}
     </div>}
     {note && <p className="feed-status" role="status">{note}</p>}
-    {/* one frame, one size: the photo when there is one, else the route sketch, so cards never jump */}
+    {/* one frame, one size, so cards never jump: the photo with the route drawn in its corner (no extra Google map),
+        else the route map */}
     <div className="activity-map share-media">
       {photo && !photoFailed
-        ? <img src={photo} alt={`A photo from ${name === "You" ? "your" : `${name}’s`} walk, ${share.title}`} onError={() => setPhotoFailed(true)}
-            ref={image => { if (image?.complete && !image.naturalWidth) setPhotoFailed(true); }}/> /* failed before React was listening */
+        ? <>
+            <img src={photo} alt={`A photo from ${name === "You" ? "your" : `${name}’s`} walk, ${share.title}`} onError={() => setPhotoFailed(true)}
+              ref={image => { if (image?.complete && !image.naturalWidth) setPhotoFailed(true); }}/> {/* failed before React was listening */}
+            <span className="share-media-route" aria-hidden="true"><RouteSketch walk={{ path: [], stops: share.stops }}/></span>
+          </>
         : <RouteThumb path={share.stops.map(stop => stop.point)}/>}
     </div>
     <div className="share-actions">

@@ -53,10 +53,10 @@ import { sharedWalk, shareIdFromSearch, shareWalk, walkIdFromSearch, walkLink } 
 import { addRecent, loadRecent, removeRecent, saveRecent } from "../lib/recent-searches.mjs";
 import { completionFor, emptyProfile, guestDisplayName, loadProfile, saveProfile, toggleFavorite } from "../lib/profile-store.mjs";
 import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "../lib/profile-avatar.mjs";
-import { withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
+import { nearestArea, withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
 import { loadWalkSession, saveWalkSession, walkSessionKey } from "../lib/walk-session.mjs";
 import { eventsOn, feedOn, lobbiesOn, navCameraOn } from "../lib/features.mjs";
-import { acceptInvite, createLobby, leaveLobby, loadLobby, loadMyLobbies, loadPeople, lobbyError, lobbyKey, lobbyStops, placesFromLobby, remoteChange, removePerson, saveLobby, saveOutcome, subscribeLobby } from "../lib/lobby.mjs";
+import { acceptInvite, createLobby, leaveLobby, loadLobby, loadMyLobbies, loadPeople, lobbyError, lobbyKey, lobbyStops, placesFromLobby, remoteChange, removePerson, saveLobby, saveOutcome, subscribeLobby, walkedLobby } from "../lib/lobby.mjs";
 import { LobbyBar, WithFriends } from "./lobby-bar";
 import { InviteSheet, JoinSheet } from "./lobby-sheets";
 import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
@@ -1548,6 +1548,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [lobbyNotice, setLobbyNotice] = useState("");
   const [myLobbies, setMyLobbies] = useState({ joined: [], invited: [] });
   const [friendsNotice, setFriendsNotice] = useState("");
+  const [friendsUndo, setFriendsUndo] = useState(null); // { text, id }: "Marked … as walked · Undo"
+  // friends' walks you marked walked (on any of your phones: completions sync) stay out of the With friends list
+  const walkedLobbyIds = useMemo(() => new Set(profile.completions.filter(item => String(item.walkId).startsWith("lobby:"))
+    .map(item => item.walkId.slice(6))), [profile.completions]);
   const [lobbyBusy, setLobbyBusy] = useState(null);
   const lobbyRef = useRef(null);
   lobbyRef.current = lobby;
@@ -1611,6 +1615,19 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     try { await removePerson(client, lobby.id, person.user_id); } catch (error) { setLobbyNotice(lobbyError(error)); }
   }
   // from the With friends list: the owner deletes the walk for everyone, anyone else leaves it (same call, leave_lobby)
+  // swipe right (or the tick): the walk happened, so it joins your history and leaves the With friends list; Undo takes it back
+  function markLobbyWalked(row) {
+    const walked = walkedLobby(row, nearestArea);
+    const completion = completionFor(walked, walkStats(walked));
+    updateProfile(old => ({ completions: [completion, ...old.completions] }));
+    setFriendsNotice("");
+    setFriendsUndo({ text: `Marked “${row.title}” as walked.`, id: completion.id });
+  }
+  function undoLobbyWalked() {
+    const id = friendsUndo?.id;
+    if (id) updateProfile(old => ({ completions: old.completions.filter(item => item.id !== id), removed: withTombstone(old.removed, id, true) }));
+    setFriendsUndo(null);
+  }
   async function deleteLobbyFromList(row) {
     setLobbyBusy(row.id);
     try {
@@ -1939,9 +1956,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
                 <button key={value} type="button" aria-pressed={scope === value} onClick={() => setScope(value)}>{label}</button>)}
             </div>}
             planDay={planDay}
-            friendsSlot={lobbyReady && !friendsScope && <WithFriends joined={myLobbies.joined} invited={myLobbies.invited} notice={friendsNotice}
+            friendsSlot={lobbyReady && !friendsScope && <WithFriends joined={myLobbies.joined.filter(row => !walkedLobbyIds.has(row.id))} invited={myLobbies.invited} notice={friendsNotice}
               onOpen={openFresh} onAccept={row => answerInvite(row, true)} onDecline={row => answerInvite(row, false)} busyId={lobbyBusy}
-              me={lobbyMe} onDelete={deleteLobbyFromList}/>}
+              me={lobbyMe} onDelete={deleteLobbyFromList} onWalked={markLobbyWalked}
+              undo={friendsUndo && { text: friendsUndo.text, onUndo: undoLobbyWalked }}/>}
             daySlot={!friendsScope && <>
               <DayPlan planDay={planDay} minutes={planMinutes} onMinutes={setPlanMinutes} note={hoursNote(planDay, clock)}/>
               {eventsOn && (planDay || eventsOnDay(dayEvents, planDays(clock)[0].key).length > 0) &&

@@ -34,13 +34,16 @@ const friends = [{ id: "m", name: "Maya" }, { id: "a", name: "Alex" }, { id: "b"
 
 export default function LobbyDev() {
   const [sheet, setSheet] = useState(null);
+  const [walked, setWalked] = useState(null); // the swipe-right fixture: hides the row, Undo brings it back
   if (process.env.NODE_ENV === "production") notFound();
   const noop = () => {};
   return <main style={{ maxWidth: 420, margin: "0 auto", padding: 16, display: "grid", gap: 14 }}>
     <LobbyBar lobby={lobby} people={people} me="me" now={now} notice="Maya just changed this walk." onInvite={noop} onLeave={noop} onRemove={noop}/>
     <LobbyBar lobby={{ ...lobby, owner: "m", version: 1 }} people={people.slice(0, 2)} me="me" now={now} notice="" onInvite={noop} onLeave={noop} onRemove={noop}/>
-    <WithFriends joined={[lobby, { ...lobby, id: "L2", title: "Harvard Square bookshops and a very long name for a walk", stops: stops.slice(0, 1) }]}
-      invited={[{ ...lobby, id: "L3", inviter: "Maya" }]} notice="" me="me" onOpen={noop} onAccept={noop} onDecline={noop} onDelete={noop}/>
+    <WithFriends joined={[lobby, { ...lobby, id: "L2", title: "Harvard Square bookshops and a very long name for a walk", stops: stops.slice(0, 1) }]
+        .filter(row => row.id !== walked?.id)}
+      invited={[{ ...lobby, id: "L3", inviter: "Maya" }]} notice="" me="me" onOpen={noop} onAccept={noop} onDecline={noop} onDelete={noop}
+      onWalked={row => setWalked(row)} undo={walked && { text: `Marked “${walked.title}” as walked.`, onUndo: () => setWalked(null) }}/>
     <button type="button" className="chip" onClick={() => setSheet("invite")}>Invite sheet</button>
     <button type="button" className="chip" onClick={() => setSheet("join")}>Join sheet</button>
     <button type="button" className="chip" onClick={() => setSheet("expired")}>Expired link</button>
