@@ -71,6 +71,7 @@ const emptyTaste = { off: [], notFor: [] };
 import { milestoneFor } from "../lib/milestones.mjs";
 import { START_TIMES, plansToday, upcoming, withPlan, withoutPlan } from "../lib/walk-days.mjs";
 import { WalkDaySheet } from "./walk-day-sheet";
+import { friendlyError } from "../lib/friendly-error.mjs";
 
 // If Google Maps fails (bad key, quota, offline) or throws while drawing, fall back to the built-in map instead of
 // taking the whole app down with it.
@@ -236,11 +237,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const completedIds = useMemo(() => new Set(profile.completions.map(item => item.walkId)), [profile.completions]); // green on the map
   // A walk planned for today (Pick a day): one row at the top of Home, on that day only.
   const todayWalk = useMemo(() => {
-    const plan = plansToday(profile.plans).find(item => allWalks.some(walkItem => walkItem.id === item.walkId));
+    const today = new Date().toDateString(); // once you've walked it today, the reminder has done its job
+    const walkedToday = new Set(profile.completions.filter(item => new Date(item.completedAt).toDateString() === today).map(item => item.walkId));
+    const plan = plansToday(profile.plans).find(item => !walkedToday.has(item.walkId) && allWalks.some(walkItem => walkItem.id === item.walkId));
     if (!plan) return null;
     return { walk: allWalks.find(item => item.id === plan.walkId), time: START_TIMES.find(([minutes]) => minutes === plan.startMin)?.[1]?.toLowerCase() ?? null,
       onOpen: () => openWalk(plan.walkId, false, null, "today") };
-  }, [profile.plans, allWalks]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [profile.plans, profile.completions, allWalks]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Walking with" (Solo / Date / Friends / Family): one control for who's coming. It ranks the walk list and the next
   // stops and words the photo prompts. Kept on this device, so the answer carries to the next walk.
   const [company, setCompany] = useState(null);
@@ -335,6 +338,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
 
   // ---------- legs between stops ----------
   const legs = useMemo(() => legsOf(walk), [walk]);
+  // the walk's own leg times, keyed by stop pair, so the editor shows the same minutes as the walk page for legs it kept
+  const knownLegs = useMemo(() => new Map(legs.map(leg => [`${asPlace(leg.from).osm_id}>${asPlace(leg.to).osm_id}`, leg.estimateMin])), [legs]);
   const walkLegModes = walk ? legModes[walk.id] : null;
   const modeOf = useCallback(index => walkLegModes?.[index] ?? "WALKING", [walkLegModes]);
   const entryOf = useCallback((leg, mode) => legRoutes[legKey(leg.from, leg.to, mode)] ?? null, [legRoutes]);
@@ -644,7 +649,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       setWalks(routes);
       setWalksStatus("");
     }).catch(error => {
-      if (!controller.signal.aborted) setWalksStatus(`${error.message} Showing built-in walks.`);
+      if (!controller.signal.aborted) setWalksStatus(`${friendlyError(error, "Couldn’t load the latest walks.")} Showing built-in walks.`);
     });
     return () => controller.abort();
   }, []);
@@ -679,7 +684,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     if (!id) return;
     url.searchParams.delete("walk"); // the link has done its job; later taps shouldn't reopen it
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-    if (sharedWalk(catalogWalks, id)) openWalk(id, true);
+    if (sharedWalk(catalogWalks, id)) openWalk(id, false, null, "link"); // at peek: the route on the map is the first thing a link shows
     else setWalksStatus("That walk link doesn’t match any walk, so here are all of them.");
   }, [walksStatus, catalogWalks]);
 
@@ -793,7 +798,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       setLegRoutes(old => ({ ...old, [key]: { status: "ready", result, at: Date.now() } }));
     } catch (error) {
       const quota = /quota|RESOURCE_EXHAUSTED/i.test(error?.message ?? "");
-      setLegRoutes(old => ({ ...old, [key]: { status: "error", error: quota ? "Google’s directions limit is used up for today." : error?.message || "Couldn’t get this route." } }));
+      setLegRoutes(old => ({ ...old, [key]: { status: "error", error: quota ? "Google’s directions limit is used up for today." : friendlyError(error, "Couldn’t get this route. Try again.") } }));
     }
   }, []);
 
@@ -1258,7 +1263,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       // no fix on where you are: the panel stops claiming "from your location" and the mode chips can't help
       const noLocation = !origin, denied = noLocation && /is off for Routable|secure connection/.test(error?.message ?? "");
       setDirState({ status: "error", noLocation, denied, error: quota ? "Google’s directions limit is used up for today. Try again later, or use Google Maps below."
-        : error?.message || "Couldn’t get directions. Try again." });
+        : friendlyError(error, "Couldn’t get directions. Try again.") });
     }
   }
 
@@ -1298,7 +1303,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         scrollSheetTo(sheetTop());
       }));
-    } else collapseSheet();
+    } else requestAnimationFrame(() => requestAnimationFrame(collapseSheet)); // after the walk page lays out, so peek is the walk's own
     return true;
   }
 
@@ -1368,7 +1373,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
           completion.activityId = run.activityId;
           void refreshSharedRoutes();
         } catch (error) {
-          if (walkRun.current === run) setCompletionError(error.message || "Couldn’t save the completed route. Try again.");
+          if (walkRun.current === run) setCompletionError(friendlyError(error, "Couldn’t save the finished walk. Try again."));
           return;
         } finally {
           completing.current = false;
@@ -1485,7 +1490,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     const target = index + change;
     if (target < 0 || target >= draftPlaces.length) return;
     const next = [...draftPlaces];
-    [next[index], next[target]] = [next[target], next[index]];
+    next.splice(target, 0, ...next.splice(index, 1)); // any distance (a drag), same as a swap for one step
     changeDraft(next, `Moved ${draftPlaces[index].name} to stop ${target + 1}`);
     setSelected(null);
   }
@@ -1737,7 +1742,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   async function savePlan() {
     if (savingOuting || building || draftPlaces.length < 2 || !draftTitle.trim()) return;
     setSaveFeedback(null);
-    let notice = "Saved on this device only (Supabase isn’t set up here).";
+    let notice = "Saved on this device only, so it won’t show on your other phones.";
     const placeIds = draftPlaces.map(stop => stop.placeId);
     if (supabaseReady && placeIds.every(Boolean)) {
       const key = `${draftTitle.trim()}|${placeIds.join(",")}`;
@@ -1747,7 +1752,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
           await saveOuting(draftTitle, placeIds);
           savedOuting.current = key;
         } catch (error) {
-          setSaveFeedback({ error: true, message: error?.message || "Couldn’t save the walk." });
+          setSaveFeedback({ error: true, message: friendlyError(error, "Couldn’t save the walk. Try again.") });
           return;
         } finally {
           setSavingOuting(false);
@@ -1798,7 +1803,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
 
   // Not walking (before starting, or after End/Finish): frame the whole walk, not the last turn-by-turn zoom.
   // On the way to the first stop there's no leg to frame yet, so the whole walk stays framed.
-  const walkFrame = useMemo(() => view === "detail" && (step == null || (step === 0 && !arrived)) && walk ? walk.stops.map(stop => stop.point) : null, [view, step, arrived, walk?.id]);
+  const walkFrame = useMemo(() => view === "detail" && (step == null || (step === 0 && !arrived)) && walk ? walk.stops.map(stop => stop.point)
+    : view === "edit" && draftWalk ? draftWalk.stops.map(stop => stop.point) // editing: the draft's stops, never all of Boston
+    : null, [view, step, arrived, walk?.id, draftWalk?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // At a stop: this stop and the next one, so the group sees where they're going before walking on.
   const arrivedFrame = useMemo(() => walkPhase === "arrived" && walk?.stops[step]
     ? [walk.stops[step].point, walk.stops[step + 1]?.point].filter(Boolean) : null, [walkPhase, walk, step]); // by id: re-frame only when the walk changes, not on every rebuild
@@ -1812,6 +1819,60 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     {social.myShares.has(shareCompletion.id) ? <><Icon name="check" size={16}/>Shared with friends</> : "Share with friends"}</button>;
   const overlay = showProfile || showFeed || undefined;
   const peeking = sheetPeek && (walkPhase === "walking" || walkPhase === "arrived");
+  // The browser's Back steps out one layer (a page like Profile, then the editor, then the walk) instead of leaving the
+  // site, and an open walk is in the URL (?walk=id), so it can be bookmarked or reopened. Each layer opened pushes one
+  // entry; closing a layer in the app pops ours, so Back never has stale entries to wade through. Mid-walk, Back keeps
+  // the walk: it's ended with End, never by a stray gesture.
+  const sheetOpen = Boolean(daySheetFor || listSheetFor || shareFor || showHowTo); // a sheet or the help is a layer of its own
+  const layers = (view !== "list" ? 1 : 0) + (view === "edit" ? 1 : 0) + (showProfile || showFeed || showLog ? 1 : 0) + (sheetOpen ? 1 : 0);
+  const pushedLayers = useRef(0);
+  const ignorePop = useRef(false);
+  const closeTopLayer = useRef(null);
+  const layerHref = useRef(null);
+  const openWalkRef = useRef(null);
+  openWalkRef.current = id => openWalk(id, false, null, "catalogue");
+  closeTopLayer.current = () => {
+    if (sheetOpen) { setDaySheetFor(null); setListSheetFor(null); setShareFor(null); setShowHowTo(false); return; }
+    if (showProfile || showFeed || showLog) { setShowLog(false); setShowProfile(false); setShowFeed(false); return; }
+    if (view === "edit") { cancelEditing(); return; }
+    if (step != null) { // say why nothing closed: the walk is ended with End, never by Back
+      window.history.pushState({ routable: true }, "", layerHref.current); pushedLayers.current += 1;
+      setLocationStatus("Your walk is still on. Tap End to stop it.");
+      return;
+    }
+    changeRoute(null); setView("list"); collapseSheet();
+  };
+  useEffect(() => {
+    const onPop = () => {
+      if (ignorePop.current) { ignorePop.current = false; return; }
+      const forwardTo = walkIdFromSearch(window.location.search);
+      if (pushedLayers.current === 0) { // Forward, onto a walk we'd stepped out of: reopen it, on the entry that's already there
+        if (forwardTo && openWalkRef.current) { pushedLayers.current = 1; if (!openWalkRef.current(forwardTo)) pushedLayers.current = 0; }
+        return;
+      }
+      pushedLayers.current -= 1;
+      closeTopLayer.current();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (view !== "list" && selectedWalkId && !String(selectedWalkId).startsWith("preview:")) url.searchParams.set("walk", selectedWalkId);
+    else url.searchParams.delete("walk");
+    const href = url.pathname + url.search + url.hash;
+    layerHref.current = href;
+    if (layers > pushedLayers.current) {
+      while (pushedLayers.current < layers) { window.history.pushState({ routable: true }, "", href); pushedLayers.current += 1; }
+    } else if (layers < pushedLayers.current) {
+      ignorePop.current = true; // closed in the app: drop our own entries, quietly
+      window.history.go(layers - pushedLayers.current);
+      pushedLayers.current = layers;
+    } else if (linkHandled.current && href !== window.location.pathname + window.location.search + window.location.hash) { // a link's ?walk waits for its handler
+      window.history.replaceState(window.history.state, "", href); // another walk at the same depth
+    }
+  }, [layers, view, selectedWalkId]);
+
   return <main className="app" data-walk={walkPhase ?? undefined} data-sheet={peeking ? "peek" : undefined} data-page={showLog ? "log" : showProfile ? "profile" : showFeed ? "feed" : undefined}>
     {/* keyboard: the first Tab stop jumps past the map's controls to the walks */}
     <a className="skip-link" href="#sheet">Skip to the walks</a>
@@ -1820,7 +1881,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
       <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : null}
         onLocate={() => setFollowing(value => !value)}
-        activeWalkId={view === "detail" ? selectedWalkId : null} onOpenWalk={openWalk}
+        activeWalkId={view === "detail" ? selectedWalkId : view === "edit" ? draftWalk?.id ?? null : null} onOpenWalk={openWalk} /* editing keeps a walk open, so the map frames the draft instead of jumping back to all of Boston */
         legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : walkFrame)}
         highlight={selectedPlace}
         doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
@@ -1841,7 +1902,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         onAction={() => { markSheet(); setArrived(false); }}/>}
       {discarded && view !== "edit" && <ArrivalToast key={`discarded:${discarded.at}`} text="Edits discarded" low
         onAction={() => startEditing(discarded.places, discarded.title, discarded.heading)}/>}
-      {endedHere && <ArrivalToast key={`ended:${ended.at}`} text={`Walk ended at stop ${ended.step + 1} of ${walk.stops.length}`}
+      {endedHere && <ArrivalToast key={`ended:${ended.at}`} text={`Walk ended at ${walk.stops[ended.step]?.name ?? "this stop"}`}
         action="Resume" onAction={resumeWalk} low/>}
     </div>
 
@@ -1859,7 +1920,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         ? <DirectionsPanel target={dirTarget} mode={dirMode} onMode={changeDirMode} state={dirState}
             focus={dirFocus} onFocus={index => { setDirFocus(index); collapseSheet(); }}
             onBack={closeDirections} onRetry={() => loadDirections(dirTarget, dirMode, dirOrigin)}
-            arrive={toFirstStop ? { label: hereLabel(company) === "Here" ? "I’m here" : hereLabel(company), onArrive: arriveFromDirections, near: nearHere } : null}/>
+            arrive={toFirstStop ? { label: hereLabel(company), onArrive: arriveFromDirections, near: nearHere } : null}/>
         : view === "edit"
         ? <PlanEditor heading={forkOf?.heading ?? "New walk"} title={draftTitle} onTitle={setDraftTitle}
             places={draftPlaces} maxStops={maxStops} onMove={moveStop} onRemove={removeStop}
@@ -1867,7 +1928,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             nearby={draftNearby} catalogPlaces={suggestData.places} canSearchGoogle={googleMapsConfigured}
             onAddPlace={addPlace} onAddSearch={addFromSearch} onPickOnMap={() => { setMapPicking(true); collapseSheet(); }}
             unchanged={forkOf?.heading?.startsWith("Modifying") && draftPlaces.map(place => place.osm_id).join("|") === editStart?.ids && draftTitle === editStart?.title}
-            lobbyMode={Boolean(lobby)}
+            lobbyMode={Boolean(lobby)} knownLegs={knownLegs}
             lobbySlot={lobby && <LobbyBar lobby={lobby} people={lobbyPeople} me={lobbyMe} now={clock} notice={lobbyNotice}
               onInvite={userId ? () => setInviteOpen(true) : null} onLeave={leaveThisLobby} onRemove={removeFromThisLobby}/>}
             building={building} error={routeError}
@@ -1904,14 +1965,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
                 {walk.warnings?.length > 0 && <p className="route-warning">{walk.warnings.join(" ")}</p>}
             </>}
             onHowItWorks={() => setShowHowTo(true)}
-            routing={step == null && <button className="catalog-button directions-start" type="button" disabled={!selectedCompletionId && !googleMapsConfigured}
+            routing={step == null && (selectedCompletionId || !firstStopClosed) && <button className="catalog-button directions-start" type="button" disabled={!selectedCompletionId && !googleMapsConfigured}
                 onClick={() => {
                   if (selectedCompletionId) {
                     advance();
                     collapseSheet();
                   } else openDirections({ name: walk.stops[0].name, point: walk.stops[0].point, placeId: walk.stops[0].placeId });
                 }}>
-                <Icon name="walk" size={16}/><span><strong>Get directions</strong><small>to {walk.stops[0].name}{firstStopClosed && " (closed then)"}</small></span>
+                <Icon name="walk" size={16}/><span><strong>Get directions</strong><small>to {walk.stops[0].name}</small></span>
               </button>}
             shareSlot={complete && shareButton}
             milestone={complete ? finishMilestone : null}
@@ -1927,7 +1988,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus} onOpen={openWalk}
             places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
             favoriteIds={favoriteIds} picking={picking}
-            whatNow={<WhatNow today={todayWalk} picks={rightNow} onOpenPick={id => openWalk(id, true, null, "discover")}
+            whatNow={<WhatNow today={todayWalk} picks={rightNow} onOpenPick={id => openWalk(id, false, null, "discover")}
               onHidePick={id => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, notFor: [...new Set([...(old.taste?.notFor ?? []), id])] },
                 removed: withTombstone(old.removed, `notfor:${id}`, false) }))} locating={startLocating} locationOff={locationOff} company={company} onCompany={chooseCompany}
               problem={locationOff ? "Location isn’t available, so pick where you are instead." : startError}
@@ -2005,7 +2066,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       avatarUrl={userId ? accountAvatarUrl : presetAvatarSource(profile.avatarPath)} canUploadAvatar={Boolean(userId)}
       onSaveProfile={saveProfileSettings} nameLoading={nameLoading} nameError={nameError}
       onSignOut={onSignOut} onExitGuest={onExitGuest} savingOuting={savingOuting}
-      onOpenWalk={(id, completionId) => openWalk(id, true, completionId, "saved")} onSample={data => updateProfile(data)}
+      onOpenWalk={(id, completionId) => openWalk(id, false, completionId, "saved")} onSample={data => updateProfile(data)}
       savedToAccount={historySynced}
       onListToggle={(listId, walkId) => updateProfile(old => ({ lists: toggleInList(old.lists, listId, walkId) }))}
       onDeleteList={listId => updateProfile(old => ({ lists: removeList(old.lists, listId), removed: withTombstone(old.removed, listId, true) }))}

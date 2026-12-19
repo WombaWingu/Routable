@@ -12,6 +12,7 @@ import { Avatar, RouteThumb } from "./profile";
 import { RouteSketch, duration } from "./route-list";
 import { shareLinkUrl, shareWalk } from "../lib/share-link.mjs";
 import { isPresetAvatar, profileAvatarUrls } from "../lib/profile-avatar.mjs";
+import { SheetHead } from "./sheet-head";
 import {
   acceptFriend, addFriend, blockPerson, endFriendship, friendIds, loadFeed, loadFriendships, loadMyShares, normalUsername,
   notSetUp, otherSide, publishShare, relationship, reportShare, saveUsername, searchPeople, sharedDay, sharerName,
@@ -461,7 +462,7 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
 
   return <div className="share-sheet-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
     <form ref={box} className="share-sheet" role="dialog" aria-modal="true" aria-labelledby="share-sheet-title" onSubmit={save}>
-      <h2 id="share-sheet-title">Share this walk</h2>
+      <SheetHead id="share-sheet-title" onClose={onClose}>Share this walk</SheetHead>
       <fieldset className="share-audience">
         <legend>Who can see it</legend>
         {[["me", "Only me", "It stays in your Activity."], ["friends", "Friends", "Friends see it in their Feed and on their map."],

@@ -22,7 +22,8 @@ import { cameoFor, dareFor, hereLabel, promptFor, voiceOf } from "../lib/prompts
 import { availabilityLabel, walkAvailability, hoursCheckedNote } from "../lib/availability.mjs";
 import { dayWord, planDays } from "../lib/plan-day.mjs";
 import { ArrivalCard, ColorCameo, FindsRow, FinishCard, NextLeg, SnapButton } from "./walk-moments";
-import { resultShareText, shareWalk } from "../lib/share-link.mjs";
+import { resultShareText, shareWalk, walkLink } from "../lib/share-link.mjs";
+import { CopyFallback } from "./copy-fallback";
 import { PhotoCredit } from "./photo-credit";
 
 const PRICE = {
@@ -180,23 +181,24 @@ function EndButton({ disabled, onEnd }) {
     onClick={() => asking ? onEnd() : setAsking(true)}>{asking ? "End walk?" : "End"}</button>;
 }
 
-// "Share the result": the phone's share sheet with the result line, or the line copied where there is none.
+// "Share this walk": the phone's share sheet with the result line, or the line copied where there is none.
 // The finish's main action: the result and, where the phone can share files, this walk's photos with it.
 function ShareResultButton({ title, text, url, files = [] }) {
   const sendable = files.length > 0 && Boolean(globalThis.navigator?.canShare?.({ files }));
   const [status, setStatus] = useState("");
   useEffect(() => {
-    if (!status) return;
-    const timer = setTimeout(() => setStatus(""), 2500);
+    if (!status || status === "failed") return; // a failure waits for you: it holds the link to copy
+    const timer = setTimeout(() => setStatus(""), 4000);
     return () => clearTimeout(timer);
   }, [status]);
   async function share() {
     const result = await shareWalk({ title, text, url, files: sendable ? files : [] });
-    setStatus(result === "copied" ? "Copied. Paste it in your group chat." : result === "failed" ? "Couldn’t share from this browser." : "");
+    setStatus(result === "copied" ? "Copied. Paste it in your group chat." : result === "failed" ? "failed" : "");
   }
   return <>
-    <button type="button" className="plan-primary" onClick={share}><HugeiconsIcon icon={Share08Icon} size={19}/>{sendable ? `Send ${files.length} ${files.length === 1 ? "photo" : "photos"}` : "Share the result"}</button>
-    <span className="share-status finish-share-status" role="status">{status}</span>
+    <button type="button" className="plan-primary" onClick={share}><HugeiconsIcon icon={Share08Icon} size={19}/>{sendable ? `Send ${files.length} ${files.length === 1 ? "photo" : "photos"}` : "Share this walk"}</button>
+    {status === "failed" ? <CopyFallback text={[text, url].filter(Boolean).join(" ")} onDone={() => setStatus("")}/>
+      : <span className="share-status finish-share-status" role="status">{status}</span>}
   </>;
 }
 
@@ -208,22 +210,23 @@ function CompareLink({ children }) {
 }
 
 // Share this premade walk: the phone's share sheet, or the link copied where there is none.
-function ShareButton({ onShare, title }) {
+function ShareButton({ onShare, title, url }) {
   const [status, setStatus] = useState("");
   useEffect(() => {
-    if (!status) return;
-    const timer = setTimeout(() => setStatus(""), 2500);
+    if (!status || status === "failed") return;
+    const timer = setTimeout(() => setStatus(""), 4000);
     return () => clearTimeout(timer);
   }, [status]);
   async function share() {
     const result = await onShare();
-    setStatus(result === "copied" ? "Copied" : result === "failed" ? "Couldn’t share from this browser." : "");
+    setStatus(result === "copied" ? "Link copied" : result === "failed" ? "failed" : "");
   }
   return <span className="share-wrap">
     <button type="button" className="share-button" aria-label={`Share ${title}`} onClick={share}>
       <HugeiconsIcon icon={Share08Icon} size={19}/>
     </button>
-    <span className="share-status" role="status">{status}</span>
+    {status === "failed" ? <span className="share-status is-panel"><CopyFallback text={url} onDone={() => setStatus("")}/></span>
+      : <span className="share-status" role="status">{status}</span>}
   </span>;
 }
 
@@ -234,7 +237,8 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
   const label = [theme, walk.area].filter(Boolean).join(" · ");
-  const meta = [`${walk.stops.length} stops`, duration(walk.durationMin), costLabel(walk.cost, walk.costNote), `${stats.miles} mi walk`].filter(Boolean).join(" · ");
+  // "with stops": the time between stops alone is the travel line further down
+  const meta = [`${walk.stops.length} stops`, walk.durationMin && `${duration(walk.durationMin)} with stops`, costLabel(walk.cost, walk.costNote), `${stats.miles} mi walk`].filter(Boolean).join(" · ");
 
   // "Keep going": 2-stop extensions from the last stop, scored by lib/suggest (same logic as the main app):
   // where people go next, distance, popularity, what fits (bakery after a museum, bars at night), open when you'd arrive.
@@ -266,6 +270,7 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
   useEffect(() => { if (cameoState === "up" && !onCameoStretch) setCameoState("done"); }, [cameoState, onCameoStretch]);
   const hunt = cameoState === "up" && calm ? cameo.color : null;
   const availability = useMemo(() => walkAvailability(walk, when), [walk, when]);
+  const closedFirst = step == null && !complete && !planDay && Boolean(onPickDay) && availability.stops[0] === "closed";
   const startedAt = useRef(null);
   useEffect(() => {
     if (step === 0) { startedAt.current = Date.now(); setPick(null); setTook(null); setRun(crypto.randomUUID()); }
@@ -305,7 +310,7 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
       : <>
           <div className="plan-title-row">
             <h2 id="walk-title">{walk.title}</h2>
-            {onShare && <ShareButton onShare={onShare} title={walk.title}/>}
+            {onShare && <ShareButton onShare={onShare} title={walk.title} url={typeof window === "undefined" ? "" : walkLink(window.location.origin, walk.id)}/>}
             {onFavorite && <HeartButton on={favorite} onToggle={onFavorite} label={walk.title}/>}
           </div>
           {/* what kind of walk and where, under the title (not a shouting label above it) */}
@@ -374,8 +379,14 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
               </button>
             </li>)}
           </ul>}
-          {keepGoing.length > 0 && <details className="finish-next">
-            <summary>Keep going after {last.name}<Icon name="chevronDown" size={16}/></summary>
+
+          <div className="finish-next-links">
+            {onPickDay && <button type="button" className="inline-link" onClick={onPickDay}>{plannedDay ? "Change the day" : "Pick a day to walk it again"}</button>}
+          </div>
+          {/* "From here" is two walks and Pick a day; the rest waits behind one More, so the finish stays calm */}
+          {(keepGoing.length > 0 || rankSlot) && <details className="finish-next">
+            <summary>More from here<Icon name="chevronDown" size={16}/></summary>
+            {keepGoing.length > 0 && <p className="finish-next-label">Keep going after {last.name}</p>}
             <ul className="keep-going-list">
               {keepGoing.map(route => <li key={route.stops.map(stop => stop.placeId).join()}>
                 <button type="button" onClick={() => onFork(route.stops)}>
@@ -386,12 +397,8 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
                 </button>
               </li>)}
             </ul>
-          </details>}
-          <div className="finish-next-links">
-            {onPickDay && <button type="button" className="inline-link" onClick={onPickDay}>{plannedDay ? "Change the day" : "Pick a day to walk it again"}</button>}
-            <button type="button" className="inline-link" disabled={savingCompletion} onClick={onAdvance}>Walk it again now</button>
             {rankSlot && <CompareLink>{rankSlot}</CompareLink>}
-          </div>
+          </details>}
         </section>
       </>}/>}
     {!complete && notices}
@@ -435,7 +442,8 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
     {walking && arrived && <div className="plan-bar arrival-bar">
       {nextStop && <NextLeg stop={nextStop} minutes={legs[step]?.minutes ?? null}/>}
       <div className="arrival-actions">
-        <EndButton key={`end:${step}:arrived`} disabled={savingCompletion} onEnd={onEndWalk}/>
+        {/* at the last stop, End and Finish would mean the same thing: Finish alone */}
+        {nextStop && <EndButton key={`end:${step}:arrived`} disabled={savingCompletion} onEnd={onEndWalk}/>}
         {nextStop
           // a long name would cut off mid-word; the Next line above already names it
           ? <button type="button" className="plan-primary" aria-label={`Walk to ${nextStop.name}`} onClick={onAdvance}>
@@ -454,12 +462,17 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
       {walking
         ? <EndButton key={`end:${step}`} disabled={savingCompletion} onEnd={onEndWalk}/>
         : resume ? <button type="button" className="plan-secondary" onClick={onAdvance}>Start over</button>
+        : closedFirst ? null // Swap in the hours note is the way to change it; the bar keeps two buttons
         : <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>}
       {/* an ended walk: picking up where you stopped is the main action, so starting over can't happen by accident */}
       {!walking && resume
-        ? <button type="button" className="plan-primary" onClick={resume.onResume}>Resume · stop {resume.stop} of {walk.stops.length}</button>
+        ? <button type="button" className="plan-primary" onClick={resume.onResume}>Resume walk</button>
         : !walking && onDeleteActivity
         ? <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>
+        // the first stop is shut right now: planning a day leads, and starting is still one tap away
+        : closedFirst
+        ? <><button type="button" className="plan-secondary" disabled={savingCompletion} onClick={onAdvance}>Start anyway</button>
+            <button type="button" className="plan-primary" onClick={onPickDay}>Pick a day</button></>
         : <button type="button" className="plan-primary" disabled={savingCompletion} onClick={onAdvance}>
             {!walking ? "Start walk" : hereLabel(company)}
           </button>}
@@ -467,12 +480,12 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
   </div>;
 }
 
-// "Stops · 2 of 4" in the walking strip: the whole walk at a glance (done, here, next) without leaving the walk.
+// "Stops · Next: Long Wharf" in the walking strip: the whole walk at a glance (done, here, next) without leaving the walk.
 function StopList({ stops, step, skipped = [], onGoBack, onSkip }) {
   const [open, setOpen] = useState(false);
   return <div className="walk-stops">
     <button type="button" className="walk-stops-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-      Stops · {step + 1} of {stops.length}<Icon name={open ? "chevronUp" : "chevronDown"} size={15}/>
+      Stops · {step < stops.length - 1 ? `Next: ${stops[step + 1].name}` : "Last stop"}<Icon name={open ? "chevronUp" : "chevronDown"} size={15}/>
     </button>
     {open && <ol>{stops.map((stop, index) => { const skip = skipped.includes(index);
       return <li key={stop.id ?? stop.name} className={skip ? "is-skipped" : index < step ? "is-done" : index === step ? "is-here" : ""}>
@@ -524,6 +537,10 @@ function PlanHoursLine({ walk, availability, planDay = null, onSwap }) {
   if (status === "good") return <p className="plan-hours is-good"><Icon name="check" size={14}/><span>{availabilityLabel("good", planDay)}: every stop with hours is open when you’d get there{then}</span></p>;
   if (status === "unknown") return <p className="plan-hours">{availabilityLabel("unknown", planDay)}: check before you go</p>;
   const index = stops.indexOf(status);
+  // closed right now, with no day picked, is browsing, not a broken walk: say it calmly and point to planning ahead
+  if (status === "closed" && !planDay) return <p className="plan-hours is-closes-soon">{walk.stops[index].name} is closed right now.
+    Pick a day to plan it for when it’s open.
+    {onSwap && <button type="button" className="plan-swap" onClick={onSwap}>Swap {walk.stops[index].name}</button>}</p>;
   return <p className={`plan-hours is-${status}`}>{availabilityLabel(status, planDay)}: {walk.stops[index].name}
     {status === "closed" ? ` is closed when you’d get there${then}.` : ` closes soon after you’d get there${then}.`}
     {/* a way forward, not just a warning: swap the stop in your own copy of the walk */}

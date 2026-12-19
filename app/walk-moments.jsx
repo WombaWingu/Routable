@@ -27,7 +27,8 @@ export function markSeenHowItWorks() {
 // walking: opened from the "?" during a walk, so it only explains (no Start walk; closing goes back to the walk).
 export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
   const dialog = useRef(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  // open at the top, on the title: showModal would focus the last button and scroll the steps away
+  useEffect(() => { dialog.current?.showModal(); dialog.current?.querySelector("h2")?.focus(); if (dialog.current) dialog.current.scrollTop = 0; }, []);
   function start() {
     markSeenHowItWorks();
     onStart();
@@ -35,15 +36,15 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
   const steps = [
     ["Start walk", "Follow the map to the first stop. Turn-by-turn directions show between stops."],
     hasFinds && ["Finds on the way", "Some stretches hide a Boston detail. Tap the finds row for a hint, then photograph it when you spot it."],
-    ["Buzz means look", "With the compass on, phones that support it buzz when it’s time to look: a turn, the stop, or the wrong way. Keep an eye on the screen too."],
+    ["The compass", "Turn it on and the arrow points the way. On Android it also buzzes at a turn, the stop, or the wrong way; iPhones show it on screen."],
     ["I’m here / We’re here", "Tap it when you arrive. The card shows the stop and how far the next one is; drag it down to see the map."],
     ["A photo dare on the way", "Each stretch has one. Take it if you like: the photos develop at the end."],
     ["Pick a favorite", "At the end, pick your favorite stop and send the photos to your group."],
     walking && ["Stops and ending", "Tap Stops to see the whole walk. End stops it; Resume on the walk page picks it back up."],
-    walking && ["Can’t see yourself?", "Allow location for this site in your browser settings. Turn-by-turn between stops still shows."],
+    walking && ["Location off", "Allow location for this site in your browser settings. Turn-by-turn between stops still shows."],
   ].filter(Boolean);
   return <dialog ref={dialog} className="how-it-works" aria-labelledby="how-title" onClose={onClose}>
-    <h2 id="how-title">How a walk works</h2>
+    <h2 id="how-title" tabIndex={-1}>How a walk works</h2>
     <ol>{steps.map(([title, text], index) => <li key={title}>
       <span className="how-step" aria-hidden="true">{index + 1}</span>
       <div><strong>{title}</strong><p>{text}</p></div>
@@ -81,7 +82,7 @@ function StopPhoto({ placeId, className, walk = null }) {
 // would crowd a 390px card, so it's the words alone.
 function StopProgress({ here, total, skipped = [] }) {
   const done = here - skipped.filter(index => index < here).length;
-  const label = `Stop ${here + 1} of ${total}`;
+  const label = here === total - 1 ? "The last stop" : here === 0 ? "The first stop" : `Stop ${here + 1}`; // the dots show the rest: no "of"
   if (total > 8) return <p className="stop-progress-text">{label}</p>;
   return <div className="stop-progress">
     <ol aria-hidden="true">{Array.from({ length: total }, (_, index) => { const skip = skipped.includes(index);
@@ -89,7 +90,7 @@ function StopProgress({ here, total, skipped = [] }) {
         <span>{index < here && !skip ? <Icon name="check" size={12}/> : index + 1}</span>
       </li>; })}
     </ol>
-    <span className="sr-only">{label}, {done} {done === 1 ? "stop" : "stops"} visited{skipped.length ? `, ${skipped.length} skipped` : ""}</span>
+    <span className="sr-only">{label}{done > 0 ? `, ${done} ${done === 1 ? "stop" : "stops"} before this one` : ""}{skipped.length ? `, ${skipped.length} skipped` : ""}</span>
   </div>;
 }
 
@@ -179,7 +180,7 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
   const seen = walk.stops.filter((_, index) => !skipped.includes(index)); // a skipped stop can't be your favorite
   const foundShots = finds.filter(find => found[find.id]);
   const facts = [
-    skipped.length ? `${seen.length} of ${walk.stops.length} stops` : `${walk.stops.length} stops`,
+    `${(skipped.length ? seen : walk.stops).length} ${(skipped.length ? seen : walk.stops).length === 1 ? "stop" : "stops"}`,
     Number(stats.miles) < 0.1 ? "under 0.1 mi" : `${stats.miles} mi`,
     took >= 3 && minutesLabel(took),
     foundShots.length > 0 && `${foundShots.length} ${foundShots.length === 1 ? "find" : "finds"}`,
@@ -187,7 +188,7 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
   return <section className="finish" aria-labelledby="walk-title">
     <div className="finish-head">
       <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>
-      <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You did {walk.title}</h2>
+      <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You walked {walk.title}</h2>
       <p className="finish-line">{facts.join(" · ")}</p>
     </div>
     {favorite

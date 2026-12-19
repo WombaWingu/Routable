@@ -52,6 +52,8 @@ export function SwipeRow({ left = null, right = null, children }) { // left/righ
 
   const reveal = side => Math.min(1, Math.abs(x) / 72) * (side === "right" ? x > 0 : x < 0);
   return <div ref={box} className="swipe-row" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={reset}
+    // no buttons for these, so the keyboard gets them too: Delete or Backspace for the left action
+    onKeyDown={event => { if (left && (event.key === "Delete" || event.key === "Backspace")) { event.preventDefault(); left.onSwipe(); } }}
     onClickCapture={event => { if (drag.current?.done) { event.preventDefault(); event.stopPropagation(); drag.current = null; } }}>
     {right && <div className="swipe-under is-right" style={{ opacity: reveal("right") }} aria-hidden="true">
       <Icon name={right.icon} size={18}/>{right.label}</div>}

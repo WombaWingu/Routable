@@ -38,7 +38,7 @@ function PopularPin({ stop, number = null, x, y, selected = false, done = false,
   </button>;
 }
 
-export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus }) {
+export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null }) {
   const element = useRef(null);
   const theme = useResolvedTheme();
   const ROUTE_THEME = routeTheme(theme); // day or night route colors
@@ -69,6 +69,29 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
       setView(fitRoute(path, size));
     }
   }, [size, walks]);
+
+  // A stretch to frame (the leg you're walking, a stop and the next): fit it into the part of the map the turn banner
+  // and the sheet leave clear, like the Google map does.
+  const focusKey = focusPath?.map(point => point.join(",")).join("|") ?? "";
+  useEffect(() => {
+    if (!focusPath || focusPath.length < 2 || !size.width || !element.current) return;
+    // the banner mounts a beat after the leg starts (its directions load): frame now, and again once it's there
+    fitFocus();
+    const timers = [setTimeout(fitFocus, 350), setTimeout(fitFocus, 900)];
+    return () => timers.forEach(clearTimeout);
+  }, [focusKey, size.width, size.height]); // eslint-disable-line react-hooks/exhaustive-deps
+  function fitFocus() {
+    if (!element.current) return;
+    const box = element.current.getBoundingClientRect();
+    const banner = document.querySelector(".nav-banner")?.getBoundingClientRect();
+    const sheetTop = document.querySelector(".bottom-sheet")?.getBoundingClientRect().top ?? box.bottom;
+    // clear of the banner (or the Map key and buttons at the top right), and of the route key above the sheet
+    const top = banner ? Math.max(12, banner.bottom - box.top + 16) : 64;
+    const bottom = Math.min(size.height, Math.max(top + 120, sheetTop - box.top - 52));
+    const fit = fitRoute(focusPath, { width: size.width, height: bottom - top + 120 });
+    const [x, y] = project(fit.center, fit.zoom);
+    setView({ zoom: fit.zoom, center: unproject([x, y + (size.height / 2 - (top + bottom) / 2)], fit.zoom) });
+  }
 
   useEffect(() => {
     if (following && location) setView(old => ({ ...old, center: location }));

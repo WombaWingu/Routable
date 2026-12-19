@@ -10,6 +10,7 @@ import { eventsOnDay, eventTimeLabel, makeMyEvent } from "../lib/my-events.mjs";
 import { planDays, DEFAULT_START_MIN } from "../lib/plan-day.mjs";
 import { googlePlaceSuggestions, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
+import { SheetHead } from "./sheet-head";
 
 const SHOWN = 3;
 const KIND_ICON = { music: "music" };
@@ -75,7 +76,7 @@ function AddEventSheet({ dayKey, now, places, canSearchGoogle, onClose, onSave }
   return <div className="share-sheet-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
     <form className="share-sheet event-sheet" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} onSubmit={save}
       onKeyDown={event => { if (event.key === "Escape") onClose(); }}>
-      <h2 id={`${id}-title`}>Add your event</h2>
+      <SheetHead id={`${id}-title`} onClose={onClose}>Add your event</SheetHead>
       <label className="share-title" htmlFor={`${id}-name`}>Name</label>
       <input id={`${id}-name`} className="share-title-input" value={name} maxLength={120} autoFocus
         placeholder="Comedy night" onChange={event => setName(event.target.value)}/>

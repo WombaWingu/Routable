@@ -45,7 +45,8 @@ export function costLabel(cost, note) {
 // A card's three facts: how long, what it costs, and who's done it (stops and the area are on the walk page and the map).
 export function summary(walk) {
   const done = walk.completedUsers > 0 ? `Walked by ${walk.completedUsers}` : null;
-  return [duration(walk.durationMin), costLabel(walk.cost, walk.costNote), done].filter(Boolean).join(" · ");
+  // the neighborhood first: in a list of 54, where it is is how people scan
+  return [walk.area, duration(walk.durationMin), costLabel(walk.cost, walk.costNote), done].filter(Boolean).join(" · ");
 }
 
 // Places whose name matches the search: our walks' stops first, then Google's. Tapping one opens its place card.
@@ -300,7 +301,8 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
             <span className="route-card-meta">{summary(walk)}</span>
             {walk.sharedBy && <span className="route-card-shared">Shared by {walk.sharedBy}</span>}
             {/* only what changes the plan: a stop closing or closed when you'd get there */}
-            {["closes-soon", "closed"].includes(availability?.get(walk.id)) && <span className={`route-card-hours is-${availability.get(walk.id)}${quietClosed ? " is-quiet" : ""}`}>
+            {/* at night most walks are closed: the one sentence above says so, and 48 cards repeating it would read as a list of failures */}
+            {(availability?.get(walk.id) === "closes-soon" || (availability?.get(walk.id) === "closed" && !quietClosed)) && <span className={`route-card-hours is-${availability.get(walk.id)}${quietClosed ? " is-quiet" : ""}`}>
               {availabilityLabel(availability.get(walk.id), planDay)}</span>}
             {walk.tStation && <span className="t-chip" style={lineChipColors(walk.tLines?.[0])}>
               <Icon name="train" size={14}/>{walk.tStation}

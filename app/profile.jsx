@@ -18,13 +18,14 @@ import { TopoArt } from "./topo-art";
 import { HarborWater } from "./harbor-water";
 import Lenis from "lenis";
 import gsap from "gsap";
-import { lineChipColors } from "./route-list";
+import { lineChipColors, RouteSketch } from "./route-list";
 import { FINDS } from "../lib/walk-content.mjs";
 import { loadFound } from "../lib/finds.mjs";
 import { albumWalks, loadWalkPhotos } from "../lib/stop-photos.mjs";
 import { cameoShots, walkedAreas } from "../lib/your-boston.mjs";
 import { tasteDetail } from "../lib/discover.mjs";
 import { earnedBadges } from "../lib/badges.mjs";
+import { friendlyError } from "../lib/friendly-error.mjs";
 
 // Your lists: collections you made, each a list of its walks. Never a goal: no sizes, no "x of y".
 function YourLists({ lists = [], walks, onOpenWalk, onListToggle, onDeleteList }) {
@@ -45,7 +46,7 @@ function YourLists({ lists = [], walks, onOpenWalk, onListToggle, onDeleteList }
         {deleting === list.id
           ? <ConfirmStep text={`This deletes the list ${list.name}. Its walks stay where they are.`} action="Delete the list"
               onCancel={() => setDeleting(null)} onConfirm={() => { setDeleting(null); onDeleteList(list.id); }}/>
-          : <button type="button" className="inline-link your-list-delete" onClick={() => setDeleting(list.id)}>Delete the list</button>}
+          : <button type="button" className="inline-link your-list-delete is-danger" onClick={() => setDeleting(list.id)}>Delete the list</button>}
       </div>;
     })}
   </section>;
@@ -89,16 +90,15 @@ function Badges({ completions }) {
   return <section className="badges card-block" aria-labelledby="badges-title">
     <h2 id="badges-title">Badges</h2>
     <ul className="badge-grid">
-      {badges.map((badge, index) => <li key={badge.id}>
-        <button type="button" className={`badge tone-${index % 4}`} aria-pressed={open === badge.id}
+      {badges.map(badge => <li key={badge.id}>
+        <button type="button" className="badge" aria-expanded={open === badge.id} aria-controls="badge-why"
           onClick={() => setOpen(open === badge.id ? null : badge.id)}>
           <span className="badge-stamp"><Icon name={badge.icon} size={22}/></span>
           <span className="badge-name">{badge.name}</span>
-          <span className="badge-day">{badgeDay(badge.earnedAt)}</span>
         </button>
       </li>)}
     </ul>
-    <p className="badge-why" role="status">{chosen ? `${chosen.line}${chosen.title ? `: ${chosen.title}` : ""}, ${badgeDay(chosen.earnedAt)}.` : ""}</p>
+    <p className="badge-why" id="badge-why" role="status">{chosen ? `${chosen.line}${chosen.title ? `: ${chosen.title}` : ""}, ${badgeDay(chosen.earnedAt)}.` : ""}</p>
   </section>;
 }
 
@@ -178,6 +178,7 @@ export function Avatar({ name, size = 40, src = null, contain = false }) {
 export function RouteThumb({ path }) {
   const mapElement = useRef(null);
   const theme = useResolvedTheme();
+  const [failed, setFailed] = useState(false); // no map (offline, quota, no key): the free SVG sketch instead of a grey slab
 
   useEffect(() => {
     if (!mapElement.current || !path?.length) return;
@@ -223,7 +224,7 @@ export function RouteThumb({ path }) {
         else map.fitBounds(bounds, 24);
         mapElement.current.dataset.loaded = "true";
       } catch {
-        if (!disposed && mapElement.current) mapElement.current.dataset.error = "true";
+        if (!disposed) setFailed(true);
       }
     };
 
@@ -243,6 +244,7 @@ export function RouteThumb({ path }) {
   }, [path, theme]);
 
   if (!path?.length) return <div className="route-thumb empty"/>;
+  if (failed) return <div className="route-thumb is-sketch" aria-hidden="true"><RouteSketch walk={{ path, stops: [] }}/></div>;
   return <div ref={mapElement} className="route-thumb" aria-hidden="true"/>;
 }
 
@@ -394,7 +396,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
       setDraftAvatarFile(null);
       setEditing(false);
     } catch (error) {
-      setAccountError(error?.message || "Couldn’t save your profile.");
+      setAccountError(friendlyError(error, "Couldn’t save your profile."));
     } finally {
       setSavingName(false);
     }
@@ -440,7 +442,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
     try {
       await onSignOut();
     } catch (error) {
-      setAccountError(error?.message || "Couldn’t sign out. Try again.");
+      setAccountError(friendlyError(error, "Couldn’t sign out. Try again."));
     } finally {
       setSigningOut(false);
     }
@@ -536,7 +538,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
         <h2 id="month-title">This month</h2>
         <div className="month-stats">
           <div><span>Distance</span><strong>{thisMonth.miles} mi</strong></div>
-          <div><span>Time</span><strong>{timeLabel(thisMonth.minutes)}</strong></div>
+          <div><span>Walking</span><strong>{timeLabel(thisMonth.minutes)}</strong></div>
           <div><span>Walks</span><strong>{thisMonth.plans}</strong></div>
         </div>
         <div className="month-chart" role="img" aria-label={`Miles walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
@@ -582,7 +584,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                   <div className="activity-stats">
                     <div><span>Distance</span><strong>{c.miles} mi</strong></div>
                     <div><span>Stops</span><strong>{c.stops}</strong></div>
-                    <div><span>Time</span><strong>{timeLabel(c.minutes)}</strong></div>
+                    <div><span>Walking</span><strong>{timeLabel(c.minutes)}</strong></div>
                   </div>
                   {tStation && <span className="t-chip" style={lineChipColors(tLine)}>
                     <Icon name="train" size={14}/>{tStation}
@@ -607,14 +609,14 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
             onConfirm={async () => {
               setClearing(false);
               setHistoryError("");
-              try { await onDeleteHistory(); } catch (error) { setHistoryError(error?.message || "Couldn’t delete your history. Try again."); }
+              try { await onDeleteHistory(); } catch (error) { setHistoryError(friendlyError(error, "Couldn’t delete your history. Try again.")); }
             }}/>
         : <div className="profile-footer">
             <p>{savedToAccount ? "Saved to your account, so your walks are on every phone you sign in on." : "Saved in this browser only."}</p>
             <div className="profile-footer-actions">
-              {onDownload && <button type="button" onClick={() => onDownload().catch(error => setHistoryError(error?.message || "Couldn’t make the download. Try again."))}>
+              {onDownload && <button type="button" onClick={() => onDownload().catch(error => setHistoryError(friendlyError(error, "Couldn’t make the download. Try again.")))}>
                 <Icon name="download" size={16}/>Download my walks</button>}
-              {onDeleteHistory && <button ref={clearButton} type="button" onClick={() => setClearing(true)}>Delete my walk history</button>}
+              {onDeleteHistory && <button ref={clearButton} type="button" className="is-danger" onClick={() => setClearing(true)}>Delete my walk history</button>}
             </div>
             {historyError && <p className="editor-error" role="alert">{historyError}</p>}
           </div>)}

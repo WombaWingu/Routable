@@ -55,7 +55,7 @@ export function WithFriends({ joined, invited, notice, me = null, onOpen, onAcce
       {joined.map(lobby => {
         const owner = lobby.owner === me; // the owner deletes it for everyone; anyone else just leaves it
         return <li key={lobby.id} className="with-friends-walk">
-          {/* swipe left to delete or leave (it still asks), right to mark it walked; the buttons do the same */}
+          {/* swipe left to delete or leave (it still asks), right to mark it walked; opening the walk also has End for everyone / Leave */}
           <SwipeRow left={onDelete && busyId !== lobby.id ? { label: owner ? "Delete" : "Leave", icon: "trash", onSwipe: () => setDeleting(lobby.id) } : null}
             right={onWalked && busyId !== lobby.id ? { label: "Walked", icon: "check", onSwipe: () => onWalked(lobby) } : null}>
           <div className="with-friends-row">
@@ -64,11 +64,6 @@ export function WithFriends({ joined, invited, notice, me = null, onOpen, onAcce
                 <small>{lobby.stops.length} {lobby.stops.length === 1 ? "stop" : "stops"}</small></span>
               <Icon name="arrow" size={18}/>
             </button>
-            {onDelete && <button type="button" className="with-friends-delete" disabled={busyId === lobby.id}
-              aria-label={owner ? `Delete ${lobby.title} for everyone` : `Leave ${lobby.title}`} aria-expanded={deleting === lobby.id}
-              onClick={() => setDeleting(deleting === lobby.id ? null : lobby.id)}><Icon name="trash" size={18}/></button>}
-            {onWalked && <button type="button" className="with-friends-done" disabled={busyId === lobby.id}
-              aria-label={`Mark ${lobby.title} as walked`} onClick={() => onWalked(lobby)}><Icon name="check" size={18}/></button>}
           </div>
           </SwipeRow>
           {deleting === lobby.id && <ConfirmStep busy={busyId === lobby.id}

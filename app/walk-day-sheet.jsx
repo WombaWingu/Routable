@@ -9,9 +9,16 @@ import { planDays, planWhen } from "../lib/plan-day.mjs";
 import { availabilityLabel, walkAvailability } from "../lib/availability.mjs";
 import { START_TIMES, WITH_OPTIONS, walkIcs } from "../lib/walk-days.mjs";
 import { walkLink } from "../lib/share-link.mjs";
+import { SheetHead } from "./sheet-head";
 
 export function WalkDaySheet({ walk, plan = null, company = null, onSave, onRemove, onClose }) {
-  const days = useMemo(() => planDays(new Date()), []);
+  // a time already gone (by more than half an hour) can't be picked for today; past 6:30 pm today drops out entirely
+  const nowMin = useMemo(() => { const at = new Date(); return at.getHours() * 60 + at.getMinutes(); }, []);
+  const gone = minutes => minutes < nowMin - 30;
+  const days = useMemo(() => {
+    const all = planDays(new Date());
+    return START_TIMES.every(([minutes]) => minutes < nowMin - 30) ? all.slice(1) : all;
+  }, [nowMin]);
   const [day, setDay] = useState(plan?.day ?? days.find(item => /^Sat/.test(item.label))?.key ?? days[0].key);
   const [startMin, setStartMin] = useState(plan?.startMin ?? 720);
   const [who, setWho] = useState(plan?.with ?? company);
@@ -25,7 +32,7 @@ export function WalkDaySheet({ walk, plan = null, company = null, onSave, onRemo
   }, [onClose]);
 
   const now = new Date();
-  const isToday = day === days[0].key;
+  const isToday = day === planDays(now)[0].key;
   const status = walkAvailability(walk, planWhen(isToday ? null : day, startMin, now)).status;
   const warning = status === "closed" || status === "closes-soon" ? availabilityLabel(status, isToday ? null : day) : null;
 
@@ -40,17 +47,22 @@ export function WalkDaySheet({ walk, plan = null, company = null, onSave, onRemo
   return <div className="share-sheet-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
     <form ref={box} className="share-sheet day-sheet" role="dialog" aria-modal="true" aria-labelledby="day-sheet-title"
       onSubmit={event => { event.preventDefault(); onSave({ walkId: walk.id, day, startMin, with: who }); onClose(); }}>
-      <h2 id="day-sheet-title">A day for {walk.title}</h2>
+      <SheetHead id="day-sheet-title" onClose={onClose}>A day for {walk.title}</SheetHead>
       <fieldset className="day-chips">
         <legend>Day</legend>
         <div className="chip-scroll">
-          {days.map(item => <button key={item.key} type="button" className="chip chip-tag" aria-pressed={day === item.key} onClick={() => setDay(item.key)}>{item.label}</button>)}
+          {days.map(item => <button key={item.key} type="button" className="chip chip-tag" aria-pressed={day === item.key} onClick={() => {
+            setDay(item.key);
+            // onto today with a time that's gone: the next one still ahead
+            if (item.key === planDays(new Date())[0].key && gone(startMin)) setStartMin(START_TIMES.find(([minutes]) => !gone(minutes))?.[0] ?? startMin);
+          }}>{item.label}</button>)}
         </div>
       </fieldset>
       <fieldset className="day-chips">
         <legend>Around</legend>
         <div className="chip-row">
-          {START_TIMES.map(([minutes, label]) => <button key={minutes} type="button" className="chip chip-tag" aria-pressed={startMin === minutes} onClick={() => setStartMin(minutes)}>{label}</button>)}
+          {START_TIMES.map(([minutes, label]) => <button key={minutes} type="button" className="chip chip-tag" aria-pressed={startMin === minutes}
+            disabled={isToday && gone(minutes)} onClick={() => setStartMin(minutes)}>{label}</button>)}
         </div>
       </fieldset>
       <fieldset className="day-chips">
