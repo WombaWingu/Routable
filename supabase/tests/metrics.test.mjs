@@ -90,7 +90,8 @@ await insert([
   ...walk(T["08"], 20, { tester: "notenrol" }), ...walk(T["08"], 10, { walk_id: "harbor", status: null, tester: "notenrol" }), // a code nobody enrolled
   ...walk(N1, 20), ...walk(N1, 10, { walk_id: "harbor", origin: "link", status: null }),
 ]);
-await db.query(`insert into analytics.team_prompts (person_id, prompted_on) values ($1, $2)`, [T["04"], dayMinus(12)]);
+// the team knows a tester only by code (review F13), so a prompt to a tester is logged by code
+await db.query(`insert into analytics.tester_prompts (code, prompted_on) values ('tester04', $1)`, [dayMinus(12)]);
 // a different walk started after 31 January doesn't count (inserted as if received then)
 await db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, received_on, app_version, tester)
   values ($1, gen_random_uuid(), $2, gen_random_uuid(), 0, 'walk_started', $3, '2027-02-01', '2027-02-01', 't', 'tester02')`,

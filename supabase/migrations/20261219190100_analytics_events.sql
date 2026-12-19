@@ -208,6 +208,9 @@ create table if not exists analytics.team_installs (install_id uuid primary key)
 create table if not exists analytics.team_prompts (person_id uuid not null, prompted_on date not null, primary key (person_id, prompted_on));
 -- enrolled pilot testers by code only (D3); which code is whose stays in the team's tester sheet, never here
 create table if not exists analytics.pilot_testers (code text primary key check (code ~ '^[a-z0-9]{6,12}$'), joined_on date not null);
+-- the team knows a tester only by code, so a team prompt to a tester is logged by code (review F13)
+create table if not exists analytics.tester_prompts (code text not null references analytics.pilot_testers (code) on delete cascade,
+  prompted_on date not null, primary key (code, prompted_on));
 
 -- One person per event: a permanent account if the event has one; for an event logged without a session, the single
 -- account this install signed in to; else the guest's anonymous id; else the install. A guest session's events stay
@@ -235,7 +238,7 @@ where not r.internal
 create or replace view analytics.walk_sessions as
 with starts as (
   select distinct on (props ->> 'walk_session') props ->> 'walk_session' as walk_session, person_id, props ->> 'walk_id' as walk_id,
-    occurred_on as started_on, props ->> 'origin' as origin, props ->> 'prompt' as prompt
+    occurred_on as started_on, props ->> 'origin' as origin, props ->> 'prompt' as prompt, tester
   from analytics.events_eligible where name = 'walk_started' and props ? 'walk_session'
   order by props ->> 'walk_session', occurred_on, seq),
 ends as (
@@ -248,6 +251,8 @@ ends as (
 select s.*, e.completed_on, e.completed_after_ms, e.stops_reached, e.last_end_on as ended_on,
   case when e.completed_on is not null then 'completed' when e.walk_session is not null then 'partial' else 'open' end as outcome,
   case when exists (select 1 from analytics.team_prompts t where t.person_id = s.person_id
+                    and t.prompted_on between s.started_on - 7 and s.started_on)
+         or exists (select 1 from analytics.tester_prompts t where t.code = s.tester
                     and t.prompted_on between s.started_on - 7 and s.started_on) then 'team'
        when s.origin in ('link', 'feed') then 'social'
        when s.prompt is not null then 'app'
