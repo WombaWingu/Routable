@@ -40,7 +40,7 @@
 - **Erasure:** "Delete my walk history" erases the person's analytics too (decision 12). `forget_my_analytics` records the erasure, so an event that arrives later from before it, or from its day on another browser, is ignored; the browser that asked keeps the rest of its day (re-review F28, F29).
 - **Measurement, fixed before any data (decided 19 Dec):** the north star and its three variants; the 31 January gate, counted by tester code; switching analytics off counts as "not observed", never as "not returning" (§7.2). The north star and the gate each have an enrolled-tester line beside all traffic, and activation and social conversion count browsers (re-review F24, F30; decided, decision 18).
 
-**Validation [PGlite 0.3.16, Postgres 17.5]:** 76/76 across `analytics.test.mjs` (27), `attacks-analytics.test.mjs` (8), `metrics.test.mjs` (10), `rereview.test.mjs` (22, of which 3 are the companion's F37), `gate-dry-run.test.mjs` (4, O7) and `decision-18.test.mjs` (5) (§8). **Decisions:** §9.
+**Validation [PGlite 0.3.16, Postgres 17.5]:** 90/90 across `analytics.test.mjs` (27), `attacks-analytics.test.mjs` (8), `metrics.test.mjs` (10), `rereview.test.mjs` (22, of which 3 are the companion's F37), `gate-dry-run.test.mjs` (7, O7), `decision-18.test.mjs` (5), `recheck.test.mjs` (5) and `analytics-contract.test.mjs` (6); the device's `lib/analytics.test.mjs` 29/29 (§8). **Decisions:** §9.
 
 ---
 
@@ -485,7 +485,7 @@ The decision rules are the researcher's proposals (research §6 and §10), to be
 
 ---
 
-## 8. Validation [PGlite 0.3.16, Postgres 17.5]: 71/71
+## 8. Validation [PGlite 0.3.16, Postgres 17.5]: 90/90, and the device 29/29
 
 Run on the 19 repo migrations (as renamed to production's versions), then the companion's m1, then this m2; one check applies m2 without m1. Every check passes. Fixtures that seed history write each event as received on its own day (`seedEvents` in the harness), since `log_events` takes nothing more than 7 days late (decision 18).
 
@@ -574,7 +574,7 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 | F35, volume | a guest linked 10,000 installs in one statement; visitors capped at 100,000 | guests can't link; an account stops at 20 (a re-link still works); visitors at 10,000 |
 | F37 (companion) | deleted rows counted toward 5,000 | they don't; a brought-back item does; 20,000 rows in all |
 
-**`gate-dry-run.test.mjs` (5): O7, the gate on seeded tester timelines, expected rows written before the first run.** 18 codes (guest; account; sign-out and back in without the code; a second device; link then saved copy; two walks on day one; an offline start through `needs_session`; a code re-entered in Profile; a team prompt by code with a codeless start; own cue; from a link; switched off; never walked; re-check H1's case C, a prompt 3 days after the first walk and a start 10 days later; case E, a prompt only before the first walk; a prompt on the first walk's day; a prompt on the start's day; decision 19's walk before the personal link), a non-tester, a non-tester prompted by person (case D) and a team device:
+**`gate-dry-run.test.mjs` (7): O7, the gate on seeded tester timelines, expected rows written before the first run.** 18 codes (guest; account; sign-out and back in without the code; a second device; link then saved copy; two walks on day one; an offline start through `needs_session`; a code re-entered in Profile; a team prompt by code with a codeless start; own cue; from a link; switched off; never walked; re-check H1's case C, a prompt 3 days after the first walk and a start 10 days later; case E, a prompt only before the first walk; a prompt on the first walk's day; a prompt on the start's day; decision 19's walk before the personal link), a non-tester, a non-tester prompted by person (case D) and a team device:
 - **Enrolled testers:** 18 enrolled, 17 finished, 8 started a different walk (7 after 31 January, when T7's start falls outside), 1 after their own cue, 1 from a link, 15 inside 30 days, 1 switched off.
 - **All traffic:** 21 people, 21 finished, 9 different (8 after 31 January), 1 own cue, 1 link, 18 inside 30 days, 1 switched off.
 - **Codes entered:** 18 from the link, 1 in Profile.
@@ -586,18 +586,36 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 
 **`decision-18.test.mjs` (5), each failing before the change:**
 - a walk queued offline 7 days ago is accepted, 8 days ago refused
-- `window_outcome` closes a 30-day window at 37 days and a 7-day one at 14
-- first-walk completion: unfinished 7 days on is not yet observed, 8 days on not within 12 hours
+- `window_outcome` closes a 30-day window at 38 days and a 7-day one at 15 (re-check L1; were 37 and 14)
+- first-walk completion: unfinished 8 days on is not yet observed, 9 days on not within 12 hours (re-check L1; were 7 and 8)
 - after the prune, an event dated the erasure day from another browser and sent 7 days later is still ignored; records go after 14 days
 - one tester counted once as a different walk and under both cues; the gate's columns and `reading` say the counts can overlap and are final from 8 February (re-check L1)
+
+**The re-check (pass 3, `docs/reviews/2026-12-19-p0-sync-recheck.md`), each test failing before its fix:**
+
+| Finding | Before | After |
+|---|---|---|
+| H1, "unprompted" | a prompt within 7 days before the start; O7 with cases C, D, E and two same-day cases read 10 and 11 different | any prompt from the first walk's day through the start's day; 8 and 9 (7 and 8 after 31 January) |
+| M1, visitor erasure rows | 500 log-then-forget cycles with the anon key added 500 rows | 0 rows |
+| M2, guest volume | 2,000 events per guest session, no pool; about 549 MB a day from one IP | 300 per guest session, 30,000 for all guests a day; a daily size check |
+| M3, ownerless walks (device) | went under whatever session the next flush found, an account's included | the guest's that the walk start creates; dropped if an account comes first |
+| M4, hash walk ids | 2.94% of hex hashes refused | letters `a`–`p`: 200,000 on the device and 900 through `log_events`, all accepted |
+| M5, decision 19 | no floor: a walk before the personal link made the enrolment walk a return (T18) | walks count from the code's enrolment day |
+| L1, closing day | a window final at +7 days, the gate on 7 February: a day early | +8 days, 8 February |
+| L3, codes beside the gate | only a test queried them | two gate columns and `gate_2027_01_31_codes` |
+| L4, upgrade in place | the browser linked only on a sign-in | on any permanent session, once, retried |
+| L6, restore overshoot | 100 restores at 4,999 live gave 5,099 | 5,000 |
+| L6, `memory_viewed` in a subset claim | stayed with the guest | moves with its walk (`walk_session`) |
+| Codes | `pilot01` could be enrolled | 10 random letters, enforced |
 
 **Tests in the repo:**
 
 | Test | Layer, runner |
 |---|---|
-| `supabase/tests/analytics.test.mjs` (27), `attacks-analytics.test.mjs` (8), `metrics.test.mjs` (10), `rereview.test.mjs` (22), `gate-dry-run.test.mjs` (4), harness `supabase/tests/pglite.mjs` | P, `npm test` |
-| `lib/analytics.test.mjs` (with the client): a day-only id; the Boston day across midnight UTC from `formatToParts`; each gate of `analyticsAllowed` (build flag, webdriver, crawler, host, `Europe/`, switch); `readLinkFlags` stores and strips `internal` and `tester`, refuses a bad code and records `tester_code_entered`; the Profile code entry checks the format; `analyticsWalkId` gives `share:` for a saved copy and the same id for one old custom or draft walk on two devices; a bad prop is dropped, not the event; the queue keeps `event_id` across retries, keeps `capped` events and the walk and memory events of a `needs_session` batch, holds walk and memory events without a session, drops events older than 7 days, and sends no event under another owner's session; `analytics_off` is kept until delivered and is the last event sent; device-side prop checks match the SQL allowlist (one fixture list, used by both tests). **Built (24):** as listed, with events older than 7 days dropped (decision 18), plus the backoff, batches of 100 with one owner, the sign-out flush within its cap, the offline guest sign-in retry (F27), the session-id rotation and the flush triggers | U, `npm test` |
-| `supabase/tests/analytics-contract.test.mjs` (5): the device's lists equal the migration's; every shape the device builds (all events, every listed value and maximum, every walk-id kind, `analytics_off` last) comes back `inserted` from the real `log_events`; a visitor's events go without a session; the device's prop check agrees with the database's on 4,381 cases | P, `npm test` |
+| `supabase/tests/analytics.test.mjs` (27), `attacks-analytics.test.mjs` (8), `metrics.test.mjs` (10), `rereview.test.mjs` (22), `gate-dry-run.test.mjs` (7), `decision-18.test.mjs` (5), `recheck.test.mjs` (5), harness `supabase/tests/pglite.mjs` (`MIGRATION_ORDER=production` replays production's order: the cap before m1 and m2) | P, `npm test` |
+| `scripts/tester-codes.test.mjs` (1): 20,000 codes, the format, no repeats, no letter favoured | U, `npm test` |
+| `lib/analytics.test.mjs` (with the client): a day-only id; the Boston day across midnight UTC from `formatToParts`; each gate of `analyticsAllowed` (build flag, webdriver, crawler, host, `Europe/`, switch); `readLinkFlags` stores and strips `internal` and `tester`, refuses a bad code and records `tester_code_entered`; the Profile code entry checks the format; `analyticsWalkId` gives `share:` for a saved copy and the same id for one old custom or draft walk on two devices; a bad prop is dropped, not the event; the queue keeps `event_id` across retries, keeps `capped` events and the walk and memory events of a `needs_session` batch, holds walk and memory events without a session, drops events older than 7 days, and sends no event under another owner's session; `analytics_off` is kept until delivered and is the last event sent; device-side prop checks match the SQL allowlist (one fixture list, used by both tests). **Built (29):** as listed, with events older than 7 days dropped (decision 18), plus the backoff, batches of 100 with one owner, the sign-out flush within its cap, the offline guest sign-in retry (F27), the session-id rotation and the flush triggers; re-check M3 (an ownerless walk becomes the guest's, never an account's: 2 tests), M4 (200,000 hash ids, letters only), L4 (the link on a permanent session, once, retried) and L6 (`installId()`) | U, `npm test` |
+| `supabase/tests/analytics-contract.test.mjs` (6): the device's lists equal the migration's; every shape the device builds (all events, every listed value and maximum, every walk-id kind, `analytics_off` last) comes back `inserted` from the real `log_events`; a visitor's events go without a session; 900 hash walk ids all come back `inserted` (re-check M4); the device's prop check agrees with the database's | P, `npm test` |
 | `e2e/analytics.spec.mjs`: under Playwright (`navigator.webdriver`) and without the build flag, **zero** requests reach `log_events` | E, `npm run e2e` |
 
 ---
