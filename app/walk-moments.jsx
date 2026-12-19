@@ -204,6 +204,11 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
       <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>
       <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You walked {walk.title}</h2>
       <p className="finish-line">{facts.join(" · ")}</p>
+      {/* where it's kept, first thing after what you did: never below the fold, never "saved" when it's only on this phone */}
+      <p className="finish-saved" role="status" data-saved={savedWhere}>
+        {savedWhere !== "saving" && <Icon name="check" size={14}/>}<span>{SAVED[savedWhere] ?? SAVED.device}</span>
+        {savedWhere === "failed" && onRetrySave && <button type="button" className="inline-link" onClick={onRetrySave}>Try again</button>}
+      </p>
     </div>
     {favorite
       ? <div className="finish-favorite">
@@ -231,11 +236,7 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
         </figure>
       </li>)}</ul>
     </section>}
-    <p className="finish-kept" role="status">
-      {milestone && <strong>{milestone}</strong>}
-      <span data-saved={savedWhere}>{savedWhere !== "saving" && <Icon name="check" size={14}/>}{SAVED[savedWhere] ?? SAVED.device}</span>
-      {savedWhere === "failed" && onRetrySave && <button type="button" className="inline-link" onClick={onRetrySave}>Try again</button>}
-    </p>
+    {milestone && <p className="finish-kept"><strong>{milestone}</strong></p>}
     <div className="finish-facts">
       {foundShots.length > 0 && <section className="finish-found" aria-labelledby="found-title">
         <h3 id="found-title">Finds</h3>

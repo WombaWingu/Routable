@@ -14,8 +14,8 @@ async function walkAll(page) {
 
 test("a guest finishes a walk with no photo and is told it lives on this phone", async ({ page }) => {
   await walkAll(page);
-  await expect(page.locator(".finish-kept")).toContainText("Saved on this phone. Sign in to keep it on all your devices.");
-  await expect(page.locator(".finish-kept")).not.toContainText("Saved to your Boston"); // never claims a sync that didn't happen
+  await expect(page.locator(".finish-saved")).toContainText("Saved on this phone. Sign in to keep it on all your devices.");
+  await expect(page.locator(".finish-saved")).not.toContainText("Saved to your Boston"); // never claims a sync that didn't happen
 });
 
 test("the finished walk is in history once, and survives a reload", async ({ page }) => {
@@ -76,4 +76,10 @@ test("Download my walks gives readable JSON with the walk; Delete my walk histor
     if (await del.count()) await del.click();
   }
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.length)).toBe(0);
+});
+
+test("where the walk is kept is said above the fold on a phone", async ({ page }) => {
+  await walkAll(page);
+  const box = await page.locator(".finish-saved").boundingBox();
+  expect(box.y + box.height).toBeLessThan(page.viewportSize().height - 80); // above the Done / Share bar
 });
