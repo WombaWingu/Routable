@@ -6,63 +6,92 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 **Evidence kinds:** unit · e2e (mock Google) · live Google · production DB (read-only or rolled back) · physical device · real walk · outside tester.
 **Four separate claims:** developed · deployed · observed in the real world · shown to create user value.
 
-## Where things stand (2026-12-19)
+## Where things stand (2026-12-19, after P0 wave 1)
 
 | | |
 |---|---|
-| Code | Branch `feat/phase1-engagement`, last product commit `b3b531f`; team setup on top (Op 1) |
-| Tests | `npm test` 269/269 plus hook guard 2/2 (lead, 19 Dec). e2e 46/46 and build passing: **claim** (gap analysis) |
-| Deployed | Cloudflare `f961c994` from `b3b531f`: **claim** (gap analysis), not re-checked |
+| Code | Branch `feat/phase1-engagement`, last product commit `b3b531f`; team setup and wave-1 reports on top (Ops 1–3). Nothing pushed |
+| Tests | `npm test` 269/269 plus hook guards 7/7 (lead). `npm run e2e` 47/47 in 33 s, no flaky tests; production build passes (QA). All 19 Dec |
+| Deployed | Live is the current product code: its 37 hashed JS/CSS files are byte-identical to a local build (`b3b531f` and `2bc9d9f` build identical output; `ceb6916` ruled out). The Cloudflare version id `f961c994` is still a **claim** (needs wrangler) |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
-| User value | Not demonstrated yet. Production has 8 accounts and mostly development traffic |
+| User value | Not demonstrated. Production: 62 auth users (54 anonymous, 8 accounts), 1 synced profile, 59 `walk_events`. All 59 events and a burst of 43 anonymous users were created 02:00–05:00 UTC 19 Dec by test scripts, so there is no usable usage data yet |
 
 ## Register
 
 | ID | Requirement | Status | Evidence and gap | Checked |
 |---|---|---|---|---|
 | T | Five-agent team, `/routable-dev-cycle`, CLAUDE.md, this register (Part I, VI) | Verified | Op 1 and Op 2: each agent, called by name, reported model `claude-opus-5-5`, its preloaded skills, no Agent tool, only its allowed connectors; the command guard blocked a push for all five; the SQL guard blocked a production `LOCK TABLE` from an agent before it reached the database (probe, Op 2), fails closed and passes 7/7 hook tests. Effort is set in each definition (Opus 5.5 accepts all five levels) but an agent can't report its own effort, so that part rests on configuration | lead, 19 Dec |
-| R1.1 | RPC permissions hardening | Partial | Production advisors: `create_profile_for_new_user` (trigger function) is executable by `anon` and `authenticated`; its revoke migration `20261219120000` is written, **not applied**. Also anon-executable by design: `username_available` (sign-up), `walk_share_by_link` (share links). 11 more `security definer` RPCs for signed-in users (lobbies, `search_people`): intended API, but `search_path` pinning and `auth.uid()` checks not yet reviewed | lead, prod read-only, 19 Dec |
-| R1.2 | Migration-history reconciliation | Partial | Production records 11 versions stamped at apply time (e.g. `20261219014557`); the repo has 17 files under other version numbers. 2 production-only entries (`walk_history_grants`, `walk_events_boston_day`) said to be folded into `20261218000000` (**claim**). A verified version map must come before any `migration repair` | lead, prod read-only, 19 Dec |
-| R1.3 | Leaked-password protection | Missing | Advisor: disabled. A dashboard switch, yours to flip | lead, 19 Dec |
-| R1.4 | Controlled test-account creation | Missing | No procedure; real accounts need your approval | — |
-| R1.5 | Deployment-version verification | Unverified | **claim**: live = `f961c994` from `b3b531f` | — |
-| R1.6 | Catalogue write permissions | Partial | Production policy `places` "Add places": INSERT for `authenticated` with `check (true)`; guests sign in anonymously, so any guest can write the shared catalogue | lead, prod read-only, 19 Dec |
-| R1.7 | Concurrency-safe persistence | Partial | Read-merge-write sync (`lib/profile-sync.mjs`); simultaneous saves can still race (`shortcut:` at line 75). OCC vs server-side merge vs event log not yet compared | lead, code read, 19 Dec |
-| R1.8 | Two devices, stale devices, tombstones, offline, guest migration, user isolation | Partial | RLS 23/23 on production with throwaway users (**claim**). Two-device behaviour only in unit tests (**claim**) | — |
-| R2.1 | Discovery cost ($0.29 → ~$0.02) | Partial | **claim**: 12 Place Details + 12 Photos on first browse | — |
-| R2.2 | Hybrid visual system (licensed photos, cartographic previews, illustration, on-demand photos, UGC) | Missing | — | — |
-| R2.3 | API cost report per journey, reconciled with billing | Partial | **claim**: `e2e/budget.spec.mjs` covers discover, open walk, walk, feed, profile; planning, repeat visit and sharing not reported; no billing reconciliation | — |
-| R2.4 | Production performance (bundle, cold/warm, map paint) | Partial | **claim**: 358 KB gz first-load JS, three.js 151 KB on the welcome scene; ~8 s to tiles on simulated slow 4G; no phone measurements | — |
-| R3 | Recommendation system | Partial | **claim**: weights .35/.30/.20/.15; "popularity" counts curated routes a place appears in. No evaluation harness, no constraint/preference split | — |
-| R4 | Opening hours and temporal intelligence | Partial | **claim**: open-on-arrival and unknown hours exist; missing "Closed at your planned time", an open-at-arrival filter with counts, and stop substitution | — |
-| R5 | Walking With as contextual discovery | Partial | **claim**: ranks by company only; no time, neighbourhood or interests | — |
-| R6 | Off-route handling | Missing | **claim** | — |
-| R7 | Partial, interrupted and manual walks | Partial | **claim**: full finish, manual log and reload-resume exist; ending early saves nothing | — |
-| R8 | Feed as a next-walk engine | Partial | **claim**: functional (requests, invite link, Try this walk, Save for later, labelled Explore); strategic value unproven | — |
-| R9 | Your Boston and return | Partial | **claim**: history, log, export, delete, Next up; Profile hierarchy unchallenged | — |
-| R10 | Colour cameos and noticing | Unverified | **claim**: optional, once a walk, on a calm leg; never tried on a street | — |
-| R11 | Analytics and H1–H6 framework | Missing | **claim**: only `walk_events` (start/finish per day); browse-only visitors invisible; no dev-traffic exclusion | — |
-| R12 | Catalogue integrity and sparse areas | Partial | See R1.6; sparse-area fallback exists (**claim**) | — |
+| R1.1 | RPC permissions hardening | Partial | Every `security definer` function pins `search_path`. Keep `username_available` and `walk_share_by_link` (anon by design), the lobby RPCs and `search_people`. Revoke `create_profile_for_new_user`: migration `20261219120000` written, **not applied** (anon can still execute it). Any session can inflate a route's popularity count via `complete_shared_route` | engineer, reviewer, prod read-only, 19 Dec |
+| R1.2 | Migration-history reconciliation | Partial | Verified map: 8 production versions match repo files; production's `walk_history_and_events` + `walk_history_grants` + `walk_events_boston_day` equal repo `20261218000000` (plus a one-off test-row delete); the 7 repo files before 3 Dec are applied but unrecorded. Proposed: rename repo files to production versions and record the 7 as applied, no re-run (the renamed set replays in PGlite with RLS 23/23). Commands in the engineer's audit §6; needs your approval | engineer, PGlite + prod read-only, 19 Dec |
+| R1.3 | Leaked-password protection | Missing | Advisor: disabled. A dashboard switch, yours to flip | lead, reviewer, 19 Dec |
+| R1.4 | Controlled test-account creation | Partial | Procedure written (QA baseline §8: two accounts, iPhone Safari + Mac Chrome on the mock dev server, 12 steps, cleanup). Not run: needs your approval | QA, 19 Dec |
+| R1.5 | Deployment-version verification | Verified | See "Deployed" above (curl and local builds) | QA, 19 Dec |
+| R1.6 | Catalogue write permissions | Partial | `places` holds only Google place IDs that stops reference; curated routes can't be changed by clients. Four client paths insert, and any session including guests can insert junk of any length (a 100 kB id was accepted in PGlite). Revoking insert alone breaks Save walk. Proposed: an `ensure_places` function with format, batch and daily limits (drafted and tested in PGlite), then drop the insert policy. Needs approval | engineer, 19 Dec |
+| R1.7 | Concurrency-safe persistence | Partial | Reproduced: the simultaneous-save race (D6, L1) and deterministic merge losses: re-heart or re-plan reverts for signed-in users (D2, L3), a list edited on two phones keeps one edit (D7, L4), the 500-tombstone cap brings items back (L5), clock skew defeats a delete (L6), a guest's older tab drops a finished walk (D1), an overlapping save undoes "Delete my walk history" (D5). OCC, server-side merge and per-item rows compared by the engineer and the researcher. **Decided (Op 3): per-item rows with server-assigned versions.** Spec in progress | engineer, QA, researcher, 19 Dec |
+| R1.8 | Two devices, stale devices, tombstones, offline, guest migration, user isolation | Partial | Database isolation verified: RLS 28/28 on production in rolled-back transactions. Device side not met: sign-out leaves history for the next guest (D4); signing up creates a new user, so a guest's server rows are orphaned and logged-walk photos become unreadable (L8); an app opened offline never syncs until reload and the finish card says "saving" forever (D8); walk events are not retried (L10). Test plan T1–T12: QA baseline §7 | QA, engineer, researcher, 19 Dec |
+| R1.9 | Privacy promises (added by the lead from wave 1) | Partial | Guest copy "saved in this browser only" is false: Start and Log a past walk write to the server under an anonymous account (H3). "Delete my walk history" leaves logged walks, their photo rows and uploaded files although the confirmation says photos are removed; export omits activities, and a guest's omits their events. Deleting a draft deletes every activity with the same title. Logged-walk uploads keep EXIF (GPS, time, device) and the original filename | reviewer, engineer, photo researcher, lead (code), 19 Dec |
+| R2.1 | Discovery cost ($0.29 → ~$0.02) | Partial | The details lookups request only `photos` (`lib/place-profile.mjs`), which Google bills as the free IDs-only SKU; the cost is photo loads: 2 at rest ($0.014), 12 at e2e depth ($0.084), 50 on a full scroll ($0.35). The "$0.29" priced details at Pro. Recommended: no Google calls on the list. Not built | photo researcher, reviewer, lead (code), 19 Dec |
+| R2.2 | Hybrid visual system | Missing | Researched: own covers (team-walked photos or a commissioned photographer) or a code-drawn route illustration; Google content only when a stop is opened (Places UI Kit trial). Waiting on your decisions | photo researcher, 19 Dec |
+| R2.3 | API cost report per journey, reconciled with billing | Partial | Mock counts at the meter's prices: discover $0.288, open a walk $0.024, start to finish $0.094, repeat visit ≈ $0.17 (every card re-fetched), open a share link $0.024, two-anchor planning $0.085, feed and profile $0. The meter's prices are wrong: details at Pro, URLs counted instead of image loads, no map-load line. Not covered: creating a share link, a third stop, Near me, the Google map itself. No billing reconciliation (needs a capped live session, your approval) | QA, photo researcher, 19 Dec |
+| R2.4 | Production performance | Partial | Mock: 318 kB gz JS for modern browsers on `/` (358 kB counts noModule polyfills they don't download); three.js 151 kB gz, lazy, doesn't delay the map. Simulated slow 4G, cold: welcome 4.9 s, first map tile 6.8–7.8 s; warm 0.7–0.8 s. The hidden Log page mounts a Google map on every load (likely a second billed map load live, unverified). Not measured on a phone or with Google's map | QA, reviewer, 19 Dec |
+| R3 | Recommendation system | Partial | Right now ignores time and day: at 3 am on a Sunday it offers "Good for right now" (`minutesLeft` floors at 60 between midnight and 6 am). Weights .35/.30/.20/.15 not evaluated; no constraint/preference split | reviewer, 19 Dec |
+| R4 | Opening hours and temporal intelligence | Partial | An Open now / Open then filter with counts already exists (54 → 45). "Open now" keeps unknown and closing-soon stops; no stop substitution; "closed at your planned time" missing | reviewer, 19 Dec |
+| R5 | Walking With as contextual discovery | Partial | Ranks by company only | reviewer, 19 Dec |
+| R6 | Off-route handling | Missing | 400 m off route shows only "Head toward the next stop · in 0.4 mi" (mock legs) | reviewer, 19 Dec |
+| R7 | Partial, interrupted and manual walks | Partial | Ending early saves nothing lasting (C1). History records the planned stops, miles and minutes, not what was walked; the finish-card pick and real duration are never saved (H2). On desktop the Map tab silently discards a walk in progress (H1). Reload resumes but says "Walk ended" (M1); the photo run is lost on resume, so walks' photos mix (M2). Log a past walk fails offline (M4). Finishing twice still makes one entry (verified) | reviewer, engineer, 19 Dec |
+| R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
+| R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
+| R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). Never tried on a street | reviewer, 19 Dec |
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data is test traffic (H4). First-party design researched; spec in progress | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
+| R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested | photo researcher, lead (counts), 19 Dec |
 | R13 | Design transformation across all journeys | Partial | Walking researched in depth; six journeys had a light Mobbin pass (19 Dec). Design Arc and SVG Lab are not installed here | lead, 19 Dec |
-| R14 | Remaining usability defects | Partial | **claim**: see gap analysis §3 and readiness open items | — |
-| V | Physical-device and real-world protocol; 10 outside testers | Missing | — | — |
+| R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2) | reviewer, 19 Dec |
+| V | Physical-device and real-world protocol; 10 outside testers | Missing | Two-device procedure written (QA §8); pre-registered metrics and H1–H6 decision rules proposed (researcher §6). Recruitment and the real-walk protocol not written | QA, researcher, 19 Dec |
 
 ## Decisions waiting on you
 
-1. Apply the revoke for `create_profile_for_new_user` to production (migration `20261219120000`, already written).
-2. Turn on leaked-password protection (Supabase dashboard → Auth).
-3. Approve test accounts for the two-device sync check, once the QE has written the procedure.
-4. Later, after the team brings a verified version map: repair the migration history.
+Production (each needs your yes; the team prepares the exact SQL or command, its effect, rollback and cost):
+1. Apply the revoke migration `20261219120000`.
+2. Turn on leaked-password protection.
+3. Reconcile the migration history (R1.2).
+4. Create two test accounts for QA's two-device check, then delete them (R1.4).
+5. Delete the test traffic: 43 anonymous users and the 59 walk events from 02:00–05:00 UTC 19 Dec.
+6. Keep test traffic out from now on: a separate free Supabase project for development and scripts.
+7. Move production off the Free plan before the January pilot (Free projects pause after a week without activity).
 
-## Next: P0 with the team
+Product, privacy and cost (after wave 2's directions and specs):
+8. Sync design: per-item rows (decided on evidence), unless you want the one-day stopgap first.
+9. Ending a walk early saves a partial walk; and what happens to a walk ended with zero stops.
+10. Sign-out on a shared browser; whether a guest's walks follow them into an account; deletion versus an offline phone.
+11. Analytics defaults: consent, EU visitors, retention, the definition of a "second walk".
+12. Discovery imagery and Google terms: no Google photos on the list, the cover source, replacing stored Google content in `routes.json`, the attribution exception to DESIGN.md, a Places UI Kit trial, a capped live billing check, the daily photo quota.
 
-- **Wave 1, in parallel, read-only:** critical reviewer (independent baseline against the programme); quality engineer (suites, build, deploy version, cost per journey, two-device test plan); researcher (persistence concurrency models and privacy-safe analytics; then photo strategy and recommendations for P1); engineer (audit of sync, catalogue writes, RPCs, migration map).
-- **Wave 2:** engineer's three persistence options and analytics design → your decisions where needed → build with tests.
-- **Wave 3:** review and QA in parallel, refine, record here.
+## Next: P0 wave 2
+
+- **In progress:** engineer, spec for per-item sync and the analytics foundation (`docs/designs/2026-12-19-p0-sync-foundation.md`, `…-p0-analytics-foundation.md`); designer, durability and trust directions (`docs/designs/2026-12-19-durability-experience.md`).
+- **Starting:** P0 defects that need no decision, in worktree `../Routable-p0-fixes` on `fix/p0-integrity`: navigation never ends a walk (H1), deletes by id not title, logged-walk uploads stripped of EXIF and the original filename.
+- **Then:** your decisions → build the sync foundation, tests first (PGlite for SQL) → independent review and QA → production steps one at a time with your approval.
 
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 3 · 2026-12-19 · P0 wave 1: baseline review, QA, research, engineering audit
+
+- **Requirements:** R1.1–R1.8, R2.1–R2.4, R7, R11 (with a full independent baseline across R3–R14).
+- **Agents:** critical reviewer (independent baseline, read-only), quality engineer (suites, build, live version, cost, sync test design), researcher ×2 (persistence and analytics; photography and Google cost), engineer (persistence map, designs, PGlite, catalogue, RPCs, migration map, analytics today).
+- **Research and sources:** `docs/research/2026-12-19-p0-persistence-and-analytics.md` (CloudKit change tags, Postgres `on conflict` atomicity, Supabase anonymous-auth conversion, Garmin/Polarsteps/Strava precedents, HEART, Kaplan–Meier, Wilson intervals, Faulkner 2003); `docs/research/2026-12-19-r2-photography-and-cost.md` (Google Places SKUs and terms, image-in-choice research, Mobbin journeys). Firecrawl used 3 scrapes of the user's credits where WebFetch failed. Two fetched pages carried instructions aimed at AI agents (Supabase docs, Linear); not acted on.
+- **Alternatives and decision:** persistence by (a) version column with conditional update, (b) transactional server-side merge, (c) per-item rows with server versions, or an append-only event log. Both the engineer and the researcher rejected (b): merge rules written twice, in JS and PL/pgSQL. **Lead's decision: (c) per-item rows with server-assigned versions.** Losing argument (engineer): ship (a) now, (c) later with R7; (a) is a one-day change with an in-repo precedent (`edit_lobby`). Set aside because production has one synced profile (no urgent exposure), (a) still orders conflicts by device clocks, and R7 would force a second migration.
+- **Before/after evidence:** baseline only. Reports: `docs/engineering/2026-12-19-p0-audit.md`, `docs/reviews/2026-12-19-qa-baseline.md`; the reviewer's findings are summarised in the register (C1, H1–H5, M1–M12, L1–L6, O1–O3) with screenshots and scripts in the session scratchpad (not kept).
+- **Code changes:** none to the product. Team: SQL guard fails closed; turn caps 300.
+- **Tests and real results:** `npm test` 269/269, hooks 7/7, e2e 47/47 (33 s), build passes. Scratch probes reproduced the merge losses independently three times (engineer 6/6, researcher 5/5, QA's replays). PGlite replays all 17 migrations; RLS 23/23 there; production RLS 28/28 rolled back.
+- **Privacy and security:** QA ran two `BEGIN … ROLLBACK` checks on production before the lead's SELECT-only note reached it; before and after counts matched (62 users, 1 profile, 59 events) and no test rows remained. Everything else on production was plain SELECTs. Findings: R1.9 (false guest promise, incomplete delete and export, delete by title, EXIF on uploads), D4 (sign-out leaves history), L8 (guest rows orphaned on sign-up).
+- **API cost:** no live Google calls. Mock counts in R2.1 and R2.3.
+- **Accessibility:** axe clean on 8 of 11 states; 3 issue types (a broken `aria-controls`, an obscured `.nav-more` target, 22×22 pins); focus loss on view changes; 200% text clips primary actions.
+- **Independent review:** scores (0–4): reliability and control 1, accessibility and legibility 2, visual excellence 2 (judgement only; the impeccable critique wasn't run), relevance 2, emotional clarity and agency 2, privacy, cost and performance 1.
+- **Limitations:** no live Google, no billing report, no physical device, no signed-in journeys, no real walk. The reviewer stopped at its turn cap once and was resumed.
+- **Deployment status:** none.
+- **Next opportunity:** the sync foundation (R1.7, R1.8, R7) and truthful records, with the P0 defect fixes alongside.
 
 ### Op 2 · 2026-12-19 · Agent runtime check and SQL guard
 
