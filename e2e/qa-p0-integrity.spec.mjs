@@ -269,6 +269,20 @@ test.describe("photos", () => {
     expect(serverWrites(sb).slice(before)).toEqual([]);
   });
 
+  // regression: photos are now redrawn before any request; a good photo still saves, once, as a JPEG under the account
+  test("Log a walk, signed in: after a refusal, Save writes the walk once and uploads only the good photo, as a JPEG", async ({ page }) => {
+    const sb = await signIn(page);
+    await page.goto("/");
+    await toLogDetails(page);
+    await page.locator(".log-photo-picker input[type=file]").setInputFiles([heic, { name: "harbor.png", mimeType: "image/png", buffer: png }]);
+    await expect(page.getByRole("img", { name: "Photo 1 of 1" })).toBeVisible();
+    await page.getByRole("button", { name: "Save walk" }).click();
+    await expect.poll(() => sb.log.filter(entry => entry.method === "POST" && entry.path.startsWith("/storage/v1/")).length).toBe(1);
+    const upload = sb.log.find(entry => entry.method === "POST" && entry.path.startsWith("/storage/v1/"));
+    expect(upload.path).toMatch(/^\/storage\/v1\/object\/activity-photos\/acct-1\/[^/]+\/[0-9a-f-]+\.jpg$/); // never the file's own name
+    expect(sb.log.filter(entry => entry.method === "POST" && entry.path === "/rest/v1/activities")).toHaveLength(1);
+  });
+
   test("Log a walk: a broken JPEG on its own is refused by name, with what to add instead", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "See the walks" }).click();
@@ -287,6 +301,19 @@ test.describe("photos", () => {
     await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveText("That photo couldn’t be opened. Choose a JPEG copy instead; most photo apps can export one.");
     await expect(page.getByRole("button", { name: "Sailboat" })).toHaveAttribute("aria-pressed", "true");
     expect(sb.log.filter(entry => entry.path.startsWith("/storage/v1/") && entry.method !== "GET")).toEqual([]);
+  });
+
+  // regression: the picture is now redrawn before upload; a good one still uploads once, as a JPEG in the account's folder
+  test("profile picture: a good photo saves as one JPEG upload under the account's folder", async ({ page }) => {
+    const sb = await signIn(page);
+    await page.goto("/");
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("button", { name: "Edit profile" }).click();
+    await page.locator(".profile-avatar-upload input[type=file]").setInputFiles({ name: "me at the pier.png", mimeType: "image/png", buffer: png });
+    await expect(page.getByRole("img", { name: "Custom profile preview" })).toBeVisible();
+    await page.getByRole("button", { name: "Save profile" }).click();
+    await expect.poll(() => sb.log.filter(entry => entry.method === "POST" && entry.path.startsWith("/storage/v1/")).map(entry => entry.path))
+      .toEqual([expect.stringMatching(/^\/storage\/v1\/object\/profile-avatars\/acct-1\/[0-9a-f-]+\.jpg$/)]);
   });
 
   // Defect (QA 2026-12-19, low): the profile picture's file-type message still says "image" (lib/profile-avatar.mjs).
