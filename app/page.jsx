@@ -1393,6 +1393,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     if (walk.category === "Logged excursion") {
       if (walk.activityId) { await deleteLoggedExcursion({ activityId: walk.activityId, photoPaths: walk.photoPaths ?? [] }); void refreshSharedRoutes(); }
     } else if (supabaseReady && client) await deleteSavedOuting(client, walk);
+    if (savedOuting.current?.id === walk.outingId) savedOuting.current = null; // its row is gone: never reuse that id
     updateProfile(old => ({
       removed: [...(old.removed ?? []), walk.id, ...old.completions.filter(item => item.walkId === walk.id).map(item => item.id)],
       customWalks: old.customWalks.filter(item => item.id !== walk.id),
@@ -1814,7 +1815,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       notice = "Walk saved.";
     }
     const result = await createWalk(outingId);
-    if (result) setPlanNotice(notice + (typeof result === "string" ? result : ""));
+    if (!result) return;
+    savedOuting.current = null; // the cache is only for a retry after the route step fails: a later save makes its own row
+    setPlanNotice(notice + (typeof result === "string" ? result : ""));
   }
 
   async function createWalk(outingId = null) {
