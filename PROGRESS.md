@@ -73,7 +73,7 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
       - **D1:** custom email sending from a domain you own, through a free email service.
         - You create that account, and you paste its key into Supabase's SMTP settings, because a key is a credential the team never enters.
         - The team gives you every other value and then checks it works.
-        - **19 Dec, 21:37 UTC:** the founder connected Supabase to Resend, not Gmail (founder's message). Resend sends only to its own account's address, from `onboarding@resend.dev`, until a domain is verified in Resend, so testers would get nothing without one. Asked whether a domain is verified. The Auth logs show the configuration reloading and the email limit moving off the built-in sender's 2 an hour. The test sign-up is still to come; at 21:39 there had been no sign-up or email since the morning.
+        - **19 Dec, 21:37 UTC:** the founder connected Supabase to Resend, not Gmail (founder's message). Resend sends only to its own account's address, from `onboarding@resend.dev`, until a domain is verified in Resend, so testers would get nothing without one. Asked whether a domain is verified. Decision 17 keeps testers as guests, so this no longer blocks the pilot. Until it's fixed, only the team can confirm an account by email. The Auth logs show the configuration reloading and the email limit moving off the built-in sender's 2 an hour. The test sign-up is still to come; at 21:39 there had been no sign-up or email since the morning.
         - **Unsettled:** whether a guest becoming an account by email needs "manual linking" turned on.
           - Supabase's anonymous sign-in guide says converting a guest needs it.
           - The engineer reads the identity-linking guide as needing it only for OAuth.
@@ -100,7 +100,10 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
     - **Ending from the bar on another screen:** show the walk's finish card, the same landing as End on the walk (recommended), or stay put with a short "Walk ended" note.
     - **Reopening within 12 hours with a walk still on:** go straight back into the walk (recommended), or to the walk list with the bar.
 
-17. From the sync re-review (Op 17, F33); asked 19 Dec. **Should every pilot tester create an account when they join?**
+17. ~~From the sync re-review (Op 17, F33).~~ **Decided 19 Dec ("No, keep guests"):** testers stay guests, and Profile gets a place to re-enter the tester code.
+    - A tester whose browser loses the code isn't counted until they re-enter it or reopen their personal link. That can only push the gate toward "no". The memo records this before any data, and re-entries are reported next to the gate.
+    - Before testers start, check on a real iPhone whether an app added to the home screen keeps the code. If it doesn't, the tester instructions say to enter the code in Profile there.
+    - The question was **whether every pilot tester should create an account when they join**:
     - **Yes (recommended):** a tester's returns then count from any device, after Safari clears its storage, and from the home-screen app. Each tester signs up once and confirms by email, so the email sender has to reach them first.
     - **No:** testers stay guests, and Profile gets a place to re-enter the code. A tester whose phone loses the code counts as someone new unless they notice.
 

@@ -14,6 +14,7 @@ The founder fixed these rules before the first outside tester and before analyti
 - **Who counts.** Only enrolled testers count toward the gate. Each tester opens a personal link once, and their events carry that tester code. The table linking each code to a name stays in the tester sheet, never in the database. Numbers for all traffic are secondary.
 - **Switching off.** Someone who switches analytics off sends one last "analytics off" note and nothing after it. From that day they count as *not observed*, not as *not returning*.
 - **What the gate is.** On 31 January it is an existence check with counts and their denominators ("1 of 10"), not a rate: most testers' 30-day windows will still be open.
+- **Testers stay guests** (decision 17). A tester counts only while their browser keeps the tester code. Safari can clear it after 7 days away, and an app added to the home screen may not have it at all. Until the tester re-enters the code in Profile or reopens their personal link, their walks don't count. This can hide a real return, so it can only push the gate toward "no", never toward "yes". How many codes were re-entered in Profile is reported next to the gate.
 
 ## What gets recorded
 
