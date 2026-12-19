@@ -215,3 +215,39 @@ ok("metric views aren't reachable with client roles", Boolean(priv), priv ?? "")
 const pruned = (await db.query(`select private.analytics_prune() n`)).rows[0].n;
 ok("retention prune runs (nothing here is 13 months old)", pruned === 0);
 
+
+// --- the walking bar's events (docs/designs/2026-12-19-walking-bar.md §14): enums and counts only, anything else refused ---
+const bar = (name, props) => ev(name, { walk_session: "s", ...props });
+const barOk = [
+  bar("walk_left", { via: "all_walks" }),
+  bar("walk_resumed", { where: "bar", minutes_away: "2_7" }),
+  bar("walk_resumed", { where: "reload", minutes_away: "31_plus" }),            // after a reload finds an ended walk (durability)
+  bar("walk_end_opened", { where: "bar", stops_reached: 2, has_memories: false }),
+  bar("walk_ended", { where: "bar", status: "ended_early", stops_reached: 2, stops_total: 5, reason: "user" }),
+  bar("walk_ended", { status: "ended_early", stops_reached: 1, stops_total: 4, reason: "replaced" }),
+  bar("walk_replace_asked", { via: "link", stops_reached: 2 }),
+  bar("walk_replace_confirmed", { via: "walk_this", stops_reached: 0 }),
+  bar("walk_replace_cancelled", { via: "lobby", stops_reached: 3 }),
+  bar("walk_restored", { minutes_since_save: "0_1", landing: "link" })];
+const barBad = {
+  "via outside the enum": bar("walk_left", { via: "home" }),
+  "via as a number": bar("walk_left", { via: 3 }),
+  "where in another case": bar("walk_resumed", { where: "Bar" }),
+  "reopen (one name: reload)": bar("walk_resumed", { where: "reopen" }),
+  "raw minutes, not a bucket": bar("walk_resumed", { minutes_away: 45 }),
+  "the old minutes_since_end": bar("walk_resumed", { minutes_since_end: 12 }),
+  "end opened from elsewhere": bar("walk_end_opened", { where: "profile" }),
+  "where: replace (reason says it)": bar("walk_ended", { where: "replace", reason: "replaced" }),
+  "an unknown end reason": bar("walk_ended", { reason: "signout" }),
+  "replace via the feed": bar("walk_replace_asked", { via: "feed", stops_reached: 1 }),
+  "a stop name in a count": bar("walk_replace_confirmed", { via: "start", stops_reached: "Granary_Burying_Ground" }),
+  "a landing outside the enum": bar("walk_restored", { minutes_since_save: "8_30", landing: "home" }),
+  "a bucket outside the shape": bar("walk_restored", { minutes_since_save: "61_plus", landing: "walk" })};
+const barRes = (await as(G, `select public.log_events($1::jsonb) j`, [JSON.stringify(barOk)])).rows[0].j;
+const barLeaks = [];
+for (const [what, row] of Object.entries(barBad)) {
+  const r = (await as(G, `select public.log_events($1::jsonb) j`, [JSON.stringify([row])])).rows[0].j;
+  if (r.invalid !== 1) barLeaks.push(`${what}: ${JSON.stringify(r)}`);
+}
+ok("walking bar: its 10 events are accepted with their enums and counts; 13 values outside them are refused",
+  barRes.inserted === barOk.length && barRes.invalid === 0 && barLeaks.length === 0, `${JSON.stringify(barRes)}; accepted: ${barLeaks.join(" | ")}`);

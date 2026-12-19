@@ -4,7 +4,8 @@
 begin;
 
 -- 1. What may be logged: event names and, per event, the prop keys allowed. Values are booleans, whole numbers or short
---    tokens with no spaces, so free text and coordinates (decimals) can't get in. Changing the list = replacing this.
+--    tokens with no spaces, so free text and coordinates (decimals) can't get in. Where a prop has a rule, its value must
+--    also be one of the listed strings, or a whole number ("int"). Changing the list = replacing this.
 create or replace function private.analytics_event_ok(p_name text, p_props jsonb)
 returns boolean language sql immutable set search_path = '' as $$
   with spec as (select '{
@@ -15,9 +16,14 @@ returns boolean language sql immutable set search_path = '' as $$
       "walk_created": ["anchors", "stops"],
       "walk_started": ["walk_session", "walk_id", "source_kind", "origin", "prompt", "ms_since_open", "condition"],
       "walk_resume_offered": ["walk_session", "where"],
-      "walk_resumed": ["walk_session", "where", "minutes_since_end"],
-      "walk_end_opened": ["walk_session", "stops_reached", "has_memories"],
-      "walk_ended": ["walk_session", "status", "stops_reached", "stops_total", "ms_since_start", "minutes", "kept", "reason"],
+      "walk_resumed": ["walk_session", "where", "minutes_away"],
+      "walk_end_opened": ["walk_session", "stops_reached", "has_memories", "where"],
+      "walk_ended": ["walk_session", "status", "stops_reached", "stops_total", "ms_since_start", "minutes", "kept", "reason", "where"],
+      "walk_left": ["walk_session", "via"],
+      "walk_replace_asked": ["walk_session", "via", "stops_reached"],
+      "walk_replace_confirmed": ["walk_session", "via", "stops_reached"],
+      "walk_replace_cancelled": ["walk_session", "via", "stops_reached"],
+      "walk_restored": ["walk_session", "minutes_since_save", "landing"],
       "walk_deleted": ["where", "status", "had_photos"],
       "walk_logged": ["walk_session", "days_ago", "has_photos"],
       "saved": ["what", "where", "walk_id"],
@@ -48,7 +54,19 @@ returns boolean language sql immutable set search_path = '' as $$
       "history_delete_failed": ["scope", "kind"],
       "history_reset_applied": ["removed_local", "kept_in_progress"],
       "analytics_off": []
-    }'::jsonb as allowed)
+    }'::jsonb as allowed,
+    -- the walking bar's props (docs/designs/2026-12-19-walking-bar.md §14); minutes use memory_viewed's age_bucket shape
+    '{
+      "walk_left": {"via": ["all_walks", "back", "tab", "link", "other"]},
+      "walk_resumed": {"where": ["bar", "list_card", "link", "reload", "finish", "walk_page"],
+                       "minutes_away": ["0_1", "2_7", "8_30", "31_plus"]},
+      "walk_end_opened": {"where": ["walk", "bar"]},
+      "walk_ended": {"where": ["walk", "bar"], "reason": ["user", "timeout", "replaced"]},
+      "walk_replace_asked": {"via": ["start", "link", "walk_this", "lobby", "profile"], "stops_reached": "int"},
+      "walk_replace_confirmed": {"via": ["start", "link", "walk_this", "lobby", "profile"], "stops_reached": "int"},
+      "walk_replace_cancelled": {"via": ["start", "link", "walk_this", "lobby", "profile"], "stops_reached": "int"},
+      "walk_restored": {"minutes_since_save": ["0_1", "2_7", "8_30", "31_plus"], "landing": ["walk", "link"]}
+    }'::jsonb as rules)
   select coalesce(spec.allowed ? p_name, false)
      and jsonb_typeof(p_props) = 'object'
      and pg_column_size(p_props) <= 2048
@@ -60,7 +78,10 @@ returns boolean language sql immutable set search_path = '' as $$
                    and abs((e.value #>> '{}')::numeric) < 1000000000)
                or (jsonb_typeof(e.value) = 'string' and (e.value #>> '{}') ~ '^[A-Za-z0-9_:.-]{1,64}$'
                    -- no clock inside a token, such as a Date.now() id (review F8); UUIDs are random, so set aside first
-                   and regexp_replace(e.value #>> '{}', '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', '', 'gi') !~ '[0-9]{10}')))
+                   and regexp_replace(e.value #>> '{}', '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', '', 'gi') !~ '[0-9]{10}'))
+          or (spec.rules -> p_name) ? e.key and not case jsonb_typeof(spec.rules -> p_name -> e.key)
+               when 'array' then jsonb_typeof(e.value) = 'string' and (spec.rules -> p_name -> e.key) ? (e.value #>> '{}')
+               else jsonb_typeof(e.value) = 'number' end)
   from spec
 $$;
 revoke all on function private.analytics_event_ok(text, jsonb) from public, anon, authenticated;
