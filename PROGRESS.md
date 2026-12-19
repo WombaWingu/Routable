@@ -101,7 +101,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **In progress:**
   - critical reviewer: independent review of `fix/p0-integrity` (`75816ef..0df2207`);
   - a second critical reviewer, in a fresh context: independent review of the two specs before any build;
-  - engineer, in `../Routable-sync` (`feat/p0-sync`): the SQL and its tests only (Op 10). No client code until the spec review is in.
+  - The SQL foundation is done on `feat/p0-sync` and verified (Op 11). The client build waits for the spec review.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -117,6 +117,40 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 11 · 2026-12-19 · Sync and analytics SQL in the repo, tested on Postgres 17 (`feat/p0-sync`)
+
+- **Agent:** engineer, in `../Routable-sync`. Six commits, `e68c8dc..8633480`, local only.
+- **What changed:**
+  - `supabase/tests/pglite.mjs` holds the Supabase stand-ins, and five `*.test.mjs` suites run under `npm test` on PGlite 0.3.16 (Postgres 17.5).
+  - Two migrations carry provisional names: `20261219190000_profile_items.sql` and `20261219190100_analytics_events.sql`. Production stamps the real versions when they're applied.
+  - Each migration was first committed exactly as specified, so the later fixes show as separate diffs.
+- **Fixes, each with a test that failed first:**
+  - **`interrupted` is dropped** from the walk status check (the lead's decision).
+  - **The database refuses an event id that carries a time of day.** A new check requires the id's first 48 bits to be a whole day in milliseconds. Before the fix, ids at 13:37:12.345 and a random v4 id were both stored. The client must now send day-truncated v7 ids.
+  - **"Delete my walk history" erases the person's analytics** in the same transaction (decision 12).
+- **Postgres 17:**
+  - The one failure on 17 was the test's own date read, which is now portable.
+  - A test fails if PGlite ever stops reporting 17.x.
+  - A sweep found no Postgres 18 or 19 features in either migration.
+- **Results** (the lead re-ran `npm test` in the worktree, exit 0):
+
+  | Run | Before (`881a990`) | After (`8633480`) |
+  |---|---|---|
+  | Main | 269/269 | 359/359 |
+  | Hooks | 7/7 | 7/7 |
+
+  - The 90 new tests: migrations 3, profile items 47, interleavings 4, backfill 10, analytics 26.
+  - The engineer also ran `npm run build` (passes) and `npm run e2e` (47 passed). The e2e run rewrote 18 tracked screenshots, which were restored; the tree is clean.
+- **Production:** untouched. The lead read it at 18:42 UTC:
+  - no users created, no sign-ins and no walk events since the deletion;
+  - one existing account (not anonymous, signed in since 11 Dec) saved its profile at 18:35 UTC;
+  - history is still 19.
+- **Not checked:**
+  - lock contention (PGlite has one connection);
+  - the reset with only the first migration applied (shown by a one-off script, not a test).
+- **For the spec revision:** the engineer listed where both specs now differ from the code. It covers `interrupted`, the reset's analytics step, the new check, the test counts and a wrong line about `uuid_extract_timestamp`.
+- **Later, with your yes:** apply the two migrations in order and rename them to production's stamps.
 
 ### Op 10 · 2026-12-19 · Sync build started: worktree, PGlite on Postgres 17, the first finding
 
