@@ -63,6 +63,8 @@ Call the agent by name (`subagent_type`). Don't override its model or effort per
 
 Production database changes (migrations, migration-history repair, policies, functions, Auth settings such as leaked-password protection), creating real accounts, deploys, pushes and PRs, live Google runs (`npm run dev:live`, `playwright.live.mjs`), any paid tool or service, messages or publishing outside this machine. Prepare the exact command or SQL, its effect, its rollback and its cost before asking.
 
+After a yes, run the change once inside `BEGIN … ROLLBACK` first, then for real. A migration applied through MCP `apply_migration` is stamped with the time it ran: rename the repo file to that version in the same commit, so `supabase_migrations.schema_migrations` keeps matching `supabase/migrations` (reconciled 2026-12-19).
+
 ## Recording
 
 After each substantial operation, add an entry to `PROGRESS.md` → Operations log using its template (requirements, agents, research and sources, alternatives, decisions and rationale, before/after evidence, code changes, tests and real results, privacy and security, API cost, accessibility, independent review findings, limitations, deployment status, next opportunity), and update the register rows it touched with their new class and evidence. Keep development, deployment, real-world observation and demonstrated user value apart.
