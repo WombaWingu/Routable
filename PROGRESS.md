@@ -78,6 +78,14 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
           - The browser keeps a tester's walks, guest session and tester code under the app's address, so moving the app after testers start would strand that data.
           - Without a domain, Google sign-in shows `<project-id>.supabase.co`, which Supabase warns doesn't inspire trust.
           - The free stopgap is a dedicated Gmail account as the sender, through an app password (500 a day). Google says app passwords aren't recommended.
+        - **Decided 19 Dec: a Gmail sender for now** ("Gmail sender for now").
+          - **Setup, by the founder:** a dedicated Gmail account with 2-Step Verification and an app password, then Supabase custom SMTP: `smtp.gmail.com`, port 465, the Gmail address as username and sender, sender name "Routable". The app password goes only into Supabase's SMTP field.
+          - **Checked at the same time:**
+            - Site URL and Redirect URLs cover `https://routable.boston-routable.workers.dev`. Every sign-up and reset link from `app/auth-gate.jsx` asks for that address; without it, links fall back to the Site URL.
+            - "Confirm email" is on.
+          - **What the app already does:** its client uses the implicit flow, so a confirmation link works even when opened in another browser, such as a mail app's.
+          - **Test:** sign up on the live app with the sender address itself. That account joins `team_ids`. The lead then checks the Auth logs.
+          - **If a domain is bought later:** move the app to it before outside testers start, or accept that guests' on-device data stays behind on the old address.
       - **D2:** the memo's gate governs 31 January; decision 12 governs the 30-day north star. Each is reported next to the other.
       - **D3:** testers are counted by tester codes, each from a personal link opened once.
       - **D4:** switching analytics off sends one last note, so that person counts as not observed.
