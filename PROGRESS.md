@@ -42,7 +42,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). Never tried on a street | reviewer, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21) | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap can go live. m2 waits for M1. Switching on waits for H1, M5 (decision 19), the client fixes M3 and M4, random codes and a real-iPhone check | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
 | R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested | photo researcher, lead (counts), 19 Dec |
 | R13 | Design transformation across all journeys | Partial | Walking researched in depth; six journeys had a light Mobbin pass (19 Dec). Design Arc and SVG Lab are not installed here | lead, 19 Dec |
 | R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2) | reviewer, 19 Dec |
@@ -107,10 +107,14 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
     - **Yes (recommended):** a tester's returns then count from any device, after Safari clears its storage, and from the home-screen app. Each tester signs up once and confirms by email, so the email sender has to reach them first.
     - **No:** testers stay guests, and Profile gets a place to re-enter the code. A tester whose phone loses the code counts as someone new unless they notice.
 
-18. ~~From the sync fixes (Op 20).~~ **Decided 19 Dec ("Yes, all three"), as recommended,** and written into the memo's dated section. The engineer built it in `b9e28bc` (Op 21). The rules were:
+18. ~~From the sync fixes (Op 20).~~ **Decided 19 Dec ("Yes, all three"), as recommended,** and written into the memo's dated section. The engineer built it in `b9e28bc` (Op 21). The re-check found the final day is 8 February, not 7 (Op 22): a walk dated 31 January can still arrive on 7 February. The memo is corrected. The rules were:
     - **Activation and social conversion count browsers, not people** (recommended). Counting people split one guest into two, so both read about 0 (F24). A person who uses two browsers counts twice.
     - **The gate's breakdown counts a tester under every cue that led to a qualifying start** (recommended). The sub-counts can then add up to more than the total. Before, the pick depended on row order (F26).
     - **Events may arrive up to 7 days late** (recommended; the engineer built 2). A phone that stays offline for a few days then doesn't turn a real return into a "no". A late walk can almost only add a return, so a "yes" on 31 January stands, and a "no" becomes final on 7 February instead of 2 February.
+
+19. From the re-check (Op 22, M5); asked 19 Dec. **Which walks count for a tester?**
+    - **Every walk by someone who has used the code** (recommended, as built). Once a browser or account has carried a tester's code, all its walks count, including walks made after the code was lost, once it's typed back in. Codes become random, so nobody can guess one. This catches real returns that the other rule misses, for example after a tester signs out and back in.
+    - **Only walks made while the code was on the phone.** Simpler and strictly cautious, but it misses those returns.
 
 Product, privacy and cost (after wave 2's directions and specs):
 9. Sync design: per-item rows, now specified (`docs/designs/2026-12-19-p0-sync-foundation.md` §14, Op 9).
@@ -158,8 +162,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - engineer: fix pass 3 on `fix/p0-integrity` (Ops 18 and 19), tests first. Then the reviewer re-checks the fixes, QA re-runs, and the branch merges;
-  - critical reviewer: re-check of the sync fixes, `9895657..b9e28bc` (Ops 20 and 21);
-  - sync engineer: the analytics client module, `lib/analytics.mjs`, in new files only (Op 21). Wiring it into the app waits for the walking bar.
+  - sync engineer: M3 and M4 in the analytics client first, then the re-check's SQL fixes (Op 22), tests first. Wiring the client into the app waits for the walking bar.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -182,6 +185,54 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 22 · 2026-12-19 · Re-check of the sync fixes
+
+- **Critical reviewer**, on `feat/p0-sync` `9895657..b9e28bc`. Filed verbatim: `docs/reviews/2026-12-19-p0-sync-recheck.md`.
+  - **Verdict:**
+    - The `walk_events` cap: ready to apply on its own.
+    - m2: not yet. Fix M1 first, and decide M2's number.
+    - Switching analytics on: not yet. It needs:
+      - H1 and M5 settled in the memo, the SQL and the dry run;
+      - M1 fixed;
+      - M3 and M4 fixed in the client;
+      - random tester codes;
+      - the client reviewed;
+      - m2's production dry run;
+      - a check on a real iPhone.
+  - **The four checks:**
+    - A guest still becomes an account with nothing lost: met.
+    - The dry run matches the SQL, but not the memo in two places (H1, M5).
+    - `needs_session` stores nothing: met.
+    - The anon key can grow the erasure table: not met (M1).
+  - **Earlier findings:**
+    - Met: F24–F29, F32 and F36–F39.
+    - Partly met: F30, F31 and F35.
+    - F34: met in the spec, except M3.
+  - **New:**
+    - H1: the database's "unprompted" uses a 7-day window the memo never decided. It can flip the 31 January answer either way.
+    - M1: the publishable key can grow the erasure table without limit.
+    - M2: one guest session can store about 0.76 MB a day.
+    - M3: the client spec contradicts itself on walks recorded before a guest session exists.
+    - M4: about 3% of hashed walk ids are refused, so those walks vanish.
+    - M5: the database counts every walk by anyone who ever carried a code, but the memo's decision 17 bullet says walks without the code don't count. Codes like `pilot01` are also guessable.
+    - L1: windows close, and the gate becomes final, one day early.
+    - L2–L6: spec drift, no view for code entries, an upgrade may not link the browser, forgeable all-traffic and cost lines, and small edge cases.
+  - **The engineer's decision 18 values:** each follows from the rule; the reviewer recomputed them by hand.
+  - **Scores (0–4):**
+    - reliability: 3 for the SQL, 2 for the client spec;
+    - decision quality: 2;
+    - privacy, cost and performance: 2.
+- **The lead's calls:**
+  - **H1:** the database follows the memo as written. Any team prompt after the first walk, by person or by code, makes later starts prompted, and a prompt on the same day counts. The memo doesn't change.
+  - **M1:** no erasure rows for visitors without a session. A visitor is one browser, and it clears its own queue.
+  - **M2:** 300 events a day per guest session, plus a shared daily pool of 30,000 for all guest sessions. A daily size check goes on the pilot's operations list.
+  - **L1:** the gate's answer is final from 8 February, not 7. The memo is corrected; this was arithmetic, not a rule change.
+  - **L5:** the forgeable all-traffic and cost lines are labelled as such. Google's billing page stays the source of truth for spend.
+  - **Tester codes** are random, 10 lowercase letters. People and browsers per code show next to the gate.
+  - **The cap** goes live with m2, as one production step with your yes.
+  - **M3 and M4** went to the engineer first, because they land in the code being written.
+- **Waiting on you:** decision 19 (M5).
 
 ### Op 21 · 2026-12-19 · The `walk_events` cap and decision 18, built
 
