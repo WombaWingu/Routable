@@ -1,4 +1,4 @@
--- Role checks for share photos (supabase/migrations/20261205000000_share_photos.sql). It creates throwaway users, so run
+-- Role checks for share photos (supabase/migrations/20261205185249_share_photos.sql). It creates throwaway users, so run
 -- it on a branch or a local stack, or (as on 2026-12-05) on the live project with the migration pasted in front, all
 -- inside this one transaction: everything is rolled back at the end, and an error aborts it with nothing saved.
 -- Each check raises an error on failure; reaching the final notice means every role saw exactly what it should.

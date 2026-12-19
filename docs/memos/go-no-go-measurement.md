@@ -6,7 +6,7 @@ This is a **feasibility check, not a retention result**. Ten to thirty people ca
 
 ## What gets recorded
 
-`walk_events` (migration `20261218000000_walk_history_and_events.sql`) gets one row when a walk starts and one when it finishes:
+`walk_events` (migration `20261219014557_walk_history_and_events.sql`) gets one row when a walk starts and one when it finishes:
 
 - `session_id`: one time through a walk. The start and the finish share it. `unique (session_id, kind)` means a reload, a retry or a double tap can't count twice.
 - `walk_id`: the template walked (a catalogue slug, `custom:…`, `share:…`, `saved:…`).
