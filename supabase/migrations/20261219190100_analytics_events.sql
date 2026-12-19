@@ -8,12 +8,12 @@ begin;
 create or replace function private.analytics_event_ok(p_name text, p_props jsonb)
 returns boolean language sql immutable set search_path = '' as $$
   with spec as (select '{
-      "app_opened": ["entry", "first_on_device"],
+      "app_opened": ["entry", "first_on_device", "condition"],
       "walks_browsed": ["surface", "result_count", "filters_on"],
       "walk_opened": ["walk_id", "source", "rank"],
       "suggestions_shown": ["surface", "count"],
       "walk_created": ["anchors", "stops"],
-      "walk_started": ["walk_session", "walk_id", "source_kind", "origin", "prompt", "ms_since_open"],
+      "walk_started": ["walk_session", "walk_id", "source_kind", "origin", "prompt", "ms_since_open", "condition"],
       "walk_resume_offered": ["walk_session", "where"],
       "walk_resumed": ["walk_session", "where", "minutes_since_end"],
       "walk_end_opened": ["walk_session", "stops_reached", "has_memories"],

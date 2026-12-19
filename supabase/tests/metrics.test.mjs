@@ -104,3 +104,12 @@ ok("D2: the gate counts enrolled testers by code (6 enrolled, 5 finished, 2 star
 const all = gate["all traffic"];
 ok("D2: all traffic is reported too, as a secondary line (it includes the unenrolled code and the shared-link start)",
   Number(all?.started_a_different_walk) === 5 && Number(all?.of_which_from_link_or_feed) === 1, JSON.stringify(all));
+
+// --- F16: a pilot condition (H1 list vs intent path, H3 cameo on/off) is readable from events ---------------------------
+const cond = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.stringify([
+  { ...ev(null, "app_opened", 0, { entry: "direct", condition: "h1_intent" }), user_id: undefined },
+  { ...ev(null, "app_opened", 0, { entry: "direct", condition: "h3 cameo off" }), user_id: undefined }])])).rows[0].j;
+const condStart = (await as(people["tester 01"], `select public.log_events($1::jsonb) j`, [JSON.stringify([{ ...ev(null, "walk_started", 0,
+  { walk_session: uuid(), walk_id: "esplanade", source_kind: "premade", origin: "catalogue", condition: "h3_cameo_off" }), user_id: undefined }])])).rows[0].j;
+ok("F16: app_opened and walk_started carry an optional condition token; free text is still refused",
+  cond.inserted === 1 && cond.invalid === 1 && condStart.inserted === 1, `${JSON.stringify(cond)}; ${JSON.stringify(condStart)}`);
