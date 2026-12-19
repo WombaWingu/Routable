@@ -42,7 +42,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). Never tried on a street | reviewer, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). m2 waits for M1. Switching on waits for H1, M5 (decision 19, decided and being built), the client fixes M3 and M4, random codes and a real-iPhone check | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Switching on waits for their review, the wiring, m2's production dry run and a real-iPhone check | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
 | R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; finished walks also keep Google's route line for good, and it syncs to the account (Op 24); off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested | photo researcher, lead (counts), 19 Dec |
 | R13 | Design transformation across all journeys | Partial | Walking researched in depth; six journeys had a light Mobbin pass (19 Dec). Design Arc and SVG Lab are not installed here | lead, 19 Dec |
 | R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2) | reviewer, 19 Dec |
@@ -162,7 +162,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - critical reviewer and QA: re-check and re-run of fix pass 3 on `fix/p0-integrity`, `a52efc4..685e13d` (Op 24). If both agree, the branch merges;
-  - sync engineer: M3 and M4 in the analytics client first, then the re-check's SQL fixes (Op 22) and decision 19, tests first. Wiring the client into the app waits for the walking bar.
+  - critical reviewer (sync): review of `feat/p0-sync` `b9e28bc..2bc65a3`, covering the re-check's fixes and the whole analytics client module (Op 25). Wiring the client into the app waits for the walking bar.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -174,7 +174,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - spec review (Op 13), the SQL fixes (Op 16) and their re-review (Op 17);
   - walking-bar spec (Op 15).
 - **Walking bar (decision 14):** specified (Op 15). It's built on a branch from `feat/phase1-engagement` once the fix branch merges. QA turns AC-1–19 into e2e tests, and the designer checks the build. It also closes L2.
-- **Analytics client next (O2):** `lib/analytics.mjs` can be built alongside the walking bar, because it's a new file. Its wiring into `app/page.jsx` waits for the walking bar. The module is being built now (Op 21). It's switched on only after the re-check; then m2 is applied and the app deployed, each with your yes.
+- **Analytics client next (O2):** `lib/analytics.mjs` can be built alongside the walking bar, because it's a new file. Its wiring into `app/page.jsx` waits for the walking bar. The module is built and under review (Op 25). Switching it on waits for the review and for m2's production dry run. Then m2 is applied and the app deployed, each with your yes.
 - **Before testers start, on a real iPhone** (no agent can do these):
   - when a photo is picked, Safari hands over a JPEG, now that HEIC isn't accepted (QA, Op 19);
   - an app added to the home screen keeps the tester code (decision 17).
@@ -185,6 +185,56 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 25 · 2026-12-19 · Sync branch: the analytics client module and the re-check's fixes
+
+- **Engineer** (`feat/p0-sync`, `b9e28bc..2bc65a3`, 10 commits), tests first.
+  - **The analytics client module** (`lib/analytics.mjs`, `553031a`). Nothing in the app uses it yet.
+    - It's off unless `NEXT_PUBLIC_ANALYTICS=on`.
+    - It keeps an install id and reads the tester and internal flags once from the link.
+    - It handles re-entering a code in Profile.
+    - Each event is stamped with its owner. The queue flushes at start, when the phone comes online, when the page is hidden, and every 30 s.
+    - Every server outcome is handled. Events more than 7 days old are dropped, and `analytics_off` is sent last.
+    - A contract test runs every event shape it can build through the real `log_events`.
+  - **Client fixes:**
+    - M3: a walk recorded before a guest session goes to the guest that the walk's start creates, never to an account.
+    - M4: hashed walk ids use letters only. 900 of them sent through the real `log_events` were all inserted.
+    - L4: the browser is linked on any session that isn't a guest's.
+    - L6: resets always pass the install.
+  - **The database (m2, still unapplied):**
+    - H1: the memo's "unprompted", in one view that every metric shares.
+    - Decision 19, with the enrolment-day floor.
+    - M1: no erasure rows for visitors.
+    - M2: 300 events a day per guest session, plus a 30,000 daily pool for all guests.
+    - L1: final from the 8th day, and the gate from 8 February.
+    - L3: code entries, and people and browsers per code.
+    - L5 and L6.
+  - **New dry-run cases:**
+    - the reviewer's C, D and E;
+    - prompts on the same day as the first walk, and on the same day as the start;
+    - a walk before enrolment.
+
+    The tester count of "started a different walk" was 10 and 11 under the old 7-day rule. It's 8 and 9 under the memo's.
+  - **Tester codes** are 10 random lowercase letters, and the database enforces it. `scripts/tester-codes.mjs` makes them.
+  - **The cap's file** is renamed to production's version, byte for byte the same as on `feat/phase1-engagement`. The suites also run in production's order.
+  - **The engineer's counts:**
+    - SQL 165/165 in both orders; client 29/29; `npm test` 464 + 7; build OK.
+    - e2e 46 of 47. The one failure is `next-up.spec`, which depends on the time of day: after 6:30 pm, "today" drops out of the day picker. No app file changed on this branch.
+- **The lead's checks:**
+  - 10 commits on a clean tree, with no stash left and no secrets in the diff.
+  - On a clean copy of `2bc65a3`:
+    - SQL 165/165 in file order;
+    - 165/165 in production's order;
+    - the client's tests 29/29.
+  - The cap file is identical on both branches (blob `117b011`).
+  - Fix pass 3 pins the page clock in `e2e/test.mjs`. All 20 test files use it, `next-up.spec` included, so that failure goes once the branches meet.
+- **The lead's calls:**
+  - **The `walk_events` gap stays open for now.** Guests aren't pooled there, so many guests from one address could still add about 59 MB a day.
+    - It's accepted until the analytics client ships. Then the app stops writing `walk_events`, and inserting into it is switched off, as a production change with its own yes.
+    - The daily size check starts when testers do.
+  - **m2's production dry run happens at apply time,** just before analytics is switched on, because m2 may still change after the review.
+- **Now:** the sync reviewer reviews `b9e28bc..2bc65a3`, including the whole client module.
+- **For you:** check the hourly limit on new guest accounts, in Supabase under Authentication, then Rate Limits. The default is 30 per hour per address.
 
 ### Op 24 · 2026-12-19 · Fix pass 3 done; re-check and QA started
 
