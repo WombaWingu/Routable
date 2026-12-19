@@ -21,8 +21,8 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | ID | Requirement | Status | Evidence and gap | Checked |
 |---|---|---|---|---|
 | T | Five-agent team, `/routable-dev-cycle`, CLAUDE.md, this register (Part I, VI) | Verified | Op 1 and Op 2: each agent, called by name, reported model `claude-opus-5-5`, its preloaded skills, no Agent tool, only its allowed connectors; the command guard blocked a push for all five; the SQL guard blocked a production `LOCK TABLE` from an agent before it reached the database (probe, Op 2), fails closed and passes 7/7 hook tests. Effort is set in each definition (Opus 5.5 accepts all five levels) but an agent can't report its own effort, so that part rests on configuration | lead, 19 Dec |
-| R1.1 | RPC permissions hardening | Partial | Every `security definer` function pins `search_path`. Keep `username_available` and `walk_share_by_link` (anon by design), the lobby RPCs and `search_people`. Revoke `create_profile_for_new_user`: migration `20261219120000` written, **not applied** (anon can still execute it). Any session can inflate a route's popularity count via `complete_shared_route` | engineer, reviewer, prod read-only, 19 Dec |
-| R1.2 | Migration-history reconciliation | Verified | Production's `schema_migrations` equals `supabase/migrations` except the unapplied revoke `20261219120000`: 18 versions with identical names (production DB read after the change). Nine repo files take production's recorded versions, two restatement files were added, and the seven hand-run November migrations are recorded as applied on production, with your yes (Op 5). PGlite replays all 19 files from empty; `rls-check.sql` as wanted | lead, 19 Dec |
+| R1.1 | RPC permissions hardening | Partial | Every `security definer` function pins `search_path`. Keep `username_available` and `walk_share_by_link` (anon by design), the lobby RPCs and `search_people`. `create_profile_for_new_user` revoked on 19 Dec with your yes, as `20261219182153` (Op 7): only its owner can call it, and sign-up still creates profiles (rehearsed with a role that lacks execute). Any session can inflate a route's popularity count via `complete_shared_route` | engineer, reviewer, prod read-only, 19 Dec |
+| R1.2 | Migration-history reconciliation | Verified | Production's `schema_migrations` equals `supabase/migrations`: 19 versions with identical names, the revoke included once applied as `20261219182153` (production DB read after each change, Ops 5 and 7). Nine repo files take production's recorded versions, two restatement files were added, and the seven hand-run November migrations are recorded as applied on production, with your yes (Op 5). PGlite replays all 19 files from empty; `rls-check.sql` as wanted | lead, 19 Dec |
 | R1.3 | Leaked-password protection | Missing | Advisor: disabled. Supabase docs: "available on the Pro Plan and above"; production's organisation is on Free, so it waits on the plan decision (7) | lead (Supabase docs, org plan via MCP), 19 Dec |
 | R1.4 | Controlled test-account creation | Partial | Procedure written (QA baseline §8: two accounts, iPhone Safari + Mac Chrome on the mock dev server, 12 steps, cleanup). Not run: needs your approval | QA, 19 Dec |
 | R1.5 | Deployment-version verification | Verified | See "Deployed" above (curl and local builds) | QA, 19 Dec |
@@ -51,7 +51,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 ## Decisions waiting on you
 
 Production (each needs your yes; the team prepares the exact SQL or command, its effect, rollback and cost):
-1. Apply the revoke migration `20261219120000`.
+1. ~~Apply the revoke migration.~~ Done 19 Dec with your yes, as `20261219182153` (Op 7).
 2. Turn on leaked-password protection (needs the Pro plan, see 7).
 3. ~~Reconcile the migration history (R1.2).~~ Done 19 Dec with your yes (Op 5).
 4. Create two test accounts for QA's two-device check, then delete them (R1.4).
@@ -86,6 +86,26 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 7 · 2026-12-19 · Direct calls to the profile trigger function revoked (R1.1), a production change with your yes
+
+- **Approval:** you answered "Yes, apply it".
+- **Before:**
+  - `public.create_profile_for_new_user()` runs as its owner, `postgres`, and had no explicit grants. That left it callable by PUBLIC, `anon` and `authenticated`, and by `supabase_auth_admin` through PUBLIC.
+  - Security advisor: 0028 showed 3 findings and 0029 showed 14, one each for this function.
+- **Rehearsal (`BEGIN … ROLLBACK`):**
+  - With the revoke in place, a throwaway table whose trigger runs the real function was inserted into by `authenticated`, which no longer had execute. The function ran.
+  - Postgres doesn't check execute when a trigger fires, so the Auth service's sign-up keeps creating profiles.
+  - Everything rolled back; the probe table doesn't exist afterwards.
+- **Change:** `apply_migration` with the repo file's exact SQL. Production stamped it `20261219182153`, and the repo file was renamed to match.
+- **After:**
+  - Execute is false for PUBLIC, `anon`, `authenticated` and `supabase_auth_admin`.
+  - The trigger `create_route_app_profile` is still enabled.
+  - Advisor 0028: 3 → 2; 0029: 14 → 13. The rest are RPCs the app calls on purpose: `username_available` and `walk_share_by_link` for guests; the lobby RPCs and `search_people`.
+  - History 19 = folder 19.
+- **Rollback:** `grant execute on function public.create_profile_for_new_user() to public;` then delete history row `20261219182153`.
+- **Not observed:** a real sign-up after the change. None happened during the check; the rehearsal is the evidence.
+- **Still open in R1.1:** any session can inflate a route's popularity count through `complete_shared_route`.
 
 ### Op 6 · 2026-12-19 · Durability and trust directions (designer, P0 wave 2)
 
@@ -138,7 +158,7 @@ Template for each entry: requirements · agents · research and sources · alter
   - `npm test` 269/269 plus hooks 7/7.
 - **Rollback:** delete the 7 rows by version; `git revert 459e726`.
 - **Process:** the dev-cycle skill now says to rehearse every production change inside `BEGIN … ROLLBACK`, and to rename a file to its stamped version when applying through MCP (`a93a372`).
-- **Not changed:** the revoke migration `20261219120000` (decision 1). It now applies on top of a matching history.
+- **Not changed:** the revoke migration `20261219120000` (decision 1). It now applies on top of a matching history; it was applied later as `20261219182153` (Op 7).
 
 ### Op 4 · 2026-12-19 · P0 wave 2a: defects that need no decision (`fix/p0-integrity`)
 
