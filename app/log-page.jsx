@@ -11,7 +11,7 @@ import { TRAVEL_MODES } from "./directions-panel";
 import { Icon } from "./icons";
 import { ConfirmStep } from "./confirm-step";
 import { matchSharedRoute } from "../lib/popular.mjs";
-import { addActiveExcursionStop, loadActiveExcursionStopIds, loggedExcursionDatabaseReady, peopleDraft, saveLoggedExcursion, startActiveExcursion, updateActiveExcursion } from "../lib/log-excursion.mjs";
+import { addActiveExcursionStop, loadActiveExcursionStopIds, loggedExcursionDatabaseReady, peopleDraft, saveLoggedExcursion, startActiveExcursion, updateActiveExcursion, usablePhoto } from "../lib/log-excursion.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
 
 const BUILDER_ROUTE_IDS = new Set(["log-builder"]);
@@ -655,8 +655,8 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
   function addImages(event) {
     const incoming = [...event.target.files];
     event.target.value = "";
-    const valid = incoming.filter(file => file.type.startsWith("image/") && file.size <= 10 * 1024 * 1024);
-    if (valid.length !== incoming.length) setError("Use image files no larger than 10 MB each.");
+    const valid = incoming.filter(usablePhoto);
+    if (valid.length !== incoming.length) setError("Use image files no larger than 20 MB each.");
     const available = Math.max(0, 8 - images.length);
     const next = valid.slice(0, available).map(file => {
       const preview = URL.createObjectURL(file);
@@ -746,7 +746,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
       <section className="log-photo-field" aria-labelledby="excursion-photos-title">
         <div>
           <h2 id="excursion-photos-title">Photos</h2>
-          <p>Optional · up to 8 images, 10 MB each</p>
+          <p>Optional · up to 8 images, 20 MB each</p>
         </div>
         <label className="log-photo-picker">
           <input type="file" accept="image/*" multiple onChange={addImages}/>
