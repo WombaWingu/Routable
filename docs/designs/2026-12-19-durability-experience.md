@@ -1,6 +1,6 @@
 # Durability and trust: experience directions
 
-**Date:** 2026-12-19 · **Role:** product design · **Status:** proposal. Eight decisions need the founder (section 0).
+**Date:** 2026-12-19 · **Role:** product design · **Status:** decided. The founder adopted all eight recommendations on 2026-12-19 ("Yes, all eight"). The lead accepted the four DESIGN.md changes in section 11; each is written into DESIGN.md with the code that implements it.
 **Programme:** P0 wave 2, dev-cycle Step 3. This is the user-facing side of R1.7 and R1.8 (concurrency-safe persistence) and R7 (walks that end early), and it touches R9 (Your Boston) and R14 (finish-card load, small screens).
 **Method:** the Design Arc method, run by hand, because Design Arc and SVG Lab aren't installed. Wireframes are HTML sheets. Concept mocks are HTML and CSS on the real Harbor tokens and the self-hosted Young Serif, rendered with headless Playwright. The impeccable critique ran as a degraded, delegated single-context run (section 10).
 **Companion:** the engineer's `docs/designs/2026-12-19-p0-sync-foundation.md` did not exist when this was written. Record states below follow the research doc's §0 (`in_progress`, `completed`, `ended_early`, `logged`) and need aligning with whatever that spec names them.

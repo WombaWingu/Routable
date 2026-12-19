@@ -62,7 +62,15 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
 
 Product, privacy and cost (after wave 2's directions and specs):
 9. Sync design: per-item rows (decided on evidence), unless you want the one-day stopgap first.
-10. Durability and trust: the designer's eight plain questions in `docs/designs/2026-12-19-durability-experience.md` §12, each with a recommendation: keep an ended-early walk with a normal finish; a walk ended before the first stop; sign-out clears the browser after checking; a guest's walks and an existing account; what delete deletes; offline phones after a delete; quiet saving status; telling Safari guests about the 7-day rule.
+10. ~~Durability and trust, the designer's eight questions (`docs/designs/2026-12-19-durability-experience.md` §12).~~ Decided 19 Dec: all eight as recommended ("Yes, all eight"):
+    - an ended-early walk is kept with a normal finish;
+    - a walk ended before the first stop, with no photo or find, stays out of Your Boston, and End says so first;
+    - sign-out clears the browser after checking nothing unsaved would be lost;
+    - a guest signing into an account with walks sees what would move, and chooses;
+    - delete removes everything (logged walks, uploaded photos, shares) immediately, with no 30-day restore;
+    - an offline phone applies a delete when it reconnects, keeping a walk in progress;
+    - saving status stays quiet unless a walk isn't safely saved;
+    - Safari guests are told about the 7-day rule.
 11. ~~Sign-out, guest walks into an account, deletion versus an offline phone.~~ Folded into 10.
 12. Analytics defaults: consent, EU visitors, retention, the definition of a "second walk".
 13. Discovery imagery and Google terms: no Google photos on the list, the cover source, replacing stored Google content in `routes.json`, the attribution exception to DESIGN.md, a Places UI Kit trial, a capped live billing check, the daily photo quota.
@@ -73,7 +81,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **In progress:** engineer, spec for per-item sync and the analytics foundation (`docs/designs/2026-12-19-p0-sync-foundation.md`, `…-p0-analytics-foundation.md`); critical reviewer, independent review of `fix/p0-integrity` (`75816ef..0df2207`).
 - **Done:** P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4); migration history reconciled (Op 5); durability and trust directions (Op 6).
 - **Queued, no decision needed (after the fix-branch review):** dark-mode danger buttons readable, "Saving…" capped at 3 s, the walk-ended toast wraps (designer F6, F3, F9).
-- **Then:** your decisions → build the sync foundation, tests first (PGlite for SQL) → independent review and QA → production steps one at a time with your approval.
+- **Then:** the sync spec's decisions (analytics and the rest) → build the sync foundation, tests first (PGlite for SQL), then the durability experience on top of it, as decided in 10 → independent review and QA → production steps one at a time with your approval.
 
 ## Operations log
 
@@ -105,7 +113,7 @@ Template for each entry: requirements · agents · research and sources · alter
 - **Production safety:** every browser context blocked Supabase (316 requests aborted, 160 answered by an in-memory fake). No walk reached production.
 - **DESIGN.md (§11), lead's decision on the evidence:**
   - 1 storage vocabulary, 2 "Time" not "Walking", 3 danger fills use `--on-ink`: accepted (F8, F2, F6). Each is written into DESIGN.md with the code that implements it.
-  - 4 ended-early language: waits on decision 10.
+  - 4 ended-early language: accepted once you decided 10.
 - **Limitations:**
   - Chromium only: no phone, Safari, VoiceOver, sunlight or one-handed check.
   - Server behaviour comes from code reading.
