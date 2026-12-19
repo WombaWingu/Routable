@@ -130,3 +130,21 @@ test.describe("a walk in progress on a wide screen", () => {
     await expect(page.locator("#walk-title")).toHaveText("Granary Burying Ground");
   });
 });
+
+// F9 (durability spec, 2026-12-19): the walk-ended toast cut the stop name off ("Charles River Esplan…"). It wraps
+// to two lines instead, at 390 and 320.
+for (const width of [390, 320]) test(`${width}px: the walk-ended toast names the whole stop, wrapping instead of cutting it off`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await page.getByRole("button", { name: "I’m here" }).click();
+  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.getByRole("button", { name: "End walk", exact: true }).click();
+  const text = page.locator(".arrival-toast span");
+  await expect(text).toHaveText("Walk ended at Charles River Esplanade");
+  const fits = await text.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1);
+  expect(fits, "no ellipsis, nothing clipped").toBe(true);
+  const box = await page.locator(".arrival-toast").boundingBox();
+  expect(box.x >= 0 && box.x + box.width <= width).toBe(true);
+});
