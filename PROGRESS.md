@@ -14,7 +14,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | Tests | `npm test` 269/269 plus hook guards 7/7 (lead). `npm run e2e` 47/47 in 33 s, no flaky tests; production build passes (QA). All 19 Dec |
 | Deployed | Live is the current product code: its 37 hashed JS/CSS files are byte-identical to a local build (`b3b531f` and `2bc9d9f` build identical output; `ceb6916` ruled out). The Cloudflare version id `f961c994` is still a **claim** (needs wrangler) |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
-| User value | Not demonstrated. Production: 62 auth users (54 anonymous, 8 accounts), 1 synced profile, 59 `walk_events`. All 59 events and a burst of 43 anonymous users were created 02:00–05:00 UTC 19 Dec by test scripts, so there is no usable usage data yet |
+| User value | Not demonstrated. Production: 62 auth users (54 anonymous, 8 accounts), 1 synced profile, 59 `walk_events`, all created 02:00–06:00 UTC 19 Dec during development: a scripted burst (43 anonymous users with 44 events and 1 activity, 05:00–06:00 UTC) and 15 events from two other users (one guest, one account), probably manual testing. No usable usage data yet |
 
 ## Register
 
@@ -23,7 +23,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | T | Five-agent team, `/routable-dev-cycle`, CLAUDE.md, this register (Part I, VI) | Verified | Op 1 and Op 2: each agent, called by name, reported model `claude-opus-5-5`, its preloaded skills, no Agent tool, only its allowed connectors; the command guard blocked a push for all five; the SQL guard blocked a production `LOCK TABLE` from an agent before it reached the database (probe, Op 2), fails closed and passes 7/7 hook tests. Effort is set in each definition (Opus 5.5 accepts all five levels) but an agent can't report its own effort, so that part rests on configuration | lead, 19 Dec |
 | R1.1 | RPC permissions hardening | Partial | Every `security definer` function pins `search_path`. Keep `username_available` and `walk_share_by_link` (anon by design), the lobby RPCs and `search_people`. Revoke `create_profile_for_new_user`: migration `20261219120000` written, **not applied** (anon can still execute it). Any session can inflate a route's popularity count via `complete_shared_route` | engineer, reviewer, prod read-only, 19 Dec |
 | R1.2 | Migration-history reconciliation | Partial | Verified map: 8 production versions match repo files; production's `walk_history_and_events` + `walk_history_grants` + `walk_events_boston_day` equal repo `20261218000000` (plus a one-off test-row delete); the 7 repo files before 3 Dec are applied but unrecorded. Proposed: rename repo files to production versions and record the 7 as applied, no re-run (the renamed set replays in PGlite with RLS 23/23). Commands in the engineer's audit §6; needs your approval | engineer, PGlite + prod read-only, 19 Dec |
-| R1.3 | Leaked-password protection | Missing | Advisor: disabled. A dashboard switch, yours to flip | lead, reviewer, 19 Dec |
+| R1.3 | Leaked-password protection | Missing | Advisor: disabled. Supabase docs: "available on the Pro Plan and above"; production's organisation is on Free, so it waits on the plan decision (7) | lead (Supabase docs, org plan via MCP), 19 Dec |
 | R1.4 | Controlled test-account creation | Partial | Procedure written (QA baseline §8: two accounts, iPhone Safari + Mac Chrome on the mock dev server, 12 steps, cleanup). Not run: needs your approval | QA, 19 Dec |
 | R1.5 | Deployment-version verification | Verified | See "Deployed" above (curl and local builds) | QA, 19 Dec |
 | R1.6 | Catalogue write permissions | Partial | `places` holds only Google place IDs that stops reference; curated routes can't be changed by clients. Four client paths insert, and any session including guests can insert junk of any length (a 100 kB id was accepted in PGlite). Revoking insert alone breaks Save walk. Proposed: an `ensure_places` function with format, batch and daily limits (drafted and tested in PGlite), then drop the insert policy. Needs approval | engineer, 19 Dec |
@@ -42,7 +42,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). Never tried on a street | reviewer, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data is test traffic (H4). First-party design researched; spec in progress | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched; spec in progress | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
 | R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested | photo researcher, lead (counts), 19 Dec |
 | R13 | Design transformation across all journeys | Partial | Walking researched in depth; six journeys had a light Mobbin pass (19 Dec). Design Arc and SVG Lab are not installed here | lead, 19 Dec |
 | R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2) | reviewer, 19 Dec |
@@ -52,12 +52,12 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 Production (each needs your yes; the team prepares the exact SQL or command, its effect, rollback and cost):
 1. Apply the revoke migration `20261219120000`.
-2. Turn on leaked-password protection.
+2. Turn on leaked-password protection (needs the Pro plan, see 7).
 3. Reconcile the migration history (R1.2).
 4. Create two test accounts for QA's two-device check, then delete them (R1.4).
-5. Delete the test traffic: 43 anonymous users and the 59 walk events from 02:00–05:00 UTC 19 Dec.
+5. Delete the scripted burst: 43 anonymous users (05:00–06:00 UTC 19 Dec) with their 44 walk events and 1 activity.
 6. Keep test traffic out from now on: a separate free Supabase project for development and scripts.
-7. Move production off the Free plan before the January pilot (Free projects pause after a week without activity).
+7. Move production to Supabase Pro before the January pilot. Per Supabase's docs, Free projects pause after 7 days of low activity, Free backups can't be restored or downloaded (Pro keeps 7 days of daily backups), and leaked-password protection is Pro-only.
 
 Product, privacy and cost (after wave 2's directions and specs):
 8. Sync design: per-item rows (decided on evidence), unless you want the one-day stopgap first.
