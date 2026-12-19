@@ -243,7 +243,7 @@ export function readLinkFlags(url = new URL(globalThis.location.href), store = g
 - **From the personal link:** opening `?tester=<code>` stores the code, as today, and records `tester_code_entered` with `via: link`. Reopening the link restores a lost code the same way.
 - **From Profile:** a tester can enter their code again in Profile, for a home-screen app opened without the link (`app/manifest.js` `start_url` is `/`), or storage that Safari cleared after 7 days. The entry checks the same format as the database, `^[a-z0-9]{6,12}$`, stores it as `rt2:tester`, and records `tester_code_entered` with `via: profile`. From then on events carry it exactly like a code from the link.
 - The count of `tester_code_entered` by `via` is pre-registered in the memo next to the gate, so the report says how often a code had to be re-entered.
-- The gate's unit is unchanged: a person counts for a code once any of their events carried it, so a re-entered code brings that guest's earlier walks with it (O7, T8).
+- **Which walks count for a tester** (decision 19, founder, 19 Dec: "every walk"): every walk started on or after their enrolment day, by any browser or account that has carried their code. The enrolment day is the first day any of them carried it. So a walk after the code was lost counts once the code is typed back in (O7, T8), and so does a walk after signing out and back in (T3). A walk from before the enrolment day doesn't count, even from a browser or account that carries the code later, so a walk from before someone became a tester can't make their enrolment walk look like a return (T18). The views apply it as `analytics.units.counts_from`; all traffic has no floor.
 - **Behaviour only:** the designer decides how the entry looks when it's built. Nothing is built now.
 
 **`api_usage`:** sent on `pagehide` (or when the page is hidden) with the difference in `googleCalls()` counts since the last report. `lib/api-budget.mjs` is unchanged and **no Google call is added**.
@@ -289,6 +289,12 @@ export function readLinkFlags(url = new URL(globalThis.location.href), store = g
 **Team devices** send with `internal: true` after a one-time `?internal=1`, so the live pipeline stays testable. The device strips the parameter from the address bar, so a team link passed on can't silently exclude a tester (review F19).
 
 **Pilot testers** open a personal `?tester=<code>` link once (D3). The code is stored, stripped from the address bar, and sent on every event; a tester can enter it again in Profile (decision 17, §3). The code-to-person sheet stays with the team, outside the database.
+
+**The tester sheet** (the team's, never in the database):
+- **Enrolling:** one row per tester: the code and the name. The code goes into `analytics.pilot_testers (code, joined_on)`.
+- **The personal link isn't a prompt.** The message that sends a tester their personal link isn't written down as a prompt (memo, "Unprompted", clarified 19 Dec).
+- **Logging prompts:** whenever anyone on the team messages, calls or pushes a tester about walking again, write the date (no time) in the sheet the same day, then into `analytics.tester_prompts (code, prompted_on)`. For a non-tester the team knows by account, it goes into `analytics.team_prompts (person_id, prompted_on)`.
+- **Dates carry no time of day,** so any contact on the day of the first walk counts as a prompt, and so does one on the day of the start. A contact before the first walk doesn't count, but write it down anyway: the views decide.
 
 **Every view reads `analytics.events_eligible`,** which removes:
 - `internal` rows
@@ -421,9 +427,9 @@ All views follow the same rules:
 **Every report shows the headline and its three variants together, never one instead of another** (decision 12), plus the gate below.
 
 **The 31 January 2027 gate, `analytics.gate_2027_01_31`** (D2: the memo's definition, `docs/memos/go-no-go-measurement.md`):
-- **Who counts:** enrolled testers, one unit per tester code (D3). A tester's phone and laptop count once, because both carry the code. All traffic is a second row, secondary.
+- **Who counts:** enrolled testers, one unit per tester code (D3). A tester's phone and laptop count once, because both carry the code. Their walks count from the enrolment day (decision 19, §3). All traffic is a second row, secondary.
 - **Finished a walk:** a first completed walk by 31 January.
-- **Started a different walk:** a later `walk_started` whose `walk_id` differs from every walk completed on the first day (so two walks on day one can't be picked between by row order, re-review F26), on a later Boston day, by 31 January, with no team prompt within 7 days before it: by the person, or by the tester's code, whether or not that start carried the code (re-review F25).
+- **Started a different walk:** a later `walk_started` whose `walk_id` differs from every walk completed on the first day (so two walks on day one can't be picked between by row order, re-review F26), on a later Boston day, by 31 January, unprompted: no team prompt dated from the first walk's day through the start's day, both days included (the memo's definition; H1, the lead's call, 19 Dec), by the person or by the tester's code, whether or not that start carried the code (re-review F25). Dates carry no time of day, so a contact on the first walk's day counts as a prompt. A prompt before the first walk doesn't; the message carrying the personal link isn't one.
 - **One walk, one id:** a friend's walk walked from the link and later from the saved copy is the same walk (`share:<id>`), and every `walk_started` has a `walk_id` (re-review F26).
 - **Shown as "of which", not removed** (a unit counts if any of its qualifying starts had the cue, so a tester counts under every cue they started from and the two counts can overlap; decision 18):
   - after a cue the person set up themselves (`origin` `today` or `from_here`, or a calendar event)
@@ -435,8 +441,9 @@ All views follow the same rules:
 - **Final from 7 February 2027:** a start on or before 31 January can arrive up to 7 days late (decision 18), so the rows can still grow until then; `reading` says so.
 - *Calendar events:* a start from a calendar reminder arrives with `origin` `saved` or `today` today. Until a calendar entry point sets its own `origin`, those count as "own cue" only through `today`. Recorded so the gap isn't mistaken for a result.
 
-**Cues** (`analytics.walk_sessions.cue`):
-- `team`: a dated entry within 7 days before the start, in `analytics.team_prompts` (by person) or in `analytics.tester_prompts` (by tester code, F13: the team doesn't know a guest tester's person id). A code prompt applies to every start by a person who ever carried that code, from any device or session (re-review F25).
+**Team prompts** (`analytics.unit_prompts`; re-check H1): every dated entry in `analytics.team_prompts` (by person) or `analytics.tester_prompts` (by tester code, F13: the team doesn't know a guest tester's person id) that reaches a unit: by person for any of its people, by code for any code they carried, from any device or session (re-review F25). A start is prompted when such an entry is dated from the unit's first walk day through the start's day, both included. Prompted starts never count as a return in the gate, the north star and its variants, or `second_start_30d`. It isn't a cue of the session, because it depends on the unit's first walk, which for a tester may be on another device. *(Before: a `team` cue for an entry within 7 days before the start, which missed a prompt 8+ days back and dropped a start after an onboarding message before the first walk.)*
+
+**Cues** (`analytics.walk_sessions.cue`, how the start came about in the app):
 - `social`: origin `link` or `feed`
 - `app`: a `prompt` on the start
 - `self`: everything else
@@ -560,11 +567,13 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 | F35, volume | a guest linked 10,000 installs in one statement; visitors capped at 100,000 | guests can't link; an account stops at 20 (a re-link still works); visitors at 10,000 |
 | F37 (companion) | deleted rows counted toward 5,000 | they don't; a brought-back item does; 20,000 rows in all |
 
-**`gate-dry-run.test.mjs` (4): O7, the gate on seeded tester timelines, expected rows written before the first run.** 13 codes (guest; account; sign-out and back in without the code; a second device; link then saved copy; two walks on day one; an offline start through `needs_session`; a code re-entered in Profile; a team prompt by code with a codeless start; own cue; from a link; switched off; never walked), a non-tester and a team device:
-- **Enrolled testers:** 13 enrolled, 12 finished, 7 started a different walk, 1 after their own cue, 1 from a link, 10 inside 30 days, 1 switched off.
-- **All traffic:** 15 people, 15 finished, 7 different, 1 own cue, 1 link, 13 inside 30 days, 1 switched off.
-- **Codes entered:** 13 from the link, 1 in Profile.
-- Every row matched on the first run. On the `9895657` migrations the same timelines give 9 "started a different walk" (the saved copy and the codeless start after a code prompt counted), and the offline start is `invalid`.
+**`gate-dry-run.test.mjs` (5): O7, the gate on seeded tester timelines, expected rows written before the first run.** 18 codes (guest; account; sign-out and back in without the code; a second device; link then saved copy; two walks on day one; an offline start through `needs_session`; a code re-entered in Profile; a team prompt by code with a codeless start; own cue; from a link; switched off; never walked; re-check H1's case C, a prompt 3 days after the first walk and a start 10 days later; case E, a prompt only before the first walk; a prompt on the first walk's day; a prompt on the start's day; decision 19's walk before the personal link), a non-tester, a non-tester prompted by person (case D) and a team device:
+- **Enrolled testers:** 18 enrolled, 17 finished, 8 started a different walk (7 after 31 January, when T7's start falls outside), 1 after their own cue, 1 from a link, 15 inside 30 days, 1 switched off.
+- **All traffic:** 21 people, 21 finished, 9 different (8 after 31 January), 1 own cue, 1 link, 18 inside 30 days, 1 switched off.
+- **Codes entered:** 18 from the link, 1 in Profile.
+- **North star:** case D's prompted walk and T18's enrolment walk are no success in any variant; case E's unprompted walk is one in all four.
+- **Re-check H1 and decision 19, expected rows written before the run:** the 7-day rule and no floor read 10 and 11 "started a different walk" (C, the first-day prompt, D and T18 counted; E dropped), and the north star read D and T18 as successes and E as none.
+- The first 13 codes' rows matched on their first run. On the `9895657` migrations those timelines give 9 "started a different walk" (the saved copy and the codeless start after a code prompt counted), and the offline start is `invalid`.
 - T7's second walk goes through `log_events` on the real day, so after 31 January it falls outside the gate; the expected rows account for that.
 - Decision 18 changed no count here: the gate closes no window, so the 7-day grace doesn't enter it. Only the two "of which" column names changed.
 

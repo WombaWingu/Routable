@@ -53,10 +53,11 @@ const enrol = code => db.query(`insert into analytics.pilot_testers (code, joine
   await seedEvents(db, walk(gateMinus(15), "freedom-trail", { install: I, user_id: A, tester: "tst0001" }));
   await db.query(`insert into analytics.tester_prompts (code, prompted_on) values ('tst0001', $1)`, [gateMinus(6)]);
   await seedEvents(db, walk(gateMinus(5), "harborwalk", { install: I2, user_id: A }));   // second device, or after a sign-out: no code
-  const cues = (await q(`select walk_id, cue from analytics.walk_sessions order by started_on`)).map(r => `${r.walk_id}:${r.cue}`);
+  // (H1: the team's prompt is no longer a walk_sessions cue; it reaches every unit of the person through unit_prompts)
+  const reach = (await q(`select population, unit, prompted_on::text d from analytics.unit_prompts order by 1`)).map(r => `${r.population}:${r.unit === A ? "A" : r.unit}:${r.d}`);
   const g = await gate();
-  ok("F25: a start without the code, after a team prompt logged by that tester's code, is the team's (walk_sessions and the gate)",
-    cues.join() === "freedom-trail:self,harborwalk:team" && g.f === 1 && g.s === 0, JSON.stringify({ cues, g }));
+  ok("F25: a start without the code, after a team prompt logged by that tester's code, is the team's (unit_prompts and the gate)",
+    reach.join() === `all traffic:A:${gateMinus(6)},enrolled testers:tst0001:${gateMinus(6)}` && g.f === 1 && g.s === 0, JSON.stringify({ reach, g }));
   await db.exec(`delete from public.analytics_events; delete from analytics.tester_prompts; delete from analytics.pilot_testers`);
 }
 

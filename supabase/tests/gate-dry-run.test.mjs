@@ -16,19 +16,30 @@ const gateDay = beforeGate ? today : "2027-01-31";
 const day = k => { const t = new Date(`${gateDay}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - k); return t.toISOString().slice(0, 10); };
 
 // ---- the expected rows, written before the first run ----------------------------------------------------------------------
-// enrolled testers: 13 codes; T13 never walked. Started a different walk: T1, T3, T4, T7, T8, T10, T11 (T7 only before
+// enrolled testers: 18 codes; T13 never walked. Started a different walk: T1, T3, T4, T7, T8, T10, T11, T15 (T7 only before
 // 31 January). Own cue: T10. From a link: T11. Inside 30 days: all finishers but T2 and T12 (first walk 40 days back).
 // Switched off without a second walk: T12.
-// all traffic: 15 people (T4 and T8 are two people each; the non-tester N; the team device is excluded). Different walk:
-// G1, A3, G7, G8b, A10, A11, N. Inside 30 days: all but A2 and A12.
+// all traffic: 21 people (T4 and T8 are two people each; the non-tester N and P; the team device is excluded). Different
+// walk: G1, A3, G7, G8b, A10, A11, A15, G18, N. Inside 30 days: all but A2, A12 and G18 (first walk 30 days back).
+// Which walks count for a tester (decision 19, founder, 19 Dec): every walk on or after the code's enrolment day (the
+// first day any of its browsers or accounts carried it), by any of them: T3's walk after signing back in and T8's before
+// the code was re-entered count. T18's walk from before it opened its link doesn't, so its enrolment walk is its first
+// walk, not a return (without the floor: 8 + T7). All traffic has no floor: G18 returned.
+// "Unprompted" is the memo's (H1, the lead's call, 19 Dec): no team prompt, by person or by code, dated from the unit's
+// first walk day through the start's day, both days included (dates carry no time of day). T14, T16, T17 and P are
+// prompted, T15 isn't. The 7-day rule this replaces read T14, T16 and P as unprompted and T15 as prompted: 8 + T7 and 9 + T7.
 const T7 = beforeGate ? 1 : 0;
 const EXPECTED = {
-  "enrolled testers": { people: 13, finished_a_walk: 12, started_a_different_walk: 6 + T7, of_which_after_own_cue_can_overlap: 1, of_which_from_link_or_feed_can_overlap: 1,
-    finishers_inside_30_days: 10, finishers_switched_off: 1 },
-  "all traffic": { people: 15, finished_a_walk: 15, started_a_different_walk: 6 + T7, of_which_after_own_cue_can_overlap: 1, of_which_from_link_or_feed_can_overlap: 1,
-    finishers_inside_30_days: 13, finishers_switched_off: 1 },
+  "enrolled testers": { people: 18, finished_a_walk: 17, started_a_different_walk: 7 + T7, of_which_after_own_cue_can_overlap: 1, of_which_from_link_or_feed_can_overlap: 1,
+    finishers_inside_30_days: 15, finishers_switched_off: 1 },
+  "all traffic": { people: 21, finished_a_walk: 21, started_a_different_walk: 8 + T7, of_which_after_own_cue_can_overlap: 1, of_which_from_link_or_feed_can_overlap: 1,
+    finishers_inside_30_days: 18, finishers_switched_off: 1 },
 };
-const EXPECTED_CODE_ENTRIES = { link: 13, profile: 1 };   // pre-registered next to the gate (decision 17)
+const EXPECTED_CODE_ENTRIES = { link: 18, profile: 1 };   // pre-registered next to the gate (decision 17)
+// the north star follows the same rules: P's second walk (prompted) and T18's enrolment walk (its first, as a tester) are
+// no success in any variant; T15's unprompted second walk is one in all four
+const EXPECTED_SUCCESS = { "all traffic P": [false, false, false, false], "all traffic A15": [true, true, true, true],
+  "enrolled testers T18": [false, false, false, false] };
 
 // ---- the timelines ----------------------------------------------------------------------------------------------------------
 const account = async () => { const id = uuid(); await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${id}@example.invalid`]); return id; };
@@ -41,7 +52,7 @@ const walk = (who, on, walkId, opt) => {
   return [ev(who, "walk_started", { walk_session: ws, walk_id: walkId, source_kind: walkId.includes(":") ? "shared_copy" : "premade", origin: opt.origin ?? "catalogue" }, on, opt),
     ...(opt.completed === false ? [] : [ev(who, "walk_ended", { walk_session: ws, status: "completed", stops_reached: 4, stops_total: 4, ms_since_start: 3600000 }, on, opt)])];
 };
-const codes = Array.from({ length: 13 }, (_, i) => `pilot${String(i + 1).padStart(2, "0")}`);
+const codes = Array.from({ length: 18 }, (_, i) => `pilot${String(i + 1).padStart(2, "0")}`);
 await db.query(`insert into analytics.pilot_testers (code, joined_on) select unnest($1::text[]), $2`, [codes, day(45)]);
 const enter = (who, on, opt, via = "link") => ev(who, "tester_code_entered", { via }, on, opt);
 const rows = [];
@@ -86,6 +97,26 @@ timeline(enter(A11, day(25), c11), walk(A11, day(25), "freedom-trail", c11), wal
 // T12 switched analytics off two days after the first walk
 const A12 = await account(), c12 = { install: uuid(), tester: codes[11] };
 timeline(enter(A12, day(40), c12), walk(A12, day(40), "freedom-trail", c12), ev(A12, "analytics_off", {}, day(38), c12));
+// T14 (re-check case C): prompted by code 3 days after the first walk; a different walk 10 days after the prompt
+const A14 = await account(), c14 = { install: uuid(), tester: codes[13] };
+timeline(enter(A14, day(25), c14), walk(A14, day(25), "freedom-trail", c14), walk(A14, day(12), "harborwalk", c14));
+// T15 (case E): the only prompt logged the day before the first walk; a different walk 6 days after the prompt
+const A15 = await account(), c15 = { install: uuid(), tester: codes[14] };
+timeline(enter(A15, day(26), c15), walk(A15, day(26), "freedom-trail", c15), walk(A15, day(21), "harborwalk", c15));
+// T16: a prompt on the first walk's day (any contact that day counts); T17: a prompt on the second start's day
+const A16 = await account(), c16 = { install: uuid(), tester: codes[15] };
+timeline(enter(A16, day(25), c16), walk(A16, day(25), "freedom-trail", c16), walk(A16, day(15), "harborwalk", c16));
+const A17 = await account(), c17 = { install: uuid(), tester: codes[16] };
+timeline(enter(A17, day(25), c17), walk(A17, day(25), "freedom-trail", c17), walk(A17, day(15), "harborwalk", c17));
+await db.query(`insert into analytics.tester_prompts (code, prompted_on) values ($1, $2), ($3, $4), ($5, $6), ($7, $8)`,
+  [codes[13], day(22), codes[14], day(27), codes[15], day(25), codes[16], day(15)]);
+// P (case D): not a tester, a prompt logged by person 3 days after the first walk, a different walk 10 days after it
+const P = await account(), cP = { install: uuid() };
+timeline(walk(P, day(25), "freedom-trail", cP), walk(P, day(12), "harborwalk", cP));
+await db.query(`insert into analytics.team_prompts (person_id, prompted_on) values ($1, $2)`, [P, day(22)]);
+// T18: finishes a walk as a guest, then opens the personal link 10 days later and finishes a different walk with the code
+const G18 = await guest(), i18 = uuid(), c18 = { install: i18, tester: codes[17] };
+timeline(walk(G18, day(30), "freedom-trail", { install: i18 }), enter(G18, day(20), c18), walk(G18, day(20), "harborwalk", c18));
 // T13 enrolled, never opened the link. N: not a tester, two different walks. A team device with a tester code: excluded
 const N = await account(), cN = { install: uuid() };
 timeline(walk(N, day(20), "freedom-trail", cN), walk(N, day(10), "harborwalk", cN));
@@ -110,5 +141,10 @@ for (const population of Object.keys(EXPECTED)) {
   const wrong = cols.filter(c => got[population]?.[c] !== EXPECTED[population][c]).map(c => `${c}: want ${EXPECTED[population][c]}, got ${got[population]?.[c]}`);
   ok(`O7: the gate's ${population} row matches the rows written before the run`, wrong.length === 0, wrong.join("; "));
 }
-ok("O7: tester codes entered, by where (pre-registered beside the gate): 13 from the personal link, 1 re-entered in Profile",
+const units = { "all traffic P": ["all traffic", P], "all traffic A15": ["all traffic", A15], "enrolled testers T18": ["enrolled testers", codes[17]] };
+const success = Object.fromEntries(await Promise.all(Object.entries(units).map(async ([k, [population, unit]]) => [k,
+  (await q(`select outcome from analytics.north_star_30d_variants where population = $1 and unit = $2 order by variant`, [population, unit])).map(r => r.outcome.startsWith("succeeded"))])));
+ok("O7: the north star's variants: P's prompted walk and T18's enrolment walk are no success, T15's unprompted walk is (H1, decision 19)",
+  JSON.stringify(success) === JSON.stringify(EXPECTED_SUCCESS), JSON.stringify(success));
+ok("O7: tester codes entered, by where (pre-registered beside the gate): 18 from the personal link, 1 re-entered in Profile",
   JSON.stringify(entries) === JSON.stringify(EXPECTED_CODE_ENTRIES), JSON.stringify(entries));

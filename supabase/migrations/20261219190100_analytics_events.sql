@@ -346,9 +346,9 @@ where not r.internal
   and not exists (select 1 from analytics.team_installs t where t.install_id = r.install_id)
   and not exists (select 1 from analytics.team_users t where t.user_id in (r.person_id, r.user_id));
 
--- One row per walk session: which walk, when it started, how it ended, where the start came from. A friend's walk has
--- one id whether walked from the link (share:) or the saved copy (saved:), review F26. A team prompt logged by a tester
--- code counts for every start by a person who ever carried that code, from any device or session (review F25).
+-- One row per walk session: which walk, when it started, how it ended, where the start came from in the app (cue: social,
+-- app or self). A friend's walk has one id whether walked from the link (share:) or the saved copy (saved:), review F26.
+-- Whether the team prompted a start isn't a cue: it depends on the unit's first walk, so the metrics apply unit_prompts.
 create or replace view analytics.walk_sessions as
 with starts as (
   select distinct on (props ->> 'walk_session') props ->> 'walk_session' as walk_session, person_id, install_id,
@@ -362,26 +362,36 @@ ends as (
     min((props ->> 'ms_since_start')::bigint) filter (where props ->> 'status' = 'completed') as completed_after_ms,
     max(occurred_on) as last_end_on,
     max((props ->> 'stops_reached')::int) as stops_reached
-  from analytics.events_eligible where name = 'walk_ended' and props ? 'walk_session' group by 1),
-carried as (select distinct person_id, tester as code from analytics.events_eligible where tester is not null)
+  from analytics.events_eligible where name = 'walk_ended' and props ? 'walk_session' group by 1)
 select s.*, e.completed_on, e.completed_after_ms, e.stops_reached, e.last_end_on as ended_on,
   case when e.completed_on is not null then 'completed' when e.walk_session is not null then 'partial' else 'open' end as outcome,
-  case when exists (select 1 from analytics.team_prompts t where t.person_id = s.person_id
-                    and t.prompted_on between s.started_on - 7 and s.started_on)
-         or exists (select 1 from carried c join analytics.tester_prompts t on t.code = c.code where c.person_id = s.person_id
-                    and t.prompted_on between s.started_on - 7 and s.started_on) then 'team'
-       when s.origin in ('link', 'feed') then 'social'
+  case when s.origin in ('link', 'feed') then 'social'
        when s.prompt is not null then 'app'
        else 'self' end as cue
 from starts s left join ends e using (walk_session);
 
 -- Who a population counts (D2, D3, review F30): enrolled testers by code, so a tester's devices and sessions count once
--- (a person belongs to a code once any of their events carried it); all traffic by person.
+-- (a person belongs to a code once any of their events carried it); all traffic by person. Which walks count for a
+-- tester (decision 19, founder, 19 Dec): every walk started on or after the code's enrolment day, the first day any of
+-- its browsers or accounts carried it (counts_from), by any of them; all traffic counts every walk (counts_from null).
 create or replace view analytics.units as
-select distinct 'enrolled testers'::text as population, t.code as unit, r.person_id
+select distinct 'enrolled testers'::text as population, t.code as unit, r.person_id,
+  min(r.occurred_on) over (partition by t.code) as counts_from
 from analytics.pilot_testers t join analytics.events_eligible r on r.tester = t.code
 union all
-select distinct 'all traffic', r.person_id::text, r.person_id from analytics.events_eligible r;
+select distinct 'all traffic', r.person_id::text, r.person_id, null::date from analytics.events_eligible r;
+
+-- Every team prompt that reaches a unit: logged by person for any of its people, or by code for any code its people carried
+-- (review F25: whichever device or session the start came from). A start is prompted, and never counts as a return, when
+-- a prompt is dated from the unit's first walk day through the start's day, both included: dates carry no time of day,
+-- so any contact on either day counts (the memo's "unprompted", H1, the lead's call, 19 Dec). A prompt before the first
+-- walk doesn't count; the message carrying a tester's personal link isn't a prompt and is never logged.
+create or replace view analytics.unit_prompts as
+select distinct u.population, u.unit, t.prompted_on from analytics.units u join analytics.team_prompts t using (person_id)
+union
+select distinct u.population, u.unit, t.prompted_on from analytics.units u
+  join (select distinct person_id, tester as code from analytics.events_eligible where tester is not null) c using (person_id)
+  join analytics.tester_prompts t on t.code = c.code;
 
 -- D4: someone who switches analytics off sends one last analytics_off (the day only) and nothing after.
 create or replace view analytics.switched_off as
@@ -403,24 +413,27 @@ $$;
 revoke all on function analytics.window_outcome(date, date, integer, date) from public, anon, authenticated;
 
 -- The north star and the three numbers reported beside it, never instead of it (decision 12; founder, 19 Dec), for each
--- population (review F30). A unit's first meaningful walk day, then a walk on a later Boston day within 30 days, any cue
--- but the team's. The first day is a day, not a walk, so the result never depends on row order (review F26).
+-- population (review F30). A unit's first meaningful walk day, then a walk on a later Boston day within 30 days that the
+-- team didn't prompt (unit_prompts). The first day is a day, not a walk, so the result never depends on row order (F26).
 --   headline: completed walks; the same route counts.   different_route: the second is a walk_id other than every walk
 --   on the first day.   self_only: the second had no prompt of any kind (cue 'self').   partial_2plus: a walk ended early
 --   after 2+ stops also counts, as the first or the second.
 create or replace view analytics.north_star_30d_variants as
 with today as (select (now() at time zone 'America/New_York')::date as d),
 walks as (
-  select u.population, u.unit, v.variant, w.walk_id, w.cue,
+  select u.population, u.unit, v.variant, w.walk_id, w.cue, w.started_on,
     coalesce(w.completed_on, case when v.variant = 'partial_2plus' and w.stops_reached >= 2 then w.ended_on end) as walked_on
   from analytics.units u join analytics.walk_sessions w using (person_id)
-  cross join (values ('headline'), ('different_route'), ('self_only'), ('partial_2plus')) v(variant)),
+  cross join (values ('headline'), ('different_route'), ('self_only'), ('partial_2plus')) v(variant)
+  where u.counts_from is null or w.started_on >= u.counts_from),
 firsts as (
   select population, unit, variant, min(walked_on) as first_on from walks where walked_on is not null group by 1, 2, 3),
 seconds as (
   select f.population, f.unit, f.variant, min(w.walked_on) as second_on
   from firsts f join walks w using (population, unit, variant)
-  where w.walked_on > f.first_on and w.walked_on <= f.first_on + 30 and w.cue <> 'team'
+  where w.walked_on > f.first_on and w.walked_on <= f.first_on + 30
+    and not exists (select 1 from analytics.unit_prompts p where (p.population, p.unit) = (f.population, f.unit)
+                    and p.prompted_on between f.first_on and w.started_on)
     and (f.variant <> 'different_route' or not exists (select 1 from walks d where (d.population, d.unit, d.variant) = (f.population, f.unit, f.variant)
          and d.walked_on = f.first_on and d.walk_id = w.walk_id))
     and (f.variant <> 'self_only' or w.cue = 'self')
@@ -433,7 +446,7 @@ from firsts f cross join today left join seconds s using (population, unit, vari
 create or replace view analytics.north_star_30d as
 select unit::uuid as person_id, first_on, days_observed, second_on, outcome from analytics.north_star_30d_variants
 where population = 'all traffic' and variant = 'headline';
-comment on view analytics.north_star_30d is 'v1 2026-12-19 (decided): first completed walk; a different walk session completed on a later Boston day within 30 days, the same route included; any cue but the team''s; partial walks excluded. Decision 12. All traffic, per person; the enrolled-tester line is in north_star_30d_variants and metric_summary.';
+comment on view analytics.north_star_30d is 'v1 2026-12-19 (decided): first completed walk; a different walk session completed on a later Boston day within 30 days, the same route included; not prompted by the team from the first walk''s day through its start''s day; partial walks excluded. Decision 12. All traffic, per person; the enrolled-tester line is in north_star_30d_variants and metric_summary.';
 create or replace view analytics.north_star_30d_different_route as
 select unit::uuid as person_id, first_on, days_observed, second_on, outcome from analytics.north_star_30d_variants
 where population = 'all traffic' and variant = 'different_route';
@@ -452,12 +465,14 @@ with firsts as (select person_id, min(completed_on) as first_on from analytics.w
 seconds as (
   select f.person_id, min(w.started_on) as second_on
   from firsts f join analytics.walk_sessions w on w.person_id = f.person_id
-   and w.started_on > f.first_on and w.started_on <= f.first_on + 30 and w.cue <> 'team'
+   and w.started_on > f.first_on and w.started_on <= f.first_on + 30
+   and not exists (select 1 from analytics.unit_prompts p where p.population = 'all traffic' and p.unit = f.person_id::text
+                   and p.prompted_on between f.first_on and w.started_on)
   group by f.person_id)
 select f.person_id, f.first_on, (now() at time zone 'America/New_York')::date - f.first_on as days_observed, s.second_on,
   analytics.window_outcome(f.first_on, s.second_on, 30, o.off_on) as outcome
 from firsts f left join seconds s using (person_id) left join analytics.switched_off o using (person_id);
-comment on view analytics.second_start_30d is 'v1 2026-12-19 (decided): first completed walk; a start of any other walk session on a later Boston day within 30 days, any cue but the team''s.';
+comment on view analytics.second_start_30d is 'v1 2026-12-19 (decided): first completed walk; a start of any other walk session on a later Boston day within 30 days, not prompted by the team from the first walk''s day through its own.';
 
 -- per browser (review F24, O4): a visitor opens the app without a session, and the walk makes them a guest, so the
 -- same person is two ids until then; every event carries its install. A person on two browsers counts twice.
@@ -551,16 +566,16 @@ comment on view analytics.api_spend_weekly is 'v1 2026-12-19 (decided): per Bost
 -- check with denominators, not a rate: window-open cases are included and shown. All traffic is the secondary line.
 create or replace view analytics.gate_2027_01_31 as
 with today as (select least((now() at time zone 'America/New_York')::date, date '2027-01-31') as d),
-walks as (select u.population, u.unit, w.* from analytics.units u join analytics.walk_sessions w using (person_id) where w.started_on <= date '2027-01-31'),
+walks as (select u.population, u.unit, w.* from analytics.units u join analytics.walk_sessions w using (person_id)
+  where w.started_on <= date '2027-01-31' and (u.counts_from is null or w.started_on >= u.counts_from)),
 firsts as (select population, unit, min(completed_on) as first_on from walks where completed_on <= date '2027-01-31' group by 1, 2),
 seconds as (
   select f.population, f.unit, bool_or(w.origin in ('today', 'from_here')) as own_cue, bool_or(w.cue = 'social') as social
   from firsts f join walks w using (population, unit)
-  where w.started_on > f.first_on and w.cue <> 'team'
+  where w.started_on > f.first_on
     and not exists (select 1 from walks d where d.population = f.population and d.unit = f.unit and d.completed_on = f.first_on and d.walk_id = w.walk_id)
-    -- a prompt logged by the unit's own code, whichever device or session the start came from (review F25)
-    and not (f.population = 'enrolled testers' and exists (select 1 from analytics.tester_prompts t where t.code = f.unit
-             and t.prompted_on between w.started_on - 7 and w.started_on))
+    and not exists (select 1 from analytics.unit_prompts p where (p.population, p.unit) = (f.population, f.unit)
+                    and p.prompted_on between f.first_on and w.started_on)
   group by 1, 2),
 off as (select u.population, u.unit, min(o.off_on) as off_on from analytics.units u join analytics.switched_off o using (person_id) group by 1, 2)
 select p.population,
@@ -573,14 +588,16 @@ select p.population,
   count(f.unit) filter (where today.d - f.first_on < 30) as finishers_inside_30_days,
   count(f.unit) filter (where s.unit is null and o.off_on is not null) as finishers_switched_off,
   'existence, not a rate: counts with their denominators; window-open cases included; the two of_which counts can overlap '
-    '(a tester counts under every cue they started from); final from 7 February 2027 (events arrive up to 7 days late)' as reading
+    '(a tester counts under every cue they started from); a tester''s walks count from the enrolment day, the first day any of '
+    'their browsers or accounts carried the code, by any of them (decision 19); unprompted: no team prompt dated from the '
+    'first walk''s day through the start''s day; final from 7 February 2027 (events arrive up to 7 days late)' as reading
 from (values ('enrolled testers'), ('all traffic')) p(population)
 cross join today
 left join firsts f on f.population = p.population
 left join seconds s on s.population = f.population and s.unit = f.unit
 left join off o on o.population = f.population and o.unit = f.unit
 group by p.population, today.d;
-comment on view analytics.gate_2027_01_31 is 'v1 2026-12-19 (decided): the memo''s gate (D2), enrolled testers by code (D3): finished a walk; then started a different walk on a later Boston day with no team prompt, by 31 January 2027. Existence, not a rate.';
+comment on view analytics.gate_2027_01_31 is 'v1 2026-12-19 (decided): the memo''s gate (D2), enrolled testers by code (D3): finished a walk; then started a different walk on a later Boston day, unprompted (no team prompt dated from the first walk''s day through the start''s day), by 31 January 2027. A tester''s walks count from the enrolment day, the first day any of their browsers or accounts carried the code, by any of them (decision 19). Existence, not a rate.';
 
 -- numerator / denominator for each metric, with the units not yet observed (window open, or switched off) apart. The
 -- north star has a line per population (review F30); the rest are all traffic (activation and social per browser).
