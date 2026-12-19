@@ -1,13 +1,13 @@
 # P0 analytics foundation: first-party usage events and censored metrics (R11)
 
-*Implementation spec, wave 2, 19 December 2026. Author: engineer. Status: draft for the lead. Nothing here has been applied, committed or deployed.*
+*Implementation spec, wave 2, 19 December 2026. Author: engineer. Status: revised after the independent review (`docs/reviews/2026-12-19-p0-specs-review.md`) and the decisions of 19 Dec (decision 12; the lead's O2; the founder's D2, D3 and D4 in decision 15). The SQL is built and tested on `feat/p0-sync` (`supabase/migrations/20261219190100_analytics_events.sql`). Nothing is applied or deployed.*
 
 **Inputs:**
 - `docs/research/2026-12-19-p0-persistence-and-analytics.md`: §6–§9 (the options, the foundation, the taxonomy and the metric definitions) and §14 (the founder's questions)
 - the programme's R11
 - the audit's §7 ("Analytics today")
 
-**Companion:** `docs/designs/2026-12-19-p0-sync-foundation.md`. That spec's outbox flushes this spec's queue, and its "Delete my walk history" can include this spec's erasure.
+**Companion:** `docs/designs/2026-12-19-p0-sync-foundation.md`. Analytics ships first (O2, decided 19 Dec) with its own flush; when the sync client lands, its loop calls the same flush, and its "Delete my walk history" includes this spec's erasure (decision 12).
 
 **Also aligned with** the designer's `docs/designs/2026-12-19-durability-experience.md` §13. Every event listed there is in the allowlist and was accepted in PGlite (§7.1, §8).
 
@@ -26,17 +26,19 @@
 - **The one way in is `log_events(events)`.** It takes a batch of up to 100 events from the device's queue:
   - The user id comes from the session, never from the request.
   - A retried event is ignored by `event_id`.
-  - An invalid event is skipped and counted.
-  - Browse-only visitors (no session) can log, with a daily cap per install.
+  - An invalid event, or one malformed field, is skipped and counted; the rest of the batch lands.
+  - Browse-only visitors (no session) can log, but a walk's start and end need a session, so nobody can invent walkers with the public key.
+  - Daily caps: 1,000 events per install, 2,000 per session, 100,000 for all visitors together. What a cap stops comes back as `capped`, and the device keeps it.
 - **Identity** is a random install id in localStorage. There is no fingerprinting. Signing in links the install to the account.
 - **Dev and automated traffic** is never sent. Team devices are flagged and excluded in every view.
 - **Metrics are views** in a schema the API doesn't expose:
   - each has a numerator, a denominator and a window
   - a window that hasn't closed is "not yet observed", never a failure
 - **Retention:** raw events are kept 13 months.
-- **Erasure:** one function, callable by the person, for "Delete my walk history" if the user wants it there.
+- **Erasure:** "Delete my walk history" erases the person's analytics too (decision 12). Events that arrive late from another device, dated on or before the reset day, are ignored.
+- **Measurement, fixed before any data (decided 19 Dec):** the north star and its three variants; the 31 January gate, counted by tester code; switching analytics off counts as "not observed", never as "not returning" (§7.2).
 
-**Validation [PGlite]:** 24/24 checks (§8). **Decisions for the user:** §9.
+**Validation [PGlite 0.3.16, Postgres 17.5]:** 44/44 across `analytics.test.mjs` (26), `attacks-analytics.test.mjs` (8) and `metrics.test.mjs` (10) (§8). **Decisions:** §9.
 
 ---
 
@@ -53,19 +55,25 @@
   - isolates bad events, so one bad event can't block the device's queue
 - *Cost:* the Supabase security advisor may flag a definer function executable by `anon`. The reason is documented here and in the function's comment.
 
-**2. One queue, the same loop.**
+**2. One queue, its own flush first (O2).**
 - The device keeps an append-only queue (`rt2:analytics:q`, per install, not per owner).
-- The companion's sync loop flushes it on the same triggers, including for guests without item sync. It uses the same backoff.
+- Analytics ships before the sync client, so `lib/analytics.mjs` flushes the queue itself (§3). When the sync client lands, its loop calls the same `flush()` on its triggers, with the same backoff.
 - `event_id` is kept across attempts.
 
 **3. Browse-only visitors log with the `anon` role** (the research's option i). The alternatives were rejected:
 - anonymous sessions for every visitor: database growth, and the limit of 30 per hour per IP
 - a Worker endpoint: one more deploy surface
 
-The flood guards are a cap of 1,000 events per install per day, a cap of 100,000 visitor events per day, and batches of at most 100.
+The flood guards (review F2, F3, F4):
+- **Batches** of at most 100.
+- **Daily caps:** 1,000 events per install; 2,000 per session (a guest or an account); 100,000 for all visitors together.
+  - Each cap is counted once per call, not per row, so a full cap costs one count, not a trigger per event.
+  - What a cap stops comes back as `capped`, which the device keeps, rather than `ignored`, which it treats as delivered.
+- **Walk starts and ends need a session.** Without one, anyone with the publishable key could invent walkers and move the north star.
 
 **4. The `event_id` is a UUIDv7 whose timestamp is midnight UTC of the event's Boston day.**
-- RFC 9562 §6.1 says implementations "MAY alter the actual timestamp", so a day-truncated v7 is still a valid v7. Ids stay roughly time-ordered (by day) without carrying a time of day [PGlite: `uuid_extract_timestamp` reads back `…T00:00:00.000Z`].
+- RFC 9562 §6.1 says implementations "MAY alter the actual timestamp", so a day-truncated v7 is still a valid v7. Ids stay roughly time-ordered (by day) without carrying a time of day.
+- A CHECK requires the first 48 bits to be a whole number of days. [PGlite: a full-millisecond v7 and a random v4 are both refused.] Postgres 17's `uuid_extract_timestamp` can't be used for this: it reads only version-1 UUIDs and returns null for v7 (review F23).
 - 74 random bits remain, so ids don't collide within a day.
 - Order within a day comes from `(session_id, seq)`.
 
@@ -73,9 +81,12 @@ The flood guards are a cap of 1,000 events per install per day, a cap of 100,000
 
 ---
 
-## 2. Schema (migration draft, validated in PGlite)
+## 2. Schema (built: `supabase/migrations/20261219190100_analytics_events.sql`)
 
-Target: production Postgres 17.12. File on apply: `supabase/migrations/<stamp>_analytics_events.sql`, stamped later than `20261219182153` (the latest production version) and applied after the companion's `profile_items` migration. That migration's `redeem_guest_claim` already moves `analytics_events` rows when this table exists.
+The migration in the repo is the source of truth. This section says what it does without copying it: the copy drifted (review F23).
+- **Target:** production Postgres 17.12; it uses nothing newer than 17.
+- **When:** it is applied in the same step as the companion's `profile_items` (O2; companion §11, step 4), because `log_events` reads the reset marker there (F7).
+- **Version:** provisional; it is renamed to production's when applied.
 
 **Grants and roles, reviewed:**
 
@@ -85,390 +96,47 @@ Target: production Postgres 17.12. File on apply: `supabase/migrations/<stamp>_a
 | `public.log_events(jsonb)` | definer, `search_path ''` | EXECUTE for `anon` and `authenticated` |
 | `public.analytics_installs` | — | `authenticated`: insert and select of their own rows (select so an upsert can ignore duplicates) |
 | `public.forget_my_analytics(uuid)` | definer, `search_path ''` | EXECUTE for `anon` and `authenticated` |
-| `private.analytics_event_ok`, `private.analytics_cap`, `private.analytics_prune` | — | revoked from everyone (`private` isn't exposed, and `anon` has no USAGE on it [prod-read]) |
-| schema `analytics` (views and team tables) | views run as their owner | revoked from `public`, `anon` and `authenticated`. The founder reads through the SQL editor or MCP, as today |
+| `private.analytics_event_ok`, `private.analytics_prune` | `search_path ''` | revoked from everyone (`private` isn't exposed, and `anon` has no USAGE on it [prod-read]) |
+| schema `analytics`: tables, views and `analytics.window_outcome()` | views run as their owner | revoked from `public`, `anon` and `authenticated`. The founder reads through the SQL editor or MCP, as today |
 
-```sql
--- DRAFT (spec validation, not in the repo): first-party, insert-only usage events and versioned metric views.
--- Target: production Postgres 17.12. Uses nothing newer than 17.
-begin;
-
--- 1. What may be logged: event names and, per event, the prop keys allowed. Values are booleans, whole numbers or short
---    tokens with no spaces, so free text and coordinates (decimals) can't get in. Changing the list = replacing this.
-create or replace function private.analytics_event_ok(p_name text, p_props jsonb)
-returns boolean language sql immutable set search_path = '' as $$
-  with spec as (select '{
-      "app_opened": ["entry", "first_on_device"],
-      "walks_browsed": ["surface", "result_count", "filters_on"],
-      "walk_opened": ["walk_id", "source", "rank"],
-      "suggestions_shown": ["surface", "count"],
-      "walk_created": ["anchors", "stops"],
-      "walk_started": ["walk_session", "walk_id", "source_kind", "origin", "prompt", "ms_since_open"],
-      "walk_resume_offered": ["walk_session", "where"],
-      "walk_resumed": ["walk_session", "where", "minutes_since_end"],
-      "walk_end_opened": ["walk_session", "stops_reached", "has_memories"],
-      "walk_ended": ["walk_session", "status", "stops_reached", "stops_total", "ms_since_start", "minutes", "kept", "reason"],
-      "walk_deleted": ["where", "status", "had_photos"],
-      "walk_logged": ["walk_session", "days_ago", "has_photos"],
-      "saved": ["what", "where", "walk_id"],
-      "plan_saved": ["days_ahead", "walk_id"],
-      "memory_created": ["kind", "phase", "walk_session"],
-      "memory_viewed": ["surface", "age_bucket"],
-      "share_created": ["kind"],
-      "share_link_opened": ["kind", "recipient_state"],
-      "feed_opened": [],
-      "prompt_shown": ["prompt", "where", "browser"],
-      "prompt_acted": ["prompt", "where", "browser"],
-      "feedback_given": ["item", "value"],
-      "api_usage": ["nearby", "details", "photos", "routes", "autocomplete"],
-      "error_shown": ["area", "kind", "where"],
-      "sync_recovered": ["after_seconds", "attempts"],
-      "signout_started": ["unsynced_items", "browser_only_photos", "online"],
-      "signout_confirm_shown": ["reason"],
-      "signout_completed": ["removed_items", "removed_photos", "confirmed"],
-      "signout_cancelled": ["reason"],
-      "guest_claim_shown": ["walks", "favorites", "plans", "photos"],
-      "guest_claim_added": ["walks"],
-      "guest_claim_left": ["walks"],
-      "guest_claim_failed": ["walks"],
-      "account_created_from_guest": ["walks_kept", "photos_kept"],
-      "history_delete_opened": ["scope"],
-      "history_delete_download_tapped": ["scope"],
-      "history_deleted": ["scope", "walks", "photos"],
-      "history_delete_failed": ["scope", "kind"],
-      "history_reset_applied": ["removed_local", "kept_in_progress"]
-    }'::jsonb as allowed)
-  select coalesce(spec.allowed ? p_name, false)
-     and jsonb_typeof(p_props) = 'object'
-     and pg_column_size(p_props) <= 2048
-     and not exists (
-       select 1 from jsonb_each(p_props) e
-       where not (spec.allowed -> p_name) ? e.key
-          or not (jsonb_typeof(e.value) = 'boolean'
-               or (jsonb_typeof(e.value) = 'number' and (e.value #>> '{}')::numeric = trunc((e.value #>> '{}')::numeric)
-                   and abs((e.value #>> '{}')::numeric) < 1000000000)
-               or (jsonb_typeof(e.value) = 'string' and (e.value #>> '{}') ~ '^[A-Za-z0-9_:.-]{1,64}$')))
-  from spec
-$$;
-revoke all on function private.analytics_event_ok(text, jsonb) from public, anon, authenticated;
-
--- 2. The events. No time of day anywhere: a Boston day, an order within the app open, and an event_id whose UUIDv7
---    timestamp the client sets to that day's midnight UTC (RFC 9562 §6.1 lets implementations alter it).
-create table if not exists public.analytics_events (
-  event_id uuid primary key,
-  install_id uuid not null,                         -- random per browser install, analytics only; never a fingerprint
-  user_id uuid default auth.uid() references auth.users(id) on delete set null,
-  session_id uuid not null,                         -- one app open
-  seq integer not null check (seq between 0 and 100000),
-  name text not null,
-  props jsonb not null default '{}'::jsonb,
-  occurred_on date not null,                        -- the Boston day on the device
-  received_on date not null default ((now() at time zone 'America/New_York')::date),
-  app_version text not null check (app_version ~ '^[A-Za-z0-9._-]{1,40}$'),
-  internal boolean not null default false,          -- a team device that opted in with ?internal=1
-  constraint analytics_events_allowed check (private.analytics_event_ok(name, props)),
-  constraint analytics_events_day check (occurred_on between received_on - 400 and received_on + 1)
-);
-create index if not exists analytics_events_install_day on public.analytics_events (install_id, received_on);
-create index if not exists analytics_events_user on public.analytics_events (user_id);
-create index if not exists analytics_events_name_day on public.analytics_events (name, occurred_on);
-create index if not exists analytics_events_visitor_day on public.analytics_events (received_on) where user_id is null; -- the visitor cap
-
--- Browse-only visitors write with the publishable key and no session, so a flood is capped per install and per day.
-create or replace function private.analytics_cap()
-returns trigger language plpgsql security definer set search_path = '' as $$
-begin
-  if (select count(*) from public.analytics_events e where e.install_id = new.install_id and e.received_on = new.received_on) >= 1000
-     or (new.user_id is null and (select count(*) from public.analytics_events e where e.user_id is null and e.received_on = new.received_on) >= 100000) then
-    return null; -- dropped quietly: the client has nothing useful to do with an error here
-  end if;
-  return new;
-end $$;
-revoke all on function private.analytics_cap() from public, anon, authenticated;
-drop trigger if exists analytics_cap on public.analytics_events;
-create trigger analytics_cap before insert on public.analytics_events for each row execute function private.analytics_cap();
-
--- Clients never touch the table. One function writes it: user_id comes from the session, never from the request; a
--- retried event is ignored by event_id; an invalid event is skipped and counted, so it can't block the device's queue.
--- (A plain PostgREST upsert can't do this: "on conflict (event_id)" makes Postgres apply SELECT policies to the new
--- row, and an insert-only table has none.)
-revoke all on public.analytics_events from anon, authenticated;
-alter table public.analytics_events enable row level security;   -- and no policies: direct access is refused
-
-create or replace function public.log_events(events jsonb)
-returns jsonb language plpgsql security definer set search_path = '' as $$
-declare
-  e record;
-  me uuid := (select auth.uid());
-  inserted integer := 0; duplicate integer := 0; invalid integer := 0; n integer;
-begin
-  if jsonb_typeof(events) is distinct from 'array' or jsonb_array_length(events) not between 1 and 100 then
-    raise exception 'Send between 1 and 100 events.' using errcode = '22023';
-  end if;
-  for e in select * from jsonb_to_recordset(events) as x(event_id uuid, install_id uuid, session_id uuid, seq integer,
-      name text, props jsonb, occurred_on date, app_version text, internal boolean) loop
-    begin
-      insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, internal)
-        values (e.event_id, e.install_id, me, e.session_id, e.seq, e.name, coalesce(e.props, '{}'::jsonb), e.occurred_on,
-                e.app_version, coalesce(e.internal, false))
-        on conflict (event_id) do nothing;
-      get diagnostics n = row_count;
-      if n = 1 then inserted := inserted + 1; else duplicate := duplicate + 1; end if; -- 0 rows: a retry, or over the cap
-    exception when data_exception or integrity_constraint_violation then
-      invalid := invalid + 1;
-    end;
-  end loop;
-  return jsonb_build_object('inserted', inserted, 'ignored', duplicate, 'invalid', invalid);
-end $$;
-revoke all on function public.log_events(jsonb) from public;
-grant execute on function public.log_events(jsonb) to anon, authenticated;
-
--- 3. Which installs a person has signed in on: links browse-only history to the person without any fingerprint.
-create table if not exists public.analytics_installs (
-  install_id uuid not null,
-  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  linked_on date not null default ((now() at time zone 'America/New_York')::date),
-  primary key (install_id, user_id)
-);
-revoke all on public.analytics_installs from anon, authenticated;
-grant select, insert on public.analytics_installs to authenticated;
-alter table public.analytics_installs enable row level security;
-drop policy if exists "link own install" on public.analytics_installs;
-drop policy if exists "see own installs" on public.analytics_installs;
-create policy "link own install" on public.analytics_installs for insert to authenticated
-  with check (user_id = (select auth.uid()));
--- reading your own links lets the client upsert with ignoreDuplicates (Postgres applies SELECT policies on conflict)
-create policy "see own installs" on public.analytics_installs for select to authenticated
-  using (user_id = (select auth.uid()));
-
--- 4. Erasure, with "Delete my walk history" (if the founder says so) or on its own: your events, plus the events this
---    browser logged before you signed in. Another person's signed-in events on a shared browser stay theirs.
-create or replace function public.forget_my_analytics(p_install uuid default null)
-returns integer language plpgsql security definer set search_path = '' as $$
-declare me uuid := (select auth.uid()); n integer;
-begin
-  if me is null and p_install is null then raise exception 'Nothing to forget.' using errcode = '22023'; end if;
-  delete from public.analytics_events e
-   where (me is not null and e.user_id = me)
-      or (e.user_id is null and (e.install_id = p_install
-          or (me is not null and e.install_id in (select i.install_id from public.analytics_installs i where i.user_id = me))));
-  get diagnostics n = row_count;
-  delete from public.analytics_installs i where i.user_id = me;
-  return n;
-end $$;
-revoke all on function public.forget_my_analytics(uuid) from public;
-grant execute on function public.forget_my_analytics(uuid) to anon, authenticated;
-
--- 5. Retention: raw events 13 months, then gone. Run monthly (pg_cron isn't installed; enabling it needs approval).
-create or replace function private.analytics_prune()
-returns integer language sql security definer set search_path = '' as $$
-  with gone as (delete from public.analytics_events e
-    where e.occurred_on < ((now() at time zone 'America/New_York')::date - interval '13 months')::date returning 1)
-  select count(*)::integer from gone
-$$;
-revoke all on function private.analytics_prune() from public, anon, authenticated;
-
--- 6. The founder's side: exclusions and metric views, in a schema the API doesn't expose.
-create schema if not exists analytics;
-revoke all on schema analytics from public, anon, authenticated;
-create table if not exists analytics.team_users (user_id uuid primary key);
-create table if not exists analytics.team_installs (install_id uuid primary key);
--- the pilot's dated prompt log: a tester was nudged by the team on that day (no free text)
-create table if not exists analytics.team_prompts (person_id uuid not null, prompted_on date not null, primary key (person_id, prompted_on));
-
--- One person per event: a permanent account if the event has one; else the single account this install signed in to;
--- else the guest's anonymous id; else the install.
-create or replace view analytics.events_resolved as
-with links as (
-  select i.install_id, (array_agg(i.user_id))[1] as user_id, count(*) as accounts
-  from public.analytics_installs i join auth.users u on u.id = i.user_id and not u.is_anonymous
-  group by i.install_id)
-select e.*,
-  coalesce(case when u.is_anonymous is false then e.user_id end,
-           case when l.accounts = 1 then l.user_id end,
-           e.user_id, e.install_id) as person_id
-from public.analytics_events e
-left join auth.users u on u.id = e.user_id
-left join links l on l.install_id = e.install_id;
-
-create or replace view analytics.events_eligible as
-select r.* from analytics.events_resolved r
-where not r.internal
-  and not exists (select 1 from analytics.team_installs t where t.install_id = r.install_id)
-  and not exists (select 1 from analytics.team_users t where t.user_id in (r.person_id, r.user_id));
-
--- One row per walk session: when it started, how it ended, where the start came from.
-create or replace view analytics.walk_sessions as
-with starts as (
-  select distinct on (props ->> 'walk_session') props ->> 'walk_session' as walk_session, person_id,
-    occurred_on as started_on, props ->> 'origin' as origin, props ->> 'prompt' as prompt
-  from analytics.events_eligible where name = 'walk_started' and props ? 'walk_session'
-  order by props ->> 'walk_session', occurred_on, seq),
-ends as (
-  select props ->> 'walk_session' as walk_session,
-    min(occurred_on) filter (where props ->> 'status' = 'completed') as completed_on,
-    min((props ->> 'ms_since_start')::bigint) filter (where props ->> 'status' = 'completed') as completed_after_ms,
-    max(occurred_on) as last_end_on,
-    max((props ->> 'stops_reached')::int) as stops_reached
-  from analytics.events_eligible where name = 'walk_ended' and props ? 'walk_session' group by 1)
-select s.*, e.completed_on, e.completed_after_ms, e.stops_reached,
-  case when e.completed_on is not null then 'completed' when e.walk_session is not null then 'partial' else 'open' end as outcome,
-  case when exists (select 1 from analytics.team_prompts t where t.person_id = s.person_id
-                    and t.prompted_on between s.started_on - 7 and s.started_on) then 'team'
-       when s.origin in ('link', 'feed') then 'social'
-       when s.prompt is not null then 'app'
-       else 'self' end as cue
-from starts s left join ends e using (walk_session);
-
--- Censoring: a window closes window + 2 days after it opens (2 days' grace for events queued offline). Until then a
--- person is "not yet observed": in neither the numerator nor the denominator, never counted as churn.
-create or replace view analytics.north_star_30d as
-with today as (select (now() at time zone 'America/New_York')::date as d),
-firsts as (
-  select distinct on (person_id) person_id, walk_session, completed_on as first_on
-  from analytics.walk_sessions where completed_on is not null order by person_id, completed_on, walk_session),
-seconds as (
-  select f.person_id, min(w.completed_on) as second_on
-  from firsts f join analytics.walk_sessions w on w.person_id = f.person_id and w.walk_session <> f.walk_session
-   and w.completed_on > f.first_on and w.completed_on <= f.first_on + 30 and w.cue <> 'team'
-  group by f.person_id)
-select f.person_id, f.first_on, today.d - f.first_on as days_observed, s.second_on,
-  case when today.d - f.first_on >= 32 then case when s.second_on is not null then 'succeeded' else 'not_within_30_days' end
-       when s.second_on is not null then 'succeeded_window_open' else 'not_yet_observed' end as outcome
-from firsts f cross join today left join seconds s using (person_id);
-comment on view analytics.north_star_30d is 'v1 2026-12-19 (draft): first completed walk; a different walk session completed on a later Boston day within 30 days; any cue but team; partial walks excluded. Definitions are the founder''s to confirm.';
-
-create or replace view analytics.second_start_30d as
-with today as (select (now() at time zone 'America/New_York')::date as d),
-firsts as (
-  select distinct on (person_id) person_id, walk_session, completed_on as first_on
-  from analytics.walk_sessions where completed_on is not null order by person_id, completed_on, walk_session),
-seconds as (
-  select f.person_id, min(w.started_on) as second_on
-  from firsts f join analytics.walk_sessions w on w.person_id = f.person_id and w.walk_session <> f.walk_session
-   and w.started_on > f.first_on and w.started_on <= f.first_on + 30 and w.cue <> 'team'
-  group by f.person_id)
-select f.person_id, f.first_on, today.d - f.first_on as days_observed, s.second_on,
-  case when today.d - f.first_on >= 32 then case when s.second_on is not null then 'succeeded' else 'not_within_30_days' end
-       when s.second_on is not null then 'succeeded_window_open' else 'not_yet_observed' end as outcome
-from firsts f cross join today left join seconds s using (person_id);
-
-create or replace view analytics.activation_7d as
-with today as (select (now() at time zone 'America/New_York')::date as d),
-opened as (select person_id, min(occurred_on) as first_open from analytics.events_eligible where name = 'app_opened' group by 1),
-started as (select person_id, min(started_on) as first_start from analytics.walk_sessions group by 1)
-select o.person_id, o.first_open, today.d - o.first_open as days_observed, s.first_start,
-  case when s.first_start is not null and s.first_start <= o.first_open + 7
-         then case when today.d - o.first_open >= 9 then 'succeeded' else 'succeeded_window_open' end
-       when today.d - o.first_open >= 9 then 'not_within_7_days' else 'not_yet_observed' end as outcome
-from opened o cross join today left join started s using (person_id);
-
--- first walk completed within 12 hours of its start, from the duration measured on the device (no clock times needed)
-create or replace view analytics.first_walk_completion as
-with today as (select (now() at time zone 'America/New_York')::date as d)
-select distinct on (w.person_id) w.person_id, w.walk_session, w.started_on, w.outcome,
-  case when w.completed_after_ms is not null and w.completed_after_ms <= 43200000 then 'completed_within_12h'
-       when today.d - w.started_on >= 3 then case when w.outcome = 'partial' then 'partial' else 'not_within_12h' end
-       else 'not_yet_observed' end as result
-from analytics.walk_sessions w cross join today
-order by w.person_id, w.started_on, w.walk_session;
-
--- memory retrieval: entry = first memory made; success = a memory 8+ days old viewed within 30 days of that
-create or replace view analytics.memory_retrieval_30d as
-with today as (select (now() at time zone 'America/New_York')::date as d),
-firsts as (select person_id, min(occurred_on) as first_on from analytics.events_eligible where name = 'memory_created' group by 1),
-views as (select f.person_id, min(e.occurred_on) as viewed_on from firsts f
-  join analytics.events_eligible e on e.person_id = f.person_id and e.name = 'memory_viewed'
-   and e.props ->> 'age_bucket' in ('8_30', '31_plus') and e.occurred_on <= f.first_on + 30 group by 1)
-select f.person_id, f.first_on, today.d - f.first_on as days_observed, v.viewed_on,
-  case when today.d - f.first_on >= 32 then case when v.viewed_on is not null then 'succeeded' else 'not_within_30_days' end
-       when v.viewed_on is not null then 'succeeded_window_open' else 'not_yet_observed' end as outcome
-from firsts f cross join today left join views v using (person_id);
-
--- social conversion: entry = first shared link opened; success = any walk started within 14 days
-create or replace view analytics.social_conversion_14d as
-with today as (select (now() at time zone 'America/New_York')::date as d),
-firsts as (select person_id, min(occurred_on) as first_on from analytics.events_eligible where name = 'share_link_opened' group by 1),
-starts as (select f.person_id, min(w.started_on) as started_on from firsts f
-  join analytics.walk_sessions w on w.person_id = f.person_id and w.started_on between f.first_on and f.first_on + 14 group by 1)
-select f.person_id, f.first_on, today.d - f.first_on as days_observed, s.started_on,
-  case when today.d - f.first_on >= 16 then case when s.started_on is not null then 'succeeded' else 'not_within_14_days' end
-       when s.started_on is not null then 'succeeded_window_open' else 'not_yet_observed' end as outcome
-from firsts f cross join today left join starts s using (person_id);
-
--- recommendation acceptance, per Boston week: suggestion-sourced opens started in the same app open / suggestions shown
-create or replace view analytics.recommendation_acceptance_weekly as
-select date_trunc('week', e.occurred_on)::date as week,
-  count(*) filter (where e.name = 'walk_opened' and e.props ->> 'source' = 'suggestion' and exists (
-    select 1 from analytics.events_eligible s where s.session_id = e.session_id and s.name = 'walk_started'
-      and s.props ->> 'walk_id' = e.props ->> 'walk_id' and s.seq > e.seq)) as numerator,
-  coalesce(sum((e.props ->> 'count')::int) filter (where e.name = 'suggestions_shown'), 0) as denominator
-from analytics.events_eligible e where e.name in ('walk_opened', 'suggestions_shown') group by 1;
-
--- decision time: the first start of each app open, ms since the app opened (median and range, no target)
-create or replace view analytics.decision_time_weekly as
-with firsts as (select distinct on (session_id) session_id, occurred_on, (props ->> 'ms_since_open')::bigint as ms
-  from analytics.events_eligible where name = 'walk_started' and props ? 'ms_since_open' order by session_id, seq)
-select date_trunc('week', occurred_on)::date as week, count(*) as sessions,
-  percentile_cont(0.5) within group (order by ms) as median_ms, min(ms) as min_ms, max(ms) as max_ms
-from firsts group by 1;
-
--- Google spend per completed walk, per Boston week. Prices must match PRICE_USD in lib/api-budget.mjs.
-create or replace view analytics.api_spend_weekly as
-with spend as (select date_trunc('week', occurred_on)::date as week,
-  sum(coalesce((props ->> 'nearby')::numeric, 0) * 0.032 + coalesce((props ->> 'details')::numeric, 0) * 0.017
-    + coalesce((props ->> 'photos')::numeric, 0) * 0.007 + coalesce((props ->> 'autocomplete')::numeric, 0) * 0.00283
-    + coalesce((props ->> 'routes')::numeric, 0) * 0.005) as usd
-  from analytics.events_eligible where name = 'api_usage' group by 1),
-walks as (select date_trunc('week', completed_on)::date as week, count(*) as completed
-  from analytics.walk_sessions where completed_on is not null group by 1)
-select coalesce(s.week, w.week) as week, coalesce(s.usd, 0) as usd, coalesce(w.completed, 0) as completed_walks,
-  round(coalesce(s.usd, 0) / nullif(w.completed, 0), 4) as usd_per_completed_walk
-from spend s full join walks w using (week);
-
--- numerator / denominator for each metric, with the people still inside their window shown separately
-create or replace view analytics.metric_summary as
-select 'north_star_30d' as metric, count(*) filter (where outcome = 'succeeded') as numerator,
-  count(*) filter (where outcome in ('succeeded', 'not_within_30_days')) as denominator,
-  count(*) filter (where outcome in ('not_yet_observed', 'succeeded_window_open')) as not_yet_observed
-from analytics.north_star_30d
-union all
-select 'second_start_30d', count(*) filter (where outcome = 'succeeded'),
-  count(*) filter (where outcome in ('succeeded', 'not_within_30_days')),
-  count(*) filter (where outcome in ('not_yet_observed', 'succeeded_window_open'))
-from analytics.second_start_30d
-union all
-select 'activation_7d', count(*) filter (where outcome = 'succeeded'),
-  count(*) filter (where outcome in ('succeeded', 'not_within_7_days')),
-  count(*) filter (where outcome in ('not_yet_observed', 'succeeded_window_open'))
-from analytics.activation_7d
-union all
-select 'first_walk_completion_12h', count(*) filter (where result = 'completed_within_12h'),
-  count(*) filter (where result <> 'not_yet_observed'), count(*) filter (where result = 'not_yet_observed')
-from analytics.first_walk_completion
-union all
-select 'memory_retrieval_30d', count(*) filter (where outcome = 'succeeded'),
-  count(*) filter (where outcome in ('succeeded', 'not_within_30_days')),
-  count(*) filter (where outcome in ('not_yet_observed', 'succeeded_window_open'))
-from analytics.memory_retrieval_30d
-union all
-select 'social_conversion_14d', count(*) filter (where outcome = 'succeeded'),
-  count(*) filter (where outcome in ('succeeded', 'not_within_14_days')),
-  count(*) filter (where outcome in ('not_yet_observed', 'succeeded_window_open'))
-from analytics.social_conversion_14d;
-
-revoke all on all tables in schema analytics from public, anon, authenticated;
-
-commit;
-```
+**What the migration contains, in order:**
+1. **`private.analytics_event_ok(name, props)`: the allowlist.**
+   - Event names, and the prop keys each may carry (§7.1).
+   - Values are booleans, whole numbers, or tokens matching `^[A-Za-z0-9_:.-]{1,64}$`, so free text and coordinates (decimals) can't get in.
+   - **A string with 10 or more digits in a row is refused** (review F8): that is a `Date.now()` or Unix time, a time of day. UUIDs are set aside first; otherwise 1.6% of random UUIDs would be refused (measured over 200,000).
+   - `analytics_off` takes no props (D4). `app_opened` and `walk_started` take an optional `condition` token (F16, §7.3).
+2. **`public.analytics_events`.**
+   - **Columns:** `event_id` (day-only v7, checked), `install_id`, `user_id` (foreign key, `on delete set null`), `session_id`, `seq`, `name`, `props`, `occurred_on` (not in the future), `received_on`, `app_version` (format checked), `internal`, and `tester` (optional, `^[a-z0-9]{6,12}$`, D3).
+   - **Indexes:** `(install_id, received_on)`, `(user_id, received_on)`, `(name, occurred_on)`, and a partial `(received_on) where user_id is null` for the visitor cap.
+   - RLS is on, with no policies and no client grants.
+3. **`public.log_events(events)`.** For each batch of up to 100:
+   - The caps are counted once per call (§1, decision 3).
+   - **Each event in its own exception block** (review F10): its fields are converted there, so a fractional `seq` or a malformed day is that event's `invalid`.
+   - **A walk's start and end need a session** (review F4).
+   - **After a history reset,** events dated on or before the reset's Boston day are ignored (review F7), so a phone that queued them offline can't put them back.
+   - `user_id` is the session's; `received_on` is the server's Boston day; a retried `event_id` is ignored.
+   - It returns `{inserted, ignored, invalid, capped}`.
+4. **`public.analytics_installs`,** with RLS: a person links and sees only their own installs.
+5. **`public.forget_my_analytics(p_install)`** (§6).
+6. **`private.analytics_prune()`:** raw events older than 13 months go.
+7. **The `analytics` schema:**
+   - **Team tables:** `team_users`, `team_installs`, `team_prompts` (person, day); `pilot_testers (code, joined_on)` with no names (D3); `tester_prompts (code, day)`, because the team knows a tester only by code (F13).
+   - **Identity views:** `events_resolved` (§4) and `events_eligible` (§5).
+   - **Building blocks:** `walk_sessions`, one row per walk session with its `walk_id`, start day, the day it ended, stops reached, outcome, tester code and cue; and `switched_off` (D4).
+   - **`analytics.window_outcome()`:** the one censoring rule (§7.2).
+   - **The metric views and `gate_2027_01_31`** (§7.2), each commented `v1 2026-12-19 (decided)`, and `metric_summary`.
 
 ---
 
 ## 3. The device (`lib/analytics.mjs`)
 
 ```js
-const BOSTON_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }); // "YYYY-MM-DD"
-export const bostonDay = (date = new Date()) => BOSTON_DAY.format(date);
+// "YYYY-MM-DD" in Boston, from formatToParts, so no locale's date format is assumed (review, with F10).
+const BOSTON = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+export function bostonDay(date = new Date()) {
+  const p = Object.fromEntries(BOSTON.formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
 
 /** UUIDv7 whose timestamp is the day only (midnight UTC of the Boston day): RFC 9562 §6.1 allows altering it. */
 export function dayEventId(dayKey) {
@@ -481,27 +149,69 @@ export function dayEventId(dayKey) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/** Sent only from the production build, on the production host, by a person (not a test driver). */
-export function analyticsAllowed({ env = process.env.NEXT_PUBLIC_ANALYTICS, nav = globalThis.navigator, loc = globalThis.location, consent } = {}) {
-  return env === "on" && !nav?.webdriver && loc?.hostname === "routable.boston-routable.workers.dev" && consent !== "off";
+// Crawlers that run JavaScript but don't set navigator.webdriver (review F21). Read on the device, never sent.
+const BOT = /bot|crawl|spider|slurp|headless|lighthouse|facebookexternalhit|embedly|preview/i;
+
+/** Sent only from the production build, on the production host, by a person, outside Europe, unless switched off. */
+export function analyticsAllowed({ env = process.env.NEXT_PUBLIC_ANALYTICS, nav = globalThis.navigator, loc = globalThis.location,
+  zone = Intl.DateTimeFormat().resolvedOptions().timeZone, consent } = {}) {
+  return env === "on" && !nav?.webdriver && !BOT.test(nav?.userAgent ?? "")
+    && loc?.hostname === "routable.boston-routable.workers.dev"
+    && !zone?.startsWith("Europe/")                      // decision 12 (review F19)
+    && consent !== "off";
+}
+
+/** ?internal=1 and ?tester=<code> are read once, stored, and removed from the address bar (review F19, D3). */
+export function readLinkFlags(url = new URL(globalThis.location.href), store = globalThis.localStorage, history = globalThis.history) {
+  const tester = url.searchParams.get("tester");
+  if (url.searchParams.get("internal") === "1") store.setItem("rt2:internal", "1");
+  if (tester && /^[a-z0-9]{6,12}$/.test(tester)) store.setItem("rt2:tester", tester);
+  if (!url.searchParams.has("internal") && !url.searchParams.has("tester")) return;
+  url.searchParams.delete("internal"); url.searchParams.delete("tester");
+  history?.replaceState(history.state, "", url);       // a shared or bookmarked link can't enrol or exclude someone else
 }
 ```
 
 **Each event and its fields:**
-- `track(name, props)` appends `{ event_id, install_id, session_id, seq, name, props, occurred_on, app_version, internal }` to the queue, but only when `analyticsAllowed()`. Otherwise it is a no-op that costs nothing.
+- `track(name, props)` appends `{ event_id, install_id, session_id, seq, name, props, occurred_on, app_version, internal, tester }` to the queue, but only when `analyticsAllowed()`. Otherwise it is a no-op that costs nothing.
 - `session_id`: a new UUID per app open (page load, or a return after 30 minutes hidden).
 - `seq` counts up within the session.
 - `app_version` is baked in at build time (`NEXT_PUBLIC_APP_VERSION`, from the package version and short commit).
-- `internal` is true once the device has opened `?internal=1`; that is stored as `rt2:internal`.
+- `internal` is true once the device has opened `?internal=1`, stored as `rt2:internal`.
+- `tester` is the code from the tester's personal link (D3), stored as `rt2:tester`. A malformed code is never stored, and the database refuses one anyway.
 
-**Prop checks on the device:** props are checked by the same rules as the database before they are queued (tokens `^[A-Za-z0-9_:.-]{1,64}$`, integers, booleans). An event that would be refused is dropped with a console warning in development, so a bug shows up in tests rather than as `invalid` counts.
+**Walk ids that carry time (review F8):**
+- Today's `preview:${Date.now()}` (`app/page.jsx:618`) and `custom:${Date.now()}` (`app/page.jsx:1815`) ids are sent as `preview:<alias>` and `custom:<alias>`.
+- The alias is 8 random hex characters, kept per device in `rt2:aliases`, so one walk keeps one alias and "a different route" still works.
+- New custom walks get `crypto.randomUUID()` ids, as `logged:` ids already do. The database refuses any 10-digit run that slips through.
+
+**Prop checks on the device:** props are checked by the same rules as the database before they are queued (tokens `^[A-Za-z0-9_:.-]{1,64}$`, no 10-digit runs, integers, booleans). An event that would be refused is dropped with a console warning in development, so a bug shows up in tests rather than as `invalid` counts.
 
 **Once per session:** events such as `walks_browsed` (once per surface per session) and `app_opened` keep a session flag.
 
-**Flushing:**
-- `rpc('log_events', { events })` sends at most 100 events per call.
+**Flushing (its own loop until the sync client lands, O2):**
+- `flush()` runs:
+  - at app start
+  - on `online`
+  - on `visibilitychange`, both ways
+  - every 30 s while the queue isn't empty
+  - on `pagehide`, with `keepalive: true` through the Supabase client's `fetch`
+- `rpc('log_events', { events })` sends at most 100 events per call. Network errors back off at 1, 4 and 10 s, then 30 s.
+- **The result:** the first `inserted + ignored + invalid` events of the batch leave the queue. The last `capped` stay at the front and wait for the next Boston day, since the caps are daily.
 - *shortcut:* the queue is capped at 2,000 events, and the oldest are dropped past that. Fine for a pilot; revisit if people browse offline for weeks.
-- On success, the sent events leave the queue (`inserted + ignored + invalid` = the count sent).
+
+**Switching off (D4, decided 19 Dec):**
+- The Profile switch sends one last `analytics_off` (no props; the day is the event's own), flushes, then stores `rt2:analytics = off`. Nothing is sent after that.
+- Every metric then counts the person as "not observed" from that day, never as "not returning" (§7.2).
+- **The switch's copy must say so.** The words are the designer's. The content: one last note with today's date is sent so the person isn't counted as gone, and nothing after it.
+- Switching back on resumes sending. The views keep treating the person as not observed from their first `analytics_off` (conservative).
+
+**Erasure on the device (review F7):**
+- **Before the sync client ships (O2),** today's "Delete my walk history" (`lib/profile-sync.mjs` `deleteHistory`) calls `forget_my_analytics(install)` after its own deletes and clears the queue. So decision 12 holds from the first day analytics is on.
+- **After it ships,** `reset_walk_history` erases the person's analytics in its transaction, and the device clears the queue. A device that later applies a reset drops queued events dated on or before the reset day.
+- **A guest with no session** calls `forget_my_analytics(install)`.
+
+**Sign-out (D5)** drops the queued events, because they would otherwise be sent under the next session, and clears `rt2:tester` (companion §7.3).
 
 **Linking an install:** on every sign-in with a permanent account, `from('analytics_installs').upsert({ install_id }, { ignoreDuplicates: true })`.
 
@@ -512,30 +222,39 @@ export function analyticsAllowed({ env = process.env.NEXT_PUBLIC_ANALYTICS, nav 
 ## 4. Identity and the person behind the events
 
 - **Browse-only visitor:** `user_id` null, counted by `install_id`.
-- **Guest with an anonymous session** (made at walk start today): `user_id` = the anonymous uid. If the guest later signs in on that install, their events resolve to the account (see below). If they redeem a hand-over (companion §7.2), their rows move to the account in the same transaction.
+- **Guest with an anonymous session** (made at walk start today): `user_id` = the anonymous uid. Their events stay the guest's, even if someone later signs in to an account on that browser (review F6). If they redeem a hand-over (companion §7.2), the events of the walks they chose move to the account in the same transaction; all of them when they bring every walk.
 - **Account:** `user_id` = the account. Signing in inserts `(install_id, user_id)` into `analytics_installs`.
 
 **Resolution** (`analytics.events_resolved`): one `person_id` per event, taking the first that applies:
 1. the event's permanent account
-2. the one permanent account this install signed in to
+2. for an event with no session at all, the one permanent account this install signed in to (review F6: a guest session's events are never adopted by an account)
 3. the anonymous uid
 4. the install
 
 **On a shared browser,** an install linked to two accounts isn't attributed to either: its signed-out events stay install-level. That is the honest choice, and it is rare.
 
-Tested [PGlite]: a guest's first walk and the account's second walk on the same install resolve to one person and count toward the north star.
+**The install id is the only key** (review F18). Anyone who knows an install id can erase that install's signed-out events with `forget_my_analytics`, and any account can link any install id to itself, which moves that install's signed-out events to the account in the metrics. Install ids never leave the device except in these calls, so that is accepted for the pilot.
+
+**Tested [PGlite]:**
+- A guest who claims their walks is one person with their account.
+- A guest's walk on a browser where an account signed in stays the guest's.
+- A claim of one walk moves only that walk's events.
 
 ---
 
 ## 5. Exclusion at the source, and eligibility in views
 
-**Nothing is sent unless all four hold:**
+**Nothing is sent unless all six hold** (`analyticsAllowed`, §3):
 1. **The build flag:** `NEXT_PUBLIC_ANALYTICS=on`, set only for the production deploy. Dev, preview and e2e builds don't set it.
 2. **No automation:** `navigator.webdriver` is false. The WebDriver spec sets it to true under remote control, which covers Playwright.
-3. **The production host:** `routable.boston-routable.workers.dev` (from `app/layout.jsx`'s `metadataBase`).
-4. **The consent setting** is not off (§9).
+3. **No known crawler** in the user agent (review F21). The user agent is read on the device and never sent.
+4. **The production host:** `routable.boston-routable.workers.dev` (from `app/layout.jsx`'s `metadataBase`).
+5. **Not a `Europe/*` time zone** (decision 12). The research suggests a lawyer check this before a public launch.
+6. **The Profile switch** is not off (decision 12, D4).
 
-**Team devices** send with `internal: true` after a one-time `?internal=1`, so the live pipeline stays testable.
+**Team devices** send with `internal: true` after a one-time `?internal=1`, so the live pipeline stays testable. The device strips the parameter from the address bar, so a team link passed on can't silently exclude a tester (review F19).
+
+**Pilot testers** open a personal `?tester=<code>` link once (D3). The code is stored, stripped from the address bar, and sent on every event. The code-to-person sheet stays with the team, outside the database.
 
 **Every view reads `analytics.events_eligible`,** which removes:
 - `internal` rows
@@ -551,8 +270,8 @@ Eligibility is decided in views; rows are never deleted to exclude them [PGlite:
 **Never collected:**
 - coordinates, addresses or the place a person is at
 - IP (there is no column)
-- user agent
-- time of day: no timestamp column, a day-only `event_id`, and durations sent as differences in milliseconds measured on the device (`ms_since_open`, `ms_since_start`)
+- user agent (read on the device for the crawler check, never sent)
+- time of day: no timestamp column, a day-only `event_id`, durations sent as differences in milliseconds measured on the device (`ms_since_open`, `ms_since_start`), and no string with a 10-digit run (review F8)
 - free text: notes, names, comments and search strings
 - walk titles
 
@@ -564,7 +283,7 @@ The database enforces the allowlist [PGlite]:
 - future days are refused
 - a malformed app version is refused
 
-**Outside our table:** Supabase's API gateway logs keep request IPs and times for the platform's own log retention. Those aren't in our database or our metrics, but the privacy notice should say they exist.
+**Outside our table:** Supabase's API gateway logs keep the IP and time of every `log_events` call for the platform's own log retention (review F22). They aren't in our database or our metrics. The first-run notice must say so, rather than claiming "no IP".
 
 **Retention:**
 - `private.analytics_prune()` deletes raw events older than 13 months.
@@ -574,7 +293,8 @@ The database enforces the allowlist [PGlite]:
 **Deletion:**
 - **`forget_my_analytics(install)`** deletes the caller's events, plus the signed-out events of this install and of every install the caller linked. Another person's signed-in events on a shared browser stay theirs [PGlite: deleted 4, left B's].
 - **Browse-only visitors** can erase their install's events [PGlite].
-- **With "Delete my walk history":** if the user says so, the companion's §8.1 calls it.
+- **With "Delete my walk history"** (decision 12): `reset_walk_history` calls it in its transaction (companion §8.1). Until the sync client ships, today's delete calls it (§3).
+- **Late events after a reset** (review F7): `log_events` ignores events dated on or before the reset day, and the device clears its queue.
 - **Account deletion** (none exists today): call `forget_my_analytics` first. The `on delete set null` foreign key is for Supabase's anonymous-user cleanup, so removing abandoned guests doesn't remove their installs' history from denominators.
 
 ---
@@ -585,12 +305,12 @@ The database enforces the allowlist [PGlite]:
 
 | Event | Emitted in | Props (allowlisted) |
 |---|---|---|
-| `app_opened` | `app/page.jsx`, the first effect | `entry`: `direct`, `share_link` (`?share=`/`?walk=`), `invite` (`?lobby=`), `home_screen` (`display-mode: standalone`); `first_on_device` |
+| `app_opened` | `app/page.jsx`, the first effect | `entry`: `direct`, `share_link` (`?share=`/`?walk=`), `invite` (`?lobby=`), `home_screen` (`display-mode: standalone`); `first_on_device`; `condition` (a pilot crossover arm, §7.3) |
 | `walks_browsed` | `app/route-list.jsx`, `app/places-catalog.jsx`; once per surface per session | `surface`, `result_count`, `filters_on` |
 | `walk_opened` | `openWalk(id, expand, completionId, origin)`, `app/page.jsx:1322` | `walk_id`, `source` (= `origin`), `rank` |
 | `suggestions_shown` | the Right now, Near me and Pick a place surfaces (`lib/what-now.mjs` callers) | `surface`, `count` |
 | `walk_created` | `app/plan-editor.jsx` save | `anchors`, `stops` |
-| `walk_started` | `advance()` at the start, `app/page.jsx:1427–1431` | `walk_session` (= `walkRun.current.activityId`), `walk_id`, `source_kind`, `origin`, `prompt` (the cue acted on, if any), `ms_since_open` |
+| `walk_started` | `advance()` at the start, `app/page.jsx:1427–1431` | `walk_session` (= `walkRun.current.activityId`), `walk_id` (aliased for `preview:` and `custom:`, §3), `source_kind`, `origin`, `prompt` (the cue acted on, if any), `ms_since_open`, `condition` |
 | `walk_end_opened` | the End panel opens (durability spec §9.1) | `walk_session`, `stops_reached`, `has_memories` |
 | `walk_resume_offered`, `walk_resumed` | session restore (1143–1164), `resumeWalk` (1127), the finish card | `walk_session`, `where`; `walk_resumed` adds `minutes_since_end` |
 | `walk_ended` | the finish in `advance()`, `endWalk` (1122), and the 12 h close | `walk_session`, `status` (`completed`, `ended_early`), `stops_reached`, `stops_total`, `ms_since_start`, `minutes`, `kept`, `reason` (`user`, `timeout`) |
@@ -612,6 +332,7 @@ The database enforces the allowlist [PGlite]:
 | `account_created_from_guest` | the upgrade in place succeeds | `walks_kept`, `photos_kept` |
 | `history_delete_opened`, `history_delete_download_tapped`, `history_deleted`, `history_delete_failed` | "Delete my walk history" | `scope`, `walks`, `photos`, `kind` |
 | `history_reset_applied` | another phone applies a reset | `removed_local`, `kept_in_progress` |
+| `analytics_off` | the Profile switch, once, before sending stops (D4) | none: the event's day is the fact |
 
 **Derived only, never logged:** eligible, first visit, first completion, second walk, voluntary, meaningful.
 
@@ -619,18 +340,25 @@ The database enforces the allowlist [PGlite]:
 - Its `prompt_tapped` is logged as the research's `prompt_acted`, because the cue classification reads one name.
 - Its `walk_ended.reason` (`user` or `timeout`) takes the name; the research's optional after-walk "why" belongs in `feedback_given` if it is ever built.
 
-### 7.2 Metric views
+### 7.2 Metric views (decided 19 Dec: decision 12, and D2–D4 in decision 15)
 
 All views follow the same rules:
 - They count **people** after exclusions.
-- A window closes at *window + 2 days* after entry. The 2 days are grace for events queued offline.
-- Until the window closes, a person is `not_yet_observed`, or `succeeded_window_open` if they already succeeded. They are in neither the numerator nor the denominator, and are shown separately.
 - Days are Boston days. "Later day" means a later `occurred_on`.
+- **One censoring rule,** `analytics.window_outcome(opened, success, days, off_on)`:
+  - A window closes at *window + 2 days* after it opens. The 2 days are grace for events queued offline.
+  - A success seen inside the window is `succeeded` once the window has closed, `succeeded_window_open` until then.
+  - Someone who switched analytics off inside the window is `switched_off` (D4): not observed, never "not returning".
+  - Otherwise it is `not_yet_observed` until the window closes, then `not_within_<n>_days`.
+- `metric_summary` puts `succeeded` in the numerator, `succeeded` and `not_within_…` in the denominator, and everyone else in "not yet observed".
 
 | View | Numerator | Denominator | Window (closes after) |
 |---|---|---|---|
-| `north_star_30d` | first completers whose **different** walk session **completed** on a **later day** within 30 days, with any cue except `team` | first completers whose window has closed | 30 days (32) |
-| `second_start_30d` | the same, with a *start* instead of a completion | the same | 30 days (32) |
+| `north_star_30d` (**the headline**, decision 12) | first completers whose **different walk session completed** on a **later day** within 30 days, the same route included, with any cue except `team` | first completers whose window has closed | 30 days (32) |
+| `north_star_30d_different_route` | the same, but the second walk's `walk_id` differs from the first's | the same | 30 days (32) |
+| `north_star_30d_self_only` | the same, but the second walk had no prompt of any kind (cue `self`) | the same | 30 days (32) |
+| `north_star_30d_partial_2plus` | the same, but a walk ended early after 2+ stops also counts, as the first or the second | the same | 30 days (32) |
+| `second_start_30d` | the same as the headline, with a *start* instead of a completion | the same | 30 days (32) |
 | `activation_7d` | people whose first `walk_started` falls within 7 days of their first `app_opened` | people whose window has closed | 7 days (9) |
 | `first_walk_completion` | first walk sessions completed within 12 h of their start (`ms_since_start`, measured on the device) | first walk sessions observed for 3+ days | 12 h (3 days, because there is no time of day) |
 | `memory_retrieval_30d` | people who viewed a memory 8+ days old within 30 days of their first memory | people whose window has closed | 30 days (32) |
@@ -638,89 +366,155 @@ All views follow the same rules:
 | `recommendation_acceptance_weekly` | suggestion-sourced opens started in the same app open | suggestions shown | per Boston week |
 | `decision_time_weekly` | median and range of `ms_since_open` at the first start of an app open | app opens with a start | per Boston week; no target |
 | `api_spend_weekly` | estimated Google spend (prices must match `PRICE_USD` in `lib/api-budget.mjs`) | completed walks | per Boston week |
-| `metric_summary` | numerator, denominator and not-yet-observed for each censored metric | | |
+| `metric_summary` | numerator, denominator and not-yet-observed for each censored metric, a row each for the headline and its three variants, even at 0 | | |
+
+**Every report shows the headline and its three variants together, never one instead of another** (decision 12), plus the gate below.
+
+**The 31 January 2027 gate, `analytics.gate_2027_01_31`** (D2: the memo's definition, `docs/memos/go-no-go-measurement.md`):
+- **Who counts:** enrolled testers, one unit per tester code (D3). A tester's phone and laptop count once, because both carry the code. All traffic is a second row, secondary.
+- **Finished a walk:** a first completed walk by 31 January.
+- **Started a different walk:** a later `walk_started` whose `walk_id` differs from the first's, on a later Boston day, by 31 January, with no team prompt within 7 days before it.
+- **Shown as "of which", not removed:**
+  - after a cue the person set up themselves (`origin` `today` or `from_here`, or a calendar event)
+  - from a link or the feed (a social cue)
+- **Also shown:** finishers still inside their 30 days, and finishers who switched off without a second start.
+- **Columns:** `people` (enrolled), `finished_a_walk`, `started_a_different_walk`, `of_which_after_own_cue`, `of_which_from_link_or_feed`, `finishers_inside_30_days`, `finishers_switched_off`, and `reading`.
+- **It is labelled "existence, not a rate":** counts with their denominators. Window-open cases are included, because on 31 January almost every tester is still inside their window.
+- *Calendar events:* a start from a calendar reminder arrives with `origin` `saved` or `today` today. Until a calendar entry point sets its own `origin`, those count as "own cue" only through `today`. Recorded so the gap isn't mistaken for a result.
 
 **Cues** (`analytics.walk_sessions.cue`):
-- `team`: a dated entry in `analytics.team_prompts` within 7 days before the start
+- `team`: a dated entry within 7 days before the start, in `analytics.team_prompts` (by person) or in `analytics.tester_prompts` (by tester code, F13: the team doesn't know a guest tester's person id)
 - `social`: origin `link` or `feed`
 - `app`: a `prompt` on the start
 - `self`: everything else
 
-The main north star counts every cue except `team`. The sensitivity version counts `self` only: change `w.cue <> 'team'` to `w.cue = 'self'`. Which one is the headline is the user's call (§9).
+*Known limit (review F13): `self` is the class left over, so a cue the app forgets to record counts as `self` and inflates "self-prompted only". The emit points in §7.1 set `origin` and `prompt` on every start; an e2e check that each start surface sets one is part of the client build.*
 
-**Partial walks** (`ended_early`) never count as a completion. A walk ended early and then resumed to completion counts once, as completed [PGlite: P11].
+**Partial walks** (`ended_early`) never count as a completion in the headline. A walk ended early and then resumed to completion counts once, as completed [PGlite: P11].
 
-**Every view is versioned in its comment** (`v1 2026-12-19 (draft)`). Changing a definition means a new view version, not an edit to history.
+**Every view is versioned in its comment** (`v1 2026-12-19 (decided)`). Changing a definition means a new view version, not an edit to history.
+
+**Not built (review F12), recorded so the gaps are known:**
+- People in a `Europe/*` time zone while travelling stop sending without an `analytics_off`, so they can look like non-returners.
+- Safari guests whose storage is cleared become a new install and a new person.
+- People who erase their data leave no trace in either count; a dated tally (`analytics.erasures(day, n)`) wasn't built.
+- No split by guest and account.
+
+Each can be added as a new view version if the pilot shows it matters.
+
+### 7.3 H1–H6: where each is measured (review F16)
+
+The decision rules are the researcher's proposals (research §6 and §10), to be dated by the founder before the first tester. This table says only where each hypothesis is read. A crossover arm is the `condition` token on `app_opened` and `walk_started`, set by whichever mechanism runs the crossover (a build flag or the tester's link) and stored in `rt2:condition`. The client side of `condition` isn't built yet.
+
+| Hypothesis | Events | Views, or a query | Offline protocol (not in analytics) |
+|---|---|---|---|
+| **H1** contextual discovery eases the first choice | `app_opened.condition` (`h1_list` or `h1_intent`), `walks_browsed`, `suggestions_shown`, `walk_opened.source`, `walk_started.ms_since_open` | `decision_time_weekly` and `recommendation_acceptance_weekly`, split by `condition` (a query; no view) | "explains why": the task interview |
+| **H2** durable finish and archive raise voluntary revisits | `walk_ended`, `walk_end_opened`, `memory_viewed`, `sync_recovered`, `error_shown` (`area: sync`) | `north_star_30d` and its variants, `second_start_30d`, `memory_retrieval_30d`, the gate | recovery on a second device (the QA two-device protocol); "names the value later": interview |
+| **H3** optional colour noticing adds richness without load | `walk_started.condition` (`h3_cameo_on` or `h3_cameo_off`), `memory_created` (`kind: cameo`), `prompt_shown`, `prompt_acted`, `feedback_given` | a crossover query by `condition` (no view) | immediate and delayed recall; self-reported interference |
+| **H4** friends' reusable walks are actionable social proof | `feed_opened`, `share_created`, `share_link_opened`, `walk_opened.source` (`feed`, `link`), `saved`, `walk_started.origin` | `social_conversion_14d`; the gate's "from a link or the feed" | confidence, and feeling exposed: interview |
+| **H5** user-chosen plans lower planning friction | `plan_saved` (`days_ahead`, `walk_id`), `walk_started` (`origin: saved` or `today`) | planned walk started by its day + 2 (a query; no view). Reminders aren't built | why a plan went stale: interview |
+| **H6** visual craft raises confidence and delight | `error_shown`, `walk_started.ms_since_open` | `decision_time_weekly` only as a guard against slower tasks | paired, counterbalanced tasks: perceived quality, comprehension, errors. A positive rating is not retention evidence |
 
 ---
 
-## 8. Validation [PGlite]: 23/23
+## 8. Validation [PGlite 0.3.16, Postgres 17.5]: 44/44
 
-Run on the 19 repo migrations (as renamed to production's versions), then the companion's m1, then this m2. Every check passed:
+Run on the 19 repo migrations (as renamed to production's versions), then the companion's m1, then this m2. Every check passes.
 
-**Applying the migration:**
-- m2 applies after m1, and applies again unchanged
+**`analytics.test.mjs` (26):**
+- **Applying:** m2 applies after m1, and applies again unchanged.
+- **Writing:**
+  - a browse-only visitor can log through `log_events()`, and a retried event is one row
+  - `event_id` is a valid UUIDv7 whose first 48 bits are midnight UTC of the day; a full-millisecond v7 or a random v4 is refused
+  - a signed-in event carries the session's user id, set by the database; a `user_id` in the request is ignored
+  - direct table writes are refused ("permission denied for table analytics_events"), and neither visitors nor accounts can read or change events
+  - minimisation is enforced: unknown event, unknown prop, free text, a decimal (coordinates), oversize props, a future day and a bad app version are all refused
+  - the durability spec's events (its §13) are accepted with their props
+  - one invalid event is skipped and counted while the valid one lands
+  - a flood from one install is capped at 1,000 a day, and the rest come back `capped`
+- **Identity and erasure:**
+  - an account links only its own installs
+  - forget deletes my events and this browser's pre-sign-in events; another person's events on the shared browser stay
+  - a browse-only visitor can erase this install's events
+  - deleting walk history also erases the person's analytics (decision 12)
+- **Metrics:**
+  - activation 7 d: a start 5 days after the first open succeeds, one 10 days after doesn't, and 3 days of follow-up is not yet observed
+  - the north star per person matches the definitions across the synthetic timelines: windows, same day, day 35, partial, team prompts, open windows, a resumed walk
+  - an internal device never appears
+  - a guest who claims their walks into the account is one person
+  - the north star summary is 3 / 8 with 2 not yet observed; activation is 2 / 3 with 1 not yet observed
+  - first-walk completion uses the device-measured duration
+  - memory retrieval and social conversion are each 1 / 2 with 1 not yet observed
+  - the weekly views run; spend per completed walk uses the api-budget prices (10 details + 20 photos + 4 routes = $0.33)
+- **Access and retention:** the metric views aren't reachable with client roles ("permission denied for schema analytics"); the prune runs.
 
-**Writing:**
-- a browse-only visitor can log through `log_events()`, and a retried event is one row
-- `event_id` is a valid UUIDv7 whose timestamp is midnight UTC of the day ("7 2026-12-19T00:00:00.000Z")
-- a signed-in event carries the session's user id, set by the database
-- direct table writes are refused ("permission denied for table analytics_events")
-- insert-only: neither visitors nor accounts can read or change events
-- nobody can log as someone else: a `user_id` in the request is ignored
-- minimisation is enforced: unknown event, unknown prop, free text, a decimal (coordinates), oversize props, a future day and a bad app version are all refused
-- the durability spec's events (its §13) are accepted with their props (`{"ignored":0,"invalid":0,"inserted":4}`)
-- one invalid event is skipped and counted while the valid one lands (`{"ignored":0,"invalid":1,"inserted":1}`)
-- a flood from one install is capped at 1,000 a day ("1000 kept")
+**`attacks-analytics.test.mjs` (8): the review's attacks, ported as tests.** Each failed at `8633480` and passes after its fix:
 
-**Identity and erasure:**
-- an account links only its own installs
-- forget deletes my events and this browser's pre-sign-in events; another person's events on the shared browser stay ("deleted 4; left [B]")
-- a browse-only visitor can erase this install's events
+| Finding | Before the fix (`8633480`) | After |
+|---|---|---|
+| F10, one bad field | a `seq` of 1.5 failed the whole call | only that event is `invalid`; the rest land |
+| F4(a), invented walkers | 5 invented people (anon key only) were inserted, 4 events each; the north star went from 0/0 to 5/5 | walk starts and ends without a session are refused; the north star doesn't move; a guest's real walk still lands |
+| F8, time in walk ids | 3 leaking ids inserted (`preview:` and `custom:` with milliseconds, a 10-digit run) | refused; a `logged:<uuid>`, a UUID `walk_session` and `route-123456789` are accepted |
+| F6, shared browser (S5) | the guest session's walk was credited to the account | it stays the guest's |
+| F6, claim of one walk (S7) | all three of the guest's events moved to the account | only that walk's events move |
+| F7, late events after a reset | 4 inserted | ignored; an event dated the next day is kept |
+| F2, caps | per install `{ignored:1, inserted:1}` past the cap; a guest session had no cap | 1,000 per install and 2,000 per session, counted once per call; the rest `capped` |
+| F3, the visitor cap | near the cap `{ignored:51, inserted:49}`; at the cap `{ignored:100}`, which the device treats as delivered; one per-row trigger; two calls took 1,333 ms | near the cap 50 inserted and 50 `capped`; at the cap 0 inserted and 100 `capped`; no per-row trigger; two calls at the cap took 27 ms (measured once while developing) |
 
-**Metrics:**
-- activation 7 d: a start 5 days after the first open succeeds, one 10 days after doesn't, and 3 days of follow-up is not yet observed
-- the north star per person matches the definitions across 10 synthetic timelines:
-  - a second walk 10 days later succeeds
-  - a second walk on the same day doesn't count
-  - a second walk on day 35 doesn't count
-  - a partial second walk doesn't count
-  - a team-prompted second walk doesn't count
-  - two people with open windows are not yet observed
-  - a guest-then-account person counts as one person
-  - a resumed walk counts as completed
-- an internal device never appears
-- a guest who signs in on the same install is one person
-- the north star summary is 3 / 8, with 2 people not yet observed; activation is 2 / 3, with 1 not yet observed
-- first-walk completion within 12 h uses the duration measured on the device, and the resumed walk counts as completed
-- memory retrieval is 1 / 2 with 1 not yet observed; social conversion is 1 / 2 with 1 not yet observed
-- the weekly views run; spend per completed walk uses the api-budget prices (10 details + 20 photos + 4 routes = $0.33)
-
-**Access and retention:**
-- the metric views aren't reachable with client roles ("permission denied for schema analytics")
-- the retention prune runs
+**`metrics.test.mjs` (10): the decided definitions.**
+- **F5:**
+  - per person, the headline and its three variants as decided:
+    - the same route again: 1 0 1 1
+    - a different route: 1 1 1 1
+    - a second walk after an app prompt: 1 1 0 1
+    - a second walk ended early after 2 stops: 0 0 0 1
+    - ended early after 1 stop: 0 0 0 0
+  - `walk_sessions` carries `walk_id`
+  - `metric_summary` has every variant
+  - all 13 metric views are commented `v1 2026-12-19 (decided)`
+- **D4:**
+  - switched off inside the window is `switched_off`; a success before it stays a success; switching off after the window changes nothing
+  - `metric_summary` counts the switched-off person as not observed (headline 4 / 7, 1 not observed)
+- **D3:** a tester code is 6–12 lowercase letters or digits, on events and in `pilot_testers`; anything else is refused.
+- **D2:**
+  - **Enrolled testers:** 6 enrolled, 5 finished, 2 started a different walk on a later day without a team prompt, 1 of them after a day they picked; 4 still inside 30 days; 1 switched off.
+  - **Counted once per tester:** one tester's different walk was started on their second device, and it counts for that tester, because both devices carry the code.
+  - **Not counted:**
+    - the same walk again
+    - a team prompt logged by code removes that start
+    - a start on 1 February is too late
+    - an unenrolled code isn't a tester
+  - **All traffic** is the secondary row: 5 different-walk starts, 1 from a shared link.
+- **F16:** `app_opened` and `walk_started` carry a `condition` token; free text is still refused.
 
 **Tests in the repo:**
 
 | Test | Layer, runner |
 |---|---|
-| `supabase/tests/analytics.test.mjs` (the 24 checks) | P, `npm test` |
-| `lib/analytics.test.mjs`: a day-only id; the Boston day across midnight UTC; each gate of `analyticsAllowed`; the queue keeps `event_id` across retries; device-side prop checks match the SQL allowlist (one fixture list, used by both tests) | U, `npm test` |
+| `supabase/tests/analytics.test.mjs` (26), `attacks-analytics.test.mjs` (8), `metrics.test.mjs` (10), harness `supabase/tests/pglite.mjs` | P, `npm test` |
+| `lib/analytics.test.mjs` (with the client): a day-only id; the Boston day across midnight UTC from `formatToParts`; each gate of `analyticsAllowed` (build flag, webdriver, crawler, host, `Europe/`, switch); `readLinkFlags` stores and strips `internal` and `tester` and refuses a bad code; walk id aliases are stable per walk; the queue keeps `event_id` across retries and keeps `capped` events; `analytics_off` is the last event sent; device-side prop checks match the SQL allowlist (one fixture list, used by both tests) | U, `npm test` |
 | `e2e/analytics.spec.mjs`: under Playwright (`navigator.webdriver`) and without the build flag, **zero** requests reach `log_events` | E, `npm run e2e` |
 
 ---
 
-## 9. Decisions for the user
+## 9. Decisions
 
-1. **Consent default:** on with a one-line notice at first run plus a Profile switch, or off until switched on? Pilot testers sign an informed research consent either way.
-2. **EU time zones:** send nothing from devices whose time zone starts `Europe/` (the research's proposal)?
-3. **"Delete my walk history"** also erases analytics (`forget_my_analytics`), or stays history-only? (Recommended: erase, to match the founder's "everything, for good"; the metrics lose that person, which the views handle.)
-4. **Retention:** 13 months for raw events. Run the prune manually each month, or approve enabling `pg_cron` for it?
-5. **Second-walk definition:** any walk, or a different `walk_id` (the sensitivity version)? Is the headline cue class "all but team", or "self only"?
-6. **Meaningful:** completed only, or also partial walks with 2+ stops reached (sensitivity)?
-7. **Team lists:** approve inserting the team's account ids and install ids into `analytics.team_users` and `analytics.team_installs` (a production write).
-8. **`walk_events`:** stop writing it once analytics is verified (also listed in the companion)?
-9. **Deploy:** approve the migration (with the companion's step 4) and setting `NEXT_PUBLIC_ANALYTICS=on` for the production build only.
+**Decided 19 Dec, and built:**
+1. **Consent** (decision 12): on, with a one-line notice at first run and an off switch in Profile. Pilot testers also sign a research consent. The notice mentions the API logs (§6, F22).
+2. **EU time zones** (decision 12): a device in a `Europe/*` time zone sends nothing (§3). A lawyer check before any public launch.
+3. **"Delete my walk history" erases analytics** (decision 12): built into `reset_walk_history`, and into today's delete until the sync client ships (§3).
+4. **The north star** (decision 12): any completed walk on a later day within 30 days, the same route included, any cue but the team's, completed walks only. The three variants are reported alongside, never instead (§7.2).
+5. **The 31 January gate** (D2): the memo's definition, `gate_2027_01_31`, reported next to the north star (§7.2).
+6. **Tester codes** (D3): a personal `?tester=` link, `analytics.pilot_testers` with no names, and a gate that counts only enrolled codes.
+7. **Switching off** (D4): one last `analytics_off`, then nothing, and "not observed" in every view.
+8. **Analytics ships before the sync client** (O2, the lead).
+
+**Still needing the user, one line each:**
+1. **Retention:** run the prune by hand each month, or approve enabling `pg_cron` for it?
+2. **Team lists:** insert the team's account ids and install ids into `analytics.team_users` and `analytics.team_installs` (a production write).
+3. **Tester enrolment:** insert each tester's code into `analytics.pilot_testers` as they're enrolled (a production write, codes only).
+4. **`walk_events`:** stop writing it once analytics is verified (also listed in the companion)?
+5. **Deploy:** apply the migration with the companion's (its §11, step 4), then deploy with `NEXT_PUBLIC_ANALYTICS=on` for the production build only.
 
 ---
 
@@ -731,14 +525,14 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 | # | Step | Exact SQL or command | Approval |
 |---|---|---|---|
 | 1 | Dry run | `begin;` + the migration body + `select to_regclass('public.analytics_events') is not null, has_function_privilege('anon','public.log_events(jsonb)','execute'), not has_table_privilege('anon','public.analytics_events','insert');` + `rollback;` then `select to_regclass('public.analytics_events') is null as left_nothing;` | lead (`BEGIN … ROLLBACK`) |
-| 2 | Apply | MCP `apply_migration`, after the companion's `profile_items` | user |
-| 3 | Team lists | `insert into analytics.team_users (user_id) values (…) on conflict do nothing;` and the same for `analytics.team_installs` | user |
-| 4 | Deploy | the production build with `NEXT_PUBLIC_ANALYTICS=on` (only there) | user |
+| 2 | Apply, with the companion's migration in the same step (O2) | MCP `apply_migration`, `profile_items` then `analytics_events` (companion §11, step 4) | user |
+| 3 | Team lists and testers | `insert into analytics.team_users (user_id) values (…) on conflict do nothing;`, the same for `analytics.team_installs`, and `insert into analytics.pilot_testers (code, joined_on) values ('<code>', '<day>') on conflict do nothing;` per tester | user |
+| 4 | Deploy the analytics client, before the sync client (O2) | the production build with `NEXT_PUBLIC_ANALYTICS=on` (only there) | user |
 | 5 | Verify, read-only | `select name, count(*) from public.analytics_events where received_on = (now() at time zone 'America/New_York')::date group by 1 order by 1;` and `select * from analytics.metric_summary;` | none |
 | 6 | Monthly | `select private.analytics_prune();`, or the `pg_cron` job if approved | user (for `pg_cron`) |
 
 **Rollback:**
-- Before anything is logged: `drop schema analytics cascade; drop function public.log_events(jsonb), public.forget_my_analytics(uuid), private.analytics_event_ok(text, jsonb), private.analytics_cap(), private.analytics_prune(); drop table public.analytics_events, public.analytics_installs;`
+- Before anything is logged: `drop schema analytics cascade; drop function public.log_events(jsonb), public.forget_my_analytics(uuid), private.analytics_event_ok(text, jsonb), private.analytics_prune(); drop table public.analytics_events, public.analytics_installs;` (the schema drop takes the views, the team and tester tables, and `analytics.window_outcome`). `reset_walk_history` and `redeem_guest_claim` check for these objects before using them, so the companion's migration keeps working without them.
 - After events exist, this is destructive and needs approval.
 - Turning analytics off without a schema change: unset the build flag and redeploy.
 
@@ -748,13 +542,13 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 - **Requests:** one RPC per flush.
 
 **Effort:** about 2–3 days:
-- the migration and suites moved into the repo: 0.5
-- `lib/analytics.mjs` with its tests: 0.5
-- the emit points: 1
+- the migration and suites: done (Op 11 and the review fixes)
+- `lib/analytics.mjs` with its own flush, the link flags, aliases and its tests: 1
+- the emit points, the Profile switch and today's delete calling `forget_my_analytics`: 1
 - e2e and the rollout with the lead: 0.5
 
 **Risks:**
-1. **`anon` can call a definer function.** *Mitigation:* the allowlist, the caps and batch limits, no reads, and an isolated insert. Supabase's advisor will likely flag it; the reason is documented.
+1. **`anon` can call a definer function.** *Mitigation:* the allowlist, the caps counted once per call, batch limits, walk events only with a session, no reads, and an isolated insert. Supabase's advisor will likely flag it; the reason is documented. The visitor cap can still be filled by someone determined; real visitors' events then come back `capped` and wait on their devices for the next day, so nothing is lost silently.
 2. **Small n.** Per the research, report each person's timeline and Wilson intervals, not percentages alone.
 3. **Person resolution** undercounts people who clear storage and never sign in. Each such reset counts as a new person, which inflates the activation denominator. That is accepted for a pilot.
 4. **Prices in `api_spend_weekly`** are copied from `lib/api-budget.mjs`. *Mitigation:* a unit test compares the two.
