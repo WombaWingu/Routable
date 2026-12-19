@@ -10,7 +10,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Branch `feat/phase1-engagement`, last product commit `b3b531f`; team setup and wave-1 reports on top (Ops 1–3). Nothing pushed |
+| Code | Branch `feat/phase1-engagement`, last product commit `b3b531f`; team setup and wave-1 reports on top (Ops 1–3). P0 fixes on `fix/p0-integrity`, not merged (Op 4). Nothing pushed |
 | Tests | `npm test` 269/269 plus hook guards 7/7 (lead). `npm run e2e` 47/47 in 33 s, no flaky tests; production build passes (QA). All 19 Dec |
 | Deployed | Live is the current product code: its 37 hashed JS/CSS files are byte-identical to a local build (`b3b531f` and `2bc9d9f` build identical output; `ceb6916` ruled out). The Cloudflare version id `f961c994` is still a **claim** (needs wrangler) |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
@@ -29,7 +29,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R1.6 | Catalogue write permissions | Partial | `places` holds only Google place IDs that stops reference; curated routes can't be changed by clients. Four client paths insert, and any session including guests can insert junk of any length (a 100 kB id was accepted in PGlite). Revoking insert alone breaks Save walk. Proposed: an `ensure_places` function with format, batch and daily limits (drafted and tested in PGlite), then drop the insert policy. Needs approval | engineer, 19 Dec |
 | R1.7 | Concurrency-safe persistence | Partial | Reproduced: the simultaneous-save race (D6, L1) and deterministic merge losses: re-heart or re-plan reverts for signed-in users (D2, L3), a list edited on two phones keeps one edit (D7, L4), the 500-tombstone cap brings items back (L5), clock skew defeats a delete (L6), a guest's older tab drops a finished walk (D1), an overlapping save undoes "Delete my walk history" (D5). OCC, server-side merge and per-item rows compared by the engineer and the researcher. **Decided (Op 3): per-item rows with server-assigned versions.** Spec in progress | engineer, QA, researcher, 19 Dec |
 | R1.8 | Two devices, stale devices, tombstones, offline, guest migration, user isolation | Partial | Database isolation verified: RLS 28/28 on production in rolled-back transactions. Device side not met: sign-out leaves history for the next guest (D4); signing up creates a new user, so a guest's server rows are orphaned and logged-walk photos become unreadable (L8); an app opened offline never syncs until reload and the finish card says "saving" forever (D8); walk events are not retried (L10). Test plan T1–T12: QA baseline §7 | QA, engineer, researcher, 19 Dec |
-| R1.9 | Privacy promises (added by the lead from wave 1) | Partial | Guest copy "saved in this browser only" is false: Start and Log a past walk write to the server under an anonymous account (H3). "Delete my walk history" leaves logged walks, their photo rows and uploaded files although the confirmation says photos are removed; export omits activities, and a guest's omits their events. Deleting a draft deletes every activity with the same title. Logged-walk uploads keep EXIF (GPS, time, device) and the original filename | reviewer, engineer, photo researcher, lead (code), 19 Dec |
+| R1.9 | Privacy promises (added by the lead from wave 1) | Partial | Guest copy "saved in this browser only" is false: Start and Log a past walk write to the server under an anonymous account (H3). "Delete my walk history" leaves logged walks, their photo rows and uploaded files although the confirmation says photos are removed; export omits activities, and a guest's omits their events. Deleting a draft deletes every activity with the same title. Logged-walk uploads keep EXIF (GPS, time, device) and the original filename; so do avatars, which friends can see (engineer, Op 4). **On `fix/p0-integrity`, not merged or reviewed:** deletes go by row id, only among planned rows; logged-walk photos and avatars are redrawn before upload with no EXIF and a random file name (unit tests with fakes, one real-Chromium check). Files already stored keep theirs (decision 8) | reviewer, engineer, photo researcher, lead (code), 19 Dec |
 | R2.1 | Discovery cost ($0.29 → ~$0.02) | Partial | The details lookups request only `photos` (`lib/place-profile.mjs`), which Google bills as the free IDs-only SKU; the cost is photo loads: 2 at rest ($0.014), 12 at e2e depth ($0.084), 50 on a full scroll ($0.35). The "$0.29" priced details at Pro. Recommended: no Google calls on the list. Not built | photo researcher, reviewer, lead (code), 19 Dec |
 | R2.2 | Hybrid visual system | Missing | Researched: own covers (team-walked photos or a commissioned photographer) or a code-drawn route illustration; Google content only when a stop is opened (Places UI Kit trial). Waiting on your decisions | photo researcher, 19 Dec |
 | R2.3 | API cost report per journey, reconciled with billing | Partial | Mock counts at the meter's prices: discover $0.288, open a walk $0.024, start to finish $0.094, repeat visit ≈ $0.17 (every card re-fetched), open a share link $0.024, two-anchor planning $0.085, feed and profile $0. The meter's prices are wrong: details at Pro, URLs counted instead of image loads, no map-load line. Not covered: creating a share link, a third stop, Near me, the Google map itself. No billing reconciliation (needs a capped live session, your approval) | QA, photo researcher, 19 Dec |
@@ -38,7 +38,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R4 | Opening hours and temporal intelligence | Partial | An Open now / Open then filter with counts already exists (54 → 45). "Open now" keeps unknown and closing-soon stops; no stop substitution; "closed at your planned time" missing | reviewer, 19 Dec |
 | R5 | Walking With as contextual discovery | Partial | Ranks by company only | reviewer, 19 Dec |
 | R6 | Off-route handling | Missing | 400 m off route shows only "Head toward the next stop · in 0.4 mi" (mock legs) | reviewer, 19 Dec |
-| R7 | Partial, interrupted and manual walks | Partial | Ending early saves nothing lasting (C1). History records the planned stops, miles and minutes, not what was walked; the finish-card pick and real duration are never saved (H2). On desktop the Map tab silently discards a walk in progress (H1). Reload resumes but says "Walk ended" (M1); the photo run is lost on resume, so walks' photos mix (M2). Log a past walk fails offline (M4). Finishing twice still makes one entry (verified) | reviewer, engineer, 19 Dec |
+| R7 | Partial, interrupted and manual walks | Partial | Ending early saves nothing lasting (C1). History records the planned stops, miles and minutes, not what was walked; the finish-card pick and real duration are never saved (H2). On desktop the Map tab silently discards a walk in progress (H1). Reload resumes but says "Walk ended" (M1); the photo run is lost on resume, so walks' photos mix (M2). Log a past walk fails offline (M4). Finishing twice still makes one entry (verified). **On `fix/p0-integrity`, not merged or reviewed:** only End and Finish end a walk; the Map tab, Feed, Profile and other walks bring you back with "Your walk is still on. Tap End to stop it.", and the walk stays resumable after a reload (e2e, mock Google: 3 failed before, 3 pass after) | reviewer, engineer, 19 Dec |
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). Never tried on a street | reviewer, 19 Dec |
@@ -58,23 +58,65 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
 5. Delete the scripted burst: 43 anonymous users (05:00–06:00 UTC 19 Dec) with their 44 walk events and 1 activity.
 6. Keep test traffic out from now on: a separate free Supabase project for development and scripts.
 7. Move production to Supabase Pro before the January pilot. Per Supabase's docs, Free projects pause after 7 days of low activity, Free backups can't be restored or downloaded (Pro keeps 7 days of daily backups), and leaked-password protection is Pro-only.
+8. Clean up what's already stored: logged-walk photos and avatars uploaded before the fix keep EXIF and their original file names (the audit counted 1 logged-walk photo; avatars not counted yet). Re-encode or remove them, and optionally narrow the avatar bucket to JPEG (a migration).
 
 Product, privacy and cost (after wave 2's directions and specs):
-8. Sync design: per-item rows (decided on evidence), unless you want the one-day stopgap first.
-9. Ending a walk early saves a partial walk; and what happens to a walk ended with zero stops.
-10. Sign-out on a shared browser; whether a guest's walks follow them into an account; deletion versus an offline phone.
-11. Analytics defaults: consent, EU visitors, retention, the definition of a "second walk".
-12. Discovery imagery and Google terms: no Google photos on the list, the cover source, replacing stored Google content in `routes.json`, the attribution exception to DESIGN.md, a Places UI Kit trial, a capped live billing check, the daily photo quota.
+9. Sync design: per-item rows (decided on evidence), unless you want the one-day stopgap first.
+10. Ending a walk early saves a partial walk; and what happens to a walk ended with zero stops.
+11. Sign-out on a shared browser; whether a guest's walks follow them into an account; deletion versus an offline phone.
+12. Analytics defaults: consent, EU visitors, retention, the definition of a "second walk".
+13. Discovery imagery and Google terms: no Google photos on the list, the cover source, replacing stored Google content in `routes.json`, the attribution exception to DESIGN.md, a Places UI Kit trial, a capped live billing check, the daily photo quota.
+14. A walk in progress: may people look at another walk while one runs (that needs a "back to your walk" control); where a walk waiting for Resume shows up; whether starting a different walk replaces it (today it does: one at a time).
 
 ## Next: P0 wave 2
 
 - **In progress:** engineer, spec for per-item sync and the analytics foundation (`docs/designs/2026-12-19-p0-sync-foundation.md`, `…-p0-analytics-foundation.md`); designer, durability and trust directions (`docs/designs/2026-12-19-durability-experience.md`).
-- **Starting:** P0 defects that need no decision, in worktree `../Routable-p0-fixes` on `fix/p0-integrity`: navigation never ends a walk (H1), deletes by id not title, logged-walk uploads stripped of EXIF and the original filename.
+- **Done, review next:** P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4): navigation never ends a walk (H1), deletes by id not title, logged-walk photos and avatars redrawn without EXIF or the original file name. In progress there: a follow-up for a regression the branch introduces (transparent PNGs turn black) and for the 5 MB limit on originals. Then an independent review of `75816ef..`.
 - **Then:** your decisions → build the sync foundation, tests first (PGlite for SQL) → independent review and QA → production steps one at a time with your approval.
 
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 4 · 2026-12-19 · P0 wave 2a: defects that need no decision (`fix/p0-integrity`)
+
+- **Requirements:** R7 (H1), R1.9.
+- **Agents:** engineer, in worktree `../Routable-p0-fixes`, tests first; lead checks.
+- **Decisions:**
+  - Mid-walk, a switch to another walk is refused with the existing "Your walk is still on. Tap End to stop it.", the same as Back. Showing another walk over a running one would need new UI (decision 14).
+  - A saved walk carries its server row id as `outingId`. It can't be `activityId`, because every completion copies that. Walks saved before this fall back to their title, among planned rows only, behind a `shortcut:` comment.
+  - Photos are redrawn inside the upload function, so its test covers the whole guarantee.
+- **Before → after:**
+  - H1 (e2e, 1280×800, mock Google): 3 failed → 3 pass (Map tab, Feed, a `?walk=` link after a reload).
+  - Delete by id (unit, fakes): 3 failed and 1 passed → 5/5.
+  - Logged-walk photos (unit, fakes): 2 failed → 6/6. Real Chromium: a JPEG with GPS EXIF went in and a 2048×1365 JPEG with no EXIF and no file name came out.
+  - Avatars (unit, fakes): 2 failed → 4/4. Same leak, found by the engineer; friends can see avatars. Now stored as 512 px JPEGs at `<user>/<uuid>.jpg`, keeping the bucket policy's user folder.
+- **Code:** `app/page.jsx`, `lib/save-outing.mjs`, `lib/log-excursion.mjs`, `lib/profile-avatar.mjs`, `lib/social.mjs`, with tests and `e2e/walk.spec.mjs`. Commits `239ba08`, `6c82045`, `4c7bc30`, `34d43b6`.
+- **Tests:**
+  - `npm test` 278/278 plus hooks 7/7 (lead re-ran).
+  - Engineer, e2e against the branch's own dev server: 50/50 with Supabase configured but every request blocked; 47/50 with no Supabase env. The 3 failures are `share.spec`, identical on the untouched baseline, because share links need Supabase configured.
+  - Engineer: the build passes.
+- **Privacy:** nothing new collected. `outingId` (the user's own row id) now travels in `profile_state`. Photos and avatars already stored keep their EXIF and names (decision 8).
+- **API cost:** none (mock Google, no new calls).
+- **Accessibility:** no layout change. The one new message, the error for a photo the browser can't open, follows DESIGN.md's copy rules.
+- **Independent review:** not yet.
+- **Limitations:**
+  - Carrying `outingId` from Save walk into the walk has no automated test, because it needs Supabase.
+  - No device or Safari check.
+  - The HEIC error shows at Save, not when the photo is picked.
+- **Found and open:**
+  - Transparent PNGs come out black after the redraw. The branch introduces this for avatars and logged-walk photos; a follow-up is in progress.
+  - Originals over 5 MB are refused when picked (follow-up in progress).
+  - Signing in mid-walk doesn't offer the guest's walk (R7).
+  - Leaving a lobby mid-walk shows the walk list over the running walk.
+  - A deleted walk's resume snapshot lingers for up to 12 h.
+  - Re-saving the same walk in one session skips the server save (this predates the branch).
+- **Design hook:** 14 findings on the designer's concept mocks while they were being written:
+  - 12 "cream palette": `#F8F7F2`, the documented Harbor canvas.
+  - 2 "cramped padding": the full-bleed decorative map strip.
+  - Suppressed by file scope with reasons in `.impeccable/config.json` (`df0b810`); the re-scan finds 0.
+- **Deployment:** none. Local commits only; not merged into `feat/phase1-engagement`, nothing pushed.
+- **Next:** the follow-up commit, then an independent review of `75816ef..`, then QA with the phase close.
 
 ### Op 3 · 2026-12-19 · P0 wave 1: baseline review, QA, research, engineering audit
 
