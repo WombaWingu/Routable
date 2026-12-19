@@ -13,9 +13,11 @@ async function walkAll(page) {
   }
 }
 
-test("a guest finishes a walk with no photo and is told it lives on this phone", async ({ page }) => {
+// X2 (re-review 2026-12-19): a guest's walk is kept by this browser (clearing site data removes it), as Profile says;
+// "this phone" is for an account's walk waiting to get online (durability spec, section 11).
+test("a guest finishes a walk with no photo and is told it lives in this browser", async ({ page }) => {
   await walkAll(page);
-  await expect(page.locator(".finish-saved")).toContainText("Saved on this phone. Sign in to keep it on all your devices.");
+  await expect(page.locator(".finish-saved")).toHaveText("Saved in this browser only. Sign in to keep it on all your devices.");
   await expect(page.locator(".finish-saved")).not.toContainText("Saved to your Boston"); // never claims a sync that didn't happen
 });
 
