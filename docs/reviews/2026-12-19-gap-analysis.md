@@ -74,7 +74,7 @@ Branch `feat/phase1-engagement`, commit `ceb6916` (local; on top of the pushed `
 | "Try this walk" / "Save for later" | **Verified** | `feed.jsx`. |
 | Explore separate from Friends | **Verified** | "From Routable" section labelled. |
 | Map scopes All / Public / Friends | **Verified (functional)** | `page.jsx` scope state. |
-| Return: Save for Saturday | **Partial** | "Pick a day" writes a day and an `.ics` file. **Missing:** "My next walk" queue on Home, and starts from saved plans aren't measured. |
+| Return: Save for Saturday / My next walk | **Verified (functional)** | "Pick a day" writes a day and an `.ics` file. **Added 19 Dec:** "Next up" on Home lists dated plans, soonest first (`e2e/next-up.spec.mjs`). Starts from it are logged with origin `today`. Whether it brings people back is unmeasured (H5). |
 | Return: memory resurfacing | **Deferred** | The plan says wait for real history. Correct. |
 
 ## 3. The 30/40 review defects (§4)
@@ -110,7 +110,7 @@ Branch `feat/phase1-engagement`, commit `ceb6916` (local; on top of the pushed `
 | 2 First walk + durable finish | **Partial**: two-device recovery only in unit tests; no partial-finish record |
 | 3 Intent and coverage | **Partial**: closed-at-time label, open-at-arrival filter, intent control and access constraints missing |
 | 4 Feed | **Met functionally**: logged-out link preview works (RLS); spam limits on `places` open |
-| 5 Personal meaning and return | **Partial**: no next-walk queue |
+| 5 Personal meaning and return | **Partial**: Next up added; reminders opt-in not built (correctly) |
 | 6 Craft and hardening | **Not met**: no second reviewer, no device pilot |
 
 ## 6. Research and proof contract (§1, §7)

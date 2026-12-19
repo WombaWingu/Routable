@@ -2254,6 +2254,13 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .today-walk > svg { flex-shrink: 0; color: var(--accent-dark); }
 .today-walk-sketch { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: 10px; background: var(--surface); }
 .today-walk-sketch .route-sketch { width: 40px; height: 40px; }
+.next-up { margin: 4px 0 14px; }
+.next-up-title { margin: 0 0 6px; color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
+.next-up ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.next-up .today-walk { margin: 0; }
+/* a later day: same row, no alarm; today's keeps the filled lagoon */
+.today-walk.later { border: 1px solid var(--line); background: var(--surface); }
+.today-walk.later small, .today-walk.later > svg { color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {
   .finish-kept { animation-name: walk-fade; }

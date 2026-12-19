@@ -74,14 +74,19 @@ function PlaceResults({ places, loading, onPick, limit = Infinity }) {
 
 // "What now?": the screen's first question, answered from where you are or a place you name. Near me leads; when
 // location fails, Pick a place takes the fill (same spots, only the fills swap) and one line says why.
-export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace, today = null, picks = [], onOpenPick = null, onHidePick = null }) {
+export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace, next = [], picks = [], onOpenPick = null, onHidePick = null }) {
   return <section className="what-now" aria-labelledby="what-now-title">
-    {/* the day you picked for a walk: on that day only, one row above the question, one tap to the walk */}
-    {today && <button type="button" className="today-walk" onClick={today.onOpen}>
-      <span className="today-walk-sketch" aria-hidden="true"><RouteSketch walk={today.walk}/></span>
-      <span><small>Today{today.time ? `, around ${today.time}` : ""}</small><strong>{today.walk.title}</strong></span>
-      <Icon name="chevronRight" size={18}/>
-    </button>}
+    {/* walks you picked a day for, soonest first: today's leads, the rest wait quietly below it */}
+    {next.length > 0 && <section className="next-up" aria-labelledby="next-up-title">
+      <p className="next-up-title" id="next-up-title">Next up</p>
+      <ul>{next.map(item => <li key={item.walkId}>
+        <button type="button" className={item.today ? "today-walk" : "today-walk later"} onClick={item.onOpen}>
+          <span className="today-walk-sketch" aria-hidden="true"><RouteSketch walk={item.walk}/></span>
+          <span><small>{item.label}{item.time ? `, around ${item.time}` : ""}</small><strong>{item.walk.title}</strong></span>
+          <Icon name="chevronRight" size={18}/>
+        </button>
+      </li>)}</ul>
+    </section>}
     {/* who you're with sits on the heading's line: one compact picker, still answered before Near me / Pick a place */}
     <div className="what-now-head">
       <h1 id="what-now-title">Find a walk</h1>

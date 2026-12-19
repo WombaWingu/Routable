@@ -69,7 +69,7 @@ import { ListSheet } from "./list-sheet";
 
 const emptyTaste = { off: [], notFor: [] };
 import { milestoneFor } from "../lib/milestones.mjs";
-import { START_TIMES, plansToday, upcoming, withPlan, withoutPlan } from "../lib/walk-days.mjs";
+import { START_TIMES, nextUp, upcoming, withPlan, withoutPlan } from "../lib/walk-days.mjs";
 import { WalkDaySheet } from "./walk-day-sheet";
 import { friendlyError } from "../lib/friendly-error.mjs";
 
@@ -234,14 +234,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const [listTab, setListTab] = useState("all");
   const favoriteIds = useMemo(() => new Set(profile.favorites ?? []), [profile.favorites]);
   const completedIds = useMemo(() => new Set(profile.completions.map(item => item.walkId)), [profile.completions]); // green on the map
-  // A walk planned for today (Pick a day): one row at the top of Home, on that day only.
-  const todayWalk = useMemo(() => {
-    const today = new Date().toDateString(); // once you've walked it today, the reminder has done its job
+  // Next up: walks you picked a day for, today and after (Pick a day), at most three rows at the top of Home. A walk
+  // planned for today drops off once you've walked it today; past days drop off by themselves.
+  const nextWalks = useMemo(() => {
+    const today = new Date().toDateString();
     const walkedToday = new Set(profile.completions.filter(item => new Date(item.completedAt).toDateString() === today).map(item => item.walkId));
-    const plan = plansToday(profile.plans).find(item => !walkedToday.has(item.walkId) && allWalks.some(walkItem => walkItem.id === item.walkId));
-    if (!plan) return null;
-    return { walk: allWalks.find(item => item.id === plan.walkId), time: START_TIMES.find(([minutes]) => minutes === plan.startMin)?.[1]?.toLowerCase() ?? null,
-      onOpen: () => openWalk(plan.walkId, false, null, "today") };
+    const known = new Map(allWalks.map(item => [item.id, item]));
+    return nextUp((profile.plans ?? []).filter(item => known.has(item.walkId) && !(item.day === bostonDayKey(new Date()) && walkedToday.has(item.walkId))))
+      .map(plan => ({ ...plan, walk: known.get(plan.walkId), time: START_TIMES.find(([minutes]) => minutes === plan.startMin)?.[1]?.toLowerCase() ?? null,
+        onOpen: () => openWalk(plan.walkId, false, null, "today") }));
   }, [profile.plans, profile.completions, allWalks]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Walking with" (Solo / Date / Friends / Family): one control for who's coming. It ranks the walk list and the next
   // stops and words the photo prompts. Kept on this device, so the answer carries to the next walk.
@@ -2022,7 +2023,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus} onOpen={openWalk}
             places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
             favoriteIds={favoriteIds} picking={picking}
-            whatNow={<WhatNow today={todayWalk} picks={start ? [] : rightNow /* a start is a plan: its walks lead */} onOpenPick={id => openWalk(id, false, null, "discover")}
+            whatNow={<WhatNow next={nextWalks} picks={start ? [] : rightNow /* a start is a plan: its walks lead */} onOpenPick={id => openWalk(id, false, null, "discover")}
               onHidePick={id => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, notFor: [...new Set([...(old.taste?.notFor ?? []), id])] },
                 removed: withTombstone(old.removed, `notfor:${id}`, false) }))} locating={startLocating} locationOff={locationOff} company={company} onCompany={chooseCompany}
               problem={locationOff ? "Location isn’t available, so pick where you are instead." : startError}
