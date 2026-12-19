@@ -20,7 +20,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | ID | Requirement | Status | Evidence and gap | Checked |
 |---|---|---|---|---|
-| T | Five-agent team, `/routable-dev-cycle`, CLAUDE.md, this register (Part I, VI) | Partial | Files built and checked statically (Op 1). Agents load only at session start in this app (Claude Code 2.1.345 desktop): runtime model, skills and MCP check waits for the next session | lead, 19 Dec |
+| T | Five-agent team, `/routable-dev-cycle`, CLAUDE.md, this register (Part I, VI) | Verified | Op 1 and Op 2: each agent, called by name, reported model `claude-opus-5-5`, its preloaded skills, no Agent tool, only its allowed connectors; the command guard blocked a push for all five; the SQL guard blocks committed writes (6/6 hook tests). Effort is set in each definition (Opus 5.5 accepts all five levels) but an agent can't report its own effort, so that part rests on configuration | lead, 19 Dec |
 | R1.1 | RPC permissions hardening | Partial | Production advisors: `create_profile_for_new_user` (trigger function) is executable by `anon` and `authenticated`; its revoke migration `20261219120000` is written, **not applied**. Also anon-executable by design: `username_available` (sign-up), `walk_share_by_link` (share links). 11 more `security definer` RPCs for signed-in users (lobbies, `search_people`): intended API, but `search_path` pinning and `auth.uid()` checks not yet reviewed | lead, prod read-only, 19 Dec |
 | R1.2 | Migration-history reconciliation | Partial | Production records 11 versions stamped at apply time (e.g. `20261219014557`); the repo has 17 files under other version numbers. 2 production-only entries (`walk_history_grants`, `walk_events_boston_day`) said to be folded into `20261218000000` (**claim**). A verified version map must come before any `migration repair` | lead, prod read-only, 19 Dec |
 | R1.3 | Leaked-password protection | Missing | Advisor: disabled. A dashboard switch, yours to flip | lead, 19 Dec |
@@ -49,11 +49,10 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 ## Decisions waiting on you
 
-1. **Start a new session** so the five agents load (they can't in this one). Then their runtime check and `/routable-dev-cycle P0` can run.
-2. Apply the revoke for `create_profile_for_new_user` to production (migration `20261219120000`, already written).
-3. Turn on leaked-password protection (Supabase dashboard → Auth).
-4. Approve test accounts for the two-device sync check, once the QE has written the procedure.
-5. Later, after the team brings a verified version map: repair the migration history.
+1. Apply the revoke for `create_profile_for_new_user` to production (migration `20261219120000`, already written).
+2. Turn on leaked-password protection (Supabase dashboard → Auth).
+3. Approve test accounts for the two-device sync check, once the QE has written the procedure.
+4. Later, after the team brings a verified version map: repair the migration history.
 
 ## Next: P0 with the team
 
@@ -64,6 +63,16 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 2 · 2026-12-19 · Agent runtime check and SQL guard
+
+- **Requirements:** Part I (verify each agent's model, skills and connections).
+- **Agents:** all five, one configuration check each.
+- **Findings:** the agents became callable in this session at the next turn (not within seconds, as the docs say). Every agent reported `claude-opus-5-5`. Preloaded: the charter for all; impeccable and emil-design-eng for the designer. No agent has the Agent tool. The reviewer has no Write, Edit or NotebookEdit. Researcher and designer can't reach Supabase; the others can't reach `apply_migration`; nobody reaches Gmail, Chrome or PostHog; the designer alone reaches Figma. The command guard blocked `git push` for all five. The user's ponytail plugin also injects its rules into each agent at start.
+- **Gap the agents raised:** production `execute_sql` stayed reachable for the engineer, reviewer and QA with only the written rule keeping it read-only. **Fix:** `.claude/hooks/sql-guard.mjs` (a `PreToolUse` hook on `mcp__.*__execute_sql`) blocks any statement that could write unless it is wrapped in `BEGIN … ROLLBACK` with no `COMMIT`. A bug found before wiring it in (it allowed everything when run through the parent folder's symlink) is fixed and tested. Known limit: a `SELECT` that calls a writing function still passes.
+- **Tests:** `npm test` 269/269; hook tests 6/6.
+- **Not verified:** effort levels at runtime (not observable from inside an agent).
+- **Deployment:** none.
 
 ### Op 1 · 2026-12-19 · Team setup (Part I) and this register
 

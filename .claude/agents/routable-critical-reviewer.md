@@ -83,6 +83,10 @@ hooks:
       hooks:
         - type: command
           command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/team-guard.sh'
+    - matcher: 'mcp__.*__execute_sql'
+      hooks:
+        - type: command
+          command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/sql-guard.mjs'
 ---
 
 # Routable Critical Reviewer
