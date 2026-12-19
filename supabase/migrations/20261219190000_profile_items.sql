@@ -67,6 +67,8 @@ create policy "own items: change" on public.profile_items for update to authenti
 --    Lands only if base still matches; otherwise returns the server's row so the device can merge and resend.
 --    Limits, so one session can't fill the database (review F2): no guests while guests don't sync (decision 9), 600 KB a
 --    call (the device sends at most 512 KB), and per account 5,000 items and 10 MB (production's one profile: 30, 27 KB).
+--    Deleted items don't count toward the 5,000 (re-review F37); 20,000 rows in all, deleted ones included, keep
+--    create-and-delete from growing the table without end.
 create or replace function public.put_profile_items(items jsonb, seen_reset bigint default 0)
 returns table (item_key text, outcome text, item_version bigint, item_deleted boolean, item_value jsonb)
 language plpgsql security invoker set search_path = '' as $$
@@ -78,7 +80,7 @@ declare
   val jsonb;
   reset_at bigint;
   r public.profile_items;
-  n_items bigint; n_bytes bigint;   -- what the account holds, counted once per call under its lock
+  n_items bigint; n_rows bigint; n_bytes bigint;   -- what the account holds (live items, all rows), counted once per call under its lock
 begin
   if me is null then raise exception 'Sign in to save to your account.' using errcode = '42501'; end if;
   -- SYNC_GUESTS is off: turning it on means replacing this line, after reviewing the limits below for free sessions
@@ -97,7 +99,8 @@ begin
     return query select 'reset:all'::text, 'reset'::text, reset_at, true, null::jsonb;
     return;
   end if;
-  select count(*), coalesce(sum(pg_column_size(p.value)), 0) into n_items, n_bytes from public.profile_items p where p.user_id = me;
+  select count(*) filter (where not p.deleted), count(*), coalesce(sum(pg_column_size(p.value)), 0) into n_items, n_rows, n_bytes
+    from public.profile_items p where p.user_id = me;
   for it in select e from jsonb_array_elements(items) e loop
     k := it ->> 'key';
     item_key := k; item_value := null;
@@ -118,18 +121,27 @@ begin
         return next; continue;
       end if;
       if jsonb_typeof(it -> 'base') = 'number' then
+        -- bringing a deleted item back counts toward 5,000 like a new one
+        if not del and n_items >= 5000 and exists (select 1 from public.profile_items p where p.user_id = me and p.key = k and p.deleted) then
+          raise exception 'This account holds 5,000 walks and saves. Delete some to save more.' using errcode = '22023';
+        end if;
         update public.profile_items p set value = val, deleted = del
           where p.user_id = me and p.key = k and p.version = (it ->> 'base')::bigint
           returning p.* into r;
       else
-        if n_items >= 5000 then
+        if not del and n_items >= 5000 then
           raise exception 'This account holds 5,000 walks and saves. Delete some to save more.' using errcode = '22023';
+        end if;
+        -- shortcut: only a full "Delete my walk history" clears deleted rows; fine while accounts hold hundreds, revisit
+        -- (with pruning of old deleted rows every device has seen) if one approaches this
+        if n_rows >= 20000 then
+          raise exception 'This account has reached 20,000 saved and deleted items. Deleting your walk history clears them.' using errcode = '22023';
         end if;
         insert into public.profile_items as p (user_id, key, kind, value, deleted)
           values (me, k, split_part(k, ':', 1), val, del)
           on conflict (user_id, key) do nothing
           returning p.* into r;
-        if found then n_items := n_items + 1; end if;
+        if found then n_rows := n_rows + 1; n_items := n_items + case when del then 0 else 1 end; end if;
       end if;
       if found then
         n_bytes := n_bytes + coalesce(pg_column_size(val), 0);
@@ -170,7 +182,8 @@ drop policy if exists "see own queued files" on public.file_deletions;
 create policy "see own queued files" on public.file_deletions for select to authenticated
   using (user_id = (select auth.uid()));
 
-create or replace function public.reset_walk_history()
+-- p_install: the browser asking, so it keeps the rest of today's analytics, such as a walk kept on (re-review F29)
+create or replace function public.reset_walk_history(p_install uuid default null)
 returns bigint language plpgsql security definer set search_path = '' as $$
 declare me uuid := (select auth.uid()); marker bigint;
 begin
@@ -191,7 +204,7 @@ begin
   delete from public.profile_state s where s.user_id = me;
   -- their usage analytics go too, in this same transaction (founder, 19 Dec); the analytics migration applies after this one
   if to_regprocedure('public.forget_my_analytics(uuid)') is not null then
-    perform public.forget_my_analytics(null);
+    perform public.forget_my_analytics(p_install);
   end if;
   -- everything the history holds goes; settings (the avatar path) stay, as they do today
   delete from public.profile_items p where p.user_id = me and p.kind not in ('reset', 'setting');
@@ -200,8 +213,8 @@ begin
     returning p.version into marker;
   return marker;
 end $$;
-revoke all on function public.reset_walk_history() from public, anon;
-grant execute on function public.reset_walk_history() to authenticated;
+revoke all on function public.reset_walk_history(uuid) from public, anon;
+grant execute on function public.reset_walk_history(uuid) to authenticated;
 
 -- A queued file may be seen and deleted by the person it was queued for, even in a guest's folder (a DELETE must also
 -- pass a SELECT policy, and the claimed-photo one went with its row); then the device confirms.

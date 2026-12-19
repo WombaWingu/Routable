@@ -1,13 +1,13 @@
 // analytics_events: the write path, privacy limits, and the metric views with their censoring (analytics spec), on
 // synthetic timelines.
 import { webcrypto } from "node:crypto";
-import { boot, actor, fails, ok, ids, migrationSql, dayUuidV7 } from "./pglite.mjs";
+import { boot, actor, fails, ok, ids, migrationSql, dayUuidV7, seedEvents } from "./pglite.mjs";
 
 const db = await boot();
 const again = await fails(() => db.exec(migrationSql("_analytics_events.sql")));
 ok("the analytics migration applies again unchanged (idempotent)", again === null, again ?? "");
 const as = actor(db);
-const { A, B, G } = ids;
+const { A, B, G, H } = ids;
 
 const today = (await db.query(`select (now() at time zone 'America/New_York')::date::text d`)).rows[0].d;
 const dayMinus = k => { const t = new Date(`${today}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - k); return t.toISOString().slice(0, 10); };
@@ -100,7 +100,7 @@ ok("a browse-only visitor can erase this install's events", anonForget === 1);
 const Q = uuid(), V = uuid();
 await insert(null, [ev("app_opened", { entry: "direct" }, { install_id: Q })]);               // B's browser before signing in
 await insert(B, [ev("app_opened", { entry: "direct" }, { install_id: Q }), ev("feed_opened", {}, { install_id: V })]);
-await insert(A, [ev("app_opened", { entry: "direct" }, { install_id: Q })]);                  // A on B's browser
+await insert(H, [ev("app_opened", { entry: "direct" }, { install_id: Q })]);                  // a guest on B's browser (A erased today, re-review F29)
 await insert(null, [ev("app_opened", { entry: "direct" }, { install_id: V })]);               // V was never linked to B
 await as(B, `insert into public.analytics_installs (install_id) values ($1)`, [Q]);
 await as(B, `select public.reset_walk_history()`);
@@ -108,7 +108,7 @@ const afterReset = (await db.query(`select install_id = $1 as on_q, coalesce(use
   where install_id in ($1, $2) or user_id = $3 order by 1, 2`, [Q, V, B])).rows.map(r => `${r.on_q ? "Q" : "V"}:${r.u}`);
 const bLinks = (await db.query(`select count(*)::int n from public.analytics_installs where user_id = $1`, [B])).rows[0].n;
 ok("deleting walk history also erases the person's analytics (founder, 19 Dec): their events anywhere, their linked browser's pre-sign-in events, their install links; others' stay",
-  afterReset.join() === `V:none,Q:${A}` && bLinks === 0, `${afterReset.join()}; links ${bLinks}`);
+  afterReset.join() === `V:none,Q:${H}` && bLinks === 0, `${afterReset.join()}; links ${bLinks}`);
 
 // --- metric views: synthetic timelines --------------------------------------------------------------------------------------
 await db.exec(`delete from public.analytics_events`);
@@ -128,7 +128,8 @@ const walk = (user, install, startedAgo, status, { origin = "catalogue", prompt 
   ];
 };
 const rows = [];
-const add = async (label, build) => { const u = await mk(label); rows.push(...build(u, uuid())); };
+const installs = {};   // one browser per person: activation and social conversion are per browser (re-review F24)
+const add = async (label, build) => { const u = await mk(label), i = uuid(); installs[label] = i; rows.push(...build(u, i)); };
 await add("P1 second walk day 10", (u, i) => [...walk(u, i, 40, "completed"), ...walk(u, i, 30, "completed")]);
 await add("P2 no second walk", (u, i) => walk(u, i, 40, "completed"));
 await add("P3 second walk, window open", (u, i) => [...walk(u, i, 10, "completed"), ...walk(u, i, 5, "completed")]);
@@ -151,21 +152,18 @@ people["P10 guest then account"] = A;
 await db.query(`insert into public.analytics_installs (install_id, user_id) values ($1, $2)`, [Z, A]);
 const claimP10 = () => db.query(`update public.analytics_events set user_id = $1 where user_id = $2`, [A, G]); // what the claim does
 await db.query(`insert into analytics.team_prompts (person_id, prompted_on) values ($1, $2)`, [people["P8 second team-prompted"], dayMinus(38)]);
-await db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, internal)
-  select event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, coalesce(internal, false)
-  from jsonb_to_recordset($1::jsonb) as x(event_id uuid, install_id uuid, user_id uuid, session_id uuid, seq int, name text, props jsonb, occurred_on date, app_version text, internal boolean)`, [JSON.stringify(rows)]);
+await seedEvents(db, rows);
 await claimP10();
 // activation: first app open, then a first walk start within 7 days
-const open = (user, ago) => ({ event_id: dayUuidV7(dayMinus(ago)), install_id: uuid(), user_id: user, session_id: uuid(), seq: 0, name: "app_opened", props: { entry: "direct" }, occurred_on: dayMinus(ago), app_version: "t" });
+const open = (user, ago, install = uuid()) => ({ event_id: dayUuidV7(dayMinus(ago)), install_id: install, user_id: user, session_id: uuid(), seq: 0, name: "app_opened", props: { entry: "direct" }, occurred_on: dayMinus(ago), app_version: "t" });
 const P12 = await mk("P12 opened 3 days ago, no walk yet");
-await db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version)
-  select event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version
-  from jsonb_to_recordset($1::jsonb) as x(event_id uuid, install_id uuid, user_id uuid, session_id uuid, seq int, name text, props jsonb, occurred_on date, app_version text)`,
-  [JSON.stringify([open(people["P1 second walk day 10"], 45), open(people["P2 no second walk"], 50), open(people["P4 window open"], 10), open(P12, 3)])]);
-const act = Object.fromEntries((await db.query(`select person_id, outcome from analytics.activation_7d`)).rows.map(r => [r.person_id, r.outcome]));
-ok("activation 7 d: start 5 days after first open succeeds, 10 days after doesn't, 3 days of follow-up is not yet observed",
-  act[people["P1 second walk day 10"]] === "succeeded" && act[people["P2 no second walk"]] === "not_within_7_days"
-  && act[people["P4 window open"]] === "succeeded" && act[P12] === "not_yet_observed", JSON.stringify(Object.values(act)));
+await seedEvents(db, [open(people["P1 second walk day 10"], 45, installs["P1 second walk day 10"]), open(people["P2 no second walk"], 50, installs["P2 no second walk"]),
+  open(people["P4 window open"], 10, installs["P4 window open"]), open(P12, 3)]);
+const act = Object.fromEntries((await db.query(`select install_id, outcome from analytics.activation_7d`)).rows.map(r => [r.install_id, r.outcome]));
+const p12 = (await db.query(`select install_id from public.analytics_events where user_id = $1`, [P12])).rows[0].install_id;
+ok("activation 7 d (per browser): start 5 days after first open succeeds, 10 days after doesn't, 3 days of follow-up is not yet observed",
+  act[installs["P1 second walk day 10"]] === "succeeded" && act[installs["P2 no second walk"]] === "not_within_7_days"
+  && act[installs["P4 window open"]] === "succeeded" && act[p12] === "not_yet_observed", JSON.stringify(Object.values(act)));
 const ns = Object.fromEntries((await db.query(`select person_id, outcome from analytics.north_star_30d`)).rows.map(r => [r.person_id, r.outcome]));
 const label = Object.fromEntries(Object.entries(people).map(([k, v]) => [v, k]));
 const want = {
@@ -179,33 +177,31 @@ const wrong = Object.entries(want).filter(([k, v]) => got[k] !== v);
 ok("north star per person: windows, same-day, partial, team prompts and censoring as defined", wrong.length === 0, JSON.stringify(wrong));
 ok("an internal (team) device never appears", ns[people["P9 internal device"]] === undefined);
 ok("a guest who claims their walks into the account is one person (guest walk + account walk)", Object.keys(ns).filter(p => p === G).length === 0);
-const sum = Object.fromEntries((await db.query(`select * from analytics.metric_summary`)).rows.map(r => [r.metric, [Number(r.numerator), Number(r.denominator), Number(r.not_yet_observed)]]));
+const sum = Object.fromEntries((await db.query(`select * from analytics.metric_summary where population = 'all traffic'`)).rows.map(r => [r.metric, [Number(r.numerator), Number(r.denominator), Number(r.not_yet_observed)]]));
 ok("north star summary: 3 / 8, with 2 people not yet observed (not counted as churn); activation 2 / 3 with 1 not yet observed",
   JSON.stringify(sum.north_star_30d) === "[3,8,2]" && JSON.stringify(sum.activation_7d) === "[2,3,1]", JSON.stringify(sum));
 const fw = (await db.query(`select result, count(*)::int n from analytics.first_walk_completion group by 1 order by 1`)).rows;
 ok("first-walk completion within 12 h uses the device-measured duration; the resumed walk counts as completed",
   fw.some(r => r.result === "completed_within_12h") && !fw.some(r => r.result === "partial"), JSON.stringify(fw));
 // memory retrieval and social conversion: one success, one closed failure, one open window each
-const ev2 = (user, name, ago, props = {}) => ({ event_id: dayUuidV7(dayMinus(ago)), install_id: uuid(), user_id: user, session_id: uuid(), seq: 0, name, props, occurred_on: dayMinus(ago), app_version: "t" });
+const ev2 = (user, name, ago, props = {}, install = uuid()) => ({ event_id: dayUuidV7(dayMinus(ago)), install_id: install, user_id: user, session_id: uuid(), seq: 0, name, props, occurred_on: dayMinus(ago), app_version: "t" });
 const R1 = await mk("M1 viewed an old memory"), R2 = await mk("M2 never looked back"), R3 = await mk("M3 too recent");
 const S1 = await mk("S1 link then walk"), S2 = await mk("S2 link, no walk"), S3 = await mk("S3 link 5 days ago");
+const iS1 = uuid();
 const extra = [
   ev2(R1, "memory_created", 40, { kind: "photo", phase: "walking" }), ev2(R1, "memory_viewed", 30, { surface: "profile", age_bucket: "8_30" }),
   ev2(R2, "memory_created", 40, { kind: "photo", phase: "walking" }), ev2(R2, "memory_viewed", 39, { surface: "finish", age_bucket: "0_1" }),
   ev2(R3, "memory_created", 10, { kind: "note", phase: "finish" }),
-  ev2(S1, "share_link_opened", 30, { kind: "walk", recipient_state: "guest" }), ...walk(S1, uuid(), 25, "completed"),
+  ev2(S1, "share_link_opened", 30, { kind: "walk", recipient_state: "guest" }, iS1), ...walk(S1, iS1, 25, "completed"),   // one browser (re-review F24)
   ev2(S2, "share_link_opened", 30, { kind: "walk", recipient_state: "guest" }),
   ev2(S3, "share_link_opened", 5, { kind: "walk", recipient_state: "signed_in" }),
 ];
-await db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version)
-  select event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version
-  from jsonb_to_recordset($1::jsonb) as x(event_id uuid, install_id uuid, user_id uuid, session_id uuid, seq int, name text, props jsonb, occurred_on date, app_version text)`, [JSON.stringify(extra)]);
-const sum2 = Object.fromEntries((await db.query(`select * from analytics.metric_summary`)).rows.map(r => [r.metric, [Number(r.numerator), Number(r.denominator), Number(r.not_yet_observed)]]));
+await seedEvents(db, extra);
+const sum2 = Object.fromEntries((await db.query(`select * from analytics.metric_summary where population = 'all traffic'`)).rows.map(r => [r.metric, [Number(r.numerator), Number(r.denominator), Number(r.not_yet_observed)]]));
 ok("memory retrieval 1 / 2 with 1 not yet observed; social conversion 1 / 2 with 1 not yet observed",
   JSON.stringify(sum2.memory_retrieval_30d) === "[1,2,1]" && JSON.stringify(sum2.social_conversion_14d) === "[1,2,1]", JSON.stringify(sum2));
 const spend = (await db.query(`select count(*)::int n from analytics.api_spend_weekly`)).rows[0].n;
-await db.query(`insert into public.analytics_events (event_id, install_id, session_id, seq, name, props, occurred_on, app_version)
-  values ($2, gen_random_uuid(), gen_random_uuid(), 9, 'api_usage', '{"details":10,"photos":20,"routes":4}', $1, 't')`, [dayMinus(25), dayUuidV7(dayMinus(25))]);
+await seedEvents(db, [{ event_id: dayUuidV7(dayMinus(25)), install_id: uuid(), session_id: uuid(), seq: 9, name: "api_usage", props: { details: 10, photos: 20, routes: 4 }, occurred_on: dayMinus(25), app_version: "t" }]);
 const others = await fails(async () => { await db.query(`select * from analytics.recommendation_acceptance_weekly`); await db.query(`select * from analytics.decision_time_weekly`); });
 const perWalk = (await db.query(`select usd, completed_walks, usd_per_completed_walk from analytics.api_spend_weekly where usd > 0`)).rows[0];
 ok("the weekly views run; spend per completed walk uses the api-budget prices (10 details + 20 photos + 4 routes = $0.33)",

@@ -41,11 +41,11 @@ export const ids = {
   G: "00000000-0000-4000-8000-0000000000a1", H: "00000000-0000-4000-8000-0000000000a2",
 };
 
-/** A fresh database with every migration applied, plus users A, B, G and H. */
-export async function boot() {
+/** A fresh database with every migration applied (or all but those whose name contains `except`), plus users A, B, G and H. */
+export async function boot({ except = null } = {}) {
   const db = await PGlite.create();
   await db.exec(BOOTSTRAP);
-  for (const file of migrationFiles()) await db.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"));
+  for (const file of migrationFiles()) if (!except || !file.includes(except)) await db.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"));
   await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values
       ('${ids.A}', 'a@example.invalid', '{"username":"alice_a"}'), ('${ids.B}', 'b@example.invalid', '{"username":"bob_b"}');
     insert into auth.users (id, is_anonymous) values ('${ids.G}', true), ('${ids.H}', true);`);
@@ -55,7 +55,7 @@ export async function boot() {
 /** Runs one statement as a user the way PostgREST does (role plus JWT claims, in its own transaction); null = anon. */
 export function actor(db) {
   return async function as(user, sql, params = []) {
-    const anonymous = user === ids.G || user === ids.H;
+    const anonymous = Boolean(user && (await db.query(`select is_anonymous from auth.users where id = $1`, [user])).rows[0]?.is_anonymous);
     const claims = user ? JSON.stringify({ sub: user, role: "authenticated", is_anonymous: anonymous }) : JSON.stringify({ role: "anon" });
     await db.exec("begin");
     try {
@@ -67,6 +67,11 @@ export function actor(db) {
     } catch (e) { await db.exec("rollback"); throw e; }
   };
 }
+
+/** Seeds analytics history as it arrived: each event received on its own day, with a session when it has a user. */
+export const seedEvents = (db, rows) => db.query(`insert into public.analytics_events
+  select * from jsonb_populate_recordset(null::public.analytics_events, $1::jsonb)`,
+  [JSON.stringify(rows.map(r => ({ props: {}, internal: false, tester: null, received_on: r.occurred_on, had_session: r.user_id != null, ...r })))]);
 
 /** The error message, or null when fn succeeds. */
 export const fails = async fn => { try { await fn(); return null; } catch (e) { return e.message; } };

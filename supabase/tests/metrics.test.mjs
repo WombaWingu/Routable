@@ -2,7 +2,7 @@
 // the north star with its three variants (review F5), switching analytics off (D4), tester codes (D3) and the
 // 31 January gate (D2), on synthetic timelines.
 import { webcrypto } from "node:crypto";
-import { boot, actor, ok, dayUuidV7 } from "./pglite.mjs";
+import { boot, actor, ok, dayUuidV7, seedEvents } from "./pglite.mjs";
 
 const db = await boot();
 const as = actor(db);
@@ -18,9 +18,7 @@ const walk = (user, ago, { walk_id = "esplanade", status = "completed", reached 
   return [ev(user, "walk_started", ago, { walk_session: s, walk_id, source_kind: "premade", origin, ...(prompt ? { prompt } : {}) }, tester),
     ...(status ? [ev(user, "walk_ended", ago, { walk_session: s, status, stops_reached: reached, stops_total: 4, ms_since_start: 3600000 }, tester)] : [])];
 };
-const insert = rows => db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, tester)
-  select event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, tester
-  from jsonb_to_recordset($1::jsonb) as x(event_id uuid, install_id uuid, user_id uuid, session_id uuid, seq int, name text, props jsonb, occurred_on date, app_version text, tester text)`, [JSON.stringify(rows)]);
+const insert = rows => seedEvents(db, rows);   // history, received on its own day (re-review F30)
 const outcomes = async view => Object.fromEntries((await db.query(`select person_id, outcome from analytics.${view}`)).rows.map(r => [r.person_id, r.outcome]));
 
 // --- F5: the north star and the three numbers reported beside it ----------------------------------------------------------
@@ -31,7 +29,7 @@ const V = {
 await insert([
   ...walk(V.same, 40), ...walk(V.same, 30),
   ...walk(V.other, 40), ...walk(V.other, 30, { walk_id: "harbor" }),
-  ...walk(V.app, 40), ...walk(V.app, 30, { walk_id: "harbor", prompt: "from_here" }),
+  ...walk(V.app, 40), ...walk(V.app, 30, { walk_id: "harbor", prompt: "next_up" }),   // a prompt the allowlist knows (re-review F31)
   ...walk(V.partial, 40), ...walk(V.partial, 30, { status: "ended_early", reached: 2 }),
   ...walk(V.partial1, 40), ...walk(V.partial1, 30, { status: "ended_early", reached: 1 }),
 ]);
@@ -63,7 +61,7 @@ const off = await (async () => {
 const offLogged = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.stringify([{ ...ev(null, "analytics_off", 0), user_id: undefined }])])).rows[0].j;
 ok("D4: analytics_off (the day only) is accepted; switched off inside the window = 'switched_off' (not observed), a success before it stays a success, after the window changes nothing",
   offLogged.inserted === 1 && off.join() === "switched_off,succeeded,not_within_30_days", `${JSON.stringify(offLogged)}; ${off.join()}`);
-const sum = Object.fromEntries((await db.query(`select * from analytics.metric_summary`)).rows.map(r => [r.metric, [Number(r.numerator), Number(r.denominator), Number(r.not_yet_observed)]]));
+const sum = Object.fromEntries((await db.query(`select * from analytics.metric_summary where population = 'all traffic'`)).rows.map(r => [r.metric, [Number(r.numerator), Number(r.denominator), Number(r.not_yet_observed)]]));
 ok("D4: metric_summary counts the switched-off person as not observed, outside the denominator", JSON.stringify(sum.north_star_30d) === "[4,7,1]", JSON.stringify(sum.north_star_30d));
 
 // --- D3: tester codes -----------------------------------------------------------------------------------------------------

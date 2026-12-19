@@ -1,7 +1,7 @@
 // The independent review's attacks on the analytics migration (docs/reviews/2026-12-19-p0-specs-review.md, F2–F4, F6–F8,
 // F10), kept as negative tests: each was reproduced on Postgres 17.5 before its fix.
 import { webcrypto } from "node:crypto";
-import { boot, actor, ok, ids, dayUuidV7 } from "./pglite.mjs";
+import { boot, actor, ok, ids, dayUuidV7, seedEvents } from "./pglite.mjs";
 
 const { A, B, G } = ids;
 const db = await boot();
@@ -25,13 +25,14 @@ ok("F10: a fractional seq or a malformed day makes only that event invalid; the 
   f10.inserted === 2 && f10.invalid === 2, JSON.stringify(f10));
 
 // --- F4(a): no walks without a session ----------------------------------------------------------------------------------
-const summary = async () => (await db.query(`select numerator::int n, denominator::int d from analytics.metric_summary where metric = 'north_star_30d'`)).rows[0];
+const summary = async () => (await db.query(`select numerator::int n, denominator::int d from analytics.metric_summary where metric = 'north_star_30d' and population = 'all traffic'`)).rows[0];
 const before = await summary();
 const fakes = [];
 for (let i = 0; i < 5; i++) { const install = uuid(); fakes.push(await log(null, [...walk(install, 40), ...walk(install, 35)])); }
-const guestWalk = await log(G, walk(uuid(), 3));
+const guestWalk = await log(G, walk(uuid(), 1));
+// re-review F27: refused as 'needs_session' (the device keeps them until the session exists), no longer 'invalid'
 ok("F4(a): walk_started and walk_ended need a session; the 5 invented people (anon key only) are refused and the north star doesn't move",
-  fakes.every(r => r.invalid === 4 && r.inserted === 0) && JSON.stringify(await summary()) === JSON.stringify(before) && guestWalk.inserted === 2,
+  fakes.every(r => r.needs_session === 4 && r.inserted === 0) && JSON.stringify(await summary()) === JSON.stringify(before) && guestWalk.inserted === 2,
   JSON.stringify({ fakes: fakes[0], before, after: await summary(), guestWalk }));
 
 // --- F8: no time of day inside props ------------------------------------------------------------------------------------
@@ -47,9 +48,10 @@ ok("F8: a string prop with 10+ digits in a row (a Date.now() or Unix time) is re
 
 // --- F6: a guest's events on a shared browser are the guest's, until claimed --------------------------------------------
 const Z = uuid();
-await log(A, walk(Z, 40));                                    // the account's first walk on browser Z
+const asSent = (user, events) => events.map(e => ({ ...e, user_id: user }));   // history, received on its day (re-review F30)
+await seedEvents(db, asSent(A, walk(Z, 40)));                 // the account's first walk on browser Z
 await as(A, `insert into public.analytics_installs (install_id) values ($1)`, [Z]);
-await log(G, walk(Z, 35));                                    // a guest session on Z later, never claimed
+await seedEvents(db, asSent(G, walk(Z, 35)));                 // a guest session on Z later, never claimed
 const aOutcome = await northStar(A), gOutcome = await northStar(G);
 ok("F6: a guest session's walk on the account's browser isn't credited to the account (S5); it stays the guest's",
   aOutcome === "not_within_30_days" && gOutcome === "not_within_30_days", `A ${aOutcome}; G ${gOutcome}`);
@@ -66,14 +68,14 @@ ok("F6: a claim of one chosen walk moves only that walk's events (S7); the rest 
 // --- F7: a late flush after "Delete my walk history" ----------------------------------------------------------------------
 await as(A, `select public.reset_walk_history()`);
 const tomorrow = dayMinus(-1);
-const late = await log(A, [...walk(uuid(), 20), ev("feed_opened"), ev("feed_opened", {}, { occurred_on: tomorrow })]);
+const late = await log(A, [...walk(uuid(), 1), ev("feed_opened"), ev("feed_opened", {}, { occurred_on: tomorrow })]);   // 2 days at most (re-review F30)
 const aLeft = (await db.query(`select string_agg(occurred_on::text, ',') d from public.analytics_events where user_id = $1`, [A])).rows[0].d;
 ok("F7: after a reset, events dated on or before the reset day (queued on another device) are ignored; later days are kept",
   late.inserted === 1 && late.ignored === 3 && aLeft === tomorrow, `${JSON.stringify(late)}; left ${aLeft}`);
 
 // --- F2 and F3: caps counted once per call, returned as 'capped', never confused with delivered ----------------------------
-const seed = (n, { user = null, install = null } = {}) => db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version)
-  select overlay(gen_random_uuid()::text placing $1 from 1 for 13)::uuid, coalesce($2, gen_random_uuid()), $3, gen_random_uuid(), 0, 'app_opened', '{"entry":"direct"}', $4, 'seed'
+const seed = (n, { user = null, install = null } = {}) => db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, had_session)
+  select overlay(gen_random_uuid()::text placing $1 from 1 for 13)::uuid, coalesce($2, gen_random_uuid()), $3, gen_random_uuid(), 0, 'app_opened', '{"entry":"direct"}', $4, 'seed', $3::uuid is not null
   from generate_series(1, $5)`, [dayUuidV7(today).slice(0, 13), install, user, today, n]);
 const triggers = (await db.query(`select count(*)::int n from pg_trigger where tgrelid = 'public.analytics_events'::regclass and not tgisinternal`)).rows[0].n;
 await db.exec(`alter table public.analytics_events disable trigger user`); // seeding only (the old per-row cap trigger, if any)
@@ -84,9 +86,9 @@ await seed(1999 - gToday, { user: G });
 await db.exec(`alter table public.analytics_events enable trigger user`);
 const perInstall = await log(null, [ev("feed_opened", {}, { install_id: X }), ev("feed_opened", {}, { install_id: X })]);
 const perGuest = await log(G, [ev("feed_opened"), ev("feed_opened")]);
-const visitorsToday = (await db.query(`select count(*)::int n from public.analytics_events where user_id is null and received_on = $1`, [today])).rows[0].n;
+const visitorsToday = (await db.query(`select count(*)::int n from public.analytics_events where not had_session and received_on = $1`, [today])).rows[0].n;
 await db.exec(`alter table public.analytics_events disable trigger user`);
-await seed(99950 - visitorsToday);
+await seed(9950 - visitorsToday);   // the visitor cap is 10,000 since re-review F35 (was 100,000)
 await db.exec(`alter table public.analytics_events enable trigger user`);
 const t0 = performance.now();
 const nearCap = await log(null, Array.from({ length: 100 }, () => ev("app_opened", { entry: "direct" })));
@@ -94,6 +96,6 @@ const atCap = await log(null, Array.from({ length: 100 }, () => ev("app_opened",
 const ms2 = Math.round(performance.now() - t0);
 ok("F2: one session logs at most 2,000 events a day and one install 1,000, counted once per call; the rest come back as 'capped'",
   perInstall.inserted === 1 && perInstall.capped === 1 && perGuest.inserted === 1 && perGuest.capped === 1, JSON.stringify({ perInstall, perGuest }));
-ok("F3: at the 100,000 visitor cap a batch comes back 'capped', not 'ignored' (which the device treats as delivered); no per-row trigger counts",
+ok("F3: at the 10,000 visitor cap a batch comes back 'capped', not 'ignored' (which the device treats as delivered); no per-row trigger counts",
   nearCap.inserted === 50 && nearCap.capped === 50 && atCap.inserted === 0 && atCap.capped === 100 && atCap.ignored === 0 && triggers === 0,
   `${JSON.stringify({ nearCap, atCap })}; per-row triggers ${triggers}; two calls ${ms2} ms`);
