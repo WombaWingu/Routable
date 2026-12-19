@@ -27,6 +27,9 @@ const photos = { a: svgPhoto("photo", "#0A7F95"), c: "/does-not-exist.jpg" };
 const shots = [["1", "#C2546B"], ["2", "#0A7F95"], ["3", "#5B6CF0"]].map(([label, color], i) =>
   ({ photo: svgPhoto(label, color), at: `2026-12-02T20:0${i}:00Z`, to: "Long Wharf" }));
 const noop = async () => {};
+// a preset picture, an uploaded one, one that won't load (falls back to initials), and none
+const avatars = { a: { src: "/profile-avatars/swan-boats.png", contain: true }, b: { src: svgPhoto("M", "#C2546B") },
+  c: { src: "/does-not-exist.jpg" }, d: null };
 
 export default function FeedCardsDev() {
   if (process.env.NODE_ENV === "production") notFound();
@@ -38,7 +41,7 @@ export default function FeedCardsDev() {
     </section>
     <ol className="feed-list">
       {cards.map(share => <li key={share.id}>
-        <ShareCard share={share} mine={false} photo={photos[share.photo_path] ?? null} saved={saved.has(share.id)}
+        <ShareCard share={share} mine={false} avatar={avatars[share.id]} photo={photos[share.photo_path] ?? null} saved={saved.has(share.id)}
           onSave={async () => setSaved(old => { const next = new Set(old); next.has(share.id) ? next.delete(share.id) : next.add(share.id); return next; })}
           onWalkThis={() => {}} onUnshare={noop} onReport={noop} onBlock={noop} onUnfriend={noop}/>
       </li>)}

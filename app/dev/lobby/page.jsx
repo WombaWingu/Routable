@@ -40,7 +40,7 @@ export default function LobbyDev() {
     <LobbyBar lobby={lobby} people={people} me="me" now={now} notice="Maya just changed this walk." onInvite={noop} onLeave={noop} onRemove={noop}/>
     <LobbyBar lobby={{ ...lobby, owner: "m", version: 1 }} people={people.slice(0, 2)} me="me" now={now} notice="" onInvite={noop} onLeave={noop} onRemove={noop}/>
     <WithFriends joined={[lobby, { ...lobby, id: "L2", title: "Harvard Square bookshops and a very long name for a walk", stops: stops.slice(0, 1) }]}
-      invited={[{ ...lobby, id: "L3", inviter: "Maya" }]} notice="" onOpen={noop} onAccept={noop} onDecline={noop}/>
+      invited={[{ ...lobby, id: "L3", inviter: "Maya" }]} notice="" me="me" onOpen={noop} onAccept={noop} onDecline={noop} onDelete={noop}/>
     <button type="button" className="chip" onClick={() => setSheet("invite")}>Invite sheet</button>
     <button type="button" className="chip" onClick={() => setSheet("join")}>Join sheet</button>
     <button type="button" className="chip" onClick={() => setSheet("expired")}>Expired link</button>

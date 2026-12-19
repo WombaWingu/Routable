@@ -9,6 +9,7 @@ import { ConfirmStep } from "./confirm-step";
 import { sharePhotosOn } from "../lib/features.mjs";
 import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
 import { Avatar, RouteThumb } from "./profile";
+import { isPresetAvatar, profileAvatarUrls } from "../lib/profile-avatar.mjs";
 import {
   acceptFriend, addFriend, blockPerson, endFriendship, friendIds, loadFeed, loadFriendships, loadMyShares, normalUsername,
   notSetUp, otherSide, publishShare, relationship, reportShare, saveUsername, searchPeople, sharedDay, sharerName,
@@ -38,10 +39,28 @@ export function useSocial(client, me) {
     void reload();
     const onFocus = () => { if (document.visibilityState === "visible") void reload(); };
     document.addEventListener("visibilitychange", onFocus);
-    return () => document.removeEventListener("visibilitychange", onFocus);
+    // a friend request sent while the app is open still reaches the Feed tab's count within a minute
+    const timer = setInterval(() => { if (document.visibilityState === "visible") void reload(); }, 60_000);
+    return () => { document.removeEventListener("visibilitychange", onFocus); clearInterval(timer); };
   }, [reload]);
   return { ...state, reload, setState, friends: friendIds(state.friendships, me) };
 }
+
+/** People's pictures as { path: url | null }, asked for once per path. Null (or not yet loaded) shows initials. */
+function useAvatarUrls(client, paths) {
+  const [urls, setUrls] = useState({});
+  const key = [...new Set(paths.filter(Boolean))].sort().join("|");
+  useEffect(() => {
+    const missing = key ? key.split("|").filter(path => !(path in urls)) : [];
+    if (!client || !missing.length) return;
+    let stale = false;
+    profileAvatarUrls(client, missing).then(found => { if (!stale) setUrls(old => ({ ...old, ...found })); })
+      .catch(() => { if (!stale) setUrls(old => ({ ...old, ...Object.fromEntries(missing.map(path => [path, null])) })); });
+    return () => { stale = true; };
+  }, [client, key, urls]);
+  return urls;
+}
+const avatarOf = (urls, path) => ({ src: path ? urls[path] ?? null : null, contain: isPresetAvatar(path) });
 
 // ---------- the page ----------
 
@@ -97,6 +116,11 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
     return () => { stale = true; };
   }, [client, feed.items, photos]);
 
+  const avatars = useAvatarUrls(guest ? null : client, [
+    ...feed.items.map(share => share.owner_profile?.avatar_path),
+    ...social.friendships.flatMap(row => [row.requester_profile?.avatar_path, row.addressee_profile?.avatar_path]),
+  ]);
+
   async function act(run) { // a friend or share change: do it, then reload what it touches
     await run();
     await Promise.all([social.reload(), load()]);
@@ -130,7 +154,7 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
             {social.friends.length > 0 && <button type="button" className="chip feed-friends-toggle" aria-expanded={showFriends}
               aria-controls="find-friends" onClick={() => showFriends ? setFriendsOpen(false) : openFriends()}>
               <Icon name="search" size={15}/>Friends · {social.friends.length}<Icon name={showFriends ? "chevronUp" : "chevronDown"} size={15}/></button>}
-            <FindFriends client={client} me={me} social={social} inputRef={search} act={act} compact={!showFriends}/>
+            <FindFriends client={client} me={me} social={social} inputRef={search} act={act} compact={!showFriends} avatars={avatars}/>
             <section className="feed-shares" aria-labelledby="feed-shares-title">
               <h2 id="feed-shares-title">Shared walks</h2>
               {feed.status === "loading" && <p className="feed-status" role="status">Loading shared walks…</p>}
@@ -146,7 +170,7 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
                     <div><button type="button" className="plan-primary" onClick={openFriends}>Find friends</button></div></div>)}
               {feed.items.length > 0 && <ol className="feed-list">
                 {feed.items.map(share => <li key={share.id}>
-                  <ShareCard share={share} mine={share.owner === me} onWalkThis={() => onWalkThis(share)}
+                  <ShareCard share={share} mine={share.owner === me} avatar={avatarOf(avatars, share.owner_profile?.avatar_path)} onWalkThis={() => onWalkThis(share)}
                     photo={share.photo_path ? photos[share.photo_path] : null}
                     saved={savedIds?.has(savedId(share))} onSave={onSave && share.owner !== me ? () => onSave(share) : null}
                     onUnshare={() => act(() => unshare(client, share.id, share.photo_path))}
@@ -165,7 +189,7 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
 // ---------- Find friends ----------
 
 // compact: only friend requests waiting for you (they need an answer); the rest opens from the Friends button
-function FindFriends({ client, me, social, inputRef, act, compact = false }) {
+function FindFriends({ client, me, social, inputRef, act, compact = false, avatars = {} }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null); // null: nothing searched yet
   const [busy, setBusy] = useState(null);
@@ -193,7 +217,7 @@ function FindFriends({ client, me, social, inputRef, act, compact = false }) {
 
   const requests = incoming.length > 0 && <>
     <h3 className="people-title">Requests</h3>
-    <ul className="people">{incoming.map(person => <PersonRow key={person.id} person={person} state="incoming" busy={busy === person.id}
+    <ul className="people">{incoming.map(person => <PersonRow key={person.id} avatars={avatars} person={person} state="incoming" busy={busy === person.id}
       onAdd={() => run(person.id, () => acceptFriend(client, me, person.id))}
       onCancel={() => run(person.id, () => endFriendship(client, me, person.id))}/>)}</ul>
   </>;
@@ -219,7 +243,7 @@ function FindFriends({ client, me, social, inputRef, act, compact = false }) {
     {requests}
     {friends.length > 0 && <>
       <h3 className="people-title">Friends <span>{friends.length}</span></h3>
-      <ul className="people">{friends.map(person => <PersonRow key={person.id} person={person} state="friends" busy={busy === person.id}
+      <ul className="people">{friends.map(person => <PersonRow key={person.id} avatars={avatars} person={person} state="friends" busy={busy === person.id}
         onCancel={() => setRemoving(person.id)}
         confirm={removing === person.id && <ConfirmStep text={`You’ll stop seeing each other’s shared walks.`} action={`Remove ${person.name}`}
           busy={busy === person.id} onCancel={() => setRemoving(null)}
@@ -228,9 +252,9 @@ function FindFriends({ client, me, social, inputRef, act, compact = false }) {
   </section>;
 }
 
-function PersonRow({ person, state, busy, onAdd, onCancel, confirm = null }) {
+function PersonRow({ person, state, busy, onAdd, onCancel, confirm = null, avatars = {} }) {
   return <li className="person">
-    <Avatar name={person.name} size={36}/>
+    <Avatar name={person.name} size={36} {...avatarOf(avatars, person.avatarPath)}/>
     <span className="person-name"><strong>{person.name}</strong>{person.username && <small>@{person.username}</small>}</span>
     <span className="person-actions">
       {state === "none" && <button type="button" className="plan-primary person-button" disabled={busy} onClick={onAdd}>Add</button>}
@@ -293,7 +317,7 @@ function UsernameRow({ client, me, social }) {
 
 // ---------- a shared walk ----------
 
-export function ShareCard({ share, mine, photo, saved, onSave, onWalkThis, onUnshare, onReport, onBlock, onUnfriend }) {
+export function ShareCard({ share, mine, avatar = null, photo, saved, onSave, onWalkThis, onUnshare, onReport, onBlock, onUnfriend }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const name = mine ? "You" : sharerName(share);
   const [reporting, setReporting] = useState(false);
@@ -306,7 +330,7 @@ export function ShareCard({ share, mine, photo, saved, onSave, onWalkThis, onUns
   }
   return <article className="activity share-card">
     <header>
-      <Avatar name={name} size={38}/>
+      <Avatar name={name} size={38} {...avatar}/>
       <div>
         <small>{name} · {sharedDay(share.shared_on)}{share.area && ` · ${share.area}`}</small>
         <h3>{share.title}</h3>

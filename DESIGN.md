@@ -57,7 +57,8 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
 
 - **Bottom nav is Map | Feed | Profile. Starting a walk is Map's (Near me, Pick a place); logging a past walk is in Profile's Activity ("Log a past walk").**
   Why: one canonical start; the old center Log button asked people to choose between two starts before they knew which fit.
-- **Who's coming is one control, "Walking with" (Solo / Date / Friends / Family), asked before Near me / Pick a place. It ranks the walk list and the suggestions; it is never also a filter.**
+- **Who's coming is one control, "Walking with" (Solo / Date / Friends / Family): a single picker chip on the "Find a walk" heading's line, before Near me / Pick a place. It ranks the walk list and the suggestions; it is never also a filter.**
+- **The day is one "Today" picker chip beside Open now in the walk list's header, not a row of day chips. Another day's start time and hours note sit right under it. Above the first walk card: the heading, Near me / Pick a place, search with Filters, and the list header; nothing else.**
 - **Opening hours are said in words: Good now, Closes soon, A stop is closed, Hours unknown. Missing hours are never shown as closed. "Open now" is an opt-in filter, and map, list and counts use the same set.**
 - **The color cameo is optional and rare: once a walk, on one calm stretch, never near a turn, no score or streak.**
 - **iPhone browsers can't buzz; the app never promises a buzz. Pocket navigation hands each leg to Apple Maps or Google Maps.**

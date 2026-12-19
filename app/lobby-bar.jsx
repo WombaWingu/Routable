@@ -36,7 +36,8 @@ export function LobbyBar({ lobby, people, me, now, notice, onInvite, onLeave, on
   </section>;
 }
 
-export function WithFriends({ joined, invited, notice, onOpen, onAccept, onDecline, busyId = null }) {
+export function WithFriends({ joined, invited, notice, me = null, onOpen, onAccept, onDecline, onDelete = null, busyId = null }) {
+  const [deleting, setDeleting] = useState(null); // the walk whose "are you sure" is open
   if (!joined.length && !invited.length && !notice) return null;
   return <section className="with-friends" aria-labelledby="with-friends-title">
     <h3 id="with-friends-title">With friends</h3>
@@ -49,13 +50,25 @@ export function WithFriends({ joined, invited, notice, onOpen, onAccept, onDecli
           <button type="button" className="chip" disabled={busyId === lobby.id} onClick={() => onDecline(lobby)}>No thanks</button>
         </div>
       </li>)}
-      {joined.map(lobby => <li key={lobby.id}>
-        <button type="button" className="with-friends-open" onClick={() => onOpen(lobby)}>
-          <span><strong>{lobby.title}</strong>
-            <small>{lobby.stops.length} {lobby.stops.length === 1 ? "stop" : "stops"}</small></span>
-          <Icon name="arrow" size={18}/>
-        </button>
-      </li>)}
+      {joined.map(lobby => {
+        const owner = lobby.owner === me; // the owner deletes it for everyone; anyone else just leaves it
+        return <li key={lobby.id} className="with-friends-walk">
+          <div className="with-friends-row">
+            <button type="button" className="with-friends-open" onClick={() => onOpen(lobby)}>
+              <span><strong>{lobby.title}</strong>
+                <small>{lobby.stops.length} {lobby.stops.length === 1 ? "stop" : "stops"}</small></span>
+              <Icon name="arrow" size={18}/>
+            </button>
+            {onDelete && <button type="button" className="with-friends-delete" disabled={busyId === lobby.id}
+              aria-label={owner ? `Delete ${lobby.title} for everyone` : `Leave ${lobby.title}`} aria-expanded={deleting === lobby.id}
+              onClick={() => setDeleting(deleting === lobby.id ? null : lobby.id)}><Icon name="trash" size={18}/></button>}
+          </div>
+          {deleting === lobby.id && <ConfirmStep busy={busyId === lobby.id}
+            text={owner ? "This deletes the walk for everyone in it." : "It leaves your list. Everyone else keeps it."}
+            action={owner ? "Delete for everyone" : "Leave walk"}
+            onConfirm={() => Promise.resolve(onDelete(lobby)).finally(() => setDeleting(null))} onCancel={() => setDeleting(null)}/>}
+        </li>;
+      })}
     </ul>
   </section>;
 }

@@ -55,9 +55,15 @@ function YourBoston() {
 }
 export function Avatar({ name, size = 40, src = null, contain = false }) {
   const initials = (name || "You").trim().split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join("") || "Y";
-  return <span className={`avatar${src ? " avatar-image" : ""}${contain ? " contain" : ""}`}
+  const [failed, setFailed] = useState(null); // a picture that won't load (expired, or not shared with you) falls back to initials
+  const img = useRef(null);
+  useEffect(() => { // it can fail before React is listening (prerendered HTML): check once mounted
+    if (img.current?.complete && !img.current.naturalWidth) setFailed(src);
+  }, [src]);
+  const image = src && failed !== src;
+  return <span className={`avatar${image ? " avatar-image" : ""}${image && contain ? " contain" : ""}`}
     style={{ width: size, height: size, fontSize: size * 0.4 }} aria-hidden="true">
-    {src ? <img src={src} alt=""/> : initials}
+    {image ? <img ref={img} src={src} alt="" onError={() => setFailed(src)}/> : initials}
   </span>;
 }
 

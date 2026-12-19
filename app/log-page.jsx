@@ -9,8 +9,9 @@ import { fetchPlaceProfile } from "../lib/place-profile.mjs";
 import { GoogleBostonMap } from "./google-boston-map";
 import { TRAVEL_MODES } from "./directions-panel";
 import { Icon } from "./icons";
+import { ConfirmStep } from "./confirm-step";
 import { matchSharedRoute } from "../lib/popular.mjs";
-import { addActiveExcursionStop, loadActiveExcursionStopIds, loggedExcursionDatabaseReady, saveLoggedExcursion, startActiveExcursion, updateActiveExcursion } from "../lib/log-excursion.mjs";
+import { addActiveExcursionStop, loadActiveExcursionStopIds, loggedExcursionDatabaseReady, peopleDraft, saveLoggedExcursion, startActiveExcursion, updateActiveExcursion } from "../lib/log-excursion.mjs";
 
 const BUILDER_ROUTE_IDS = new Set(["log-builder"]);
 const EMPTY_ROUTE = { status: "idle", path: [] };
@@ -74,8 +75,10 @@ function PlaceField({ fieldId, location, number, onChange }) {
   </div>;
 }
 
-function RouteBuilderMap({ locationNumber, locations, current, route, onPick }) {
-  const [mapFailed, setMapFailed] = useState(false); // Google Maps unavailable: hide the empty box, point to search
+function RouteBuilderMap({ locationNumber, locations, current, route, onPick, mapFailed: failedAbove, onMapFail }) {
+  // Google Maps unavailable: the empty box hides and the form points to search (the parent also drops "Pick on the map")
+  const [failedHere, setFailedHere] = useState(false);
+  const mapFailed = failedAbove ?? failedHere;
   const selected = locations.filter(location => location.point);
   const stops = selected.map((location, index) => ({
     id: location.placeId ? `google:${location.placeId}` : `log-stop:${index}`,
@@ -119,16 +122,16 @@ function RouteBuilderMap({ locationNumber, locations, current, route, onPick }) 
   const status = mapFailed ? "The map isn’t available right now. Search for each stop instead."
     : !current ? (route.path.length ? `${distanceLabel(route.meters)} · ${minutesLabel(route.minutes)}. Tap “Pick on the map” under a stop to change it.` : "")
     : current.point ? `Tap another place to change stop ${locationNumber}.`
-    : `Tap a place or anywhere on the map to choose stop ${locationNumber}.`;
+    : `Tap a place’s icon, or anywhere on the map, to choose stop ${locationNumber}.`;
   // the route's result, separate from what a tap does next
   const routeLine = route.status === "building" ? "Building the walk’s route…"
     : route.status === "ready" && route.path.length && current ? `${distanceLabel(route.meters)} · ${minutesLabel(route.minutes)}` : "";
 
   return <>
     <div className="log-start-map" hidden={mapFailed}>
-      <GoogleBostonMap onFail={() => setMapFailed(true)} walk={walk} walks={walks} selected={null} onSelect={noop} activeWalkId={null}
+      <GoogleBostonMap onFail={() => { setFailedHere(true); onMapFail?.(); }} walk={walk} walks={walks} selected={null} onSelect={noop} activeWalkId={null}
         onOpenWalk={noop} focusPath={focusPath} popularIds={BUILDER_ROUTE_IDS}
-        onPlaceClick={pickPlace} onMapClick={pickMapPoint} showTransitToggle={false} alwaysShowPlaces/>
+        onPlaceClick={pickPlace} onMapClick={pickMapPoint} showTransitToggle={false} googlePlaceIcons/>
     </div>
     <p className="log-map-status" role="status">{[routeLine, status].filter(Boolean).join(". ")}</p>
   </>;
@@ -558,6 +561,10 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
 
   // The stop a map tap fills: the one you asked for, else the first still empty (none once every stop is set).
   const [pickingId, setPickingId] = useState(null);
+  const [mapFailed, setMapFailed] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const backButton = useRef(null);
+  const hasWork = Boolean(name.trim() || locations.some(location => location.point));
   const mapBox = useRef(null);
   const visible = locations.filter((location, index) => index === 0 || locations[index - 1].point);
   const mapTarget = visible.find(location => location.id === pickingId) ?? visible.find(location => !location.point) ?? null;
@@ -567,7 +574,10 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
   const canFinish = Boolean(name.trim() && locations.every(location => location.point) && route.status === "ready");
 
   return <section className="log-form-page" aria-labelledby="previous-excursion-title">
-    <button type="button" className="log-form-back" onClick={onBack} aria-label="Back to Profile">← Back</button>
+    <button ref={backButton} type="button" className="log-form-back" aria-label="Back to Profile"
+      onClick={() => hasWork ? setDiscarding(true) : onBack()}>← Back</button>
+    {discarding && <ConfirmStep text="This walk isn’t saved yet. Going back throws away its name and stops." action="Discard walk"
+      home={backButton} onConfirm={onBack} onCancel={() => setDiscarding(false)}/>}
     <div className="log-form-content">
       <div className="log-form-section">
         <label id="previous-excursion-title" htmlFor="excursion-name">Name your walk</label>
@@ -578,7 +588,8 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
       {/* one map for the whole walk: it fills whichever stop is being chosen and shows the route as it grows */}
       <div className="log-form-section log-map-section" ref={mapBox}>
         <RouteBuilderMap locationNumber={mapTargetNumber} locations={locations} current={mapTarget} route={route}
-          onPick={patch => { if (!mapTarget) return; updateLocation(mapTarget.id, patch); setPickingId(null); }}/>
+          onPick={patch => { if (!mapTarget) return; updateLocation(mapTarget.id, patch); setPickingId(null); }}
+          mapFailed={mapFailed} onMapFail={() => { setMapFailed(true); setPickingId(null); }}/>
       </div>
       {locations.map((location, index) => {
         if (index > 0 && !locations[index - 1].point) return null;
@@ -602,10 +613,10 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
             </button>}
           </div>
           <PlaceField fieldId={fieldId} location={location} number={number}
-            onChange={patch => updateLocation(location.id, patch)}/>
-          <button type="button" className="inline-link log-map-pick" aria-pressed={mapTarget?.id === location.id}
+            onChange={patch => { updateLocation(location.id, patch); if (patch.point && pickingId === location.id) setPickingId(null); }}/>
+          {!mapFailed && <button type="button" className="inline-link log-map-pick" aria-pressed={mapTarget?.id === location.id}
             onClick={() => { setPickingId(location.id); mapBox.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }}>
-            <Icon name="locate" size={15}/>{mapTarget?.id === location.id ? "Choosing on the map" : "Pick on the map"}</button>
+            <Icon name="locate" size={15}/>{mapTarget?.id === location.id ? "Choosing on the map" : "Pick on the map"}</button>}
         </div>;
       })}
 
@@ -621,14 +632,22 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
 }
 
 function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
-  const [date, setDate] = useState(todayValue);
-  const [priceCategory, setPriceCategory] = useState("FREE");
-  const [peopleWith, setPeopleWith] = useState(0);
-  const [comments, setComments] = useState("");
-  const [images, setImages] = useState([]);
+  const kept = excursion.details ?? {}; // what you'd entered before stepping back to the route
+  const [date, setDate] = useState(kept.date ?? todayValue);
+  const [priceCategory, setPriceCategory] = useState(kept.priceCategory ?? "FREE");
+  const [peopleText, setPeopleText] = useState(kept.peopleText ?? "0"); // what the field shows while you type; saved as a number
+  const peopleWith = Number(peopleText || 0);
+  const stepPeople = by => setPeopleText(String(Math.min(99, Math.max(0, peopleWith + by))));
+  const [comments, setComments] = useState(kept.comments ?? "");
+  const previewUrls = useRef([]);
+  const [images, setImages] = useState(() => (kept.files ?? []).map(file => {
+    const preview = URL.createObjectURL(file);
+    previewUrls.current.push(preview);
+    return { file, preview, id: crypto.randomUUID() };
+  }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const previewUrls = useRef([]);
+  const back = () => onBack({ date, priceCategory, peopleText, comments, files: images.map(image => image.file) });
 
   useEffect(() => () => previewUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
 
@@ -679,7 +698,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
   }
 
   return <section className="log-form-page" aria-labelledby="excursion-details-title">
-    <button type="button" className="log-form-back" onClick={onBack}>← Back to route</button>
+    <button type="button" className="log-form-back" onClick={back}>← Back to route</button>
     <div className="log-details-content">
       <header>
         <p>Almost done</p>
@@ -700,12 +719,22 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
         </div>
       </fieldset>
 
-      <label className="log-detail-field" htmlFor="excursion-people-with">
-        <span>People</span>
-        <input id="excursion-people-with" type="number" inputMode="numeric" min="0" max="99" step="1"
-          value={peopleWith} onChange={event => setPeopleWith(Math.min(99, Math.max(0, Number.parseInt(event.target.value || "0", 10))))}/>
-        <small>Enter 0 if you went by yourself.</small>
-      </label>
+      <div className="log-detail-field">
+        <label htmlFor="excursion-people-with">People</label>
+        {/* typed or stepped: a text field (no "02" from a number input), with − and + for one-handed taps */}
+        <div className="people-stepper">
+          <button type="button" aria-label="One fewer person" disabled={peopleWith <= 0} onClick={() => stepPeople(-1)}>
+            <Icon name="minus" size={18}/></button>
+          <input id="excursion-people-with" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
+            aria-describedby="excursion-people-hint" value={peopleText}
+            onFocus={event => event.target.select()}
+            onChange={event => setPeopleText(peopleDraft(event.target.value))}
+            onBlur={() => { if (!peopleText) setPeopleText("0"); }}/>
+          <button type="button" aria-label="One more person" disabled={peopleWith >= 99} onClick={() => stepPeople(1)}>
+            <Icon name="plus" size={18}/></button>
+        </div>
+        <small id="excursion-people-hint">Who came with you. 0 if you went by yourself.</small>
+      </div>
 
       <label className="log-detail-field" htmlFor="excursion-comments">
         <span>Comments</span>
@@ -759,10 +788,10 @@ export function LogPage({ onLog, visible, sharedRoutes = [], onClose }) {
     onEnd={excursion => { setDraft(excursion); setPage("details"); }}/>;
 
   if (page === "previous") return <PreviousExcursionForm initialDraft={draft} onBack={() => { setDraft(null); onClose?.(); }}
-    onFinish={excursion => { setDraft(excursion); setPage("details"); }}/>;
+    onFinish={excursion => { setDraft(old => ({ ...excursion, details: old?.details })); setPage("details"); }}/>;
 
   if (page === "details") return <ExcursionDetails excursion={draft} sharedRoutes={sharedRoutes}
-    onBack={() => setPage(activeExcursion ? "active" : "previous")}
+    onBack={details => { setDraft(old => ({ ...old, details })); setPage(activeExcursion ? "active" : "previous"); }}
     onSaved={excursion => { onLog?.(excursion); setActiveExcursion(null); setDraft(null); setPage("saved"); }}/>;
 
   if (page === "saved") return <section className="log-page" aria-labelledby="logged-title">

@@ -75,9 +75,11 @@ function PlaceResults({ places, loading, onPick, limit = Infinity }) {
 // location fails, Pick a place takes the fill (same spots, only the fills swap) and one line says why.
 export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace }) {
   return <section className="what-now" aria-labelledby="what-now-title">
-    <h1 id="what-now-title">Your next stop</h1>
-    {/* who you're with first: it reorders the walks below and the suggestions, then Near me / Pick a place is the next tap */}
-    <CompanyChips company={company} onCompany={onCompany}/>
+    {/* who you're with sits on the heading's line: one compact picker, still answered before Near me / Pick a place */}
+    <div className="what-now-head">
+      <h1 id="what-now-title">Find a walk</h1>
+      <CompanyPicker company={company} onCompany={onCompany}/>
+    </div>
     <div className="what-now-actions">
       <button type="button" className={locationOff ? "what-now-secondary" : "what-now-primary"} disabled={locating} aria-busy={locating}
         onClick={onNearMe}>
@@ -116,14 +118,18 @@ export const routeKey = route => route.stops.map(stop => stop.placeId).join();
 // building: the key of the suggestion being built; its card says so (and "Still building…" after 6 s), the others wait.
 const COMPANY = [["solo", "Solo"], ["date", "Date"], ["friends", "Friends"], ["family", "Family"]];
 
-// one tap says who you're with, so the app proposes the next stop and nobody has to say it out loud
-function CompanyChips({ company, onCompany }) {
+// Who you're with, in one chip: it ranks the walks and words the prompts, so it never needs four buttons of room.
+// A native select: one tap opens the system list on a phone, and screen readers already know it.
+function CompanyPicker({ company, onCompany }) {
   if (!onCompany) return null;
-  return <div className="company" role="radiogroup" aria-label="Walking with">
-    <span>Walking with</span>
-    {COMPANY.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={company === id}
-      className="chip" onClick={() => onCompany(id)}>{label}</button>)}
-  </div>;
+  return <label className={`chip company-picker${company ? " is-set" : ""}`}>
+    <Icon name="walk" size={16}/>
+    <select aria-label="Walking with" value={company ?? ""} onChange={event => onCompany(event.target.value || null)}>
+      <option value="">Walking with…</option>
+      {COMPANY.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+    </select>
+    <Icon name="chevronDown" size={14}/>
+  </label>;
 }
 
 const INTENTS = [["eat", "Eat"], ["hang", "Hang out"], ["explore", "Explore"]];
@@ -154,8 +160,6 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
     </div>
     {error && <p className="start-here-error" role="alert">{error}</p>}
     {note && <p className="day-note">{note}</p>}
-    {/* phones under 360 px: the chips fold in here instead of the "What now?" block */}
-    <CompanyChips company={company} onCompany={onCompany}/>
     {/* Known stops first. B is optional: one place is enough to start, and a second known place makes the third pick
         fit the whole outing. Nothing here ever swaps a place you chose. */}
     {(next || (onAddNext && routes.length > 0)) && <ol className="anchors" aria-label="Your stops so far">
@@ -259,11 +263,12 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
 
     {!placesOnly && <>
     {friendsSlot}
-    {daySlot}
     <div className="list-head">
       <h2 id="more-walks" className="list-title">{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}{companyNote && ` · ${companyNote}`}</span></h2>
       {listControl}
     </div>
+    {/* under the Day picker it answers to: the start time and what the hours mean on another day, and that day's events */}
+    {daySlot}
     {quietClosed && <p className="list-closed-note">{planDay ? "Most places are closed then. Walks you can do then come first." : "Most places are closed right now. Walks you can do now come first."}</p>}
     <ul className="route-cards">
       {walks.map(walk => {
