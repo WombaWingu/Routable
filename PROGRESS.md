@@ -74,6 +74,10 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
         - You create that account, and you paste its key into Supabase's SMTP settings, because a key is a credential the team never enters.
         - The team gives you every other value and then checks it works.
         - Turning on manual linking, so a guest can become an account, is a production step for later.
+        - **19 Dec: there's no domain yet.** The lead recommends buying one before the first outside tester, at Cloudflare, where the app already runs.
+          - The browser keeps a tester's walks, guest session and tester code under the app's address, so moving the app after testers start would strand that data.
+          - Without a domain, Google sign-in shows `<project-id>.supabase.co`, which Supabase warns doesn't inspire trust.
+          - The free stopgap is a dedicated Gmail account as the sender, through an app password (500 a day). Google says app passwords aren't recommended.
       - **D2:** the memo's gate governs 31 January; decision 12 governs the 30-day north star. Each is reported next to the other.
       - **D3:** testers are counted by tester codes, each from a personal link opened once.
       - **D4:** switching analytics off sends one last note, so that person counts as not observed.
