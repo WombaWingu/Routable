@@ -45,6 +45,15 @@
         ],
         "createdAt": "2026-12-19T21:21:24.432Z",
         "reason": "lead triage: these concept mocks reproduce Routable's documented Harbor canvas (--canvas #F8F7F2 in app/styles.css and DESIGN.md), so the cream is the product's palette, not a reflex. Whether the app keeps it is a separate R13 design question."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/designs/assets/walking-bar-2026-12-19/mocks/walking-bar.html"
+        ],
+        "createdAt": "2026-12-19T21:34:14.438Z",
+        "reason": "lead triage: the bar's two children are full-bleed buttons that carry the inset themselves (Resume padding 8px 4px 9px 12px; End's pill sits 8px in), so the whole bar is the Resume target; the rendered scan at 390 finds nothing."
       }
     ]
   }
