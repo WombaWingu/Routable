@@ -1837,7 +1837,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       }
       const saved = {
         ...route, id: `custom:${Date.now()}`, title: draftTitle.trim(), area: "Your walk", category: "Custom walk",
-        symbol: "route", description: "Visit your selected places in the order shown.", stops, ...(outingId && { outingId }),
+        // outingId always set (null: kept on this device only), so Delete never looks for a row it never made
+        symbol: "route", description: "Visit your selected places in the order shown.", stops, outingId,
       };
       updateProfile(old => ({ customWalks: [...old.customWalks, saved] }));
       changeRoute(saved.id);
