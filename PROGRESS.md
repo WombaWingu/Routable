@@ -22,7 +22,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 |---|---|---|---|---|
 | T | Five-agent team, `/routable-dev-cycle`, CLAUDE.md, this register (Part I, VI) | Verified | Op 1 and Op 2: each agent, called by name, reported model `claude-opus-5-5`, its preloaded skills, no Agent tool, only its allowed connectors; the command guard blocked a push for all five; the SQL guard blocked a production `LOCK TABLE` from an agent before it reached the database (probe, Op 2), fails closed and passes 7/7 hook tests. Effort is set in each definition (Opus 5.5 accepts all five levels) but an agent can't report its own effort, so that part rests on configuration | lead, 19 Dec |
 | R1.1 | RPC permissions hardening | Partial | Every `security definer` function pins `search_path`. Keep `username_available` and `walk_share_by_link` (anon by design), the lobby RPCs and `search_people`. Revoke `create_profile_for_new_user`: migration `20261219120000` written, **not applied** (anon can still execute it). Any session can inflate a route's popularity count via `complete_shared_route` | engineer, reviewer, prod read-only, 19 Dec |
-| R1.2 | Migration-history reconciliation | Partial | Verified map: 8 production versions match repo files; production's `walk_history_and_events` + `walk_history_grants` + `walk_events_boston_day` equal repo `20261218000000` (plus a one-off test-row delete); the 7 repo files before 3 Dec are applied but unrecorded. Proposed: rename repo files to production versions and record the 7 as applied, no re-run (the renamed set replays in PGlite with RLS 23/23). Commands in the engineer's audit §6; needs your approval | engineer, PGlite + prod read-only, 19 Dec |
+| R1.2 | Migration-history reconciliation | Verified | Production's `schema_migrations` equals `supabase/migrations` except the unapplied revoke `20261219120000`: 18 versions with identical names (production DB read after the change). Nine repo files take production's recorded versions, two restatement files were added, and the seven hand-run November migrations are recorded as applied on production, with your yes (Op 5). PGlite replays all 19 files from empty; `rls-check.sql` as wanted | lead, 19 Dec |
 | R1.3 | Leaked-password protection | Missing | Advisor: disabled. Supabase docs: "available on the Pro Plan and above"; production's organisation is on Free, so it waits on the plan decision (7) | lead (Supabase docs, org plan via MCP), 19 Dec |
 | R1.4 | Controlled test-account creation | Partial | Procedure written (QA baseline §8: two accounts, iPhone Safari + Mac Chrome on the mock dev server, 12 steps, cleanup). Not run: needs your approval | QA, 19 Dec |
 | R1.5 | Deployment-version verification | Verified | See "Deployed" above (curl and local builds) | QA, 19 Dec |
@@ -53,7 +53,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 Production (each needs your yes; the team prepares the exact SQL or command, its effect, rollback and cost):
 1. Apply the revoke migration `20261219120000`.
 2. Turn on leaked-password protection (needs the Pro plan, see 7).
-3. Reconcile the migration history (R1.2).
+3. ~~Reconcile the migration history (R1.2).~~ Done 19 Dec with your yes (Op 5).
 4. Create two test accounts for QA's two-device check, then delete them (R1.4).
 5. Delete the scripted burst: 43 anonymous users (05:00–06:00 UTC 19 Dec) with their 44 walk events and 1 activity.
 6. Keep test traffic out from now on: a separate free Supabase project for development and scripts.
@@ -62,21 +62,75 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
 
 Product, privacy and cost (after wave 2's directions and specs):
 9. Sync design: per-item rows (decided on evidence), unless you want the one-day stopgap first.
-10. Ending a walk early saves a partial walk; and what happens to a walk ended with zero stops.
-11. Sign-out on a shared browser; whether a guest's walks follow them into an account; deletion versus an offline phone.
+10. Durability and trust: the designer's eight plain questions in `docs/designs/2026-12-19-durability-experience.md` §12, each with a recommendation: keep an ended-early walk with a normal finish; a walk ended before the first stop; sign-out clears the browser after checking; a guest's walks and an existing account; what delete deletes; offline phones after a delete; quiet saving status; telling Safari guests about the 7-day rule.
+11. ~~Sign-out, guest walks into an account, deletion versus an offline phone.~~ Folded into 10.
 12. Analytics defaults: consent, EU visitors, retention, the definition of a "second walk".
 13. Discovery imagery and Google terms: no Google photos on the list, the cover source, replacing stored Google content in `routes.json`, the attribution exception to DESIGN.md, a Places UI Kit trial, a capped live billing check, the daily photo quota.
 14. A walk in progress: may people look at another walk while one runs (that needs a "back to your walk" control); where a walk waiting for Resume shows up; whether starting a different walk replaces it (today it does: one at a time).
 
 ## Next: P0 wave 2
 
-- **In progress:** engineer, spec for per-item sync and the analytics foundation (`docs/designs/2026-12-19-p0-sync-foundation.md`, `…-p0-analytics-foundation.md`); designer, durability and trust directions (`docs/designs/2026-12-19-durability-experience.md`).
-- **Done, review next:** P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4): navigation never ends a walk (H1), deletes by id not title, logged-walk photos and avatars redrawn without EXIF or the original file name. In progress there: a follow-up for a regression the branch introduces (transparent PNGs turn black) and for the 5 MB limit on originals. Then an independent review of `75816ef..`.
+- **In progress:** engineer, spec for per-item sync and the analytics foundation (`docs/designs/2026-12-19-p0-sync-foundation.md`, `…-p0-analytics-foundation.md`); critical reviewer, independent review of `fix/p0-integrity` (`75816ef..0df2207`).
+- **Done:** P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4); migration history reconciled (Op 5); durability and trust directions (Op 6).
+- **Queued, no decision needed (after the fix-branch review):** dark-mode danger buttons readable, "Saving…" capped at 3 s, the walk-ended toast wraps (designer F6, F3, F9).
 - **Then:** your decisions → build the sync foundation, tests first (PGlite for SQL) → independent review and QA → production steps one at a time with your approval.
 
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 6 · 2026-12-19 · Durability and trust directions (designer, P0 wave 2)
+
+- **Requirements:** R7, R1.9, R9, R13; wave-1 C1, H2, H3; QA D4, D8.
+- **Agent:** product designer. Design Arc run by hand (Design Arc and SVG Lab aren't installed); impeccable critique included unedited (29/40, degraded single-context run), fixes applied after it.
+- **Output:** `docs/designs/2026-12-19-durability-experience.md`; `docs/designs/assets/durability-2026-12-19/`: 84 screenshots of today's app, 55 concept renders (390 and 320, light, dark, 200%), 5 direction sheets, HTML mocks. The lead re-encoded the PNGs as palette PNGs: 25.4 MB → 7.7 MB.
+- **Recommended, from 3–4 directions each:**
+  - ended early: 1A, keep it with a real finish;
+  - sign-out: 2A, clear this browser after checking;
+  - guest into an existing account: 3B, show what would move, then choose;
+  - delete: 4A, everything, everywhere, now, with a confirmation that says exactly what;
+  - status: 5A, quiet unless it matters.
+- **Found in today's app (screenshots, mock backend):**
+  - F1 ending early keeps nothing;
+  - F2 planned minutes shown as "Walking";
+  - F3 "Saving to your account…" never resolves offline;
+  - F4 after sign-out the next guest sees the previous walker's walks;
+  - F5 delete overpromises;
+  - F6 dark-mode danger buttons ~2.0:1;
+  - F7 End says nothing about what's kept;
+  - F8 "on this phone" vs "in this browser";
+  - F9 the toast truncates;
+  - F10 the location notice overlaps the route key at 390;
+  - F11 a signed-in `?walk=` link opened the list in 3 of 4 runs. Possibly the `?walk=` defect fixed on `fix/p0-integrity`, possibly the fake backend; for QA.
+- **Production safety:** every browser context blocked Supabase (316 requests aborted, 160 answered by an in-memory fake). No walk reached production.
+- **DESIGN.md (§11), lead's decision on the evidence:**
+  - 1 storage vocabulary, 2 "Time" not "Walking", 3 danger fills use `--on-ink`: accepted (F8, F2, F6). Each is written into DESIGN.md with the code that implements it.
+  - 4 ended-early language: waits on decision 10.
+- **Limitations:**
+  - Chromium only: no phone, Safari, VoiceOver, sunlight or one-handed check.
+  - Server behaviour comes from code reading.
+  - Safari's 7-day rule is from WebKit's documentation, not observed.
+  - Mobbin has no merge-preview precedent.
+- **Next:** your answers to §12; align status names with the sync spec.
+
+### Op 5 · 2026-12-19 · Migration history reconciled (R1.2), a production change with your yes
+
+- **Approval:** you answered "Yes, reconcile" to: rename 9 repo files to production's versions, add 2 small files, record the 7 November migrations as applied on production, re-run nothing.
+- **Production change:** 7 rows in `supabase_migrations.schema_migrations`, versions `20261121000000`–`20261122115703`, each marked "Applied by hand before migration tracking… not re-run".
+  - Rehearsed first inside `BEGIN … ROLLBACK`: 18 rows inside, rolled back.
+  - The real insert returned exactly the 7 versions.
+- **Repo (`459e726`):**
+  - 9 renames; events now sorts before lobbies, as production ran them.
+  - `20261219014724_walk_history_grants.sql` copies production's recorded SQL exactly, including a `revoke all` that the audit's draft left out.
+  - `20261219014812_walk_events_boston_day.sql` restates the default and notes production's one-row data fix without repeating it.
+  - References updated in `lib/` (one test reads the lobbies file by path), `supabase/verify-*.sql` and two living docs. Dated reports keep the names they had.
+- **Evidence:**
+  - After: production history equals the folder minus the revoke (18 = 18, names identical).
+  - PGlite replay of the renamed folder: 19/19 files; `rls-check.sql` as wanted, 0 rows left.
+  - `npm test` 269/269 plus hooks 7/7.
+- **Rollback:** delete the 7 rows by version; `git revert 459e726`.
+- **Process:** the dev-cycle skill now says to rehearse every production change inside `BEGIN … ROLLBACK`, and to rename a file to its stamped version when applying through MCP (`a93a372`).
+- **Not changed:** the revoke migration `20261219120000` (decision 1). It now applies on top of a matching history.
 
 ### Op 4 · 2026-12-19 · P0 wave 2a: defects that need no decision (`fix/p0-integrity`)
 
@@ -91,22 +145,22 @@ Template for each entry: requirements · agents · research and sources · alter
   - Delete by id (unit, fakes): 3 failed and 1 passed → 5/5.
   - Logged-walk photos (unit, fakes): 2 failed → 6/6. Real Chromium: a JPEG with GPS EXIF went in and a 2048×1365 JPEG with no EXIF and no file name came out.
   - Avatars (unit, fakes): 2 failed → 4/4. Same leak, found by the engineer; friends can see avatars. Now stored as 512 px JPEGs at `<user>/<uuid>.jpg`, keeping the bucket policy's user folder.
-- **Code:** `app/page.jsx`, `lib/save-outing.mjs`, `lib/log-excursion.mjs`, `lib/profile-avatar.mjs`, `lib/social.mjs`, with tests and `e2e/walk.spec.mjs`. Commits `239ba08`, `6c82045`, `4c7bc30`, `34d43b6`.
+- **Code:** `app/page.jsx`, `lib/save-outing.mjs`, `lib/log-excursion.mjs`, `lib/profile-avatar.mjs`, `lib/social.mjs`, with tests and `e2e/walk.spec.mjs`. Commits `239ba08`, `6c82045`, `4c7bc30`, `34d43b6`, then `16ec9a0` and `0df2207` (with `app/log-page.jsx`).
 - **Tests:**
-  - `npm test` 278/278 plus hooks 7/7 (lead re-ran).
+  - `npm test` 280/280 plus hooks 7/7 after the follow-ups (lead re-ran).
   - Engineer, e2e against the branch's own dev server: 50/50 with Supabase configured but every request blocked; 47/50 with no Supabase env. The 3 failures are `share.spec`, identical on the untouched baseline, because share links need Supabase configured.
   - Engineer: the build passes.
 - **Privacy:** nothing new collected. `outingId` (the user's own row id) now travels in `profile_state`. Photos and avatars already stored keep their EXIF and names (decision 8).
 - **API cost:** none (mock Google, no new calls).
 - **Accessibility:** no layout change. The one new message, the error for a photo the browser can't open, follows DESIGN.md's copy rules.
-- **Independent review:** not yet.
+- **Independent review:** running on `75816ef..0df2207`.
 - **Limitations:**
   - Carrying `outingId` from Save walk into the walk has no automated test, because it needs Supabase.
   - No device or Safari check.
   - The HEIC error shows at Save, not when the photo is picked.
 - **Found and open:**
-  - Transparent PNGs come out black after the redraw. The branch introduces this for avatars and logged-walk photos; a follow-up is in progress.
-  - Originals over 5 MB are refused when picked (follow-up in progress).
+  - Transparent PNGs came out black after the redraw, a regression the branch introduced. Fixed in `16ec9a0`: drawn over white (unit test; real Chromium: a transparent corner now comes out white).
+  - Originals over 5 MB were refused when picked. Fixed in `0df2207`: up to 20 MB picked, the bucket limits apply to the redrawn copy. A 48–60 MP original may still fail to decode on a low-memory phone (not checked on a device).
   - Signing in mid-walk doesn't offer the guest's walk (R7).
   - Leaving a lobby mid-walk shows the walk list over the running walk.
   - A deleted walk's resume snapshot lingers for up to 12 h.
@@ -116,7 +170,7 @@ Template for each entry: requirements · agents · research and sources · alter
   - 2 "cramped padding": the full-bleed decorative map strip.
   - Suppressed by file scope with reasons in `.impeccable/config.json` (`df0b810`); the re-scan finds 0.
 - **Deployment:** none. Local commits only; not merged into `feat/phase1-engagement`, nothing pushed.
-- **Next:** the follow-up commit, then an independent review of `75816ef..`, then QA with the phase close.
+- **Next:** the independent review (running), then QA with the phase close.
 
 ### Op 3 · 2026-12-19 · P0 wave 1: baseline review, QA, research, engineering audit
 
