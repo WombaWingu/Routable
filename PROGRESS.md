@@ -14,7 +14,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | Tests | `npm test` 269/269 plus hook guards 7/7 (lead). `npm run e2e` 47/47 in 33 s, no flaky tests; production build passes (QA). All 19 Dec |
 | Deployed | Live is the current product code: its 37 hashed JS/CSS files are byte-identical to a local build (`b3b531f` and `2bc9d9f` build identical output; `ceb6916` ruled out). The Cloudflare version id `f961c994` is still a **claim** (needs wrangler) |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
-| User value | Not demonstrated. Production: 62 auth users (54 anonymous, 8 accounts), 1 synced profile, 59 `walk_events`, all created 02:00–06:00 UTC 19 Dec during development: a scripted burst (43 anonymous users with 44 events and 1 activity, 05:00–06:00 UTC) and 15 events from two other users (one guest, one account), probably manual testing. No usable usage data yet |
+| User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
 ## Register
 
@@ -27,7 +27,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R1.4 | Controlled test-account creation | Partial | Procedure written (QA baseline §8: two accounts, iPhone Safari + Mac Chrome on the mock dev server, 12 steps, cleanup). Not run: needs your approval | QA, 19 Dec |
 | R1.5 | Deployment-version verification | Verified | See "Deployed" above (curl and local builds) | QA, 19 Dec |
 | R1.6 | Catalogue write permissions | Partial | `places` holds only Google place IDs that stops reference; curated routes can't be changed by clients. Four client paths insert, and any session including guests can insert junk of any length (a 100 kB id was accepted in PGlite). Revoking insert alone breaks Save walk. Proposed: an `ensure_places` function with format, batch and daily limits (drafted and tested in PGlite), then drop the insert policy. Needs approval | engineer, 19 Dec |
-| R1.7 | Concurrency-safe persistence | Partial | Reproduced: the simultaneous-save race (D6, L1) and deterministic merge losses: re-heart or re-plan reverts for signed-in users (D2, L3), a list edited on two phones keeps one edit (D7, L4), the 500-tombstone cap brings items back (L5), clock skew defeats a delete (L6), a guest's older tab drops a finished walk (D1), an overlapping save undoes "Delete my walk history" (D5). OCC, server-side merge and per-item rows compared by the engineer and the researcher. **Decided (Op 3): per-item rows with server-assigned versions.** Spec in progress | engineer, QA, researcher, 19 Dec |
+| R1.7 | Concurrency-safe persistence | Partial | Reproduced: the simultaneous-save race (D6, L1) and deterministic merge losses: re-heart or re-plan reverts for signed-in users (D2, L3), a list edited on two phones keeps one edit (D7, L4), the 500-tombstone cap brings items back (L5), clock skew defeats a delete (L6), a guest's older tab drops a finished walk (D1), an overlapping save undoes "Delete my walk history" (D5). OCC, server-side merge and per-item rows compared by the engineer and the researcher. **Decided (Op 3): per-item rows with server-assigned versions.** Spec written: `docs/designs/2026-12-19-p0-sync-foundation.md` (Op 9). Its SQL passes in PGlite; not built, not reviewed yet | engineer, QA, researcher, 19 Dec |
 | R1.8 | Two devices, stale devices, tombstones, offline, guest migration, user isolation | Partial | Database isolation verified: RLS 28/28 on production in rolled-back transactions. Device side not met: sign-out leaves history for the next guest (D4); signing up creates a new user, so a guest's server rows are orphaned and logged-walk photos become unreadable (L8); an app opened offline never syncs until reload and the finish card says "saving" forever (D8); walk events are not retried (L10). Test plan T1–T12: QA baseline §7 | QA, engineer, researcher, 19 Dec |
 | R1.9 | Privacy promises (added by the lead from wave 1) | Partial | Guest copy "saved in this browser only" is false: Start and Log a past walk write to the server under an anonymous account (H3). "Delete my walk history" leaves logged walks, their photo rows and uploaded files although the confirmation says photos are removed; export omits activities, and a guest's omits their events. Deleting a draft deletes every activity with the same title. Logged-walk uploads keep EXIF (GPS, time, device) and the original filename; so do avatars, which friends can see (engineer, Op 4). **On `fix/p0-integrity`, not merged or reviewed:** deletes go by row id, only among planned rows; logged-walk photos and avatars are redrawn before upload with no EXIF and a random file name (unit tests with fakes, one real-Chromium check). Files already stored keep theirs (decision 8) | reviewer, engineer, photo researcher, lead (code), 19 Dec |
 | R2.1 | Discovery cost ($0.29 → ~$0.02) | Partial | The details lookups request only `photos` (`lib/place-profile.mjs`), which Google bills as the free IDs-only SKU; the cost is photo loads: 2 at rest ($0.014), 12 at e2e depth ($0.084), 50 on a full scroll ($0.35). The "$0.29" priced details at Pro. Recommended: no Google calls on the list. Not built | photo researcher, reviewer, lead (code), 19 Dec |
@@ -42,7 +42,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). Never tried on a street | reviewer, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched; spec in progress | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written: `docs/designs/2026-12-19-p0-analytics-foundation.md` (Op 9). Its SQL passes in PGlite; not built, not reviewed yet | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
 | R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested | photo researcher, lead (counts), 19 Dec |
 | R13 | Design transformation across all journeys | Partial | Walking researched in depth; six journeys had a light Mobbin pass (19 Dec). Design Arc and SVG Lab are not installed here | lead, 19 Dec |
 | R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2) | reviewer, 19 Dec |
@@ -55,13 +55,21 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
 2. Turn on leaked-password protection (needs the Pro plan, see 7).
 3. ~~Reconcile the migration history (R1.2).~~ Done 19 Dec with your yes (Op 5).
 4. Create two test accounts for QA's two-device check, then delete them (R1.4).
-5. Delete the scripted burst: 43 anonymous users (05:00–06:00 UTC 19 Dec) with their 44 walk events and 1 activity.
+5. ~~Delete the scripted burst.~~ Done 19 Dec with your yes ("Yes, delete them"): 43 anonymous users and everything that cascaded from them (Op 8).
 6. Keep test traffic out from now on: a separate free Supabase project for development and scripts.
 7. Move production to Supabase Pro before the January pilot. Per Supabase's docs, Free projects pause after 7 days of low activity, Free backups can't be restored or downloaded (Pro keeps 7 days of daily backups), and leaked-password protection is Pro-only.
 8. Clean up what's already stored: logged-walk photos and avatars uploaded before the fix keep EXIF and their original file names (the audit counted 1 logged-walk photo; avatars not counted yet). Re-encode or remove them, and optionally narrow the avatar bucket to JPEG (a migration).
 
 Product, privacy and cost (after wave 2's directions and specs):
-9. Sync design: per-item rows (decided on evidence), unless you want the one-day stopgap first.
+9. Sync design: per-item rows, now specified (`docs/designs/2026-12-19-p0-sync-foundation.md` §14, Op 9).
+    - Before the build: whether guests sync too (`SYNC_GUESTS`; recommended: not in P0), and adding PGlite as a dev dependency (a package download).
+    - Later, each with its own yes:
+      - applying the migrations and deploying;
+      - stages 2 and 3 of retiring the old backup;
+      - anonymous-user cleanup;
+      - removing leftover photo files after 30 days;
+      - Supabase's email limit before a group sign-up event;
+      - stopping `walk_events` once analytics is verified.
 10. ~~Durability and trust, the designer's eight questions (`docs/designs/2026-12-19-durability-experience.md` §12).~~ Decided 19 Dec: all eight as recommended ("Yes, all eight"):
     - an ended-early walk is kept with a normal finish;
     - a walk ended before the first stop, with no photo or find, stays out of Your Boston, and End says so first;
@@ -72,20 +80,103 @@ Product, privacy and cost (after wave 2's directions and specs):
     - saving status stays quiet unless a walk isn't safely saved;
     - Safari guests are told about the 7-day rule.
 11. ~~Sign-out, guest walks into an account, deletion versus an offline phone.~~ Folded into 10.
-12. Analytics defaults: consent, EU visitors, retention, the definition of a "second walk".
+12. Analytics, now specified (`docs/designs/2026-12-19-p0-analytics-foundation.md` §9, Op 9).
+    - Before the build:
+      - the consent default;
+      - EU time zones;
+      - whether "Delete my walk history" also erases analytics;
+      - the metric definitions (second walk, which cues count, what counts as meaningful), fixed before any data arrives.
+    - Later, each with its own yes: retention by hand or with `pg_cron`, adding the team's ids, deploying with analytics on.
 13. Discovery imagery and Google terms: no Google photos on the list, the cover source, replacing stored Google content in `routes.json`, the attribution exception to DESIGN.md, a Places UI Kit trial, a capped live billing check, the daily photo quota.
 14. A walk in progress: may people look at another walk while one runs (that needs a "back to your walk" control); where a walk waiting for Resume shows up; whether starting a different walk replaces it (today it does: one at a time).
 
 ## Next: P0 wave 2
 
-- **In progress:** engineer, spec for per-item sync and the analytics foundation (`docs/designs/2026-12-19-p0-sync-foundation.md`, `…-p0-analytics-foundation.md`); critical reviewer, independent review of `fix/p0-integrity` (`75816ef..0df2207`).
-- **Done:** P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4); migration history reconciled (Op 5); durability and trust directions (Op 6).
-- **Queued, no decision needed (after the fix-branch review):** dark-mode danger buttons readable, "Saving…" capped at 3 s, the walk-ended toast wraps (designer F6, F3, F9).
-- **Then:** the sync spec's decisions (analytics and the rest) → build the sync foundation, tests first (PGlite for SQL), then the durability experience on top of it, as decided in 10 → independent review and QA → production steps one at a time with your approval.
+- **In progress:**
+  - critical reviewer: independent review of `fix/p0-integrity` (`75816ef..0df2207`);
+  - a second critical reviewer, in a fresh context: independent review of the two specs before any build.
+- **Done:**
+  - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
+  - migration history reconciled (Op 5);
+  - durability and trust directions (Op 6);
+  - revoke applied (Op 7);
+  - scripted burst deleted (Op 8);
+  - sync and analytics specs (Op 9).
+- **Queued, no decision needed (after the fix-branch review):**
+  - dark-mode danger buttons readable, "Saving…" capped at 3 s, the walk-ended toast wraps (designer F6, F3, F9);
+  - the event sheet's "Kept on this phone only." (`app/events-section.jsx:94`) is wrong for signed-in people, whose own events sync to their account (`lib/profile-sync.mjs:43`); the comments at `lib/my-events.mjs:4` and `app/events-section.jsx:4` say the same.
+- **Then:** your before-the-build answers (9 and 12) and the spec review → build the sync foundation, tests first (PGlite for SQL), then the durability experience on top of it, as decided in 10 → independent review and QA → production steps one at a time with your approval.
 
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 9 · 2026-12-19 · Sync and analytics foundations specified (engineer, P0 wave 2)
+
+- **Requirements:** R1.7, R7, R11 with H1–H6, and the founder's durability decisions (decision 10).
+- **Specs:**
+  - `docs/designs/2026-12-19-p0-sync-foundation.md` (1,337 lines)
+  - `docs/designs/2026-12-19-p0-analytics-foundation.md` (760 lines)
+- **Sync, in short:**
+  - One `profile_items` table holds a row per thing a person keeps, versioned from one server sequence.
+  - There is one conditional write function, and pulls go by version. A per-account advisory lock keeps one account's versions committing in order, so a pull can't skip a late commit.
+  - Deletion is a row state, and "Delete my walk history" is one server call.
+  - The device's per-item records are the outbox.
+  - A walk becomes a record at Start.
+  - Guests keep their user id through `updateUser()`, or move the walks they choose with a one-time code.
+  - `profile_state` stays read-only for 90 days.
+- **Analytics, in short:**
+  - Events go into an insert-only `analytics_events` table, only through `log_events()`.
+  - The database refuses coordinates, IP, time of day and free text.
+  - Identity is a random install id, with no fingerprinting.
+  - Dev and automated traffic is never sent, and team devices are excluded.
+  - Browse-only visitors log without a session, capped at 1,000 events per install and 100,000 visitor events a day.
+  - Metrics are views, each with a numerator, a denominator and a window.
+  - Raw events are kept for 13 months.
+- **Validation** on PGlite 0.6.3, which is Postgres 19, not production's 17.12. The lead re-ran all four suites:
+
+  | Suite | Result |
+  |---|---|
+  | Sync | 48/48, including the repo's `rls-check.sql` (23 results, all as wanted) |
+  | Interleavings | 4 of 4 scenarios, 90/90 each; a merge that keeps the local value fails 3 of them |
+  | Backfill | 10/10 |
+  | Analytics | 24/24 |
+- **Not checked:**
+  - lock contention (PGlite has one connection);
+  - a production dry run;
+  - whether PGlite's 0.3 line is Postgres 17;
+  - Supabase's email limits.
+- **Lead decision:** drop `interrupted` from the walk status check. The designer's flow never writes it, and a walk left open stays `in_progress` and resumable (decision 10).
+- **The engineer's flags, checked by the lead:**
+  - The event sheet says "Kept on this phone only.", but a signed-in person's own events sync to their account (`lib/profile-sync.mjs:43`). Queued as a copy fix.
+  - Recent searches and `routable.company.v1` are shared between people on one browser. The sync build moves them under their owner.
+- **Independent review:** a fresh critical reviewer checks both specs before any build.
+- **Production:** read-only SELECTs only. **Code:** none changed.
+
+### Op 8 · 2026-12-19 · Scripted test burst deleted, a production change with your yes
+
+- **Approval:** you answered "Yes, delete them".
+- **What:** 43 anonymous users that a development script created between 05:07 and 05:50 UTC on 19 Dec. None has an email, and none signed in after 06:00 UTC. They had no uploaded files, shares or saved profile state.
+- **Guard:** the delete ran only if exactly 43 email-less anonymous users matched that hour; any other count divides by zero, which aborts the delete with nothing changed.
+  - The first rehearsal tripped the guard by mistake. Postgres evaluates `1/0` inside a `CASE` branch when it plans the query, so the guard became `1 / (case … then 1 else 0 end)`.
+  - That attempt was inside `BEGIN` and changed nothing.
+- **Rehearsal (`BEGIN … ROLLBACK`):** every affected table was counted before and after. The real delete matched it exactly.
+- **Before → after:**
+
+  | Table | Before | After |
+  |---|---|---|
+  | auth users | 62 | 19 |
+  | anonymous users | 54 | 11 |
+  | profiles | 62 | 19 |
+  | sessions | 78 | 35 |
+  | refresh tokens | 204 | 160 |
+  | `walk_events` | 59 | 15 |
+  | activities | 34 | 33 |
+  | activity stops | 113 | 109 |
+
+  Unchanged: identities 8, activity photos 1, friendships 5, lobbies 1, lobby members 3, walk shares 5, `profile_state` 1, storage objects 4.
+- **Left:** 15 walk events from two users (14 from one guest, 1 from an account), probably manual testing on 19 Dec.
+- **Rollback:** none. The Free plan's backups can't be restored or downloaded.
 
 ### Op 7 · 2026-12-19 · Direct calls to the profile trigger function revoked (R1.1), a production change with your yes
 
