@@ -101,6 +101,7 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
       <p className="right-now-title" id="right-now-title">Right now</p>
       <ul className="right-now-list" aria-labelledby="right-now-title">{picks.map(pick => <li key={pick.walk.id}>
         <button type="button" onClick={() => onOpenPick(pick.walk.id)}>
+          <CardPhoto walk={pick.walk}/>{/* the same first-stop photo as the walk's card below: cached, not a second call */}
           <small>{pick.label}</small><strong>{pick.walk.title}</strong><span>{pick.reason}</span>
         </button>
         {onHidePick && <button type="button" className="right-now-hide" aria-label={`Not for me: hide ${pick.walk.title}`} onClick={() => onHidePick(pick.walk.id)}>

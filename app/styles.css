@@ -2321,15 +2321,18 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 @media (hover: hover) and (pointer: fine) { .right-now-list button:hover { border-color: var(--accent-line); } }
 .right-now-list small { color: var(--accent-dark); font-size: var(--text-sm); font-weight: 600; }
 .right-now-list strong { font-size: var(--text-md); font-weight: 600; overflow-wrap: anywhere; }
-.right-now-list span { color: var(--muted); font-size: var(--text-sm); }
+.right-now-list strong + span { color: var(--muted); font-size: var(--text-sm); }
+/* a picture across the top of each card, edge to edge (the button's padding is 10px 40px 10px 12px) */
+.right-now-list .route-card-media { width: calc(100% + 52px); height: 88px; margin: -10px -40px 6px -12px; border-radius: 13px 13px 0 0; }
+.right-now-list .route-card-media .route-sketch { width: 100%; height: 100%; border-radius: 0; }
 @media (prefers-reduced-motion: reduce) { .right-now-list button:active { transform: none; } }
 
 /* Right now: "Not for me" sits in the card's corner, a 44px target */
 .right-now-list li { position: relative; }
-.right-now-list .right-now-hide { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0;
-  padding: 0; border: 0; border-radius: 12px; background: none; color: var(--muted); }
+.right-now-list .right-now-hide { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; align-content: center; width: 44px; height: 44px; min-height: 0;
+  padding: 0; border: 0; border-radius: 12px; background: radial-gradient(circle, var(--glass) 15px, transparent 16px); color: var(--ink); } /* 44px to tap, a 32px glass circle so it reads over the photo */
 .right-now-list li > button:first-child { padding-right: 40px; }
-@media (hover: hover) and (pointer: fine) { .right-now-hide:hover { color: var(--ink); } }
+
 
 /* Add to a list */
 .list-sheet-lists { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
