@@ -1,0 +1,44 @@
+# Routable: plan implementation and release readiness (2026-12-19)
+
+Branch `feat/phase1-engagement`, commits `92a7574`…`b12c75c` (local only, nothing pushed or deployed).
+Every check ran in Chromium (Playwright, iPhone 13 profile 390×664, plus 320×568), mock Google, **offline from the live Supabase project** (e2e/test.mjs blocks it).
+
+| Check | Result |
+|---|---|
+| Unit (`npm test`) | 265 / 265 |
+| e2e (`npm run e2e`) | 40 / 40 |
+| axe WCAG 2.1 A/AA, 6 surfaces × light/dark | 0 violations (14 elements over images/map not measurable) |
+| Impeccable detector, all `app/*.jsx` + styles.css | 0 findings |
+| `npm run build` | passes |
+
+## Defects found and fixed (each now has a test that fails without the fix)
+
+| Severity | Defect | Phase |
+|---|---|---|
+| Critical (data loss) | Finishing a shared-route walk **dropped the walk** if the public finished-count call failed (seen with Supabase 429) | 2 |
+| Critical (data loss) | **Reloading mid-walk** on the walk's own link lost the walk: no Resume offer | 2 |
+| High | Home "Right now" cards were **blank**, and any tap on them **hid the walk permanently** | 6 |
+| High | Finish card said "Saved to your Boston" for guests, whose walk is only in this browser | 2 |
+| Medium | Finishing twice (retry/replay/sync) could add the walk twice to history | 2 |
+| Medium | "Meet at … / T line" cut by the button bar on a collapsed walk | 6 |
+| Medium | Dark finish tick 1.6:1 contrast | 6 |
+| Low | "Early start" badge for a 12:30 am walk (false statistic) | 5 |
+| Low | Finished stops on hearted walks drawn rose, against DESIGN.md (walked green wins) | 1 |
+| Low | Top overlays didn't clear the notch; bounce easing on the heart | 1 / 6 |
+
+Phase 1 walking fixes: see `2026-12-19-phase0-baseline.md`.
+
+## Per phase: what's proven in code, what isn't
+
+- **Phase 2, durable finish:** guest finish with no photo/account, reload, resume, idempotent finish, delete one walk, export, delete all, honest save status. Two-device merge is unit-tested (`mergeProfiles`), not run on two real devices.
+- **Phase 3, planning:** no-match search, location blocked, "why it fits" copy, open-on-arrival, overnight/unknown hours. Two-anchor planning and outside-coverage use existing code; **not re-tested against live Google**.
+- **Phase 4, sharing:** share payload has no start location, dropped pins, time or companions (unit); guest link live/revoked/offline (e2e). **Row-level security not tested against a real database**; whether `20261218000100_walk_share_links.sql` is applied to production is unchecked.
+- **Phase 5, return:** export and delete-all tested; no default push/reminder prompts exist.
+- **Phase 6, craft:** detector + axe clean; independent reviewer's 6 defects fixed.
+
+## Open items (owner: you)
+
+1. **Human gates the plan requires, which code can't meet:** a real walk in Boston on a phone, 10 outside testers, the January go/no-go. Nothing here substitutes for them.
+2. **Not run:** real Google map (billed; needs your OK for `dev:live`), physical iPhone (notch, sun glare), landscape, 200% text, VoiceOver.
+3. **Review items left as opinion, not defects:** Profile puts Appearance above Your Boston; Feed has a "← Map" button that repeats the tab; floating nav covers the search row at rest on Home; dark mode shows light mock tiles (real dark Google style unverified).
+4. **Not done from the plan:** Mobbin/Design Arc research was done for the walking screen only, not for every surface; no video evidence of Back/framing/completion; no network-count-per-journey report.
