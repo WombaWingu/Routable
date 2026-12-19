@@ -39,7 +39,7 @@ Before testing starts, list the team's own account ids in `team_ids` below. Also
 
 - **Finished walk:** a `finished` row.
 - **Second walk:** a `started` row whose `walk_id` differs from the person's first finished walk, on a later `on_date`.
-- **Unprompted:** after the first walk, nobody on the team messaged, called or pushed the person about walking again. Write prompts down when they happen, in the tester sheet with the date. Cues the person set up themselves don't break "unprompted", but report them separately:
+- **Unprompted:** after the first walk, nobody on the team messaged, called or pushed the person about walking again. Write prompts down when they happen, in the tester sheet with the date. Dates carry no time of day, so any contact on the day of the first walk counts as a prompt. The message that sends a tester their personal link isn't a prompt, and it isn't written down (clarified 19 December 2026, before any data). Cues the person set up themselves don't break "unprompted", but report them separately:
   - a day they picked in the app (`origin = 'today'`);
   - a calendar event they added;
   - a finish-card suggestion (`origin = 'from_here'`).

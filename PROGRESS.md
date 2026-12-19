@@ -230,9 +230,10 @@ Template for each entry: requirements · agents · research and sources · alter
   - **L1:** the gate's answer is final from 8 February, not 7. The memo is corrected; this was arithmetic, not a rule change.
   - **L5:** the forgeable all-traffic and cost lines are labelled as such. Google's billing page stays the source of truth for spend.
   - **Tester codes** are random, 10 lowercase letters. People and browsers per code show next to the gate.
-  - **The cap** goes live with m2, as one production step with your yes.
+  - **The cap** goes live on its own, first, with your yes. Today any guest can add unlimited rows to `walk_events` in one request, so this gap is open in production now. m2 goes live just before analytics is switched on, because nothing flows before then. Both follow the reviewer's advice, and they replace Op 20's plan to apply the two together.
+  - **Same-day prompts** (with H1): dates carry no time of day, so any contact on the day of the first walk counts as a prompt. The message that sends a tester their link isn't one, and isn't written down. The memo's definition now says so.
   - **M3 and M4** went to the engineer first, because they land in the code being written.
-- **Waiting on you:** decision 19 (M5).
+- **Waiting on you:** a yes for the cap, and decision 19 (M5).
 
 ### Op 21 · 2026-12-19 · The `walk_events` cap and decision 18, built
 
