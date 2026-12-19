@@ -84,3 +84,27 @@ test("a friend's share link opened while a walk is on opens the friend's walk, n
   expect(seen.filter(title => /Freedom Trail/.test(title ?? ""))).toEqual([]);
   expect((await session(page)).walkId).toBe("freedom-trail-lite"); // still kept for Resume on its own page
 });
+
+// M4 (review 2026-12-19): at 320×568 with 200% text, Resume was pushed off-screen while "Start over" stayed. Resume must
+// be on screen and come first; the bar wraps instead of clipping.
+test.describe("320×568, 200% text", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+  test("after a reload, Resume walk is on screen and comes before Start over", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("routable.walkSession.v1.guest", JSON.stringify({ walkId: "freedom-trail-lite",
+      step: 1, arrived: false, skipped: [], run: { activityId: "run-1", startedAt: new Date().toISOString() }, at: Date.now() })));
+    await page.goto("/?walk=freedom-trail-lite");
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const resume = page.getByRole("button", { name: "Resume walk" });
+    const startOver = page.getByRole("button", { name: "Start over" });
+    await expect(resume).toBeVisible();
+    await page.waitForTimeout(400); // the sheet settles after the text grows
+    const [r, s] = [await resume.boundingBox(), await startOver.boundingBox()];
+    const onScreen = box => box.x >= 0 && box.y >= 0 && box.x + box.width <= 320 && box.y + box.height <= 568;
+    expect(onScreen(r), `Resume ${JSON.stringify(r)}`).toBe(true);
+    expect(onScreen(s), `Start over ${JSON.stringify(s)}`).toBe(true);
+    expect(await resume.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "Resume's words aren't clipped").toBe(true);
+    expect(r.y + r.height <= s.y + 1 || r.y < s.y, "stacked: Resume above Start over").toBe(true);
+    const order = await page.locator(".plan-bar button").allInnerTexts();
+    expect(order.indexOf("Resume walk")).toBeLessThan(order.indexOf("Start over")); // read and focused first
+  });
+});

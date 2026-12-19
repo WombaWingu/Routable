@@ -458,7 +458,10 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
       <ShareResultButton title={walk.title} url={shareUrl} files={originalsFor(run)}
         text={resultShareText({ title: walk.title, favorite: pick, found: foundCount(walkFinds, found), total: walkFinds.length, voice: voiceOf(company) })}/>
     </div>}
-    {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !onDeleteActivity) && <div className="plan-bar">
+    {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !onDeleteActivity) && <div className={`plan-bar${!walking && resume ? " is-resume" : ""}`}>
+      {/* an ended walk: picking up where you stopped is the main action, so starting over can't happen by accident. It
+          comes first (read and focused first, on top when large text stacks the bar); CSS keeps it on the right otherwise */}
+      {!walking && resume && <button type="button" className="plan-primary" onClick={resume.onResume}>Resume walk</button>}
       {walking
         ? <><EndButton key={`end:${step}`} disabled={savingCompletion} onEnd={onEndWalk}/>
             {onNextTurn && !arrived && <button type="button" className="plan-secondary next-turn" onClick={onNextTurn}>
@@ -466,9 +469,8 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
         : resume ? <button type="button" className="plan-secondary" onClick={onAdvance}>Start over</button>
         : closedFirst ? null // Swap in the hours note is the way to change it; the bar keeps two buttons
         : <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>}
-      {/* an ended walk: picking up where you stopped is the main action, so starting over can't happen by accident */}
       {!walking && resume
-        ? <button type="button" className="plan-primary" onClick={resume.onResume}>Resume walk</button>
+        ? null
         : !walking && onDeleteActivity
         ? <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>
         // the first stop is shut right now: planning a day leads, and starting is still one tap away

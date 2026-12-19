@@ -1458,6 +1458,11 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .heart-button { position: relative; display: grid; place-items: center; flex: 0 0 42px; height: 42px; margin-top: 2px; padding: 0; border: 1px solid var(--line);
   border-radius: 50%; background: var(--surface); color: var(--label-land); transition: color .15s, border-color .15s, background .15s; }
 @media (hover: hover) and (pointer: fine) { .heart-button:hover { color: var(--favorite); border-color: var(--favorite-soft); } }
+/* Resume first in the DOM, on the right like every bar's main action; when large text can't fit both on one line, each
+   takes a full line, Resume on top (grow 999:1 keeps Start over at its own width while they share a line) */
+.plan-bar.is-resume { flex-direction: row-reverse; flex-wrap: wrap; }
+.plan-bar.is-resume .plan-primary { flex: 999 1 0%; }
+.plan-bar.is-resume .plan-secondary { flex: 1 0 auto; }
 .plan-secondary.end-link { padding: 0 14px; border-color: transparent; background: none; color: var(--muted); } /* stepping out is there, but never louder than the next stop */
 .plan-secondary.is-confirming { border-color: var(--danger); color: var(--danger); }
 .share-wrap { position: relative; flex: 0 0 42px; margin-top: 2px; }
