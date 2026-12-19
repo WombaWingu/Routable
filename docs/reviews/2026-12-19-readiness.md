@@ -71,3 +71,10 @@ Measured with live Google, Playwright Chromium 390×664, simulated slow 4G (150 
 - **What's still slow:** on slow 4G the tiles wait for the app's own JS (~8 s in production). That's the app's bundle size, not Google. Not addressed here.
 - Opt-in live check: `npx playwright test --config playwright.live.mjs` with `npm run dev:live` on :3000.
 - Live calls for this work: about 6 page loads, well under $1 estimated.
+
+## Map places (fixed 2026-12-19)
+
+- **Defect (high):** zoomed in, the Google map never showed places, so none could be tapped. A ref object read as "a walk is being followed" (always true), which turned off the automatic place search and hid "Search this area". Present since commit 383124c.
+- **Fix:** reads `camera.active`; on phones the search covers the map above the sheet. The app's own map (mock, and the fallback) now draws the same places.
+- **Proof:** real Google on dev:live: zoom in, places appear, tap one, Start here, "Walks from …". Live site after deploy `e920ff42`: 4 places plus "Search this area" at street zoom (`shots/2026-12-19-live-site-places.png`). Mock: `e2e/places.spec.mjs`.
+- **Deployed:** the live site runs `feat/phase1-engagement` by a manual `wrangler deploy`, ahead of `main` until PRs #9 and #10 merge.
