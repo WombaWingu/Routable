@@ -22,8 +22,12 @@ export function verdict(sql) {
 
 // realpath: the hook may run through a symlinked .claude/hooks folder
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const input = JSON.parse(readFileSync(0, "utf8") || "{}");
-  if (verdict(String(input.tool_input?.query ?? "")) === "block") {
+  let sql;
+  try {
+    sql = JSON.parse(readFileSync(0, "utf8")).tool_input?.query;
+  } catch {}
+  // fail closed: input the guard can't read counts as a write
+  if (typeof sql !== "string" || verdict(sql) === "block") {
     process.stderr.write(
       "Blocked for team agents: production SQL must be read-only or wrapped in BEGIN … ROLLBACK with no COMMIT. Return the change to the lead as a decision for the user.\n",
     );

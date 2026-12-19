@@ -45,6 +45,12 @@ test("sql guard script exits 2 to block and 0 to allow", () => {
   assert.equal(run("select 1"), 0);
 });
 
+test("sql guard fails closed on input it can't read", () => {
+  const script = fileURLToPath(new URL("./sql-guard.mjs", import.meta.url));
+  for (const input of ["not json", "{}", JSON.stringify({ tool_input: { sql: "drop table places" } })])
+    assert.equal(spawnSync("node", [script], { input }).status, 2, input);
+});
+
 test("sql guard still blocks when run through a symlink", () => {
   const link = join(mkdtempSync(join(tmpdir(), "sql-guard-")), "sql-guard.mjs");
   symlinkSync(fileURLToPath(new URL("./sql-guard.mjs", import.meta.url)), link);

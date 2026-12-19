@@ -55,6 +55,7 @@ Call the agent by name (`subagent_type`). Don't override its model or effort per
 
 - Read-only work runs together: research, audits, reviews, QA runs that write nothing tracked.
 - One writer per set of files at a time; name the files in each brief.
+- Agent definitions are read when a turn starts: a change to `.claude/agents/` applies only to agents started in a later turn. Probe it before relying on it.
 - Two writers at once means two worktrees, made by hand from the current branch, because the Agent tool's `isolation: worktree` branches from `main`:
   `git -C /Users/poklacki/bostonhacks/Routable worktree add ../Routable-<topic> -b <branch>` then `npm ci` in it. Merge back only after review and QA, and tell the user which branch holds what.
 
