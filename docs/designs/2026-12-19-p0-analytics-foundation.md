@@ -38,7 +38,7 @@
 - **Erasure:** "Delete my walk history" erases the person's analytics too (decision 12). Events that arrive late from another device, dated on or before the reset day, are ignored.
 - **Measurement, fixed before any data (decided 19 Dec):** the north star and its three variants; the 31 January gate, counted by tester code; switching analytics off counts as "not observed", never as "not returning" (§7.2).
 
-**Validation [PGlite 0.3.16, Postgres 17.5]:** 44/44 across `analytics.test.mjs` (26), `attacks-analytics.test.mjs` (8) and `metrics.test.mjs` (10) (§8). **Decisions:** §9.
+**Validation [PGlite 0.3.16, Postgres 17.5]:** 45/45 across `analytics.test.mjs` (27), `attacks-analytics.test.mjs` (8) and `metrics.test.mjs` (10) (§8). **Decisions:** §9.
 
 ---
 
@@ -105,6 +105,7 @@ The migration in the repo is the source of truth. This section says what it does
    - Values are booleans, whole numbers, or tokens matching `^[A-Za-z0-9_:.-]{1,64}$`, so free text and coordinates (decimals) can't get in.
    - **A string with 10 or more digits in a row is refused** (review F8): that is a `Date.now()` or Unix time, a time of day. UUIDs are set aside first; otherwise 1.6% of random UUIDs would be refused (measured over 200,000).
    - `analytics_off` takes no props (D4). `app_opened` and `walk_started` take an optional `condition` token (F16, §7.3).
+   - **Rules per prop,** for the walking bar's events (walking-bar spec §14): a value must be one of the listed strings, or a whole number for `stops_reached` on the replace events. A title or stop name can't pass as a token there (§7.1).
 2. **`public.analytics_events`.**
    - **Columns:** `event_id` (day-only v7, checked), `install_id`, `user_id` (foreign key, `on delete set null`), `session_id`, `seq`, `name`, `props`, `occurred_on` (not in the future), `received_on`, `app_version` (format checked), `internal`, and `tester` (optional, `^[a-z0-9]{6,12}$`, D3).
    - **Indexes:** `(install_id, received_on)`, `(user_id, received_on)`, `(name, occurred_on)`, and a partial `(received_on) where user_id is null` for the visitor cap.
@@ -211,7 +212,7 @@ export function readLinkFlags(url = new URL(globalThis.location.href), store = g
 - **After it ships,** `reset_walk_history` erases the person's analytics in its transaction, and the device clears the queue. A device that later applies a reset drops queued events dated on or before the reset day.
 - **A guest with no session** calls `forget_my_analytics(install)`.
 
-**Sign-out (D5)** drops the queued events, because they would otherwise be sent under the next session, and clears `rt2:tester` (companion §7.3).
+**Sign-out (D5)** first flushes the queue under the session that is still valid, inside the sign-out cycle's 5 s cap (companion §7.3). So the last walk's events, such as `walk_ended`, aren't lost when someone signs out right after a walk. It then drops only what couldn't be sent, because that would otherwise go under the next session, and clears `rt2:tester`.
 
 **Linking an install:** on every sign-in with a permanent account, `from('analytics_installs').upsert({ install_id }, { ignoreDuplicates: true })`.
 
@@ -311,9 +312,13 @@ The database enforces the allowlist [PGlite]:
 | `suggestions_shown` | the Right now, Near me and Pick a place surfaces (`lib/what-now.mjs` callers) | `surface`, `count` |
 | `walk_created` | `app/plan-editor.jsx` save | `anchors`, `stops` |
 | `walk_started` | `advance()` at the start, `app/page.jsx:1427–1431` | `walk_session` (= `walkRun.current.activityId`), `walk_id` (aliased for `preview:` and `custom:`, §3), `source_kind`, `origin`, `prompt` (the cue acted on, if any), `ms_since_open`, `condition` |
-| `walk_end_opened` | the End panel opens (durability spec §9.1) | `walk_session`, `stops_reached`, `has_memories` |
-| `walk_resume_offered`, `walk_resumed` | session restore (1143–1164), `resumeWalk` (1127), the finish card | `walk_session`, `where`; `walk_resumed` adds `minutes_since_end` |
-| `walk_ended` | the finish in `advance()`, `endWalk` (1122), and the 12 h close | `walk_session`, `status` (`completed`, `ended_early`), `stops_reached`, `stops_total`, `ms_since_start`, `minutes`, `kept`, `reason` (`user`, `timeout`) |
+| `walk_end_opened` | the End panel opens (durability spec §9.1), on the walk or from the walking bar | `walk_session`, `stops_reached`, `has_memories`, `where` (`walk`, `bar`) |
+| `walk_resume_offered` | session restore (1143–1164), the finish card | `walk_session`, `where` (`finish`, `walk_page`, `reload`) |
+| `walk_resumed` | `resumeWalk` (1127), the finish card, and the walking bar's Resume | `walk_session`, `where` (`bar`, `list_card`, `link`, `reload`, `finish`, `walk_page`), `minutes_away` (`0_1`, `2_7`, `8_30`, `31_plus`) |
+| `walk_ended` | the finish in `advance()`, `endWalk` (1122), the 12 h close, End or Finish on the bar, and a replace | `walk_session`, `status` (`completed`, `ended_early`), `stops_reached`, `stops_total`, `ms_since_start`, `minutes`, `kept`, `reason` (`user`, `timeout`, `replaced`), `where` (`walk`, `bar`; only when the person ended it) |
+| `walk_left` | the walk view is left while the walk is on (walking-bar spec §9.7) | `walk_session`, `via` (`all_walks`, `back`, `tab`, `link`, `other`) |
+| `walk_replace_asked`, `walk_replace_confirmed`, `walk_replace_cancelled` | the ask before another walk starts, and its answer (walking-bar spec §9.6) | `walk_session` (the walk that's on), `via` (`start`, `link`, `walk_this`, `lobby`, `profile`), `stops_reached` (a whole number) |
+| `walk_restored` | a reload or reopen puts back a walk that was on, with no tap (walking-bar spec §9.5) | `walk_session`, `minutes_since_save` (`0_1`, `2_7`, `8_30`, `31_plus`), `landing` (`walk`, `link`) |
 | `walk_deleted` | "Delete this walk" | `where`, `status`, `had_photos` |
 | `walk_logged` | `app/log-page.jsx` save | `days_ago` (bucket), `has_photos` |
 | `saved` | heart, list add, `saveForLater` (1445) | `what`, `where`, `walk_id` |
@@ -327,7 +332,7 @@ The database enforces the allowlist [PGlite]:
 | `api_usage` | `pagehide`, from `googleCalls()` | `nearby`, `details`, `photos`, `routes`, `autocomplete` |
 | `error_shown` | `friendlyError` call sites; a save line entering a non-success state | `area` (`sync`, `auth`, `map`, `save`), `kind` (`offline`, `failed`, `rejected`, `auth`), `where` |
 | `sync_recovered` | a waiting walk reaches the account | `after_seconds`, `attempts` |
-| `signout_started`, `signout_confirm_shown`, `signout_completed`, `signout_cancelled` | the sign-out check (companion §7.3) | `unsynced_items`, `browser_only_photos`, `online`; `reason`; `removed_items`, `removed_photos`, `confirmed` |
+| `signout_started`, `signout_confirm_shown`, `signout_completed`, `signout_cancelled` | the sign-out check (companion §7.3) | `unsynced_items`, `browser_only_photos`, `online`; `reason` (`unsynced`, `offline`, `photos`, and `walk_on` from the walking bar); `removed_items`, `removed_photos`, `confirmed` |
 | `guest_claim_shown`, `guest_claim_added`, `guest_claim_left`, `guest_claim_failed` | the claim step (companion §7.2) | `walks`, `favorites`, `plans`, `photos` |
 | `account_created_from_guest` | the upgrade in place succeeds | `walks_kept`, `photos_kept` |
 | `history_delete_opened`, `history_delete_download_tapped`, `history_deleted`, `history_delete_failed` | "Delete my walk history" | `scope`, `walks`, `photos`, `kind` |
@@ -336,9 +341,13 @@ The database enforces the allowlist [PGlite]:
 
 **Derived only, never logged:** eligible, first visit, first completion, second walk, voluntary, meaningful.
 
-**Two naming differences from the durability spec, resolved here:**
-- Its `prompt_tapped` is logged as the research's `prompt_acted`, because the cue classification reads one name.
-- Its `walk_ended.reason` (`user` or `timeout`) takes the name; the research's optional after-walk "why" belongs in `feedback_given` if it is ever built.
+**Naming differences from the durability and walking-bar specs, resolved here so nothing is logged twice:**
+- Durability's `prompt_tapped` is logged as the research's `prompt_acted`, because the cue classification reads one name.
+- Durability's `walk_ended.reason` (`user` or `timeout`) takes the name; the research's optional after-walk "why" belongs in `feedback_given` if it is ever built. The walking bar adds `replaced`. A walk a sign-out ends is `user`: the person confirmed it.
+- **`minutes_away` replaces durability's `minutes_since_end`** on `walk_resumed`. Both measure the time since the walk was last in front of the person (since it ended, or since they left it), and `where` says which. The bucket shape is `memory_viewed`'s `age_bucket`, in minutes.
+- **`reload`, not the walking bar's `reopen`,** in `walk_resumed.where`. Durability's `walk_resume_offered` already uses `reload` for a fresh page load that finds the walk, and the app can't tell a reload from a reopen.
+- **A replace end is `reason: replaced`, with no `where`.** The bar spec's `where: replace` would always equal it, and the ask's surface is on `walk_replace_confirmed.via`. `walk_replace_confirmed` and that `walk_ended` fire together: the first closes the ask (asked = confirmed + cancelled + dismissed), the second closes the walk's record.
+- **Kept as new names:** `walk_restored` is automatic, while `walk_resumed` is a tap; folding them together would count reloads as people coming back. The replace events follow the `signout_*` pattern for a confirm step. `walk_left` has no existing equivalent.
 
 ### 7.2 Metric views (decided 19 Dec: decision 12, and D2–D4 in decision 15)
 
@@ -417,11 +426,11 @@ The decision rules are the researcher's proposals (research §6 and §10), to be
 
 ---
 
-## 8. Validation [PGlite 0.3.16, Postgres 17.5]: 44/44
+## 8. Validation [PGlite 0.3.16, Postgres 17.5]: 45/45
 
 Run on the 19 repo migrations (as renamed to production's versions), then the companion's m1, then this m2. Every check passes.
 
-**`analytics.test.mjs` (26):**
+**`analytics.test.mjs` (27):**
 - **Applying:** m2 applies after m1, and applies again unchanged.
 - **Writing:**
   - a browse-only visitor can log through `log_events()`, and a retried event is one row
@@ -447,6 +456,7 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
   - memory retrieval and social conversion are each 1 / 2 with 1 not yet observed
   - the weekly views run; spend per completed walk uses the api-budget prices (10 details + 20 photos + 4 routes = $0.33)
 - **Access and retention:** the metric views aren't reachable with client roles ("permission denied for schema analytics"); the prune runs.
+- **The walking bar's events:** all 10 are accepted with their enums and counts. 13 values outside them are refused, among them `reopen`, the old `minutes_since_end`, raw minutes instead of a bucket, `where: replace`, and a stop name in `stops_reached`. The test failed first: 9 of the 10 were refused as unknown, and 4 bad values were accepted.
 
 **`attacks-analytics.test.mjs` (8): the review's attacks, ported as tests.** Each failed at `8633480` and passes after its fix:
 
@@ -491,7 +501,7 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 
 | Test | Layer, runner |
 |---|---|
-| `supabase/tests/analytics.test.mjs` (26), `attacks-analytics.test.mjs` (8), `metrics.test.mjs` (10), harness `supabase/tests/pglite.mjs` | P, `npm test` |
+| `supabase/tests/analytics.test.mjs` (27), `attacks-analytics.test.mjs` (8), `metrics.test.mjs` (10), harness `supabase/tests/pglite.mjs` | P, `npm test` |
 | `lib/analytics.test.mjs` (with the client): a day-only id; the Boston day across midnight UTC from `formatToParts`; each gate of `analyticsAllowed` (build flag, webdriver, crawler, host, `Europe/`, switch); `readLinkFlags` stores and strips `internal` and `tester` and refuses a bad code; walk id aliases are stable per walk; the queue keeps `event_id` across retries and keeps `capped` events; `analytics_off` is the last event sent; device-side prop checks match the SQL allowlist (one fixture list, used by both tests) | U, `npm test` |
 | `e2e/analytics.spec.mjs`: under Playwright (`navigator.webdriver`) and without the build flag, **zero** requests reach `log_events` | E, `npm run e2e` |
 

@@ -48,13 +48,13 @@
 
 The full mapping is in §10.
 
-**Validation [PGlite 0.3.16, Postgres 17.5]: `node --test supabase/tests/` passes 114/114:**
+**Validation [PGlite 0.3.16, Postgres 17.5]: `node --test supabase/tests/` passes 115/115:**
 - `profile-items.test.mjs` 46
 - `attacks-profile-items.test.mjs` 7: the review's attacks on this migration, each failing before its fix
 - `interleave.test.mjs`: 4 merge scenarios, each 90/90 interleavings (a naive merge fails 3 of the 4)
 - `backfill.test.mjs` 10
 - `migrations.test.mjs` 3
-- the companion's `analytics.test.mjs` 26, `attacks-analytics.test.mjs` 8, `metrics.test.mjs` 10
+- the companion's `analytics.test.mjs` 27, `attacks-analytics.test.mjs` 8, `metrics.test.mjs` 10
 
 The results are quoted in §12.
 
@@ -691,7 +691,7 @@ The founder adopted the designer's eight recommendations on 19 Dec. These are re
 |---|---|
 | **A walk that ends early is kept, with a normal finish** | `ended_early` with what was actually walked: `visited` (stops reached), `minutes` (real time), `endStop` (the last stop reached), `endReason` (§2.2) |
 | **A walk ended before the first stop, with nothing made, isn't kept in Your Boston; the End step says so first** | **Written, then discarded.** The record exists from Start, and for accounts it reaches the server then. End writes `ended_early`, `kept: false`. The owning device deletes the record (a row state with no content) when the 12 h resume window ends, so Resume works until then. A walk with a photo, find or note is always `kept: true` |
-| **Sign-out clears this browser, only after checking nothing unsaved would be lost** (with D5, decided 19 Dec) | A cycle runs first (5 s cap). The check then lists, **first**, what a guest left on this browser: walks in `rt2:guest:*`, which go with the saved guest session. Then it lists what is still unsaved for the account: dirty walk records by title and stop, other dirty items by count, and memories whose bytes exist only on this device. The confirm step names them. **Clearing deletes:** `rt2:<uid>:*`, `rt2:guest:*`, `rt2:guest:session` (discarded, not restored), `rt2:guest:pending`, `rt2:tester`, the legacy `routable-profile` key, the analytics events still queued (they would otherwise be sent under the next session), and every owner's photos, finds, recent searches, company and walk session. **It keeps** `rt2:install` (a random id, not personal) and `rt2:internal` (a team device). The supabase-js `SIGNED_OUT` event, plus `storage` events, clear other tabs within 2 s (AC-13). The next person starts as a new guest (D4, T8b) |
+| **Sign-out clears this browser, only after checking nothing unsaved would be lost** (with D5, decided 19 Dec) | A cycle runs first (5 s cap). The check then lists, **first**, what a guest left on this browser: walks in `rt2:guest:*`, which go with the saved guest session. Then it lists what is still unsaved for the account: dirty walk records by title and stop, other dirty items by count, and memories whose bytes exist only on this device. The confirm step names them. **Clearing deletes:** `rt2:<uid>:*`, `rt2:guest:*`, `rt2:guest:session` (discarded, not restored), `rt2:guest:pending`, `rt2:tester`, the legacy `routable-profile` key, the analytics events that couldn't be sent (the cycle first flushes the queue under the session that is still valid, so the last walk's `walk_ended` isn't lost; what's left would otherwise go under the next session), and every owner's photos, finds, recent searches, company and walk session. **It keeps** `rt2:install` (a random id, not personal) and `rt2:internal` (a team device). The supabase-js `SIGNED_OUT` event, plus `storage` events, clear other tabs within 2 s (AC-13). The next person starts as a new guest (D4, T8b) |
 | **A guest signing in to an existing account sees what would move, and chooses** | §7.2: idempotent, and able to move a chosen subset. A new account upgrades in place (§7.1) |
 | **"Delete my walk history" removes everything, immediately and for good** | §8. No restore window: rows go in one transaction, and files are removed right after |
 | **A phone offline during a delete applies it on reconnect: walks started before it go, a walk in progress stays** | §8.2, with a marker on server time |
@@ -868,7 +868,7 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
 
 **The fake backend** is an in-memory JS port of `put_profile_items`, the pull, `reset_walk_history` and the claim. It is served through `context.route('**/*.supabase.co/**')` with state shared across contexts. A parity test (P) runs one operation script against the real SQL in PGlite and against the fake, and requires identical outcomes and version order, so the fake can't drift from the SQL.
 
-**Runtime:** `node --test supabase/tests/` runs the 8 suites (114 tests) in 5.3 s on the build machine (measured 19 Dec, suites in parallel), each booting PGlite and replaying the 19 migrations plus the two new ones. The harness is `supabase/tests/pglite.mjs`.
+**Runtime:** `node --test supabase/tests/` runs the 8 suites (115 tests) in 5–7 s on the build machine (two runs on 19 Dec, suites in parallel), each booting PGlite and replaying the 19 migrations plus the two new ones. The harness is `supabase/tests/pglite.mjs`.
 
 | Test (file) | Layer, runner | Asserts | Covers |
 |---|---|---|---|
