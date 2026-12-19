@@ -12,6 +12,7 @@ import { Icon } from "./icons";
 import { ConfirmStep } from "./confirm-step";
 import { matchSharedRoute } from "../lib/popular.mjs";
 import { addActiveExcursionStop, loadActiveExcursionStopIds, loggedExcursionDatabaseReady, peopleDraft, saveLoggedExcursion, startActiveExcursion, updateActiveExcursion } from "../lib/log-excursion.mjs";
+import { friendlyError } from "../lib/friendly-error.mjs";
 
 const BUILDER_ROUTE_IDS = new Set(["log-builder"]);
 const EMPTY_ROUTE = { status: "idle", path: [] };
@@ -51,7 +52,7 @@ function PlaceField({ fieldId, location, number, onChange }) {
       onChange({ label: place.name, address: place.address, point: place.point, placeId: place.placeId });
       setSearch({ results: [], loading: false, error: "" });
     } catch (error) {
-      setSearch({ results: [], loading: false, error: error?.message || "Couldn’t load that place." });
+      setSearch({ results: [], loading: false, error: friendlyError(error, "Couldn’t load that place. Try again.") });
     }
   }
 
@@ -188,7 +189,7 @@ function NewExcursionForm({ onBack, onBegin, initialDraft }) {
         const quotes = results.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
         setComparison({ destination, origin, quotes, error: quotes.length ? "" : "Travel estimates are unavailable." });
       } catch (error) {
-        if (active) setComparison({ destination, quotes: [], error: error.message });
+        if (active) setComparison({ destination, quotes: [], error: friendlyError(error, "Couldn’t compare ways to get there.") });
       }
     }
     compareModes();
@@ -210,7 +211,7 @@ function NewExcursionForm({ onBack, onBegin, initialDraft }) {
       await startActiveExcursion(excursion);
       onBegin(excursion);
     } catch (error) {
-      setStartError(error.message || "Couldn’t start the walk.");
+      setStartError(friendlyError(error, "Couldn’t start the walk. Check your connection and try again."));
     } finally {
       setStarting(false);
     }
@@ -371,7 +372,7 @@ function ActiveExcursion({ excursion, visible, onEnd, sharedRoutes }) {
     try {
       await action();
     } catch (error) {
-      setSaveError(error.message || "Couldn’t update the walk.");
+      setSaveError(friendlyError(error, "Couldn’t update the walk. Try again."));
     } finally {
       busy.current = false;
       setSaving("");
@@ -388,7 +389,7 @@ function ActiveExcursion({ excursion, visible, onEnd, sharedRoutes }) {
           setSavedName(trimmedName);
         } catch (error) {
           setFailedName(trimmedName);
-          throw new Error(error.message || "Couldn’t save the walk’s name. Edit it to try again.");
+          throw new Error(friendlyError(error, "Couldn’t save the walk’s name. Edit it to try again."));
         }
       });
     }, 600);
@@ -691,7 +692,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
       });
       onSaved({ ...excursion, date, priceCategory, peopleWith, comments: comments.trim(), ...stored });
     } catch (saveError) {
-      setError(saveError?.message || "Couldn’t save this walk.");
+      setError(friendlyError(saveError, "Couldn’t save this walk."));
     } finally {
       setSaving(false);
     }

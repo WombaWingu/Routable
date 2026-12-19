@@ -45,7 +45,8 @@ export function costLabel(cost, note) {
 // A card's three facts: how long, what it costs, and who's done it (stops and the area are on the walk page and the map).
 export function summary(walk) {
   const done = walk.completedUsers > 0 ? `Walked by ${walk.completedUsers}` : null;
-  return [duration(walk.durationMin), costLabel(walk.cost, walk.costNote), done].filter(Boolean).join(" · ");
+  // the neighborhood first: in a list of 54, where it is is how people scan
+  return [walk.area, duration(walk.durationMin), costLabel(walk.cost, walk.costNote), done].filter(Boolean).join(" · ");
 }
 
 // Places whose name matches the search: our walks' stops first, then Google's. Tapping one opens its place card.
@@ -73,8 +74,14 @@ function PlaceResults({ places, loading, onPick, limit = Infinity }) {
 
 // "What now?": the screen's first question, answered from where you are or a place you name. Near me leads; when
 // location fails, Pick a place takes the fill (same spots, only the fills swap) and one line says why.
-export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace }) {
+export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace, today = null, picks = [], onOpenPick = null, onHidePick = null }) {
   return <section className="what-now" aria-labelledby="what-now-title">
+    {/* the day you picked for a walk: on that day only, one row above the question, one tap to the walk */}
+    {today && <button type="button" className="today-walk" onClick={today.onOpen}>
+      <span className="today-walk-sketch" aria-hidden="true"><RouteSketch walk={today.walk}/></span>
+      <span><small>Today{today.time ? `, around ${today.time}` : ""}</small><strong>{today.walk.title}</strong></span>
+      <Icon name="chevronRight" size={18}/>
+    </button>}
     {/* who you're with sits on the heading's line: one compact picker, still answered before Near me / Pick a place */}
     <div className="what-now-head">
       <h1 id="what-now-title">Find a walk</h1>
@@ -89,6 +96,18 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
         <Icon name="arrive" size={18}/>Pick a place</button>
     </div>
     {problem && <p className="what-now-problem" role="alert">{problem}</p>}
+    {/* no plan yet: three walks that fit now and who you're with, each with the reason it's here */}
+    {picks.length > 0 && onOpenPick && <div className="right-now">
+      <p className="right-now-title" id="right-now-title">Right now</p>
+      <ul className="right-now-list" aria-labelledby="right-now-title">{picks.map(pick => <li key={pick.walk.id}>
+        <button type="button" onClick={() => onOpenPick(pick.walk.id)}>
+          <CardPhoto walk={pick.walk}/>{/* the same first-stop photo as the walk's card below: cached, not a second call */}
+          <small>{pick.label}</small><strong>{pick.walk.title}</strong><span>{pick.reason}</span>
+        </button>
+        {onHidePick && <button type="button" className="right-now-hide" aria-label={`Not for me: hide ${pick.walk.title}`} onClick={() => onHidePick(pick.walk.id)}>
+          <Icon name="close" size={16}/></button>}
+      </li>)}</ul>
+    </div>}
   </section>;
 }
 
@@ -283,7 +302,8 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
             <span className="route-card-meta">{summary(walk)}</span>
             {walk.sharedBy && <span className="route-card-shared">Shared by {walk.sharedBy}</span>}
             {/* only what changes the plan: a stop closing or closed when you'd get there */}
-            {["closes-soon", "closed"].includes(availability?.get(walk.id)) && <span className={`route-card-hours is-${availability.get(walk.id)}${quietClosed ? " is-quiet" : ""}`}>
+            {/* at night most walks are closed: the one sentence above says so, and 48 cards repeating it would read as a list of failures */}
+            {(availability?.get(walk.id) === "closes-soon" || (availability?.get(walk.id) === "closed" && !quietClosed)) && <span className={`route-card-hours is-${availability.get(walk.id)}${quietClosed ? " is-quiet" : ""}`}>
               {availabilityLabel(availability.get(walk.id), planDay)}</span>}
             {walk.tStation && <span className="t-chip" style={lineChipColors(walk.tLines?.[0])}>
               <Icon name="train" size={14}/>{walk.tStation}

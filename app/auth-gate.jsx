@@ -34,7 +34,8 @@ export function AuthGate({ children }) {
     let subscription;
     const choice = guestPreference();
     // A shared walk link (?walk=) goes straight to the walk; signing in can wait until someone wants to save.
-    const sharedWalk = new URLSearchParams(window.location.search).has("walk");
+    const query = new URLSearchParams(window.location.search);
+    const sharedWalk = query.has("walk") || query.has("share");
     setGuestConfirmed(choice === "1" || (choice === null && (hasStoredProfile() || sharedWalk)));
 
     const callbackError = new URLSearchParams(window.location.hash.slice(1)).get("error_description");

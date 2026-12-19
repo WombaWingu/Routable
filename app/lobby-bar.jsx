@@ -6,6 +6,7 @@
 import { useRef, useState } from "react";
 import { ConfirmStep } from "./confirm-step";
 import { Icon } from "./icons";
+import { SwipeRow } from "./swipe-row";
 import { editedLine, memberLine } from "../lib/lobby.mjs";
 
 const nameOf = person => person.display_name?.trim() || person.username || "Guest";
@@ -36,12 +37,13 @@ export function LobbyBar({ lobby, people, me, now, notice, onInvite, onLeave, on
   </section>;
 }
 
-export function WithFriends({ joined, invited, notice, me = null, onOpen, onAccept, onDecline, onDelete = null, busyId = null }) {
+export function WithFriends({ joined, invited, notice, me = null, onOpen, onAccept, onDecline, onDelete = null, onWalked = null, undo = null, busyId = null }) {
   const [deleting, setDeleting] = useState(null); // the walk whose "are you sure" is open
-  if (!joined.length && !invited.length && !notice) return null;
+  if (!joined.length && !invited.length && !notice && !undo) return null;
   return <section className="with-friends" aria-labelledby="with-friends-title">
     <h3 id="with-friends-title">With friends</h3>
     {notice && <p className="lobby-notice" role="status">{notice}</p>}
+    {undo && <p className="lobby-notice with-friends-undo" role="status">{undo.text}<button type="button" onClick={undo.onUndo}>Undo</button></p>}
     <ul>
       {invited.map(lobby => <li key={lobby.id} className="with-friends-invite">
         <p><strong>{lobby.inviter}</strong> invited you to <strong>{lobby.title}</strong></p>
@@ -53,16 +55,17 @@ export function WithFriends({ joined, invited, notice, me = null, onOpen, onAcce
       {joined.map(lobby => {
         const owner = lobby.owner === me; // the owner deletes it for everyone; anyone else just leaves it
         return <li key={lobby.id} className="with-friends-walk">
+          {/* swipe left to delete or leave (it still asks), right to mark it walked; opening the walk also has End for everyone / Leave */}
+          <SwipeRow left={onDelete && busyId !== lobby.id ? { label: owner ? "Delete" : "Leave", icon: "trash", onSwipe: () => setDeleting(lobby.id) } : null}
+            right={onWalked && busyId !== lobby.id ? { label: "Walked", icon: "check", onSwipe: () => onWalked(lobby) } : null}>
           <div className="with-friends-row">
             <button type="button" className="with-friends-open" onClick={() => onOpen(lobby)}>
               <span><strong>{lobby.title}</strong>
                 <small>{lobby.stops.length} {lobby.stops.length === 1 ? "stop" : "stops"}</small></span>
               <Icon name="arrow" size={18}/>
             </button>
-            {onDelete && <button type="button" className="with-friends-delete" disabled={busyId === lobby.id}
-              aria-label={owner ? `Delete ${lobby.title} for everyone` : `Leave ${lobby.title}`} aria-expanded={deleting === lobby.id}
-              onClick={() => setDeleting(deleting === lobby.id ? null : lobby.id)}><Icon name="trash" size={18}/></button>}
           </div>
+          </SwipeRow>
           {deleting === lobby.id && <ConfirmStep busy={busyId === lobby.id}
             text={owner ? "This deletes the walk for everyone in it." : "It leaves your list. Everyone else keeps it."}
             action={owner ? "Delete for everyone" : "Leave walk"}

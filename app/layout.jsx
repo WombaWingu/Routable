@@ -1,5 +1,6 @@
 import "./styles.css";
 import { THEME_COLOR, THEME_SCRIPT } from "../lib/theme.mjs";
+import { googleEarlyScript, googleMapRenders } from "../lib/google-maps.mjs";
 
 export const metadata = {
   metadataBase: new URL("https://routable.boston-routable.workers.dev"), // share tags need the live address, not localhost
@@ -27,7 +28,14 @@ export const viewport = {
 export default function Layout({ children }) {
   // The theme script sets data-theme before first paint, so React sees an attribute the server didn't render.
   return <html lang="en" suppressHydrationWarning>
-    <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }}/></head>
+    <head>
+      <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }}/>
+      {/* live Google: the SDK starts with the page, not after the app's JS (lib/google-maps.mjs › googleEarlyScript) */}
+      {googleMapRenders && <>
+        <link rel="preconnect" href="https://maps.gstatic.com" crossOrigin=""/>
+        <script dangerouslySetInnerHTML={{ __html: googleEarlyScript() }}/>
+      </>}
+    </head>
     <body>{children}</body>
   </html>;
 }

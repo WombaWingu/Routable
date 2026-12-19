@@ -17,3 +17,7 @@
 
 # graphify knowledge graph (generated, local)
 graphify-out/
+test-results/
+playwright-report/
+.next-live/
+.next-prod/

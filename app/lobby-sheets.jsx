@@ -7,6 +7,8 @@ import { useEffect, useId, useState } from "react";
 import { Icon } from "./icons";
 import { shareWalk } from "../lib/share-link.mjs";
 import { inviteFriend, joinByLink, linkLine, loadLobby, loadLobbyLink, lobbyError, lobbyLink, previewLine, previewLobby, setLobbyLink } from "../lib/lobby.mjs";
+import { SheetHead } from "./sheet-head";
+import { CopyFallback } from "./copy-fallback";
 
 function Sheet({ title, children, onClose }) {
   const id = useId();
@@ -17,7 +19,7 @@ function Sheet({ title, children, onClose }) {
   }, [onClose]);
   return <div className="share-sheet-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="share-sheet lobby-sheet" role="dialog" aria-modal="true" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+      <SheetHead id={id} onClose={onClose}>{title}</SheetHead>
       {children}
     </div>
   </div>;
@@ -48,9 +50,9 @@ export function InviteSheet({ client, lobby, people, friends, isOwner, onClose }
   const share = (fresh = false) => run("link", async () => {
     const current = !fresh && link ? link : await setLobbyLink(client, lobby.id, true);
     setLink(current);
-    const result = await shareWalk({ title: lobby.title, url: lobbyLink(window.location.origin, current.token),
-      text: `Help me pick the stops for ${lobby.title} on Routable` });
-    setStatus(result === "copied" ? "Link copied" : result === "failed" ? "Couldn’t share from this browser." : "");
+    const url = lobbyLink(window.location.origin, current.token);
+    const result = await shareWalk({ title: lobby.title, url, text: `Help me pick the stops for ${lobby.title} on Routable` });
+    setStatus(result === "copied" ? "Link copied" : result === "failed" ? { copy: url } : "");
   });
   const turnOff = () => run("link", async () => { await setLobbyLink(client, lobby.id, false); setLink(null); setStatus(""); });
 
@@ -73,7 +75,7 @@ export function InviteSheet({ client, lobby, people, friends, isOwner, onClose }
         </div>
       </> : <button type="button" className="chip lobby-invite" disabled={busy === "link"} onClick={() => share(true)}>
         <Icon name="external" size={16}/>Share a link</button>}
-      <p className="share-what" role="status">{status}</p>
+      {status?.copy ? <CopyFallback text={status.copy} onDone={() => setStatus("")}/> : <p className="share-what" role="status">{status}</p>}
     </section>}
     {error && <p className="editor-error" role="alert">{error}</p>}
     <div className="share-sheet-actions"><button type="button" className="plan-primary" onClick={onClose}>Done</button></div>

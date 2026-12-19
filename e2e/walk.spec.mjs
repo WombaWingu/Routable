@@ -1,0 +1,83 @@
+import { test, expect } from "./test.mjs";
+
+const WALK = "/?walk=esplanade-sunset-loop";
+
+test("Back closes one sheet and focus returns to what opened it", async ({ page }) => {
+  await page.goto(WALK);
+  for (const name of ["Pick a day", "Add to a list", "How a walk works"]) {
+    const trigger = page.getByRole("button", { name, exact: true });
+    await trigger.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Start walk" })).toBeVisible(); // still on the walk
+    await expect(trigger).toBeFocused();
+  }
+});
+
+test("Escape closes a sheet and focus returns to its trigger", async ({ page }) => {
+  await page.goto(WALK);
+  const trigger = page.getByRole("button", { name: "Pick a day", exact: true });
+  await trigger.click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+async function walkToStopTwo(page) {
+  await page.goto(WALK);
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await page.getByRole("button", { name: "I’m here" }).click();
+  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await expect(page.locator(".nav-banner")).toBeVisible();
+  await page.waitForTimeout(1200); // the map re-frames once the banner is in
+}
+
+test("location off, leg 1→2: both ends of the leg sit between the banner and the sheet", async ({ page }) => {
+  await walkToStopTwo(page);
+  const band = await page.evaluate(() => ({
+    top: document.querySelector(".nav-banner").getBoundingClientRect().bottom,
+    bottom: Math.min(document.querySelector(".bottom-sheet").getBoundingClientRect().top,
+      document.querySelector(".map-panel .map-notice")?.getBoundingClientRect().top ?? Infinity), // the location note mustn't cover it
+  }));
+  for (const n of ["1", "2"]) {
+    const marker = page.getByRole("button", { name: new RegExp(`^Stop ${n}:`) });
+    await expect(marker, `stop ${n} on the map`).toBeVisible();
+    const box = await marker.boundingBox();
+    const y = box.y + box.height / 2;
+    expect(y, `stop ${n} below the banner`).toBeGreaterThan(band.top);
+    expect(y, `stop ${n} above the sheet`).toBeLessThan(band.bottom);
+  }
+});
+
+test("mid-walk, nothing says the map is unavailable while it is showing", async ({ page }) => {
+  await walkToStopTwo(page);
+  // the hidden Log page may hold this text (mock mode has no Google map); it must never be visible or announced
+  await expect(page.getByText("The map isn’t available right now", { exact: false }).filter({ visible: true })).toHaveCount(0);
+});
+
+test("mid-walk Back keeps the walk and says so", async ({ page }) => {
+  await walkToStopTwo(page);
+  await page.goBack();
+  await expect(page.getByText("Your walk is still on. Tap End to stop it.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "End" })).toBeVisible();
+});
+
+test("location off on a leg: said once, in the turn banner, not again over the map", async ({ page }) => {
+  await walkToStopTwo(page);
+  await expect(page.locator(".nav-lost")).toBeVisible();
+  await expect(page.locator(".map-panel .map-notice")).toHaveCount(0); // the hidden Log page keeps its own
+});
+
+test("the walking strip names where you're going, and Next turn sits by the thumb when location is off", async ({ page }) => {
+  await walkToStopTwo(page);
+  await expect(page.locator(".walk-strip-head")).toContainText("Your next stop");
+  await expect(page.getByRole("button", { name: "Help: how a walk works" })).toBeVisible();
+  await expect(page.locator(".nav-lost-next")).toHaveCount(0); // not up in the banner
+  const next = page.locator(".plan-bar").getByRole("button", { name: "Next turn" });
+  await expect(next).toBeVisible();
+  const box = await next.boundingBox();
+  expect(box.y, "in the bottom third").toBeGreaterThan(page.viewportSize().height * 2 / 3);
+  await page.getByRole("button", { name: "Show the card" }).click();
+  await expect(page.getByRole("button", { name: /^Stops · Then: Hatch Shell/ })).toBeVisible();
+});
