@@ -2102,7 +2102,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
                 <EventsSection events={dayEvents} dayKey={planDay ?? planDays(clock)[0].key} now={clock} onPlanAround={planAround}
                   onAdd={event => updateProfile(old => ({ myEvents: [...old.myEvents, event] }))}
                   onRemove={id => updateProfile(old => ({ myEvents: old.myEvents.filter(event => event.id !== id) }))}
-                  places={suggestData.places} canSearchGoogle={googleMapsConfigured}/>}
+                  places={suggestData.places} canSearchGoogle={googleMapsConfigured} account={Boolean(userId)}/>}
             </>}
             listControl={<div className="list-controls">
               {!friendsScope && <DayPicker days={planDays(clock)} planDay={planDay} onDay={setPlanDay}/>}

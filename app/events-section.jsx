@@ -1,12 +1,13 @@
 "use client";
 
 // "On this day": events on the day you're looking at (yours, and later the city's), each with a button that starts
-// suggestions where it ends. Your own events are added here and stay on this device.
+// suggestions where it ends. Your own events are added here and kept with your profile: in this browser, and in your
+// account when you have one (lib/my-events.mjs).
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { Icon } from "./icons";
 import { TIMES, timeLabel } from "./day-row";
-import { eventsOnDay, eventTimeLabel, makeMyEvent } from "../lib/my-events.mjs";
+import { eventKeptLine, eventsOnDay, eventTimeLabel, makeMyEvent } from "../lib/my-events.mjs";
 import { planDays, DEFAULT_START_MIN } from "../lib/plan-day.mjs";
 import { googlePlaceSuggestions, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
@@ -16,7 +17,7 @@ import { friendlyError } from "../lib/friendly-error.mjs";
 const SHOWN = 3;
 const KIND_ICON = { music: "music" };
 
-export function EventsSection({ events, dayKey, onPlanAround, onAdd, onRemove, places, canSearchGoogle, now }) {
+export function EventsSection({ events, dayKey, onPlanAround, onAdd, onRemove, places, canSearchGoogle, now, account = false }) {
   const [all, setAll] = useState(false);
   const [adding, setAdding] = useState(false);
   const day = useMemo(() => eventsOnDay(events, dayKey), [events, dayKey]);
@@ -43,12 +44,12 @@ export function EventsSection({ events, dayKey, onPlanAround, onAdd, onRemove, p
       {day.length > SHOWN && !all && <button type="button" className="event-more" onClick={() => setAll(true)}>See all {day.length}</button>}
     </>}
     <button type="button" className="add-anchor" onClick={() => setAdding(true)}><Icon name="plus" size={16}/>Add your event</button>
-    {adding && <AddEventSheet dayKey={dayKey} now={now} places={places} canSearchGoogle={canSearchGoogle}
+    {adding && <AddEventSheet dayKey={dayKey} now={now} places={places} canSearchGoogle={canSearchGoogle} account={account}
       onClose={() => setAdding(false)} onSave={event => { onAdd(event); setAdding(false); }}/>}
   </section>;
 }
 
-function AddEventSheet({ dayKey, now, places, canSearchGoogle, onClose, onSave }) {
+function AddEventSheet({ dayKey, now, places, canSearchGoogle, account, onClose, onSave }) {
   const id = useId();
   const days = planDays(now);
   const [name, setName] = useState("");
@@ -91,7 +92,7 @@ function AddEventSheet({ dayKey, now, places, canSearchGoogle, onClose, onSave }
           <option value="">Not sure</option>
           {TIMES.map(min => <option key={min} value={min}>{timeLabel(min)}</option>)}</select></label>
       </div>
-      <p className="share-what">Kept on this phone only.</p>
+      <p className="share-what">{eventKeptLine(account)}</p>
       {error && <p className="editor-error" role="alert">{error}</p>}
       <div className="share-sheet-actions">
         <button type="button" className="plan-secondary" onClick={onClose}>Cancel</button>
