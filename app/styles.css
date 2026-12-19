@@ -32,6 +32,7 @@
   --faint: #8F8E86;        /* disabled text and dashed edges, never body copy */
   --surface: #FFFFFF;
   --paper: var(--surface); /* older name for surface */
+  --top-safe: max(12px, env(safe-area-inset-top)); /* every overlay pinned to the top edge: clear of the notch / status bar */
   --canvas: #F8F7F2;       /* the cream behind everything */
   --surface-raised: #FFFFFF; /* modals and raised controls (lifts off --surface in dark) */
   --sunk: #EFEEE8;         /* quiet fills: chips, skeletons, inputs */
@@ -421,7 +422,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .app:is(:has(.route-list), :has(.directions-panel)) .sheet-peek-mark { display: block; position: absolute; left: 0; top: calc(var(--peek) - var(--sheet-low)); width: 1px; height: 1px; scroll-snap-align: start; }
 .map-panel .transit-toggle { will-change: transform; }
 /* phones: notices sit at the top beside Map key, so one that appears late ("Loading the map…") is never under the sheet */
-@media (max-width: 899px) { .app:has(.route-list) .map-panel .map-notice { top: 12px; bottom: auto; left: 12px; right: auto; max-width: calc(100% - 140px); } }
+@media (max-width: 899px) { .app:has(.route-list) .map-panel .map-notice { top: var(--top-safe); bottom: auto; left: 12px; right: auto; max-width: calc(100% - 140px); } }
 .map-panel .map { height: 100%; border: 0; border-radius: 0; }
 .map-panel .transit-toggle { bottom: 40px; }
 
@@ -536,7 +537,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .leg-modes button { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: var(--muted); font-size: var(--text-xs); font-weight: 500; }
 .leg-modes button::after { content: ""; position: absolute; inset: -6px -1px; } /* 44px tap target without a taller row */
 .leg-modes button[aria-pressed="true"] { background: var(--surface); color: var(--accent-dark); box-shadow: 0 1px 3px rgb(20 12 60 / .18); }
-.nav-banner { position: absolute; z-index: 6; top: 12px; left: 12px; right: 12px; border-radius: 18px; background: var(--stop); color: var(--on-accent); box-shadow: 0 10px 30px rgb(20 12 60 / .3); overflow: hidden; }
+.nav-banner { position: absolute; z-index: 6; top: var(--top-safe); left: 12px; right: 12px; border-radius: 18px; background: var(--stop); color: var(--on-accent); box-shadow: 0 10px 30px rgb(20 12 60 / .3); overflow: hidden; }
 .nav-top { display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px 12px 14px; }
 .nav-arrow { display: grid; place-items: center; flex: 0 0 60px; height: 60px; border-radius: 16px; background: rgb(255 255 255 / .14); }
 .nav-arrow svg { width: 38px; height: 38px; } /* the arrow is the glance: big enough to read at arm's length */
@@ -713,7 +714,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 }
 .editor-controls button:last-child { color: var(--danger); } /* remove reads as remove before any hover */
 .editor-controls button:disabled { opacity: .3; cursor: default; }
-.map-pick-note { position: absolute; z-index: 6; top: 12px; left: 12px; right: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 16px; background: var(--ink); color: var(--on-ink); font-size: var(--text-sm); font-weight: 500; line-height: 1.35; box-shadow: 0 10px 30px rgb(20 12 60 / .3); }
+.map-pick-note { position: absolute; z-index: 6; top: var(--top-safe); left: 12px; right: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 16px; background: var(--ink); color: var(--on-ink); font-size: var(--text-sm); font-weight: 500; line-height: 1.35; box-shadow: 0 10px 30px rgb(20 12 60 / .3); }
 .map-pick-note button { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; }
 .editor-leg { display: flex; align-items: center; gap: 6px; padding: 4px 0 4px 20px; margin-left: 2px; border-left: 2px dotted var(--accent-line); color: var(--muted); font-size: var(--text-xs); font-weight: 500; }
 .editor-add { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; border: 1.5px dashed var(--accent-line); border-radius: 14px; background: var(--surface); }
@@ -1471,7 +1472,6 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 
 .route-card-heart { display: inline-block; margin-left: 6px; vertical-align: -2px; color: var(--favorite); }
 .plan-detail.is-favorite .stop-badge { box-shadow: inset 0 0 0 2.5px var(--favorite); }
-.plan-detail.is-favorite .stop-badge.done { background: var(--favorite); }
 
 /* locate button: sits above the T-lines button */
 .map-panel .locate-toggle, .locate-toggle { bottom: 100px; }
@@ -1632,7 +1632,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .plan-primary:not(:disabled):active, .plan-secondary:not(:disabled):active { transform: scale(.97); }
 
 /* the undo toast lands as the sheet settles */
-.arrival-toast { position: absolute; z-index: 7; top: max(12px, env(safe-area-inset-top)); left: 50%; display: flex; align-items: center; gap: 14px;
+.arrival-toast { position: absolute; z-index: 7; top: var(--top-safe); left: 50%; display: flex; align-items: center; gap: 14px;
   width: max-content; max-width: calc(100% - 32px); padding: 8px 8px 8px 16px; border-radius: 99px; background: var(--ink); color: var(--on-ink);
   font-size: var(--text-sm); transform: translateX(-50%); box-shadow: 0 6px 18px rgb(33 35 32 / .18); animation: arrival-toast-in 200ms var(--ease-out) 200ms both; }
 .arrival-toast.is-low { top: calc(max(12px, env(safe-area-inset-top)) + 56px); } /* off a walk the Map key sits up top */
@@ -1766,7 +1766,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .rank-why { margin: -4px 0 10px; color: var(--muted); font-size: var(--text-sm); }
 
 /* "Map key" (.map-legend): top right of the map, closed to a small pill */
-.map-legend { position: absolute; z-index: 5; top: max(12px, env(safe-area-inset-top)); right: 12px; max-width: min(280px, calc(100% - 24px));
+.map-legend { position: absolute; z-index: 5; top: var(--top-safe); right: 12px; max-width: min(280px, calc(100% - 24px));
   border-radius: 16px; background: var(--surface); box-shadow: 0 4px 14px rgb(33 35 32 / .18); font-size: var(--text-sm); }
 .map-legend summary { display: flex; align-items: center; min-height: 40px; padding: 0 14px; font-weight: 600; cursor: pointer; list-style: none; }
 .map-legend summary::-webkit-details-marker { display: none; }
@@ -1949,7 +1949,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 }
 
 /* Skip link: out of sight until the first Tab, then over the map's top-left corner */
-.skip-link { position: fixed; z-index: 20; top: max(12px, env(safe-area-inset-top)); left: 12px; padding: 12px 16px; border-radius: 12px; background: var(--surface);
+.skip-link { position: fixed; z-index: 20; top: var(--top-safe); left: 12px; padding: 12px 16px; border-radius: 12px; background: var(--surface);
   color: var(--accent-dark); font-weight: 500; text-decoration: none; box-shadow: 0 4px 16px rgb(33 35 32 / .18); transform: translateY(-200%); }
 .skip-link:focus-visible { transform: none; }
 
