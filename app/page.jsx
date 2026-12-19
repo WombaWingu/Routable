@@ -21,7 +21,7 @@ import { afterWord, eventEnd, eventsOnDay, lateNight, walkWhen } from "../lib/my
 import { ProfilePage, RankPrompt } from "./profile";
 import { LogPage } from "./log-page";
 import { FeedPage, ShareSheet, useSocial } from "./feed";
-import { loadFeed, loadLinkShare, otherSide, savedCopy, savedId, sharerName, shareToWalk } from "../lib/social.mjs";
+import { loadFeed, loadLinkShare, otherSide, savedCopy, savedId, shareFromWalk, sharerName, shareToWalk } from "../lib/social.mjs";
 import { completeSharedRoute, deleteLoggedExcursion } from "../lib/log-excursion.mjs";
 import { walks as fallbackWalks, walkStats } from "./walks";
 import { buildWalkingRoute, googleMapRenders, googleMapsConfigured } from "../lib/google-maps.mjs";
@@ -1149,7 +1149,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const keptWith = item => catalogWalks.some(other => other.id === item.id) || customWalks.some(other => other.id === item.id)
     ? {} : { walk: sessionWalk(item) };
   function endWalk() {
-    const snapshot = { walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now(), ...keptWith(walk) };
+    const snapshot = { walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now(), origin: walkOrigin.current, ...keptWith(walk) };
     resetWalkInteraction();
     setEnded(snapshot);
   }
@@ -1157,6 +1157,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (!ended) return;
     markSheet();
     walkRun.current = ended.run;
+    if (ended.origin) walkOrigin.current = ended.origin; // a reload doesn't make a link or suggested walk a catalogue one (N10)
     setStep(ended.step);
     setSelected(ended.step);
     setArrived(ended.arrived);
@@ -1194,7 +1195,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (step != null) pendingSession.current = null; // a new walk started: it replaces any unrestored one
     else if (pendingSession.current) return; // don't overwrite the saved walk before it has been offered back
     const live = step != null && walk
-      ? { walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now(), ...keptWith(walk) } : null;
+      ? { walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now(), origin: walkOrigin.current, ...keptWith(walk) } : null;
     saveWalkSession(sessionKey, live ?? (ended && !complete ? ended : null));
   }, [step, arrived, skipped, ended, complete, walk?.id, sessionKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -2029,9 +2030,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         ? <PlanDetail walk={walk} when={walkWhen(walk, when)} planDay={planDay} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
             complete={complete} selected={selected}
             shareUrl={sharedWalk(catalogWalks, walk.id) ? walkLink(window.location.origin, walk.id) : null}
-            // a walk opened from a link: the heart keeps your own copy in your walks (it stays if they stop sharing)
-            favorite={linkShare && walk.id === `share:${linkShare.id}` ? savedIds.has(savedId(linkShare)) : favoriteIds.has(walk.id)}
-            onFavorite={linkShare && walk.id === `share:${linkShare.id}` ? () => saveForLater(linkShare) : () => updateProfile(old => ({ favorites: toggleFavorite(old.favorites, walk.id),
+            // someone's shared walk (by link or a friend's, also one kept over a reload): the heart keeps your own copy in
+            // your walks, which stays if they stop sharing (N3)
+            favorite={walk.shareId ? savedIds.has(savedId({ id: walk.shareId })) : favoriteIds.has(walk.id)}
+            onFavorite={walk.shareId ? () => saveForLater(linkShare?.id === walk.shareId ? linkShare : friendShares.find(share => share.id === walk.shareId) ?? shareFromWalk(walk))
+              : () => updateProfile(old => ({ favorites: toggleFavorite(old.favorites, walk.id),
               removed: withTombstone(old.removed, `fav:${walk.id}`, (old.favorites ?? []).includes(walk.id)) }))}
             onDirections={openDirections}
             onWithFriends={lobbyReady && userId && walk.stops.some(stop => stop.placeId) ? startLobby : null}

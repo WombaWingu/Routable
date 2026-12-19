@@ -108,3 +108,53 @@ test.describe("320×568, 200% text", () => {
     expect(order.indexOf("Resume walk")).toBeLessThan(order.indexOf("Start over")); // read and focused first
   });
 });
+
+// N2, N3, N10 (re-review 2026-12-19): a resumed walk records what it would have without the reload.
+const profileOf = page => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile") ?? "{}"));
+async function finishWalk(page) {
+  for (;;) {
+    const finish = page.getByRole("button", { name: "Finish the walk" });
+    if (await finish.isVisible()) { await finish.click(); return; }
+    const here = page.getByRole("button", { name: /^I’m here$/ });
+    if (await here.isVisible()) { await here.click(); continue; }
+    await page.getByRole("button", { name: /^Walk to / }).click();
+  }
+}
+
+test("N2: a suggested walk resumed after a reload records its route's distance, as it would have without the reload", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await page.getByRole("button", { name: "Pick a place" }).click();
+  await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^To Faneuil Hall/ }).click();
+  const miles = Number((await page.locator(".plan-meta").first().textContent()).match(/([\d.]+) mi walk/)[1]);
+  await walkToStop2(page);
+  const { walk: kept } = await session(page);
+  expect(kept.path?.length).toBeGreaterThan(1); // its route's line (the mock's line runs stop to stop)
+  await page.reload();
+  await expect(page.locator(".plan-meta").first()).toContainText(`${miles} mi walk`); // the same walk page as before
+  await page.getByRole("button", { name: "Resume walk" }).click();
+  await finishWalk(page);
+  await expect(page.locator(".finish-saved")).toBeVisible();
+  const [done] = (await profileOf(page)).completions;
+  expect(done.miles).toBe(miles);
+  expect(done.path).toEqual(kept.path);
+});
+
+test("N2, N3, N10: a friend's link walk resumed after a reload keeps its length, its heart saves it, and it's still counted as a link walk", async ({ page }) => {
+  const origins = [];
+  await fakeSupabase(page, { rpcs: { walk_share_by_link: ({ share_id }) => share_id === SHARE ? [share] : [] } });
+  await page.route(/\/rest\/v1\/walk_events/, route => { origins.push(JSON.parse(route.request().postData() || "{}").origin); return route.fulfill({ status: 201, body: "" }); });
+  await page.goto(`/?share=${SHARE}`);
+  await expect(page.getByText(/25 min with stops/).first()).toBeVisible();
+  await walkToStop2(page);
+  await page.reload();
+  await expect(page.getByText(/25 min with stops/).first()).toBeVisible(); // N2: durationMin kept
+  await page.getByRole("button", { name: "Add Harbor afternoon to favorites" }).click();
+  await expect.poll(() => profileOf(page).then(profile => (profile.customWalks ?? []).map(walk => walk.id))).toEqual([`saved:${SHARE}`]); // N3
+  await page.getByRole("button", { name: "Resume walk" }).click();
+  await finishWalk(page);
+  await expect.poll(() => origins.length).toBeGreaterThan(1);
+  expect(new Set(origins)).toEqual(new Set(["link"])); // N10: never "catalogue"
+});
