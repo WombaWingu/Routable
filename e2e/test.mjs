@@ -3,6 +3,8 @@
 // supabase.co host, are aborted here unless a spec answers them (e2e/fake-supabase.mjs). Google is already the mock.
 import { test as base, expect } from "@playwright/test";
 export const SUPABASE = /supabase\.(co|invalid)/;
+// the fake project playwright.config.mjs gives its server (E2E_SUPABASE_URL lets a run point at another fake)
+export const FAKE_SUPABASE_URL = process.env.E2E_SUPABASE_URL ?? "https://e2e.supabase.invalid";
 export const test = base.extend({
   page: async ({ page }, use) => {
     await page.route(SUPABASE, route => route.abort());

@@ -11,7 +11,7 @@ import { TRAVEL_MODES } from "./directions-panel";
 import { Icon } from "./icons";
 import { ConfirmStep } from "./confirm-step";
 import { matchSharedRoute } from "../lib/popular.mjs";
-import { addActiveExcursionStop, loadActiveExcursionStopIds, loggedExcursionDatabaseReady, peopleDraft, saveLoggedExcursion, startActiveExcursion, updateActiveExcursion, usablePhoto } from "../lib/log-excursion.mjs";
+import { addActiveExcursionStop, loadActiveExcursionStopIds, loggedExcursionDatabaseReady, peopleDraft, refusedPhotosMessage, saveLoggedExcursion, startActiveExcursion, updateActiveExcursion, usablePhoto } from "../lib/log-excursion.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
 
 const BUILDER_ROUTE_IDS = new Set(["log-builder"]);
@@ -648,6 +648,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
   }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [refused, setRefused] = useState([]); // photos this browser couldn't open, taken back out as soon as they were picked
   const back = () => onBack({ date, priceCategory, peopleText, comments, files: images.map(image => image.file) });
 
   useEffect(() => () => previewUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
@@ -655,6 +656,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
   function addImages(event) {
     const incoming = [...event.target.files];
     event.target.value = "";
+    setRefused([]);
     const valid = incoming.filter(usablePhoto);
     if (valid.length !== incoming.length) setError("Use image files no larger than 20 MB each.");
     const available = Math.max(0, 8 - images.length);
@@ -664,6 +666,12 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
       return { file, preview, id: crypto.randomUUID() };
     });
     setImages(current => [...current, ...next]);
+  }
+
+  // its thumbnail couldn't be drawn (a HEIC outside Safari, a broken file): it would fail at Save, so it goes now
+  function refuseImage(image) {
+    setRefused(files => files.includes(image.file) ? files : [...files, image.file]);
+    removeImage(image.id);
   }
 
   function removeImage(id) {
@@ -753,11 +761,12 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
           <span>+ Add images</span>
         </label>
         {images.length > 0 && <div className="log-photo-grid">
-          {images.map(image => <figure key={image.id}>
-            <img src={image.preview} alt="Photo to upload"/>
-            <button type="button" onClick={() => removeImage(image.id)} aria-label="Remove image">×</button>
+          {images.map((image, index) => <figure key={image.id}>
+            <img src={image.preview} alt={`Photo ${index + 1} of ${images.length}`} onError={() => refuseImage(image)}/>
+            <button type="button" onClick={() => removeImage(image.id)} aria-label={`Remove photo ${index + 1}`}>×</button>
           </figure>)}
         </div>}
+        {refused.length > 0 && <p className="log-save-error" role="alert">{refusedPhotosMessage(refused)}</p>}
         {!loggedExcursionDatabaseReady && <p className="log-database-note">Photo uploads aren’t set up here yet. Your walk still saves on this device without them.</p>}
       </section>
 

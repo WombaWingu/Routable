@@ -2,7 +2,10 @@
 // answered on the page, after e2e/test.mjs blocks Supabase, so these answers win. Nothing leaves the machine: every
 // request to the fake project is fulfilled here and its websockets are closed. It models only what the specs need:
 // eq/in filters, RLS as "your own rows", and activities_user_name_unique (one planned or active walk per name).
-import { SUPABASE } from "./test.mjs";
+import { FAKE_SUPABASE_URL, SUPABASE } from "./test.mjs";
+
+/** Where supabase-js keeps the session for the fake project, to start a page signed in. */
+export const authKey = `sb-${new URL(FAKE_SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
 
 const b64u = value => Buffer.from(JSON.stringify(value)).toString("base64url");
 export function sessionFor(user) {
