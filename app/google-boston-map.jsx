@@ -471,7 +471,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   // Also with a walk open: its park and T names come from the same data.
   const [unsearched, setUnsearched] = useState(0);
   const searchView = useRef(null);
-  const navigating = Boolean(navCamera) || cameraOwned;
+  const navigating = Boolean(navCamera) || camera.active; // not cameraOwned: a ref object is always truthy, which turned off place search for good
   const autoCells = autoNewCells({ following, navigating });
   const autoCellsRef = useRef(autoCells);
   autoCellsRef.current = autoCells;
@@ -483,8 +483,12 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       if (map.getZoom() < PLACES_MIN_ZOOM) { setUnsearched(0); return; }
       const bounds = map.getBounds(), center = map.getCenter();
       if (!bounds || !center) return;
-      const { north, south, east, west } = bounds.toJSON();
-      placesForView({ north, south, east, west }, [center.lat(), center.lng()], { maxNew }).then(({ places, failed, parkNamesFailed: parksDown, unsearched: left }) => {
+      const { north, south: mapSouth, east, west } = bounds.toJSON();
+      // phones: the sheet covers the bottom of the map, so search the part you can see (its center first)
+      // shortcut: wide screens search the whole map, though the side panel covers its left; measure the panel if that matters
+      const div = map.getDiv(), covered = div.clientWidth < 900 && div.clientHeight ? Math.min(.8, sheetInset(map) / div.clientHeight) : 0;
+      const south = mapSouth + (north - mapSouth) * covered;
+      placesForView({ north, south, east, west }, [(north + south) / 2, center.lng()], { maxNew }).then(({ places, failed, parkNamesFailed: parksDown, unsearched: left }) => {
         if (stale) return;
         if (parksDown) setParkNamesFailed(true);
         if (failed && !places.length) setNearbyFailed(true);
