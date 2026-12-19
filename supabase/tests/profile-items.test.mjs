@@ -85,6 +85,9 @@ const tooMany = await fails(() => put(A, Array.from({ length: 101 }, (_, i) => (
 ok("a batch over 100 items is refused whole", Boolean(tooMany), tooMany ?? "");
 const nullValue = await put(A, [{ key: "fav:nv", value: null }]);
 ok("a live item with no value is refused (deleted = no content, live = content)", nullValue[0].outcome === "invalid");
+const statuses = await put(A, ["in_progress", "completed", "ended_early", "logged", "interrupted"].map(status => ({ key: `walk:st-${status}`, value: { status } })));
+ok("a walk's status is in_progress, completed, ended_early or logged; 'interrupted' is refused (lead's decision, 19 Dec)",
+  statuses.slice(0, 4).every(x => x.outcome === "applied") && statuses[4].outcome === "invalid", statuses.map(x => x.outcome).join(","));
 
 // --- walk record (R7) and memories ----------------------------------------------------------------------------------------
 const W = "walk:7b0c2a8e-0000-4000-8000-000000000001";

@@ -23,7 +23,7 @@ create table if not exists public.profile_items (
   constraint profile_items_deleted_has_no_content check (deleted = (value is null)),
   constraint profile_items_value check (value is null or (jsonb_typeof(value) = 'object' and pg_column_size(value) <= 131072)),
   constraint profile_items_walk_status check (kind <> 'walk' or deleted
-    or value ->> 'status' in ('in_progress', 'completed', 'ended_early', 'interrupted', 'logged')),
+    or value ->> 'status' in ('in_progress', 'completed', 'ended_early', 'logged')),
   constraint profile_items_memory_walk check (kind <> 'memory' or deleted or value ->> 'walk' is null or value ->> 'walk' like 'walk:%')
 );
 create index if not exists profile_items_pull on public.profile_items (user_id, version);
