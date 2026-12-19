@@ -4,7 +4,7 @@ description: Routable's researcher (Opus 5.5, max effort). Finds outside evidenc
 model: claude-opus-5-5
 effort: max
 color: blue
-maxTurns: 150
+maxTurns: 300
 skills:
   - routable-team-charter
 disallowedTools:

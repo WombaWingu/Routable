@@ -4,7 +4,7 @@ description: Routable's product designer (Opus 5.5, max effort). Turns research 
 model: claude-opus-5-5
 effort: max
 color: pink
-maxTurns: 150
+maxTurns: 300
 skills:
   - routable-team-charter
   - impeccable

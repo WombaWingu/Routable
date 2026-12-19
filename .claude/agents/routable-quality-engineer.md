@@ -4,7 +4,7 @@ description: Routable's quality engineer (Opus 5.5, xhigh effort). Independently
 model: claude-opus-5-5
 effort: xhigh
 color: yellow
-maxTurns: 200
+maxTurns: 300
 skills:
   - routable-team-charter
 disallowedTools:

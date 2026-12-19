@@ -4,7 +4,7 @@ description: Routable's independent critical reviewer (Opus 5.5, max effort, rea
 model: claude-opus-5-5
 effort: max
 color: red
-maxTurns: 150
+maxTurns: 300
 skills:
   - routable-team-charter
 disallowedTools:
