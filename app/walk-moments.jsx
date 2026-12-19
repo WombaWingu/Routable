@@ -186,6 +186,7 @@ const SAVED = {
   saving: "Saving to your account…",
   synced: "Saved to your Boston",
   failed: "Saved on this phone. Couldn’t reach your account.",
+  offline: "Saved on this phone. It goes to your account when you’re back online.",
 };
 
 export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null, savedWhere = "device", onRetrySave }) {

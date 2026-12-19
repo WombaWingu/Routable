@@ -1,4 +1,5 @@
 import { test, expect } from "./test.mjs";
+import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 
 // A guest walks the whole thing: no account, no location, no photo.
 async function walkAll(page) {
@@ -82,4 +83,29 @@ test("where the walk is kept is said above the fold on a phone", async ({ page }
   await walkAll(page);
   const box = await page.locator(".finish-saved").boundingBox();
   expect(box.y + box.height).toBeLessThan(page.viewportSize().height - 80); // above the Done / Share bar
+});
+
+// F3 (durability spec, 2026-12-19): signed in, but the account can't be reached. "Saving to your account…" never
+// resolved. It now lasts at most 3 s, then says where the walk is, with Try again.
+test("signed in with the account unreachable: the finish says where the walk is within 3 s, never Saving for good", async ({ page }) => {
+  const me = fakeUser("acct-1");
+  await fakeSupabase(page, { account: me });
+  await page.route(/\/rest\/v1\//, route => route.abort("internetdisconnected")); // the account's data can't be reached
+  await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
+  await walkAll(page);
+  const saved = page.locator(".finish-saved");
+  await expect(saved).toBeVisible();
+  await expect(saved).toContainText("Saved on this phone. Couldn’t reach your account.", { timeout: 3500 });
+  await page.unroute(/\/rest\/v1\//); // the account is back: Try again reads it and saves the walk
+  await saved.getByRole("button", { name: "Try again" }).click();
+  await expect(saved).toContainText("Saved to your Boston", { timeout: 6000 });
+});
+
+test("signed in with the account reachable: the finish says Saved to your Boston", async ({ page }) => {
+  const me = fakeUser("acct-1");
+  const sb = await fakeSupabase(page, { account: me });
+  await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
+  await walkAll(page);
+  await expect(page.locator(".finish-saved")).toContainText("Saved to your Boston", { timeout: 6000 });
+  expect(sb.db.profile_state.length).toBe(1);
 });
