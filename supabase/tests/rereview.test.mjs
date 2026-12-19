@@ -48,25 +48,25 @@ const enrol = code => db.query(`insert into analytics.pilot_testers (code, joine
 
 // --- F25: a team prompt logged by code counts whether or not the start carried the code ----------------------------------
 {
-  await enrol("tst0001");
+  await enrol("tstaaaaaaa");
   const A = await account(), I = uuid(), I2 = uuid();
-  await seedEvents(db, walk(gateMinus(15), "freedom-trail", { install: I, user_id: A, tester: "tst0001" }));
-  await db.query(`insert into analytics.tester_prompts (code, prompted_on) values ('tst0001', $1)`, [gateMinus(6)]);
+  await seedEvents(db, walk(gateMinus(15), "freedom-trail", { install: I, user_id: A, tester: "tstaaaaaaa" }));
+  await db.query(`insert into analytics.tester_prompts (code, prompted_on) values ('tstaaaaaaa', $1)`, [gateMinus(6)]);
   await seedEvents(db, walk(gateMinus(5), "harborwalk", { install: I2, user_id: A }));   // second device, or after a sign-out: no code
   // (H1: the team's prompt is no longer a walk_sessions cue; it reaches every unit of the person through unit_prompts)
   const reach = (await q(`select population, unit, prompted_on::text d from analytics.unit_prompts order by 1`)).map(r => `${r.population}:${r.unit === A ? "A" : r.unit}:${r.d}`);
   const g = await gate();
   ok("F25: a start without the code, after a team prompt logged by that tester's code, is the team's (unit_prompts and the gate)",
-    reach.join() === `all traffic:A:${gateMinus(6)},enrolled testers:tst0001:${gateMinus(6)}` && g.f === 1 && g.s === 0, JSON.stringify({ reach, g }));
+    reach.join() === `all traffic:A:${gateMinus(6)},enrolled testers:tstaaaaaaa:${gateMinus(6)}` && g.f === 1 && g.s === 0, JSON.stringify({ reach, g }));
   await db.exec(`delete from public.analytics_events; delete from analytics.tester_prompts; delete from analytics.pilot_testers`);
 }
 
 // --- F26: one walk, one id; a start needs its walk_id; "different" doesn't depend on row order ------------------------------
 {
-  await enrol("aaaaaa1");
+  await enrol("aaaaaaaaab");
   const A = await account(), shareId = uuid();
-  await seedEvents(db, [...walk(gateMinus(20), `share:${shareId}`, { user_id: A, tester: "aaaaaa1", origin: "link" }),
-    ...walk(gateMinus(10), `saved:${shareId}`, { user_id: A, tester: "aaaaaa1", origin: "saved" })]);
+  await seedEvents(db, [...walk(gateMinus(20), `share:${shareId}`, { user_id: A, tester: "aaaaaaaaab", origin: "link" }),
+    ...walk(gateMinus(10), `saved:${shareId}`, { user_id: A, tester: "aaaaaaaaab", origin: "saved" })]);
   const ids = (await q(`select distinct walk_id from analytics.walk_sessions`)).map(r => r.walk_id);
   const a = await gate();
   const route = (await q(`select outcome from analytics.north_star_30d_different_route where person_id = $1`, [A]))[0]?.outcome;
@@ -80,15 +80,15 @@ const enrol = code => db.query(`insert into analytics.pilot_testers (code, joine
     [noId, noOrigin, noStatus].every(r => r.invalid === 1 && r.inserted === 0), JSON.stringify({ noId, noOrigin, noStatus }));
   await db.exec(`delete from public.analytics_events; delete from analytics.pilot_testers`);
   // (c) two walks finished on the first day, then the first of them again; only the walk_session order differs
-  await enrol("cccccc3"); await enrol("dddddd4");
+  await enrol("cccccccccc"); await enrol("dddddddddd");
   const C = await account(), D = await account();
   const lo = "00000000-0000-4000-8000-000000000001", hi = "ffffffff-ffff-4fff-bfff-ffffffffffff";
   const lo2 = "00000000-0000-4000-8000-000000000002", hi2 = "fffffffe-ffff-4fff-bfff-ffffffffffff";
   await seedEvents(db, [
-    ...walk(gateMinus(20), "freedom-trail", { user_id: C, tester: "cccccc3", ws: lo }), ...walk(gateMinus(20), "harborwalk", { user_id: C, tester: "cccccc3", ws: hi }),
-    ...walk(gateMinus(10), "freedom-trail", { user_id: C, tester: "cccccc3" }),
-    ...walk(gateMinus(20), "freedom-trail", { user_id: D, tester: "dddddd4", ws: hi2 }), ...walk(gateMinus(20), "harborwalk", { user_id: D, tester: "dddddd4", ws: lo2 }),
-    ...walk(gateMinus(10), "freedom-trail", { user_id: D, tester: "dddddd4" })]);
+    ...walk(gateMinus(20), "freedom-trail", { user_id: C, tester: "cccccccccc", ws: lo }), ...walk(gateMinus(20), "harborwalk", { user_id: C, tester: "cccccccccc", ws: hi }),
+    ...walk(gateMinus(10), "freedom-trail", { user_id: C, tester: "cccccccccc" }),
+    ...walk(gateMinus(20), "freedom-trail", { user_id: D, tester: "dddddddddd", ws: hi2 }), ...walk(gateMinus(20), "harborwalk", { user_id: D, tester: "dddddddddd", ws: lo2 }),
+    ...walk(gateMinus(10), "freedom-trail", { user_id: D, tester: "dddddddddd" })]);
   const per = async p => (await q(`select outcome from analytics.north_star_30d_different_route where person_id = $1`, [p]))[0]?.outcome;
   const oc = await per(C), od = await per(D), c = await gate();
   ok("F26(c): a later walk is 'different' only if it differs from every walk finished on the first day: both timelines read the same, and neither is a different walk",

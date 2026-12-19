@@ -323,8 +323,9 @@ create table if not exists analytics.team_users (user_id uuid primary key);
 create table if not exists analytics.team_installs (install_id uuid primary key);
 -- the pilot's dated prompt log: a tester was nudged by the team on that day (no free text)
 create table if not exists analytics.team_prompts (person_id uuid not null, prompted_on date not null, primary key (person_id, prompted_on));
--- enrolled pilot testers by code only (D3); which code is whose stays in the team's tester sheet, never here
-create table if not exists analytics.pilot_testers (code text primary key check (code ~ '^[a-z0-9]{6,12}$'), joined_on date not null);
+-- enrolled pilot testers by code only (D3); which code is whose stays in the team's tester sheet, never here. A code is 10
+-- random lowercase letters (decision 19; scripts/tester-codes.mjs), so nobody joins a tester by guessing one
+create table if not exists analytics.pilot_testers (code text primary key check (code ~ '^[a-z]{10}$'), joined_on date not null);
 -- the team knows a tester only by code, so a team prompt to a tester is logged by code (review F13)
 create table if not exists analytics.tester_prompts (code text not null references analytics.pilot_testers (code) on delete cascade,
   prompted_on date not null, primary key (code, prompted_on));
@@ -595,6 +596,11 @@ select p.population,
   count(s.unit) filter (where s.social) as of_which_from_link_or_feed_can_overlap,
   count(f.unit) filter (where today.d - f.first_on < 30) as finishers_inside_30_days,
   count(f.unit) filter (where s.unit is null and o.off_on is not null) as finishers_switched_off,
+  -- pre-registered beside the gate (decision 17; re-check L3): codes entered from the personal link, and re-entered in Profile
+  (select count(distinct e.tester) from analytics.events_eligible e where e.name = 'tester_code_entered' and e.props ->> 'via' = 'link'
+     and e.occurred_on <= date '2027-01-31' and (p.population = 'all traffic' or e.tester in (select code from analytics.pilot_testers))) as codes_entered_from_link,
+  (select count(distinct e.tester) from analytics.events_eligible e where e.name = 'tester_code_entered' and e.props ->> 'via' = 'profile'
+     and e.occurred_on <= date '2027-01-31' and (p.population = 'all traffic' or e.tester in (select code from analytics.pilot_testers))) as codes_reentered_in_profile,
   'existence, not a rate: counts with their denominators; window-open cases included; the two of_which counts can overlap '
     '(a tester counts under every cue they started from); a tester''s walks count from the enrolment day, the first day any of '
     'their browsers or accounts carried the code, by any of them (decision 19); unprompted: no team prompt dated from the '
@@ -606,6 +612,18 @@ left join seconds s on s.population = f.population and s.unit = f.unit
 left join off o on o.population = f.population and o.unit = f.unit
 group by p.population, today.d;
 comment on view analytics.gate_2027_01_31 is 'v1 2026-12-19 (decided): the memo''s gate (D2), enrolled testers by code (D3): finished a walk; then started a different walk on a later Boston day, unprompted (no team prompt dated from the first walk''s day through the start''s day), by 31 January 2027. A tester''s walks count from the enrolment day, the first day any of their browsers or accounts carried the code, by any of them (decision 19). Existence, not a rate.';
+
+-- Beside the gate (decision 19): per enrolled code, its enrolment day, how many people (accounts, guests or browsers
+-- without a session) and browsers it covers, and how often it was entered from the link or re-entered in Profile. A code
+-- covering more people than one tester has devices is someone else's walk counting as the tester's. No names.
+create or replace view analytics.gate_2027_01_31_codes as
+select t.code, min(u.counts_from) as enrolled_on, count(distinct u.person_id) as people,
+  (select count(distinct e.install_id) from analytics.events_eligible e where e.tester = t.code) as browsers,
+  (select count(*) from analytics.events_eligible e where e.tester = t.code and e.name = 'tester_code_entered' and e.props ->> 'via' = 'link') as link_entries,
+  (select count(*) from analytics.events_eligible e where e.tester = t.code and e.name = 'tester_code_entered' and e.props ->> 'via' = 'profile') as profile_entries
+from analytics.pilot_testers t left join analytics.units u on u.population = 'enrolled testers' and u.unit = t.code
+group by t.code;
+comment on view analytics.gate_2027_01_31_codes is 'v1 2026-12-19 (decided): beside the gate, per enrolled code: enrolment day, people and browsers covered, entries from the link and in Profile (decision 19; re-check L3). No names.';
 
 -- numerator / denominator for each metric, with the units not yet observed (window open, or switched off) apart. The
 -- north star has a line per population (review F30); the rest are all traffic (activation and social per browser).

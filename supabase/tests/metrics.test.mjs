@@ -70,29 +70,31 @@ const codes = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.str
   { ...ev(null, "app_opened", 0, { entry: "direct" }, "Bad Code"), user_id: undefined },
   { ...ev(null, "app_opened", 0, { entry: "direct" }, "alice@example.com"), user_id: undefined }])])).rows[0].j;
 const enrolBad = await db.query(`insert into analytics.pilot_testers (code, joined_on) values ('Not A Code', current_date)`).then(() => null, e => e.message);
-ok("D3: a tester code is 6-12 lowercase letters or digits, on events and in pilot_testers; anything else is refused",
-  codes.inserted === 1 && codes.invalid === 2 && /check constraint/.test(enrolBad ?? ""), `${JSON.stringify(codes)}; ${enrolBad}`);
+const enrolGuessable = await db.query(`insert into analytics.pilot_testers (code, joined_on) values ('pilot01', current_date)`).then(() => null, e => e.message);
+ok("D3: a tester code on events is 6-12 lowercase letters or digits; an enrolled one is exactly 10 random lowercase letters (decision 19), so 'pilot01' is refused",
+  codes.inserted === 1 && codes.invalid === 2 && /check constraint/.test(enrolBad ?? "") && /check constraint/.test(enrolGuessable ?? ""),
+  `${JSON.stringify(codes)}; ${enrolBad}; ${enrolGuessable}`);
 
 // --- D2: the 31 January gate (the memo's definition), testers only, all traffic secondary ---------------------------------
-await db.query(`insert into analytics.pilot_testers (code, joined_on) values ('tester01', $1), ('tester02', $1), ('tester03', $1), ('tester04', $1), ('tester05', $1), ('tester07', $1)`, [dayMinus(45)]);
+await db.query(`insert into analytics.pilot_testers (code, joined_on) values ('testercoda', $1), ('testercodb', $1), ('testercodc', $1), ('testercodd', $1), ('testercode', $1), ('testercodg', $1)`, [dayMinus(45)]);
 const T = {};
 for (const n of ["01", "02", "03", "04", "07", "08"]) T[n] = await person(`tester ${n}`);
 const N1 = await person("not a tester");
 const T1b = await person("tester 01 on a second device");
 await insert([
-  ...walk(T["01"], 20, { tester: "tester01" }), ...walk(T1b, 10, { walk_id: "harbor", status: null, tester: "tester01" }), // a different walk, started on another device
-  ...walk(T["02"], 40, { tester: "tester02" }), ...walk(T["02"], 10, { tester: "tester02" }),                            // the same walk again
-  ...walk(T["03"], 5, { tester: "tester03" }), ...walk(T["03"], 2, { walk_id: "harbor", origin: "today", status: null, tester: "tester03" }), // a day they picked
-  ...walk(T["04"], 20, { tester: "tester04" }), ...walk(T["04"], 10, { walk_id: "harbor", status: null, tester: "tester04" }),  // after a team prompt
-  ...walk(T["07"], 20, { tester: "tester07" }), ev(T["07"], "analytics_off", 15, {}, "tester07"),
+  ...walk(T["01"], 20, { tester: "testercoda" }), ...walk(T1b, 10, { walk_id: "harbor", status: null, tester: "testercoda" }), // a different walk, started on another device
+  ...walk(T["02"], 40, { tester: "testercodb" }), ...walk(T["02"], 10, { tester: "testercodb" }),                            // the same walk again
+  ...walk(T["03"], 5, { tester: "testercodc" }), ...walk(T["03"], 2, { walk_id: "harbor", origin: "today", status: null, tester: "testercodc" }), // a day they picked
+  ...walk(T["04"], 20, { tester: "testercodd" }), ...walk(T["04"], 10, { walk_id: "harbor", status: null, tester: "testercodd" }),  // after a team prompt
+  ...walk(T["07"], 20, { tester: "testercodg" }), ev(T["07"], "analytics_off", 15, {}, "testercodg"),
   ...walk(T["08"], 20, { tester: "notenrol" }), ...walk(T["08"], 10, { walk_id: "harbor", status: null, tester: "notenrol" }), // a code nobody enrolled
   ...walk(N1, 20), ...walk(N1, 10, { walk_id: "harbor", origin: "link", status: null }),
 ]);
 // the team knows a tester only by code (review F13), so a prompt to a tester is logged by code
-await db.query(`insert into analytics.tester_prompts (code, prompted_on) values ('tester04', $1)`, [dayMinus(12)]);
+await db.query(`insert into analytics.tester_prompts (code, prompted_on) values ('testercodd', $1)`, [dayMinus(12)]);
 // a different walk started after 31 January doesn't count (inserted as if received then)
 await db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, received_on, app_version, tester)
-  values ($1, gen_random_uuid(), $2, gen_random_uuid(), 0, 'walk_started', $3, '2027-02-01', '2027-02-01', 't', 'tester02')`,
+  values ($1, gen_random_uuid(), $2, gen_random_uuid(), 0, 'walk_started', $3, '2027-02-01', '2027-02-01', 't', 'testercodb')`,
   [dayUuidV7("2027-02-01"), T["02"], JSON.stringify({ walk_session: uuid(), walk_id: "harbor", source_kind: "premade", origin: "catalogue" })]);
 const gate = Object.fromEntries((await db.query(`select * from analytics.gate_2027_01_31`)).rows.map(r => [r.population, r]));
 const t = gate["enrolled testers"];

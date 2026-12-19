@@ -53,8 +53,8 @@ ok("after the prune, an event queued on another browser on the erasure day and s
   queued.ignored === 1 && after.inserted === 1 && kept.includes(E) && kept.includes(E14) && !kept.includes(E15), JSON.stringify({ queued, after, kept: kept.length }));
 
 // --- rule 2: the gate counts a tester under every cue, and says so ----------------------------------------------------------
-await db.query(`insert into analytics.pilot_testers (code, joined_on) values ('both01', $1)`, [gateMinus(30)]);
-const B = await account(), cB = { user_id: B, tester: "both01" };
+await db.query(`insert into analytics.pilot_testers (code, joined_on) values ('bothcuesaa', $1)`, [gateMinus(30)]);
+const B = await account(), cB = { user_id: B, tester: "bothcuesaa" };
 await seedEvents(db, [...walk(gateMinus(20), "freedom-trail", cB), ...walk(gateMinus(15), "harborwalk", { ...cB, origin: "today" }),
   ...walk(gateMinus(10), `share:${uuid()}`, { ...cB, origin: "link" })]);
 const row = (await q(`select * from analytics.gate_2027_01_31 where population = 'enrolled testers'`))[0];

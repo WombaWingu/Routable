@@ -5,6 +5,7 @@
 // 31 January it falls outside the gate (accounted for below).
 import { webcrypto } from "node:crypto";
 import { boot, actor, ok, dayUuidV7, seedEvents } from "./pglite.mjs";
+import { testerCode } from "../../scripts/tester-codes.mjs";
 
 const db = await boot();
 const as = actor(db);
@@ -35,7 +36,13 @@ const EXPECTED = {
   "all traffic": { people: 21, finished_a_walk: 21, started_a_different_walk: 8 + T7, of_which_after_own_cue_can_overlap: 1, of_which_from_link_or_feed_can_overlap: 1,
     finishers_inside_30_days: 18, finishers_switched_off: 1 },
 };
-const EXPECTED_CODE_ENTRIES = { link: 18, profile: 1 };   // pre-registered next to the gate (decision 17)
+const EXPECTED_CODE_ENTRIES = { link: 18, profile: 1 };   // pre-registered next to the gate (decision 17), as events
+// and on the gate itself (re-check L3), as codes: 17 entered from the link (T4's two devices are one code), 1 re-entered in
+// Profile (T8), the same on both rows (every code here is enrolled)
+const EXPECTED_GATE_CODES = { codes_entered_from_link: 17, codes_reentered_in_profile: 1 };
+// people and browsers per code, beside the gate (decision 19): T1 (the team device is excluded), T4 (two devices), T8 (Safari
+// cleared, then Profile), T13 (never opened the link), T18 (enrolled on its link's day)
+const EXPECTED_PER_CODE = { T1: [1, 1, 1, 0, 25], T4: [2, 2, 2, 0, 25], T8: [2, 2, 1, 1, 25], T13: [0, 0, 0, 0, null], T18: [1, 1, 1, 0, 20] };
 // the north star follows the same rules: P's second walk (prompted) and T18's enrolment walk (its first, as a tester) are
 // no success in any variant; T15's unprompted second walk is one in all four
 const EXPECTED_SUCCESS = { "all traffic P": [false, false, false, false], "all traffic A15": [true, true, true, true],
@@ -52,7 +59,7 @@ const walk = (who, on, walkId, opt) => {
   return [ev(who, "walk_started", { walk_session: ws, walk_id: walkId, source_kind: walkId.includes(":") ? "shared_copy" : "premade", origin: opt.origin ?? "catalogue" }, on, opt),
     ...(opt.completed === false ? [] : [ev(who, "walk_ended", { walk_session: ws, status: "completed", stops_reached: 4, stops_total: 4, ms_since_start: 3600000 }, on, opt)])];
 };
-const codes = Array.from({ length: 18 }, (_, i) => `pilot${String(i + 1).padStart(2, "0")}`);
+const codes = Array.from({ length: 18 }, testerCode);   // as the team makes them (scripts/tester-codes.mjs)
 await db.query(`insert into analytics.pilot_testers (code, joined_on) select unnest($1::text[]), $2`, [codes, day(45)]);
 const enter = (who, on, opt, via = "link") => ev(who, "tester_code_entered", { via }, on, opt);
 const rows = [];
@@ -146,5 +153,17 @@ const success = Object.fromEntries(await Promise.all(Object.entries(units).map(a
   (await q(`select outcome from analytics.north_star_30d_variants where population = $1 and unit = $2 order by variant`, [population, unit])).map(r => r.outcome.startsWith("succeeded"))])));
 ok("O7: the north star's variants: P's prompted walk and T18's enrolment walk are no success, T15's unprompted walk is (H1, decision 19)",
   JSON.stringify(success) === JSON.stringify(EXPECTED_SUCCESS), JSON.stringify(success));
+const gateCodes = Object.fromEntries((await q(`select population, codes_entered_from_link::int l, codes_reentered_in_profile::int p from analytics.gate_2027_01_31`))
+  .map(r => [r.population, { codes_entered_from_link: r.l, codes_reentered_in_profile: r.p }]));
+ok("O7: the gate shows codes entered from the link and re-entered in Profile, on both rows (re-check L3)",
+  ["enrolled testers", "all traffic"].every(p => JSON.stringify(gateCodes[p]) === JSON.stringify(EXPECTED_GATE_CODES)), JSON.stringify(gateCodes));
+const which = { T1: 0, T4: 3, T8: 7, T13: 12, T18: 17 };
+const perCode = Object.fromEntries(await Promise.all(Object.entries(which).map(async ([k, i]) => {
+  const r = (await q(`select people::int, browsers::int, link_entries::int, profile_entries::int, enrolled_on::text from analytics.gate_2027_01_31_codes where code = $1`, [codes[i]]))[0];
+  return [k, r && [r.people, r.browsers, r.link_entries, r.profile_entries, r.enrolled_on === null ? null : Math.round((Date.parse(gateDay) - Date.parse(r.enrolled_on)) / 864e5)]];
+})));
+const codeRows = (await q(`select count(*)::int n from analytics.gate_2027_01_31_codes`))[0].n;
+ok("O7: people and browsers per code, beside the gate: one row per enrolled code, no names (decision 19)",
+  codeRows === 18 && JSON.stringify(perCode) === JSON.stringify(EXPECTED_PER_CODE), JSON.stringify({ codeRows, perCode }));
 ok("O7: tester codes entered, by where (pre-registered beside the gate): 18 from the personal link, 1 re-entered in Profile",
   JSON.stringify(entries) === JSON.stringify(EXPECTED_CODE_ENTRIES), JSON.stringify(entries));
