@@ -149,7 +149,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Next: P0 wave 2
 
 - **In progress:**
-  - reviewer and quality engineer, in parallel: re-review and QA of fix pass 2 (`fix/p0-integrity` at `a52efc4`, Op 14), before the merge;
+  - quality engineer: QA of fix pass 2 (`fix/p0-integrity` at `a52efc4`, Op 14). The re-review is in (Op 18): merge after N1. Fix pass 3 starts when QA reports;
   - engineer: the sync re-review's fixes on `feat/p0-sync` (Op 17), tests first. Then the client spec, then the gate dry run (O7), with the expected rows written down before it runs.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -164,12 +164,57 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **Walking bar (decision 14):** specified (Op 15). It's built on a branch from `feat/phase1-engagement` once the fix branch merges. QA turns AC-1–19 into e2e tests, and the designer checks the build. It also closes L2.
 - **Analytics client next (O2):** `lib/analytics.mjs` can be built alongside the walking bar, because it's a new file. Its wiring into `app/page.jsx` waits for the walking bar. It starts once the client spec carries the re-review's changes (Op 17), and it's switched on only after the gate dry run (O7).
 - **Order of the builds:** analytics ships before the sync client, so the pilot's 32-day observation window isn't spent waiting (review O2, the lead's call).
-- **Merge order:** after fix pass 2 and QA, `fix/p0-integrity` merges into `feat/phase1-engagement` first. `feat/p0-sync` then takes that in before its client build, because both touch `app/page.jsx`.
+- **Merge order:** after fix pass 3 (Op 18), its re-check and QA, `fix/p0-integrity` merges into `feat/phase1-engagement` first. `feat/p0-sync` then takes that in before its client build, because both touch `app/page.jsx`.
 - **Then:** your before-the-build answers (9 and 12) and the spec review → build the sync foundation, tests first (PGlite for SQL), then the durability experience on top of it, as decided in 10 → independent review and QA → production steps one at a time with your approval.
 
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 18 · 2026-12-19 · Re-review of fix pass 2
+
+- **Critical reviewer** (fresh context, read-only), on `fix/p0-integrity` `0df2207..a52efc4`. Filed verbatim: `docs/reviews/2026-12-19-p0-fixes-rereview.md`.
+  - **Verdict: merge after one small fix (N1).**
+    - 13 of the 16 claims are met.
+    - Nothing it ran loses data.
+    - With a fixed clock, all 64 tracked e2e tests pass.
+  - **Met:** M1–M5, L1, L4, L5, F6, the events copy (R1.9) and P1–P3.
+  - **Partly met:**
+    - H2: walks restore, but a resumed walk records straight-line stats (N2), and its heart can save nothing (N3).
+    - F3: no longer stuck, but see N1 and N9.
+    - F9: fixed at 100% text, still cut at 150% and 200% (N4).
+  - **New, high:** N1. An account's first finished walk briefly says "Couldn't reach your account. Try again" while the save is succeeding. It's a regression: the 3-second timer isn't re-armed when the first save starts.
+  - **New, medium:**
+    - N2: a resumed walk records a straight-line distance (0.9 mi instead of 1.2 in its run).
+    - N3: the heart on a restored friend's walk saves nothing you can find.
+  - **New, low:**
+    - N4: the toast is still cut at large text.
+    - N5: a failed share link mid-walk hides the walk in progress.
+    - N6: e2e depends on the clock. Four tests fail after 16:45 Boston time.
+    - N7: a long file name overflows at 200% text.
+    - N8: dev only. Strict Mode revokes the photo previews.
+    - N9: "Couldn't reach" shows while the save is still trying, and drops the spec's "yet".
+    - N10: restored walks are logged as catalogue walks.
+    - N11: the avatar refusal sits under the tab bar, another L3 case.
+    - N12: cosmetic.
+  - **Outside the range:**
+    - X1: a saved walk can't be started. It has been that way since the first commit.
+    - X2: guests' finish line says "this phone", not "this browser".
+  - **Scores (0–4):**
+    - reliability 3 (was 2);
+    - accessibility 2;
+    - visual 3 (was 2);
+    - emotional clarity 2;
+    - privacy, cost and performance 3.
+- **The lead's checks:** read the code at `a52efc4` for N1, N3 and X1. Each cause is where the reviewer says it is.
+- **The lead's calls:**
+  - **One fix pass 3, after QA reports.** QA's findings go into the same pass, because editing the worktree now would disturb QA's run.
+  - **Fix pass 3 takes** N1–N10, N12, X1, X2 and O1, tests first.
+  - **N11 and L3 go with the walking bar,** which adds the bar-height variables.
+  - **N9:** past 3 s with the request still in flight, a calm still-trying line with no Try again. "Couldn't reach your account yet." shows only once the attempts fail.
+  - **X1:** Start walk becomes the main action on a saved walk, and Delete stays one tap away.
+  - **O2** (Resume is first in focus order but on the right visually) stays as it is.
+  - **Then** the reviewer re-checks only the fixes, QA re-runs, and the branch merges.
 
 ### Op 17 · 2026-12-19 · Re-review of the sync SQL fixes
 
