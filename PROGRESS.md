@@ -73,6 +73,7 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
       - **D1:** custom email sending from a domain you own, through a free email service.
         - You create that account, and you paste its key into Supabase's SMTP settings, because a key is a credential the team never enters.
         - The team gives you every other value and then checks it works.
+        - **19 Dec, 21:37 UTC:** the founder saved the SMTP settings. The Auth logs show the configuration reloading and the email limit moving off the built-in sender's 2 an hour. The test sign-up is still to come; at 21:39 there had been no sign-up or email since the morning.
         - **Unsettled:** whether a guest becoming an account by email needs "manual linking" turned on.
           - Supabase's anonymous sign-in guide says converting a guest needs it.
           - The engineer reads the identity-linking guide as needing it only for OAuth.
@@ -195,7 +196,16 @@ Template for each entry: requirements · agents · research and sources · alter
   - The SQL suites at `2517734`, in a separate scratch copy: 114/114 on 17.5.
   - The manual-linking point is disputed between Supabase's two guides (decision 15). It's unsettled until tested.
 - **Not done:** any client code (`lib/analytics.mjs`); F12's erasure tally; the F17 test with two connections at once, which needs a local Supabase stack or a paid branch; pruning.
-- **Now:** the engineer is adding the walking bar's events (spec section 14) to the allowlist. The critical reviewer then re-reviews the whole range.
+- **Addendum** (`1080f9f`, `9895657`):
+  - The walking bar's 10 events are in the allowlist, with a rule for each prop: an enum, or a whole number. The test failed first: 9 valid events were refused, and 4 bad values got through.
+  - The lead accepted three renames against the bar spec's section 14, and edited the spec to match:
+    - `minutes_away` replaces `minutes_since_end`;
+    - `reload` covers a reopen;
+    - a replace end is `reason: replaced`, with no `where`.
+  - Sign-out now sends the queue first, under the session that's still valid (spec text).
+  - The engineer's counts: SQL 115/115, `npm test` 384 + 7.
+  - Follow-up: the older events' count props still accept any token.
+- **Now:** the critical reviewer re-reviews `8633480..9895657`.
 - **Production:** untouched. m1 and m2 are to be applied together, after review, with the user's yes.
 
 ### Op 15 · 2026-12-19 · Walking bar spec (decision 14)

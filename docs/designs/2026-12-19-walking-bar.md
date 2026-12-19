@@ -437,17 +437,17 @@ All motion uses CSS transitions, not keyframes, so any of it reverses from where
 
 ## 14. Analytics events
 
-Counts and enums only: no titles, stop names, coordinates or emails (as durability 13).
+Counts and enums only: no titles, stop names, coordinates or emails (as durability 13). **As built in the allowlist on `feat/p0-sync` (`1080f9f`), accepted by the lead on 19 Dec.** The database refuses any other value. `reload` covers a reopen too, because the app can't tell them apart. All of these events also carry `walk_session`.
 
 | Event | When | Properties |
 |---|---|---|
 | `walk_left` | The walk view is left while the walk is on | `via` (all_walks / back / tab / link / other) |
-| `walk_resumed` (extends durability's) | Resume | `where` (bar / list_card / link / reopen / finish / walk_page), `minutes_away` (bucketed) |
+| `walk_resumed` (extends durability's) | Resume | `where` (bar / list_card / link / reload / finish / walk_page), `minutes_away` (0_1 / 2_7 / 8_30 / 31_plus; it replaces durability's `minutes_since_end`) |
 | `walk_end_opened` (extends) | An End ask opens | adds `where` (walk / bar) |
-| `walk_ended` (extends) | End walk, Finish or a replace | adds `where` (walk / bar / replace); `reason` gains `replaced` |
-| `walk_replace_asked` | The replace ask shows | `via` (start / link / walk_this / lobby / profile), `stops_reached` |
+| `walk_ended` (extends) | End walk, Finish or a replace | adds `where` (walk / bar); `reason` gains `replaced`. A replace end has `reason: replaced` and no `where` |
+| `walk_replace_asked` | The replace ask shows | `via` (start / link / walk_this / lobby / profile), `stops_reached` (a whole number) |
 | `walk_replace_confirmed` / `walk_replace_cancelled` | Start this walk instead / Cancel | `via`, `stops_reached` |
-| `walk_restored` | A reload or reopen restores a walk that was on | `minutes_since_save` (bucketed), `landing` (walk / link) |
+| `walk_restored` | A reload or reopen restores a walk that was on | `minutes_since_save` (the same buckets), `landing` (walk / link) |
 
 These measure whether people browse mid-walk and come back (`walk_left` against `walk_resumed`), and whether the replace ask prevents unwanted ends (cancel rate).
 
