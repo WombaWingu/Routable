@@ -114,6 +114,7 @@ const asPlace = stop => ({
 const LEG_MODES_KEY = "routable.legModes.v1";
 const BUZZ_KEY = "routable.buzz.v1"; // "off" when someone turned turn buzzes off
 const supabaseReady = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+const WALK_STILL_ON = "Your walk is still on. Tap End to stop it.";
 
 // Build from here: which of the map's place icons count for each intent, and what to search Google Maps for instead.
 const INTENT_ICONS = { eat: ["restaurant", "cafe", "bakery"], hang: ["cafe", "bar", "park", "books", "shopping"],
@@ -1116,7 +1117,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }
 
   // Ending keeps where you were, so Resume (the toast, then a line on the walk page) brings it back as it was.
-  // It's dropped when you start the walk again, finish it, or open another walk.
+  // It's dropped when you start a walk (this one or another: one walk at a time) or finish it. Opening other walks
+  // keeps it, so it's still there on its own page and after a reload.
   const [ended, setEnded] = useState(null); // { walkId, step, arrived, run, at }
   const endedHere = ended && walk?.id === ended.walkId && step === null && !complete && view === "detail" ? ended : null;
   function endWalk() {
@@ -1141,19 +1143,24 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // The walk is kept on this phone per account; it's cleared on finish or when no walk is in progress.
   const sessionKey = walkSessionKey(userId);
   const pendingSession = useRef(undefined); // undefined: not read yet; null: nothing to restore
+  const linkAtLoad = useRef(null); // the ?walk= this page opened with, read before its handler clears it
   useEffect(() => {
-    if (pendingSession.current === undefined) pendingSession.current = loadWalkSession(sessionKey);
+    if (pendingSession.current === undefined) {
+      pendingSession.current = loadWalkSession(sessionKey);
+      linkAtLoad.current = walkIdFromSearch(window.location.search);
+    }
     const saved = pendingSession.current;
     const savedWalk = saved && allWalks.find(item => item.id === saved.walkId);
     if (!savedWalk) return; // its walk may still be loading
     pendingSession.current = null;
     if (saved.step >= savedWalk.stops.length) return; // the walk changed
+    setEnded(saved); // kept either way: Resume is on its page even when a link opens another walk first
     // a reload on the walk's own link (?walk=) is the same walk: still offer it back; a link to another walk wins
-    if (selectedWalkId && selectedWalkId !== saved.walkId) return;
-    if (!selectedWalkId && view !== "list") return;
+    const linked = selectedWalkId ?? linkAtLoad.current;
+    if (linked && linked !== saved.walkId) return;
+    if (!linked && view !== "list") return;
     setSelectedWalkId(saved.walkId);
     setView("detail");
-    setEnded(saved);
   }, [allWalks]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (step != null) pendingSession.current = null; // a new walk started: it replaces any unrestored one
@@ -1190,18 +1197,33 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     return () => clearTimeout(timer);
   }, [skipToast]);
 
+  // Only End ends a walk. Whatever else would leave one in progress (the Map tab, a walk opened from Profile, the
+  // Feed or the map) brings you back to it and says so, as Back does.
+  function keepWalkOn() {
+    if (step == null) return false;
+    setShowProfile(false);
+    setShowFeed(false);
+    setShowLog(false);
+    setView("detail");
+    setLocationStatus(WALK_STILL_ON);
+    collapseSheet();
+    return true;
+  }
+
+  // false: a walk is in progress, so nothing changed (you're back on it)
   function changeRoute(id) {
-    setEnded(null);
+    if (keepWalkOn()) return false;
     setSelectedWalkId(id);
     resetWalkInteraction();
+    return true;
   }
 
   function openMapScreen() {
+    if (!changeRoute(null)) return;
     setShowProfile(false);
     setShowFeed(false);
     setShowLog(false);
     setView("list");
-    changeRoute(null);
     collapseSheet();
   }
 
@@ -1322,8 +1344,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   function openWalk(id, expand = false, completionId = null, origin = "catalogue") {
     if (view === "list") rememberSearch();
     if (!allWalks.some(item => item.id === id)) return false;
+    if (!changeRoute(id)) return true; // mid-walk: back on the walk in progress
     walkOrigin.current = origin;
-    changeRoute(id);
     setSelectedCompletionId(completionId);
     setView("detail");
     setShowProfile(false);
@@ -1872,7 +1894,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     if (view === "edit") { cancelEditing(); return; }
     if (step != null) { // say why nothing closed: the walk is ended with End, never by Back
       window.history.pushState({ routable: true }, "", layerHref.current); pushedLayers.current += 1;
-      setLocationStatus("Your walk is still on. Tap End to stop it.");
+      setLocationStatus(WALK_STILL_ON);
       return;
     }
     changeRoute(null); setView("list"); collapseSheet();

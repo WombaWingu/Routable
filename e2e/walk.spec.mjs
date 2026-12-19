@@ -81,3 +81,52 @@ test("the walking strip names where you're going, and Next turn sits by the thum
   await page.getByRole("button", { name: "Show the card" }).click();
   await expect(page.getByRole("button", { name: /^Stops · Then: Hatch Shell/ })).toBeVisible();
 });
+
+// Only End ends a walk: on a wide screen the tab bar stays beside a walk in progress, so every way out of it is checked.
+test.describe("a walk in progress on a wide screen", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  const TRAIL = "/?walk=freedom-trail-lite";
+  const session = page => page.evaluate(() => JSON.parse(localStorage.getItem("routable.walkSession.v1.guest") ?? "null"));
+  async function startTrail(page) {
+    await page.goto(TRAIL);
+    await page.getByRole("button", { name: "Start walk" }).click();
+    await page.getByRole("button", { name: "I’m here" }).click();
+    await page.getByRole("button", { name: "Walk to Granary Burying Ground" }).click();
+    await expect.poll(() => session(page).then(saved => saved?.step)).toBe(1);
+  }
+  const stillOn = async page => {
+    await expect(page.getByText("Your walk is still on. Tap End to stop it.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "End" })).toBeVisible();
+    expect((await session(page))?.walkId).toBe("freedom-trail-lite");
+  };
+
+  test("the Map tab keeps the walk, and a reload still offers Resume", async ({ page }) => {
+    await startTrail(page);
+    await page.getByRole("button", { name: "Map" }).click();
+    await stillOn(page);
+    await expect(page.getByRole("heading", { name: "Find a walk" })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Resume walk" })).toBeVisible();
+  });
+
+  test("a walk opened from the Feed doesn't replace the walk in progress", async ({ page }) => {
+    await startTrail(page);
+    await page.getByRole("button", { name: "Feed" }).click();
+    await page.locator(".routable-picks button").first().click();
+    await stillOn(page);
+  });
+
+  test("after a reload, the Map tab and a link to another walk leave it resumable", async ({ page }) => {
+    await startTrail(page);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Resume walk" })).toBeVisible();
+    await page.getByRole("button", { name: "Map" }).click(); // not resumed yet: Map goes to the list, the walk waits
+    await expect.poll(() => session(page).then(saved => saved?.walkId)).toBe("freedom-trail-lite");
+    await page.goto("/?walk=esplanade-sunset-loop"); // a link to another walk opens it, and the trail waits
+    await expect(page.getByRole("button", { name: "Start walk" })).toBeVisible();
+    await expect.poll(() => session(page).then(saved => saved?.walkId)).toBe("freedom-trail-lite");
+    await page.goto("/");
+    await page.getByRole("button", { name: "Resume walk" }).click();
+    await expect(page.locator("#walk-title")).toHaveText("Granary Burying Ground");
+  });
+});
