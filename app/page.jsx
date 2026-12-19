@@ -61,7 +61,7 @@ import { LobbyBar, WithFriends } from "./lobby-bar";
 import { InviteSheet, JoinSheet } from "./lobby-sheets";
 import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
 import { excursionSession } from "../lib/log-excursion.mjs";
-import { deleteHistory, exportHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, recordWalkEvent, walkSource, withTombstone } from "../lib/profile-sync.mjs";
+import { deleteHistory, exportHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, recordWalkEvent, remoteShape, sameProfile, walkSource, withTombstone } from "../lib/profile-sync.mjs";
 import { newAreas, routablePicks, walkedAreas, walksFromHere } from "../lib/your-boston.mjs";
 import { discoverPicks, tasteDetail, tasteOf } from "../lib/discover.mjs";
 import { addList, listsWith, removeList, toggleInList } from "../lib/lists.mjs";
@@ -732,6 +732,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       .catch(() => {}); // offline: stays on this browser's copy and tries again next time Planner mounts
     return () => { active = false; };
   }, [client, userId, profileLoaded, historySynced]);
+  useEffect(() => {
+    if (!historySynced) return;
+    const back = () => { if (document.visibilityState === "visible") setHistorySynced(false); }; // pulls and merges again
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [historySynced]);
   // Where your history is, said on the finish card: "device" (a guest, or no account set up), "saving", "synced",
   // "failed" (kept on this phone; Try again, or it goes up by itself when the connection is back).
   const [syncState, setSyncState] = useState("saving");
@@ -741,7 +747,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
     let active = true;
     setSyncState("saving");
     const timer = setTimeout(() => {
-      pushProfile(client, userId, profile).then(() => active && setSyncState("synced"), () => active && setSyncState("failed"));
+      pushProfile(client, userId, profile).then(merged => {
+        if (!active) return;
+        setSyncState("synced");
+        // another phone added something: show it here too (only when it differs, or this would save forever)
+        if (!sameProfile(merged, profile)) setProfile(old => mergeProfiles(old, remoteShape(merged)));
+      }, () => active && setSyncState("failed"));
     }, 1500);
     return () => { active = false; clearTimeout(timer); };
   }, [client, userId, profile, historySynced, syncTry]);

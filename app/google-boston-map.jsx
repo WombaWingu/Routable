@@ -457,13 +457,16 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const closeUp = zoom >= PHOTO_ZOOM;
   const showPlaces = !focused && !nearbyFailed && zoom >= PLACES_MIN_ZOOM;
   // From zoom 15 (where our place data loads) park and T names are ours, on top of everything; Google's are off.
-  const ourTopNames = !nearbyFailed && !parkNamesFailed && zoom >= PLACES_MIN_ZOOM;
+  // Our markers only where this view was searched (a tap on "Search this area"); elsewhere Google's own place icons,
+  // which come with the map at no extra cost and open the same place card when tapped.
+  const ownMarkers = showPlaces && nearby.length > 0;
+  const ourTopNames = ownMarkers && !parkNamesFailed;
   useEffect(() => {
     if (!context) return;
     const styles = MAP_STYLES[theme];
-    const base = focused ? styles.walkOpen : nearbyFailed ? styles.googleIcons : styles.explore;
+    const base = focused ? styles.walkOpen : ownMarkers ? styles.explore : styles.googleIcons;
     context.map.setOptions({ styles: ourTopNames ? [...base, ...HIDE_GOOGLE_PARK_T_NAMES] : base, clickableIcons: !focused });
-  }, [context, focused, nearbyFailed, ourTopNames, theme]);
+  }, [context, focused, ownMarkers, ourTopNames, theme]);
 
   // Places for the area on screen (lib/nearby-places.mjs keeps each searched cell for the page). Searches are billed:
   // once the map has sat still for SETTLE_MS it searches one new cell on its own, none while the camera follows you
