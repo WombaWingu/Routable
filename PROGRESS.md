@@ -135,7 +135,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Next: P0 wave 2
 
 - **In progress:**
-  - engineer: fix pass 2 on `fix/p0-integrity`, everything in the review that needs no decision, plus F3, F6, F9, the events copy and e2e safety (Op 12);
+  - reviewer and quality engineer, in parallel: re-review and QA of fix pass 2 (`fix/p0-integrity` at `a52efc4`, Op 14), before the merge;
   - engineer: the spec review's SQL fixes on `feat/p0-sync`, tests first, then the spec revision (Op 13);
   - designer: the walking bar (decision 14);
   - a second critical reviewer, in a fresh context: independent review of the two specs before any build;
@@ -156,6 +156,24 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 14 · 2026-12-19 · Fix pass 2 done; re-review and QA started
+
+- **Engineer** (`fix/p0-integrity`): 13 commits, `0df2207..a52efc4`, 37 files, +746 / −100. Each fix came with a test that failed first. The engineer's report:
+  - **Fixed:** M1, M2, M3, H2, L1, M4, M5 with L4, L5, F6, F9, F3, the events copy, and P1–P3.
+  - **Test counts:** `npm test` went from 280 + 7 to 294 + 7. `npm run e2e` gives 64 passed, 0 failed, on the suite's own server. `npm run build` succeeds.
+- **The lead's checks:**
+  - `npm test` re-run: 294/294 and 7/7.
+  - The tree is clean, with no tracked screenshot changes.
+  - The diff holds no key and no production address.
+  - `playwright.config.mjs` now starts its own server on :3197 against `https://e2e.supabase.invalid` with a fake key, and never reuses :3000. That closes the hazard of the suite hitting the founder's production-wired server.
+- **Known limits** (from the engineer's report; not yet verified):
+  - **Not done:** L2 (the lead's call); H1 (it comes with the walking bar); L3 (the tab bar covers the events sheet's buttons at 320 px); L6; older uploads.
+  - **Not covered by any test:** the offline wording on the finish card; on a device, whether iOS hands over a JPEG instead of a HEIC.
+  - **Restored walks** are drawn as straight lines between stops (marked `shortcut:` in the code).
+  - **M1 edge case:** an old custom walk can still be deleted by title (marked `shortcut:`).
+  - **F11, observed once:** a signed-in deep link to `/?walk=…` lands on the walk list. QA is asked to reproduce it; it needs an owner.
+- **Now:** the critical reviewer re-reviews `0df2207..a52efc4` against its own findings, and the quality engineer runs the final verification and the affected journeys. Both are independent and run in parallel.
 
 ### Op 13 · 2026-12-19 · Independent review of the sync and analytics specs
 
