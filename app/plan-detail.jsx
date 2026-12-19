@@ -473,7 +473,7 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
         ? <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>
         // the first stop is shut right now: planning a day leads, and starting is still one tap away
         : closedFirst
-        ? <><button type="button" className="plan-secondary" disabled={savingCompletion} onClick={onAdvance}>Start anyway</button>
+        ? <><button type="button" className="plan-secondary" disabled={savingCompletion} onClick={onAdvance}>Start now</button>
             <button type="button" className="plan-primary" onClick={onPickDay}>Pick a day</button></>
         : <button type="button" className="plan-primary" disabled={savingCompletion} onClick={onAdvance}>
             {!walking ? "Start walk" : hereLabel(company)}

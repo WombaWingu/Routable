@@ -31,3 +31,25 @@ test("a walk's detail says whether its places are open when you'd arrive", async
   await page.goto("/?walk=cannoli-showdown");
   await expect(page.locator(".plan-hours").first()).toBeVisible();
 });
+
+test("a Right now card shows its walk, and tapping the card opens it (Not for me is only the corner ×)", async ({ page }) => {
+  await home(page);
+  const card = page.getByRole("button", { name: /^Good for right now/ });
+  const hide = page.getByRole("button", { name: /^Not for me: hide/ }).first();
+  const [c, h] = [await card.boundingBox(), await hide.boundingBox()];
+  expect(h.width).toBeLessThanOrEqual(48);
+  expect(h.height).toBeLessThanOrEqual(48);
+  await expect(card).toBeVisible();
+  await card.click({ position: { x: 20, y: c.height / 2 } });
+  await expect(page.getByRole("button", { name: "Start walk" })).toBeVisible();
+});
+
+test("a walk's collapsed sheet shows where to meet in full, above the button bar", async ({ page }) => {
+  for (const walk of ["cannoli-showdown", "esplanade-sunset-loop", "first-week-in-boston", "bu-beach-to-smoot-bridge"]) {
+    await page.goto(`/?walk=${walk}`);
+    await page.waitForTimeout(500);
+    const meet = await page.getByText(/^Meet at/).boundingBox();
+    const bar = await page.locator(".plan-bar").boundingBox();
+    expect(meet.y + meet.height, walk).toBeLessThanOrEqual(bar.y);
+  }
+});
