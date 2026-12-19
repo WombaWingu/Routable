@@ -577,6 +577,7 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 6. **Tester codes** (D3): a personal `?tester=` link, `analytics.pilot_testers` with no names, and a gate that counts only enrolled codes.
 7. **Switching off** (D4): one last `analytics_off`, then nothing, and "not observed" in every view.
 8. **Analytics ships before the sync client** (O2, the lead).
+   - **The app stops writing `walk_events` once the analytics client ships** (the lead, 19 Dec): `walk_started` and `walk_ended` carry the same facts. Until then the table has a daily cap of 200 rows per person, counted by the server's insert time (`20261219190200_walk_events_daily_cap.sql`, re-review F35). Existing rows stay the person's own log, for export and "Delete my walk history".
 9. **Pilot testers stay guests** (decision 17): no accounts at enrolment; a tester can re-enter their code in Profile, and `tester_code_entered` counts how often (§3).
 10. **The lead's calls on the re-review:** the visitor cap at pilot scale (10,000 a day); the anonymous-user cleanup held until F32 was fixed; m2 applied after these fixes, and analytics switched on only after O7 passes; m1 waits for the sync client.
 
@@ -584,8 +585,7 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 1. **Retention:** run the prune by hand each month, or approve enabling `pg_cron` for it?
 2. **Team lists:** insert the team's account ids and install ids into `analytics.team_users` and `analytics.team_installs` (a production write).
 3. **Tester enrolment:** insert each tester's code into `analytics.pilot_testers` as they're enrolled (a production write, codes only).
-4. **`walk_events`:** stop writing it once analytics is verified (also listed in the companion)?
-5. **Deploy:** apply this migration (it no longer needs the companion's), then deploy with `NEXT_PUBLIC_ANALYTICS=on` for the production build only, once O7 has passed.
+4. **Deploy:** apply this migration (it no longer needs the companion's), then deploy with `NEXT_PUBLIC_ANALYTICS=on` for the production build only, once O7 has passed.
 
 ---
 
