@@ -45,8 +45,8 @@ await insert(A, [ev("walk_opened", { walk_id: "esplanade", source: "catalogue", 
 const aRow = (await db.query(`select user_id from public.analytics_events where name = 'walk_opened'`)).rows[0];
 ok("a signed-in event carries the session's user id, set by the database", aRow.user_id === A);
 const anonRead = await fails(() => as(null, `select * from public.analytics_events`));
-const direct = await fails(() => as(null, `insert into public.analytics_events (event_id, install_id, session_id, seq, name, occurred_on, app_version) values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 0, 'feed_opened', current_date, 't')`));
-ok("direct table writes are refused; log_events() is the only way in", Boolean(direct), direct ?? "");
+const direct = await fails(() => as(null, `insert into public.analytics_events (event_id, install_id, session_id, seq, name, occurred_on, app_version) values ('${dayUuidV7(today)}', gen_random_uuid(), gen_random_uuid(), 0, 'feed_opened', current_date, 't')`));
+ok("direct table writes are refused; log_events() is the only way in", /permission denied/.test(direct ?? ""), direct ?? "");
 const authRead = await fails(() => as(A, `select * from public.analytics_events`));
 const authUpd = await fails(() => as(A, `update public.analytics_events set name = 'x'`));
 ok("insert-only: neither visitors nor accounts can read or change events", Boolean(anonRead) && Boolean(authRead) && Boolean(authUpd));
@@ -77,8 +77,14 @@ const dRes = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.stri
 ok("the durability spec's events (§13) are accepted with their props", dRes.inserted === 4 && dRes.invalid === 0, JSON.stringify(dRes));
 const mixed = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.stringify([rejects["free text (spaces)"], ev("feed_opened", {})])])).rows[0].j;
 ok("one invalid event is skipped and counted; the valid one in the same batch is kept", mixed.inserted === 1 && mixed.invalid === 1, JSON.stringify(mixed));
+const msHex = (Date.parse(`${today}T00:00:00Z`) + 49_032_345).toString(16).padStart(12, "0"); // 13:37:12.345 UTC
+const timeOfDayIds = [`${msHex.slice(0, 8)}-${msHex.slice(8)}${dayUuidV7(today).slice(13)}`, uuid()]; // a full-millisecond v7, a random v4
+const timed = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.stringify(timeOfDayIds.map(event_id => ev("feed_opened", {}, { event_id })))])).rows[0].j;
+const timedKept = (await db.query(`select count(*)::int n from public.analytics_events where event_id = any($1::uuid[])`, [timeOfDayIds])).rows[0].n;
+ok("an event_id whose first 48 bits aren't a midnight (a full-millisecond UUIDv7, a random v4) is skipped and counted",
+  timed.invalid === 2 && timed.inserted === 0 && timedKept === 0, `${JSON.stringify(timed)}; kept ${timedKept}`);
 await db.exec(`insert into public.analytics_events (event_id, install_id, session_id, seq, name, props, occurred_on, app_version)
-  select gen_random_uuid(), '${INSTALL}', '${SESSION}', g, 'feed_opened', '{}', current_date, 'cap' from generate_series(1, 1100) g`);
+  select overlay(gen_random_uuid()::text placing '${dayUuidV7(today).slice(0, 13)}' from 1 for 13)::uuid, '${INSTALL}', '${SESSION}', g, 'feed_opened', '{}', current_date, 'cap' from generate_series(1, 1100) g`);
 const capped = (await db.query(`select count(*)::int n from public.analytics_events where install_id = $1`, [INSTALL])).rows[0].n;
 ok("a flood from one install is capped at 1,000 a day, dropped quietly", capped === 1000, `${capped} kept`);
 
@@ -110,8 +116,8 @@ const walk = (user, install, startedAgo, status, { origin = "catalogue", prompt 
   const s = uuid();
   const start = { walk_session: s, walk_id: "esplanade", source_kind: "premade", origin, ...(prompt ? { prompt } : {}) };
   return [
-    { event_id: uuid(), install_id: install, user_id: user, session_id: uuid(), seq: 1, name: "walk_started", props: start, occurred_on: dayMinus(startedAgo), app_version: "t" },
-    ...(status ? [{ event_id: uuid(), install_id: install, user_id: user, session_id: uuid(), seq: 2, name: "walk_ended",
+    { event_id: dayUuidV7(dayMinus(startedAgo)), install_id: install, user_id: user, session_id: uuid(), seq: 1, name: "walk_started", props: start, occurred_on: dayMinus(startedAgo), app_version: "t" },
+    ...(status ? [{ event_id: dayUuidV7(dayMinus(endedAgo)), install_id: install, user_id: user, session_id: uuid(), seq: 2, name: "walk_ended",
       props: { walk_session: s, status, stops_reached: reached, stops_total: 4, ms_since_start: ms }, occurred_on: dayMinus(endedAgo), app_version: "t" }] : []),
   ];
 };
@@ -128,7 +134,7 @@ await add("P8 second team-prompted", (u, i) => [...walk(u, i, 40, "completed"), 
 await add("P9 internal device", (u, i) => [...walk(u, i, 40, "completed"), ...walk(u, i, 30, "completed")].map(r => ({ ...r, internal: true })));
 await add("P11 resumed: ended early, then completed", (u, i) => {
   const [s1, e1] = walk(u, i, 40, "ended_early", { reached: 1 });
-  return [s1, e1, { ...e1, event_id: uuid(), props: { ...e1.props, status: "completed", stops_reached: 4 } }, ...walk(u, i, 32, "completed")];
+  return [s1, e1, { ...e1, event_id: dayUuidV7(e1.occurred_on), props: { ...e1.props, status: "completed", stops_reached: 4 } }, ...walk(u, i, 32, "completed")];
 });
 // P10: first walk as a guest (anonymous id) on install Z, second as the account the guest later signed in to on Z
 const Z = uuid();
@@ -141,7 +147,7 @@ await db.query(`insert into public.analytics_events (event_id, install_id, user_
   select event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, coalesce(internal, false)
   from jsonb_to_recordset($1::jsonb) as x(event_id uuid, install_id uuid, user_id uuid, session_id uuid, seq int, name text, props jsonb, occurred_on date, app_version text, internal boolean)`, [JSON.stringify(rows)]);
 // activation: first app open, then a first walk start within 7 days
-const open = (user, ago) => ({ event_id: uuid(), install_id: uuid(), user_id: user, session_id: uuid(), seq: 0, name: "app_opened", props: { entry: "direct" }, occurred_on: dayMinus(ago), app_version: "t" });
+const open = (user, ago) => ({ event_id: dayUuidV7(dayMinus(ago)), install_id: uuid(), user_id: user, session_id: uuid(), seq: 0, name: "app_opened", props: { entry: "direct" }, occurred_on: dayMinus(ago), app_version: "t" });
 const P12 = await mk("P12 opened 3 days ago, no walk yet");
 await db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version)
   select event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version
@@ -171,7 +177,7 @@ const fw = (await db.query(`select result, count(*)::int n from analytics.first_
 ok("first-walk completion within 12 h uses the device-measured duration; the resumed walk counts as completed",
   fw.some(r => r.result === "completed_within_12h") && !fw.some(r => r.result === "partial"), JSON.stringify(fw));
 // memory retrieval and social conversion: one success, one closed failure, one open window each
-const ev2 = (user, name, ago, props = {}) => ({ event_id: uuid(), install_id: uuid(), user_id: user, session_id: uuid(), seq: 0, name, props, occurred_on: dayMinus(ago), app_version: "t" });
+const ev2 = (user, name, ago, props = {}) => ({ event_id: dayUuidV7(dayMinus(ago)), install_id: uuid(), user_id: user, session_id: uuid(), seq: 0, name, props, occurred_on: dayMinus(ago), app_version: "t" });
 const R1 = await mk("M1 viewed an old memory"), R2 = await mk("M2 never looked back"), R3 = await mk("M3 too recent");
 const S1 = await mk("S1 link then walk"), S2 = await mk("S2 link, no walk"), S3 = await mk("S3 link 5 days ago");
 const extra = [
@@ -190,7 +196,7 @@ ok("memory retrieval 1 / 2 with 1 not yet observed; social conversion 1 / 2 with
   JSON.stringify(sum2.memory_retrieval_30d) === "[1,2,1]" && JSON.stringify(sum2.social_conversion_14d) === "[1,2,1]", JSON.stringify(sum2));
 const spend = (await db.query(`select count(*)::int n from analytics.api_spend_weekly`)).rows[0].n;
 await db.query(`insert into public.analytics_events (event_id, install_id, session_id, seq, name, props, occurred_on, app_version)
-  values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 9, 'api_usage', '{"details":10,"photos":20,"routes":4}', $1, 't')`, [dayMinus(25)]);
+  values ($2, gen_random_uuid(), gen_random_uuid(), 9, 'api_usage', '{"details":10,"photos":20,"routes":4}', $1, 't')`, [dayMinus(25), dayUuidV7(dayMinus(25))]);
 const others = await fails(async () => { await db.query(`select * from analytics.recommendation_acceptance_weekly`); await db.query(`select * from analytics.decision_time_weekly`); });
 const perWalk = (await db.query(`select usd, completed_walks, usd_per_completed_walk from analytics.api_spend_weekly where usd > 0`)).rows[0];
 ok("the weekly views run; spend per completed walk uses the api-budget prices (10 details + 20 photos + 4 routes = $0.33)",

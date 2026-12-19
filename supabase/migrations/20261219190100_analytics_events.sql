@@ -77,7 +77,9 @@ create table if not exists public.analytics_events (
   app_version text not null check (app_version ~ '^[A-Za-z0-9._-]{1,40}$'),
   internal boolean not null default false,          -- a team device that opted in with ?internal=1
   constraint analytics_events_allowed check (private.analytics_event_ok(name, props)),
-  constraint analytics_events_day check (occurred_on between received_on - 400 and received_on + 1)
+  constraint analytics_events_day check (occurred_on between received_on - 400 and received_on + 1),
+  -- the id's timestamp (its first 48 bits, in ms) must be a midnight, so no time of day can arrive inside it
+  constraint analytics_events_id_day_only check (('x' || left(replace(event_id::text, '-', ''), 12))::bit(48)::bigint % 86400000 = 0)
 );
 create index if not exists analytics_events_install_day on public.analytics_events (install_id, received_on);
 create index if not exists analytics_events_user on public.analytics_events (user_id);
