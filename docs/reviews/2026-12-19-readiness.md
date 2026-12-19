@@ -43,6 +43,13 @@ Phase 1 walking fixes: see `2026-12-19-phase0-baseline.md`.
 3. **Review items left as opinion, not defects:** Profile puts Appearance above Your Boston; Feed has a "← Map" button that repeats the tab; floating nav covers the search row at rest on Home; dark mode shows light mock tiles (real dark Google style unverified).
 4. **Not done from the plan:** Mobbin/Design Arc research was done for the walking screen only, not for every surface; no video evidence of Back/framing/completion; no network-count-per-journey report.
 
-## Live Google check (attempted)
+## Live Google check
 
 Ran `dev:live` on localhost:3011 (own build folder via `NEXT_DIST_DIR`, so the mock server on :3000 kept running). Google refused the map: `RefererNotAllowedMapError`, the key's website restrictions don't include localhost:3011. 1 call counted ($0.02 estimate). **Observed:** the app fell back to its own map within a few seconds and the walk stayed usable, which is correct. **Not tested:** the real Google map, directions and Places on a walk. Needs localhost:3011 added to the key's allowed referrers, or the :3000 mock server stopped so live can use :3000.
+
+**Second run, on localhost:3000** (mock server stopped for it, then restarted), in-app Chromium 390×664, dark:
+- The real Google map loads with the route and all 4 stops, but **the map area stays empty for ~5–7 s** on a walk opened by link. That's a perceived-performance item, not fixed.
+- Leg 1→2: real Directions ("Head east for 0.2 mi", then "Turn right toward Frances Appleton Brg · Take the stairs"). Stop 1 (ticked) and stop 2 sit between the banner (bottom 175px) and the card (top 510px). "Location is off" said once; Next turn steps through Google's own steps.
+- Cost: **24 calls, ~$0.26 estimated** for Home + one walk to its first leg; most of it is Home's nearby-place searches. Under every dev cap.
+- After the restart, the walk came back as "Walk ended at Charles River Esplanade · Resume" (the Phase 2 reload fix, seen live).
+- Not run: finishing the walk on the live map, Places photos, light mode on the live map.
