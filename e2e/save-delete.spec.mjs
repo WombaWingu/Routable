@@ -24,7 +24,7 @@ test("the same change saved twice in one visit is refused by name, never tied to
   await openEsplanade(page);
   const second = await modifyAndSave(page);
   expect(second).not.toContain("Walk saved.");
-  expect(second).toMatch(/already have/);
+  expect(second).toContain("You already have a walk with that name.");
   expect(inserts(sb)).toHaveLength(2); // the second save asked the server, which refused the name
   const walks = await walksOnPhone(page);
   expect(walks).toHaveLength(1);

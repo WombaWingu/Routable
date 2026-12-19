@@ -658,7 +658,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
     event.target.value = "";
     setRefused([]);
     const valid = incoming.filter(usablePhoto);
-    if (valid.length !== incoming.length) setError("Use image files no larger than 20 MB each.");
+    if (valid.length !== incoming.length) setError("Use photos no larger than 20 MB each.");
     const available = Math.max(0, 8 - images.length);
     const next = valid.slice(0, available).map(file => {
       const preview = URL.createObjectURL(file);
@@ -754,11 +754,11 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
       <section className="log-photo-field" aria-labelledby="excursion-photos-title">
         <div>
           <h2 id="excursion-photos-title">Photos</h2>
-          <p>Optional · up to 8 images, 20 MB each</p>
+          <p>Optional · up to 8 photos, 20 MB each</p>
         </div>
         <label className="log-photo-picker">
           <input type="file" accept="image/*" multiple onChange={addImages}/>
-          <span>+ Add images</span>
+          <span>+ Add photos</span>
         </label>
         {images.length > 0 && <div className="log-photo-grid">
           {images.map((image, index) => <figure key={image.id}>

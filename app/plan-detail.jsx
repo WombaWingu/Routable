@@ -178,7 +178,7 @@ function EndButton({ disabled, onEnd }) {
     return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("visibilitychange", hidden); };
   }, [asking]);
   return <button ref={button} type="button" className={`plan-secondary end-link ${asking ? "is-confirming" : ""}`} disabled={disabled}
-    onClick={() => asking ? onEnd() : setAsking(true)}>{asking ? "End walk?" : "End"}</button>;
+    onClick={() => asking ? onEnd() : setAsking(true)}>{asking ? "End walk" : "End"}</button>; // the second tap, in danger red, is the confirm
 }
 
 // "Share this walk": the phone's share sheet with the result line, or the line copied where there is none.
