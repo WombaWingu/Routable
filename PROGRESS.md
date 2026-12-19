@@ -152,7 +152,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Next: P0 wave 2
 
 - **In progress:**
-  - quality engineer: QA of fix pass 2 (`fix/p0-integrity` at `a52efc4`, Op 14). The re-review is in (Op 18): merge after N1. Fix pass 3 starts when QA reports;
+  - engineer: fix pass 3 on `fix/p0-integrity` (Ops 18 and 19), tests first. Then the reviewer re-checks the fixes, QA re-runs, and the branch merges;
   - engineer: the sync re-review's fixes on `feat/p0-sync` (Op 17), tests first. Then the client spec, then the gate dry run (O7), with the expected rows written down before it runs.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -166,6 +166,9 @@ Product, privacy and cost (after wave 2's directions and specs):
   - walking-bar spec (Op 15).
 - **Walking bar (decision 14):** specified (Op 15). It's built on a branch from `feat/phase1-engagement` once the fix branch merges. QA turns AC-1–19 into e2e tests, and the designer checks the build. It also closes L2.
 - **Analytics client next (O2):** `lib/analytics.mjs` can be built alongside the walking bar, because it's a new file. Its wiring into `app/page.jsx` waits for the walking bar. It starts once the client spec carries the re-review's changes (Op 17), and it's switched on only after the gate dry run (O7).
+- **Before testers start, on a real iPhone** (no agent can do these):
+  - when a photo is picked, Safari hands over a JPEG, now that HEIC isn't accepted (QA, Op 19);
+  - an app added to the home screen keeps the tester code (decision 17).
 - **Order of the builds:** analytics ships before the sync client, so the pilot's 32-day observation window isn't spent waiting (review O2, the lead's call).
 - **Merge order:** after fix pass 3 (Op 18), its re-check and QA, `fix/p0-integrity` merges into `feat/phase1-engagement` first. `feat/p0-sync` then takes that in before its client build, because both touch `app/page.jsx`.
 - **Then:** your before-the-build answers (9 and 12) and the spec review → build the sync foundation, tests first (PGlite for SQL), then the durability experience on top of it, as decided in 10 → independent review and QA → production steps one at a time with your approval.
@@ -173,6 +176,47 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 19 · 2026-12-19 · QA of fix pass 2
+
+- **Quality engineer**, on `fix/p0-integrity` at `a52efc4`. Filed verbatim: `docs/reviews/2026-12-19-qa-p0-fixes.md`.
+  - **All results are mocked:** mock Google, the fake Supabase and headless Chromium.
+  - **Committed:** 43 QA tests (`a911020`, `b8960ff`), only in `e2e/qa-p0-*.spec.mjs`. Six are marked "expected to fail", each pinning a defect.
+  - **Counts:**
+    - `npm test`: 294/294, plus 7/7.
+    - Build: OK.
+    - e2e: 103 of 107 at 17:22. The 4 failures depend on the time of day (T1, T2).
+  - **Pass:**
+    - Resume after a reload: suggested walks, share links, signed in.
+    - Clearing a session that can't come back.
+    - The link-at-load race.
+    - Resume first and on screen.
+    - Saves and deletes by exact row.
+    - Photo refusal at pick, with nothing written; numbered photo labels.
+    - The 3-second finish line.
+    - The copy, and dark danger contrast.
+    - Toasts at 100% text.
+    - The events sheet copy.
+    - axe clean in 24 scans.
+  - **Defects:**
+    - D1: a first signed-in load can drop a `?walk` or `?share` link, because the guest planner strips it before the account's planner mounts. Already on the base branch.
+    - D2: the same as the re-review's N1.
+    - D3: reloading your own walk's page lands on the list, every time. Already on the base branch, and likely the most common form of F11.
+    - D4: the profile picture copy still says "image".
+    - D5: the same as N4.
+    - T1 and T2: tests that depend on the hour (N6).
+    - T3: the fake Supabase inserts a second profile row instead of updating it.
+  - **Readiness:**
+    - Internal use: ready.
+    - Closed beta: not yet. It needs D2, D3, T1 and T2 fixed, and a check on a real iPhone that Safari hands over a JPEG now that HEIC isn't accepted.
+- **The lead's checks:** QA's commits touch only its two spec files, and the worktree is clean.
+- **The lead's calls:**
+  - O3: the profile picture message names the file, like Log a walk.
+  - O2: offline, the finish card keeps no Try again. Try again can't work offline, and the app retries by itself when the phone is back online.
+  - O4 (the title runs under the share and heart buttons at 200%) goes with R14.
+- **Fix pass 3, sent to the engineer:**
+  - Op 18's list, plus D1, D3, D4, T3 and QA's O1 and O3.
+  - QA's expected-to-fail marks come off as each fix lands, with no assertion changed.
 
 ### Op 18 · 2026-12-19 · Re-review of fix pass 2
 
@@ -350,7 +394,7 @@ Template for each entry: requirements · agents · research and sources · alter
   - **Not covered by any test:** the offline wording on the finish card; on a device, whether iOS hands over a JPEG instead of a HEIC.
   - **Restored walks** are drawn as straight lines between stops (marked `shortcut:` in the code).
   - **M1 edge case:** an old custom walk can still be deleted by title (marked `shortcut:`).
-  - **F11, observed once:** a signed-in deep link to `/?walk=…` lands on the walk list. QA is asked to reproduce it; it needs an owner.
+  - **F11, observed once:** a signed-in deep link to `/?walk=…` lands on the walk list. **QA found two causes (Op 19):** reloading your own walk's page always lands on the list (D3), and a first signed-in load can drop a `?walk` or `?share` link (D1). Both are in fix pass 3.
 - **Now:** the critical reviewer re-reviews `0df2207..a52efc4` against its own findings, and the quality engineer runs the final verification and the affected journeys. Both are independent and run in parallel.
 
 ### Op 13 · 2026-12-19 · Independent review of the sync and analytics specs
