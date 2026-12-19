@@ -11,6 +11,7 @@ import { planDays, DEFAULT_START_MIN } from "../lib/plan-day.mjs";
 import { googlePlaceSuggestions, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
 import { SheetHead } from "./sheet-head";
+import { friendlyError } from "../lib/friendly-error.mjs";
 
 const SHOWN = 3;
 const KIND_ICON = { music: "music" };
@@ -70,7 +71,7 @@ function AddEventSheet({ dayKey, now, places, canSearchGoogle, onClose, onSave }
         picked = { ...picked, point: profile.point };
       }
       onSave(makeMyEvent({ name, place: picked, dayKey: day, startMin, endMin: endMin === "" ? null : Number(endMin) }, new Date()));
-    } catch (failure) { setFinding(false); setError(failure.message); }
+    } catch (failure) { setFinding(false); setError(friendlyError(failure, "Couldn’t add that. Try again.")); }
   }
 
   return <div className="share-sheet-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>

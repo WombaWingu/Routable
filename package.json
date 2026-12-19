@@ -6,7 +6,8 @@
     "dev": "next dev",
     "dev:live": "NEXT_PUBLIC_GOOGLE_MODE=live next dev",
     "build": "node scripts/welcome-lines.mjs && next build --webpack",
-    "test": "node --test"
+    "test": "node --test",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@hugeicons/core-free-icons": "^4.4.0",
@@ -19,5 +20,8 @@
     "react-dom": "19.2.6",
     "three": "^0.134.0",
     "vanta": "^0.5.24"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }

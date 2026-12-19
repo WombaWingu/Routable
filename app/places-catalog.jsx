@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { listPlaces, placeCategories, placesConfigured } from "../lib/places.mjs";
 import { Icon } from "./icons";
+import { friendlyError } from "../lib/friendly-error.mjs";
 
 const categoryLabels = Object.fromEntries(placeCategories);
 
@@ -28,7 +29,7 @@ export function PlacesCatalog() {
         if (!controller.signal.aborted) setResult(page);
       })
       .catch(error => {
-        if (!controller.signal.aborted) setError(error.message);
+        if (!controller.signal.aborted) setError(friendlyError(error, "Couldn’t load places. Try again."));
       });
 
     return () => controller.abort();

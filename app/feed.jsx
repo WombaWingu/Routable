@@ -13,6 +13,7 @@ import { RouteSketch, duration } from "./route-list";
 import { shareLinkUrl, shareWalk } from "../lib/share-link.mjs";
 import { isPresetAvatar, profileAvatarUrls } from "../lib/profile-avatar.mjs";
 import { SheetHead } from "./sheet-head";
+import { friendlyError } from "../lib/friendly-error.mjs";
 import {
   acceptFriend, addFriend, blockPerson, endFriendship, friendIds, loadFeed, loadFriendships, loadMyShares, normalUsername,
   notSetUp, otherSide, publishShare, relationship, reportShare, saveUsername, searchPeople, sharedDay, sharerName,
@@ -233,7 +234,7 @@ function FindFriends({ client, me, social, inputRef, act, compact = false, avata
 
   async function run(id, task) {
     setBusy(id); setError("");
-    try { await act(task); } catch (failure) { setError(failure?.message || "That didn’t go through. Try again."); } finally { setBusy(null); }
+    try { await act(task); } catch (failure) { setError(friendlyError(failure, "That didn’t go through. Try again.")); } finally { setBusy(null); }
   }
 
   const incoming = social.friendships.filter(row => row.status === "pending" && row.addressee === me).map(row => otherSide(row, me));
@@ -320,7 +321,7 @@ function UsernameRow({ client, me, social }) {
       const username = await saveUsername(client, me, draft);
       social.setState(old => ({ ...old, username }));
       setEditing(false);
-    } catch (failure) { setError(failure.message || "Couldn’t save your username."); } finally { setSaving(false); }
+    } catch (failure) { setError(friendlyError(failure, "Couldn’t save your username.")); } finally { setSaving(false); }
   }
   // set at sign-up (or once here, for older accounts) and fixed after that
   if (social.username) return <p className="username-row">Friends find you as <strong>@{social.username}</strong></p>;
@@ -448,7 +449,7 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
             else if (photo.kind === "none" && photoPath) { await clearSharePhoto(client, share); photoPath = null; }
           } catch (failure) {
             onShared(share.id, photoPath, audience);
-            setError(`Shared without the new photo. ${offline() ? "You’re offline." : failure?.message || "The upload didn’t go through."} Try again.`);
+            setError(`Shared without the new photo. ${offline() ? "You’re offline." : friendlyError(failure, "The upload didn’t go through.")} Try again.`);
             return;
           }
           onShared(share.id, photoPath, audience);
@@ -456,7 +457,7 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
       } else { if (sharedId) await unshare(client, sharedId, sharedPhoto); onShared(null, null); }
       onClose();
     } catch (failure) {
-      setError(notSetUp(failure) ? "Friends isn’t set up yet." : offline() ? "You’re offline. Try again when you’re back." : failure?.message || "Couldn’t save. Try again.");
+      setError(notSetUp(failure) ? "Friends isn’t set up yet." : offline() ? "You’re offline. Try again when you’re back." : friendlyError(failure, "Couldn’t save. Try again."));
     } finally { setSaving(false); }
   }
 

@@ -77,18 +77,26 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     if (!focusPath || focusPath.length < 2 || !size.width || !element.current) return;
     // the banner mounts a beat after the leg starts (its directions load): frame now, and again once it's there
     fitFocus();
-    const timers = [setTimeout(fitFocus, 350), setTimeout(fitFocus, 900)];
-    return () => timers.forEach(clearTimeout);
+    // and whenever the banner or sheet changes height (directions arriving, a longer instruction, larger text)
+    const chrome = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => fitFocus());
+    const watch = () => [document.querySelector(".nav-banner"), document.querySelector(".bottom-sheet"), element.current?.querySelector(".map-notice")]
+      .forEach(el => { if (el) chrome?.observe(el); });
+    watch();
+    const timers = [setTimeout(() => { fitFocus(); watch(); }, 350), setTimeout(() => { fitFocus(); watch(); }, 900)];
+    return () => { timers.forEach(clearTimeout); chrome?.disconnect(); };
   }, [focusKey, size.width, size.height]); // eslint-disable-line react-hooks/exhaustive-deps
   function fitFocus() {
     if (!element.current) return;
     const box = element.current.getBoundingClientRect();
     const banner = document.querySelector(".nav-banner")?.getBoundingClientRect();
-    const sheetTop = document.querySelector(".bottom-sheet")?.getBoundingClientRect().top ?? box.bottom;
+    // the location / tiles notice floats above the sheet: frame above it too, so it never covers the leg
+    const noticeTop = element.current.querySelector(".map-notice")?.getBoundingClientRect().top ?? Infinity; // this map's own: the hidden Log page has another
+    const sheetTop = Math.min(document.querySelector(".bottom-sheet")?.getBoundingClientRect().top ?? box.bottom, noticeTop + 52);
     // clear of the banner (or the Map key and buttons at the top right), and of the route key above the sheet
     const top = banner ? Math.max(12, banner.bottom - box.top + 16) : 64;
     const bottom = Math.min(size.height, Math.max(top + 120, sheetTop - box.top - 52));
-    const fit = fitRoute(focusPath, { width: size.width, height: bottom - top + 120 });
+    // 64 px down / 96 px across: a stop marker and its ring stay whole inside the clear band
+    const fit = fitRoute(focusPath, { width: size.width, height: bottom - top }, { x: 96, y: 64 });
     const [x, y] = project(fit.center, fit.zoom);
     setView({ zoom: fit.zoom, center: unproject([x, y + (size.height / 2 - (top + bottom) / 2)], fit.zoom) });
   }

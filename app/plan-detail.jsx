@@ -231,7 +231,7 @@ function ShareButton({ onShare, title, url }) {
 }
 
 export function PlanDetail({ walk, when = undefined, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
-  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, company = null, onFork, onHowItWorks, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
+  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, company = null, onFork, onHowItWorks, onNextTurn = null, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
   favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false, completionError,
   milestone = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [] }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
@@ -333,13 +333,14 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
         </>}
 
     {walking && !arrived && <div className="walk-strip">
-      <div className="walk-strip-head" aria-live="polite" data-sheet-drag>
+      <div className="walk-strip-head" data-sheet-drag>
         <span className="walk-strip-badge" aria-hidden="true">{step + 1}</span>
-        <div>
+        <div aria-live="polite">{/* only the stop is announced at each stretch, not the Help button beside it */}
           <h2 id="walk-title">{here.name}</h2>
-          <small>{walk.title}</small>
+          {/* the strip names where you're going, not where you are */}
+          <small>Your next stop</small>
         </div>
-        {onHowItWorks && <button type="button" className="walk-strip-help" aria-label="How a walk works" onClick={onHowItWorks}>?</button>}
+        {onHowItWorks && <button type="button" className="walk-strip-help" aria-label="Help: how a walk works" onClick={onHowItWorks}><span>Help</span></button>}
       </div>
       {firstWalk && step === 0 && <p className="walk-hint">Follow the map to the first stop, then tap {hereLabel(company)}.</p>}
       {skipNote && <p className="walk-skip-note" role="status">Skipped {skipNote.name}.
@@ -460,7 +461,9 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
     </div>}
     {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !onDeleteActivity) && <div className="plan-bar">
       {walking
-        ? <EndButton key={`end:${step}`} disabled={savingCompletion} onEnd={onEndWalk}/>
+        ? <><EndButton key={`end:${step}`} disabled={savingCompletion} onEnd={onEndWalk}/>
+            {onNextTurn && !arrived && <button type="button" className="plan-secondary next-turn" onClick={onNextTurn}>
+              Next turn<Icon name="arrow" size={16}/></button>}</>
         : resume ? <button type="button" className="plan-secondary" onClick={onAdvance}>Start over</button>
         : closedFirst ? null // Swap in the hours note is the way to change it; the bar keeps two buttons
         : <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>}
@@ -485,7 +488,7 @@ function StopList({ stops, step, skipped = [], onGoBack, onSkip }) {
   const [open, setOpen] = useState(false);
   return <div className="walk-stops">
     <button type="button" className="walk-stops-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-      Stops · {step < stops.length - 1 ? `Next: ${stops[step + 1].name}` : "Last stop"}<Icon name={open ? "chevronUp" : "chevronDown"} size={15}/>
+      Stops · {step < stops.length - 1 ? `Then: ${stops[step + 1].name}` : "Last stop"}<Icon name={open ? "chevronUp" : "chevronDown"} size={15}/>
     </button>
     {open && <ol>{stops.map((stop, index) => { const skip = skipped.includes(index);
       return <li key={stop.id ?? stop.name} className={skip ? "is-skipped" : index < step ? "is-done" : index === step ? "is-here" : ""}>

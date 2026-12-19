@@ -692,7 +692,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
       });
       onSaved({ ...excursion, date, priceCategory, peopleWith, comments: comments.trim(), ...stored });
     } catch (saveError) {
-      setError(saveError?.message || "Couldn’t save this walk.");
+      setError(friendlyError(saveError, "Couldn’t save this walk."));
     } finally {
       setSaving(false);
     }

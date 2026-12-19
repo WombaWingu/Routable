@@ -28,7 +28,13 @@ export function markSeenHowItWorks() {
 export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
   const dialog = useRef(null);
   // open at the top, on the title: showModal would focus the last button and scroll the steps away
-  useEffect(() => { dialog.current?.showModal(); dialog.current?.querySelector("h2")?.focus(); if (dialog.current) dialog.current.scrollTop = 0; }, []);
+  // closed by Back the dialog unmounts without close(), so focus goes back to what opened it by hand, as the other sheets do
+  const opener = useRef(null); // a ref, so React's dev double-mount doesn't record the dialog's own title as the opener
+  useEffect(() => {
+    opener.current ??= document.activeElement;
+    if (!dialog.current?.open) dialog.current?.showModal(); dialog.current?.querySelector("h2")?.focus(); if (dialog.current) dialog.current.scrollTop = 0;
+    return () => { if (opener.current?.isConnected) opener.current.focus(); };
+  }, []);
   function start() {
     markSeenHowItWorks();
     onStart();

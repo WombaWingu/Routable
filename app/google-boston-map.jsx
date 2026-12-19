@@ -75,7 +75,11 @@ function fitWalks({ map, maps }, walks) {
 // How much of the map the bottom sheet covers right now (phones: the Explore sheet sits over a full-height map), so
 // framing keeps what matters above it.
 function sheetInset(map) {
-  const sheetTop = document.querySelector(".bottom-sheet")?.getBoundingClientRect().top;
+  // the location / map notice floats above the sheet: keep framed points above it too
+  // this map's own notice (the hidden Log page has another map, with its own)
+  const tops = [document.querySelector(".bottom-sheet"), map.getDiv().parentElement?.querySelector(".map-notice")]
+    .map(el => el?.getBoundingClientRect().top).filter(top => top != null);
+  const sheetTop = tops.length ? Math.min(...tops) : null;
   return sheetTop == null ? 0 : Math.max(0, Math.round(map.getDiv().getBoundingClientRect().bottom - sheetTop));
 }
 

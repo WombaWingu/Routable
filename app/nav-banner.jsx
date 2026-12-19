@@ -33,7 +33,7 @@ function playCue(el, name) {
   if (frames) el.animate(reduce ? BLINK : frames, { ...options, easing });
 }
 
-export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz, here = null, lost = false }) {
+export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz, here = null, lost = false, nextBelow = false }) {
   const status = entry?.status ?? "loading";
   const current = steps[index];
   const next = steps[index + 1];
@@ -95,8 +95,9 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
       </span>
     </div>
 
-    {lost && status === "ready" && <p className="nav-lost" role="status"><span>Location is off, so step through the turns yourself.</span>
-      {!open && index < steps.length - 1 && <button type="button" className="nav-lost-next" onClick={() => onIndex(index + 1)}>Next turn<Icon name="arrow" size={15}/></button>}</p>}
+    {lost && status === "ready" && <p className="nav-lost" role="status">
+      <span>{nextBelow ? "Location is off. Tap Next turn below." : "Location is off, so step through the turns yourself."}</span>
+      {!open && !nextBelow && index < steps.length - 1 && <button type="button" className="nav-lost-next" onClick={() => onIndex(index + 1)}>Next turn<Icon name="arrow" size={15}/></button>}</p>}
     {status === "ready" && steps.length > 0 && open && <div className="nav-bottom" id="nav-details">
       <span className="nav-then">
         {then ? <>Then <Icon name={maneuverIcon(then)} size={15}/><span>{then.instruction}</span></> : <span>{VERB[mode] ?? "Walking"} to {leg.to.name}</span>}

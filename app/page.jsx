@@ -40,7 +40,7 @@ import { loadSharedRoutes, popularWalkIds, rankSharedWalks } from "../lib/popula
 import { endPlaceSearchSession, googlePlaceSuggestions, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
 import { fetchDirections } from "../lib/directions.mjs";
-import { getLocationOnce, locationRetryable, watchUserLocation } from "../lib/location.mjs";
+import { getLocationOnce, locationErrorMessage, locationRetryable, watchUserLocation } from "../lib/location.mjs";
 import { saveOuting } from "../lib/save-outing.mjs";
 import { loadRoutes, routesForMap } from "../lib/routes.mjs";
 import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery, optionCounts, rankForCompany } from "../lib/route-filters.mjs";
@@ -390,9 +390,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const compassOn = navMode === "WALKING" && navList.length > 0 && trackLocation;
   const compass = useMemo(() => compassOn ? compassTarget(navList, navFollow.index, location, accuracy, navLeg.to.point) : null,
     [compassOn, navList, navFollow.index, location, accuracy, navLeg]);
-  // Until the leg's route is in, frame the whole stretch (both stops), so the map isn't left on the last stop.
+  // Frame the turn you're on and the stop you're walking to, so where you're going is always on screen (before the
+  // leg's route is in: both stops).
   const navFocus = useMemo(() => !walkLeg || navHidden ? null : navEntry?.status === "ready"
-    ? (navStep?.path?.length ? navStep.path : [navLeg.to.point]) : [navLeg.from.point, navLeg.to.point], [walkLeg, navLeg, navHidden, navEntry, navStep]);
+    ? [...(navStep?.path ?? []), navLeg.to.point] : [navLeg.from.point, navLeg.to.point], [walkLeg, navLeg, navHidden, navEntry, navStep]);
 
   // The walking camera (app/use-navigation-camera.js): on a walking leg the map follows you, route ahead. It never
   // moves a step on or marks a stop; the banner and the leg stay the authority for those.
@@ -1003,7 +1004,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   function markSheet() {
     if (sheet.current) sheetTopBefore.current = sheet.current.getBoundingClientRect().top;
   }
-  useEffect(() => { setSheetPeek(false); }, [walkPhase, step]); // each new stop or stretch opens with its card up
+  // The map leads while moving, the card at a stop: each stretch opens with the card down to its strip, each stop with it up.
+  useEffect(() => { setSheetPeek(walkPhase === "walking"); }, [walkPhase, step]);
 
   // Walking and at a stop the pinned sheet has two heights: the card, and a slim strip that gives the map back.
   // Drag it by the handle, the arrival photo or the stop's name: it follows the finger 1:1 down (damped up, where there's
@@ -1817,6 +1819,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   const shareButton = shareCompletion && <button type="button" className="plan-secondary share-open"
     onClick={() => setShareFor({ walk, completion: shareCompletion })}>
     {social.myShares.has(shareCompletion.id) ? <><Icon name="check" size={16}/>Shared with friends</> : "Share with friends"}</button>;
+  // the turn banner already says location is off (with Next turn): one notice, not a second one over the map
+  // (only the location messages: the same notice also carries others, like "Your walk is still on")
+  const manualTurns = Boolean(navLeg && !navHidden && locationLost && !location && navEntry?.status === "ready");
+  const bannerSaysLost = manualTurns && [{ code: 1 }, { code: 3 }, {}].some(error => locationErrorMessage(error) === locationStatus);
+  // stepping turns by hand on a walk: Next turn sits in the bar under your thumb, not at the top of the screen
+  const nextTurn = manualTurns && walkLeg && navFollow.index < navList.length - 1 ? () => setNavIndex(navFollow.index + 1) : null;
   const overlay = showProfile || showFeed || undefined;
   const peeking = sheetPeek && (walkPhase === "walking" || walkPhase === "arrived");
   // The browser's Back steps out one layer (a page like Profile, then the editor, then the walk) instead of leaving the
@@ -1886,7 +1894,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         highlight={selectedPlace}
         doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
         onPlaceClick={openPlace} directions={directionsMap}
-        following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
+        following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" || bannerSaysLost ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
       {view === "edit" && mapPicking && <div className="map-pick-note" role="status">
@@ -1894,7 +1902,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
         <button type="button" onClick={() => { setMapPicking(false); expandSheet(); }}>Done</button>
       </div>}
       {navLeg && !navHidden && <NavBanner leg={navLeg} mode={navMode} entry={navEntry} steps={navList} index={navFollow.index}
-        metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)}
+        metersLeft={navFollow.metersLeft} onIndex={setNavIndex} onHide={() => setNavHidden(true)} nextBelow={Boolean(nextTurn)}
         onRetry={() => walkLeg ? ensureLeg(walkLeg.from, walkLeg.to, navMode) : loadDirections(dirTarget, dirMode, dirOrigin)}
         compass={compass} cue={navCue} buzz={compassOn ? buzzOn : null} onBuzz={toggleBuzz} lost={locationLost && !location}
         here={hereLeg && nearHere ? { name: hereLeg.to.name, onArrive: walkLeg ? advance : arriveFromDirections, label: hereLabel(company) } : null}/>}
@@ -1954,7 +1962,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
             legs={legRows} travel={travel} onLegMode={setLegMode}
             onLegSteps={index => legs[index] && ensureLeg(legs[index].from, legs[index].to, modeOf(index))}
             calm={/* a turn coming up: no color cameo */ !navStep || !Number.isFinite(navFollow.metersLeft) || navFollow.metersLeft >= 80}
-            navHidden={navHidden && Boolean(navLeg)} onShowNav={() => { setNavHidden(false); collapseSheet(); }}
+            onNextTurn={nextTurn} navHidden={navHidden && Boolean(navLeg)} onShowNav={() => { setNavHidden(false); collapseSheet(); }}
             onDeleteActivity={selectedCompletionId ? deleteSelectedActivity
               : profile.customWalks.some(item => item.id === walk.id) ? deleteSelectedCustomWalk : null}
             deleteLabel={walk.category === "Logged excursion" || profile.customWalks.some(item => item.id === walk.id) ? "Delete walk" : "Delete activity"}
