@@ -9,9 +9,9 @@ export const authKey = `sb-${new URL(FAKE_SUPABASE_URL).hostname.split(".")[0]}-
 
 const b64u = value => Buffer.from(JSON.stringify(value)).toString("base64url");
 export function sessionFor(user) {
-  const exp = Math.floor(Date.now() / 1000) + 24 * 3600;
+  const exp = Math.floor(Date.now() / 1000) + 9 * 86_400; // past the page's pinned clock, up to a week ahead (e2e/test.mjs)
   const token = `${b64u({ alg: "HS256", typ: "JWT" })}.${b64u({ sub: user.id, role: "authenticated", aud: "authenticated", exp, is_anonymous: user.is_anonymous })}.ZmFrZQ`;
-  return { access_token: token, token_type: "bearer", expires_in: 24 * 3600, expires_at: exp, refresh_token: `refresh-${user.id}`, user };
+  return { access_token: token, token_type: "bearer", expires_in: 9 * 86_400, expires_at: exp, refresh_token: `refresh-${user.id}`, user };
 }
 export const fakeUser = (id, anonymous = false) => ({ id, aud: "authenticated", role: "authenticated", is_anonymous: anonymous,
   email: anonymous ? null : `${id}@example.test`, app_metadata: { provider: anonymous ? "anonymous" : "email" }, user_metadata: {},
