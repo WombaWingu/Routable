@@ -1,4 +1,4 @@
-import { test, expect } from "./test.mjs";
+import { test, expect, shotPath } from "./test.mjs";
 
 // Return: a walk you picked a day for waits at the top of Home until that day, one tap back to it.
 test("a walk saved for tomorrow shows under Next up and opens from there", async ({ page }) => {
@@ -13,7 +13,7 @@ test("a walk saved for tomorrow shows under Next up and opens from there", async
   await expect(next).toContainText("Tomorrow, around 3 pm");
   await expect(next).toContainText("Esplanade Sunset Loop");
   await next.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "docs/reviews/shots/2026-12-19-next-up.png" });
+  await page.screenshot({ path: shotPath("2026-12-19-next-up.png") });
   await next.getByRole("button", { name: /Esplanade Sunset Loop/ }).click();
   await expect(page.getByRole("heading", { name: "Esplanade Sunset Loop" })).toBeVisible();
 });

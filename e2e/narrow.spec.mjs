@@ -1,4 +1,4 @@
-import { test, expect } from "./test.mjs";
+import { test, expect, shotPath } from "./test.mjs";
 test.use({ viewport: { width: 320, height: 568 } });
 for (const scheme of ["light", "dark"]) test(`320px, ${scheme}: the walking bar fits without overflow`, async ({ page }) => {
   await page.emulateMedia({ colorScheme: scheme });
@@ -10,5 +10,5 @@ for (const scheme of ["light", "dark"]) test(`320px, ${scheme}: the walking bar 
   const bar = page.locator(".plan-bar").last();
   const fits = await bar.evaluate(el => [...el.querySelectorAll("button")].every(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth));
   expect(fits, "no clipped or off-screen button").toBe(true);
-  await page.screenshot({ path: `docs/reviews/shots/2026-12-19-leg-320-${scheme}.png` });
+  await page.screenshot({ path: shotPath(`2026-12-19-leg-320-${scheme}.png`) });
 });

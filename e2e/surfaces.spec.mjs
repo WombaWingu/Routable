@@ -1,6 +1,6 @@
-import { test } from "./test.mjs";
+import { test, shotPath } from "./test.mjs";
 // Evidence for the Phase 6 review: each main surface at phone size, light and dark.
-const dir = "docs/reviews/shots/2026-12-19-";
+const dir = shotPath("2026-12-19-");
 for (const scheme of ["light", "dark"]) test(`surfaces, ${scheme}`, async ({ page }) => {
   await page.emulateMedia({ colorScheme: scheme });
   const shot = name => page.screenshot({ path: `${dir}${name}-${scheme}.png` });

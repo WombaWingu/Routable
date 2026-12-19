@@ -2,8 +2,13 @@ import { test, expect } from "./test.mjs";
 import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 
 // A guest walks the whole thing: no account, no location, no photo.
-async function walkAll(page) {
-  await page.goto("/?walk=esplanade-sunset-loop");
+// signedIn: open the walk from the list once the account is in. A signed-in deep link can land on the list (F11 in the
+// durability spec: the planner remounts when the session resolves), which is a separate defect.
+async function walkAll(page, { signedIn = false } = {}) {
+  if (signedIn) {
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Esplanade Sunset Loop/ }).first().click();
+  } else await page.goto("/?walk=esplanade-sunset-loop");
   await page.getByRole("button", { name: "Start walk" }).click();
   for (;;) {
     await page.getByRole("button", { name: /^I’m here$/ }).click();
@@ -92,7 +97,7 @@ test("signed in with the account unreachable: the finish says where the walk is 
   await fakeSupabase(page, { account: me });
   await page.route(/\/rest\/v1\//, route => route.abort("internetdisconnected")); // the account's data can't be reached
   await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
-  await walkAll(page);
+  await walkAll(page, { signedIn: true });
   const saved = page.locator(".finish-saved");
   await expect(saved).toBeVisible();
   await expect(saved).toContainText("Saved on this phone. Couldn’t reach your account.", { timeout: 3500 });
@@ -105,7 +110,7 @@ test("signed in with the account reachable: the finish says Saved to your Boston
   const me = fakeUser("acct-1");
   const sb = await fakeSupabase(page, { account: me });
   await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
-  await walkAll(page);
+  await walkAll(page, { signedIn: true });
   await expect(page.locator(".finish-saved")).toContainText("Saved to your Boston", { timeout: 6000 });
   expect(sb.db.profile_state.length).toBe(1);
 });

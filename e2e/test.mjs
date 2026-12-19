@@ -13,3 +13,6 @@ export const test = base.extend({
   },
 });
 export { expect };
+// Evidence screenshots go to test-results/shots (ignored); UPDATE_SHOTS=1 npm run e2e refreshes the tracked ones in
+// docs/reviews/shots, so a plain run never rewrites files under version control.
+export const shotPath = name => `${process.env.UPDATE_SHOTS ? "docs/reviews/shots" : "test-results/shots"}/${name}`;
