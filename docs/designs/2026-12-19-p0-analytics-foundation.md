@@ -370,7 +370,7 @@ The database enforces the allowlist [PGlite]:
 | `saved` | heart, list add, `saveForLater` (1445) | `what`, `where`, `walk_id` |
 | `plan_saved` | `app/walk-day-sheet.jsx` | `days_ahead`, `walk_id` |
 | `memory_created` | `lib/stop-photos.mjs` `withShot`, `lib/finds.mjs`, a note, the finish card pick | `kind`, `phase`, `walk_session` |
-| `memory_viewed` | Profile album or a past walk opened | `surface`, `age_bucket` (`0_1`, `2_7`, `8_30`, `31_plus`) |
+| `memory_viewed` | Profile album or a past walk opened | `surface`, `age_bucket` (`0_1`, `2_7`, `8_30`, `31_plus`), `walk_session` (the viewed memory's walk, so a claim of that walk moves the view with it; re-check L6) |
 | `share_created`, `share_link_opened` | `lib/share-link.mjs` callers; page load with a share link | `kind`, `recipient_state` |
 | `feed_opened` | `app/feed.jsx` open | none |
 | `prompt_shown`, `prompt_acted` | any cue the app starts (finish suggestion, Next up, the guest durability line) | `prompt`, `where`, `browser` |
@@ -428,13 +428,13 @@ All views follow the same rules:
 | `social_conversion_14d` | recipients' browsers that started a walk within 14 days of first opening a shared link | browsers whose window has closed | 14 days (22) |
 | `recommendation_acceptance_weekly` | suggestion-sourced opens started in the same app open | suggestions shown | per Boston week |
 | `decision_time_weekly` | median and range of `ms_since_open` at the first start of an app open | app opens with a start | per Boston week; no target |
-| `api_spend_weekly` | estimated Google spend (prices must match `PRICE_USD` in `lib/api-budget.mjs`) | completed walks | per Boston week |
+| `api_spend_weekly` | estimated Google spend (prices must match `PRICE_USD` in `lib/api-budget.mjs`). **Forgeable** with the publishable key (§10, risk 5); spend is checked on Google's billing page | completed walks | per Boston week |
 | `metric_summary` | numerator, denominator and not-yet-observed for each censored metric, with a `population`: the headline and its three variants have a row each for enrolled testers and for all traffic, even at 0; the rest are all traffic | | |
 
 **Every report shows the headline and its three variants together, never one instead of another** (decision 12), plus the gate below.
 
 **The 31 January 2027 gate, `analytics.gate_2027_01_31`** (D2: the memo's definition, `docs/memos/go-no-go-measurement.md`):
-- **Who counts:** enrolled testers, one unit per tester code (D3). A tester's phone and laptop count once, because both carry the code. Their walks count from the enrolment day (decision 19, §3). All traffic is a second row, secondary.
+- **Who counts:** enrolled testers, one unit per tester code (D3). A tester's phone and laptop count once, because both carry the code. Their walks count from the enrolment day (decision 19, §3). All traffic is a second row, secondary and **forgeable** (§10, risk 5).
 - **Finished a walk:** a first completed walk by 31 January.
 - **Started a different walk:** a later `walk_started` whose `walk_id` differs from every walk completed on the first day (so two walks on day one can't be picked between by row order, re-review F26), on a later Boston day, by 31 January, unprompted: no team prompt dated from the first walk's day through the start's day, both days included (the memo's definition; H1, the lead's call, 19 Dec), by the person or by the tester's code, whether or not that start carried the code (re-review F25). Dates carry no time of day, so a contact on the first walk's day counts as a prompt. A prompt before the first walk doesn't; the message carrying the personal link isn't one.
 - **One walk, one id:** a friend's walk walked from the link and later from the saved copy is the same walk (`share:<id>`), and every `walk_started` has a `walk_id` (re-review F26).
@@ -634,10 +634,11 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 |---|---|---|---|
 | 1 | Dry run | `begin;` + the migration body + `select to_regclass('public.analytics_events') is not null, to_regclass('private.analytics_erasures') is not null, has_function_privilege('anon','public.log_events(jsonb)','execute'), not has_table_privilege('anon','public.analytics_events','insert'), not has_table_privilege('authenticated','private.analytics_erasures','select');` + `rollback;` then `select to_regclass('public.analytics_events') is null as left_nothing;` | lead (`BEGIN … ROLLBACK`) |
 | 2 | Apply, on its own (it reads nothing from `profile_items`); the companion's `profile_items` follows with the sync client | MCP `apply_migration` for `analytics_events` (companion §11, step 4) | user |
-| 3 | Team lists and testers | `insert into analytics.team_users (user_id) values (…) on conflict do nothing;`, the same for `analytics.team_installs`, and `insert into analytics.pilot_testers (code, joined_on) values ('<code>', '<day>') on conflict do nothing;` per tester | user |
+| 3 | Team lists and testers | `insert into analytics.team_users (user_id) values (…) on conflict do nothing;`, the same for `analytics.team_installs`, and the `insert into analytics.pilot_testers` that `node scripts/tester-codes.mjs <n>` prints (10 random letters per code; the database refuses any other shape) | user |
 | 4 | Deploy the analytics client, before the sync client (O2) | the production build with `NEXT_PUBLIC_ANALYTICS=on` (only there) | user |
 | 5 | Verify, read-only | `select name, count(*) from public.analytics_events where received_on = (now() at time zone 'America/New_York')::date group by 1 order by 1;` and `select * from analytics.metric_summary;` | none |
 | 6 | Monthly | `select private.analytics_prune();`, or the `pg_cron` job if approved | user (for `pg_cron`) |
+| 7 | Daily, read-only, from step 2 | the size check in §6; above 250 MB, or 25 MB in a day, the lead tells the founder (re-check M2) | none (the stop: user) |
 
 **Rollback:**
 - Before anything is logged: `drop schema analytics cascade; drop function public.log_events(jsonb), public.forget_my_analytics(uuid), private.analytics_prune(); drop table public.analytics_events, public.analytics_installs, private.analytics_erasures; drop function private.analytics_event_ok(text, jsonb), private.analytics_installs_cap();` (the tables go before the functions their CHECK and trigger use) (the schema drop takes the views, the team and tester tables, and `analytics.window_outcome`). `reset_walk_history` and `redeem_guest_claim` check for these objects before using them, so the companion's migration keeps working without them.
@@ -660,3 +661,10 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 2. **Small n.** Per the research, report each person's timeline and Wilson intervals, not percentages alone.
 3. **Person resolution** undercounts people who clear storage and never sign in. Each such reset counts as a new person, which inflates the activation denominator. That is accepted for a pilot.
 4. **Prices in `api_spend_weekly`** are copied from `lib/api-budget.mjs`. *Mitigation:* a unit test compares the two.
+5. **Forgeable lines** (re-check L5, the lead's call): anyone with the publishable key can send the events that need no session. One call adds 100 `api_usage` events at their maximums (about $6,383 on `api_spend_weekly`; about $638,300 a day through the visitor pool), 100 `suggestions_shown` of 50, or 100 `app_opened`. So **`api_spend_weekly` and every all-traffic line** (the gate's second row, the north star's all-traffic rows, activation, social conversion, recommendation acceptance and decision time) **are labelled forgeable** wherever they are reported, and read as a lower bound on trouble, never as evidence. **Spend is checked on Google's billing page**, not here. The enrolled-tester line needs a code only the team enrols, and walk and memory events need a session.
+6. **Small edges, written down** (re-check L6), each low:
+   - **`reset_walk_history` without `p_install`** erases the asking browser's own events of that day too. The device always passes `analytics.installId()` (§3), so only another caller could hit it.
+   - **Two resets on the same day from two browsers:** the second keeps only its own browser's events of that day, so the first browser's kept walk loses its end. *Accepted:* two "Delete my walk history" on one day from two devices is rare, and it loses one walk's end, never someone else's data.
+   - **Two deleted guests on one browser** become one install "person" in the views (their events keep `had_session`, so no account adopts them, but they share the install). One person could read `succeeded` from two guests' walks. *Accepted* for the pilot: it needs two guests on one browser, both deleted; the cleanup (companion §11, step 12) is held.
+   - **At exactly 200 `walk_events` rows for the day,** a retried duplicate raises the cap's error instead of being ignored. The app swallows `walk_events` errors (`lib/profile-sync.mjs`), and the table stops being written once the analytics client ships (§9, 8).
+   - *Fixed:* restoring deleted items in one call stops at 5,000 live items (it could overshoot by 99; companion m1), and a `memory_viewed` carries its walk's `walk_session`, so a subset claim moves it with that walk.

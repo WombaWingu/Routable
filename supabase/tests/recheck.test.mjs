@@ -74,3 +74,20 @@ const erasures = async () => (await q(`select count(*)::int n from private.analy
   ok("L1: a first walk 37 days ago without a second is not yet a 'no', because a walk dated its window's last day can still arrive, and does",
     before === "not_yet_observed" && late.inserted === 2 && after === "succeeded_window_open", JSON.stringify({ before, late, after }));
 }
+
+// --- L6: restoring many deleted items in one call stops at 5,000 live items (it could overshoot by 99) ---------------------
+{
+  const R = await (async () => { const id = uuid(); await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${id}@example.invalid`]); return id; })();
+  await db.query(`insert into public.profile_items (user_id, key, kind, value) select $1, 'memory:live-' || g, 'memory', '{"kind":"note"}' from generate_series(1, 4999) g`, [R]);
+  const dead = (await db.query(`insert into public.profile_items (user_id, key, kind, value, deleted) select $1, 'fav:gone-' || g, 'fav', null, true
+    from generate_series(1, 100) g returning key, version`, [R])).rows;
+  const back = (await as(R, `select outcome from public.put_profile_items($1::jsonb, 0)`,
+    [JSON.stringify(dead.map(d => ({ key: d.key, value: {}, base: Number(d.version) })))])).rows.map(r => r.outcome);
+  const live = (await q(`select count(*)::int n from public.profile_items where user_id = $1 and not deleted`, [R]))[0].n;
+  const off = (await as(R, `select outcome from public.put_profile_items($1::jsonb, 0)`,   // a delete in the same call frees a place
+    [JSON.stringify([{ key: "memory:live-1", deleted: true, base: Number((await q(`select version from public.profile_items where user_id = $1 and key = 'memory:live-1'`, [R]))[0].version) },
+      { key: dead[1].key, value: {}, base: Number((await q(`select version from public.profile_items where user_id = $1 and key = $2`, [R, dead[1].key]))[0].version) }])])).rows.map(r => r.outcome);
+  ok("L6: 100 restores in one call at 4,999 live items: 1 applied, 99 refused, 5,000 live; a delete in the same call frees a place for the next",
+    back.filter(o => o === "applied").length === 1 && back.filter(o => o === "invalid").length === 99 && live === 5000 && off.join() === "applied,applied",
+    JSON.stringify({ applied: back.filter(o => o === "applied").length, live, off }));
+}

@@ -81,6 +81,7 @@ declare
   reset_at bigint;
   r public.profile_items;
   n_items bigint; n_rows bigint; n_bytes bigint;   -- what the account holds (live items, all rows), counted once per call under its lock
+  was_deleted boolean;                             -- an updated item's state before this call changed it
 begin
   if me is null then raise exception 'Sign in to save to your account.' using errcode = '42501'; end if;
   -- SYNC_GUESTS is off: turning it on means replacing this line, after reviewing the limits below for free sessions
@@ -121,13 +122,15 @@ begin
         return next; continue;
       end if;
       if jsonb_typeof(it -> 'base') = 'number' then
-        -- bringing a deleted item back counts toward 5,000 like a new one
-        if not del and n_items >= 5000 and exists (select 1 from public.profile_items p where p.user_id = me and p.key = k and p.deleted) then
+        -- bringing a deleted item back counts toward 5,000 like a new one, and so does each one in the same call (re-check L6)
+        select p.deleted into was_deleted from public.profile_items p where p.user_id = me and p.key = k;
+        if not del and was_deleted and n_items >= 5000 then
           raise exception 'This account holds 5,000 walks and saves. Delete some to save more.' using errcode = '22023';
         end if;
         update public.profile_items p set value = val, deleted = del
           where p.user_id = me and p.key = k and p.version = (it ->> 'base')::bigint
           returning p.* into r;
+        if found then n_items := n_items + case when was_deleted and not del then 1 when not was_deleted and del then -1 else 0 end; end if;
       else
         if not del and n_items >= 5000 then
           raise exception 'This account holds 5,000 walks and saves. Delete some to save more.' using errcode = '22023';

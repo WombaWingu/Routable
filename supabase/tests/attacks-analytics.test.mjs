@@ -58,13 +58,16 @@ ok("F6: a guest session's walk on the account's browser isn't credited to the ac
   aOutcome === "not_within_30_days" && gOutcome === "not_yet_observed", `A ${aOutcome}; G ${gOutcome}`);
 const s1 = uuid(), s2 = uuid();
 await log(G, [ev("walk_started", { walk_session: s1, walk_id: "harbor", source_kind: "premade", origin: "catalogue" }),
-  ev("walk_started", { walk_session: s2, walk_id: "north-end", source_kind: "premade", origin: "catalogue" }), ev("feed_opened")]);
+  ev("walk_started", { walk_session: s2, walk_id: "north-end", source_kind: "premade", origin: "catalogue" }), ev("feed_opened"),
+  // a memory viewed carries its walk's session, so it moves with that walk (re-check L6)
+  ev("memory_viewed", { surface: "album", age_bucket: "2_7", walk_session: s1 }), ev("memory_viewed", { surface: "album", age_bucket: "2_7", walk_session: s2 })]);
 await as(G, `select public.begin_guest_claim($1)`, ["9a".repeat(32)]);
 await as(B, `select public.redeem_guest_claim($1, $2::uuid[], false)`, ["9a".repeat(32), [s2]]);
 const owners = (await db.query(`select coalesce(props ->> 'walk_id', name) w, case user_id when $1 then 'B' when $2 then 'G' end who
-  from public.analytics_events where user_id in ($1, $2) and (props ->> 'walk_session' in ($3, $4) or name = 'feed_opened') order by 1`, [B, G, s1, s2])).rows;
-ok("F6: a claim of one chosen walk moves only that walk's events (S7); the rest stay with the guest",
-  JSON.stringify(owners) === JSON.stringify([{ w: "feed_opened", who: "G" }, { w: "harbor", who: "G" }, { w: "north-end", who: "B" }]), JSON.stringify(owners));
+  from public.analytics_events where user_id in ($1, $2) and (props ->> 'walk_session' in ($3, $4) or name = 'feed_opened') order by 1, 2`, [B, G, s1, s2])).rows;
+ok("F6: a claim of one chosen walk moves only that walk's events (S7), its memories viewed included (L6); the rest stay with the guest",
+  JSON.stringify(owners) === JSON.stringify([{ w: "feed_opened", who: "G" }, { w: "harbor", who: "G" }, { w: "memory_viewed", who: "B" }, { w: "memory_viewed", who: "G" },
+    { w: "north-end", who: "B" }]), JSON.stringify(owners));
 
 // --- F7: a late flush after "Delete my walk history" ----------------------------------------------------------------------
 await as(A, `select public.reset_walk_history()`);
