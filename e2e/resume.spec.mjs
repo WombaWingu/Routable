@@ -1,0 +1,64 @@
+import { test, expect } from "./test.mjs";
+import { fakeSupabase } from "./fake-supabase.mjs";
+// R7: a walk in progress comes back after a reload or a reopened tab, wherever it came from (H2, review 2026-12-19).
+test.use({ viewport: { width: 390, height: 844 } });
+
+const session = page => page.evaluate(() => JSON.parse(localStorage.getItem("routable.walkSession.v1.guest") ?? "null"));
+async function walkToStop2(page) {
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await page.getByRole("button", { name: "I’m here" }).click();
+  const next = page.getByRole("button", { name: /^Walk to / });
+  const stop2 = (await next.getAttribute("aria-label")).replace("Walk to ", "");
+  await next.click();
+  await expect.poll(() => session(page).then(saved => saved?.step)).toBe(1);
+  return stop2;
+}
+async function reloadAndResume(page, walkId) {
+  await page.reload();
+  await page.getByRole("button", { name: "Resume walk" }).click();
+  await expect(page.getByRole("button", { name: "End" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible(); // on the way to stop 2, as before the reload
+  expect(await session(page)).toMatchObject({ walkId, step: 1 });
+}
+
+test("a suggested walk (Pick a place) in progress comes back after a reload, and Resume restores it", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await page.getByRole("button", { name: "Pick a place" }).click();
+  await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^To Faneuil Hall/ }).click();
+  const title = await page.locator("#walk-title").first().textContent();
+  const stop2 = await walkToStop2(page);
+  const { walkId } = await session(page);
+  expect(walkId).toMatch(/^preview:/);
+  await reloadAndResume(page, walkId);
+  await expect(page.getByText(stop2).first()).toBeAttached();
+  expect((await session(page)).walk.title).toBe(title);
+});
+
+const SHARE = "8a6f0c2e-1b7d-4c55-9a3e-2f4d6b8c0e11";
+const share = { id: SHARE, title: "Harbor afternoon", area: "Downtown", minutes: 25,
+  stops: [{ placeId: "ChIJszVjRqJw44kR4cN4jvmDeEg", name: "Long Wharf", point: [42.3601, -71.0505] },
+    { placeId: "ChIJPw35rvp544kRmrF_tPSFoiI", name: "Christopher Columbus Park", point: [42.3615, -71.051] },
+    { placeId: "ChIJJ6Im5Jhw44kRap5Y5x2_XJw", name: "Paul Revere Mall", point: [42.3657, -71.0526] }] };
+
+test("a walk opened from a friend's share link comes back after a reload, and Resume restores it", async ({ page }) => {
+  await fakeSupabase(page, { rpcs: { walk_share_by_link: ({ share_id }) => share_id === SHARE ? [share] : [] } });
+  await page.goto(`/?share=${SHARE}`);
+  await expect(page.getByRole("heading", { name: "Harbor afternoon" }).first()).toBeVisible();
+  expect(await walkToStop2(page)).toBe("Christopher Columbus Park");
+  await reloadAndResume(page, `share:${SHARE}`);
+  await expect(page.getByText("Christopher Columbus Park").first()).toBeAttached();
+});
+
+test("a session whose walk can't come back is cleared once the walks have loaded", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("routable.walkSession.v1.guest", JSON.stringify({ walkId: "a-walk-that-is-gone", step: 1, arrived: false, skipped: [], run: null, at: Date.now() }));
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click(); // a first visit starts on the welcome
+  await expect.poll(() => session(page)).toBeNull();
+});

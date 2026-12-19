@@ -54,7 +54,7 @@ import { addRecent, loadRecent, removeRecent, saveRecent } from "../lib/recent-s
 import { completionFor, emptyProfile, withCompletion, guestDisplayName, loadProfile, saveProfile, toggleFavorite } from "../lib/profile-store.mjs";
 import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "../lib/profile-avatar.mjs";
 import { nearestArea, withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
-import { loadWalkSession, saveWalkSession, walkSessionKey } from "../lib/walk-session.mjs";
+import { loadWalkSession, restoredWalk, saveWalkSession, sessionWalk, walkSessionKey } from "../lib/walk-session.mjs";
 import { eventsOn, feedOn, lobbiesOn, navCameraOn } from "../lib/features.mjs";
 import { acceptInvite, createLobby, leaveLobby, loadLobby, loadMyLobbies, loadPeople, lobbyError, lobbyKey, lobbyStops, placesFromLobby, remoteChange, removePerson, saveLobby, saveOutcome, subscribeLobby, walkedLobby } from "../lib/lobby.mjs";
 import { LobbyBar, WithFriends } from "./lobby-bar";
@@ -1121,8 +1121,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   // keeps it, so it's still there on its own page and after a reload.
   const [ended, setEnded] = useState(null); // { walkId, step, arrived, run, at }
   const endedHere = ended && walk?.id === ended.walkId && step === null && !complete && view === "detail" ? ended : null;
+  // A walk that isn't in the catalogue or your walks (a suggestion, a friend's link) is kept whole, so it can come back
+  const keptWith = item => catalogWalks.some(other => other.id === item.id) || customWalks.some(other => other.id === item.id)
+    ? {} : { walk: sessionWalk(item) };
   function endWalk() {
-    const snapshot = { walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now() };
+    const snapshot = { walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now(), ...keptWith(walk) };
     resetWalkInteraction();
     setEnded(snapshot);
   }
@@ -1150,23 +1153,28 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
       linkAtLoad.current = walkIdFromSearch(window.location.search);
     }
     const saved = pendingSession.current;
-    const savedWalk = saved && allWalks.find(item => item.id === saved.walkId);
-    if (!savedWalk) return; // its walk may still be loading
+    if (!saved) return;
+    const known = allWalks.find(item => item.id === saved.walkId);
+    const savedWalk = known ?? (saved.walk ? restoredWalk(saved.walk) : null);
+    const forget = () => { pendingSession.current = null; saveWalkSession(sessionKey, null); };
+    // its walk may still be loading; once the walks and your own have loaded, one that isn't there can't come back
+    if (!savedWalk) { if (profileLoaded && walksStatus === "") forget(); return; }
     pendingSession.current = null;
-    if (saved.step >= savedWalk.stops.length) return; // the walk changed
+    if (saved.step >= savedWalk.stops.length) { forget(); return; } // the walk changed
     setEnded(saved); // kept either way: Resume is on its page even when a link opens another walk first
     // a reload on the walk's own link (?walk=) is the same walk: still offer it back; a link to another walk wins
     const linked = selectedWalkId ?? linkAtLoad.current;
     if (linked && linked !== saved.walkId) return;
     if (!linked && view !== "list") return;
+    if (!known) setPreviewWalk(savedWalk);
     setSelectedWalkId(saved.walkId);
     setView("detail");
-  }, [allWalks]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allWalks, profileLoaded, walksStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (step != null) pendingSession.current = null; // a new walk started: it replaces any unrestored one
     else if (pendingSession.current) return; // don't overwrite the saved walk before it has been offered back
-    const live = step != null && walk && !walk.id.startsWith("preview:")
-      ? { walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now() } : null;
+    const live = step != null && walk
+      ? { walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now(), ...keptWith(walk) } : null;
     saveWalkSession(sessionKey, live ?? (ended && !complete ? ended : null));
   }, [step, arrived, skipped, ended, complete, walk?.id, sessionKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1921,7 +1929,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest }) {
   }, []);
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (view !== "list" && selectedWalkId && !String(selectedWalkId).startsWith("preview:")) url.searchParams.set("walk", selectedWalkId);
+    // only a catalogue walk's or your own walk's id is a link (?walk=); a suggestion or a friend's link walk has none
+    if (view !== "list" && selectedWalkId && !/^(preview|share):/.test(selectedWalkId)) url.searchParams.set("walk", selectedWalkId);
     else url.searchParams.delete("walk");
     const href = url.pathname + url.search + url.hash;
     layerHref.current = href;
