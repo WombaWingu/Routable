@@ -29,7 +29,7 @@
   - An invalid event, or one malformed field, is skipped and counted; the rest of the batch lands.
   - Browse-only visitors (no session) can log, but walk and memory events need a session, so nobody can invent walkers with the public key. Without one they come back `needs_session`, and the device keeps them until the guest session exists (re-review F27).
   - Daily caps: 1,000 events per install, 2,000 per session, 10,000 for all visitors together (about 3 MB, re-review F35). What a cap stops comes back as `capped`, and the device keeps it.
-  - An event may be at most 2 days late, the views' grace for offline queues, so nobody can send a finished history at once (re-review F30).
+  - An event may be at most 7 days late (decision 18), the views' grace for offline queues, so nobody can send a finished history at once (re-review F30).
   - Every count has a maximum, and every prop a metric reads has a list of allowed values (re-review F31).
 - **Identity** is a random install id in localStorage. There is no fingerprinting. Signing in links the install to the account.
 - **Dev and automated traffic** is never sent. Team devices are flagged and excluded in every view.
@@ -38,9 +38,9 @@
   - a window that hasn't closed is "not yet observed", never a failure
 - **Retention:** raw events are kept 13 months.
 - **Erasure:** "Delete my walk history" erases the person's analytics too (decision 12). `forget_my_analytics` records the erasure, so an event that arrives later from before it, or from its day on another browser, is ignored; the browser that asked keeps the rest of its day (re-review F28, F29).
-- **Measurement, fixed before any data (decided 19 Dec):** the north star and its three variants; the 31 January gate, counted by tester code; switching analytics off counts as "not observed", never as "not returning" (§7.2). The north star and the gate each have an enrolled-tester line beside all traffic, and activation and social conversion count browsers (re-review F24, F30).
+- **Measurement, fixed before any data (decided 19 Dec):** the north star and its three variants; the 31 January gate, counted by tester code; switching analytics off counts as "not observed", never as "not returning" (§7.2). The north star and the gate each have an enrolled-tester line beside all traffic, and activation and social conversion count browsers (re-review F24, F30; decided, decision 18).
 
-**Validation [PGlite 0.3.16, Postgres 17.5]:** 71/71 across `analytics.test.mjs` (27), `attacks-analytics.test.mjs` (8), `metrics.test.mjs` (10), `rereview.test.mjs` (22, of which 3 are the companion's F37) and `gate-dry-run.test.mjs` (4, O7) (§8). **Decisions:** §9.
+**Validation [PGlite 0.3.16, Postgres 17.5]:** 76/76 across `analytics.test.mjs` (27), `attacks-analytics.test.mjs` (8), `metrics.test.mjs` (10), `rereview.test.mjs` (22, of which 3 are the companion's F37), `gate-dry-run.test.mjs` (4, O7) and `decision-18.test.mjs` (5) (§8). **Decisions:** §9.
 
 ---
 
@@ -72,7 +72,7 @@ The flood guards (review F2, F3, F4):
   - Each cap is counted once per call, not per row, so a full cap costs one count, not a trigger per event.
   - What a cap stops comes back as `capped`, which the device keeps, rather than `ignored`, which it treats as delivered.
 - **Walk and memory events need a session** (`walk_started`, `walk_ended`, `memory_created`, `memory_viewed`). Without one, anyone with the publishable key could invent walkers and move the north star. They come back `needs_session`, which the device keeps (re-review F27).
-- **At most 2 days late** (re-review F30): a free guest session can't send a whole finished history in one call.
+- **At most 7 days late** (re-review F30; decision 18): a free guest session can't send a whole finished history in one call. Seven days instead of two doesn't speed up forging: a made-up success still waits out its whole window before it counts (§10, risk 1).
 - **Installs:** guests can't link installs, and an account links at most 20 (re-review F35).
 
 **4. The `event_id` is a UUIDv7 whose timestamp is midnight UTC of the event's Boston day.**
@@ -113,7 +113,7 @@ The migration in the repo is the source of truth. This section says what it does
    - **Rules per prop** (re-review F31; walking-bar spec §14): a value must be one of the listed strings, or a whole number from 0 to the listed maximum. Every count has a maximum, and every prop a metric reads has its values listed: `entry`, `origin`, `source_kind`, `prompt`, `status`, `age_bucket`, and the walking bar's (§7.1).
    - **Required props** (re-review F26): `walk_started` needs `walk_session`, `walk_id` and `origin`; `walk_ended` needs `walk_session` and `status`; `tester_code_entered` needs `via`.
 2. **`public.analytics_events`.**
-   - **Columns:** `event_id` (day-only v7, checked), `install_id`, `user_id` (foreign key, `on delete set null`), `session_id`, `seq`, `name`, `props`, `occurred_on` (from 2 days before `received_on` to 1 day after it), `received_on`, `app_version` (format checked), `internal`, `tester` (optional, `^[a-z0-9]{6,12}$`, D3), and `had_session` (set by `log_events`; kept when a deleted guest's `user_id` goes null, re-review F32).
+   - **Columns:** `event_id` (day-only v7, checked), `install_id`, `user_id` (foreign key, `on delete set null`), `session_id`, `seq`, `name`, `props`, `occurred_on` (from 7 days before `received_on` to 1 day after it, decision 18), `received_on`, `app_version` (format checked), `internal`, `tester` (optional, `^[a-z0-9]{6,12}$`, D3), and `had_session` (set by `log_events`; kept when a deleted guest's `user_id` goes null, re-review F32).
    - **Indexes:** `(install_id, received_on)`, `(user_id, received_on)`, `(name, occurred_on)`, and a partial `(received_on) where not had_session` for the visitor cap.
    - RLS is on, with no policies and no client grants.
 3. **`public.log_events(events)`.** For each batch of up to 100:
@@ -125,7 +125,7 @@ The migration in the repo is the source of truth. This section says what it does
    - It returns `{inserted, ignored, invalid, capped, needs_session}`.
 4. **`public.analytics_installs`,** with RLS: an account links and sees only its own installs; guests can't link (their events carry their own id); a row-level trigger stops an account at 20 installs, so one bulk insert can't get past it (re-review F35).
 5. **`private.analytics_erasures` and `public.forget_my_analytics(p_install)`** (§6). One row per account or guest, updated on each erasure; a visitor's row only when there was something to erase, so the publishable key can't grow the table freely.
-6. **`private.analytics_prune()`:** raw events older than 13 months go, and erasure records after a week (nothing older than 2 days can arrive after them).
+6. **`private.analytics_prune()`:** raw events older than 13 months go, and erasure records after 14 days. The last event an erasure must refuse is dated the erasure day and arrives at most 7 days later, so 7 is the minimum; 14 keeps a full grace of margin, so a prune never meets that boundary, for one id and a day per erasure (decision 18).
 7. **The `analytics` schema:**
    - **Team tables:** `team_users`, `team_installs`, `team_prompts` (person, day); `pilot_testers (code, joined_on)` with no names (D3); `tester_prompts (code, day)`, because the team knows a tester only by code (F13).
    - **Identity views:** `events_resolved` (§4) and `events_eligible` (§5).
@@ -208,7 +208,7 @@ export function readLinkFlags(url = new URL(globalThis.location.href), store = g
 - `rpc('log_events', { events })` sends at most 100 events per call, all with one owner: the current session's user id, or none. Network errors back off at 1, 4 and 10 s, then 30 s.
 - **Walk and memory events wait for a session** (re-review F27): `walk_started`, `walk_ended`, `memory_created` and `memory_viewed` stay in the queue while there is no session, and go with the guest or account session once there is one. A walk's start makes the guest session, as today; if that fails (offline, or the sign-in limit), the device retries it on `online` and on each flush trigger, with the same backoff, while the walk is on or such events are waiting.
 - **The result:** of the batch, the last `capped` stay at the front and wait for the next Boston day, since the caps are daily. The rest leave the queue, except, when `needs_session` is above 0, the walk and memory events among them, which stay until there is a session. (The database applies the same four names, so the device knows which they were.)
-- **Too old to send** (re-review F30): an event dated more than 2 Boston days back is dropped from the queue before sending, with a console warning in development; the database would refuse it. *Known limit:* a phone offline for 3 days or more loses those days' events. The views' 2-day grace assumes that.
+- **Too old to send** (re-review F30; decision 18): an event dated more than 7 Boston days back is dropped from the queue before sending, with a console warning in development; the database would refuse it. *Known limit:* a phone offline for 8 days or more loses those days' events. The views' 7-day grace assumes that.
 - *shortcut:* the queue is capped at 2,000 events, and the oldest are dropped past that. Fine for a pilot; revisit if people browse offline for weeks.
 
 **Signing in** (re-review F34; F6's device part): before any sign-in, sign-up or claim, `flush()` runs under the current session (a guest's, or none), inside the same 5 s cap as sign-out. Afterwards, events whose owner is another user id are dropped, never sent under the new session. Events with no owner (recorded before any session) may still go, with the publishable key only (a request without the session's token), so they stay a visitor's events and reach the account only through the install link. An upgrade in place keeps the guest's user id, so nothing is dropped.
@@ -262,7 +262,7 @@ export function readLinkFlags(url = new URL(globalThis.location.href), store = g
 - A claim of one walk moves only that walk's events.
 - After an idle guest is deleted, its walks aren't credited to the account that signed in on the same browser (re-review F32). The anonymous-user cleanup (companion §11) was held until this was fixed.
 
-**Person and browser.** A visitor opens the app without a session, and the walk makes them a guest, so until then the same person has two ids. Activation and social conversion are therefore counted per browser (install), which every event carries (re-review F24, O4). The north star, the gate and the rest count people.
+**Person and browser.** A visitor opens the app without a session, and the walk makes them a guest, so until then the same person has two ids. Activation and social conversion are therefore counted per browser (install), which every event carries (re-review F24, O4; decided, decision 18). The north star, the gate and the rest count people.
 
 ---
 
@@ -318,7 +318,7 @@ The database enforces the allowlist [PGlite]:
 - **`forget_my_analytics(install)`** deletes the caller's events, plus the signed-out events of this install and of every install the caller linked. Another person's signed-in events on a shared browser stay theirs [PGlite: deleted 4, left B's].
 - **Browse-only visitors** can erase their install's events [PGlite].
 - **With "Delete my walk history"** (decision 12): `reset_walk_history` calls it in its transaction (companion §8.1). Until the sync client ships, today's delete calls it (§3).
-- **Late events after an erasure** (review F7; re-review F28, F29): `forget_my_analytics` records the erasure's day and the browser that asked, whichever path called it. `log_events` then ignores events dated before that day, and events dated that day from any other browser; the device clears its queue. The record is pruned after a week.
+- **Late events after an erasure** (review F7; re-review F28, F29): `forget_my_analytics` records the erasure's day and the browser that asked, whichever path called it. `log_events` then ignores events dated before that day, and events dated that day from any other browser; the device clears its queue. The record is pruned after 14 days (§4, item 6).
 - **Account deletion** (none exists today): call `forget_my_analytics` first. The `on delete set null` foreign key is for Supabase's anonymous-user cleanup, so removing abandoned guests doesn't remove their installs' history from denominators; `had_session` keeps those events from being adopted by an account (re-review F32).
 
 ---
@@ -386,7 +386,7 @@ All views follow the same rules:
 - They count **people** after exclusions, except activation and social conversion, which count **browsers** (re-review F24, §4). The north star and the gate also have an **enrolled-tester** line, one unit per tester code (re-review F30).
 - Days are Boston days. "Later day" means a later `occurred_on`.
 - **One censoring rule,** `analytics.window_outcome(opened, success, days, off_on)`:
-  - A window closes at *window + 2 days* after it opens. The 2 days are grace for events queued offline.
+  - A window closes at *window + 7 days* after it opens. The 7 days are grace for events queued offline (decision 18); first-walk completion, whose 12 hours end by the next day, closes 8 days after the start.
   - A success seen inside the window is `succeeded` once the window has closed, `succeeded_window_open` until then.
   - Someone who switched analytics off inside the window is `switched_off` (D4): not observed, never "not returning".
   - Otherwise it is `not_yet_observed` until the window closes, then `not_within_<n>_days`.
@@ -415,13 +415,14 @@ All views follow the same rules:
 - **Finished a walk:** a first completed walk by 31 January.
 - **Started a different walk:** a later `walk_started` whose `walk_id` differs from every walk completed on the first day (so two walks on day one can't be picked between by row order, re-review F26), on a later Boston day, by 31 January, with no team prompt within 7 days before it: by the person, or by the tester's code, whether or not that start carried the code (re-review F25).
 - **One walk, one id:** a friend's walk walked from the link and later from the saved copy is the same walk (`share:<id>`), and every `walk_started` has a `walk_id` (re-review F26).
-- **Shown as "of which", not removed** (a unit counts if any of its qualifying starts had the cue):
+- **Shown as "of which", not removed** (a unit counts if any of its qualifying starts had the cue, so a tester counts under every cue they started from and the two counts can overlap; decision 18):
   - after a cue the person set up themselves (`origin` `today` or `from_here`, or a calendar event)
   - from a link or the feed (a social cue)
 - **Beside it, pre-registered** (decision 17): how many tester codes were entered from the link and how many re-entered in Profile.
 - **Also shown:** finishers still inside their 30 days, and finishers who switched off without a second start.
-- **Columns:** `people` (enrolled), `finished_a_walk`, `started_a_different_walk`, `of_which_after_own_cue`, `of_which_from_link_or_feed`, `finishers_inside_30_days`, `finishers_switched_off`, and `reading`.
-- **It is labelled "existence, not a rate":** counts with their denominators. Window-open cases are included, because on 31 January almost every tester is still inside their window.
+- **Columns:** `people` (enrolled), `finished_a_walk`, `started_a_different_walk`, `of_which_after_own_cue_can_overlap`, `of_which_from_link_or_feed_can_overlap`, `finishers_inside_30_days`, `finishers_switched_off`, and `reading`.
+- **It is labelled "existence, not a rate":** counts with their denominators. Window-open cases are included, because on 31 January almost every tester is still inside their window. `reading` also says the two "of which" counts can overlap.
+- **Final from 7 February 2027:** a start on or before 31 January can arrive up to 7 days late (decision 18), so the rows can still grow until then; `reading` says so.
 - *Calendar events:* a start from a calendar reminder arrives with `origin` `saved` or `today` today. Until a calendar entry point sets its own `origin`, those count as "own cue" only through `today`. Recorded so the gap isn't mistaken for a result.
 
 **Cues** (`analytics.walk_sessions.cue`):
@@ -481,11 +482,11 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
   - a browse-only visitor can erase this install's events
   - deleting walk history also erases the person's analytics (decision 12)
 - **Metrics:**
-  - activation 7 d, per browser: a start 5 days after the first open succeeds, one 10 days after doesn't, and 3 days of follow-up is not yet observed
+  - activation 7 d, per browser: a start 5 days after the first open succeeds, one 10 days after doesn't, a start 10 days ago is a success with its window still open (it closes at 14 days, decision 18), and 3 days of follow-up is not yet observed
   - the north star per person matches the definitions across the synthetic timelines: windows, same day, day 35, partial, team prompts, open windows, a resumed walk
   - an internal device never appears
   - a guest who claims their walks into the account is one person
-  - the north star summary is 3 / 8 with 2 not yet observed; activation is 2 / 3 with 1 not yet observed
+  - the north star summary is 3 / 8 with 2 not yet observed; activation is 1 / 2 with 2 not yet observed (2 / 3 with 1 under the 2-day grace)
   - first-walk completion uses the device-measured duration
   - memory retrieval and social conversion are each 1 / 2 with 1 not yet observed
   - the weekly views run; spend per completed walk uses the api-budget prices (10 details + 20 photos + 4 routes = $0.33)
@@ -543,7 +544,7 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 | F27, a walk before its session | the start `invalid` (dropped); the completed walk missing from `walk_sessions` | `needs_session` (kept); lands with the session |
 | F28, erasure during O2 | a late flush after `forget_my_analytics(install)` inserted 2 | ignored 2; and m2 works without m1 (was "relation public.profile_items does not exist") |
 | F29, the reset's day | the walk kept on and a new walk that day ignored | they count; the other browser's same day is ignored, the next day kept; a visitor's erasure is kept per browser |
-| F30, backdated guests | 5 guest sessions moved the north star 0/0 → 5/5; no population | refused; unchanged; a population on the variants and `metric_summary`; 2 days late accepted, 3 refused |
+| F30, backdated guests | 5 guest sessions moved the north star 0/0 → 5/5; no population | refused; unchanged; a population on the variants and `metric_summary`; 7 days late accepted, 8 refused (decision 18; 2 and 3 before it) |
 | F31, counts and values | spend $48,999,999.95 from one call; 13 bad values accepted; anon memory events accepted | all 13 refused; in-range values and `tester_code_entered` land; memory events need a session |
 | F32, guest cleanup | the account adopted the deleted guest's walk (`succeeded`) | `not_within_30_days`; `had_session` recorded |
 | F35, volume | a guest linked 10,000 installs in one statement; visitors capped at 100,000 | guests can't link; an account stops at 20 (a re-link still works); visitors at 10,000 |
@@ -555,6 +556,14 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 - **Codes entered:** 13 from the link, 1 in Profile.
 - Every row matched on the first run. On the `9895657` migrations the same timelines give 9 "started a different walk" (the saved copy and the codeless start after a code prompt counted), and the offline start is `invalid`.
 - T7's second walk goes through `log_events` on the real day, so after 31 January it falls outside the gate; the expected rows account for that.
+- Decision 18 changed no count here: the gate closes no window, so the 7-day grace doesn't enter it. Only the two "of which" column names changed.
+
+**`decision-18.test.mjs` (5), each failing before the change:**
+- a walk queued offline 7 days ago is accepted, 8 days ago refused
+- `window_outcome` closes a 30-day window at 37 days and a 7-day one at 14
+- first-walk completion: unfinished 7 days on is not yet observed, 8 days on not within 12 hours
+- after the prune, an event dated the erasure day from another browser and sent 7 days later is still ignored; records go after 14 days
+- one tester counted once as a different walk and under both cues; the gate's columns and `reading` say the counts can overlap and are final from 7 February
 
 **Tests in the repo:**
 
@@ -578,8 +587,9 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 7. **Switching off** (D4): one last `analytics_off`, then nothing, and "not observed" in every view.
 8. **Analytics ships before the sync client** (O2, the lead).
    - **The app stops writing `walk_events` once the analytics client ships** (the lead, 19 Dec): `walk_started` and `walk_ended` carry the same facts. Until then the table has a daily cap of 200 rows per person, counted by the server's insert time (`20261219190200_walk_events_daily_cap.sql`, re-review F35). Existing rows stay the person's own log, for export and "Delete my walk history".
-9. **Pilot testers stay guests** (decision 17): no accounts at enrolment; a tester can re-enter their code in Profile, and `tester_code_entered` counts how often (§3).
-10. **The lead's calls on the re-review:** the visitor cap at pilot scale (10,000 a day); the anonymous-user cleanup held until F32 was fixed; m2 applied after these fixes, and analytics switched on only after O7 passes; m1 waits for the sync client.
+9. **Decision 18** (the founder, "Yes, all three"): activation and social conversion count browsers (§7.2); the gate counts a tester under every cue, and its columns say the counts can overlap; events may arrive up to 7 days late, so windows close at *window + 7 days*, erasure records are kept 14 days, and the gate is final from 7 February 2027.
+10. **Pilot testers stay guests** (decision 17): no accounts at enrolment; a tester can re-enter their code in Profile, and `tester_code_entered` counts how often (§3).
+11. **The lead's calls on the re-review:** the visitor cap at pilot scale (10,000 a day); the anonymous-user cleanup held until F32 was fixed; m2 applied after these fixes, and analytics switched on only after O7 passes; m1 waits for the sync client.
 
 **Still needing the user, one line each:**
 1. **Retention:** run the prune by hand each month, or approve enabling `pg_cron` for it?
@@ -619,7 +629,7 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 - e2e and the rollout with the lead: 0.5
 
 **Risks:**
-1. **`anon` can call a definer function.** *Mitigation:* the allowlist with maximums and listed values, the caps counted once per call, batch limits, 2 days of backdating, walk and memory events only with a session, no reads, and an isolated insert. Supabase's advisor will likely flag it; the reason is documented. The visitor cap (10,000 a day, about 3 MB) can still be filled by someone determined; real visitors' events then come back `capped` and wait on their devices for the next day, so nothing is lost silently. Activation, social conversion and the all-traffic lines can still be inflated by someone patient with free guest sessions over weeks; the enrolled-tester lines can't, and they are what the gate reads (re-review F30).
+1. **`anon` can call a definer function.** *Mitigation:* the allowlist with maximums and listed values, the caps counted once per call, batch limits, 7 days of backdating (decision 18; a made-up success still waits out its whole window, as with 2), walk and memory events only with a session, no reads, and an isolated insert. Supabase's advisor will likely flag it; the reason is documented. The visitor cap (10,000 a day, about 3 MB) can still be filled by someone determined; real visitors' events then come back `capped` and wait on their devices for the next day, so nothing is lost silently. Activation, social conversion and the all-traffic lines can still be inflated by someone patient with free guest sessions over weeks; the enrolled-tester lines can't, and they are what the gate reads (re-review F30).
 2. **Small n.** Per the research, report each person's timeline and Wilson intervals, not percentages alone.
 3. **Person resolution** undercounts people who clear storage and never sign in. Each such reset counts as a new person, which inflates the activation denominator. That is accepted for a pilot.
 4. **Prices in `api_spend_weekly`** are copied from `lib/api-budget.mjs`. *Mitigation:* a unit test compares the two.

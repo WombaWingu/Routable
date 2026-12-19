@@ -159,8 +159,8 @@ const enrol = code => db.query(`insert into analytics.pilot_testers (code, joine
   ok("F30: events dated 70–80 days back are refused, so free guest sessions can't add people who 'succeeded'",
     forged.every(r => r.invalid === 4 && r.inserted === 0) && JSON.stringify(after) === JSON.stringify(before), JSON.stringify({ forged: forged[0], before, after }));
   const G = await guest();
-  const edge = await log(G, [ev("feed_opened", {}, dayMinus(2)), ev("feed_opened", {}, dayMinus(3))]);
-  ok("F30: an event up to 2 days old is accepted (the views' grace for offline queues); 3 days is refused", edge.inserted === 1 && edge.invalid === 1, JSON.stringify(edge));
+  const edge = await log(G, [ev("feed_opened", {}, dayMinus(7)), ev("feed_opened", {}, dayMinus(8))]);
+  ok("F30, decision 18: an event up to 7 days late is accepted (the views' grace for offline queues); 8 days is refused", edge.inserted === 1 && edge.invalid === 1, JSON.stringify(edge));
   const cols = async view => (await q(`select column_name from information_schema.columns where table_schema = 'analytics' and table_name = $1`, [view])).map(r => r.column_name);
   const pops = (await q(`select distinct population from analytics.metric_summary where metric like 'north_star%' order by 1`).catch(() => [])).map(r => r.population);
   ok("F30: north_star_30d_variants and metric_summary carry a population (enrolled testers by code, all traffic), as the gate does",

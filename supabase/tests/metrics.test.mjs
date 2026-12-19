@@ -96,12 +96,12 @@ await db.query(`insert into public.analytics_events (event_id, install_id, user_
   [dayUuidV7("2027-02-01"), T["02"], JSON.stringify({ walk_session: uuid(), walk_id: "harbor", source_kind: "premade", origin: "catalogue" })]);
 const gate = Object.fromEntries((await db.query(`select * from analytics.gate_2027_01_31`)).rows.map(r => [r.population, r]));
 const t = gate["enrolled testers"];
-const got = t && [t.people, t.finished_a_walk, t.started_a_different_walk, t.of_which_after_own_cue, t.of_which_from_link_or_feed, t.finishers_inside_30_days, t.finishers_switched_off].map(Number);
+const got = t && [t.people, t.finished_a_walk, t.started_a_different_walk, t.of_which_after_own_cue_can_overlap, t.of_which_from_link_or_feed_can_overlap, t.finishers_inside_30_days, t.finishers_switched_off].map(Number);
 ok("D2: the gate counts enrolled testers by code (6 enrolled, 5 finished, 2 started a different walk on a later day without a team prompt, 1 of them after a day they picked; 4 still inside 30 days; 1 switched off)",
   JSON.stringify(got) === "[6,5,2,1,0,4,1]" && /existence, not a rate/.test(t.reading), JSON.stringify(got));
 const all = gate["all traffic"];
 ok("D2: all traffic is reported too, as a secondary line (it includes the unenrolled code and the shared-link start)",
-  Number(all?.started_a_different_walk) === 5 && Number(all?.of_which_from_link_or_feed) === 1, JSON.stringify(all));
+  Number(all?.started_a_different_walk) === 5 && Number(all?.of_which_from_link_or_feed_can_overlap) === 1, JSON.stringify(all));
 
 // --- F16: a pilot condition (H1 list vs intent path, H3 cameo on/off) is readable from events ---------------------------
 const cond = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.stringify([

@@ -53,8 +53,9 @@ await seedEvents(db, asSent(A, walk(Z, 40)));                 // the account's f
 await as(A, `insert into public.analytics_installs (install_id) values ($1)`, [Z]);
 await seedEvents(db, asSent(G, walk(Z, 35)));                 // a guest session on Z later, never claimed
 const aOutcome = await northStar(A), gOutcome = await northStar(G);
+// G's window (35 days back) closes at 30 + 7 days (decision 18), so it is still open: the walk is the guest's either way
 ok("F6: a guest session's walk on the account's browser isn't credited to the account (S5); it stays the guest's",
-  aOutcome === "not_within_30_days" && gOutcome === "not_within_30_days", `A ${aOutcome}; G ${gOutcome}`);
+  aOutcome === "not_within_30_days" && gOutcome === "not_yet_observed", `A ${aOutcome}; G ${gOutcome}`);
 const s1 = uuid(), s2 = uuid();
 await log(G, [ev("walk_started", { walk_session: s1, walk_id: "harbor", source_kind: "premade", origin: "catalogue" }),
   ev("walk_started", { walk_session: s2, walk_id: "north-end", source_kind: "premade", origin: "catalogue" }), ev("feed_opened")]);

@@ -2,7 +2,7 @@
 -- Target: production Postgres 17.12; uses nothing newer than 17. Reads nothing from the profile_items migration, so it
 -- applies with or without it (review F28, O5).
 -- Tests: supabase/tests/analytics.test.mjs, attacks-analytics.test.mjs, metrics.test.mjs, rereview.test.mjs,
--- gate-dry-run.test.mjs. Provisional version: renamed to production's when applied.
+-- gate-dry-run.test.mjs, decision-18.test.mjs. Provisional version: renamed to production's when applied.
 begin;
 
 -- 1. What may be logged: event names and, per event, the prop keys allowed. Values are booleans, whole numbers or short
@@ -144,8 +144,9 @@ create table if not exists public.analytics_events (
   -- browser never adopts that guest's events (review F32)
   had_session boolean not null default false,
   constraint analytics_events_allowed check (private.analytics_event_ok(name, props)),
-  -- at most 2 days late: the views' grace for offline queues, so nobody can send a finished history at once (review F30)
-  constraint analytics_events_day check (occurred_on between received_on - 2 and received_on + 1),
+  -- at most 7 days late (decision 18): the views' grace for offline queues, so nobody can send a finished history at
+  -- once (review F30)
+  constraint analytics_events_day check (occurred_on between received_on - 7 and received_on + 1),
   -- the id's timestamp (its first 48 bits, in ms) must be a midnight, so no time of day can arrive inside it
   constraint analytics_events_id_day_only check (('x' || left(replace(event_id::text, '-', ''), 12))::bit(48)::bigint % 86400000 = 0)
 );
@@ -296,13 +297,15 @@ end $$;
 revoke all on function public.forget_my_analytics(uuid) from public;
 grant execute on function public.forget_my_analytics(uuid) to anon, authenticated;
 
--- 5. Retention: raw events 13 months, then gone. Erasure records a week: after 2 days nothing older can arrive anyway.
+-- 5. Retention: raw events 13 months, then gone. Erasure records 14 days: the last event one must refuse is dated
+--    the erasure day and arrives at most 7 days later (decision 18), so 7 is the minimum; 14 keeps a full grace of
+--    margin, so the two never meet at the boundary, for one id and a day per erasure.
 --    Run monthly (pg_cron isn't installed; enabling it needs approval).
 create or replace function private.analytics_prune()
 returns integer language sql security definer set search_path = '' as $$
   with gone as (delete from public.analytics_events e
     where e.occurred_on < ((now() at time zone 'America/New_York')::date - interval '13 months')::date returning 1),
-  moot as (delete from private.analytics_erasures r where r.erased_on < (now() at time zone 'America/New_York')::date - 7)
+  moot as (delete from private.analytics_erasures r where r.erased_on < (now() at time zone 'America/New_York')::date - 14)
   select count(*)::integer from gone
 $$;
 revoke all on function private.analytics_prune() from public, anon, authenticated;
@@ -384,17 +387,17 @@ select distinct 'all traffic', r.person_id::text, r.person_id from analytics.eve
 create or replace view analytics.switched_off as
 select person_id, min(occurred_on) as off_on from analytics.events_eligible where name = 'analytics_off' group by 1;
 
--- One censoring rule for every windowed metric. A window closes `days` + 2 days after it opens (2 days' grace for events
--- queued offline, the most log_events accepts); until then a unit is "not yet observed", never churn. A success seen
--- stays a success. Someone who switched analytics off inside the window is 'switched_off': not observed, never "not
--- returning" (D4).
+-- One censoring rule for every windowed metric. A window closes `days` + 7 days after it opens (7 days' grace for events
+-- queued offline, the most log_events accepts; decision 18); until then a unit is "not yet observed", never churn. A
+-- success seen stays a success. Someone who switched analytics off inside the window is 'switched_off': not observed,
+-- never "not returning" (D4).
 create or replace function analytics.window_outcome(opened date, success date, days integer, off_on date)
 returns text language sql stable set search_path = '' as $$
   select case
     when success is not null and success <= opened + days then
-      case when (now() at time zone 'America/New_York')::date - opened >= days + 2 then 'succeeded' else 'succeeded_window_open' end
+      case when (now() at time zone 'America/New_York')::date - opened >= days + 7 then 'succeeded' else 'succeeded_window_open' end
     when off_on is not null and off_on <= opened + days then 'switched_off'
-    when (now() at time zone 'America/New_York')::date - opened >= days + 2 then 'not_within_' || days || '_days'
+    when (now() at time zone 'America/New_York')::date - opened >= days + 7 then 'not_within_' || days || '_days'
     else 'not_yet_observed' end
 $$;
 revoke all on function analytics.window_outcome(date, date, integer, date) from public, anon, authenticated;
@@ -468,13 +471,14 @@ from opened o left join started s using (install_id) left join off f using (inst
 comment on view analytics.activation_7d is 'v1 2026-12-19 (decided): first app open; a first walk started within 7 days. Per browser (install), review F24.';
 
 -- first walk completed within 12 hours of its start, from the duration measured on the device (no clock times needed);
--- of two walks started on the first day, the better result, so row order never decides it (review F26)
+-- of two walks started on the first day, the better result, so row order never decides it (review F26). The 12 hours end
+-- by the next day at the latest, and close 7 days after that (decision 18)
 create or replace view analytics.first_walk_completion as
 with today as (select (now() at time zone 'America/New_York')::date as d)
 select distinct on (w.person_id) w.person_id, w.walk_session, w.started_on, w.outcome,
   case when w.completed_after_ms is not null and w.completed_after_ms <= 43200000 then 'completed_within_12h'
        when o.off_on is not null and o.off_on <= w.started_on + 1 then 'switched_off'
-       when today.d - w.started_on >= 3 then case when w.outcome = 'partial' then 'partial' else 'not_within_12h' end
+       when today.d - w.started_on >= 8 then case when w.outcome = 'partial' then 'partial' else 'not_within_12h' end
        else 'not_yet_observed' end as result
 from analytics.walk_sessions w cross join today left join analytics.switched_off o using (person_id)
 order by w.person_id, w.started_on, w.completed_after_ms nulls last, w.outcome, w.walk_session;
@@ -541,7 +545,9 @@ comment on view analytics.api_spend_weekly is 'v1 2026-12-19 (decided): per Bost
 -- The 31 January 2027 gate (docs/memos/go-no-go-measurement.md; founder, D2 and D3; decision 17): by that day, enrolled
 -- testers who finished a walk, and of them who then started a different walk (a walk_id other than every walk finished
 -- on their first day) on a later Boston day with no team prompt. Cues they set up themselves and shared links are shown
--- as "of which", not removed. A tester is a code (one personal link), so a tester's devices count once. An existence
+-- as "of which", not removed; a tester whose different walks came from both counts under both, so the two can overlap
+-- (decision 18). Events arrive up to 7 days late, so the counts are final from 7 February 2027.
+-- A tester is a code (one personal link), so a tester's devices count once. An existence
 -- check with denominators, not a rate: window-open cases are included and shown. All traffic is the secondary line.
 create or replace view analytics.gate_2027_01_31 as
 with today as (select least((now() at time zone 'America/New_York')::date, date '2027-01-31') as d),
@@ -562,11 +568,12 @@ select p.population,
        else (select count(distinct person_id) from analytics.events_eligible) end as people,   -- enrolled, or seen
   count(f.unit) as finished_a_walk,                                                             -- of people
   count(s.unit) as started_a_different_walk,                                                    -- of finished_a_walk
-  count(s.unit) filter (where s.own_cue) as of_which_after_own_cue,                            -- any such start
-  count(s.unit) filter (where s.social) as of_which_from_link_or_feed,
+  count(s.unit) filter (where s.own_cue) as of_which_after_own_cue_can_overlap,                -- any such start
+  count(s.unit) filter (where s.social) as of_which_from_link_or_feed_can_overlap,
   count(f.unit) filter (where today.d - f.first_on < 30) as finishers_inside_30_days,
   count(f.unit) filter (where s.unit is null and o.off_on is not null) as finishers_switched_off,
-  'existence, not a rate: counts with their denominators; window-open cases included' as reading
+  'existence, not a rate: counts with their denominators; window-open cases included; the two of_which counts can overlap '
+    '(a tester counts under every cue they started from); final from 7 February 2027 (events arrive up to 7 days late)' as reading
 from (values ('enrolled testers'), ('all traffic')) p(population)
 cross join today
 left join firsts f on f.population = p.population

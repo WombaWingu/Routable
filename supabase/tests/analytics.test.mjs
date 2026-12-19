@@ -161,9 +161,10 @@ await seedEvents(db, [open(people["P1 second walk day 10"], 45, installs["P1 sec
   open(people["P4 window open"], 10, installs["P4 window open"]), open(P12, 3)]);
 const act = Object.fromEntries((await db.query(`select install_id, outcome from analytics.activation_7d`)).rows.map(r => [r.install_id, r.outcome]));
 const p12 = (await db.query(`select install_id from public.analytics_events where user_id = $1`, [P12])).rows[0].install_id;
-ok("activation 7 d (per browser): start 5 days after first open succeeds, 10 days after doesn't, 3 days of follow-up is not yet observed",
+// decision 18: the 7-day window closes 7 days after it ends, so P4 (opened and started 10 days ago) is a success with the window still open
+ok("activation 7 d (per browser): start 5 days after first open succeeds, 10 days after doesn't, a start 10 days ago is a success with the window open, 3 days of follow-up is not yet observed",
   act[installs["P1 second walk day 10"]] === "succeeded" && act[installs["P2 no second walk"]] === "not_within_7_days"
-  && act[installs["P4 window open"]] === "succeeded" && act[p12] === "not_yet_observed", JSON.stringify(Object.values(act)));
+  && act[installs["P4 window open"]] === "succeeded_window_open" && act[p12] === "not_yet_observed", JSON.stringify(Object.values(act)));
 const ns = Object.fromEntries((await db.query(`select person_id, outcome from analytics.north_star_30d`)).rows.map(r => [r.person_id, r.outcome]));
 const label = Object.fromEntries(Object.entries(people).map(([k, v]) => [v, k]));
 const want = {
@@ -178,8 +179,8 @@ ok("north star per person: windows, same-day, partial, team prompts and censorin
 ok("an internal (team) device never appears", ns[people["P9 internal device"]] === undefined);
 ok("a guest who claims their walks into the account is one person (guest walk + account walk)", Object.keys(ns).filter(p => p === G).length === 0);
 const sum = Object.fromEntries((await db.query(`select * from analytics.metric_summary where population = 'all traffic'`)).rows.map(r => [r.metric, [Number(r.numerator), Number(r.denominator), Number(r.not_yet_observed)]]));
-ok("north star summary: 3 / 8, with 2 people not yet observed (not counted as churn); activation 2 / 3 with 1 not yet observed",
-  JSON.stringify(sum.north_star_30d) === "[3,8,2]" && JSON.stringify(sum.activation_7d) === "[2,3,1]", JSON.stringify(sum));
+ok("north star summary: 3 / 8, with 2 people not yet observed (not counted as churn); activation 1 / 2 with 2 not yet observed (P4's window open, decision 18)",
+  JSON.stringify(sum.north_star_30d) === "[3,8,2]" && JSON.stringify(sum.activation_7d) === "[1,2,2]", JSON.stringify(sum));
 const fw = (await db.query(`select result, count(*)::int n from analytics.first_walk_completion group by 1 order by 1`)).rows;
 ok("first-walk completion within 12 h uses the device-measured duration; the resumed walk counts as completed",
   fw.some(r => r.result === "completed_within_12h") && !fw.some(r => r.result === "partial"), JSON.stringify(fw));

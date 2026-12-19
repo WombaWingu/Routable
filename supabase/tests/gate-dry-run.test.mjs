@@ -23,9 +23,9 @@ const day = k => { const t = new Date(`${gateDay}T12:00:00Z`); t.setUTCDate(t.ge
 // G1, A3, G7, G8b, A10, A11, N. Inside 30 days: all but A2 and A12.
 const T7 = beforeGate ? 1 : 0;
 const EXPECTED = {
-  "enrolled testers": { people: 13, finished_a_walk: 12, started_a_different_walk: 6 + T7, of_which_after_own_cue: 1, of_which_from_link_or_feed: 1,
+  "enrolled testers": { people: 13, finished_a_walk: 12, started_a_different_walk: 6 + T7, of_which_after_own_cue_can_overlap: 1, of_which_from_link_or_feed_can_overlap: 1,
     finishers_inside_30_days: 10, finishers_switched_off: 1 },
-  "all traffic": { people: 15, finished_a_walk: 15, started_a_different_walk: 6 + T7, of_which_after_own_cue: 1, of_which_from_link_or_feed: 1,
+  "all traffic": { people: 15, finished_a_walk: 15, started_a_different_walk: 6 + T7, of_which_after_own_cue_can_overlap: 1, of_which_from_link_or_feed_can_overlap: 1,
     finishers_inside_30_days: 13, finishers_switched_off: 1 },
 };
 const EXPECTED_CODE_ENTRIES = { link: 13, profile: 1 };   // pre-registered next to the gate (decision 17)

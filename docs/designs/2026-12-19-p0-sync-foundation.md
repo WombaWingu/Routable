@@ -48,14 +48,15 @@
 
 The full mapping is in §10.
 
-**Validation [PGlite 0.3.16, Postgres 17.5]: `node --test supabase/tests/` passes 141/141:**
+**Validation [PGlite 0.3.16, Postgres 17.5]: `node --test supabase/tests/` passes 150/150:**
 - `profile-items.test.mjs` 46
 - `attacks-profile-items.test.mjs` 7: the review's attacks on this migration, each failing before its fix
 - `interleave.test.mjs`: 4 merge scenarios, each 90/90 interleavings (a naive merge fails 3 of the 4)
 - `backfill.test.mjs` 10
 - `migrations.test.mjs` 3
 - `rereview.test.mjs` 22: the re-review's scenarios, 3 of them this migration's (F37)
-- the companion's `analytics.test.mjs` 27, `attacks-analytics.test.mjs` 8, `metrics.test.mjs` 10, `gate-dry-run.test.mjs` 4
+- `walk-events-cap.test.mjs` 4: today's `walk_events` capped at 200 rows a day per person (re-review F35)
+- the companion's `analytics.test.mjs` 27, `attacks-analytics.test.mjs` 8, `metrics.test.mjs` 10, `gate-dry-run.test.mjs` 4, `decision-18.test.mjs` 5
 
 The results are quoted in §12.
 
@@ -870,7 +871,7 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
 
 **The fake backend** is an in-memory JS port of `put_profile_items`, the pull, `reset_walk_history` and the claim. It is served through `context.route('**/*.supabase.co/**')` with state shared across contexts. A parity test (P) runs one operation script against the real SQL in PGlite and against the fake, and requires identical outcomes and version order, so the fake can't drift from the SQL.
 
-**Runtime:** `node --test supabase/tests/` runs the 8 suites (115 tests) in 5–7 s on the build machine (two runs on 19 Dec, suites in parallel), each booting PGlite and replaying the 19 migrations plus the two new ones. The harness is `supabase/tests/pglite.mjs`.
+**Runtime:** `node --test supabase/tests/` runs the 12 suites (150 tests) in 7–7.5 s on the build machine (two runs on 19 Dec, suites in parallel), each booting PGlite and replaying the 19 migrations plus the three new ones. The harness is `supabase/tests/pglite.mjs`.
 
 | Test (file) | Layer, runner | Asserts | Covers |
 |---|---|---|---|
@@ -1112,6 +1113,7 @@ Three devices, every order of pull and push, real SQL, the prototype merge:
   - D1: a Gmail SMTP sender, and "check your email" (§7.1, §11 step 9)
   - D7: no CAPTCHA for the pilot; on before any public launch (§11, step 10)
   - D2–D4 are in the companion spec.
+- **The founder's decision 18** ("Yes, all three"): activation and social conversion count browsers; the gate counts a tester under every cue; events may arrive up to 7 days late (companion §4, §7.2). Nothing in this spec's sync changes; the analytics queue's "too old to send" is 7 days.
 
 **Still needing the user, one line each:**
 1. Apply the analytics migration once the re-review fixes are reviewed, and `profile_items` with the sync client (§11, step 4; the lead's calls).
