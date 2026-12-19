@@ -10,6 +10,11 @@ import { PGlite } from "@electric-sql/pglite";
 
 const MIGRATIONS = new URL("../migrations/", import.meta.url);
 export const migrationFiles = () => readdirSync(MIGRATIONS).filter(f => f.endsWith(".sql")).sort();
+// Not in production yet. Production applies them after everything there, the walk_events cap (stamped 20261219232505)
+// included, though their files sort before it; order "production" (or MIGRATION_ORDER=production) replays that order.
+export const UNAPPLIED = ["_profile_items.sql", "_analytics_events.sql"];
+const ordered = order => order !== "production" ? migrationFiles()
+  : [...migrationFiles().filter(f => !UNAPPLIED.some(u => f.includes(u))), ...UNAPPLIED.map(u => migrationFiles().find(f => f.includes(u))).filter(Boolean)];
 export const migrationSql = name => readFileSync(new URL(migrationFiles().find(f => f.includes(name)), MIGRATIONS), "utf8");
 
 const BOOTSTRAP = `
@@ -42,10 +47,10 @@ export const ids = {
 };
 
 /** A fresh database with every migration applied (or all but those whose name contains `except`), plus users A, B, G and H. */
-export async function boot({ except = null } = {}) {
+export async function boot({ except = null, order = process.env.MIGRATION_ORDER } = {}) {
   const db = await PGlite.create();
   await db.exec(BOOTSTRAP);
-  for (const file of migrationFiles()) if (!except || !file.includes(except)) await db.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"));
+  for (const file of ordered(order)) if (!except || !file.includes(except)) await db.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"));
   await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values
       ('${ids.A}', 'a@example.invalid', '{"username":"alice_a"}'), ('${ids.B}', 'b@example.invalid', '{"username":"bob_b"}');
     insert into auth.users (id, is_anonymous) values ('${ids.G}', true), ('${ids.H}', true);`);
