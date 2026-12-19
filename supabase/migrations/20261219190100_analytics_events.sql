@@ -164,12 +164,13 @@ alter table public.analytics_events enable row level security;   -- and no polic
 
 -- What "Delete my walk history" erased, so an event queued before it on another device or tab can't come back
 -- (decision 12; review F7, F28). Written by forget_my_analytics, the one call every delete path makes. The browser that
--- asked keeps the rest of that day, such as a walk kept on through the reset (decision 10; review F29).
+-- asked keeps the rest of that day, such as a walk kept on through the reset (decision 10; review F29). Accounts and
+-- guests only: a visitor with no session keeps no row, so the publishable key can't grow this table (re-check M1, the
+-- lead's call); a visitor's install is one browser, and that browser clears its own queue when it erases.
 create table if not exists private.analytics_erasures (
-  user_id uuid references auth.users(id) on delete cascade,   -- the account or guest; null for a visitor with no session
-  install_id uuid,                                            -- the browser that asked
-  erased_on date not null default ((now() at time zone 'America/New_York')::date),
-  constraint analytics_erasures_who check (user_id is not null or install_id is not null)
+  user_id uuid not null references auth.users(id) on delete cascade,   -- the account or guest
+  install_id uuid,                                                       -- the browser that asked
+  erased_on date not null default ((now() at time zone 'America/New_York')::date)
 );
 create unique index if not exists analytics_erasures_user on private.analytics_erasures (user_id) where user_id is not null;
 create index if not exists analytics_erasures_install on private.analytics_erasures (install_id, erased_on);
@@ -212,7 +213,7 @@ begin
       if e.install_id is distinct from inst then
         inst := e.install_id;
         select count(*) into inst_used from public.analytics_events a where a.install_id = inst and a.received_on = today;
-        if me is null then   -- a visitor's erasure is kept per browser, and that browser keeps the rest of its day
+        if me is null then   -- a visitor's events from a browser whose account or guest erased; that browser keeps the rest of its day
           select r.erased_on into erased_day from private.analytics_erasures r where r.install_id = inst order by r.erased_on desc limit 1;
           erased_by := inst;
         end if;
@@ -286,11 +287,9 @@ begin
           or (me is not null and e.install_id in (select i.install_id from public.analytics_installs i where i.user_id = me))));
   get diagnostics n = row_count;
   delete from public.analytics_installs i where i.user_id = me;
-  if me is not null then
+  if me is not null then   -- a visitor keeps no row (re-check M1)
     insert into private.analytics_erasures as r (user_id, install_id) values (me, p_install)
       on conflict (user_id) where user_id is not null do update set install_id = excluded.install_id, erased_on = excluded.erased_on;
-  elsif n > 0 then   -- a visitor's only when there was something to erase, so the anon key can't grow this table freely
-    insert into private.analytics_erasures (install_id) values (p_install);
   end if;
   return n;
 end $$;

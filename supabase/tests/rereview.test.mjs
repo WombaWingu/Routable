@@ -144,8 +144,10 @@ const enrol = code => db.query(`insert into analytics.pilot_testers (code, joine
   await log(null, [ev("feed_opened", {}, dayMinus(1), { install: V })]);
   await as(null, `select public.forget_my_analytics($1::uuid)`, [V]);
   const visitor = await log(null, [ev("feed_opened", {}, dayMinus(1), { install: V }), ev("feed_opened", {}, today, { install: V })]);
-  ok("F29: a visitor's erasure (no session) is kept per browser: an earlier day is ignored, the same day from that browser lands",
-    visitor.ignored === 1 && visitor.inserted === 1, JSON.stringify(visitor));
+  const rows = (await q(`select count(*)::int n from private.analytics_erasures where install_id = $1`, [V]))[0].n;
+  // re-check M1 (the lead's call): a visitor keeps no erasure row; its browser clears its own queue, so nothing is resent
+  ok("F29 after M1: a visitor's erasure (no session) keeps no row, so an earlier day resent would land: the browser's cleared queue is the guard",
+    rows === 0 && visitor.ignored === 0 && visitor.inserted === 2, JSON.stringify({ rows, visitor }));
 }
 
 // --- F30: an enrolled-tester line beside the north star, and backdating only as far as the views' grace -----------------------
