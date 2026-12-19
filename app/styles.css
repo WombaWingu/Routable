@@ -1290,6 +1290,10 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .place-loading span:nth-child(2) { width: 70%; } .place-loading span:nth-child(3) { width: 45%; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 .google-map[data-loaded="false"] { background: linear-gradient(110deg, var(--sunk) 25%, var(--canvas) 45%, var(--sunk) 65%); background-size: 220% 100%; animation: route-thumb-loading 1.6s linear infinite; }
+/* the walk's shape while Google's tiles load: centered in the map area, gone as the real map fades in */
+.map-sketch { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; pointer-events: none; transition: opacity 200ms var(--ease-out); }
+.map-sketch[data-hidden="true"] { opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease-out), visibility 0s 200ms; }
+.map-sketch .route-sketch { width: min(56%, 40vh, 260px); height: auto; aspect-ratio: 1; background: none; }
 /* the one action that fits where you are leads (filled); the rest stay soft */
 .place-actions .is-lead span { background: var(--accent); color: var(--accent-ink); }
 .place-action-hint { margin: -6px 0 12px; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }

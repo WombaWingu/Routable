@@ -53,3 +53,21 @@ Ran `dev:live` on localhost:3011 (own build folder via `NEXT_DIST_DIR`, so the m
 - Cost: **24 calls, ~$0.26 estimated** for Home + one walk to its first leg; most of it is Home's nearby-place searches. Under every dev cap.
 - After the restart, the walk came back as "Walk ended at Charles River Esplanade · Resume" (the Phase 2 reload fix, seen live).
 - Not run: finishing the walk on the live map, Places photos, light mode on the live map.
+
+## Map load time (fixed 2026-12-19)
+
+Measured with live Google, Playwright Chromium 390×664, simulated slow 4G (150 ms RTT, 1.6 Mbps):
+
+| | Google script starts | First tile requested | Map painted |
+|---|---|---|---|
+| dev, before | 6.4 s | 10.6 s | 12.8 s |
+| dev, after | 0.5 s | 9.1 s | 11.6 s |
+| production build, after | 1.7 s | 8.4 s | — (see note) |
+
+- **Cause:** the Maps script was only requested after all of the app's own JS had loaded and run, then its modules after that.
+- **Fix 1:** the SDK starts from the page `<head>` (`googleEarlyScript` in lib/google-maps.mjs), and the `maps` library is fetched as soon as it lands. A script download isn't billed; the map load still happens at `new Map()`.
+- **Fix 2:** until Google's tiles paint, the map area shows the walk's own route and stops (`RouteSketch`, from data already on the device), then fades into the real map. Evidence: `shots/2026-12-19-map-loading-sketch.png` (tiles held back on purpose).
+- **Refused key, checked on the production build at localhost:3011:** the early script's auth failure still reaches the app, which switches to its own map.
+- **What's still slow:** on slow 4G the tiles wait for the app's own JS (~8 s in production). That's the app's bundle size, not Google. Not addressed here.
+- Opt-in live check: `npx playwright test --config playwright.live.mjs` with `npm run dev:live` on :3000.
+- Live calls for this work: about 6 page loads, well under $1 estimated.

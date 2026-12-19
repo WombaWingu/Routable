@@ -9,6 +9,7 @@ import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, auto
 import { CITIES, FEATURES, NEIGHBORHOODS, areaLevel } from "../lib/area-labels.mjs";
 import mbtaLines from "./data/mbta-lines.json";
 import { Icon } from "./icons";
+import { RouteSketch } from "./route-list";
 import { fetchPlaceType } from "../lib/place-profile.mjs";
 import { useResolvedTheme } from "./theme";
 import { useNavigationCamera } from "./use-navigation-camera";
@@ -947,6 +948,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
 
   return <section className={`map google-map ${zoomClasses}`} data-loaded={tilesLoaded || Boolean(mapError)} aria-label="Interactive Boston map">
     <div className="google-map-canvas" ref={container}/>
+    {/* until Google's tiles paint (seconds on a phone connection), the walk's own shape, drawn from data we already have */}
+    {walk?.path?.length > 1 && <div className="map-sketch" aria-hidden="true" data-hidden={tilesLoaded || Boolean(mapError)}><RouteSketch walk={walk}/></div>}
     {onLocate && <button className="locate-toggle transit-toggle catalog-button" type="button" disabled={!context}
       aria-label={following ? "Stop showing my location" : "Show my location"} aria-pressed={following}
       title={following ? "Stop showing my location" : "Show my location"} onClick={onLocate}>

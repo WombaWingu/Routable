@@ -20,3 +20,4 @@ graphify-out/
 test-results/
 playwright-report/
 .next-live/
+.next-prod/
