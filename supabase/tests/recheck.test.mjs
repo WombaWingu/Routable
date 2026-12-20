@@ -70,6 +70,31 @@ const erasures = async () => (await q(`select count(*)::int n from private.analy
   ok("P4-3: with the 30,000 guest pool full, an enrolled tester's walk is inserted (a typo'd code's is capped); a code's own cap is 3,000 events a day",
     enrolled.inserted === 2 && typo.capped === 2 && lastOne.inserted === 1 && lastOne.capped === 1 && otherCode.inserted === 2,
     JSON.stringify({ enrolled, typo, lastOne, otherCode }));
+
+  // the lead's follow-up (Op 29): a tester's first link open is a visitor's event, so enrolled codes skip the 10,000 visitor
+  // pool too, within the same 3,000 a day per code across visitor and guest events
+  const visitorsToday = (await q(`select count(*)::int n from public.analytics_events where not had_session and received_on = $1`, [today]))[0].n;
+  await db.query(`insert into public.analytics_events (event_id, install_id, session_id, seq, name, props, occurred_on, app_version, had_session)
+    select overlay(gen_random_uuid()::text placing $1 from 1 for 13)::uuid, gen_random_uuid(), gen_random_uuid(), 0, 'app_opened', '{"entry":"direct"}', $2, 'seed-visitors', false
+    from generate_series(1, $3)`, [dayUuidV7(today).slice(0, 13), today, 10000 - visitorsToday]);
+  await db.query(`insert into analytics.pilot_testers (code, joined_on) values ('poolcodecc', $1)`, [today]);
+  const linkOpen = code => { const install = uuid();
+    return [{ ...ev("app_opened", { entry: "direct" }, { install }), tester: code }, { ...ev("tester_code_entered", { via: "link" }, { install }), tester: code }]; };
+  const visitorFull = await log(null, [ev("app_opened", { entry: "direct" })]);
+  const enrolledOpen = await log(null, linkOpen("poolcodecc"));
+  const typoOpen = await log(null, linkOpen("poolcodecx"));
+  const codeSoFar = (await q(`select count(*)::int n from public.analytics_events where tester = 'poolcodecc' and received_on = $1`, [today]))[0].n;
+  await db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, tester, had_session, guest_session)
+    select overlay(gen_random_uuid()::text placing $1 from 1 for 13)::uuid, gen_random_uuid(), $2, gen_random_uuid(), 0, 'feed_opened', '{}', $3, 'seed', 'poolcodecc', true, true
+    from generate_series(1, $4)`, [dayUuidV7(today).slice(0, 13), filler, today, 2998 - codeSoFar]);
+  const lastVisitor = await log(null, [{ ...ev("app_opened", { entry: "direct" }), tester: "poolcodecc" }]);   // the 2,999th
+  const thenGuest = await log(await guest(), testerWalk("poolcodecc"));                                       // the 3,000th, then capped
+  const thenVisitor = await log(null, [{ ...ev("app_opened", { entry: "direct" }), tester: "poolcodecc" }]);
+  await db.query(`delete from public.analytics_events where app_version = 'seed-visitors'`);   // the later checks need room
+  ok("Op 29: with the 10,000 visitor pool full, an enrolled code's link open is inserted (a typo'd code's is capped); the code's 3,000 a day spans its visitor and guest events",
+    visitorFull.capped === 1 && enrolledOpen.inserted === 2 && typoOpen.capped === 2 && lastVisitor.inserted === 1
+    && thenGuest.inserted === 1 && thenGuest.capped === 1 && thenVisitor.capped === 1,
+    JSON.stringify({ visitorFull, enrolledOpen, typoOpen, lastVisitor, thenGuest, thenVisitor }));
 }
 
 // --- L1: a window is final from the 8th day after its last day, when nothing dated inside it can still arrive -------------

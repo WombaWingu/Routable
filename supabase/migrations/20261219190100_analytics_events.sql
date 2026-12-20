@@ -185,8 +185,9 @@ alter table private.analytics_erasures enable row level security;
 -- browse-only visitors together and 30,000 for all guest sessions together (about 3 MB and 10 MB). At a cap the call
 -- stops, and the rest of the batch comes back as 'capped' (always its tail), so the device keeps those events for a later
 -- day, at most 7 days: a pool someone fills on purpose every day would cost those events. So events carrying an enrolled
--- tester code skip the guests' pool and count against that code's own 3,000 a day instead (pass 4, P4-3, the lead's
--- call): a troll can't stall the pilot, and a leaked code can't reopen the volume. Codes are 10 random letters.
+-- tester code skip both shared pools, the visitors' (a tester's first link open has no session yet) and the guests', and
+-- count against that code's own 3,000 a day instead, visitor and guest events together (pass 4, P4-3; Op 29, the lead's
+-- calls): a troll can't stall the pilot, and a leaked code can't reopen the volume. Codes are 10 random letters.
 -- Walk and memory events need a session; without one they come back as 'needs_session', and the device keeps them until
 -- the guest session exists (review F4, F27).
 create or replace function public.log_events(events jsonb)
@@ -244,8 +245,11 @@ begin
       if e.occurred_on < erased_day or (e.occurred_on = erased_day and e.install_id is distinct from erased_by) then
         ignored := ignored + 1; continue;
       end if;
-      if inst_used >= 1000 or used >= (case when me is null then 10000 when guest then 300 else 2000 end)
-         or (case when enrolled then code_used >= 3000 else pool >= 30000 end) then
+      if inst_used >= 1000
+         or (case when enrolled then code_used >= 3000      -- an enrolled code: its own cap, no shared pool (P4-3, Op 29)
+                  when me is null then used >= 10000        -- the visitors' pool
+                  else pool >= 30000 end)                   -- the guests' pool (0 for an account)
+         or (me is not null and used >= (case when guest then 300 else 2000 end)) then
         capped := jsonb_array_length(events) - inserted - ignored - invalid - needs_session;
         exit;
       end if;
