@@ -42,7 +42,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). Never tried on a street | reviewer, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Switching on waits for their review, the wiring, m2's production dry run and a real-iPhone check | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. Switching on waits for those fixes, the wiring, m2's production dry run and a real-iPhone check | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
 | R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; finished walks also keep Google's route line for good, and it syncs to the account (Op 24); off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested | photo researcher, lead (counts), 19 Dec |
 | R13 | Design transformation across all journeys | Partial | Walking researched in depth; six journeys had a light Mobbin pass (19 Dec). Design Arc and SVG Lab are not installed here | lead, 19 Dec |
 | R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2) | reviewer, 19 Dec |
@@ -164,8 +164,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - **Resumed on 19 Dec** after a pause at the usage limit. QA had already committed its two assertion updates (`5c0fa02`).
   - critical reviewer: re-check of fix pass 3 on `fix/p0-integrity`, `a52efc4..685e13d` (Op 24). QA has reported (Op 26);
   - engineer: fix pass 4 on `fix/p0-integrity`, covering QA's K1, D6, O6, O7, O4 and the focus after a delete (Op 26), tests first. The reviewer's findings join it when they arrive. Then a last check, and the branch merges;
-  - critical reviewer (sync): review of `feat/p0-sync` `b9e28bc..2bc65a3`, covering the re-check's fixes and the whole analytics client module (Op 25). Wiring the client into the app waits for the walking bar.
-  - sync engineer: the device side of sync (`lib/sync.mjs` and the rest of spec §5–§8), in new files only, tests first, with a contract test against m1 in PGlite. Wiring waits for the merge and the walking bar. For F17, the engineer finds the lightest local Postgres 17 and reports its download before anything is installed.
+  - sync engineer: the device side of sync (`lib/sync.mjs` and the rest of spec §5–§8), in new files only, tests first, with a contract test against m1 in PGlite. Wiring waits for the merge and the walking bar. For F17, the engineer finds the lightest local Postgres 17 and reports its download before anything is installed. Then the review's fixes (Op 27), tests first.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -190,6 +189,48 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 27 · 2026-12-19 · Review of the analytics client module and the re-check's fixes
+
+- **Critical reviewer** (`feat/p0-sync`, `b9e28bc..2bc65a3`). Filed verbatim: `docs/reviews/2026-12-19-p0-sync-review-pass4.md`.
+  - **Verdict:**
+    - m2 is ready to apply, subject to the lead's production dry run. P4-3 and P4-4 should be folded in first.
+    - The client module is ready to wire after four small changes (P4-2, P4-5, P4-6 and P4-7) and the lead's call on P4-1.
+    - Before testers: P4-1 to P4-4 and P4-7, a realistic dry run, and an e2e of the wiring.
+  - **Earlier findings:**
+    - Met: H1, M1–M4, decision 19, L1–L3, L6, the codes and the cap rename.
+    - Partly met: L4 (P4-5) and L5 (P4-10).
+  - **New findings.** None is critical or high.
+    - **P4-1:** switching off still sends everything queued before the switch.
+    - **P4-2:** the module can't clear its own queue, and erasure needs it to.
+    - **P4-3:** anyone could fill the 30,000 guest pool on purpose. Testers' walks would then be capped, and the size alarm wouldn't trip.
+    - **P4-4:** "people per code" counts the browser that opened the link as a second person, so every tester would look like a forwarded code.
+    - **Low (P4-5 to P4-10):**
+      - the browser link isn't retried after a refusal;
+      - a guest can be created during sign-in;
+      - code entry is too loose;
+      - decision 19's wording;
+      - parallel calls can overshoot the caps;
+      - the forgeable labels are only in the spec.
+    - **Opinion:**
+      - P4-11: walk ids pass a deny-list, not an allow-list.
+      - P4-12: hashed walk ids can be reversed with a list of candidate places.
+  - **Scores (0–4):**
+    - reliability: 3;
+    - decision quality: 3;
+    - emotional clarity and agency: 2;
+    - privacy, cost and performance: 3.
+
+    There's no UI in range, so accessibility and visual design weren't scored.
+- **The lead's calls:**
+  - **P4-1:** switching off drops what's queued and sends only the "analytics off" note, which keeps the switch's promise.
+  - **P4-3:** events carrying an enrolled tester code skip the shared guest pool. Each code gets its own cap of 3,000 a day, so a leaked code can't reopen the volume gap. The daily check also raises an alarm above 20,000 events in a day.
+  - **P4-4:** "people per code" counts guests and accounts only. The dry run's link opens are re-seeded as visitor events, and the expected rows are worked out from the rule before the run.
+  - **P4-7:** code entry accepts exactly 10 letters. A view lists unknown codes, with no names, so typos can be matched.
+  - **P4-8:** the memo's decision 19 bullet said "browser". The rule as decided ("someone who has used the code") and as built counts guests and accounts, and the memo now says so. Signing out clears the code, so a shared browser can't pass it to the next person. This is the cautious reading.
+  - **P4-2, P4-5, P4-6, P4-9, P4-10 and P4-11:** fixed as the reviewer directs. P4-9's lock gets its real test on Postgres with F17.
+  - **P4-12:** privacy wording never implies the team can't tell which places a custom walk visited.
+- **Now:** the sync engineer takes these after the sync client module it's building, tests first. m2 still goes live just before analytics is switched on, after its dry run.
 
 ### Op 26 · 2026-12-19 · QA of fix pass 3
 
