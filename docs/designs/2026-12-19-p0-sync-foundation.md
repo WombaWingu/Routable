@@ -767,7 +767,7 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
   - walk records by `startedAt`, other items by their first write `t`
   - both on the device clock **corrected by the last known server offset** (§5.2)
 - **Kept:**
-  - a walk with `status: in_progress`, whatever its time
+  - this device's walk that was in progress at the time of the delete (decision 10, item 6; durability §9.4 step 7; the lead's call, pass 5, P5-4): still `in_progress`, whatever its time, or ended at or after T (`completedAt`, or `endedAt` when ended early, plus the offset, ≥ T), so a walk finished offline before this phone heard stays, with its memories and photos. Another phone's walk comes back when that phone hears (Op 29)
   - items started after T, re-based as creates
   - settings
 - **Memories and photo bytes follow their walk.**
