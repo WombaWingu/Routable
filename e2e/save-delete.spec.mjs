@@ -567,7 +567,7 @@ test("a Remove that goes through while you're editing keeps your edit; Cancel go
   await expect(page.getByPlaceholder("Name your walk")).toHaveValue("Sunset, shorter");
   await page.locator("#sheet").getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("heading", { name: "Find a walk", level: 1 })).toBeVisible();
-  await expect(page.locator("#sheet").getByRole("status").filter({ hasText: "Removed your Dec 12 walk from your history." })).toBeVisible();
+  await expect(page.locator("#sheet").getByRole("status").filter({ hasText: /^Removed your Dec 12(, 2026)? walk from your history\.$/ })).toBeVisible(); // from January, with its year
 });
 
 test("a saved walk you start while its delete is on its way stays walkable", async ({ page }) => {
