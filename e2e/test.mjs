@@ -9,17 +9,20 @@ export const FAKE_SUPABASE_URL = process.env.E2E_SUPABASE_URL ?? "https://e2e.su
 // hour (walks and stops have opening hours by weekday). It's the next such noon, never earlier than now, so a token a
 // spec makes expire "now" is expired for the page too; the fake's tokens last longer than that (fake-supabase.mjs).
 export const PAGE_NOW = nextBostonSaturdayNoon(new Date());
+/** The pinned Saturday at a Boston hour, from its date: right whatever hour PAGE_NOW is. */
+export const saturdayAt = hour => bostonHour(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(PAGE_NOW), hour);
+function bostonHour(ymd, hour) { // EST or EDT: the one whose clock reads that hour in Boston
+  return ["-05:00", "-04:00"].map(offset => new Date(`${ymd}T${String(hour).padStart(2, "0")}:00:00${offset}`))
+    .find(date => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(date)) === hour);
+}
 export function nextBostonSaturdayNoon(now) {
   for (let day = 0; day < 8; day++) {
     const date = new Date(now.getTime() + day * 86_400_000);
     const [weekday, ymd] = [{ weekday: "short" }, { year: "numeric", month: "2-digit", day: "2-digit" }]
       .map(part => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", ...part }).format(date));
     if (weekday !== "Sat") continue;
-    for (const offset of ["-05:00", "-04:00"]) { // EST or EDT: the one whose noon reads 12 in Boston
-      const noon = new Date(`${ymd}T12:00:00${offset}`);
-      const hour = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(noon);
-      if (hour === "12" && noon >= now) return noon;
-    }
+    const noon = bostonHour(ymd, 12);
+    if (noon >= now) return noon;
   }
   throw new Error("no Saturday noon within a week"); // unreachable
 }

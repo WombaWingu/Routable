@@ -1,4 +1,4 @@
-import { test, expect, PAGE_NOW } from "./test.mjs";
+import { test, expect, saturdayAt } from "./test.mjs";
 
 const WALK = "/?walk=esplanade-sunset-loop";
 
@@ -154,7 +154,7 @@ for (const [width, textSize] of [[390, 100], [320, 100], [390, 150], [320, 200]]
 // The re-check of pass 3: the pinned noon hid that the flagship walk called Boston Common closed every evening and early
 // morning (P3-2). The pin stays the default; these set the page's time on purpose.
 for (const hour of [7, 22]) test(`Saturday ${String(hour).padStart(2, "0")}:00: Freedom Trail Lite can be started, with Boston Common open`, async ({ page }) => {
-  await page.clock.setFixedTime(new Date(PAGE_NOW.getTime() + (hour - 12) * 3_600_000)); // the pinned Saturday, Boston time
+  await page.clock.setFixedTime(saturdayAt(hour));
   await page.goto("/?walk=freedom-trail-lite");
   await expect(page.locator("#walk-title")).toHaveText("Freedom Trail Lite");
   await expect(page.getByText("Boston Common is closed")).toHaveCount(0);
