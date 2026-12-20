@@ -26,13 +26,25 @@ export function nextBostonSaturdayNoon(now) {
   }
   throw new Error("no Saturday noon within a week"); // unreachable
 }
+// Map tiles are answered here too: OpenStreetMap's volunteer-run server started refusing this many runs (HTTP 429), and
+// the map then says its tiles are unavailable. Only a run that refreshes the tracked screenshots loads real ones.
+const TILES = /^https:\/\/(tile\.openstreetmap\.org|basemaps\.cartocdn\.com)\//;
+const TILE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN48ewhAAVpArB44nOfAAAAAElFTkSuQmCC", "base64"); // one light grey pixel
 export const test = base.extend({
   page: async ({ page }, use) => {
     await page.clock.setFixedTime(PAGE_NOW); // Date only; timers run as usual
     await page.route(SUPABASE, route => route.abort());
     await page.routeWebSocket(SUPABASE, ws => ws.close());
+    if (!process.env.UPDATE_SHOTS) await page.route(TILES, route => route.fulfill({ contentType: "image/png", body: TILE }));
     await use(page);
   },
+});
+/** Whether an element's words can be read where they are: on screen, with nothing (the tab bar, say) over either end. */
+export const readable = locator => locator.evaluate(el => {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return [...range.getClientRects()].filter(box => box.width > 4).every(box => [box.left + 2, box.right - 2].every(x =>
+    el.contains(document.elementFromPoint(x, box.top + box.height / 2))));
 });
 export { expect };
 // Evidence screenshots go to test-results/shots (ignored); UPDATE_SHOTS=1 npm run e2e refreshes the tracked ones in
