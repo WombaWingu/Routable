@@ -344,6 +344,22 @@ for (const [what, path] of [["its own path", [[42.3601, -71.0505], [42.3610, -71
   });
 }
 
+// Review of pass 5: on a past walk, "Get directions" started the walk. It's the same button as on any walk.
+test("Get directions on a past walk opens directions to its first stop, and Back is still that past walk", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 42.3601, longitude: -71.0589 });
+  await seed(page, { completions: twice });
+  await page.goto("/");
+  await openFromProfile(page, "Esplanade Sunset Loop", 0);
+  await page.getByRole("button", { name: /^Get directions/ }).click();
+  await expect(page.locator("#directions-title")).toHaveText(/^To /);
+  await expect(page.getByRole("button", { name: "End", exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("routable.walkSession.v1.guest") ?? "null"))).toBe(null); // no walk started
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByText("You walked this Dec 12")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Walk it again" })).toBeVisible();
+});
+
 // O1 (re-check of pass 4): a logged walk's "Delete walk" was a filled red button beside Modify, louder than anything
 // else on its page. It's now the quiet outlined control at the end of the page, as "Remove from your history" is.
 for (const [w, h, text] of [[390, 844, 100], [320, 568, 200]]) test(`O1: a logged walk's Delete walk is quiet, outlined and last on its page at ${w} wide with ${text}% text`, async ({ page }) => {

@@ -2162,13 +2162,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
                 {walk.warnings?.length > 0 && <p className="route-warning">{walk.warnings.join(" ")}</p>}
             </>}
             onHowItWorks={() => setShowHowTo(true)}
-            routing={step == null && (selectedCompletionId || !firstStopClosed) && <button className="catalog-button directions-start" type="button" disabled={!selectedCompletionId && !googleMapsConfigured}
-                onClick={() => {
-                  if (selectedCompletionId) {
-                    advance();
-                    collapseSheet();
-                  } else openDirections({ name: walk.stops[0].name, point: walk.stops[0].point, placeId: walk.stops[0].placeId });
-                }}>
+            routing={step == null && !firstStopClosed && <button className="catalog-button directions-start" type="button" disabled={!googleMapsConfigured}
+                onClick={() => openDirections({ name: walk.stops[0].name, point: walk.stops[0].point, placeId: walk.stops[0].placeId })}>
                 <Icon name="walk" size={16}/><span><strong>Get directions</strong><small>to {walk.stops[0].name}</small></span>
               </button>}
             shareSlot={complete && shareButton}
