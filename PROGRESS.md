@@ -42,7 +42,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). It reaches the archive too: a photo taken while the cameo is up is filed as that colour and counted as caught (`app/plan-detail.jsx:297`, `lib/your-boston.mjs`; checked by the lead, Op 36). Never tried on a street | reviewer, researcher, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. **Reviewed (Op 33):** fit to switch on after three fixes. **Fixed (Op 35).** **Re-checked (Op 38):** fit to switch on once m2 is applied and the wiring and the iPhone check pass. **Op 42:** m2's production dry run passed. Its screens are with the designer. Switching on waits for the wiring, applying m2 and a real-iPhone check. **Mobbin (Op 36):**
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. **Reviewed (Op 33):** fit to switch on after three fixes. **Fixed (Op 35).** **Re-checked (Op 38):** fit to switch on once m2 is applied and the wiring and the iPhone check pass. **Op 42:** m2's production dry run passed. Its screens are designed (Op 45). Switching on waits for the wiring, applying m2 and a real-iPhone check. **Mobbin (Op 36):**
 <br>- the switch and the code row can't live in the Profile footer, which shows only once there's history;
 <br>- the switch has four states;
 <br>- never say "anonymous" | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
@@ -205,12 +205,18 @@ Product, privacy and cost (after wave 2's directions and specs):
     - **Risk:** while it runs, sign-ins and photos on the live app may wait. It took about 0.2 s in rehearsal, and it gives up if it can't get a lock within 3 s.
     - **Not included:** applying them. m2 goes first, then m1 with the sync wiring, each with its own yes.
 
+24. **The first-launch notice: short, or with the server logs in it?** Asked 20 Dec.
+    - **Short (recommended):** "Routable sends its team usage data, like which walks you finish. You can turn that off in Profile." The sentence about server logs (time and IP address) sits beside the switch, one tap away.
+    - **Longer:** "Routable sends its team usage data, like which walks you finish, and its server logs the time and your IP address. You can turn the usage data off in Profile." It's four lines on a phone instead of two, and too tall at the largest text size.
+    - **Why it's yours:** the analytics spec you approved says the notice mentions the logs.
+
+25. **Let people delete only their usage data, and keep their walks?** To ask once analytics has shipped. Recommended: yes. The server can already do it, so it's one button in the same row.
+
 ## Next: P0 wave 2
 
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **Engineer:** fix pass 6 on `fix/p0-integrity` (Op 44), the fixes that block the deploy. Then a re-check, the merge, QA on the merged result, and one deploy, which needs your yes.
-  - **Designer:** the analytics screens (Op 39): the first-launch notice, the usage switch and the tester code row.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and fix pass 5 merges it into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -224,12 +230,13 @@ Product, privacy and cost (after wave 2's directions and specs):
   - walking-bar spec (Op 15);
   - sync and analytics code, reviewed and ready to wire in (`0cb5e28`, Ops 42 and 43).
 - **Walking bar (decision 14):** specified (Op 15). It's built on a branch from `feat/phase1-engagement` once the fix branch merges and analytics is wired in (Op 42). QA turns AC-1–19 into e2e tests, and the designer checks the build. It also closes L2.
-- **Analytics client next (O2):** `lib/analytics.mjs` is built (Op 25) and reviewed (Op 27), and the review's fixes are built (Op 29). m2's production dry run passed (Op 42). Its wiring into `app/page.jsx` goes next, before the walking bar, once fix pass 5 merges and the screens are designed. Switching it on waits for the wiring's review. Then m2 is applied and the app deployed, each with your yes.
+- **Analytics client next (O2):** `lib/analytics.mjs` is built (Op 25) and reviewed (Op 27), and the review's fixes are built (Op 29). m2's production dry run passed (Op 42). Its wiring into `app/page.jsx` goes next, before the walking bar, once fix pass 6 merges. Its screens are designed (Op 45). Switching it on waits for the wiring's review. Then m2 is applied and the app deployed, each with your yes.
 - **Before testers start, on a real iPhone** (no agent can do these):
   - when a photo is picked, Safari hands over a JPEG, now that HEIC isn't accepted (QA, Op 19);
   - an app added to the home screen keeps the tester code (decision 17);
   - a real walk: start, lock the phone, come back to Resume, finish, and see the saving states (QA, Op 26);
   - after testers' accounts exist: a two-device sync check against real Supabase, which needs your yes (QA, Op 26).
+- **Also before testers start:** a privacy page. The app has none (Op 45). The team drafts it from what the code really does, and you approve the words.
 - **Order of the builds:** analytics ships before the sync client, so the pilot's 32-day observation window isn't spent waiting (review O2, the lead's call).
 - **Merge order:** `f66ac51` merged on 20 Dec (Op 40). Fix pass 5 merges next, after its review. `feat/p0-sync` then takes both in before its client build, because both touch `app/page.jsx`.
 - **Then:** your before-the-build answers (9 and 12) and the spec review → build the sync foundation, tests first (PGlite for SQL), then the durability experience on top of it, as decided in 10 → independent review and QA → production steps one at a time with your approval.
@@ -237,6 +244,26 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 45 · 2026-12-20 · The analytics screens are designed
+
+**Product designer:** `docs/designs/2026-12-20-analytics-screens.md`, with seven picture sheets, 40 acceptance criteria and a reference patch. The lead read it and accepts it. The designer tried most of the criteria on a scratch prototype, in headless Chromium only.
+- **First launch:** one line at the top of the sheet, once per browser, with "See what's sent" and "Close". No usage data is sent until it has been on screen for a second.
+- **Profile:** one closed "Usage data" row under Appearance. The switch, what's sent and the tester code are inside it.
+- **Words:** the delete question gains "It also deletes the usage data sent about you so far." The line for walks that couldn't be added to an account is corrected.
+- **Events:** none new, so m2 stays exactly as it was dry-run.
+
+**The lead's calls:**
+- **The six additions to the analytics client** (§3.5) go into the wiring. Two matter most. A signed-in person's browser ID travels by its own path and must wait for the line too. An erase that fails must be tried again, or the new delete sentence would be false.
+- **Both DESIGN.md changes** (§5) are accepted and land with the build.
+- **The durability spec is updated:** sign-out keeps the usage-data switch and whether the line was seen, and both delete questions have the new sentence.
+- **m2 is applied just before analytics is switched on,** which replaces Op 42's "waits for the design". Until then nothing would use it, and it would only leave a public entry point open. It still needs your yes.
+
+**For you:** decision 24 now, the notice's wording. Decision 25 can wait until analytics has shipped.
+
+**Gap found:** Routable has no privacy page. It needs one before outside testers start, because they'll make accounts, add photos and share their location. It's on the list of things to do first.
+
+**Next:** the wiring starts once fix pass 6 is reviewed and merged.
 
 ### Op 44 · 2026-12-20 · Review of fix pass 5: merge yes, go live not yet
 

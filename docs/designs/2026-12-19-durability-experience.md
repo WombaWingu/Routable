@@ -322,7 +322,7 @@ Words never used for walks: failed, missed, incomplete, abandoned, partial, "x o
 **Flow.**
 1. Profile → Sign out. The button turns into "Signing out…" (disabled) while the outbox flushes, for up to 3 s.
 2. Then one of:
-   - (a) **Everything is in the account and no photos are kept only in this browser:** sign out (local scope). Clear every Routable key for this person from this browser: profile, walk session, photos, finds, outbox, caches. Theme and map-key preferences stay. Land on the welcome with the toast. **No confirmation.**
+   - (a) **Everything is in the account and no photos are kept only in this browser:** sign out (local scope). Clear every Routable key for this person from this browser: profile, walk session, photos, finds, outbox, caches. Theme and map-key preferences stay, and so do the usage-data switch and whether its first-launch line was seen (`rt2:analytics`, `rt2:analytics:told`), or someone's Off would turn back on. Land on the welcome with the toast. **No confirmation.**
    - (b) **Unsynced items:** a ConfirmStep (danger-soft) names the first walk and counts the rest. It has a "Try saving it again" link. Actions: "Sign out and remove it" (danger, first) and "Stay signed in" (focused).
    - (c) **Offline:** as (b), with the offline sentence.
    - (d) **Photos kept only in this browser** (until R2 decides photo sync): "Save {n} photos" (primary; Web Share with files, or a download), "Sign out without them" (danger), "Cancel". If (b) and (d) both apply, the walk sentence comes first and the photos sentence second.
@@ -428,8 +428,8 @@ Kept: the account, display name, username, avatar, friends, blocks, group member
 
 | Where | Text |
 |---|---|
-| Account body | This deletes, from your account and every phone you're signed in on: every walk you finished, ended early or logged, with its photos · your favorites, rankings, saved walks, planned days and lists · walks you shared with friends. Your account, name and friends stay. Your camera roll isn't touched. A phone that's offline deletes them when it next connects. This can't be undone. |
-| Guest body | This deletes everything Routable keeps in this browser: every walk you finished or ended early, with its photos · your favorites, rankings, saved walks, planned days and lists. Your camera roll isn't touched. This can't be undone. |
+| Account body | This deletes, from your account and every phone you're signed in on: every walk you finished, ended early or logged, with its photos · your favorites, rankings, saved walks, planned days and lists · walks you shared with friends. It also deletes the usage data sent about you so far. Your account, name and friends stay. Your camera roll isn't touched. A phone that's offline deletes them when it next connects. This can't be undone. |
+| Guest body | This deletes everything Routable keeps in this browser: every walk you finished or ended early, with its photos · your favorites, rankings, saved walks, planned days and lists. It also deletes the usage data sent about you so far. Your camera roll isn't touched. This can't be undone. |
 | Link | Download my walks first |
 | Buttons | Delete my walk history (danger, first) · Cancel (focused) |
 | Busy | Deleting… |

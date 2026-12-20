@@ -1,0 +1,354 @@
+Reference only: the scratch prototype behind docs/designs/2026-12-20-analytics-screens.md. It isn't app code and nobody has reviewed it.
+app/ is against 113168a (fix/p0-integrity); lib/analytics.mjs is against 0cb5e28 (feat/p0-sync).
+The app_opened line in app/page.jsx is only there to give the client something to send.
+
+--- a/app/page.jsx
++++ b/app/page.jsx
+@@ -1,5 +1,7 @@
+ "use client";
+ 
++import { UsageNotice } from "./usage";
++import { analytics } from "../lib/analytics.mjs";
+ import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+ import { HugeiconsIcon } from "@hugeicons/react";
+ import { MapIcon, UserGroupIcon, UserIcon } from "@hugeicons/core-free-icons";
+@@ -179,6 +181,7 @@
+   const signupName = user?.user_metadata?.display_name;
+   const displayName = userId ? accountName || (typeof signupName === "string" && signupName.trim()) || "You" : guestDisplayName(profile.name);
+   const [showProfile, setShowProfile] = useState(false);
++  const [usageOpen, setUsageOpen] = useState(false); // prototype: Profile opens at the usage row
+   const [showLog, setShowLog] = useState(false);
+   // Friends: a signed-in account only (guests and anonymous sessions have no one to share with)
+   const signedIn = supabaseReady && Boolean(userId);
+@@ -425,7 +428,8 @@
+     : routesForMap(previewWalk?.id === selectedWalkId ? [...availableWalks, previewWalk] : availableWalks, view === "detail" ? selectedWalkId : null)
+       .map(item => item.id === walkForMap?.id ? walkForMap : item),
+   [draftWalk, availableWalks, previewWalk, view, selectedWalkId, walkForMap]);
+-  const closeProfile = useCallback(() => setShowProfile(false), []);
++  const closeProfile = useCallback(() => { setShowProfile(false); setUsageOpen(false); }, []);
++  useEffect(() => { analytics.readLinkFlags(); analytics.track("app_opened", { entry: "direct" }); analytics.start(); }, []); // prototype wiring only
+   const closeFeed = useCallback(() => setShowFeed(false), []);
+   const mapWalkRef = useRef(mapWalk);
+   mapWalkRef.current = mapWalk;
+@@ -2091,6 +2095,7 @@
+         ? <button type="button" className="sheet-handle" data-sheet-drag aria-expanded={!sheetPeek}
+             aria-label={sheetPeek ? "Show the card" : "Show the map"} onClick={() => setSheetPeek(value => !value)}><span/></button>
+         : <button type="button" className="sheet-handle" onClick={toggleSheet} aria-label="Expand or collapse the panel"><span/></button>}
++      <UsageNotice screen={overlay || walkPhase ? null : view === "detail" ? `walk ${walk?.id}` : view === "list" && !((doneNote && !doneNote.profile) || linkWaiting || walksStatus && walksStatus !== LOADING_WALKS) ? "list" : null} onDetails={() => { setUsageOpen(true); setShowProfile(true); }}/>
+       {view === "directions" && dirTarget
+         ? <DirectionsPanel target={dirTarget} mode={dirMode} onMode={changeDirMode} state={dirState}
+             focus={dirFocus} onFocus={index => { setDirFocus(index); collapseSheet(); }}
+@@ -2244,7 +2249,7 @@
+       onRemove={walkId => updateProfile(old => ({ plans: withoutPlan(old.plans, walkId), removed: withTombstone(old.removed, `plan:${walkId}`, true) }))}
+       onClose={() => setDaySheetFor(null)}/>}
+     {showProfile && <ProfilePage profile={{ ...profile, name: displayName }} walks={allWalks} onClose={closeProfile}
+-      theme={themeChoice} onTheme={setThemeChoice}
++      theme={themeChoice} onTheme={setThemeChoice} usageOpen={usageOpen} onUsageOpen={setUsageOpen}
+       avatarPath={userId ? accountAvatarPath : profile.avatarPath ?? null}
+       avatarUrl={userId ? accountAvatarUrl : presetAvatarSource(profile.avatarPath)} canUploadAvatar={Boolean(userId)}
+       onSaveProfile={saveProfileSettings} nameLoading={nameLoading} nameError={nameError}
+--- a/app/profile.jsx
++++ b/app/profile.jsx
+@@ -4,6 +4,7 @@
+ // and your ranked list ("Which walk was better?").
+ // Walk activity and rankings live in this browser.
+ 
++import { UsageRow } from "./usage";
+ import { useEffect, useMemo, useRef, useState } from "react";
+ import { Icon } from "./icons";
+ import { ConfirmStep } from "./confirm-step";
+@@ -348,7 +349,7 @@
+ }
+ 
+ // ---------- page ----------
+-export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
++export function ProfilePage({ usageOpen, onUsageOpen, profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
+   nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onSample, onLogPast, sharedKeys = null, theme = "system", onTheme = null,
+   onDownload = null, onDeleteHistory = null, savedToAccount = false, notice = null, onListToggle = null, onDeleteList = null, onForgetTaste = null, onUnhideAll = null }) {
+   const [editing, setEditing] = useState(false);
+@@ -376,11 +377,13 @@
+ 
+   useEffect(() => {
+     const opener = document.activeElement; // focus goes back here when Profile closes
+-    (noticeLine.current ?? close.current)?.focus(); // back from a delete: on the line that says what went
++    const row = usageOpen ? page.current?.querySelector(".usage > summary") : null; // prototype: opened from the first-launch line
++    (noticeLine.current ?? row ?? close.current)?.focus({ preventScroll: Boolean(row) }); // back from a delete: on the line that says what went
++    row?.parentElement.scrollIntoView({ block: "start" });
+     const onKey = event => { if (event.key === "Escape") onClose(); };
+     document.addEventListener("keydown", onKey);
+     document.documentElement.classList.add("profile-open");
+-    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); opener?.focus?.(); };
++    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); (opener?.isConnected && opener !== document.body ? opener : document.querySelector("#walk-title, #what-now-title"))?.focus?.({ preventScroll: true }); };
+   }, [onClose]);
+ 
+   const months = useMemo(() => {
+@@ -542,6 +545,7 @@
+               <button key={value} type="button" aria-pressed={theme === value} onClick={() => onTheme(value)}>{label}</button>)}
+           </div>
+         </fieldset>}
++        <UsageRow open={usageOpen} onOpen={onUsageOpen} signedIn={Boolean(onSignOut)} hasHistory={completions.length > 0}/>
+       </section>
+ 
+       {/* one grid cell for what you've kept: Your Boston, your lists, and what Routable has learned (each hides when empty) */}
+@@ -625,7 +629,7 @@
+       </section>
+ 
+       {(completions.length > 0 || profile.customWalks?.length > 0 || profile.favorites?.length > 0) && (clearing
+-        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from Routable (not from your camera roll). It can’t be undone.`}
++        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from Routable (not from your camera roll). It also deletes the usage data sent about you so far. It can’t be undone.`}
+             action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
+             onConfirm={async () => {
+               setClearing(false);
+--- a/app/styles.css
++++ b/app/styles.css
+@@ -412,21 +412,21 @@
+ /* full-screen map with a sheet over it (Strava-style) */
+ .app { --peek: min(440px, 56svh); min-height: 100svh; } /* collapsed sheet: title, tabs, search + Filters, Start here and the first walk card show above the floating nav */
+ html:has(.app) { scroll-snap-type: y proximity; }
+-.map-panel { position: fixed; top: 0; left: 0; right: 0; bottom: var(--sheet-low, var(--peek)); z-index: 0; }
++.map-panel { position: fixed; top: 0; left: 0; right: 0; bottom: var(--sheet-low, var(--rest)); z-index: 0; }
+ /* Explore on phones: the sheet can be pulled down past peek to a slim bar (its title row above the nav), so the map
+    runs full height under it. Three snap points: the spacer's top (closed), the peek mark, the sheet's top (full). */
+ @media (max-width: 899px) { .app:has(.route-list) { --sheet-low: calc(var(--nav-clear) + 64px); } }
+ /* Directions get the same three heights; the slim bar keeps Back and "To Mike's · 4 min", the map and compass get the rest */
+ @media (max-width: 899px) { .app:has(.directions-panel) { --sheet-low: calc(var(--nav-clear) + 92px); } }
+ .sheet-peek-mark { display: none; }
+-.app:is(:has(.route-list), :has(.directions-panel)) .sheet-peek-mark { display: block; position: absolute; left: 0; top: calc(var(--peek) - var(--sheet-low)); width: 1px; height: 1px; scroll-snap-align: start; }
++.app:is(:has(.route-list), :has(.directions-panel)) .sheet-peek-mark { display: block; position: absolute; left: 0; top: calc(var(--rest) - var(--sheet-low)); width: 1px; height: 1px; scroll-snap-align: start; }
+ .map-panel .transit-toggle { will-change: transform; }
+ /* phones: notices sit at the top beside Map key, so one that appears late ("Loading the map…") is never under the sheet */
+ @media (max-width: 899px) { .app:has(.route-list) .map-panel .map-notice { top: var(--top-safe); bottom: auto; left: 12px; right: auto; max-width: calc(100% - 140px); } }
+ .map-panel .map { height: 100%; border: 0; border-radius: 0; }
+ .map-panel .transit-toggle { bottom: 40px; }
+ 
+-.sheet-spacer { position: relative; height: calc(100svh - var(--sheet-low, var(--peek))); pointer-events: none; scroll-snap-align: start; }
++.sheet-spacer { position: relative; height: calc(100svh - var(--sheet-low, var(--rest))); pointer-events: none; scroll-snap-align: start; }
+ .bottom-sheet { position: relative; z-index: 2; min-height: calc(100svh - 64px); padding: 4px 18px max(28px, env(safe-area-inset-bottom)); background: var(--paper); border-radius: 22px 22px 0 0; box-shadow: 0 -6px 24px rgb(40 34 32 / .15); scroll-snap-align: start; scroll-margin-top: 64px; }
+ .sheet-handle { display: grid; place-items: center; width: 100%; height: 44px; margin: -8px 0; padding: 0; border: 0; background: none; }
+ .sheet-handle span { width: 40px; height: 5px; border-radius: 9px; background: var(--line-strong); }
+@@ -2510,3 +2510,42 @@
+ /* dusk's walked green is light: its check is dark canvas, not white */
+ :root[data-theme="dark"] .stop-progress .is-done span, :root[data-theme="dark"] .walk-stops li.is-done > span:first-child { color: var(--canvas); }
+ .finish-next-label { margin: 8px 0 4px; color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
++
++/* ---- prototype: usage notice and row ---- */
++.app { --rest: min(var(--peek) + var(--notice, 0px), 100svh - 64px); } /* the sheet's collapsed height, with the one-time line's room */
++@media (min-width: 900px) { .app { --rest: var(--peek); } } /* desktop: the sheet floats, so the map keeps its full height */
++.usage-notice { padding: 2px 0 10px; }
++.usage-notice p { margin: 0; line-height: 1.4; text-wrap: pretty; }
++.usage-notice-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 18px; border-bottom: 1px solid var(--line); }
++.usage-notice .inline-link { min-height: 44px; text-align: left; }
++.usage-notice { transition: opacity 150ms var(--ease-out); }
++.usage-notice.is-leaving { opacity: 0; }
++.usage { width: min(100%, 300px); margin: 14px auto 0; text-align: left; }
++.usage summary { display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; list-style: none; font-weight: 600; }
++.usage summary::-webkit-details-marker { display: none; }
++.usage > summary { color: var(--muted); font-size: var(--text-sm); border-bottom: 1px solid var(--line); }
++.usage summary > span:first-child { flex: 1; }
++.usage-value { color: var(--ink); font-size: var(--text-sm); font-weight: 500; overflow-wrap: anywhere; }
++.usage summary svg { flex-shrink: 0; transition: transform 160ms var(--ease-out); }
++.usage[open] > summary svg, .usage-code[open] > summary svg { transform: rotate(180deg); }
++@media (prefers-reduced-motion: reduce) { .usage summary svg { transition: none; } }
++.usage summary:focus-visible { outline: 3px solid var(--accent-dark); outline-offset: 2px; border-radius: 8px; }
++.usage-body p, .usage-body li { margin: 0; line-height: 1.45; text-wrap: pretty; }
++.usage-body .theme-choice { margin-top: 12px; }
++.usage-body .theme-segments { grid-template-columns: 1fr 1fr; }
++.usage-state { display: grid; gap: 8px; margin-top: 12px; }
++.profile-page { scroll-padding: calc(var(--top-safe) + 12px) 0 var(--nav-clear); } /* scrolls and keyboard focus stop clear of the status bar and the nav */
++.usage-body .usage-heading { margin: 18px 0 6px; font-weight: 600; }
++.usage-body ul { display: grid; gap: 8px; margin: 0; padding: 0 0 0 18px; }
++.usage-body > ul ~ p { margin-top: 10px; }
++.usage-body .editor-error { margin: 10px 0 0; }
++.usage-code { margin-top: 14px; border-top: 1px solid var(--line); }
++.usage-code > summary { font-size: var(--text-sm); color: var(--muted); }
++.usage-code form { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 10px 0 0; }
++.usage-code label { grid-column: 1 / -1; font-weight: 500; }
++.usage-code input { min-width: 0; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: inherit; }
++.usage-code input:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
++.usage-code [role="status"] p { margin-top: 10px; }
++.usage-code > p:not(:first-of-type) { margin-top: 10px; }
++@media (min-width: 980px) { .profile-id:has(.usage[open]) { position: static; } }
++@media (max-width: 420px) { .usage-code form { grid-template-columns: 1fr; } }
+--- a/lib/analytics.mjs
++++ b/lib/analytics.mjs
+@@ -4,7 +4,7 @@
+ // the database's own lists (lib/analytics-allowlist.mjs) before they are queued.
+ import { ALLOWED, NEEDS_SESSION, REQUIRED, RULES } from "./analytics-allowlist.mjs";
+ 
+-const QUEUE = "rt2:analytics:q", SWITCH = "rt2:analytics", INSTALL = "rt2:install", TESTER = "rt2:tester", INTERNAL = "rt2:internal";
++const QUEUE = "rt2:analytics:q", SWITCH = "rt2:analytics", INSTALL = "rt2:install", TESTER = "rt2:tester", INTERNAL = "rt2:internal", TOLD = "rt2:analytics:told";
+ const CODE = /^[a-z]{10}$/;   // an enrolled tester code exactly (decision 19, P4-7): a near miss never replaces a stored code
+ const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ const LATE_DAYS = 7;                                  // the database refuses anything later (decision 18)
+@@ -135,10 +135,15 @@
+   capMs = 5000, warn = DEV ? (...args) => console.warn(...args) : () => {} } = {}) {
+   const store = () => storage ?? globalThis.localStorage;
+   const get = key => { try { return store()?.getItem(key) ?? null; } catch { return null; } };
+-  const put = (key, value) => { try { if (value == null) store()?.removeItem(key); else store()?.setItem(key, value); } catch { /* full or blocked */ } };
++  const put = (key, value) => { try { if (value == null) store()?.removeItem(key); else store()?.setItem(key, value); } catch { /* full or blocked */ }
++    if (key !== QUEUE && key !== INSTALL) win?.dispatchEvent(new Event("rt2:analytics")); };   // the screens re-read
+   // shortcut: one queue for every tab, read and written whole; two tabs appending in the same instant could lose one event
+   const load = () => { try { return JSON.parse(get(QUEUE) ?? "[]"); } catch { return []; } };
+   const save = q => put(QUEUE, q.length ? JSON.stringify(q.slice(-QUEUE_MAX)) : null);   // shortcut: 2,000 events, the oldest go first
++  const told = () => get(TOLD) === "1";
++  const canStore = () => { try { store().setItem("rt2:probe", "1"); store().removeItem("rt2:probe"); return true; } catch { return false; } };
++  // "stopping" with no note left to send (older than 7 days, deleted with the history, signed out) is off
++  const state = () => { const c = get(SWITCH); return c === null ? "on" : c === "stopping" && load().some(x => x.e.name === "analytics_off") ? "stopping" : "off"; };
+   const consent = () => get(SWITCH);   // null: on; "stopping": analytics_off waits to be delivered; "off"
+   const installId = () => {
+     let id = get(INSTALL);
+@@ -188,7 +193,7 @@
+   // the browser is linked to a permanent account once per user, on any session found permanent, a guest upgraded in place
+   // included (re-review L4); a refusal (a JWT from before the upgrade, an account's 21st browser) is retried next time
+   function linkOnce(userId) {
+-    if (linkedFor === userId || linking || !enabled() || consent() !== null) return;
++    if (linkedFor === userId || linking || !enabled() || !told() || consent() !== null) return;   // nor does the link to an account
+     linking = true;
+     Promise.resolve().then(() => link(installId())).then(() => { linkedFor = userId; }, () => {}).finally(() => { linking = false; });
+   }
+@@ -206,7 +211,7 @@
+   }
+ 
+   async function run() {
+-    if (!enabled() || consent() === "off" || now() < retryAt) return;
++    if (!enabled() || consent() === "off" || !told() || now() < retryAt) return;   // nothing leaves before the line has been on screen
+     const day = today(), oldest = addDays(day, -LATE_DAYS);
+     const queue = load(), fresh = queue.filter(x => x.e.occurred_on >= oldest);
+     if (fresh.length < queue.length) { warn(`analytics: ${queue.length - fresh.length} events more than ${LATE_DAYS} days old dropped`); save(fresh); }
+@@ -352,6 +357,7 @@
+      * sent (P4-1, the lead's call); a batch already in flight still lands. Nothing is sent once analytics_off has landed.
+      */
+     async switchOff() {
++      put(TOLD, "1");
+       if (consent() !== null) return;
+       if (!enabled() || !record("analytics_off", {})) { put(SWITCH, "off"); save([]); return; }
+       save(load().filter(x => x.e.name === "analytics_off"));
+@@ -359,7 +365,10 @@
+       if (inflight) await inflight;   // it may end before reaching analytics_off's group
+       await flush();
+     },
+-    switchOn() { put(SWITCH, null); },
++    switchOn() { put(TOLD, "1"); put(SWITCH, null); },
++    tell() { put(TOLD, "1"); flush(); },
++    snapshot: () => JSON.stringify({ state: state(), told: told(), sends: enabled() && canStore(),
++      europe: Boolean(Intl.DateTimeFormat().resolvedOptions().timeZone?.startsWith("Europe/")), code: CODE.test(get(TESTER) ?? "") ? get(TESTER) : null }),
+   };
+ }
+ 
+--- /dev/null
++++ b/app/usage.jsx
+@@ -0,0 +1,114 @@
++"use client";
++// SCRATCH PROTOTYPE for docs/designs/2026-12-20-analytics-screens.md: proves the layout and the states. Not app code.
++import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
++import { flushSync } from "react-dom";
++import { analytics } from "../lib/analytics.mjs";
++import { Icon } from "./icons";
++
++const listen = changed => { const on = ["rt2:analytics", "storage"]; on.forEach(type => addEventListener(type, changed)); return () => on.forEach(type => removeEventListener(type, changed)); };
++const useUsage = () => JSON.parse(useSyncExternalStore(listen, analytics.snapshot, () => "null"));
++
++export function UsageNotice({ screen, onDetails }) { // screen: the list or the walk page it may sit on now, or null
++  const usage = useUsage(), box = useRef(null), line = useRef(null);
++  const due = Boolean(usage?.sends && usage.state === "on" && !usage.told);
++  const [at, setAt] = useState(null), [leaving, setLeaving] = useState(false);
++  useEffect(() => { // after the first paint, so the status region is there before its text
++    if (screen && due) setAt(screen); else if (!due && at !== screen) setAt(null); // once seen, it goes with the screen it was on
++  }, [screen, due, at]);
++  const visible = Boolean(at) && at === screen && usage?.sends && usage.state === "on";
++  useLayoutEffect(() => {
++    if (!visible) return;
++    const app = box.current.closest(".app"), set = () => app.style.setProperty("--notice", `${box.current.offsetHeight}px`);
++    set(); const watch = new ResizeObserver(set); watch.observe(box.current);
++    return () => { watch.disconnect(); app.style.removeProperty("--notice"); };
++  }, [visible]);
++  useEffect(() => {
++    if (!visible || usage.told) return;
++    let timer, whole = false;
++    const arm = () => { clearTimeout(timer); if (whole && document.visibilityState === "visible") timer = setTimeout(() => analytics.tell(), 1000); };
++    const watch = new IntersectionObserver(([entry]) => { whole = entry.intersectionRatio >= .99; arm(); }, { threshold: [0, .99], rootMargin: "0px 0px -82px 0px" });
++    watch.observe(line.current); document.addEventListener("visibilitychange", arm);
++    return () => { clearTimeout(timer); watch.disconnect(); document.removeEventListener("visibilitychange", arm); };
++  }, [visible, usage?.told]);
++  const remove = () => { // what's under the line stays where it is: the sheet's edge comes down instead
++    const next = box.current?.nextElementSibling, top = next?.getBoundingClientRect().top;
++    flushSync(() => setAt(null));
++    if (next) window.scrollBy({ top: next.getBoundingClientRect().top - top, behavior: "instant" });
++    document.querySelector("#what-now-title, #walk-title")?.focus({ preventScroll: true });
++  };
++  const close = event => { analytics.tell(); if (event.detail === 0) return remove(); setLeaving(true); setTimeout(remove, 150); };
++  return <div ref={box} {...visible && { className: `usage-notice${leaving ? " is-leaving" : ""}`, role: "region", "aria-label": "Usage data" }}>
++    <div role="status">{visible && <p ref={line}>Routable sends its team usage data, like which walks you finish. You can turn that off in Profile.</p>}</div>
++    {visible && <div className="usage-notice-actions"><button type="button" className="inline-link" onClick={() => { analytics.tell(); setAt(null); onDetails(); }}>See what’s sent</button>
++      <button type="button" className="inline-link" onClick={close}>Close</button></div>}
++  </div>;
++}
++
++function TesterCode({ usage, signedIn }) {
++  const id = useId(), field = useRef(null);
++  const [text, setText] = useState(usage.code ?? ""), [note, setNote] = useState(null);
++  const save = event => {
++    event.preventDefault();
++    const before = usage.code, ok = analytics.enterTesterCode(text), now = JSON.parse(analytics.snapshot()).code;
++    if (!ok) { setNote({ bad: true, text: `A tester code is ten letters, a to z, and this isn’t one. ${before ? `Your saved code is still ${before}.` : "Nothing was saved."}` }); field.current.focus(); return; }
++    if (now !== text.trim().toLowerCase()) { setNote({ bad: true, text: "Couldn’t save the code in this browser. Try again." }); return; }
++    setText(now); setNote({ text: `Saved: ${now}. Routable can’t check it, so compare it with your personal link.` });
++  };
++  return <details className="usage-code">
++    <summary><span>Tester code</span><span className="usage-value">{usage.code ?? "None"}</span><Icon name="chevronDown" size={16}/></summary>
++    <p id={`${id}-help`}>For people the Routable team invited to test. It’s the ten letters in your personal link, and it tells the team which usage data is yours.</p>
++    <form onSubmit={save} noValidate>
++      <label htmlFor={id}>Your code</label>
++      <input ref={field} id={id} name="tester-code" value={text} onChange={event => { setText(event.target.value); if (note) setNote(null); }} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}
++        enterKeyHint="done" aria-describedby={`${id}-help ${id}-note`} aria-invalid={note?.bad || undefined}/>
++      <button type="submit" className="plan-secondary">Save code</button>
++    </form>
++    <div role="status" id={`${id}-note`}>{note && <p className={note.bad ? "editor-error" : undefined}>{note.text}</p>}</div>
++    {usage.code && !(usage.sends && usage.state === "on") && <p>No usage data is sent from this browser, so your code isn’t being used.</p>}
++    {usage.code && signedIn && <p>Signing out removes the code.</p>}
++  </details>;
++}
++
++function UsageBody({ signedIn, hasHistory }) {
++  const usage = useUsage(), id = useId(), [late, setLate] = useState(true), [failed, setFailed] = useState(false);
++  if (!usage) return null;
++  const on = usage.state === "on";
++  const choose = want => { // the note usually lands within a second: say it's waiting only when it is
++    setFailed(false); setLate(false); setTimeout(() => setLate(true), 1500);
++    if (want === "off") analytics.switchOff(); else analytics.switchOn();
++    if ((JSON.parse(analytics.snapshot()).state === "on") !== (want === "on")) setFailed(true);
++  };
++  return <div className="usage-body">
++    <fieldset className="theme-choice"><legend className="sr-only">Usage data</legend>
++      <div className="theme-segments">{[["on", "On"], ["off", "Off"]].map(([value, label]) =>
++        <button key={value} type="button" aria-pressed={on === (value === "on")} aria-describedby={value === "off" && on ? id : undefined} onClick={() => choose(value)}>{label}</button>)}</div></fieldset>
++    {failed && <p className="editor-error" role="alert">Couldn’t save that choice in this browser, so nothing changed. Try again.</p>}
++    <div role="status" id={id} className="usage-state">
++      {!on ? <><p>No usage data is sent from this browser. Any other phone or browser has its own switch, and clearing this site’s data turns this back on.</p>
++          {usage.state === "stopping" && late && <p>One last note, with the date you turned it off, is still waiting. It goes once Routable is open and can connect.</p>}</>
++        : !usage.sends ? <p>{usage.europe ? "No usage data is sent from this browser, because its time zone is in Europe. If that changes, your choice here applies." : "No usage data is sent from this browser, whatever you choose here."}</p>
++        : <p>Turning this off sends one last note with today’s date, so you aren’t counted as someone who left. After that, no usage data is sent.</p>}
++    </div>
++    <p className="usage-heading" id={`${id}-list`}>What’s sent when this is on</p>
++    <ul aria-labelledby={`${id}-list`}><li>What you do in the app, with the date: walks you open, make, start and finish, how long they take, what you save, share or delete, and errors. It shows the team what works and what to fix.</li>
++      <li>An ID for this browser, and your account if you sign in, so it isn’t anonymous. From a walk you made, the team could work out its stops.</li>
++      <li>Never your name, your location, the time of day, or your photos and notes.</li></ul>
++    <p>Supabase, which runs Routable’s database, logs the time and IP address of every request the app makes to it, with this on or off.</p>
++    {hasHistory && <p>“Delete my walk history”, at the end of this page, deletes the usage data sent about you too.</p>}
++    <TesterCode usage={usage} signedIn={signedIn}/>
++  </div>;
++}
++
++export function UsageRow({ open, onOpen, signedIn, hasHistory }) {
++  const usage = useUsage(), row = useRef(null);
++  if (!usage) return null;
++  return <details ref={row} className="usage" open={open} onToggle={event => {
++      if (event.target !== event.currentTarget) return;
++      onOpen(event.currentTarget.open);
++      const body = row.current.querySelector(".usage-body"); // the toggle event comes late: never pull the page away from someone already inside
++      if (event.currentTarget.open && !body.contains(document.activeElement)) body.querySelector(".usage-state").scrollIntoView({ block: "nearest" }); // the last-note sentence is clear of the nav before anyone taps Off
++    }}>
++    <summary><span>Usage data</span><span className="usage-value">{usage.state !== "on" ? "Off" : usage.sends ? "On" : "Not sent"}</span><Icon name="chevronDown" size={16}/></summary>
++    <UsageBody signedIn={signedIn} hasHistory={hasHistory}/>
++  </details>;
++}
