@@ -125,3 +125,13 @@ const apiCanRead = (await db.query(`select has_table_privilege('anon', 'analytic
 ok("P4-7: analytics.unknown_codes lists a mistyped code with its browsers (2), never an enrolled one; columns code and browsers only; the API can't read it",
   typo.inserted === 2 && unknown.testercodz === 2 && enrolledShown === 0 && columns === "code,browsers" && apiCanRead === false,
   JSON.stringify({ typo, unknown, enrolledShown, columns, apiCanRead }));
+
+// --- P4-10 (re-check L5): "forgeable" is written where the numbers are read, not only in the spec ----------------------------
+const labelled = (await db.query(`select c.relname, obj_description(c.oid, 'pg_class') d from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'analytics' and c.relname in ('api_spend_weekly', 'activation_7d', 'social_conversion_14d', 'recommendation_acceptance_weekly',
+  'decision_time_weekly', 'north_star_30d', 'metric_summary')`)).rows;
+const readings = Object.fromEntries((await db.query(`select population, reading from analytics.gate_2027_01_31`)).rows.map(r => [r.population, r.reading]));
+ok("P4-10: api_spend_weekly, every all-traffic metric and metric_summary say 'forgeable' in their comments; so does the gate's all-traffic reading, and only that row",
+  labelled.length === 7 && labelled.every(c => /forgeable/i.test(c.d ?? "") && c.d.startsWith("v1 2026-12-19 (decided)"))
+  && /^forgeable/i.test(readings["all traffic"]) && !/forgeable/i.test(readings["enrolled testers"]),
+  JSON.stringify({ missing: labelled.filter(c => !/forgeable/i.test(c.d ?? "")).map(c => c.relname), n: labelled.length, readings }));

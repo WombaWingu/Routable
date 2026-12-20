@@ -472,7 +472,7 @@ from firsts f cross join today left join seconds s using (population, unit, vari
 create or replace view analytics.north_star_30d as
 select unit::uuid as person_id, first_on, days_observed, second_on, outcome from analytics.north_star_30d_variants
 where population = 'all traffic' and variant = 'headline';
-comment on view analytics.north_star_30d is 'v1 2026-12-19 (decided): first completed walk; a different walk session completed on a later Boston day within 30 days, the same route included; not prompted by the team from the first walk''s day through its start''s day; partial walks excluded. Decision 12. All traffic, per person; the enrolled-tester line is in north_star_30d_variants and metric_summary.';
+comment on view analytics.north_star_30d is 'v1 2026-12-19 (decided): first completed walk; a different walk session completed on a later Boston day within 30 days, the same route included; not prompted by the team from the first walk''s day through its start''s day; partial walks excluded. Decision 12. All traffic, per person; the enrolled-tester line is in north_star_30d_variants and metric_summary. Its all-traffic line is forgeable (re-check L5, P4-10): free guest sessions can add walks; the enrolled-tester line is what the gate reads.';
 create or replace view analytics.north_star_30d_different_route as
 select unit::uuid as person_id, first_on, days_observed, second_on, outcome from analytics.north_star_30d_variants
 where population = 'all traffic' and variant = 'different_route';
@@ -509,7 +509,7 @@ off as (select install_id, min(occurred_on) as off_on from analytics.events_elig
 select o.install_id, o.first_open, (now() at time zone 'America/New_York')::date - o.first_open as days_observed, s.first_start,
   analytics.window_outcome(o.first_open, s.first_start, 7, f.off_on) as outcome
 from opened o left join started s using (install_id) left join off f using (install_id);
-comment on view analytics.activation_7d is 'v1 2026-12-19 (decided): first app open; a first walk started within 7 days. Per browser (install), review F24.';
+comment on view analytics.activation_7d is 'v1 2026-12-19 (decided): first app open; a first walk started within 7 days. Per browser (install), review F24. Forgeable (re-check L5, P4-10): anyone with the publishable key can add the events it reads, so read it as a lower bound on trouble, never as evidence.';
 
 -- first walk completed within 12 hours of its start, from the duration measured on the device (no clock times needed);
 -- of two walks started on the first day, the better result, so row order never decides it (review F26). The 12 hours end
@@ -548,7 +548,7 @@ off as (select install_id, min(occurred_on) as off_on from analytics.events_elig
 select f.install_id, f.first_on, today.d - f.first_on as days_observed, s.started_on,
   analytics.window_outcome(f.first_on, s.started_on, 14, o.off_on) as outcome
 from firsts f cross join today left join starts s using (install_id) left join off o using (install_id);
-comment on view analytics.social_conversion_14d is 'v1 2026-12-19 (decided): first shared link opened; any walk started within 14 days. Per browser (install), review F24.';
+comment on view analytics.social_conversion_14d is 'v1 2026-12-19 (decided): first shared link opened; any walk started within 14 days. Per browser (install), review F24. Forgeable (re-check L5, P4-10): anyone with the publishable key can add the events it reads, so read it as a lower bound on trouble, never as evidence.';
 
 -- recommendation acceptance, per Boston week: suggestion-sourced opens started in the same app open / suggestions shown
 create or replace view analytics.recommendation_acceptance_weekly as
@@ -558,7 +558,7 @@ select date_trunc('week', e.occurred_on)::date as week,
       and s.props ->> 'walk_id' = e.props ->> 'walk_id' and s.seq > e.seq)) as numerator,
   coalesce(sum((e.props ->> 'count')::int) filter (where e.name = 'suggestions_shown'), 0) as denominator
 from analytics.events_eligible e where e.name in ('walk_opened', 'suggestions_shown') group by 1;
-comment on view analytics.recommendation_acceptance_weekly is 'v1 2026-12-19 (decided): per Boston week, suggestion-sourced opens started in the same app open, over suggestions shown.';
+comment on view analytics.recommendation_acceptance_weekly is 'v1 2026-12-19 (decided): per Boston week, suggestion-sourced opens started in the same app open, over suggestions shown. Forgeable (re-check L5, P4-10): anyone with the publishable key can add the events it reads, so read it as a lower bound on trouble, never as evidence.';
 
 -- decision time: the first start of each app open, ms since the app opened (median and range, no target)
 create or replace view analytics.decision_time_weekly as
@@ -567,7 +567,7 @@ with firsts as (select distinct on (session_id) session_id, occurred_on, (props 
 select date_trunc('week', occurred_on)::date as week, count(*) as sessions,
   percentile_cont(0.5) within group (order by ms) as median_ms, min(ms) as min_ms, max(ms) as max_ms
 from firsts group by 1;
-comment on view analytics.decision_time_weekly is 'v1 2026-12-19 (decided): per Boston week, ms from app open to the first walk start (median and range, no target).';
+comment on view analytics.decision_time_weekly is 'v1 2026-12-19 (decided): per Boston week, ms from app open to the first walk start (median and range, no target). Forgeable (re-check L5, P4-10): anyone with the publishable key can add the events it reads, so read it as a lower bound on trouble, never as evidence.';
 
 -- Google spend per completed walk, per Boston week. Prices must match PRICE_USD in lib/api-budget.mjs.
 create or replace view analytics.api_spend_weekly as
@@ -581,7 +581,7 @@ walks as (select date_trunc('week', completed_on)::date as week, count(*) as com
 select coalesce(s.week, w.week) as week, coalesce(s.usd, 0) as usd, coalesce(w.completed, 0) as completed_walks,
   round(coalesce(s.usd, 0) / nullif(w.completed, 0), 4) as usd_per_completed_walk
 from spend s full join walks w using (week);
-comment on view analytics.api_spend_weekly is 'v1 2026-12-19 (decided): per Boston week, Google spend at lib/api-budget.mjs prices per completed walk.';
+comment on view analytics.api_spend_weekly is 'v1 2026-12-19 (decided): per Boston week, Google spend at lib/api-budget.mjs prices per completed walk. Forgeable (re-check L5, P4-10): one publishable-key call adds about $6,383; check spend on Google''s billing page, never here.';
 
 -- The 31 January 2027 gate (docs/memos/go-no-go-measurement.md; founder, D2 and D3; decision 17): by that day, enrolled
 -- testers who finished a walk, and of them who then started a different walk (a walk_id other than every walk finished
@@ -619,6 +619,8 @@ select p.population,
      and e.occurred_on <= date '2027-01-31' and (p.population = 'all traffic' or e.tester in (select code from analytics.pilot_testers))) as codes_entered_from_link,
   (select count(distinct e.tester) from analytics.events_eligible e where e.name = 'tester_code_entered' and e.props ->> 'via' = 'profile'
      and e.occurred_on <= date '2027-01-31' and (p.population = 'all traffic' or e.tester in (select code from analytics.pilot_testers))) as codes_reentered_in_profile,
+  case p.population when 'all traffic' then 'FORGEABLE (re-check L5, P4-10): anyone with the publishable key can add these events, so this '
+    'row is a lower bound on trouble, never evidence; the enrolled-tester row is the gate. ' else '' end ||
   'existence, not a rate: counts with their denominators; window-open cases included; the two of_which counts can overlap '
     '(a tester counts under every cue they started from); a tester''s walks count from the enrolment day, the first day any of '
     'their browsers or accounts carried the code, by any of them (decision 19); unprompted: no team prompt dated from the '
@@ -690,6 +692,7 @@ select 'all traffic', 'social_conversion_14d', count(*) filter (where outcome = 
   count(*) filter (where outcome in ('succeeded', 'not_within_14_days')),
   count(*) filter (where outcome not in ('succeeded', 'not_within_14_days'))
 from analytics.social_conversion_14d;
+comment on view analytics.metric_summary is 'v1 2026-12-19 (decided): numerator, denominator and not yet observed for each censored metric, by population. Every all-traffic row is forgeable (re-check L5, P4-10): anyone with the publishable key can add the events behind it, so read it as a lower bound on trouble, never as evidence; the enrolled-tester rows are what the gate reads.';
 
 revoke all on all tables in schema analytics from public, anon, authenticated;
 
