@@ -12,7 +12,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 |---|---|
 | Code | Branch `feat/phase1-engagement`, last product commit `b3b531f`; team setup and wave-1 reports on top (Ops 1–3). P0 fixes on `fix/p0-integrity`, not merged (Op 4). Nothing pushed |
 | Tests | `npm test` 269/269 plus hook guards 7/7 (lead). `npm run e2e` 47/47 in 33 s, no flaky tests; production build passes (QA). All 19 Dec |
-| Deployed | Live is the current product code: its 37 hashed JS/CSS files are byte-identical to a local build (`b3b531f` and `2bc9d9f` build identical output; `ceb6916` ruled out). The Cloudflare version id `f961c994` is still a **claim** (needs wrangler) |
+| Deployed | Live is the current product code: its 37 hashed JS/CSS files are byte-identical to a local build (`b3b531f` and `2bc9d9f` build identical output; `ceb6916` ruled out). The Cloudflare version id `f961c994` is still a **claim** (needs wrangler) **20 Dec, 04:27 UTC:** the hours hotfix (`7aa9275`) went live as version `1294b643`. It is the same deployed folder with only `routes.json` changed (Op 37) |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
@@ -35,7 +35,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R2.3 | API cost report per journey, reconciled with billing | Partial | Mock counts at the meter's prices: discover $0.288, open a walk $0.024, start to finish $0.094, repeat visit ≈ $0.17 (every card re-fetched), open a share link $0.024, two-anchor planning $0.085, feed and profile $0. The meter's prices are wrong: details at Pro, URLs counted instead of image loads, no map-load line. Not covered: creating a share link, a third stop, Near me, the Google map itself. No billing reconciliation (needs a capped live session, your approval) | QA, photo researcher, 19 Dec |
 | R2.4 | Production performance | Partial | Mock: 318 kB gz JS for modern browsers on `/` (358 kB counts noModule polyfills they don't download); three.js 151 kB gz, lazy, doesn't delay the map. Simulated slow 4G, cold: welcome 4.9 s, first map tile 6.8–7.8 s; warm 0.7–0.8 s. The hidden Log page mounts a Google map on every load (likely a second billed map load live, unverified). Not measured on a phone or with Google's map | QA, reviewer, 19 Dec |
 | R3 | Recommendation system | Partial | Right now ignores time and day: at 3 am on a Sunday it offers "Good for right now" (corrected by the Mobbin research and checked by the lead: `minutesLeft` counts the minutes to 9 pm today and floors at 60 only from 8 pm to midnight, so after midnight there is no limit at all; 03:00 gives 1080). "Good for right now" goes to the top walk whatever its status, and "Not for me" has no Undo in place (Op 36). Weights .35/.30/.20/.15 not evaluated; no constraint/preference split | reviewer, 19 Dec |
-| R4 | Opening hours and temporal intelligence | Partial | An Open now / Open then filter with counts already exists (54 → 45). "Open now" keeps unknown and closing-soon stops; no stop substitution; "closed at your planned time" missing. The arrival-time status is already computed. The words lack the time ("open until 9"), and a closed stop offers no two ways out (Mobbin, Op 36). **Live defect, fixed on `hotfix/common-hours` (Op 34):** two Boston Common stops carried the visitor centre's hours, so every evening the live site called the Common and the Holiday Tree closed. Not deployed (decision 22) | reviewer, lead, 19 Dec |
+| R4 | Opening hours and temporal intelligence | Partial | An Open now / Open then filter with counts already exists (54 → 45). "Open now" keeps unknown and closing-soon stops; no stop substitution; "closed at your planned time" missing. The arrival-time status is already computed. The words lack the time ("open until 9"), and a closed stop offers no two ways out (Mobbin, Op 36). **Live defect, fixed on `hotfix/common-hours` (Op 34):** two Boston Common stops carried the visitor centre's hours, so every evening the live site called the Common and the Holiday Tree closed. **Deployed 20 Dec (Op 37):** the live site now serves the new hours. Checked by fetching the data, not by watching anyone use it | reviewer, lead, 19–20 Dec |
 | R5 | Walking With as contextual discovery | Partial | Ranks by company only. "Family" is "Visiting family" in the filters but "An easy one" in the Right now line. Every precedent treats kids, dogs and step-free access as constraints of their own (Mobbin, Op 36) | reviewer, researcher, 19 Dec |
 | R6 | Off-route handling | Missing | 400 m off route shows only "Head toward the next stop · in 0.4 mi" (mock legs). `wrongWay` runs only with the compass on, and only wiggles the banner. Six Mobbin searches found no live off-route screen (Op 36) | reviewer, researcher, 19 Dec |
 | R7 | Partial, interrupted and manual walks | Partial | Ending early saves nothing lasting (C1). History records the planned stops, miles and minutes, not what was walked; the finish-card pick and real duration are never saved (H2). On desktop the Map tab silently discards a walk in progress (H1). Reload resumes but says "Walk ended" (M1); the photo run is lost on resume, so walks' photos mix (M2). Log a past walk fails offline (M4). Finishing twice still makes one entry (verified). **On `fix/p0-integrity`, not merged or reviewed:** only End and Finish end a walk; the Map tab, Feed, Profile and other walks bring you back with "Your walk is still on. Tap End to stop it.", and the walk stays resumable after a reload (e2e, mock Google: 3 failed before, 3 pass after). **Independent review (Op 12): partly met.** Starting another walk from a link silently ends the one in progress (H1, needs decision 14); suggested and shared-link walks can't be resumed after a reload (H2, fix in progress) | reviewer, engineer, 19 Dec |
@@ -150,7 +150,7 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
 
     **Done (Op 36).** Both runs finished. The lead checked their call counts and links against their transcripts.
 
-22. **Put the hours fix live?** *Waiting on you.*
+22. ~~Put the hours fix live?~~ **Decided 20 Dec: "Yes, deploy it". Deployed (Op 37).**
     - **What it is:** `hotfix/common-hours` (`7aa9275`) is the live commit `b3b531f` plus the City park hours (06:00–23:30) for two Boston Common stops. Nothing else changes.
     - **Why:** every evening the live site tells people the Common, and the holiday walk's tree, are closed. The tree walk's season ends 3 Jan.
     - **How:** `npm run build`, then a manual `npx wrangler deploy` from `../Routable-hotfix`, the same way the live site was deployed.
@@ -205,7 +205,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - **Quality engineer:** the last check of `f66ac51` (Op 34). Then `fix/p0-integrity` merges into `feat/phase1-engagement`.
   - **Engineer:** fix pass 5 on `fix/p0-integrity` (Op 34), tests first.
   - **Critical reviewer:** re-check of `feat/p0-sync` `c5a2d4c..26400b7` (Op 35). Wiring waits for the merge and the walking bar.
-  - **Ready, not deployed:** `hotfix/common-hours` (`7aa9275`, in `../Routable-hotfix`). Deploying it waits on decision 22.
+  - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and fix pass 5 merges it into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -230,6 +230,47 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 37 · 2026-12-20 · The hours hotfix goes live (decision 22)
+
+**What went live:** the deployed folder from 19 Dec, with only `routes.json` replaced by the fix. Two Boston Common stops now use the City park hours, 06:00–23:30.
+- New Cloudflare version: `1294b643-27f9-4387-9e63-fbc2d4c0e3c1`, at 04:27 UTC.
+- Undo point: version `f961c994-72e2-4b3c-9cf7-9d091e2a5c05`. Run `wrangler rollback f961c994-72e2-4b3c-9cf7-9d091e2a5c05`.
+
+**Before deploying:**
+- **Sign-in:** wrangler, already on this machine (4.176.0), is signed in. Nothing was installed.
+- **A hazard caught.** A fresh git worktree has no `.env.local`. The first rebuild therefore lacked the Google key, the database address and three feature switches. Deploying it would have broken maps, accounts and features on the live site.
+- **Rebuilding doesn't reproduce live exactly,** even with the settings file copied in:
+  - two bundles differ by webpack module numbers;
+  - the build adds `/dev` pages (as not-found pages) that the live site doesn't have.
+- **So the lead used the exact live folder instead.**
+  - The main checkout's `out/` matched live file for file: 67 identical. Three `.html` paths redirect to identical pages, and `_headers` is config.
+  - The deploy copy differed from it only in `routes.json`.
+  - The fix doesn't change `welcome-lines.json`.
+- **The deploy script refused to run** unless those checks held.
+
+**The deploy:** Cloudflare uploaded 1 changed file and kept 69.
+
+**After deploying:**
+- The live `routes.json` is byte-identical to the fix, with and without a cache-busting query.
+- `cache-control` is `max-age=0, must-revalidate`, so browsers re-check it.
+- The front page is unchanged.
+- The live build's own hours check, run on the live data:
+  - the holiday tree is open at 07:00, 16:00 and 19:00, closes soon at 22:00, and is closed at 23:45;
+  - Freedom Trail Lite's first stop is open until 23:30.
+
+**Afterwards:**
+- Merged into `feat/phase1-engagement` (`2713f80`).
+- The main checkout's `out/` got the same `routes.json`, so a redeploy of that folder can't undo the fix.
+
+**Rule for future deploys:** build where `.env.local` exists (a worktree needs a copy). Before uploading, compare the build with the live site.
+
+**Status:**
+- **Developed:** yes.
+- **Deployed:** yes.
+- **Observed in the real world:** the live site serves the new data, checked by fetching it. Nobody was watched using it.
+- **Proven valuable to users:** no.
+- **Still open:** tapping either stop still opens the visitor centre's Google listing (L2, fix pass 5).
 
 ### Op 36 · 2026-12-19 · Mobbin research for the areas that had none (decision 21)
 
