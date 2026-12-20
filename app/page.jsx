@@ -2094,7 +2094,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             onNextTurn={nextTurn} savedWhere={savedWhere} onRetrySave={() => setSyncTry(value => value + 1)} navHidden={navHidden && Boolean(navLeg)} onShowNav={() => { setNavHidden(false); collapseSheet(); }}
             onDeleteActivity={selectedCompletionId ? deleteSelectedActivity : null}
             onDeleteWalk={!selectedCompletionId && profile.customWalks.some(item => item.id === walk.id) ? deleteSelectedCustomWalk : null}
-            deleteLabel={walk.category === "Logged excursion" || profile.customWalks.some(item => item.id === walk.id) ? "Delete walk" : "Delete activity"}
             notices={<>
                 {planNotice && <p className="plan-notice" role="status"><Icon name="check" size={16}/>{planNotice}</p>}
                 {shareButton}

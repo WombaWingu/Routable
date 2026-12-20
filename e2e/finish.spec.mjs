@@ -57,7 +57,7 @@ test("a finished walk can be deleted from Profile and stays deleted after a relo
   await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: "Esplanade Sunset Loop" }).click();
   page.on("dialog", dialog => dialog.accept());
   for (let i = 0; i < 2; i++) { // a two-tap confirm, or one tap and a browser confirm
-    const del = page.getByRole("button", { name: /^Delete/ }).filter({ visible: true }).last();
+    const del = page.getByRole("button", { name: /^Remove/ }).filter({ visible: true }).last(); // P3-4: "Remove from your history", then "Remove"
     if (await del.count()) await del.click();
   }
   await page.reload();

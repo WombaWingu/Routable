@@ -181,8 +181,8 @@ test("O6: a walk you took, deleted from its page, stays deleted through a reload
   await page.goto("/");
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
   await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: "Esplanade Sunset Loop" }).first().click();
-  await page.getByRole("button", { name: "Delete activity" }).click();
-  await page.getByRole("button", { name: /^Delete$/ }).click();
+  await page.getByRole("button", { name: "Remove from your history" }).click(); // P3-4: was "Delete activity", in the bar
+  await page.getByRole("button", { name: /^Remove$/ }).click();
   await expect.poll(() => reached).toBe(true);
   await page.unroute(/\/rest\/v1\/activities/, hold);
   await page.reload();

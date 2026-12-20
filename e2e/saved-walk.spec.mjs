@@ -107,3 +107,62 @@ test("a walk deleted by keyboard leaves focus on the list's heading, not the pag
   await page.keyboard.press("Tab"); // and the list carries on from there
   await expect(page.locator(":focus")).toBeVisible();
 });
+
+// P3-4 (re-check of pass 3): a past walk opened from Profile had a red "Delete walk" (or "Delete activity") as its main
+// action and no way to start it, looking just like a saved walk's page where those words delete the walk itself. Its bar
+// is for walking it again; taking it out of your history sits at the end of its page, as on a saved walk (X1).
+const takenOn = { completedAt: "2026-12-12T17:00:00.000Z", miles: 1.5, minutes: 60, stops: 2 };
+const past = {
+  "a catalogue walk": { done: { id: "done-1", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Esplanade", category: "Waterfront", ...takenOn }, customWalks: [] },
+  "your own version": { done: { id: "done-2", walkId: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", ...takenOn }, customWalks: [kept["your own version"]] },
+};
+for (const [what, { done, customWalks }] of Object.entries(past)) {
+  test(`P3-4: ${what} you took, opened from Profile: Walk it again leads; Remove from your history is at the end of its page`, async ({ page }) => {
+    await page.addInitScript(([done, customWalks]) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("routable-guest-mode", "1");
+      localStorage.setItem("routable-profile", JSON.stringify({ completions: [done], customWalks, ranking: [done.walkId] }));
+    }, [done, customWalks]);
+    await page.goto("/");
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: done.title }).first().click();
+    const bar = page.locator("#sheet .plan-bar");
+    await expect(bar.locator(".plan-primary")).toHaveText("Walk it again");
+    await expect(bar.getByRole("button", { name: "Modify" })).toBeVisible();
+    await expect(bar.locator(".activity-delete-button")).toHaveCount(0); // nothing destructive in the bar
+    await expect(page.getByRole("button", { name: /^Delete (walk|activity)$/ })).toHaveCount(0); // not the saved walk's words
+    await page.mouse.move(200, 600);
+    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 300);
+    const remove = page.getByRole("button", { name: "Remove from your history" });
+    await expect(remove).toBeInViewport();
+    const box = await remove.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByRole("alertdialog", { name: "Remove this walk from your history? This can’t be undone." })).toBeVisible();
+    const cancel = page.getByRole("button", { name: "Cancel" });
+    await expect(cancel).toBeFocused();
+    const [cancelBox, barBox] = [await cancel.boundingBox(), await bar.boundingBox()];
+    expect(cancelBox.y + cancelBox.height).toBeLessThanOrEqual(barBox.y);
+    await cancel.click();
+    await bar.getByRole("button", { name: "Walk it again" }).click();
+    await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
+  });
+
+  test(`P3-4: removing ${what} from your history takes only that walk you took`, async ({ page }) => {
+    await page.addInitScript(([done, customWalks]) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("routable-guest-mode", "1");
+      localStorage.setItem("routable-profile", JSON.stringify({ completions: [done], customWalks, ranking: [done.walkId] }));
+    }, [done, customWalks]);
+    await page.goto("/");
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: done.title }).first().click();
+    await page.getByRole("button", { name: "Remove from your history" }).click();
+    await page.getByRole("button", { name: /^Remove$/ }).click();
+    await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+    expect(stored.completions).toEqual([]);
+    expect(stored.customWalks.map(walk => walk.id)).toEqual(customWalks.map(walk => walk.id)); // the walk itself stays
+  });
+}
