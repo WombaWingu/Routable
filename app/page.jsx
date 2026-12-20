@@ -75,7 +75,7 @@ import { milestoneFor } from "../lib/milestones.mjs";
 import { START_TIMES, nextUp, upcoming, withPlan, withoutPlan } from "../lib/walk-days.mjs";
 import { WalkDaySheet } from "./walk-day-sheet";
 import { friendlyError } from "../lib/friendly-error.mjs";
-import { analytics } from "../lib/analytics.mjs";
+import { analytics, analyticsWalkId } from "../lib/analytics.mjs";
 
 // If Google Maps fails (bad key, quota, offline) or throws while drawing, fall back to the built-in map instead of
 // taking the whole app down with it.
@@ -144,6 +144,9 @@ export default function Home() {
 }
 
 const LOADING_WALKS = "Loading premade walks…";
+// The address this page loaded is one the app wrote (its history entries carry { routable: true }, and keep it through a
+// reload), not a link from someone: read once, before the app pushes any entry of its own.
+const ownAddressAtLoad = typeof window !== "undefined" && window.history.state?.routable === true;
 function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null, onLinkUsed = () => {} }) {
   const [themeChoice, setThemeChoice] = useThemeChoice(); // System / Light / Dark, set in Profile
   const userId = user?.id;
@@ -663,6 +666,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops, straightEstimate: true,
       ...(startWhen && { afterEventAt: startWhen.toISOString() }), ...meta }; // its hours are judged when the event lets out
     walkOrigin.current = "suggestion"; // its own, never the walk opened before it (P3-8)
+    trackWalk("walk_opened", walk, { source: "suggestion" });
     setPreviewWalk(walk);
     changeRoute(walk.id);
     setView("detail");
@@ -734,6 +738,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       const walk = shareToWalk(share);
       setLinkShare(share);
       walkOrigin.current = "link";
+      trackWalk("walk_opened", walk, { source: "link" });
       setPreviewWalk(walk);
       changeRoute(walk.id);
       setView("detail");
@@ -856,6 +861,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       recordWalkEvent(supabase, { sessionId, walkId: walkItem.id, kind, source, origin: walkOrigin.current })).catch(() => {});
   };
   const updateProfile = change => setProfile(old => ({ ...old, ...(typeof change === "function" ? change(old) : change) }));
+  // Usage data (lib/analytics.mjs). A walk's id always goes through analyticsWalkId: no time or place id in it.
+  const trackWalk = (name, walkItem, props) => {
+    if (walkItem) analyticsWalkId(walkItem).then(walk_id => analytics.track(name, { ...props, walk_id })).catch(() => {});
+  };
+  // a walk that's on: how far it got, for walk_ended (a skipped stop isn't reached)
+  const walkEnd = (run, status, reached) => ({ walk_session: run.activityId, status, stops_reached: reached, stops_total: walk.stops.length,
+    ms_since_start: Date.now() - Date.parse(run.startedAt), minutes: Math.round((Date.now() - Date.parse(run.startedAt)) / 60_000), reason: "user", where: "walk" });
 
   useEffect(() => {
     if (!userId) return;
@@ -1214,11 +1226,16 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     ? {} : { walk: sessionWalk(item) };
   function endWalk() {
     const snapshot = { walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now(), origin: walkOrigin.current, ...keptWith(walk) };
+    const reach = arrived ? step + 1 : step;
+    if (walkRun.current) analytics.track("walk_ended", walkEnd(walkRun.current, "ended_early", reach - skipped.filter(index => index < reach).length));
     resetWalkInteraction();
     setEnded(snapshot);
   }
   function resumeWalk() {
     if (!ended) return;
+    const away = Date.now() - ended.at;
+    if (ended.run) analytics.track("walk_resumed", { walk_session: ended.run.activityId, where: ended.restored ? "reload" : "walk_page",
+      minutes_away: away < 2 * 60_000 ? "0_1" : away < 8 * 60_000 ? "2_7" : away < 31 * 60_000 ? "8_30" : "31_plus" });
     markSheet();
     walkRun.current = ended.run;
     if (ended.origin) walkOrigin.current = ended.origin; // a reload doesn't make a link or suggested walk a catalogue one (N10)
@@ -1246,7 +1263,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (!savedWalk) { if (profileLoaded && walksStatus === "") forget(); return; }
     pendingSession.current = null;
     if (saved.step >= savedWalk.stops.length || savedWalk.category === "Logged excursion") { forget(); return; } // the walk changed, or can't be walked
-    setEnded(saved); // kept either way: Resume is on its page even when a link opens another walk first
+    setEnded({ ...saved, restored: true }); // kept either way: Resume is on its page even when a link opens another walk first
+    if (saved.run) analytics.track("walk_resume_offered", { walk_session: saved.run.activityId, where: "reload" });
     // a reload on the walk's own link (?walk=) is the same walk: still offer it back; a link to another walk wins
     const linked = selectedWalkId ?? linkAtLoad.current;
     if (linked && linked !== saved.walkId) return;
@@ -1441,6 +1459,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }
 
   function openWalk(id, expand = false, completionId = null, origin = "catalogue") {
+    const another = id !== selectedWalkId || view !== "detail";
     if (view === "list") rememberSearch();
     // M2: a walk you took on a walk that's gone opens from its own record
     const pastOnly = !allWalks.some(item => item.id === id) && profile.completions.some(item => item.id === completionId);
@@ -1448,6 +1467,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (!changeRoute(pastOnly ? null : id)) return true; // mid-walk: back on the walk in progress
     if (showProfile || showFeed) requestAnimationFrame(() => document.querySelector("#walk-title")?.focus({ preventScroll: true })); // O3: the page it was opened from is gone
     walkOrigin.current = origin;
+    // a reload of a walk's page opens its own address (?walk=) again: that walk didn't change, so it isn't an open
+    if (another && !pastOnly && !(origin === "link" && ownAddressAtLoad)) trackWalk("walk_opened", allWalks.find(item => item.id === id), { source: origin });
     setSelectedCompletionId(completionId);
     setView(pastOnly ? "past" : "detail");
     setShowProfile(false);
@@ -1583,6 +1604,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       updateProfile(old => ({ completions: withCompletion(old.completions, completion),
         plans: (old.plans ?? []).filter(item => !(item.walkId === walk.id && item.day && item.day <= bostonDayKey(new Date()))) }));
       logWalk(walk, "finished", run.activityId);
+      analytics.track("walk_ended", walkEnd(run, "completed", walk.stops.length - skipped.length));
       if (walkRun.current === run) {
         walkRun.current = null;
         setStep(null);
@@ -1597,6 +1619,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       setSkipped([]);
       walkRun.current = { activityId: crypto.randomUUID(), startedAt: new Date().toISOString() };
       logWalk(walk, "started", walkRun.current.activityId);
+      const run = walkRun.current, started = { walk_session: run.activityId, source_kind: walkSource(walk), origin: walkOrigin.current,
+        ms_since_open: analytics.msSinceOpen() };
+      // kept with the run: a history delete while the walk is on records it again (wiring commit 4)
+      analyticsWalkId(walk).then(walk_id => { run.started = { ...started, walk_id }; analytics.track("walk_started", run.started); }).catch(() => {});
       setFirstWalk(!seenHowItWorks()); // the first walk explains itself in place instead of a manual up front
       markSeenHowItWorks();
       collapseSheet(); // walking: the map and directions come first

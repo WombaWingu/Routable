@@ -657,3 +657,96 @@ for (const scheme of ["light", "dark"]) {
     expect(await axe(page)).toEqual([]);
   });
 }
+
+// ---- commit 7: the walk events (wiring plan, "Where each event is recorded"; analytics spec §7.1) ------------------------------
+/** Every event recorded so far, sent or still waiting, in order. */
+async function recorded(page, server) {
+  const queued = await page.evaluate(() => JSON.parse(localStorage.getItem("rt2:analytics:q") ?? "[]").map(entry => entry.e));
+  const seen = new Set(server.sent.map(event => event.event_id));
+  return [...server.sent, ...queued.filter(event => !seen.has(event.event_id))].sort((a, b) => a.seq - b.seq);
+}
+const named = (events, name) => events.filter(event => event.name === name).map(event => event.props);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+test("walk events: opened from the list, started, ended early, resumed, finished", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).click();
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await page.getByRole("button", { name: "I’m here" }).click();
+  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.getByRole("button", { name: "End walk", exact: true }).click();
+  await page.locator(".arrival-toast").getByRole("button", { name: "Resume" }).click();
+  for (;;) {
+    const finish = page.getByRole("button", { name: "Finish the walk" });
+    const here = page.getByRole("button", { name: /^I’m here$/ });
+    await expect(finish.or(here)).toBeVisible();
+    if (await finish.isVisible()) { await finish.click(); break; }
+    await here.click();
+    if (await finish.isVisible()) { await finish.click(); break; }
+    await page.getByRole("button", { name: /^Walk to / }).click();
+  }
+  await expect(page.locator(".finish-saved")).toBeVisible();
+  await expect.poll(async () => named(await recorded(page, server), "walk_ended").length).toBe(2);
+  const events = await recorded(page, server);
+  expect(named(events, "walk_opened")).toEqual([{ walk_id: "esplanade-sunset-loop", source: "catalogue" }]);
+  const [started] = named(events, "walk_started");
+  expect(started).toEqual({ walk_session: expect.stringMatching(UUID), walk_id: "esplanade-sunset-loop", source_kind: "premade", origin: "catalogue",
+    ms_since_open: expect.any(Number) });
+  const [early, done] = named(events, "walk_ended");
+  expect(early).toEqual({ walk_session: started.walk_session, status: "ended_early", stops_reached: 1, stops_total: expect.any(Number),
+    ms_since_start: expect.any(Number), minutes: expect.any(Number), reason: "user", where: "walk" });
+  expect(done).toEqual(expect.objectContaining({ walk_session: started.walk_session, status: "completed", where: "walk", reason: "user" }));
+  expect(done.stops_reached).toBe(done.stops_total);
+  expect(named(events, "walk_resumed")).toEqual([{ walk_session: started.walk_session, where: "walk_page", minutes_away: "0_1" }]);
+  expect(named(events, "walk_started")).toHaveLength(1);                    // resuming isn't a new start
+});
+
+test("walk events: a walk link opens and starts as 'link'; a reload mid-walk offers it back", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await page.getByRole("button", { name: "I’m here" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Resume/ }).first()).toBeVisible();
+  const events = await recorded(page, server);
+  expect(named(events, "walk_opened")).toEqual([{ walk_id: "esplanade-sunset-loop", source: "link" }]);
+  expect(named(events, "walk_started")).toEqual([expect.objectContaining({ origin: "link", walk_id: "esplanade-sunset-loop" })]);
+  const session = named(events, "walk_started")[0].walk_session;
+  expect(named(events, "walk_resume_offered")).toEqual([{ walk_session: session, where: "reload" }]);
+  expect(named(events, "app_opened").map(props => props.entry)).toEqual(["share_link", "direct"]);   // the reload isn't a shared link
+});
+
+test("walk events: opening a walk and going back records one walk_opened, with the walk's slug", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await page.locator(".route-card").first().click();
+  await page.getByRole("button", { name: "All walks" }).click();
+  const events = async () => named(await recorded(page, server), "walk_opened");
+  await expect.poll(async () => (await events()).length).toBe(1);
+  await page.waitForTimeout(300);
+  expect(await events()).toEqual([{ walk_id: expect.stringMatching(/^[a-z0-9]+(-[a-z0-9]+)*$/), source: "catalogue" }]);
+});
+
+test("walk events: deleting walk history while a walk is on records its start again once the erase took the one sent", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });                 // Profile is at hand while a walk is on
+  const { server, names } = await usageServer(page);
+  await withHistory(page);
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));      // send what waits now
+  await expect.poll(names).toContain("walk_started");
+  const [first] = server.sent.filter(event => event.name === "walk_started");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.locator(".profile-footer").getByRole("button", { name: "Delete my walk history" }).click();
+  await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();
+  await expect(page.locator(".profile-feed > .plan-notice")).toHaveText("Your walk history is deleted from this browser.");
+  const again = (await recorded(page, server)).filter(event => event.name === "walk_started" && event.event_id !== first.event_id);
+  expect(again.map(event => event.props)).toEqual([first.props]);            // same walk_session and props, a new event
+});

@@ -58,7 +58,8 @@ export function AuthGate({ children }) {
     analytics.readLinkFlags();
     const homeScreen = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
     analytics.trackOnce("app_opened", { first_on_device: firstHere,
-      entry: query.has("lobby") ? "invite" : sharedWalk ? "share_link" : homeScreen ? "home_screen" : "direct" });
+      // a reload of a walk's page (an entry the app wrote: { routable: true }) isn't a link someone shared
+      entry: query.has("lobby") ? "invite" : sharedWalk && history.state?.routable !== true ? "share_link" : homeScreen ? "home_screen" : "direct" });
     analytics.start();
 
     const callbackError = new URLSearchParams(window.location.hash.slice(1)).get("error_description");
