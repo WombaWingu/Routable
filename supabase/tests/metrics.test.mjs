@@ -113,3 +113,15 @@ const condStart = (await as(people["tester 01"], `select public.log_events($1::j
   { walk_session: uuid(), walk_id: "esplanade", source_kind: "premade", origin: "catalogue", condition: "h3_cameo_off" }), user_id: undefined }])])).rows[0].j;
 ok("F16: app_opened and walk_started carry an optional condition token; free text is still refused",
   cond.inserted === 1 && cond.invalid === 1 && condStart.inserted === 1, `${JSON.stringify(cond)}; ${JSON.stringify(condStart)}`);
+
+// --- P4-7: codes that aren't enrolled are visible to the team, as the code and its browsers, never a name ----------------
+const typo = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.stringify([
+  { ...ev(null, "tester_code_entered", 0, { via: "profile" }, "testercodz"), user_id: undefined },     // one letter off an enrolled code
+  { ...ev(null, "app_opened", 0, { entry: "direct" }, "testercodz"), user_id: undefined }])])).rows[0].j;   // a second browser
+const unknown = Object.fromEntries((await db.query(`select code, browsers from analytics.unknown_codes`)).rows.map(r => [r.code, Number(r.browsers)]));
+const enrolledShown = (await db.query(`select count(*)::int n from analytics.unknown_codes u join analytics.pilot_testers t using (code)`)).rows[0].n;
+const columns = (await db.query(`select string_agg(column_name, ',' order by ordinal_position) c from information_schema.columns where table_schema = 'analytics' and table_name = 'unknown_codes'`)).rows[0].c;
+const apiCanRead = (await db.query(`select has_table_privilege('anon', 'analytics.unknown_codes', 'select') or has_table_privilege('authenticated', 'analytics.unknown_codes', 'select') r`)).rows[0].r;
+ok("P4-7: analytics.unknown_codes lists a mistyped code with its browsers (2), never an enrolled one; columns code and browsers only; the API can't read it",
+  typo.inserted === 2 && unknown.testercodz === 2 && enrolledShown === 0 && columns === "code,browsers" && apiCanRead === false,
+  JSON.stringify({ typo, unknown, enrolledShown, columns, apiCanRead }));

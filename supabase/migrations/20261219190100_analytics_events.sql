@@ -625,6 +625,15 @@ from analytics.pilot_testers t left join analytics.units u on u.population = 'en
 group by t.code;
 comment on view analytics.gate_2027_01_31_codes is 'v1 2026-12-19 (decided): beside the gate, per enrolled code: enrolment day, people and browsers covered, entries from the link and in Profile (decision 19; re-check L3). No names.';
 
+-- Codes on events that aren't enrolled (P4-7): a mistyped code takes a tester out of the enrolled line without a sound,
+-- so the team matches these against the tester sheet. The code and how many browsers carried it; no names.
+create or replace view analytics.unknown_codes as
+select e.tester as code, count(distinct e.install_id) as browsers
+from analytics.events_eligible e
+where e.tester is not null and not exists (select 1 from analytics.pilot_testers t where t.code = e.tester)
+group by e.tester;
+comment on view analytics.unknown_codes is 'v1 2026-12-19 (decided): codes carried by events but not in pilot_testers, with the browsers that carried each, to match typos against the tester sheet (P4-7). No names.';
+
 -- numerator / denominator for each metric, with the units not yet observed (window open, or switched off) apart. The
 -- north star has a line per population (review F30); the rest are all traffic (activation and social per browser).
 create or replace view analytics.metric_summary as

@@ -41,7 +41,7 @@ const results = [];
 const send = async (events, token) => { const r = (await as(token, `select public.log_events($1::jsonb) j`, [JSON.stringify(events)])).rows[0].j; results.push(r); return r; };
 const storage = (() => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })();
 const device = createAnalytics({ storage, send, enabled: () => true, session: async () => ({ userId: ids.A, token: ids.A, anonymous: false }), link: async () => {}, warn: () => {} });
-storage.setItem("rt2:tester", "k7q2m9x4"); storage.setItem("rt2:internal", "1");
+storage.setItem("rt2:tester", "kqzmvxwpta"); storage.setItem("rt2:internal", "1");
 const kept = shapes.filter(([name, props]) => device.track(name, props));
 const trimmed = device.queued().filter((e, i) => !isDeepStrictEqual(e.props, kept[i]?.[1])).map(e => e.name);
 await device.flush();
