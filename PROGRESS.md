@@ -134,7 +134,7 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
       - **The lead's condition:** it goes in a separate test folder with its own package file, so the app's installs and deploys never download it. The tests run only with `npm run test:pg17`, never in `npm test`.
     - **Option 2:** Homebrew `postgresql@17`. Postgres 17.12, 69 MB compressed with 9 dependencies, installed system-wide and not pinned to the repo.
     - **Option 3: neither.** Concurrency stays untested until the two-device check against real Supabase.
-21. **From the Mobbin audit (Op 32): Mobbin research for the screens that had none.** R11's analytics switch, its note and the tester-code entry come with the analytics wiring, right after the walking bar, and have had no Mobbin research. Neither have R3–R6 and R10. **Recommended:** the researcher runs those Mobbin journeys now. It's read-only work and stops nothing in progress. Waiting on you.
+21. ~~From the Mobbin audit (Op 32): Mobbin research for the screens that had none.~~ **Answered 19 Dec: "Not now".** Nothing was started. The gap stands: R11's analytics switch, its note and the tester-code entry come with the analytics wiring, right after the walking bar, and have had no Mobbin research. Neither have R3–R6 and R10. The lead raises it again before those screens are designed.
 
 Product, privacy and cost (after wave 2's directions and specs):
 9. Sync design: per-item rows, now specified (`docs/designs/2026-12-19-p0-sync-foundation.md` §14, Op 9).
