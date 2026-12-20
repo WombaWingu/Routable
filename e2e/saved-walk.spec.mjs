@@ -138,7 +138,7 @@ for (const [what, { done, customWalks }] of Object.entries(past)) {
     await expect(remove).toBeInViewport();
     const box = await remove.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.getByRole("alertdialog", { name: "Remove this walk from your history? This can’t be undone." })).toBeVisible();
+    await expect(page.getByRole("alertdialog", { name: "Remove your Dec 12 walk from your history? This can’t be undone." })).toBeVisible(); // pass 5: names the day
     const cancel = page.getByRole("button", { name: "Cancel" });
     await expect(cancel).toBeFocused();
     const [cancelBox, barBox] = [await cancel.boundingBox(), await bar.boundingBox()];
@@ -160,7 +160,7 @@ for (const [what, { done, customWalks }] of Object.entries(past)) {
     await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: done.title }).first().click();
     await page.getByRole("button", { name: "Remove from your history" }).click();
     await page.getByRole("button", { name: /^Remove$/ }).click();
-    await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "You" })).toBeVisible(); // pass 5: back on Profile, where it was opened
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
     expect(stored.completions).toEqual([]);
     expect(stored.customWalks.map(walk => walk.id)).toEqual(customWalks.map(walk => walk.id)); // the walk itself stays
@@ -186,4 +186,64 @@ test.describe("on a desktop", () => {
     expect(box.y + box.height, "the confirm ends above the bar").toBeLessThanOrEqual(bar.y);
     expect(box.y).toBeGreaterThanOrEqual(0);
   });
+});
+
+// Pass 5 (research R14 1–3, re-check L4): a delete says which walk and what it takes, and you land back where you were
+// with one quiet line saying what went.
+const seed = (page, profile) => page.addInitScript(profile => {
+  if (sessionStorage.getItem("seeded")) return;
+  sessionStorage.setItem("seeded", "1");
+  localStorage.setItem("routable-guest-mode", "1");
+  localStorage.setItem("routable-profile", JSON.stringify(profile));
+}, profile);
+const openFromProfile = async (page, title, nth = 0) => {
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: title }).nth(nth).click();
+};
+const twice = [
+  { id: "done-12", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Esplanade", category: "Waterfront", completedAt: "2026-12-12T17:00:00.000Z", miles: 1.5, minutes: 60, stops: 4 },
+  { id: "done-05", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Esplanade", category: "Waterfront", completedAt: "2026-12-05T17:00:00.000Z", miles: 2.2, minutes: 70, stops: 4 },
+];
+
+test("a past walk says when you walked it; its confirm names that day; Remove lands back on Profile and says what went", async ({ page }) => {
+  await seed(page, { completions: twice, ranking: ["esplanade-sunset-loop"] });
+  await page.goto("/");
+  await openFromProfile(page, "Esplanade Sunset Loop", 0); // newest first: Dec 12
+  await expect(page.getByText("You walked this Dec 12 · 1.5 mi")).toBeVisible();
+  await page.getByRole("button", { name: "Remove from your history" }).click();
+  await expect(page.getByRole("alertdialog", { name: /^Remove your Dec 12 walk from your history\?/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Remove$/ }).click();
+  const profile = page.getByRole("dialog", { name: "You" });
+  await expect(profile).toBeVisible(); // back where you were
+  const line = profile.getByRole("status").filter({ hasText: "Removed your Dec 12 walk from your history." });
+  await expect(line).toBeVisible();
+  await expect(line).toBeFocused();
+  await expect(profile.getByRole("button", { name: "Esplanade Sunset Loop" })).toHaveCount(1); // Dec 5 stays
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+  expect(stored.completions.map(item => item.id)).toEqual(["done-05"]);
+});
+
+test("a saved walk's confirm says the walks you took on it stay; deleting it from the list says so there", async ({ page }) => {
+  const walk = kept["your own version"];
+  await seed(page, { customWalks: [walk], completions: [{ ...twice[0], id: "done-h", walkId: walk.id, title: "Harbor", area: "Your walk", category: "Custom walk" }] });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
+  await page.getByRole("button", { name: "Delete walk" }).click();
+  await expect(page.getByRole("alertdialog", { name: /^Delete this walk\?/ })).toContainText("The walks you took on it stay in your history.");
+  await page.getByRole("button", { name: /^Delete$/ }).click();
+  await expect(page.getByRole("heading", { name: "Find a walk", level: 1 })).toBeFocused(); // as before (focus after delete)
+  await expect(page.locator("#sheet").getByRole("status").filter({ hasText: "Deleted Harbor." })).toBeVisible();
+});
+
+test("a logged walk's delete confirm says its photos and shares go too", async ({ page }) => {
+  const stops = kept["your own version"].stops;
+  const logged = { id: "logged:1", title: "Harbor stroll", area: "Waterfront", category: "Logged excursion", symbol: "route", description: "x",
+    stops, path: stops.map(stop => stop.point), activityId: null, photoPaths: [] };
+  await seed(page, { customWalks: [logged], completions: [{ ...twice[0], id: "done-l", walkId: logged.id, title: "Harbor stroll", area: "Waterfront", category: "Logged excursion" }] });
+  await page.goto("/");
+  await openFromProfile(page, "Harbor stroll");
+  await page.getByRole("button", { name: "Delete walk" }).click();
+  await expect(page.getByRole("alertdialog", { name: /^Delete this walk\?/ })).toContainText("Its photos and anything you shared from it go too.");
+  await page.getByRole("button", { name: /^Delete$/ }).click();
+  await expect(page.getByRole("dialog", { name: "You" }).getByRole("status").filter({ hasText: "Deleted Harbor stroll." })).toBeVisible();
 });

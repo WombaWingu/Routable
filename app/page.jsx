@@ -18,7 +18,7 @@ import { PlanEditor } from "./plan-editor";
 import { DayPicker, DayPlan } from "./day-row";
 import { EventsSection } from "./events-section";
 import { afterWord, eventEnd, eventsOnDay, lateNight, walkWhen } from "../lib/my-events.mjs";
-import { ProfilePage, RankPrompt } from "./profile";
+import { ProfilePage, RankPrompt, walkedOn } from "./profile";
 import { LogPage } from "./log-page";
 import { FeedPage, ShareSheet, useSocial } from "./feed";
 import { loadFeed, loadLinkShare, otherSide, savedCopy, savedId, shareFromWalk, sharerName, shareToWalk } from "../lib/social.mjs";
@@ -200,6 +200,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [saveFeedback, setSaveFeedback] = useState(null);
   const [planNotice, setPlanNotice] = useState("");
   const [linkNotice, setLinkNotice] = useState(""); // a friend's link that didn't open, said on the walk in progress (P3-7)
+  // After a delete: back where the walk was opened (Profile or the list), and one quiet line there says what went
+  // (research R14). `profile`: which of the two it belongs to; it goes when you open a walk or leave that place.
+  const [doneNote, setDoneNote] = useState(null);
+  const returnTo = useRef(null); // "profile" when Profile opened the walk that's showing
   const [placeProfile, setPlaceProfile] = useState(null); // { placeId, fallback } for the place card   // shown on the plan right after saving it
   const savedOuting = useRef(null);
   const [building, setBuilding] = useState(false);
@@ -1159,6 +1163,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     walkRun.current = null;
     setPlanNotice("");
     setLinkNotice("");
+    setDoneNote(null);
     setSelected(null);
     setStep(null);
     setComplete(false);
@@ -1215,6 +1220,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setSelectedWalkId(saved.walkId);
     setView("detail");
   }, [allWalks, profileLoaded, walksStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setDoneNote(note => note && note.profile !== showProfile ? null : note), [showProfile]);
   useEffect(() => {
     if (step != null) pendingSession.current = null; // a new walk started: it replaces any unrestored one
     else if (pendingSession.current) return; // don't overwrite the saved walk before it has been offered back
@@ -1398,6 +1404,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (view === "list") rememberSearch();
     if (!allWalks.some(item => item.id === id)) return false;
     if (!changeRoute(id)) return true; // mid-walk: back on the walk in progress
+    returnTo.current = null;
     walkOrigin.current = origin;
     setSelectedCompletionId(completionId);
     setView("detail");
@@ -1448,11 +1455,19 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       ranking: old.completions.filter(item => item.id !== activity.id).some(item => item.walkId === walk.id)
         ? old.ranking : old.ranking.filter(id => id !== walk.id),
     });
+    landAfterDelete(logged ? `Deleted ${walk.title}.` : `Removed your ${walkedOn(activity.completedAt)} walk from your history.`);
+  }
+
+  // Back where the walk was opened: Profile (its line takes focus there) or the list (focus on its heading, as before).
+  function landAfterDelete(text) {
+    const toProfile = returnTo.current === "profile";
     setSelectedCompletionId(null);
     changeRoute(null);
     setView("list");
     collapseSheet();
-    focusList();
+    setDoneNote({ text, profile: toProfile });
+    if (toProfile) setShowProfile(true);
+    else focusList();
   }
 
   async function deleteSelectedCustomWalk() {
@@ -1475,10 +1490,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       ranking: old.ranking.filter(id => id !== walk.id),
       favorites: (old.favorites ?? []).filter(id => id !== walk.id),
     }));
-    changeRoute(null);
-    setView("list");
-    collapseSheet();
-    focusList();
+    landAfterDelete(`Deleted ${walk.title}.`);
   }
 
   async function advance() {
@@ -1943,6 +1955,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     ? [walk.stops[step].point, walk.stops[step + 1]?.point].filter(Boolean) : null, [walkPhase, walk, step]); // by id: re-frame only when the walk changes, not on every rebuild
   const MapView = googleMapRenders && !mapFailed ? GoogleBostonMap : BostonMap;
   // Share with friends: the walk you just finished, or a finished one opened from Profile
+  const selectedCompletion = selectedCompletionId ? profile.completions.find(item => item.id === selectedCompletionId) ?? null : null;
   const shareCompletion = !walk || social.status !== "ready" ? null
     : complete ? profile.completions.find(item => item.walkId === walk.id)
     : selectedCompletionId ? profile.completions.find(item => item.id === selectedCompletionId) : null;
@@ -2104,6 +2117,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             onDeleteActivity={selectedCompletionId ? deleteSelectedActivity : null}
             onDeleteWalk={!selectedCompletionId && profile.customWalks.some(item => item.id === walk.id) ? deleteSelectedCustomWalk : null}
             linkNote={linkNotice || null}
+            walkedNote={selectedCompletion && walk.category !== "Logged excursion" ? `You walked this ${walkedOn(selectedCompletion.completedAt)} · ${selectedCompletion.miles} mi` : null}
+            confirmText={walk.category === "Logged excursion" ? { detail: "Its photos and anything you shared from it go too." }
+              : selectedCompletion ? { ask: `Remove your ${walkedOn(selectedCompletion.completedAt)} walk from your history?` }
+              : profile.completions.some(item => item.walkId === walk.id) ? { detail: "The walks you took on it stay in your history." } : null}
             notices={<>
                 {planNotice && <p className="plan-notice" role="status"><Icon name="check" size={16}/>{planNotice}</p>}
                 {shareButton}
@@ -2131,7 +2148,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             rankSlot={complete && !profile.ranking.includes(walk.id) && (profile.ranking.length < 2 || profile.completions.length % 3 === 0) && <RankPrompt newId={walk.id} ranking={profile.ranking}
               titleOf={id => allWalks.find(item => item.id === id)?.title ?? profile.completions.find(c => c.walkId === id)?.title ?? id}
               onDone={ranking => updateProfile({ ranking })}/>}/>
-        : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus} onOpen={openWalk}
+        : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus} onOpen={openWalk} notice={doneNote && !doneNote.profile ? doneNote.text : null}
             places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
             favoriteIds={favoriteIds} picking={picking}
             whatNow={<WhatNow next={nextWalks} picks={start ? [] : rightNow /* a start is a plan: its walks lead */} onOpenPick={id => openWalk(id, false, null, "discover")}
@@ -2212,7 +2229,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       avatarUrl={userId ? accountAvatarUrl : presetAvatarSource(profile.avatarPath)} canUploadAvatar={Boolean(userId)}
       onSaveProfile={saveProfileSettings} nameLoading={nameLoading} nameError={nameError}
       onSignOut={onSignOut} onExitGuest={onExitGuest} savingOuting={savingOuting}
-      onOpenWalk={(id, completionId) => openWalk(id, false, completionId, "saved")} onSample={data => updateProfile(data)}
+      onOpenWalk={(id, completionId) => { const opened = openWalk(id, false, completionId, "saved"); if (opened) returnTo.current = "profile"; return opened; }}
+      notice={doneNote?.profile ? doneNote.text : null} onSample={data => updateProfile(data)}
       savedToAccount={historySynced}
       onListToggle={(listId, walkId) => updateProfile(old => ({ lists: toggleInList(old.lists, listId, walkId) }))}
       onDeleteList={listId => updateProfile(old => ({ lists: removeList(old.lists, listId), removed: withTombstone(old.removed, listId, true) }))}

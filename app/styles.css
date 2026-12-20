@@ -500,6 +500,9 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .plan-theme { margin: 2px 0 0; color: var(--ink); font-size: var(--text-sm); font-weight: 500; }
 .plan-meta { color: var(--muted); font-size: var(--text-sm); margin: 2px 0 14px; }
 .plan-link-note { margin: 0 0 4px; color: var(--warning); font-size: var(--text-sm); }
+.plan-walked { margin: -6px 0 14px; color: var(--ink); font-size: var(--text-sm); font-weight: 600; } /* reads with the meta line above it */
+.route-list > .plan-notice { margin: 0 0 12px; }
+.profile-feed > .plan-notice { margin: 0 0 12px; }
 .plan-meet { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 0; font-size: var(--text-md); }
 .plan-meet strong { margin-left: -4px; }
 .plan-meet-lines { color: var(--muted); font-size: var(--text-sm); }
