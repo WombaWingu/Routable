@@ -194,7 +194,7 @@ function ExcursionSummary({ walk, stats }) {
     <header>
       <div>
         <small>{[date, walk.area].filter(Boolean).join(" · ")}</small>
-        <h2 id="walk-title">{walk.title}</h2>
+        <h2 id="walk-title" tabIndex={-1}>{walk.title}</h2>
       </div>
     </header>
     <div className="activity-stats">
@@ -360,7 +360,7 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
       ? <ExcursionSummary walk={walk} stats={stats}/>
       : <>
           <div className="plan-title-row">
-            <h2 id="walk-title">{walk.title}</h2>
+            <h2 id="walk-title" tabIndex={-1}>{walk.title}</h2>
             {onShare && <ShareButton onShare={onShare} title={walk.title} url={typeof window === "undefined" ? "" : walkLink(window.location.origin, walk.id)}/>}
             {onFavorite && <HeartButton on={favorite} onToggle={onFavorite} label={walk.title}/>}
           </div>
@@ -391,7 +391,7 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
       <div className="walk-strip-head" data-sheet-drag>
         <span className="walk-strip-badge" aria-hidden="true">{step + 1}</span>
         <div aria-live="polite">{/* only the stop is announced at each stretch, not the Help button beside it */}
-          <h2 id="walk-title">{here.name}</h2>
+          <h2 id="walk-title" tabIndex={-1}>{here.name}</h2>
           {/* the strip names where you're going, not where you are */}
           <small>Your next stop</small>
         </div>

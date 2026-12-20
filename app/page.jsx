@@ -1408,6 +1408,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const pastOnly = !allWalks.some(item => item.id === id) && profile.completions.some(item => item.id === completionId);
     if (!pastOnly && !allWalks.some(item => item.id === id)) return false;
     if (!changeRoute(pastOnly ? null : id)) return true; // mid-walk: back on the walk in progress
+    if (showProfile || showFeed) requestAnimationFrame(() => document.querySelector("#walk-title")?.focus({ preventScroll: true })); // O3: the page it was opened from is gone
     returnTo.current = null;
     walkOrigin.current = origin;
     setSelectedCompletionId(completionId);

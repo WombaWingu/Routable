@@ -300,3 +300,27 @@ for (const [w, h, text] of [[390, 844, 100], [320, 568, 200]]) test(`O1: a logge
   expect(look.onTop).toBe(true); // clear of the tab bar
   await expect(page.getByRole("button", { name: "Modify" })).toBeVisible(); // still there, before it
 });
+
+// O3 (re-check of pass 4): opening a walk from Profile by keyboard left focus on the page body, so a keyboard or screen
+// reader user started again from the top. It goes to the walk's heading, whichever kind of past walk it is.
+for (const [what, walk, done] of [
+  ["a catalogue walk", null, twice[0]],
+  ["a logged walk", "Logged excursion", { ...twice[0], walkId: "logged:1", title: "Harbor stroll", category: "Logged excursion" }],
+  ["a walk that's gone", null, { ...twice[0], walkId: "custom:gone", title: "Harbor at dusk", category: "Custom walk" }],
+]) test(`O3: ${what} opened from Profile by keyboard: focus is on its heading`, async ({ page }) => {
+  const stops = kept["your own version"].stops;
+  await seed(page, { completions: [done], customWalks: walk ? [{ id: done.walkId, title: done.title, area: "Waterfront", category: walk, symbol: "route",
+    description: "x", stops, path: stops.map(stop => stop.point), activityId: null, photoPaths: [] }] : [] });
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).focus();
+  await page.keyboard.press("Enter");
+  const card = page.getByRole("dialog", { name: "You" }).getByRole("button", { name: done.title });
+  await card.focus();
+  await page.keyboard.press("Enter");
+  const heading = page.locator("#walk-title");
+  await expect(heading).toHaveText(done.title);
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  await page.keyboard.press("Tab"); // and the walk's page carries on from there
+  expect(await page.evaluate(() => document.querySelector("#sheet").contains(document.activeElement))).toBe(true);
+});
