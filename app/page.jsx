@@ -753,7 +753,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }, [refreshSharedRoutes]);
 
   useEffect(() => {
-    const stored = mergeProfiles(loadProfile(), {}); // anything its deletion markers name stays gone (O6)
+    const stored = loadProfile();
     setProfile(guestName === null ? stored : { ...stored, name: guestName }); // browser-only, so after the first render
     setProfileLoaded(true);
   }, [guestName]);
@@ -1452,20 +1452,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     return true;
   }
 
-  // A delete is marked deleted here before it goes online (O6), so a reload while it's on its way never brings it back:
-  // loading applies every deletion marker. If the delete online fails, the marks come off and its confirm says so.
-  async function deleteOnline(marks, run) {
-    const fresh = marks.filter(id => !(profile.removed ?? []).includes(id));
-    updateProfile(old => ({ removed: [...(old.removed ?? []), ...fresh] }));
-    try {
-      await run();
-    } catch (error) {
-      updateProfile(old => ({ removed: (old.removed ?? []).filter(id => !fresh.includes(id)) }));
-      throw error;
-    }
-  }
-
-  // Deletes what this page is about. The answer may come after you've left it, so it's dealt with by the page as it is then.
+  // Deletes what this page is about. The walk is marked deleted and goes only once the server has confirmed: a mark made
+  // sooner reaches the account, and the walk is lost even when the delete fails. A reload before the answer shows it again.
+  // The answer may come after you've left the page, so it's dealt with by the page as it is then.
   async function runDelete(remove) {
     const id = recordId;
     const failed = tookWalk ? `Couldn’t remove ${tookWalk.title} (${walkedOn(tookWalk.completedAt)}) from your history. Try again.`
@@ -1501,12 +1490,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (!activity) throw new Error("This activity could not be found.");
     const logged = walk?.category === "Logged excursion"; // no walk: a past walk whose walk is gone (M2), only its record goes
     const activityId = activity.activityId ?? (logged ? walk.activityId : null);
-    const marks = logged ? [walk.id, ...profile.completions.filter(item => item.walkId === walk.id).map(item => item.id)] : [activity.id];
-    await deleteOnline(marks, async () => {
-      if (!activityId) return;
+    if (activityId) {
       await deleteLoggedExcursion({ activityId, photoPaths: activity.photoPaths ?? walk?.photoPaths ?? [] });
       void refreshSharedRoutes();
-    });
+    }
     const change = old => logged ? {
       removed: [...new Set([...(old.removed ?? []), walk.id, ...old.completions.filter(item => item.walkId === walk.id).map(item => item.id)])],
       completions: old.completions.filter(item => item.walkId !== walk.id),
@@ -1540,11 +1527,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const taken = walk.category === "Logged excursion" ? profile.completions.filter(item => item.walkId === walk.id).map(item => item.id) : [];
     // Online, only this walk's own row, by id (never by title, which also took a logged walk of the same name with its
     // photos and shares): a logged walk goes with its photos, as from Profile; a saved one is its own planned row.
-    await deleteOnline([walk.id, ...taken], async () => {
-      if (walk.category === "Logged excursion") {
-        if (walk.activityId) { await deleteLoggedExcursion({ activityId: walk.activityId, photoPaths: walk.photoPaths ?? [] }); void refreshSharedRoutes(); }
-      } else if (supabaseReady && client) await deleteSavedOuting(client, walk);
-    });
+    if (walk.category === "Logged excursion") {
+      if (walk.activityId) { await deleteLoggedExcursion({ activityId: walk.activityId, photoPaths: walk.photoPaths ?? [] }); void refreshSharedRoutes(); }
+    } else if (supabaseReady && client) await deleteSavedOuting(client, walk);
     if (savedOuting.current?.id === walk.outingId) savedOuting.current = null; // its row is gone: never reuse that id
     const change = old => ({
       removed: [...new Set([...(old.removed ?? []), walk.id, ...taken])],

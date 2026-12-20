@@ -93,8 +93,9 @@ for (const who of ["a guest", "an account"]) {
   });
 }
 
-// O6 (QA pass 3): Delete walk reached the server, then the page reloaded before its answer came back. The walk came
-// back here (and stayed in the account) pointing at a row that no longer exists. Its deletion marker now goes first.
+// O6, as decided on 2026-12-20: a walk is marked deleted and goes only once the server has confirmed. A mark made before
+// the answer reached the account, and a delete that then failed lost the walk (QA, High). So a reload before the answer
+// shows the walk again, and deleting it again works, also when the server had already deleted its row.
 const stops = [{ id: "google:pa", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] }, { id: "google:pb", placeId: "pb", name: "Paul Revere Mall", point: [42.3657, -71.0526] }];
 const harbor = { id: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", symbol: "route", outingId: "row-1", description: "x", stops, path: stops.map(s => s.point) };
 async function withHarbor(page, signedIn) {
@@ -119,28 +120,40 @@ async function deleteHarbor(page) {
   await page.getByRole("button", { name: "Delete walk" }).click();
   await page.getByRole("button", { name: /^Delete$/ }).click();
 }
-for (const who of ["signed in", "a guest"]) {
-  test(`O6 (${who}): a reload while Delete walk's answer is on its way doesn't bring the walk back`, async ({ page }) => {
+/** The next delete never gets its answer; rowGone: the server had done it all the same. Resolves once it's been asked. */
+async function loseAnswer(page, sb, rowGone) {
+  let asked;
+  const reached = new Promise(done => { asked = done; });
+  const hold = route => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    if (rowGone) sb.db.activities = [];
+    asked();
+  };
+  await page.route(/\/rest\/v1\/activities/, hold);
+  return async () => { await reached; await page.unroute(/\/rest\/v1\/activities/, hold); };
+}
+const pulls = sb => sb.log.filter(entry => entry.method === "GET" && entry.path === "/rest/v1/profile_state").length;
+for (const who of ["signed in", "a guest"]) for (const rowGone of [true, false]) {
+  test(`O6 (${who}): a reload before Delete walk's answer shows the walk again, and deleting it again works${rowGone ? ", its row already gone" : ""}`, async ({ page }) => {
     const sb = await withHarbor(page, who === "signed in");
-    let reached = false;
-    const hold = route => { // the row goes, the answer never comes back to this page
-      if (route.request().method() !== "DELETE") return route.fallback();
-      sb.db.activities = sb.db.activities.filter(row => row.id !== "row-1");
-      reached = true;
-    };
-    await page.route(/\/rest\/v1\/activities/, hold);
+    const lost = await loseAnswer(page, sb, rowGone);
     await page.goto("/");
-    if (who === "signed in") await expect.poll(() => sb.log.some(entry => entry.method === "GET" && entry.path === "/rest/v1/profile_state")).toBe(true);
+    if (who === "signed in") await expect.poll(() => pulls(sb)).toBe(1);
     await deleteHarbor(page);
-    await expect.poll(() => reached).toBe(true);
-    await page.unroute(/\/rest\/v1\/activities/, hold);
+    await lost();
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
-    if (who === "signed in") await expect.poll(() => sb.log.filter(entry => entry.method === "GET" && entry.path === "/rest/v1/profile_state").length).toBeGreaterThan(1);
-    await page.waitForTimeout(500);
-    await expect(page.getByRole("button", { name: /^Harbor Your walk/ })).toHaveCount(0);
+    if (who === "signed in") await expect.poll(() => pulls(sb)).toBe(2);
+    await expect(page.locator("#walk-title")).toHaveText("Harbor"); // its page, as before the reload
+    expect((await walksOnPhone(page)).map(walk => walk.id)).toEqual(["custom:1"]);
+    await page.getByRole("button", { name: "Delete walk" }).click();
+    await page.getByRole("button", { name: /^Delete$/ }).click();
+    await expect(page.getByText("Deleted Harbor.")).toBeVisible();
+    expect(sb.db.activities).toEqual([]);
     expect(await walksOnPhone(page)).toEqual([]);
-    if (who === "signed in") await expect.poll(() => (sb.db.profile_state[0]?.data?.customWalks ?? []).map(walk => walk.id)).toEqual([]); // and not in the account
+    if (who === "signed in") await expect.poll(() => { // and the account hears of it now
+      const { customWalks = [], removed = [] } = sb.db.profile_state[0].data;
+      return [customWalks.length, removed.includes("custom:1")];
+    }, { timeout: 10_000 }).toEqual([0, true]);
   });
 }
 test("O6: a delete that fails online keeps the walk, says so on its confirm, and marks nothing deleted", async ({ page }) => {
@@ -160,38 +173,6 @@ test("O6: a delete that fails online keeps the walk, says so on its confirm, and
   expect(sb.db.activities).toEqual([]);
   expect(await walksOnPhone(page)).toEqual([]);
 });
-test("O6: a walk you took, deleted from its page, stays deleted through a reload before the answer", async ({ page }) => {
-  const sb = await fakeSupabase(page);
-  sb.db.activities.push({ id: "row-9", name: "Esplanade Sunset Loop", status: "completed" });
-  const done = { id: "done-1", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Esplanade", category: "Waterfront",
-    completedAt: "2026-12-12T17:00:00.000Z", activityId: "row-9", miles: 1.5, minutes: 60, stops: 3 };
-  await page.addInitScript(done => {
-    if (sessionStorage.getItem("seeded")) return;
-    sessionStorage.setItem("seeded", "1");
-    localStorage.setItem("routable-guest-mode", "1");
-    localStorage.setItem("routable-profile", JSON.stringify({ completions: [done], ranking: ["esplanade-sunset-loop"] }));
-  }, done);
-  let reached = false;
-  const hold = route => {
-    if (route.request().method() !== "DELETE") return route.fallback();
-    sb.db.activities = [];
-    reached = true;
-  };
-  await page.route(/\/rest\/v1\/activities/, hold);
-  await page.goto("/");
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
-  await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: "Esplanade Sunset Loop" }).first().click();
-  await page.getByRole("button", { name: "Remove from your history" }).click(); // P3-4: was "Delete activity", in the bar
-  await page.getByRole("button", { name: /^Remove$/ }).click();
-  await expect.poll(() => reached).toBe(true);
-  await page.unroute(/\/rest\/v1\/activities/, hold);
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
-  expect(stored.completions).toEqual([]);
-  expect(stored.removed).toContain("done-1");
-});
-
 // P3-5 (re-check of pass 3): after Save the address bar still said ?walk=esplanade-sunset-loop while the page showed your
 // version, so a reload (or iOS reloading the tab) opened the original. Closing the editor stepped back in history and
 // never wrote the new walk's id.
@@ -457,17 +438,36 @@ test("a logged walk that was in progress before this can't be resumed into a sec
 // tried again on another walk, and one that worked took you off the walk you'd opened since.
 const seaport = { ...stroll, id: "logged:2", title: "Seaport evening", activityId: "act-2", photoPaths: ["acct-1/act-2/two.jpg"] };
 const seaported = { ...strolled, id: "done-05", walkId: seaport.id, title: seaport.title, completedAt: "2026-12-05T17:00:00.000Z", activityId: "act-2", photoPaths: seaport.photoPaths };
-/** Holds every online delete until the returned function is called; then they fail, or go through. */
+/** Holds every online delete until the returned function is called; then they fail (500: the server's answer is an error), or go through. */
 async function holdDeletes(page, { fail }) {
   let answer;
   const held = new Promise(done => { answer = done; });
   await page.route(/\/(rest\/v1\/activities|storage\/v1\/object)/, async route => {
     if (route.request().method() !== "DELETE") return route.fallback();
     await held;
+    if (fail === 500) return route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
     return fail ? route.abort("internetdisconnected") : route.fallback();
   });
   return answer;
 }
+// The four kinds of walk with a delete: its record, your walks, and what its delete says
+const couldnt = { "Delete walk": "Couldn’t delete this walk. Try again.", "Remove from your history": "Couldn’t remove this walk from your history. Try again." };
+const kinds = {
+  "a walk you logged": { done: strolled, walks: [stroll], label: "Delete walk", busy: "Deleting…" },
+  "a walk you saved": { done: took, walks: [harbor], label: "Delete walk", busy: "Deleting…", saved: true },
+  "a walk you took": { done: took, walks: [], label: "Remove from your history", busy: "Removing…" },
+  "a walk you took whose walk is gone": { done: { ...took, walkId: "custom:a", title: "Gone A" }, walks: [], label: "Remove from your history", busy: "Removing…" },
+};
+async function withKind(page, { done, walks, saved }) {
+  const sb = await withPastWalk(page, done, walks);
+  if (saved) sb.db.activities.push({ id: "row-1", user_id: "acct-1", name: "Harbor", status: "planned" });
+  return sb;
+}
+const openKind = (page, { done, saved }) => saved ? page.getByRole("button", { name: /^Harbor Your walk/ }).click() : openPastWalk(page, done.title);
+const ids = ({ completions = [], customWalks = [], removed = [] }) => ({ completions: completions.map(item => item.id), customWalks: customWalks.map(item => item.id), removed });
+const inAccount = sb => ids(sb.db.profile_state[0].data);
+const inBrowser = async page => ids(await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile"))));
+const LATE = 2500; // ms: past the 1.5 s pause before the account's copy is saved
 async function startDelete(page, label, busy) {
   await page.locator("#sheet").getByRole("button", { name: label }).click();
   await page.locator(".activity-delete-confirm .activity-delete-button").click();
@@ -570,21 +570,35 @@ test("a Remove that goes through while you're editing keeps your edit; Cancel go
   await expect(page.locator("#sheet").getByRole("status").filter({ hasText: /^Removed your Dec 12(, 2026)? walk from your history\.$/ })).toBeVisible(); // from January, with its year
 });
 
-test("a saved walk you start while its delete is on its way stays walkable", async ({ page }) => {
-  const sb = await withPastWalk(page, { ...took, id: "done-x" }, [harbor]);
-  sb.db.activities.push({ id: "row-1", user_id: "acct-1", name: "Harbor", status: "planned" });
-  const answer = await holdDeletes(page, { fail: false });
-  await load(page, sb);
-  await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
-  await startDelete(page, "Delete walk", "Deleting…");
-  await page.locator("#sheet .plan-bar").getByRole("button", { name: "Start walk" }).click();
-  await expect(page.getByRole("button", { name: /^I’m here$/ })).toBeVisible();
-  answer();
-  await expect.poll(() => walksOnPhone(page)).toEqual([]);
-  await page.waitForTimeout(300);
-  await page.getByRole("button", { name: /^I’m here$/ }).click();
-  await expect(page.getByRole("button", { name: "Walk to Paul Revere Mall" }).or(page.getByRole("button", { name: "Walk to next stop" }))).toBeVisible();
-});
+// QA, 2026-12-20 (High): with a slow answer the walk you'd started vanished with no End, or the app crashed after I'm here.
+for (const fail of [false, 500]) for (const here of [false, true]) {
+  test(`a saved walk you start${here ? ", and are at the first stop of," : ""} while its delete is on its way goes on and can be ended, when the delete ${fail ? "fails" : "goes through"}`, async ({ page }) => {
+    const sb = await withKind(page, kinds["a walk you saved"]);
+    const answer = await holdDeletes(page, { fail });
+    await load(page, sb);
+    await openKind(page, kinds["a walk you saved"]);
+    await startDelete(page, "Delete walk", "Deleting…");
+    await page.locator("#sheet .plan-bar").getByRole("button", { name: "Start walk" }).click();
+    const atStop = page.getByRole("button", { name: /^I’m here$/ });
+    await expect(atStop).toBeVisible();
+    if (here) await atStop.click();
+    await page.waitForTimeout(LATE);
+    const answered = page.waitForResponse(response => response.request().method() === "DELETE");
+    answer();
+    await answered;
+    const left = fail ? ["custom:1"] : [];
+    await expect.poll(async () => [(await walksOnPhone(page)).map(walk => walk.id), inAccount(sb).customWalks], { timeout: 10_000 }).toEqual([left, left]);
+    if (!here) await atStop.click();
+    await page.getByRole("button", { name: /^Walk to / }).first().click();
+    await expect(atStop).toBeVisible();
+    await page.getByRole("button", { name: "End", exact: true }).click();
+    await page.getByRole("button", { name: "End walk", exact: true }).click();
+    await expect(page.locator("#walk-title")).toHaveText("Harbor");
+    await page.getByRole("button", { name: "All walks" }).click(); // and the list says what came of the delete
+    await expect(page.locator("#sheet").getByText(fail ? "Couldn’t delete Harbor. Try again." : "Deleted Harbor.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Harbor Your walk/ })).toHaveCount(fail ? 1 : 0);
+  });
+}
 
 test("a saved walk deleted while a walk you took on it is open: that walk stays open, from its record", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -617,4 +631,47 @@ for (const fail of [true, false]) test(`a Remove that ${fail ? "fails" : "goes t
   if (fail) await expect(page.locator(".activity-delete-error")).toHaveText("Couldn’t remove this walk from your history. Try again.");
   else await expect(page.getByRole("dialog", PROFILE).getByRole("status").filter({ hasText: "Removed your Dec 12" })).toBeVisible();
   expect(await history(page)).toEqual(fail ? ["done-12"] : []);
+});
+
+// QA, 2026-12-20 (High): a delete that failed after more than 1.5 s lost the walk anyway, here and in the account, while
+// the app said it couldn't be deleted.
+for (const [what, kind] of Object.entries(kinds)) test(`${what}: a delete that fails late loses nothing, here or in the account, also after a reload`, async ({ page }) => {
+  const sb = await withKind(page, kind);
+  const before = { completions: ["done-12"], customWalks: kind.walks.map(walk => walk.id), removed: [] };
+  const answer = await holdDeletes(page, { fail: 500 });
+  await load(page, sb);
+  await openKind(page, kind);
+  await startDelete(page, kind.label, kind.busy);
+  await page.waitForTimeout(LATE);
+  expect([await inBrowser(page), inAccount(sb)], "before the answer").toEqual([before, before]);
+  answer();
+  await expect(page.locator(".activity-delete-error")).toHaveText(couldnt[kind.label]);
+  await page.getByRole("button", { name: "All walks" }).click();
+  await openKind(page, kind); // still listed
+  await page.getByRole("button", { name: "All walks" }).click();
+  const saves = () => sb.log.filter(entry => entry.method === "POST" && entry.path === "/rest/v1/profile_state").length;
+  const [pulled, saved] = [pulls(sb), saves()];
+  await page.reload();
+  await expect.poll(() => pulls(sb)).toBeGreaterThan(pulled);
+  await expect.poll(saves, { timeout: 10_000 }).toBeGreaterThan(saved); // this browser's copy has gone up again
+  expect([await inBrowser(page), inAccount(sb)], "after the reload").toEqual([before, before]);
+  await openKind(page, kind);
+});
+
+// The same decision for a walk with a history entry: a lost answer brings it back, and a second delete finishes the job
+for (const what of ["a walk you logged", "a walk you took"]) test(`O6: ${what}, reloaded before its delete's answer, is still there; deleting it again works with its row gone`, async ({ page }) => {
+  const kind = kinds[what];
+  const sb = await withKind(page, kind);
+  const lost = await loseAnswer(page, sb, true);
+  await load(page, sb);
+  await openKind(page, kind);
+  await startDelete(page, kind.label, kind.busy);
+  await lost();
+  await page.goto("/");
+  await expect.poll(() => pulls(sb)).toBeGreaterThan(1);
+  await openKind(page, kind);
+  await page.locator("#sheet").getByRole("button", { name: kind.label }).click();
+  await page.locator(".activity-delete-confirm .activity-delete-button").click();
+  await expect.poll(() => history(page)).toEqual([]);
+  await expect.poll(() => inAccount(sb), { timeout: 10_000 }).toMatchObject({ completions: [], customWalks: [], removed: expect.arrayContaining(["done-12"]) });
 });
