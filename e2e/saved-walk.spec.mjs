@@ -166,3 +166,24 @@ for (const [what, { done, customWalks }] of Object.entries(past)) {
     expect(stored.customWalks.map(walk => walk.id)).toEqual(customWalks.map(walk => walk.id)); // the walk itself stays
   });
 }
+
+// P3-10 (re-check of pass 3): on a desktop, the confirm sat 4 px under the walk's bar once Delete walk was scrolled into view.
+test.describe("on a desktop", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  for (const how of ["scrolled into view", "by keyboard"]) test(`P3-10: Delete walk (${how}) and its confirm stay clear of the bar`, async ({ page }) => {
+    const walk = kept["your own version"];
+    await page.addInitScript(walk => { localStorage.setItem("routable-guest-mode", "1"); localStorage.setItem("routable-profile", JSON.stringify({ customWalks: [walk] })); }, walk);
+    await page.goto(`/?walk=${encodeURIComponent(walk.id)}`);
+    await expect(page.locator("#walk-title")).toHaveText(walk.title);
+    await page.waitForTimeout(600);
+    const del = page.getByRole("button", { name: "Delete walk" });
+    if (how === "by keyboard") { await del.focus(); await del.press("Enter"); }
+    else { await del.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); await del.click(); }
+    const confirm = page.getByRole("alertdialog", { name: /Delete this walk\?/ });
+    await expect(confirm).toBeVisible();
+    await page.waitForTimeout(400);
+    const [box, bar] = [await confirm.boundingBox(), await page.locator("#sheet .plan-bar").boundingBox()];
+    expect(box.y + box.height, "the confirm ends above the bar").toBeLessThanOrEqual(bar.y);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+  });
+});
