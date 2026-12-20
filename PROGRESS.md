@@ -12,10 +12,10 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Live: `aa1925b` on `feat/ontheway` (Op 54), with all the P0 fixes (Op 49), the new name and address (Op 50) and the fix for QA's two delete faults (Op 52). `feat/phase1-engagement` is level with it. Sync and analytics are on `feat/p0-sync`. Nothing pushed |
+| Code | Live: `aa1925b` on `feat/ontheway` (Op 54), with all the P0 fixes (Op 49), the new name and address (Op 50) and the fix for QA's two delete faults (Op 52). `feat/phase1-engagement` is level with it. Sync and analytics are on `feat/p0-sync`, which has the live release merged in (Op 55). Nothing pushed |
 | Tests | At `aa1925b`: `npm test` 312/312, hook guards 7/7, `npm run e2e` 249/249 and the build pass (QA and lead, mocked, 20 Dec). QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
 | Deployed | **https://ontheway.one**: the build of `aa1925b`, Cloudflare version `e5ff74d4`, 20 Dec, 20:04 UTC (Op 54). Every file checked against the build. Undo: `wrangler rollback 1294b643-27f9-4387-9e63-fbc2d4c0e3c1`. No database change. The old address stays off (decision 26) |
-| Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
+| Real world | The user opened ontheway.one on their phone after the deploy, and a map showed (20 Dec, Op 55). No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
 ## Register
@@ -230,7 +230,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
-  - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC: `aa1925b`, with the P0 fixes, the delete fixes and the new name (Op 54). The old address stays off (decision 26). Nobody has used this version on a real phone yet.
+  - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC: `aa1925b`, with the P0 fixes, the delete fixes and the new name (Op 54). The old address stays off (decision 26). You opened it on your phone, and a map showed (Op 55).
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -257,6 +257,15 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 55 · 2026-12-20 · The sync branch takes in the live release; the analytics wiring starts
+
+**Observed by the user,** on their phone after the deploy: "Map shows". **But:** when Google refuses the key, the app switches to its own map (`mapFailed` in `app/page.jsx`), so this alone doesn't show that Google accepts ontheway.one. The user was asked whether the map has Google's logo.
+- **Merge `a9f9b73`:** `feat/ontheway` into `feat/p0-sync`, without conflicts. It is commit 1 of the wiring plan. There, `npm test` 664/664 and hooks 7/7 (lead).
+- **Analytics wiring started:** a fresh engineer on `feat/p0-sync`, plan commits 2 to 10, mock only, tests first. Then an independent review (the client included) and QA. The production steps each need the user's yes: m2, the team and tester lists, and a deploy with `NEXT_PUBLIC_ANALYTICS=on`.
+- **Usage at the start:** 5-hour limit 81% (resets 20:30 UTC), weekly 51%.
+
+**Next:** the engineer's report.
 
 ### Op 54 · 2026-12-20 · Deployed: the fixes and the new name are live
 
@@ -825,7 +834,7 @@ Two read-only researcher runs. The lead checked each against its transcript.
 - **Critical reviewer** (`feat/p0-sync`, `2bc65a3..c5a2d4c`, read-only, from an archive copy). Filed verbatim: `docs/reviews/2026-12-19-p0-sync-review-pass5.md`.
 - **Verdicts:**
   - **Sync client:** fit to wire after five fixes, each tested first (P5-1, P5-3, P5-5, P5-7, P5-8), plus one decision (P5-4).
-  - **Analytics client:** fit to switch on after P5-6, P5-2 and P5-1.
+  - **Analytics wiring** (R11, part B): an engineer is on plan commits 2 to 10, on `feat/p0-sync` (Op 55). Then review, QA, and the production steps, each with your yes.
   - **m2:** yes, after one added line (P5-2) and the lead's dry run.
   - **m1:** yes, after the dry run, applied with the wiring (Op 17).
   - **The pg17 tests:** they prove the per-account ordering and the per-caller lock. Each lock the reviewer removed failed its test.
