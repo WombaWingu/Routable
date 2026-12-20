@@ -138,7 +138,6 @@ test("J2 a guest's walk from the list to the finish: walk events under one guest
 
 // ---- the cue on a start (analytics spec §7.2 "Cues": app = a `prompt` on the start; F13's e2e check) ---------------------------------
 test("J3 a walk started from the finish's From here suggestion carries prompt: finish_suggestion on walk_started", async ({ page }) => {
-  defect("D1: walk_started never carries prompt, so app-prompted starts read as self-cued in north_star_30d_self_only");
   test.setTimeout(90_000);
   const { server } = await usageServer(page);
   await alreadyTold(page);
@@ -153,7 +152,6 @@ test("J3 a walk started from the finish's From here suggestion carries prompt: f
 });
 
 test("J4 a walk started from Next up carries prompt: next_up on walk_started", async ({ page }) => {
-  defect("D1: walk_started never carries prompt, so app-prompted starts read as self-cued in north_star_30d_self_only");
   const { server } = await usageServer(page);
   await alreadyTold(page);
   await page.goto("/?walk=esplanade-sunset-loop");
@@ -212,7 +210,6 @@ test("J6 a friend's share link: opened once as share; a reload doesn't count a s
 });
 
 test("J7 a catalogue walk opened from the list, then the page reloaded and the walk started: its origin stays catalogue, not link", async ({ page }) => {
-  defect("D4: a reload of a walk opened from the list starts it with origin link, a social cue in the views");
   const { server } = await usageServer(page);
   await alreadyTold(page);
   await page.goto("/");

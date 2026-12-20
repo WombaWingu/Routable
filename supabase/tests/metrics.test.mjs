@@ -135,3 +135,16 @@ ok("P4-10: api_spend_weekly, every all-traffic metric and metric_summary say 'fo
   labelled.length === 7 && labelled.every(c => /forgeable/i.test(c.d ?? "") && c.d.startsWith("v1 2026-12-19 (decided)"))
   && /^forgeable/i.test(readings["all traffic"]) && !/forgeable/i.test(readings["enrolled testers"]),
   JSON.stringify({ missing: labelled.filter(c => !/forgeable/i.test(c.d ?? "")).map(c => c.relname), n: labelled.length, readings }));
+
+// --- decision 3 (20 Dec): a walk made in the editor has origin made; a start after Next up or From here carries its prompt ------
+{
+  const M = await person("made a walk");
+  const made = await as(M, `select public.log_events($1::jsonb) j`, [JSON.stringify([{ ...ev(M, "walk_started", 0, { walk_session: uuid(), walk_id: "custom:abcdefghabcdefgh",
+    source_kind: "custom", origin: "made" }), user_id: undefined }])]);
+  await insert([...walk(M, 2, { origin: "today", prompt: "next_up" }), ...walk(M, 2, { origin: "from_here", prompt: "finish_suggestion" })]);
+  const after = Object.fromEntries((await db.query(`select origin || coalesce('+' || prompt, '') k, cue from analytics.walk_sessions
+    where person_id = $1 group by 1, 2`, [M])).rows.map(r => [r.k, r.cue]));
+  ok("decision 3: log_events takes origin made (a walk made in the editor), whose cue is self; Next up and From here starts with their prompt are app",
+    made.rows[0].j.inserted === 1 && after.made === "self" && after["today+next_up"] === "app" && after["from_here+finish_suggestion"] === "app",
+    JSON.stringify({ made: made.rows[0].j, after }));
+}

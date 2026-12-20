@@ -147,6 +147,12 @@ const LOADING_WALKS = "Loading premade walks…";
 // The address this page loaded is one the app wrote (its history entries carry { routable: true }, and keep it through a
 // reload), not a link from someone: read once, before the app pushes any entry of its own.
 const ownAddressAtLoad = typeof window !== "undefined" && window.history.state?.routable === true;
+// The origin the walk on that address was opened with: each entry the app writes keeps it (S3, D4), so a reload or
+// Forward starts the walk as it was opened, never as a link. null for an entry from before this was kept.
+const originAtLoad = ownAddressAtLoad ? window.history.state.origin ?? null : null;
+// The cue a start acted on (analytics spec §7.1, F13): Next up opens its walk as "today", the finish's From here as
+// "from_here", and nothing else opens with those origins, so any other open clears the prompt.
+const PROMPT_OF = { today: "next_up", from_here: "finish_suggestion" };
 function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null, onLinkUsed = () => {} }) {
   const [themeChoice, setThemeChoice] = useThemeChoice(); // System / Light / Dark, set in Profile
   const userId = user?.id;
@@ -834,8 +840,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     dropParam("walk");
     onLinkUsed(userId ?? "guest");
     if (!ownAddressAtLoad) analytics.track("share_link_opened", { kind: "walk", recipient_state: userId ? "signed_in" : "guest" });
-    if (sharedWalk(catalogWalks, id)) openWalk(id, false, null, "link"); // at peek: the route on the map is the first thing a link shows
-    else if (known) openWalk(id, false, null, "saved");
+    // the app's own address reloaded is the walk it showed, opened as it was then (D4): not a link, and not a new open
+    if (sharedWalk(catalogWalks, id)) openWalk(id, false, null, ownAddressAtLoad ? originAtLoad ?? "catalogue" : "link", ownAddressAtLoad); // at peek: the route on the map is the first thing a link shows
+    else if (known) openWalk(id, false, null, ownAddressAtLoad ? originAtLoad ?? "saved" : "saved", ownAddressAtLoad);
     else setWalksStatus("That walk link doesn’t match any walk, so here are all of them.");
   }, [walksStatus, catalogWalks, profileLoaded, historySynced, pullFailed]); // eslint-disable-line react-hooks/exhaustive-deps
   const [slowSave, setSlowSave] = useState(0); // the save that's been going 3 s
@@ -1464,7 +1471,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     collapseSheet();
   }
 
-  function openWalk(id, expand = false, completionId = null, origin = "catalogue") {
+  // reopen: the walk this page's own address showed before a reload, so it isn't recorded as opened again
+  function openWalk(id, expand = false, completionId = null, origin = "catalogue", reopen = false) {
     const another = id !== selectedWalkId || view !== "detail";
     if (view === "list") rememberSearch();
     // M2: a walk you took on a walk that's gone opens from its own record
@@ -1473,14 +1481,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (!changeRoute(pastOnly ? null : id)) return true; // mid-walk: back on the walk in progress
     if (showProfile || showFeed) requestAnimationFrame(() => document.querySelector("#walk-title")?.focus({ preventScroll: true })); // O3: the page it was opened from is gone
     walkOrigin.current = origin;
-    // a reload of a walk's page opens its own address (?walk=) again: that walk didn't change, so it isn't an open
     const past = completionId && profile.completions.find(item => item.id === completionId);
     if (past) { // a walk you took, opened from your history: its photos and notes
       const days = (Date.now() - Date.parse(past.completedAt)) / 86_400_000;
       analytics.track("memory_viewed", { surface: "past_walk", age_bucket: days < 2 ? "0_1" : days < 8 ? "2_7" : days < 31 ? "8_30" : "31_plus",
         ...(past.activityId && { walk_session: past.activityId }) });
     }
-    if (another && !pastOnly && !(origin === "link" && ownAddressAtLoad)) trackWalk("walk_opened", allWalks.find(item => item.id === id), { source: origin });
+    if (another && !pastOnly && !reopen) trackWalk("walk_opened", allWalks.find(item => item.id === id), { source: origin });
     setSelectedCompletionId(completionId);
     setView(pastOnly ? "past" : "detail");
     setShowProfile(false);
@@ -1632,7 +1639,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       setSkipped([]);
       walkRun.current = { activityId: crypto.randomUUID(), startedAt: new Date().toISOString() };
       const run = walkRun.current, started = { walk_session: run.activityId, source_kind: walkSource(walk), origin: walkOrigin.current,
-        ms_since_open: analytics.msSinceOpen() };
+        prompt: PROMPT_OF[walkOrigin.current], ms_since_open: analytics.msSinceOpen() };
       // kept with the run: a history delete while the walk is on records it again (wiring commit 4)
       analyticsWalkId(walk).then(walk_id => { run.started = { ...started, walk_id }; analytics.track("walk_started", run.started); }).catch(() => {});
       setFirstWalk(!seenHowItWorks()); // the first walk explains itself in place instead of a manual up front
@@ -1658,7 +1665,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
 
   // "Walk this" on a friend's share: your own editable copy, never started for you
   function walkThis(share) {
-    walkOrigin.current = "feed";
     setShowFeed(false);
     startEditing(shareToWalk(share).stops.map(asPlace), share.title, `${sharerName(share)}’s walk, your version`);
   }
@@ -2031,6 +2037,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         symbol: "route", description: "Visit your selected places in the order shown.", stops, outingId,
       };
       updateProfile(old => ({ customWalks: [...old.customWalks, saved] }));
+      walkOrigin.current = "made"; // its own origin (decision 3), never the walk it was modified from (P3-8)
       changeRoute(saved.id);
       setView("detail");
       setDraftPlaces([]);
@@ -2129,13 +2136,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const closeTopLayer = useRef(null);
   const layerHref = useRef(null);
   const openWalkRef = useRef(null);
-  openWalkRef.current = id => openWalk(id, false, null, "catalogue");
+  openWalkRef.current = id => openWalk(id, false, null, window.history.state?.origin ?? "catalogue");
+  // every entry the app writes: its own (routable), and how the walk it shows was opened, for a reload or Forward (S3)
+  const entryState = () => ({ routable: true, origin: walkOrigin.current });
   closeTopLayer.current = () => {
     if (sheetOpen) { setDaySheetFor(null); setListSheetFor(null); setShareFor(null); setShowHowTo(false); return; }
     if (showProfile || showFeed || showLog) { setShowLog(false); setShowProfile(false); setShowFeed(false); return; }
     if (view === "edit") { cancelEditing(); return; }
     if (step != null) { // say why nothing closed: the walk is ended with End, never by Back
-      window.history.pushState({ routable: true }, "", layerHref.current); pushedLayers.current += 1;
+      window.history.pushState(entryState(), "", layerHref.current); pushedLayers.current += 1;
       setLocationStatus(WALK_STILL_ON);
       return;
     }
@@ -2146,7 +2155,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       if (ignorePop.current) { // our own step back: the entry it lands on gets what's open now (after Save, your version: P3-5)
         ignorePop.current = false;
         if (layerHref.current && layerHref.current !== window.location.pathname + window.location.search + window.location.hash)
-          window.history.replaceState(window.history.state, "", layerHref.current);
+          window.history.replaceState(entryState(), "", layerHref.current);
         return;
       }
       const forwardTo = walkIdFromSearch(window.location.search);
@@ -2168,13 +2177,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const href = url.pathname + url.search + url.hash;
     layerHref.current = href;
     if (layers > pushedLayers.current) {
-      while (pushedLayers.current < layers) { window.history.pushState({ routable: true }, "", href); pushedLayers.current += 1; }
+      while (pushedLayers.current < layers) { window.history.pushState(entryState(), "", href); pushedLayers.current += 1; }
     } else if (layers < pushedLayers.current) {
       ignorePop.current = true; // closed in the app: drop our own entries, quietly
       window.history.go(layers - pushedLayers.current);
       pushedLayers.current = layers;
     } else if (linkHandled.current && href !== window.location.pathname + window.location.search + window.location.hash) { // a link's ?walk waits for its handler
-      window.history.replaceState(window.history.state, "", href); // another walk at the same depth
+      window.history.replaceState(entryState(), "", href); // another walk at the same depth
     }
   }, [layers, view, selectedWalkId]);
 

@@ -60,7 +60,8 @@ returns boolean language sql immutable set search_path = '' as $$
       "analytics_off": []
     }'::jsonb as allowed,
     -- enums for every prop a metric reads (review F31), the walking bar's (docs/designs/2026-12-19-walking-bar.md §14) and
-    -- decision 17's; a maximum for every count. origin and source_kind match walk_events and lib/profile-sync.mjs walkSource.
+    -- decision 17's; a maximum for every count. origin and source_kind match walk_events and lib/profile-sync.mjs walkSource,
+    -- plus origin made, a walk made in the editor (decision 3, 20 Dec), which walk_events never had.
     '{
       "app_opened": {"entry": ["direct", "share_link", "invite", "home_screen"]},
       "walks_browsed": {"result_count": 1000},
@@ -68,7 +69,7 @@ returns boolean language sql immutable set search_path = '' as $$
       "suggestions_shown": {"count": 50},
       "walk_created": {"anchors": 50, "stops": 50},
       "walk_started": {"source_kind": ["premade", "custom", "shared_copy"],
-                       "origin": ["catalogue", "suggestion", "from_here", "discover", "saved", "today", "link", "feed"],
+                       "origin": ["catalogue", "suggestion", "from_here", "discover", "saved", "today", "link", "feed", "made"],
                        "prompt": ["next_up", "finish_suggestion", "guest_durability"], "ms_since_open": 86400000},
       "walk_resumed": {"where": ["bar", "list_card", "link", "reload", "finish", "walk_page"],
                        "minutes_away": ["0_1", "2_7", "8_30", "31_plus"]},

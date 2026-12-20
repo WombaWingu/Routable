@@ -56,3 +56,158 @@ test("S2: signed in, the erase function doesn't exist yet: the walks go, no usag
   expect(asked).toHaveLength(1);
   expect(await page.evaluate(() => localStorage.getItem("rt2:analytics:forget"))).toBeNull();
 });
+
+// ---- M1 / D1 and F13: every start surface sets origin, and prompt when the start follows a cue the app gave ------------------
+/** The walk_started props recorded once `count` starts are in. */
+async function starts(page, server, count = 1) {
+  await expect.poll(async () => named(await recorded(page, server), "walk_started").length).toBe(count);
+  return named(await recorded(page, server), "walk_started").map(({ origin, prompt }) => ({ origin, ...(prompt !== undefined && { prompt }) }));
+}
+const startWalk = page => page.locator("#sheet .plan-bar").getByRole("button", { name: /^(Start walk|Walk it again)$/ }).click();
+async function finishWalk(page) {
+  await startWalk(page);
+  for (;;) {
+    const finish = page.getByRole("button", { name: "Finish the walk" });
+    const here = page.getByRole("button", { name: /^I’m here$/ });
+    await expect(finish.or(here)).toBeVisible();
+    if (await finish.isVisible()) { await finish.click(); break; }
+    await here.click();
+    if (await finish.isVisible()) { await finish.click(); break; }
+    await page.getByRole("button", { name: /^Walk to / }).click();
+  }
+  await expect(page.locator(".finish-saved")).toBeVisible();
+}
+async function planToday(page) {
+  await page.getByRole("button", { name: "Pick a day", exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.locator(".day-chips").first().getByRole("button").nth(0).click();
+  await sheet.getByRole("button", { name: "3 pm" }).click();
+  await sheet.getByRole("button", { name: "Save the day" }).click();
+  await page.getByRole("button", { name: "All walks" }).click();
+}
+const SHARE = "8a6f0c2e-1b7d-4c55-9a3e-2f4d6b8c0e11";
+const SHARED = { id: SHARE, title: "Harbor afternoon", area: "Downtown", minutes: 25,
+  stops: [{ placeId: "ChIJszVjRqJw44kR4cN4jvmDeEg", name: "Long Wharf", point: [42.3601, -71.0505] },
+    { placeId: "ChIJPw35rvp544kRmrF_tPSFoiI", name: "Christopher Columbus Park", point: [42.3615, -71.051] }] };
+
+/** Each start surface (analytics spec §7.1, F13): how it's reached from a fresh page, and the origin and prompt its start carries. */
+const SURFACES = {
+  "a card on the list": { expected: [{ origin: "catalogue" }], go: async page => {
+    await page.goto("/");
+    await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).click();
+  } },
+  "a Right now pick": { expected: [{ origin: "discover" }], go: async page => {
+    await page.goto("/");
+    await page.locator(".right-now-list li > button:first-child").first().click();
+  } },
+  "Pick a place's suggestion": { expected: [{ origin: "suggestion" }], go: async page => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Pick a place" }).click();
+    await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+    await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+    await page.getByRole("button", { name: /^To / }).first().click();
+  } },
+  "Near me's suggestion": { expected: [{ origin: "suggestion" }], go: async (page, context) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: 42.3550, longitude: -71.0656 });   // Boston Common
+    await page.goto("/");
+    await page.getByRole("button", { name: "Near me" }).click();
+    await page.getByRole("button", { name: /^To / }).first().click();
+  } },
+  "Next up": { expected: [{ origin: "today", prompt: "next_up" }], go: async page => {
+    await page.goto("/?walk=esplanade-sunset-loop");
+    await planToday(page);
+    await page.getByRole("region", { name: "Next up" }).getByRole("button").first().click();
+  } },
+  "the finish's From here": { expected: [{ origin: "link" }, { origin: "from_here", prompt: "finish_suggestion" }], go: async page => {
+    await page.goto("/?walk=esplanade-sunset-loop");
+    await finishWalk(page);
+    await page.locator(".from-here-walks button").first().click();
+  } },
+  "a walk in Profile": { expected: [{ origin: "saved" }], go: async page => {
+    await page.addInitScript(profile => { if (!localStorage.getItem("routable-profile")) localStorage.setItem("routable-profile", profile); },
+      JSON.stringify({ completions: [walked] }));
+    await page.goto("/");
+    await nav(page).getByRole("button", { name: "Profile" }).click();
+    await page.locator(".profile-page .feed-list").getByRole("button", { name: "Esplanade Sunset Loop" }).first().click();
+  } },
+  "a walk link": { expected: [{ origin: "link" }], go: page => page.goto("/?walk=esplanade-sunset-loop") },
+  "a friend's share link": { expected: [{ origin: "link" }], go: page => page.goto(`/?share=${SHARE}`) },
+  "a pick in the Feed": { expected: [{ origin: "feed" }], go: async page => {
+    await page.goto("/");
+    await nav(page).getByRole("button", { name: /^Feed/ }).click();
+    await page.locator(".routable-picks button").first().click();
+  } },
+  "the editor (decision 3)": { expected: [{ origin: "made" }], go: async page => {
+    await page.goto("/?walk=esplanade-sunset-loop");
+    await page.getByRole("button", { name: "Modify" }).click();
+    await page.getByRole("button", { name: "Remove Public Garden" }).click();
+    await page.locator("#sheet .plan-bar button").last().click();
+    await expect(page.getByText(/Walk saved|Saved in this browser only/).first()).toBeVisible();
+  } },
+  "Next up, then another walk from the list (the prompt clears)": { expected: [{ origin: "catalogue" }], go: async page => {
+    await page.goto("/?walk=esplanade-sunset-loop");
+    await planToday(page);
+    await page.getByRole("region", { name: "Next up" }).getByRole("button").first().click();
+    await page.getByRole("button", { name: "All walks" }).click();
+    await page.locator(".route-card").filter({ hasNotText: "Esplanade Sunset Loop" }).first().click();
+  } },
+};
+for (const [surface, { expected, go }] of Object.entries(SURFACES)) {
+  test(`F13: a start from ${surface} carries ${JSON.stringify(expected.at(-1))}`, async ({ page, context }) => {
+    test.setTimeout(60_000);
+    const { server } = await usageServer(page, { rpcs: { walk_share_by_link: ({ share_id }) => share_id === SHARE ? [SHARED] : [] } });
+    await alreadyTold(page);
+    await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+    await go(page, context);
+    await startWalk(page);
+    expect(await starts(page, server, expected.length)).toEqual(expected);
+  });
+}
+
+// ---- S3 and D4: the origin a walk was opened with survives a reload and Forward, and is never another walk's -------------------
+test("D4: a walk opened from the list and reloaded starts as catalogue, with no second walk_opened or link open", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+  await page.goto("/");
+  await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).click();
+  await expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop");
+  await page.reload();
+  await expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop");
+  await startWalk(page);
+  expect(await starts(page, server)).toEqual([{ origin: "catalogue" }]);
+  const events = await recorded(page, server);
+  expect(named(events, "walk_opened")).toEqual([{ walk_id: "esplanade-sunset-loop", source: "catalogue" }]);
+  expect(named(events, "share_link_opened")).toEqual([]);
+});
+
+test("S3: a walk made in the editor, reloaded, still starts as made", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Modify" }).click();
+  await page.getByRole("button", { name: "Remove Public Garden" }).click();
+  await page.locator("#sheet .plan-bar button").last().click();
+  await expect(page.getByText(/Walk saved|Saved in this browser only/).first()).toBeVisible();
+  await expect(page).toHaveURL(/walk=custom/);
+  await page.reload();
+  await expect(page.locator("#walk-title")).toBeVisible();
+  await startWalk(page);
+  expect(await starts(page, server)).toEqual([{ origin: "made" }]);
+});
+
+test("S3: Back to the list and Forward onto a Right now pick starts it as discover, not catalogue", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+  await page.goto("/");
+  await page.locator(".right-now-list li > button:first-child").first().click();
+  await expect(page).toHaveURL(/walk=/);
+  await page.goBack();
+  await expect(page.locator("#what-now-title")).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/walk=/);
+  await startWalk(page);
+  expect(await starts(page, server)).toEqual([{ origin: "discover" }]);
+});
