@@ -1443,10 +1443,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       if (walk.activityId) { await deleteLoggedExcursion({ activityId: walk.activityId, photoPaths: walk.photoPaths ?? [] }); void refreshSharedRoutes(); }
     } else if (supabaseReady && client) await deleteSavedOuting(client, walk);
     if (savedOuting.current?.id === walk.outingId) savedOuting.current = null; // its row is gone: never reuse that id
+    // A walk you logged is its own history entry, so it goes with it. The walks you took on a walk you saved stay
+    // (P3-1): each finished walk keeps its own title, path and stats.
+    const taken = walk.category === "Logged excursion" ? profile.completions.filter(item => item.walkId === walk.id).map(item => item.id) : [];
     updateProfile(old => ({
-      removed: [...(old.removed ?? []), walk.id, ...old.completions.filter(item => item.walkId === walk.id).map(item => item.id)],
+      removed: [...(old.removed ?? []), walk.id, ...taken],
       customWalks: old.customWalks.filter(item => item.id !== walk.id),
-      completions: old.completions.filter(item => item.walkId !== walk.id),
+      completions: old.completions.filter(item => !taken.includes(item.id)),
       ranking: old.ranking.filter(id => id !== walk.id),
       favorites: (old.favorites ?? []).filter(id => id !== walk.id),
     }));
