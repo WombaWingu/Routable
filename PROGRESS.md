@@ -115,7 +115,11 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
 19. ~~From the re-check (Op 22, M5).~~ **Decided 19 Dec ("Every walk"), as recommended,** and written into the memo's dated section. The lead added one cautious limit: walks from before a tester's enrolment day don't count, so a walk from before someone became a tester can't make their enrolment walk look like a return. The memo's decision 17 bullet, which said walks without the code never count, is corrected to match. **Which walks count for a tester?**
     - **Every walk by someone who has used the code** (recommended, as built). Once a browser or account has carried a tester's code, all its walks count, including walks made after the code was lost, once it's typed back in. Codes become random, so nobody can guess one. This catches real returns that the other rule misses, for example after a tester signs out and back in.
     - **Only walks made while the code was on the phone.** Simpler and strictly cautious, but it misses those returns.
-20. **From the sync engineer (Op 29, F17): a local Postgres 17 for the concurrency tests.**
+20. ~~From the sync engineer (Op 29, F17): a local Postgres 17 for the concurrency tests.~~ **Decided 19 Dec ("Yes, install it"): option 1, with the lead's condition.** The sync engineer installs it after its three follow-ups:
+    - scripts off first, then reads the binary package's install script before running it;
+    - a nested `.gitignore` entry, so no binaries are committed.
+
+    It then writes the two-connection tests, run only by `npm run test:pg17`.
     - **Why:** PGlite has one connection, so nothing yet tests two sessions at once:
       - two saves to one account;
       - a pull while a save is still committing;
@@ -188,7 +192,7 @@ Product, privacy and cost (after wave 2's directions and specs):
     - enrolled codes skip the visitor pool;
     - server time from each save's reply.
 
-    Then the critical reviewer reviews `2bc65a3..HEAD`. Wiring waits for the merge and the walking bar. F17 waits on decision 20.
+    Then F17, decided (decision 20): it installs `embedded-postgres` in a separate test folder and writes the two-connection tests. Then the critical reviewer reviews `2bc65a3..HEAD`. Wiring waits for the merge and the walking bar.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
