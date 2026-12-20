@@ -983,6 +983,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     scrollSheetTo(peekY());
     sheet.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
+  // A walk's page that's gone (deleted): focus lands on the list's heading at the top of the sheet, never on the page
+  // body. No scroll: the sheet is coming to rest at peek, where that heading shows.
+  const focusList = () => requestAnimationFrame(() => document.querySelector("#what-now-title, #more-walks")?.focus({ preventScroll: true }));
   // Searching on a phone: open the sheet all the way, so results have room above the keyboard.
   function expandSheet() {
     if (!globalThis.matchMedia?.("(max-width: 899px)").matches) return;
@@ -1420,6 +1423,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     changeRoute(null);
     setView("list");
     collapseSheet();
+    focusList();
   }
 
   async function deleteSelectedCustomWalk() {
@@ -1440,6 +1444,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     changeRoute(null);
     setView("list");
     collapseSheet();
+    focusList();
   }
 
   async function advance() {

@@ -89,7 +89,7 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
     </section>}
     {/* who you're with sits on the heading's line: one compact picker, still answered before Near me / Pick a place */}
     <div className="what-now-head">
-      <h1 id="what-now-title">Find a walk</h1>
+      <h1 id="what-now-title" tabIndex={-1}>Find a walk</h1>
       <CompanyPicker company={company} onCompany={onCompany}/>
     </div>
     <div className="what-now-actions">
@@ -288,7 +288,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     {!placesOnly && <>
     {friendsSlot}
     <div className="list-head">
-      <h2 id="more-walks" className="list-title">{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}{companyNote && ` · ${companyNote}`}</span></h2>
+      <h2 id="more-walks" className="list-title" tabIndex={-1}>{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}{companyNote && ` · ${companyNote}`}</span></h2>
       {listControl}
     </div>
     {/* under the Day picker it answers to: the start time and what the hours mean on another day, and that day's events */}

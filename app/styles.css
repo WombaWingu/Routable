@@ -641,7 +641,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 @media (hover: hover) and (pointer: fine) { .keep-going .add-anchor:hover { border-style: solid; background: var(--surface); } }
 .thirds-title { margin: 14px 0 8px; font-size: var(--text-md); }
 .thirds-title:focus { outline: none; }
-.thirds-title:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 3px; border-radius: 4px; }
+.thirds-title:focus-visible, .what-now h1:focus-visible, .list-title:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 3px; border-radius: 4px; }
 .keep-going .thirds small { color: var(--muted); font-size: var(--text-sm); line-height: 1.35; }
 .thirds-action { justify-self: start; margin-top: 4px; color: var(--accent-dark); font-size: var(--text-sm); font-weight: 600; }
 .keep-going .thirds-two { display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 10px; padding: 0 22px;

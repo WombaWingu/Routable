@@ -84,3 +84,26 @@ test("K1: a scroll made just after a walk opens stays where it was put", async (
   await page.waitForTimeout(1000); // past the move's own timeout
   expect(await page.evaluate(() => scrollY)).toBe(y);
 });
+
+// QA pass 3: after a delete by keyboard, focus fell to the page body. It lands on the list's heading, in view.
+test("a walk deleted by keyboard leaves focus on the list's heading, not the page body", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const walk = kept["your own version"];
+  await page.addInitScript(walk => { localStorage.setItem("routable-guest-mode", "1"); localStorage.setItem("routable-profile", JSON.stringify({ customWalks: [walk] })); }, walk);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Harbor Your walk/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#sheet .plan-bar .plan-primary")).toHaveText("Start walk");
+  const del = page.getByRole("button", { name: "Delete walk" });
+  for (let i = 0; i < 60 && !(await del.evaluate(el => el === document.activeElement).catch(() => false)); i++) await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter"); // Delete
+  await expect(page.getByRole("button", { name: /^Harbor Your walk/ })).toHaveCount(0);
+  const heading = page.getByRole("heading", { name: "Find a walk", level: 1 });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  await page.keyboard.press("Tab"); // and the list carries on from there
+  await expect(page.locator(":focus")).toBeVisible();
+});
