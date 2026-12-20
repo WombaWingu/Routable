@@ -59,7 +59,8 @@ function postgrest(session) {
     const keys = Object.keys(args);
     const params = keys.map(k => (args[k] == null ? null : CAST[k] === "jsonb" ? JSON.stringify(args[k]) : CAST[k] === "uuid[]" ? `{${args[k].join(",")}}` : args[k]));
     const call = `public.${name}(${keys.map((k, i) => `${k} => $${i + 1}::${CAST[k]}`).join(", ")})`;
-    return run(name, SETOF.has(name) ? `select * from ${call}` : `select ${call} as r`, params, rows => (SETOF.has(name) ? rows : rows[0]?.r ?? null));
+    // like supabase-js: a builder that runs when awaited and has only then (P5-1)
+    return { then: (res, rej) => run(name, SETOF.has(name) ? `select * from ${call}` : `select ${call} as r`, params, rows => (SETOF.has(name) ? rows : rows[0]?.r ?? null)).then(res, rej) };
   };
   client.from = table => {
     const q = { where: [], params: [], order: "", limit: "" };
