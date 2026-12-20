@@ -80,3 +80,17 @@ test("D6: when the account can't be reached, the address still gets an answer", 
   await page.goto("/?walk=custom:1");
   await expect(page.getByText("That walk link doesn’t match any walk, so here are all of them.")).toBeVisible({ timeout: 20_000 });
 });
+
+// Seen in a full run under load: a share link that failed before the walks finished loading lost its line, because
+// the walks arriving cleared the list's status.
+test("a link's failure line stays when the walks finish loading after it", async ({ page }) => {
+  let release;
+  const loaded = new Promise(done => { release = done; });
+  await page.route("**/routes.json", async route => { await loaded; await route.fallback(); });
+  await page.goto(`/?share=${SHARE}`); // the share can't load (no Supabase answers it)
+  await expect(page.getByText("Couldn’t open that walk link. Here are all the walks.")).toBeVisible();
+  release();
+  await expect(page.getByRole("heading", { name: /Walks in Boston/ })).toContainText(/\d+ walks/);
+  await page.waitForTimeout(300);
+  await expect(page.getByText("Couldn’t open that walk link. Here are all the walks.")).toBeVisible();
+});

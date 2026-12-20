@@ -656,7 +656,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     loadRoutes({ signal: controller.signal }).then(routes => {
       if (controller.signal.aborted) return;
       setWalks(routes);
-      setWalksStatus("");
+      setWalksStatus(old => old === "Loading premade walks…" ? "" : old); // a link's line that came first stays
     }).catch(error => {
       if (!controller.signal.aborted) setWalksStatus(`${friendlyError(error, "Couldn’t load the latest walks.")} Showing built-in walks.`);
     });
