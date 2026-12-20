@@ -415,11 +415,14 @@ h2 { margin: 6px 0 12px; font-size: clamp(var(--text-xl), 3.1vw, var(--text-2xl)
 html:has(.app) { scroll-snap-type: y proximity; }
 .map-panel { position: fixed; top: 0; left: 0; right: 0; bottom: var(--sheet-low, var(--peek)); z-index: 0; }
 /* iOS 26 colours the status bar from the full-width fixed box 4px inside the top edge, by its background colour, not
-   from theme-color (WebKit's fixedContainerEdges). Over the map that was Google's grey: this strip is the box it finds. */
+   from theme-color (WebKit's fixedContainerEdges). Over the map that was Google's grey: this strip is the box it finds,
+   in the Find a walk sheet's surface, so the sheet pulled up runs into the bar (THEME_COLOR in lib/theme.mjs matches). */
 .status-edge { display: none; }
 @media (max-width: 899px) {
-  .status-edge { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 1; height: var(--status-edge); background: var(--canvas); pointer-events: none; }
+  .status-edge { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 1; height: var(--status-edge); background: var(--surface); pointer-events: none; }
   body:has(.welcome) .status-edge { background: var(--harbor-night); } /* sign-in is the dark harbor in either theme */
+  /* the sheet is the page's scroll: pulled past either end, the page bounced and showed the empty page behind it */
+  html:has(.app) { overscroll-behavior-y: none; }
 }
 /* Explore on phones: the sheet can be pulled down past peek to a slim bar (its title row above the nav), so the map
    runs full height under it. Three snap points: the spacer's top (closed), the peek mark, the sheet's top (full). */

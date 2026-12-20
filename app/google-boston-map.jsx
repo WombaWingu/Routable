@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MetroIcon } from "@hugeicons/core-free-icons";
 import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
-import { HIDE_GOOGLE_PARK_T_NAMES, ICON_PATHS, MAP_STYLES, POPULAR_ROUTE_HALOS, ROUTE_THEME, destinationPin, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
+import { HIDE_GOOGLE_PARK_T_NAMES, ICON_PATHS, MAP_STYLES, POPULAR_ROUTE_HALOS, ROUTE_THEME, destinationPin, routeTheme, placeIconFor, popularMapStops, stopMarker, styleMode } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, autoNewCells, colorFor, isRealPark, minZoomFor, parkAndTNames, parkWeight, placesForView } from "../lib/nearby-places.mjs";
 import { CITIES, FEATURES, NEIGHBORHOODS, areaLevel } from "../lib/area-labels.mjs";
 import mbtaLines from "./data/mbta-lines.json";
@@ -458,15 +458,15 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const showPlaces = !focused && !nearbyFailed && zoom >= PLACES_MIN_ZOOM;
   // From zoom 15 (where our place data loads) park and T names are ours, on top of everything; Google's are off.
   // Our markers only where this view was searched (a tap on "Search this area"); elsewhere Google's own place icons,
-  // which come with the map at no extra cost and open the same place card when tapped.
+  // which come with the map at no extra cost and open the same place card when tapped, from zoom 16 in (styleMode).
   const ownMarkers = showPlaces && nearby.length > 0;
   const ourTopNames = ownMarkers && !parkNamesFailed;
+  const mode = styleMode({ focused, ownMarkers, zoom });
   useEffect(() => {
     if (!context) return;
-    const styles = MAP_STYLES[theme];
-    const base = focused ? styles.walkOpen : ownMarkers ? styles.explore : styles.googleIcons;
+    const base = MAP_STYLES[theme][mode];
     context.map.setOptions({ styles: ourTopNames ? [...base, ...HIDE_GOOGLE_PARK_T_NAMES] : base, clickableIcons: !focused });
-  }, [context, focused, ownMarkers, ourTopNames, theme]);
+  }, [context, focused, mode, ourTopNames, theme]);
 
   // Places for the area on screen (lib/nearby-places.mjs keeps each searched cell for the page). Searches are billed:
   // once the map has sat still for SETTLE_MS it searches one new cell on its own, none while the camera follows you

@@ -84,9 +84,15 @@ for (const [choice, scheme] of [["dark", "light"], ["light", "dark"]]) {
       google.style.cssText = "position: absolute; inset: 0; z-index: 9; background-color: rgb(229, 227, 223)";
       document.querySelector(".map-panel .map").append(google);
     });
+    // the bar is the Find a walk sheet's shade, so the sheet pulled up to the top runs straight into it (20 Dec)
+    const sheet = () => page.locator(".bottom-sheet").evaluate(element => getComputedStyle(element).backgroundColor);
     expect(await page.evaluate(topEdge)).toEqual(bar(choice));
+    expect(bar(choice).colours).toEqual([await sheet()]);
     await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, other); // as Appearance does
     expect(await page.evaluate(topEdge)).toEqual(bar(other));
+    expect(bar(other).colours).toEqual([await sheet()]);
+    // pulled past either end, the sheet stops: a bounce would show the empty page behind it
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe("none");
   });
 }
 
