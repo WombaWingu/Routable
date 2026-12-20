@@ -470,15 +470,16 @@ The finish card's `savedWhere` and the Profile footer read one state:
 | State | When | Bounded? |
 |---|---|---|
 | `device` | guest without sync (the designer's three guest lines: Safari, other browser, home-screen app) | — |
-| `saving` | a request in flight, at most 3 s after the finish | yes: after 3 s it becomes one of the states below |
+| `saving` | a request in flight, at most 3 s after the finish | yes: after 3 s it becomes `slow` or one of the states below |
+| `slow` | still saving 3 s after the finish, online, fewer than 3 failed attempts: "Saved on this phone. Still saving to your account…", no buttons (the fix branch's finish card, N9) | until it lands, or 3 attempts fail; a slow network never reads as a failure (the lead's call, 19 Dec, Op 29) |
 | `synced` | the server confirmed | — |
 | `offline` | `navigator.onLine` is false, or the fetch failed at the network | retries on `online` |
-| `failed` | online, but 3 attempts (1, 4, 10 s) failed; "Try again" runs a cycle | background retries continue |
+| `failed` | online, but 3 attempts (1, 4, 10 s) failed, never on time alone: "Couldn't reach your account yet." with "Try again", which runs a cycle | background retries continue |
 | `rejected` | the server refused the item permanently (`invalid`) | terminal; "Download it" |
 | `signed_out` | 401, the session expired ("Sign in again") | until the person signs in |
 | `full` | localStorage refused the write: this change may not be kept (not in the designer's table; needs words) | — |
 
-**Per walk:** the finish card shows the state of that walk's record (dirty or clean), not the whole store. A signed-in walk still dirty 2 s after finishing gets the designer's "On this phone only" tag, and the Profile footer counts such walks. The words are the designer's. Today's `SAVED` map in `app/walk-moments.jsx` gains `offline`, `rejected`, `signed_out` and `full`.
+**Per walk:** the finish card shows the state of that walk's record (dirty or clean), not the whole store. A signed-in walk still dirty 2 s after finishing gets the designer's "On this phone only" tag, and the Profile footer counts such walks. The words are the designer's. Today's `SAVED` map in `app/walk-moments.jsx` gains `slow`, `offline`, `rejected`, `signed_out` and `full`.
 
 ---
 
@@ -883,7 +884,7 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
 | `supabase/tests/fake-parity.test.mjs` | P, `npm test` | the JS fake matches the SQL outcome for outcome | keeps every E test honest |
 | `lib/items.test.mjs` | U, `npm test` | `merge3` per kind; round trip `explodeLegacy(buildView(x)) = x`; random view edits diff and apply exactly; seeded random operations on three simulated devices converge with no lost id | T3, T4, T4b, T4c, T4d; D2, D3, D7, D10; L3–L5 |
 | `lib/item-store.test.mjs` | U, `npm test` | per-owner isolation; revision check merges a stale tab's write; quota gives `full`; `moveNamespace` for all, a subset, and Leave; `unsaved()` names dirty walks and device-only photos | D1, D4 (unit), T6, T8b (unit), T12; AC-10, AC-15 |
-| `lib/sync.test.mjs` | U, `npm test` | the cycle against the fake: offline at open then online syncs with no reload; `saving` ≤3 s; attempts at 1, 4 and 10 s then `failed`; `rejected` is terminal; `signed_out` on 401; every outcome of §4.1; reset on reconnect removes items started before T (one never synced), keeps one started after and a walk in progress, also with a 2 h slow clock; pending redeem and file-deletion retries | T5, T5b, T5c, T5d; D5, D8, D9; L2, L6, L10; AC-19, AC-21 |
+| `lib/sync.test.mjs` | U, `npm test` | the cycle against the fake: offline at open then online syncs with no reload; `saving` ≤3 s, then `slow` for a save that is slow but lands (never `failed`); `failed` only after 3 failed attempts; `rejected` is terminal; `signed_out` on 401; every outcome of §4.1; reset on reconnect removes items started before T (one never synced), keeps one started after and a walk in progress, also with a 2 h slow clock; pending redeem and file-deletion retries | T5, T5b, T5c, T5d; D5, D8, D9; L2, L6, L10; AC-19, AC-21 |
 | `lib/walk-session.test.mjs` (extend) | U, `npm test` | record lifecycle: start, arrival, end early (`visited`, `minutes`, `endStop`), resume on the same record, closed as `ended_early` after 12 h by the owning device only; zero stops and nothing made is `kept: false` and purged after the window; with a photo it is kept | T9; L9; AC-4, AC-5, AC-6, AC-7 |
 | `lib/legacy-import.test.mjs` | U, `npm test` | the server row is imported once; the local key is imported whenever it exists and then deleted; an import never merges | O1, F15 |
 | `e2e/sync.spec.mjs` | E, `npm run e2e` | two contexts: T1 (both save, both see both), T2 (foreground shows the other's heart within 3 s), T4/T4b, T5/T5b (route fails at load, then recovers; finish card honest meanwhile), T5c, T7 | D2, D5, D6, D8 |
