@@ -480,6 +480,8 @@ The finish card's `savedWhere` and the Profile footer read one state:
 | `signed_out` | 401, the session expired ("Sign in again") | until the person signs in |
 | `full` | localStorage refused the write: this change may not be kept (not in the designer's table; needs words) | — |
 
+supabase-js retries a pull (a GET) that got no answer, 503 or 520 up to 3 times, after 1, 2 and 4 s (postgrest-js 2.119), so such a cycle takes about 7 s to fail, and `failed` comes later than the 1, 4 and 10 s backoff suggests. The words never promise a time (pass 5, P5-12).
+
 **Per walk:** the finish card shows the state of that walk's record (dirty or clean), not the whole store. A signed-in walk still dirty 2 s after finishing gets the designer's "On this phone only" tag, and the Profile footer counts such walks. The words are the designer's. Today's `SAVED` map in `app/walk-moments.jsx` gains `slow`, `offline`, `rejected`, `signed_out` and `full`.
 
 ---
@@ -807,13 +809,18 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
   - `loadItems`, `onItemsChanged` (`storage` events)
   - quota errors surfaced as `full`
   - `moveNamespace(from, to, { walks, saved })` for the claim step. It writes claimed creates and resolves clashes by kind (§7.2, step 3: the account's plan, ranking and settings win; flags union; same-name lists merge)
-  - `unsaved(owner)`: what the guest left on this browser first, then dirty records with titles and stops, other dirty items by count, and memories whose bytes are only here (for the sign-out check, §7.3)
+  - `unsaved(owner)`: what the guest left on this browser first, then dirty records with titles and stops, other dirty items by count, and memories whose bytes are only here (for the sign-out check, §7.3). Not built yet: it comes with the wiring (below)
 - **`lib/sync.mjs`:**
   - `createSync({ client, owner, uid, store })`: the cycle (§5.2), triggers, backoff, the Web Lock (wait once on a miss, F20), the server-time offset (the `Date` header, else a put's `server_now`), and reset application (§8.2)
   - a state emitter
   - queues for `walk_events` (`upsert(…, { onConflict: "session_id,kind", ignoreDuplicates: true })`, which fixes L10), analytics, and file deletions (§8.1)
 - **`lib/legacy-import.mjs`:** reads `profile_state` once and the local `routable-profile` whenever it exists; imports, then deletes the local key (§6.2–6.3).
 - **`lib/guest-claim.mjs`:** keeps and restores the guest session (`rt2:guest:session`); generates the token (`crypto.getRandomValues`); `begin` on a second client with the guest session; `redeem(walks, saved)`; the pending redeem in `meta.claim`; the preview from the guest namespace.
+
+**Built with the wiring, not before** (pass 5, the lead's calls and the reviewer's musts):
+- `unsaved(owner)` in `lib/item-store.mjs`, which the sign-out check (D5) needs
+- moving the photo and finds stores along with the items on a claim (§7.2) and an upgrade (§7.1)
+- a device e2e against a mock Supabase, on its own port
 
 **Changed:**
 - **`lib/profile-store.mjs`:**
@@ -886,7 +893,7 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
 | `supabase/tests/migrations.test.mjs` (3) | P, `npm test` | PGlite is Postgres 17; every migration replays from empty; the repo's `rls-check.sql` gives 23 results, all as wanted (isolation of the new tables is in the suites above) | T8, R1.8 |
 | `supabase/tests/fake-parity.test.mjs` | P, `npm test` | the JS fake matches the SQL outcome for outcome | keeps every E test honest |
 | `lib/items.test.mjs` | U, `npm test` | `merge3` per kind; round trip `explodeLegacy(buildView(x)) = x`; random view edits diff and apply exactly; seeded random operations on three simulated devices converge with no lost id | T3, T4, T4b, T4c, T4d; D2, D3, D7, D10; L3–L5 |
-| `lib/item-store.test.mjs` | U, `npm test` | per-owner isolation; revision check merges a stale tab's write; quota gives `full`; `moveNamespace` for all, a subset, and Leave; `unsaved()` names dirty walks and device-only photos | D1, D4 (unit), T6, T8b (unit), T12; AC-10, AC-15 |
+| `lib/item-store.test.mjs` | U, `npm test` | per-owner isolation; revision check merges a stale tab's write; quota gives `full`; `moveNamespace` for all, a subset, and Leave; `unsaved()` names dirty walks and device-only photos (with the wiring) | D1, D4 (unit), T6, T8b (unit), T12; AC-10, AC-15 |
 | `lib/sync.test.mjs` | U, `npm test` | the cycle against the fake: offline at open then online syncs with no reload; `saving` ≤3 s, then `slow` for a save that is slow but lands (never `failed`); `failed` only after 3 failed attempts; `rejected` is terminal; `signed_out` on 401; every outcome of §4.1; reset on reconnect removes items started before T (one never synced), keeps one started after and a walk in progress, also with a 2 h slow clock; pending redeem and file-deletion retries | T5, T5b, T5c, T5d; D5, D8, D9; L2, L6, L10; AC-19, AC-21 |
 | `lib/walk-session.test.mjs` (extend) | U, `npm test` | record lifecycle: start, arrival, end early (`visited`, `minutes`, `endStop`), resume on the same record, closed as `ended_early` after 12 h by the owning device only; zero stops and nothing made is `kept: false` and purged after the window; with a photo it is kept | T9; L9; AC-4, AC-5, AC-6, AC-7 |
 | `lib/legacy-import.test.mjs` | U, `npm test` | the server row is imported once; the local key is imported whenever it exists and then deleted; an import never merges | O1, F15 |
@@ -1089,7 +1096,7 @@ Three devices, every order of pull and push, real SQL, the prototype merge:
 
 **Risks:**
 1. **The adapter misses a field.** A field missing from `explodeLegacy` or `buildView` silently doesn't sync. *Mitigation:* the round-trip and random-edit property tests (§10), and an `unknown key → setting:` fallback so nothing is dropped.
-2. **Lock behaviour under real concurrency** (review F17): now tested on a real Postgres 17.12, opt-in, `npm run test:pg17` (embedded-postgres in `supabase/pg17/`, the founder's yes, decision 20). Two puts on one account take turns and another account's doesn't wait; a pull during an uncommitted put never skips the version that commits late; two creates of one key give `applied` and `conflict`; a reset and a put on one account wait for each other in either order, and a put that hasn't heard the reset lands nothing. The design needs only per-account ordering, and per-account traffic is a person's own devices, so contention is low. *Mitigation:* the cursor invariant also has a client-side safety net. A full pull from cursor 0 runs once a week; it is one request and repairs anything a skipped row could have missed.
+2. **Lock behaviour under real concurrency** (review F17): now tested on a real Postgres 17.12, opt-in, `npm run test:pg17` (embedded-postgres in `supabase/pg17/`, the founder's yes, decision 20). Two puts on one account take turns and another account's doesn't wait; a pull during an uncommitted put never skips the version that commits late; two creates of one key give `applied` and `conflict`; a reset and a put on one account wait for each other in either order, and a put that hasn't heard the reset lands nothing. The design needs only per-account ordering, and per-account traffic is a person's own devices, so contention is low. *Mitigation:* the locks carry the cursor rule, and the pg17 tests show it, each deliberate break caught. There is no client-side full pull from cursor 0 (dropped, the lead's call, pass 5, P5-9); if the pilot shows drift, revisit.
 3. **localStorage limits:** about 5 MB, with photos first in line. Safari also deletes a guest's storage after 7 days without a visit (L7). *Mitigation:* the `full` state is loud; `SYNC_GUESTS` and IndexedDB for photo bytes are follow-ups and decisions.
 4. **Old in-memory clients** (home-screen apps on iOS) may live for days. *Mitigation (O1):* after the revoke they show their existing failed-save state, and their local copy is imported at the next open of the new build (§6.2–6.3).
 5. **Email delivery on conversion.** Decided (D1): custom SMTP through a Gmail sender, which Google limits to 500 messages a day. *Mitigation:* §11, step 9 checks delivery before the sync client ships; the 6-digit code covers mail apps that open links in their own browser.

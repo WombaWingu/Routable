@@ -183,7 +183,7 @@ export function analyticsAllowed({ env = process.env.NEXT_PUBLIC_ANALYTICS, nav 
 export function readLinkFlags(url = new URL(globalThis.location.href), store = globalThis.localStorage, history = globalThis.history) {
   const tester = url.searchParams.get("tester");
   if (url.searchParams.get("internal") === "1") store.setItem("rt2:internal", "1");
-  if (tester && /^[a-z0-9]{6,12}$/.test(tester)) store.setItem("rt2:tester", tester);
+  if (tester && /^[a-z]{10}$/.test(tester)) store.setItem("rt2:tester", tester);   // CODE in lib/analytics.mjs (P4-7)
   if (!url.searchParams.has("internal") && !url.searchParams.has("tester")) return;
   url.searchParams.delete("internal"); url.searchParams.delete("tester");
   history?.replaceState(history.state, "", url);       // a shared or bookmarked link can't enrol or exclude someone else
@@ -660,7 +660,7 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 | 4 | Deploy the analytics client, before the sync client (O2) | the production build with `NEXT_PUBLIC_ANALYTICS=on` (only there) | user |
 | 5 | Verify, read-only | `select name, count(*) from public.analytics_events where received_on = (now() at time zone 'America/New_York')::date group by 1 order by 1;` and `select * from analytics.metric_summary;` | none |
 | 6 | Monthly | `select private.analytics_prune();`, or the `pg_cron` job if approved | user (for `pg_cron`) |
-| 7 | Daily, read-only, from step 2 | the size check in §6; above 250 MB, or 25 MB in a day, the lead tells the founder (re-check M2) | none (the stop: user) |
+| 7 | Daily, read-only, from step 2 | the size check in §6; above 20,000 `events_today` (P4-3), or 250 MB, or 25 MB in a day, the lead tells the founder (re-check M2, pass 5 P5-10) | none (the stop: user) |
 
 **Rollback:**
 - Before anything is logged: `drop schema analytics cascade; drop function public.log_events(jsonb), public.forget_my_analytics(uuid), private.analytics_prune(); drop table public.analytics_events, public.analytics_installs, private.analytics_erasures; drop function private.analytics_event_ok(text, jsonb), private.analytics_installs_cap();` (the tables go before the functions their CHECK and trigger use) (the schema drop takes the views, the team and tester tables, and `analytics.window_outcome`). `reset_walk_history` and `redeem_guest_claim` check for these objects before using them, so the companion's migration keeps working without them.
