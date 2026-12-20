@@ -353,10 +353,10 @@ const walk = extra => ({ status: "completed", walkId: "esplanade", title: "Espla
     && live.includes("member:list:acc|esplanade") && !live.includes("list:list:g") && acct.sync.state() === "synced",
     JSON.stringify(live));
   acct.store.setMeta({ claim: { token, walks: [w1], saved: true } });
-  const retried = await redeemPending({ client: acct.client, store: acct.store });
+  const retried = await redeemPending({ client: acct.client, store: acct.store, guest });
   const again = await addGuestWalks({ guestClient: postgrest(gs), client: acct.client, guest, account: acct.store, walks: [w1], saved: true });
   ok("§7.2 retries: the same code again is a no-op ({already: true}); a second Add moves nothing",
-    eq(retried, { already: true }) && again.moved === 0 && eq(again.redeemed, { walk_events: 0, activities: 0, items: 0 }), JSON.stringify([retried, again]));
+    eq(retried, { moved: 0, redeemed: { already: true } }) && again.moved === 0 && eq(again.redeemed, { walk_events: 0, activities: 0, items: 0 }), JSON.stringify([retried, again]));
 }
 
 // ---- §7.1: a new account keeps the guest's user id -----------------------------------------------------------------------

@@ -669,6 +669,8 @@ The flow:
       - **`list`:** a guest list whose name matches an account list (trimmed, case-insensitive) merges into it, as the designer specified: its `member:` items are re-keyed to the account's list id, and the guest's list item isn't written. Otherwise the list is created.
       - **Walk records, memories, custom walks and events** have UUID keys, so they don't clash.
 
+      This step runs only once the redeem has landed (pass 5, P5-3), so a claim never lands half: until then the walks stay in the guest namespace, and the redeem waits in the outbox. It retries on no answer, 401, 408, 429 and 5xx, the walk log's rule (one `retryable()` for both, P5-11). Refused for good (expired, not a guest's): nothing moves here either, `meta.claimNotice` holds a line for the person (placeholder until the designer's), and the claim step comes back, as the guest still has walks and no claim is pending.
+
       Then push.
 4. **Leave:** nothing moves now. The walks stay with this browser's guest, hidden while signed in. The step comes back at the next sign-in on this browser, and sign-out lists them first among what would be lost (D5).
 5. **Retries and double taps:** the redeem is an outbox entry. Redeeming a token again is a no-op that returns `{"already": true}`; another account is refused. The local move writes creates, so repeating it changes nothing.
@@ -685,7 +687,7 @@ The flow:
 
 The secret is random hex, not a UUID: RFC 9562 §8 says UUIDs must not be used as security capabilities. It lives only in memory and the outbox, next to the guest's refresh token, which already grants more than the claim does.
 
-*shortcut: if the guest's saved refresh token has expired (Supabase time-boxes sessions only if configured), the server-side rows can't be claimed; the local walks still move. Upgrade path: a support-side claim by the lead.*
+*shortcut: if the guest's saved refresh token has expired (Supabase time-boxes sessions only if configured), `begin` fails and nothing moves; the walks stay with this browser's guest. Upgrade path: a support-side claim by the lead.*
 
 ### 7.3 The settled experience decisions, and what the code does
 
