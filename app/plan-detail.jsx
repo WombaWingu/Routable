@@ -13,13 +13,13 @@ import { LEG_MODES, LONG_WALK_M, bikeNotQuicker, navSteps } from "../lib/legs.mj
 import { LINES, RouteSketch, lineChipColors, lineFamily, duration, costLabel } from "./route-list";
 import { groupOf, suggestRoutes } from "../lib/suggest.mjs";
 import { onTheme } from "../lib/suggest-data.mjs";
-import { ActivityPhotos, RouteThumb } from "./profile";
+import { ActivityPhotos, RouteThumb, walkedOn } from "./profile";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
 import { findsForLeg, findsForWalk, foundCount, loadFound, shrinkPhoto } from "../lib/finds.mjs";
 import { keepOriginal, loadWalkPhotos, makeShot, originalsFor, saveWalkPhotos, shotsFor, withShot } from "../lib/stop-photos.mjs";
 import { cameoFor, dareFor, hereLabel, promptFor, voiceOf } from "../lib/prompts.mjs";
-import { availabilityLabel, walkAvailability, hoursCheckedNote } from "../lib/availability.mjs";
+import { availabilityLabel, walkAvailability, hoursCheckedNote, stopStatus } from "../lib/availability.mjs";
 import { dayWord, planDays } from "../lib/plan-day.mjs";
 import { ArrivalCard, ColorCameo, FindsRow, FinishCard, NextLeg, SnapButton } from "./walk-moments";
 import { resultShareText, shareWalk, walkLink } from "../lib/share-link.mjs";
@@ -31,14 +31,14 @@ const PRICE = {
   PRICE_LEVEL_EXPENSIVE: "$$$", PRICE_LEVEL_VERY_EXPENSIVE: "$$$$",
 };
 
-// One short reason for a suggested route: "Next on a Routable walk" (the engine counts curated walks, not people), else
+// One short reason for a suggested route: "Next on an ontheway walk" (the engine counts curated walks, not people), else
 // "Open now", else the first reason.
 // "Open now" is no reason to visit a park, so it's skipped for outdoor stops.
 function reasonFor(route, typeOf) {
   const first = route.stops[0];
   const outdoors = first && groupOf(typeOf(first.placeId)) === "outdoors";
   const reasons = (first?.reasons ?? []).filter(reason => !(outdoors && reason === "Open now"));
-  return (reasons.some(reason => reason.includes("went here next")) ? "Next on a Routable walk" : null) ?? reasons.find(reason => reason === "Open now")
+  return (reasons.some(reason => reason.includes("went here next")) ? "Next on an ontheway walk" : null) ?? reasons.find(reason => reason === "Open now")
     ?? reasons.find(reason => !reason.endsWith("min walk")) ?? "Nearby";
 }
 
@@ -93,44 +93,86 @@ function LegRow({ leg, current, onMode, onSteps, landmarks = [] }) {
 
 const stopTarget = stop => ({ name: stop.name, point: stop.point, placeId: stop.placeId ?? null, primaryType: stop.primaryType ?? null });
 
-function DeleteActivity({ label, onDelete }) {
-  const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState("");
-  const subject = label === "Delete walk" ? "walk" : "activity";
+// The sticky plan bar's height (and room for a focus ring) as --plan-bar-clear, the page's scroll padding: whatever
+// keyboard focus scrolls to stops above the bar, never under it (WCAG 2.4.11). A ref callback with its own cleanup.
+export function trackPlanBar(bar) {
+  const root = document.documentElement;
+  const observer = new ResizeObserver(() => root.style.setProperty("--plan-bar-clear", `${Math.ceil(bar.offsetHeight) + 8}px`));
+  observer.observe(bar);
+  return () => { observer.disconnect(); root.style.removeProperty("--plan-bar-clear"); };
+}
 
-  async function remove() {
-    if (deleting) return;
-    setDeleting(true);
-    setError("");
-    try {
-      await onDelete();
-    } catch {
-      setError(`Couldn’t delete this ${subject}. Try again.`);
-      setDeleting(false);
-    }
-  }
+// Each delete says what it takes: a saved walk itself, or one walk you took out of your history (P3-4).
+const DELETE_WORDS = {
+  "Delete walk": { ask: "Delete this walk?", yes: "Delete", busy: "Deleting…", failed: "Couldn’t delete this walk. Try again." },
+  "Remove from your history": { ask: "Remove this walk from your history?", yes: "Remove", busy: "Removing…",
+    failed: "Couldn’t remove this walk from your history. Try again." },
+};
+// One per record (its key), so a confirm never follows you to another walk.
+// detail: what goes with it and what stays, asked for when the confirm opens
+// state: "busy" or "failed", kept by the page: a delete on its way when this page was opened (or took over) shows here too
+function DeleteActivity({ label, onDelete, ask = null, detail, state = null, onCancel }) {
+  const [confirming, setConfirming] = useState(Boolean(state));
+  const [note, setNote] = useState(() => state ? detail() : "");
+  const deleting = state === "busy";
+  const words = DELETE_WORDS[label];
+  // focus goes to the safe choice in the confirm, without moving the page (the page scroll is the sheet)
+  const confirmBox = useRef(null);
+  useEffect(() => {
+    if (confirming) confirmBox.current?.querySelector(".activity-delete-cancel")?.focus({ preventScroll: true });
+  }, [confirming]);
 
   return <div className="plan-delete-control">
     {confirming
-      ? <div className="activity-delete-confirm" role="alertdialog" aria-labelledby="delete-confirm-title">
-          <p id="delete-confirm-title">Delete this {subject}?<span>This can’t be undone.</span></p>
+      ? <div ref={confirmBox} className="activity-delete-confirm" role="alertdialog" aria-labelledby="delete-confirm-title">
+          <p id="delete-confirm-title">{ask ?? words.ask}<span>{note && `${note} `}This can’t be undone.</span></p>
+          {state === "failed" && <p className="activity-delete-error" role="alert">{words.failed}</p>}
           <div>
             <button type="button" className="activity-delete-cancel" disabled={deleting}
-              onClick={() => { setConfirming(false); setError(""); }}>Cancel</button>
-            <button type="button" className="activity-delete-button" disabled={deleting} onClick={remove}>
-              {deleting ? "Deleting…" : "Delete"}
+              onClick={() => { setConfirming(false); onCancel(); }}>Cancel</button>
+            <button type="button" className="activity-delete-button" disabled={deleting} onClick={onDelete}>
+              {deleting ? words.busy : words.yes}
             </button>
           </div>
         </div>
-      : <button type="button" className="activity-delete-button" onClick={() => setConfirming(true)}>{label}</button>}
-    {error && <p className="activity-delete-error" role="alert">{error}</p>}
+      : <button type="button" className="activity-delete-button" onClick={() => { setNote(detail()); setConfirming(true); }}>{label}</button>}
   </div>;
 }
 
 // A T line's chip: its color, with dark text where white wouldn't be readable (Orange, Silver).
 function tChipColors(lineId) {
   return lineChipColors(lineId);
+}
+
+// M2: a walk you took on a walk that isn't here: gone (your saved walk deleted since, a catalogue walk retired), or only
+// not known to be (B2: still loading, a friend's, out of season). Decision 10 keeps it, so it opens from its own record:
+// what you walked and when, and taking it out of your history. No "Walk it again", with no walk to walk.
+export function PastWalk({ completion: c, gone, onBack, onRemove, deleteConfirm }) {
+  const date = walkedOn(c.completedAt);
+  return <div className="plan-detail past-walk">
+    <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>All walks</button>
+    <section className="activity excursion-detail-card" aria-labelledby="walk-title">
+      <header>
+        <div>
+          <small>{[date, c.area].filter(Boolean).join(" · ")}</small>
+          <h2 id="walk-title" tabIndex={-1}>{c.title}</h2>
+        </div>
+      </header>
+      <div className="activity-stats">
+        <div><span>Distance</span><strong>{c.miles} mi</strong></div>
+        <div><span>Stops</span><strong>{c.stops}</strong></div>
+        <div><span>Walking</span><strong>{minutesLabel(c.minutes)}</strong></div>
+      </div>
+      {c.tStation && <span className="t-chip" style={tChipColors(c.tLines?.[0])}><Icon name="train" size={14}/>{c.tStation}</span>}
+      {c.comments && <p className="activity-comments">{c.comments}</p>}
+      <ActivityPhotos paths={c.photoPaths} activityId={c.activityId} title={c.title}/>
+      {c.path?.length > 1 && <div className="activity-map"><RouteThumb path={c.path}/></div>}
+    </section>
+    <p className="past-walk-gone">{gone ? "This walk is no longer in ontheway, so it can’t be walked again from here." : "Only your record of this walk is here."}</p>
+    <div className="plan-delete-footer">
+      <DeleteActivity key={c.id} label="Remove from your history" onDelete={onRemove} {...deleteConfirm}/>
+    </div>
+  </div>;
 }
 
 function ExcursionSummary({ walk, stats }) {
@@ -143,7 +185,7 @@ function ExcursionSummary({ walk, stats }) {
     <header>
       <div>
         <small>{[date, walk.area].filter(Boolean).join(" · ")}</small>
-        <h2 id="walk-title">{walk.title}</h2>
+        <h2 id="walk-title" tabIndex={-1}>{walk.title}</h2>
       </div>
     </header>
     <div className="activity-stats">
@@ -178,7 +220,7 @@ function EndButton({ disabled, onEnd }) {
     return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("visibilitychange", hidden); };
   }, [asking]);
   return <button ref={button} type="button" className={`plan-secondary end-link ${asking ? "is-confirming" : ""}`} disabled={disabled}
-    onClick={() => asking ? onEnd() : setAsking(true)}>{asking ? "End walk?" : "End"}</button>;
+    onClick={() => asking ? onEnd() : setAsking(true)}>{asking ? "End walk" : "End"}</button>; // the second tap, in danger red, is the confirm
 }
 
 // "Share this walk": the phone's share sheet with the result line, or the line copied where there is none.
@@ -231,8 +273,8 @@ function ShareButton({ onShare, title, url }) {
 }
 
 export function PlanDetail({ walk, when = undefined, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
-  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, company = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
-  favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false,
+  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
+  favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null, savingCompletion = false,
   milestone = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [] }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
@@ -308,8 +350,11 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
     {walking || complete ? null : loggedExcursion
       ? <ExcursionSummary walk={walk} stats={stats}/>
       : <>
+          {/* a walk you took, opened from Profile: which time it was, so two of the same walk can't be mistaken (L4). Above
+              the title, as on a logged walk: below it, it opened under the bar on a phone */}
+          {walkedNote && <p id="walk-walked" className="plan-walked">{walkedNote}</p>}
           <div className="plan-title-row">
-            <h2 id="walk-title">{walk.title}</h2>
+            <h2 id="walk-title" tabIndex={-1} aria-describedby={walkedNote ? "walk-walked" : undefined}>{walk.title}</h2>
             {onShare && <ShareButton onShare={onShare} title={walk.title} url={typeof window === "undefined" ? "" : walkLink(window.location.origin, walk.id)}/>}
             {onFavorite && <HeartButton on={favorite} onToggle={onFavorite} label={walk.title}/>}
           </div>
@@ -322,11 +367,13 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
             {lines.length > 0 && <span className="t-card-lines" aria-hidden="true">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>}
             Meet at <strong>{walk.tStation}</strong>{lines.length > 0 && <span className="plan-meet-lines">{lines.map(line => line.id).join(" / ")} Line</span>}</p>}
           <p className="plan-meta">{meta}</p>
+          {/* a friend's link that didn't open brought you back to this walk: why, where you're looking (P3-7) */}
+          {linkNote && <p className="plan-link-note" role="status">{linkNote}</p>}
           {onPickDay && <button type="button" className="inline-link pick-day-link" onClick={onPickDay}>
             <Icon name="calendar" size={16}/>{plannedDay ? `Planned for ${planDays(new Date()).find(item => item.key === plannedDay)?.label ?? "a day"} · Change` : "Pick a day"}</button>}
           {onAddToList && <button type="button" className="inline-link pick-day-link" onClick={onAddToList}>
             <Icon name="bookmark" size={16}/>{inLists.length ? `In ${inLists.map(list => list.name).join(", ")} · Change` : "Add to a list"}</button>}
-          <PlanHours walk={walk} availability={availability} planDay={planDay} onSwap={step == null ? () => onFork([]) : null}/>
+          <PlanHours walk={walk} availability={availability} when={when} planDay={planDay} onSwap={step == null ? () => onFork([]) : null}/>
           {/* the first thing to do is get to stop 1, so Directions sits up here, not under the stops */}
           {routing}
           <WalkHero walk={walk} favorite={favorite} onOpen={() => onSelectStop(0)}/>
@@ -336,7 +383,7 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
       <div className="walk-strip-head" data-sheet-drag>
         <span className="walk-strip-badge" aria-hidden="true">{step + 1}</span>
         <div aria-live="polite">{/* only the stop is announced at each stretch, not the Help button beside it */}
-          <h2 id="walk-title">{here.name}</h2>
+          <h2 id="walk-title" tabIndex={-1}>{here.name}</h2>
           {/* the strip names where you're going, not where you are */}
           <small>Your next stop</small>
         </div>
@@ -428,18 +475,29 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
     </ol>}
 
     {/* Getting there: the T stop is where the group meets, then one Directions button to the first stop */}
-    {!walking && !complete && onHowItWorks && <section className="getting-there" aria-label="Help">
+    {/* none on a walk you logged: the help leads to Start walk, and a logged walk isn't walked again */}
+    {!walking && !complete && !loggedExcursion && onHowItWorks && <section className="getting-there" aria-label="Help">
       {/* the meeting T stop is already in the header ("Meet at Haymarket"): no second line saying it */}
       {onHowItWorks && <button type="button" className="inline-link how-link" onClick={onHowItWorks}>How a walk works</button>}
     </section>}
 
 
-    {!walking && loggedExcursion && onDeleteActivity && <div className="excursion-footer-actions">
-      <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>
-      <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>
+    {/* a walk you logged has no bar: Modify, then deleting it as the quiet last control on its page (O1) */}
+    {!walking && loggedExcursion && (onDeleteActivity ?? onDeleteWalk) && <>
+      <div className="excursion-footer-actions">
+        <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>
+      </div>
+      <div className="plan-delete-footer is-last">
+        <DeleteActivity key={recordId} label="Delete walk" onDelete={onDeleteActivity ?? onDeleteWalk} {...deleteConfirm}/>
+      </div>
+    </>}
+    {/* a walk you saved, or one you took opened from Profile: the bar is for walking it (X1, P3-4); deleting it, or taking
+        it out of your history, sits at the end of its page, one tap and its confirm */}
+    {!walking && !complete && !loggedExcursion && (onDeleteWalk || onDeleteActivity) && <div className="plan-delete-footer">
+      <DeleteActivity key={recordId} label={onDeleteWalk ? "Delete walk" : "Remove from your history"} onDelete={onDeleteWalk ?? onDeleteActivity} {...deleteConfirm}/>
     </div>}
 
-    {walking && arrived && <div className="plan-bar arrival-bar">
+    {walking && arrived && <div ref={trackPlanBar} className="plan-bar arrival-bar">
       {nextStop && <NextLeg stop={nextStop} minutes={legs[step]?.minutes ?? null}/>}
       <div className="arrival-actions">
         {/* at the last stop, End and Finish would mean the same thing: Finish alone */}
@@ -453,12 +511,15 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
               {savingCompletion ? "Saving…" : <><Icon name="check" size={18}/>Finish the walk</>}</button>}
       </div>
     </div>}
-    {complete && !walking && <div className="plan-bar">
+    {complete && !walking && <div ref={trackPlanBar} className="plan-bar">
       <button type="button" className="plan-secondary" onClick={onBack}>Done</button>
       <ShareResultButton title={walk.title} url={shareUrl} files={originalsFor(run)}
         text={resultShareText({ title: walk.title, favorite: pick, found: foundCount(walkFinds, found), total: walkFinds.length, voice: voiceOf(company) })}/>
     </div>}
-    {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !onDeleteActivity) && <div className="plan-bar">
+    {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !(onDeleteActivity ?? onDeleteWalk)) && <div ref={trackPlanBar} className={`plan-bar${!walking && resume ? " is-resume" : ""}`}>
+      {/* an ended walk: picking up where you stopped is the main action, so starting over can't happen by accident. It
+          comes first (read and focused first, on top when large text stacks the bar); CSS keeps it on the right otherwise */}
+      {!walking && resume && <button type="button" className="plan-primary" onClick={resume.onResume}>Resume walk</button>}
       {walking
         ? <><EndButton key={`end:${step}`} disabled={savingCompletion} onEnd={onEndWalk}/>
             {onNextTurn && !arrived && <button type="button" className="plan-secondary next-turn" onClick={onNextTurn}>
@@ -466,17 +527,14 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
         : resume ? <button type="button" className="plan-secondary" onClick={onAdvance}>Start over</button>
         : closedFirst ? null // Swap in the hours note is the way to change it; the bar keeps two buttons
         : <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>}
-      {/* an ended walk: picking up where you stopped is the main action, so starting over can't happen by accident */}
       {!walking && resume
-        ? <button type="button" className="plan-primary" onClick={resume.onResume}>Resume walk</button>
-        : !walking && onDeleteActivity
-        ? <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>
+        ? null
         // the first stop is shut right now: planning a day leads, and starting is still one tap away
         : closedFirst
         ? <><button type="button" className="plan-secondary" disabled={savingCompletion} onClick={onAdvance}>Start now</button>
             <button type="button" className="plan-primary" onClick={onPickDay}>Pick a day</button></>
         : <button type="button" className="plan-primary" disabled={savingCompletion} onClick={onAdvance}>
-            {!walking ? "Start walk" : hereLabel(company)}
+            {walking ? hereLabel(company) : onDeleteActivity ? "Walk it again" : "Start walk"}
           </button>}
     </div>}
   </div>;
@@ -525,22 +583,23 @@ function WalkHero({ walk, favorite, onOpen }) {
 
 // "Available now" on the walk page: the stop that would be shut or closing when you'd get there, starting now. Hours
 // come from Google; a stop without them is said to be unknown, never closed.
-function PlanHours({ walk, availability, planDay = null, onSwap }) {
+function PlanHours({ walk, availability, when, planDay = null, onSwap }) {
   const { status, stops } = availability;
   const checked = hoursCheckedNote(walk.hoursAsOf); // where the hours come from, so "open" never reads as live
-  if (checked && status !== "unknown") return <div className="plan-hours-wrap"><PlanHoursLine walk={walk} availability={availability} planDay={planDay} onSwap={onSwap}/>
+  if (checked && status !== "unknown") return <div className="plan-hours-wrap"><PlanHoursLine walk={walk} availability={availability} when={when} planDay={planDay} onSwap={onSwap}/>
     <p className="plan-hours-source">{checked}. Places change them, so check before a special trip.</p></div>;
-  return <PlanHoursLine walk={walk} availability={availability} planDay={planDay} onSwap={onSwap}/>;
+  return <PlanHoursLine walk={walk} availability={availability} when={when} planDay={planDay} onSwap={onSwap}/>;
 }
 
-function PlanHoursLine({ walk, availability, planDay = null, onSwap }) {
+function PlanHoursLine({ walk, availability, when, planDay = null, onSwap }) {
   const { status, stops } = availability;
   const then = planDay ? ` ${dayWord(planDay)}` : ""; // "when you'd get there on Sat"
   if (status === "good") return <p className="plan-hours is-good"><Icon name="check" size={14}/><span>{availabilityLabel("good", planDay)}: every stop with hours is open when you’d get there{then}</span></p>;
   if (status === "unknown") return <p className="plan-hours">{availabilityLabel("unknown", planDay)}: check before you go</p>;
   const index = stops.indexOf(status);
-  // closed right now, with no day picked, is browsing, not a broken walk: say it calmly and point to planning ahead
-  if (status === "closed" && !planDay) return <p className="plan-hours is-closes-soon">{walk.stops[index].name} is closed right now.
+  // closed, with no day picked, is browsing, not a broken walk: say it calmly and point to planning ahead. "Right now"
+  // only when it's shut now; one that's open now and shuts before you'd arrive says that (L3)
+  if (status === "closed" && !planDay) return <p className="plan-hours is-closes-soon">{walk.stops[index].name} {stopStatus(walk.stops[index].hours, when) === "closed" ? "is closed right now" : "will be closed by the time you get there"}.
     Pick a day to plan it for when it’s open.
     {onSwap && <button type="button" className="plan-swap" onClick={onSwap}>Swap {walk.stops[index].name}</button>}</p>;
   return <p className={`plan-hours is-${status}`}>{availabilityLabel(status, planDay)}: {walk.stops[index].name}

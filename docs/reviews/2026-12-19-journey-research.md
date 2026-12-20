@@ -35,6 +35,8 @@ Each journey lists: where Routable stands, three directions, the choice, and why
 - B. Intent-only (Walking with + time), no filters: rejected; it removes control.
 - **C. Keep intent first; add the live count to the filter button and removable chips (proposed, next).** Accessibility filters wait on real step-free data. Labelling unverified stops as accessible would be dishonest.
 
+> **Correction (lead, 19 Dec, Mobbin audit):** both were already built. The Filters sheet's button has read "Show N walks" since 29 Nov (`5e3429f`), and active filters have shown as removable chips since the first commit. So this finding changed nothing. See `docs/reviews/2026-12-19-mobbin-usage-audit.md` §5.
+
 ### Planning (Pick a place)
 **Today:** one or two anchors, reasons in two lines, undo, up/down plus drag. **Gap:** "popularity" means "appears in many walks" (plan §3 forbids calling it popularity). Weights also differ from the plan.
 - **Proposed:** relabel to what it measures ("on N Routable walks") or drop it from the reason text. Keep the weights until fixtures show a better order. The plan's weights are a hypothesis, not data.

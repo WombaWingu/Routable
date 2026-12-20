@@ -3,6 +3,10 @@
 {
   "name": "routable",
   "compatibility_date": "2026-11-27",
+  // Keep all three: without them a deploy switches routable.boston-routable.workers.dev back on.
+  "routes": [{ "pattern": "ontheway.one", "custom_domain": true, "previews_enabled": true }],
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./out",
     "not_found_handling": "404-page"

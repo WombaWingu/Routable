@@ -1,4 +1,6 @@
-# Routable
+# ontheway
+
+Called Routable until 20 Dec 2026. The app is live at https://ontheway.one. The old name stays only in names nobody reads (DESIGN.md › Copy); never rename the storage keys.
 
 Before building or changing UI, read DESIGN.md.
 

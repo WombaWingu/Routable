@@ -5,6 +5,7 @@
 import { Icon } from "./icons";
 import { useEffect, useRef, useState } from "react";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
+import { CARD_PHOTOS_MAX } from "../lib/api-budget.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
 import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
@@ -89,7 +90,7 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
     </section>}
     {/* who you're with sits on the heading's line: one compact picker, still answered before Near me / Pick a place */}
     <div className="what-now-head">
-      <h1 id="what-now-title">Find a walk</h1>
+      <h1 id="what-now-title" tabIndex={-1}>Find a walk</h1>
       <CompanyPicker company={company} onCompany={onCompany}/>
     </div>
     <div className="what-now-actions">
@@ -248,7 +249,7 @@ function ThirdStops({ thirds, next, onPick, building, buildError, slow, onStartT
 // nearby, clearly marked as not a Routable walk. Too little nearby: hand over to Google Maps rather than invent a walk.
 function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
   return <div className="build-here">
-    <p>Routable doesn’t have a walk near {start.placeId ? start.name : "you"} yet. Want one put together from places nearby?</p>
+    <p>There’s no ontheway walk near {start.placeId ? start.name : "you"} yet. Want one put together from places nearby?</p>
     <div className="build-here-intents" role="group" aria-label="What for">
       {INTENTS.map(([id, label]) => <button key={id} type="button" className="chip" aria-pressed={build?.intent === id}
         aria-busy={build?.intent === id && build.status === "building"} disabled={build?.status === "building"} onClick={() => onBuild(id)}>
@@ -258,7 +259,7 @@ function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
       <a href={build.mapsLink} target="_blank" rel="noreferrer">Look in Google Maps <Icon name="external" size={13}/></a></p>}
     {build?.status === "error" && <p className="start-here-error" role="alert">Couldn’t reach Google’s places. Try again in a moment.</p>}
     {popular.length > 0 && <>
-      <p className="build-here-or">Or one of the walks people like most:</p>
+      <p className="build-here-or">Or one of these walks:</p>
       <ul className="search-empty-walks">{popular.map(walk => <li key={walk.id}>
         <button type="button" className="inline-link" onClick={() => onOpenWalk(walk.id)}>{walk.title}<small>{walk.area}</small></button>
       </li>)}</ul>
@@ -268,7 +269,7 @@ function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
 
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
   tab = "all", favoriteIds = new Set(), whatNow = null, startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [],
-  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic, planDay = null, daySlot = null, friendsSlot = null }) {
+  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic, planDay = null, daySlot = null, friendsSlot = null, notice = null, linkLine = "" }) {
   // Picking where you are: the search shows places only, so a walk card can't be mistaken for "here".
   const placesOnly = picking && query;
   // searching for something: the planner steps aside, walks answer first and places follow
@@ -278,6 +279,9 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
   // so narrowing a search never turns the same label red.
   const quietClosed = mostlyClosed([...(availability?.keys() ?? [])].map(id => ({ id })), statusOf);
   return <section className="route-list" aria-label="What now and walks">
+    {/* what just happened comes first: lower down, the tab bar covers it on a phone */}
+    {notice && <p className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}
+    {linkLine && <p className="routes-status" role="status">{linkLine}</p>}
     {!searching && whatNow}
     {status && <p className="routes-status" role="status">{status}</p>}
     {scopeBar}
@@ -288,7 +292,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     {!placesOnly && <>
     {friendsSlot}
     <div className="list-head">
-      <h2 id="more-walks" className="list-title">{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}{companyNote && ` · ${companyNote}`}</span></h2>
+      <h2 id="more-walks" className="list-title" tabIndex={-1}>{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}{companyNote && ` · ${companyNote}`}</span></h2>
       {listControl}
     </div>
     {/* under the Day picker it answers to: the start time and what the hours mean on another day, and that day's events */}
@@ -338,7 +342,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
             : <>No walks or places match <b>“{query}”</b>.</>}</p>
           <button type="button" className="plan-secondary" onClick={onClear}>Clear search</button>
           {suggestions.length > 0 && <>
-            <h3>Popular walks instead</h3>
+            <h3>Walks to try instead</h3>
             <ul className="search-empty-walks">{suggestions.map(walk => <li key={walk.id}>
               <button type="button" className="inline-link" onClick={() => onOpen(walk.id)}>{walk.title}<small>{walk.area}</small></button>
             </li>)}</ul>
@@ -366,6 +370,7 @@ export function RouteSketch({ walk, favorite }) {
 // Logged excursions show a photo the user uploaded. Premade walks show their first stop's Google photo: one per card,
 // loaded only when the card nears the screen (each one is billed). Until it loads, or when there's no photo, the card
 // shows the route drawing.
+const cardCovers = new Set(); // the places whose photo a card has asked for, this page load (CARD_PHOTOS_MAX)
 function CardPhoto({ walk, favorite }) {
   const box = useRef(null);
   const [photo, setPhoto] = useState(null);
@@ -382,6 +387,8 @@ function CardPhoto({ walk, favorite }) {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
       if (!userExcursion) {
+        if (!cardCovers.has(coverId) && cardCovers.size >= CARD_PHOTOS_MAX) return; // past the cap: its sketch stays
+        cardCovers.add(coverId);
         fetchPlacePhoto(coverId).then(found => { if (active && found) setPhoto(found); }).catch(() => {});
         return;
       }

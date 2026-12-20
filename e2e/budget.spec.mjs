@@ -1,4 +1,4 @@
-import { test, expect } from "./test.mjs";
+import { test, expect, saturdayAt } from "./test.mjs";
 
 // Google calls per journey, counted by the mock exactly as live Google would bill them (lib/api-budget.mjs).
 // Super Plan §5: a cost ceiling per journey, and no calls for pan/zoom, the feed or merely opening Profile.
@@ -21,6 +21,31 @@ test("discover: open the app and browse the walks", async ({ page }) => {
   // $0.30: today's measured cost (each card photo = a Place Details + a photo). The plan's target is lower; which way
   // to get there (sketches on list cards, or our own licensed photos) is the founder's call: docs/reviews/2026-12-19-gap-analysis.md
   record("discover", await calls(page), 0.30);
+});
+
+// P3-3 and the re-check's clock judgement: the pinned noon hid that the list ordered by what's open at 07:00 and 22:00
+// put a 13th card photo in view ($0.312). The ceiling holds at any hour: list cards load at most 12 photos.
+for (const hour of [7, 22]) test(`discover at ${String(hour).padStart(2, "0")}:00: within the same ceiling`, async ({ page }) => {
+  await page.clock.setFixedTime(saturdayAt(hour));
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await page.mouse.wheel(0, 2500);
+  await page.waitForTimeout(2500);
+  const counts = await calls(page);
+  record(`discover at ${hour}:00`, counts, 0.30);
+  expect(counts.details ?? 0).toBeLessThanOrEqual(12);
+  expect(counts.photos ?? 0).toBeLessThanOrEqual(12);
+});
+
+test("browsing every walk in the list still loads at most 12 card photos", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await page.mouse.move(200, 500);
+  for (let i = 0; i < 30; i++) { await page.mouse.wheel(0, 800); await page.waitForTimeout(120); }
+  await page.waitForTimeout(1500);
+  const counts = await calls(page);
+  record("discover, the whole list", counts, 0.30);
+  await expect(page.locator(".route-card .route-sketch").first()).toBeVisible(); // past the cap, a card keeps its sketch
 });
 
 test("zoom and pan the map: free", async ({ page }) => {

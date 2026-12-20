@@ -13,7 +13,7 @@ import { Inserter } from "../lib/ranking.mjs";
 import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
 import { MAP_STYLES, routeTheme } from "../lib/map-style.mjs";
 import { useResolvedTheme } from "./theme";
-import { DEFAULT_PROFILE_AVATARS, isPresetAvatar, presetAvatarPath, validateProfileAvatar } from "../lib/profile-avatar.mjs";
+import { DEFAULT_PROFILE_AVATARS, avatarRefusal, isPresetAvatar, presetAvatarPath, validateProfileAvatar } from "../lib/profile-avatar.mjs";
 import { TopoArt } from "./topo-art";
 import { HarborWater } from "./harbor-water";
 import Lenis from "lenis";
@@ -60,7 +60,7 @@ function Learned({ profile, walks, onForgetTaste, onUnhideAll }) {
   const hidden = profile.taste?.notFor ?? [];
   if (!detail.length && !hidden.length) return null;
   return <section className="learned card-block" aria-labelledby="learned-title">
-    <h2 id="learned-title">What Routable has learned</h2>
+    <h2 id="learned-title">What ontheway has learned</h2>
     <p className="learned-note">From walks you hearted or did. It picks “Right now” walks with it, and nothing else.</p>
     {detail.length > 0 && <ul className="learned-list">{detail.map(([category, item]) => <li key={category}>
       <span><strong>{category} walks</strong><small>Because you {item.hearts ? "hearted" : "walked"} {item.example}</small></span>
@@ -297,6 +297,11 @@ function dayLabel(iso) {
   if (days < 7) return d.toLocaleDateString("en-US", { weekday: "long" });
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
+// "Dec 12" (with the year when it isn't this year): which time you walked it, on its page and in its confirm
+export function walkedOn(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
+}
 const timeLabel = min => min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
 const round1 = n => Math.round(n * 10) / 10;
 
@@ -345,7 +350,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
 // ---------- page ----------
 export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
   nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onSample, onLogPast, sharedKeys = null, theme = "system", onTheme = null,
-  onDownload = null, onDeleteHistory = null, savedToAccount = false, onListToggle = null, onDeleteList = null, onForgetTaste = null, onUnhideAll = null }) {
+  onDownload = null, onDeleteHistory = null, savedToAccount = false, notice = null, onListToggle = null, onDeleteList = null, onForgetTaste = null, onUnhideAll = null }) {
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.name);
   const [draftAvatarPath, setDraftAvatarPath] = useState(avatarPath);
@@ -356,7 +361,11 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
   const [savingName, setSavingName] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [accountError, setAccountError] = useState("");
+  // a refusal shows under the edit form, which can run past the tab bar at 320: bring it into view, as Log a walk does (P3-9)
+  const accountAlert = useRef(null);
+  useEffect(() => { if (accountError) accountAlert.current?.scrollIntoView({ block: "nearest" }); }, [accountError]);
   const close = useRef(null);
+  const noticeLine = useRef(null);
   const { ranking } = profile;
   // live completions and logged past walks in one list, by the day they happened
   const completions = useMemo(() => [...profile.completions].sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt))), [profile.completions]);
@@ -367,7 +376,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
 
   useEffect(() => {
     const opener = document.activeElement; // focus goes back here when Profile closes
-    close.current?.focus();
+    (noticeLine.current ?? close.current)?.focus(); // back from a delete: on the line that says what went
     const onKey = event => { if (event.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
     document.documentElement.classList.add("profile-open");
@@ -422,12 +431,20 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
     if (!file) return;
     try {
       validateProfileAvatar(file);
-      setDraftAvatarFile({ file, preview: URL.createObjectURL(file) });
+      setDraftAvatarFile({ file, preview: URL.createObjectURL(file), before: draftAvatarPath });
       setDraftAvatarPath(null);
       setAccountError("");
     } catch (error) {
       setAccountError(error.message);
     }
+  }
+
+  // the preview couldn't be drawn (a HEIC outside Safari, a broken file): refuse it now, back to the picture chosen before
+  function refuseUpload() {
+    URL.revokeObjectURL(draftAvatarFile.preview);
+    setAccountError(avatarRefusal(draftAvatarFile.file));
+    setDraftAvatarPath(draftAvatarFile.before);
+    setDraftAvatarFile(null);
   }
 
   function cancelEditing() {
@@ -488,10 +505,11 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                     </button>;
                   })}
                   <label className={`profile-avatar-option profile-avatar-upload${draftAvatarFile || (draftAvatarPath && !isPresetAvatar(draftAvatarPath)) ? " selected" : ""}`}>
-                    <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={chooseUpload}
+                    {/* no HEIC: Chrome and Firefox can't open it; iOS is expected to hand over a JPEG when HEIC isn't asked for (not yet checked on a device) */}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseUpload}
                       disabled={!canUploadAvatar}/>
                     {draftAvatarFile?.preview || (draftAvatarPath && !isPresetAvatar(draftAvatarPath) ? avatarUrl : null)
-                      ? <img src={draftAvatarFile?.preview ?? avatarUrl} alt="Custom profile preview"/>
+                      ? <img src={draftAvatarFile?.preview ?? avatarUrl} alt="Custom profile preview" onError={draftAvatarFile ? refuseUpload : undefined}/>
                       : <span><strong>+</strong><small>{canUploadAvatar ? "Your photo" : "Sign in to upload"}</small></span>}
                   </label>
                 </div>
@@ -507,7 +525,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                 onClick={beginEditing} aria-label="Edit profile"><Icon name="pencil" size={15}/></button>
             </div>}
         {nameLoading && <p role="status">Loading your display name…</p>}
-        {(accountError || nameError) && <p className="editor-error" role="alert">{accountError || nameError}</p>}
+        {(accountError || nameError) && <p ref={accountAlert} className="editor-error" role="alert">{accountError || nameError}</p>}
         <p className="profile-where">Boston, MA</p>
         <div className="profile-account-actions">
           {onSignOut
@@ -541,9 +559,10 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
           <div><span>Walking</span><strong>{timeLabel(thisMonth.minutes)}</strong></div>
           <div><span>Walks</span><strong>{thisMonth.plans}</strong></div>
         </div>
-        <div className="month-chart" role="img" aria-label={`Miles walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
-          {months.map((m, i) => <div key={m.label} className="month-bar">
-            <span className={i === months.length - 1 ? "now" : ""} style={{ height: `${Math.max(4, (m.miles / maxMiles) * 100)}%` }} title={`${m.miles} mi`}/>
+        {/* focusable, so the arrow keys can scroll it when large text makes it wider than the card */}
+        <div className="month-chart" role="img" tabIndex={0} aria-label={`Miles walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
+          {[...months].reverse().map((m, i) => <div key={m.label} className="month-bar">
+            <span className={i === 0 ? "now" : ""} style={{ height: `${Math.max(4, (m.miles / maxMiles) * 100)}%` }} title={`${m.miles} mi`}/>
             <small>{m.label}</small>
           </div>)}
         </div>
@@ -554,6 +573,8 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
           <h2 id="feed-title">Activity</h2>
           {onLogPast && <button type="button" className="plan-secondary feed-log" onClick={onLogPast}><Icon name="plus" size={16}/>Log a past walk</button>}
         </div>
+        {/* after a delete from a walk you opened here: back here, and one quiet line says what went (research R14) */}
+        {notice && <p ref={noticeLine} tabIndex={-1} className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}
         {completions.length === 0
           ? <div className="feed-empty">
               <Icon name="route" size={28}/>
@@ -604,7 +625,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
       </section>
 
       {(completions.length > 0 || profile.customWalks?.length > 0 || profile.favorites?.length > 0) && (clearing
-        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from Routable (not from your camera roll). It can’t be undone.`}
+        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). It can’t be undone.`}
             action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
             onConfirm={async () => {
               setClearing(false);

@@ -1,6 +1,12 @@
 # Durability and trust: experience directions
 
 **Date:** 2026-12-19 · **Role:** product design · **Status:** decided. The founder adopted all eight recommendations on 2026-12-19 ("Yes, all eight"). The lead accepted the four DESIGN.md changes in section 11; each is written into DESIGN.md with the code that implements it.
+**Amended 19 Dec** by the walking-bar spec (`2026-12-19-walking-bar.md`, section 12) and the founder's decision 16 ("Yes, both"):
+1. A walk that was on, reopened within 12 hours, reopens in the walk itself. The walk page with Resume walk / Start over stays for walks that were ended (9.1, step 4).
+2. The End panel opened from the walking bar is titled "End {walk}".
+3. "Walk ended at {stop}" names the last stop reached.
+4. The sign-out check (2A) also names a walk that's on: "{walk} is on. Signing out ends it."
+
 **Programme:** P0 wave 2, dev-cycle Step 3. This is the user-facing side of R1.7 and R1.8 (concurrency-safe persistence) and R7 (walks that end early), and it touches R9 (Your Boston) and R14 (finish-card load, small screens).
 **Method:** the Design Arc method, run by hand, because Design Arc and SVG Lab aren't installed. Wireframes are HTML sheets. Concept mocks are HTML and CSS on the real Harbor tokens and the self-hosted Young Serif, rendered with headless Playwright. The impeccable critique ran as a degraded, delegated single-context run (section 10).
 **Companion:** the engineer's `docs/designs/2026-12-19-p0-sync-foundation.md` did not exist when this was written. Record states below follow the research doc's §0 (`in_progress`, `completed`, `ended_early`, `logged`) and need aligning with whatever that spec names them.
@@ -74,6 +80,8 @@ There are five moments, each on a phone in the street or right after:
 ## 3. Patterns from other products
 
 Sources are Mobbin iOS and web journeys viewed on 19 Dec 2026 (complete flows unless marked). **Observed** means seen in the screens. **Inferred** means my reading of why.
+
+> **Correction (lead, 19 Dec, Mobbin audit):** not complete flows. Mobbin sends back only some of each flow's screens as preview images. These 17 calls listed 299 screens and returned 183, so most flows here were seen in part. See `docs/reviews/2026-12-19-mobbin-usage-audit.md` §4.3, §4.5 and §5.
 
 ### Activities that end early or get interrupted
 - **Strava, "Completing an activity"** ([flow](https://mobbin.com/flows/43164ca7-ef57-4eab-a081-8c12407234bc)). Observed: Pause leads to a save form with Resume. A 0.01 km, 10-second run is saved and listed with its real figures. **"Cropping an activity"** ([flow](https://mobbin.com/flows/c2eaae31-3f66-4e5c-869a-5cfb2d6589ab)) trims the start and end afterwards.
@@ -314,7 +322,7 @@ Words never used for walks: failed, missed, incomplete, abandoned, partial, "x o
 **Flow.**
 1. Profile → Sign out. The button turns into "Signing out…" (disabled) while the outbox flushes, for up to 3 s.
 2. Then one of:
-   - (a) **Everything is in the account and no photos are kept only in this browser:** sign out (local scope). Clear every Routable key for this person from this browser: profile, walk session, photos, finds, outbox, caches. Theme and map-key preferences stay. Land on the welcome with the toast. **No confirmation.**
+   - (a) **Everything is in the account and no photos are kept only in this browser:** sign out (local scope). Clear every Routable key for this person from this browser: profile, walk session, photos, finds, outbox, caches. Theme and map-key preferences stay, and so do the usage-data switch and whether its first-launch line was seen (`rt2:analytics`, `rt2:analytics:told`), or someone's Off would turn back on. So does a usage-data erase the server hasn't confirmed (`rt2:analytics:forget`), or it would be forgotten. Land on the welcome with the toast. **No confirmation.**
    - (b) **Unsynced items:** a ConfirmStep (danger-soft) names the first walk and counts the rest. It has a "Try saving it again" link. Actions: "Sign out and remove it" (danger, first) and "Stay signed in" (focused).
    - (c) **Offline:** as (b), with the offline sentence.
    - (d) **Photos kept only in this browser** (until R2 decides photo sync): "Save {n} photos" (primary; Web Share with files, or a download), "Sign out without them" (danger), "Cancel". If (b) and (d) both apply, the walk sentence comes first and the photos sentence second.
@@ -420,8 +428,8 @@ Kept: the account, display name, username, avatar, friends, blocks, group member
 
 | Where | Text |
 |---|---|
-| Account body | This deletes, from your account and every phone you're signed in on: every walk you finished, ended early or logged, with its photos · your favorites, rankings, saved walks, planned days and lists · walks you shared with friends. Your account, name and friends stay. Your camera roll isn't touched. A phone that's offline deletes them when it next connects. This can't be undone. |
-| Guest body | This deletes everything Routable keeps in this browser: every walk you finished or ended early, with its photos · your favorites, rankings, saved walks, planned days and lists. Your camera roll isn't touched. This can't be undone. |
+| Account body | This deletes, from your account and every phone you're signed in on: every walk you finished, ended early or logged, with its photos · your favorites, rankings, saved walks, planned days and lists · walks you shared with friends. It also deletes the usage data sent about you so far. Your account, name and friends stay. Your camera roll isn't touched. A phone that's offline deletes them when it next connects. This can't be undone. |
+| Guest body | This deletes everything Routable keeps in this browser: every walk you finished or ended early, with its photos · your favorites, rankings, saved walks, planned days and lists. It also deletes the usage data sent about you so far. Your camera roll isn't touched. This can't be undone. |
 | Link | Download my walks first |
 | Buttons | Delete my walk history (danger, first) · Cancel (focused) |
 | Busy | Deleting… |
