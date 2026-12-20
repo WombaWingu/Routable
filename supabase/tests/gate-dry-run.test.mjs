@@ -25,7 +25,7 @@ const day = k => { const t = new Date(`${gateDay}T12:00:00Z`); t.setUTCDate(t.ge
 // its own person until its walk makes a guest, spec §4 "Person and browser"; they have no walks). Different
 // walk: G1, A3, G7, G8b, A10, A11, A15, G18, N. Inside 30 days: all but A2, A12 and G18 (first walk 30 days back).
 // Which walks count for a tester (decision 19, founder, 19 Dec): every walk on or after the code's enrolment day (the
-// first day any of its browsers or accounts carried it), by any of them: T3's walk after signing back in and T8's before
+// first day the code was carried, its personal link's opening included), by any guest or account that carried it: T3's walk after signing back in and T8's before
 // the code was re-entered count. T18's walk from before it opened its link doesn't, so its enrolment walk is its first
 // walk, not a return (without the floor: 8 + T7). All traffic has no floor: G18 returned.
 // "Unprompted" is the memo's (H1, the lead's call, 19 Dec): no team prompt, by person or by code, dated from the unit's

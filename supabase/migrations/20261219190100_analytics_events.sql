@@ -397,8 +397,10 @@ from starts s left join ends e using (walk_session);
 
 -- Who a population counts (D2, D3, review F30): enrolled testers by code, so a tester's devices and sessions count once
 -- (a person belongs to a code once any of their events carried it); all traffic by person. Which walks count for a
--- tester (decision 19, founder, 19 Dec): every walk started on or after the code's enrolment day, the first day any of
--- its browsers or accounts carried it (counts_from), by any of them; all traffic counts every walk (counts_from null).
+-- tester (decision 19, founder, 19 Dec; worded "guests and accounts" in the memo, P4-8): every walk started on or after
+-- the code's enrolment day by any guest or account that carried the code. The enrolment day (counts_from) is the first
+-- day any event carried it, the personal link's opening included: a new tester's browser records it just before its walk
+-- makes the guest, and that browser has no walks of its own. All traffic counts every walk (counts_from null).
 create or replace view analytics.units as
 select distinct 'enrolled testers'::text as population, t.code as unit, r.person_id,
   min(r.occurred_on) over (partition by t.code) as counts_from
@@ -622,8 +624,8 @@ select p.population,
   case p.population when 'all traffic' then 'FORGEABLE (re-check L5, P4-10): anyone with the publishable key can add these events, so this '
     'row is a lower bound on trouble, never evidence; the enrolled-tester row is the gate. ' else '' end ||
   'existence, not a rate: counts with their denominators; window-open cases included; the two of_which counts can overlap '
-    '(a tester counts under every cue they started from); a tester''s walks count from the enrolment day, the first day any of '
-    'their browsers or accounts carried the code, by any of them (decision 19); unprompted: no team prompt dated from the '
+    '(a tester counts under every cue they started from); a tester''s walks count from the enrolment day, the first day the '
+    'code was carried, by any guest or account that carried it (decision 19); unprompted: no team prompt dated from the '
     'first walk''s day through the start''s day; final from 8 February 2027 (an event dated 31 January can arrive up to 7 February)' as reading
 from (values ('enrolled testers'), ('all traffic')) p(population)
 cross join today
@@ -631,7 +633,7 @@ left join firsts f on f.population = p.population
 left join seconds s on s.population = f.population and s.unit = f.unit
 left join off o on o.population = f.population and o.unit = f.unit
 group by p.population, today.d;
-comment on view analytics.gate_2027_01_31 is 'v1 2026-12-19 (decided): the memo''s gate (D2), enrolled testers by code (D3): finished a walk; then started a different walk on a later Boston day, unprompted (no team prompt dated from the first walk''s day through the start''s day), by 31 January 2027. A tester''s walks count from the enrolment day, the first day any of their browsers or accounts carried the code, by any of them (decision 19). Existence, not a rate.';
+comment on view analytics.gate_2027_01_31 is 'v1 2026-12-19 (decided): the memo''s gate (D2), enrolled testers by code (D3): finished a walk; then started a different walk on a later Boston day, unprompted (no team prompt dated from the first walk''s day through the start''s day), by 31 January 2027. A tester''s walks count from the enrolment day, the first day the code was carried, by any guest or account that carried it (decision 19). Existence, not a rate.';
 
 -- Beside the gate (decision 19): per enrolled code, its enrolment day, how many people (accounts and guests) and browsers
 -- it covers, and how often it was entered from the link or re-entered in Profile. A code covering more people than one
