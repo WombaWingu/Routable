@@ -379,7 +379,6 @@ test("AC-3 signed in: no log_events and no analytics_installs until the sentence
 test.describe("320×568 with 200% text", () => {
   test.use({ viewport: { width: 320, height: 568 } });
   test("AC-1 a new guest, from Welcome: the line is whole above the tabs", async ({ page }) => {
-    defect("D2: at 320 px with 200% text the list keeps Welcome's scroll, so a new guest's line sits above the window, unseen, and nothing is sent");
     const { server } = await usageServer(page);
     await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; }));
     await page.goto("/");

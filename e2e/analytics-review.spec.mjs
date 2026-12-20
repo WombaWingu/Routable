@@ -4,7 +4,7 @@
 // answered on the page, nothing leaves the machine.
 import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
-import { alreadyTold, expect, test, usagePage, usageServer } from "./usage.mjs";
+import { alreadyTold, expect, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 
 test.use(usagePage);
 
@@ -305,4 +305,24 @@ test("S1: back after 31 minutes hidden: a new app open with its own app_opened, 
   await expect.poll(async () => { const second = (await opens())[1]; return [second[0], second.slice(1).sort()]; }).toEqual(["app_opened", SHOWN]);
   const reopened = (await recorded(page, server)).filter(event => event.name === "app_opened").map(event => event.props);
   expect(reopened).toEqual([{ entry: "direct", first_on_device: true }, { entry: "direct", first_on_device: false }]);
+});
+
+// ---- D2 / C10: the planner opens at its own resting place after Welcome, never at Welcome's scroll -------------------------
+test.describe("320×568 with 200% text", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+  test("D2: a newcomer through Welcome lands on the list where a direct open does (the sheet at peek), with the line on screen", async ({ page }) => {
+    const { server } = await usageServer(page);
+    await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; }));
+    await page.goto("/");
+    await page.mouse.move(160, 300);
+    for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 300);              // Welcome is longer than the window at 200%
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    await page.getByRole("button", { name: "See the walks" }).click();
+    await expect(page.locator("#what-now-title")).toBeAttached();
+    await page.waitForTimeout(800);                                         // the sheet has come to rest
+    const [y, peek] = await page.evaluate(() => [scrollY, document.querySelector(".sheet-peek-mark").offsetTop]);
+    expect(Math.abs(y - peek)).toBeLessThanOrEqual(2);
+    await expect(page.getByText(SENTENCE)).toBeInViewport();
+    await expect.poll(() => server.sent.length, { timeout: 5000 }).toBeGreaterThan(0);   // seen for a second, so it goes
+  });
 });

@@ -92,9 +92,11 @@ const scrollBehavior = () => globalThis.matchMedia?.("(prefers-reduced-motion: r
 
 // Moving the sheet from code (handle taps, opening a walk, search): the page's scroll snapping can catch a smooth scroll
 // at the wrong resting point, or a smooth scroll can stall, so snapping is off for the move and the page lands exactly
-// on `top` at the end. Finger drags still snap natively.
+// on `top` at the end. Finger drags still snap natively. `to` may be a function, for a resting place that can move on the
+// way there (the usage line raises the sheet's rest just after the first paint): the page lands where it is by then.
 let sheetMove = 0;
-function scrollSheetTo(top, instant = false) {
+function scrollSheetTo(to, instant = false) {
+  const at = () => typeof to === "function" ? to() : to, top = at();
   const root = document.documentElement;
   const move = ++sheetMove;
   const there = Math.abs(window.scrollY - Math.max(0, Math.min(top, root.scrollHeight - root.clientHeight))) <= 2;
@@ -107,7 +109,8 @@ function scrollSheetTo(top, instant = false) {
     window.removeEventListener("scrollend", land);
     clearTimeout(timer);
     if (move !== sheetMove) return; // a newer move took over
-    if (Math.abs(window.scrollY - top) > 2) window.scrollTo(0, top);
+    const end = at();
+    if (Math.abs(window.scrollY - end) > 2) window.scrollTo(0, end);
     root.style.scrollSnapType = "";
   };
   if (there) return land(); // nothing will scroll, so no scrollend: don't leave one waiting for the next scroll
@@ -1079,7 +1082,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }
   // Coming back to the list (or first load) rests at peek, not closed.
   useLayoutEffect(() => {
-    if (view === "list" && window.scrollY < 2) scrollSheetTo(peekY(), true);
+    if (view === "list" && window.scrollY < 2) scrollSheetTo(peekY, true);
     if (view === "directions") scrollSheetTo(peekY());
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   // The map's bottom buttons ride up with the sheet, so they're never under it (direct transform writes, no re-render).

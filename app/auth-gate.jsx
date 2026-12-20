@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { WelcomeScene } from "./welcome-scene";
 import { hasStoredProfile } from "../lib/profile-store.mjs";
@@ -169,6 +169,9 @@ function Welcome({ client, startupError, onGuest, initialMode = null }) {
   const alert = (error || startupError) && <p className="editor-error" role="alert">{error || startupError}</p>;
 
   const card = useRef(null);
+  // Welcome hands over with the page at the top, so the planner rests its sheet at peek as on any first open; kept,
+  // Welcome's scroll (long at 320 px with 200% text) opened the list hundreds of px down (review D2/C10). Instant.
+  useLayoutEffect(() => () => window.scrollTo(0, 0), []);
   // opened straight on the form (from a guest's Sign in button): start in the email field
   useEffect(() => { if (initialMode) card.current?.querySelector("form input")?.focus(); }, [initialMode]);
   function choose(nextMode) {
