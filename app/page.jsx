@@ -199,6 +199,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [savingOuting, setSavingOuting] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState(null);
   const [planNotice, setPlanNotice] = useState("");
+  const [linkNotice, setLinkNotice] = useState(""); // a friend's link that didn't open, said on the walk in progress (P3-7)
   const [placeProfile, setPlaceProfile] = useState(null); // { placeId, fallback } for the place card   // shown on the plan right after saving it
   const savedOuting = useRef(null);
   const [building, setBuilding] = useState(false);
@@ -675,11 +676,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     url.searchParams.delete(name); // the link has done its job; later taps shouldn't reopen it
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   };
-  // A share link that can't open leaves the walk in progress to come back as it would have without the link (N5).
-  const linkFailed = message => {
+  // A share link that can't open leaves the walk in progress to come back as it would have without the link (N5); the
+  // list says why, and so does that walk's page when it's the one showing (P3-7).
+  const linkFailed = (reason, onList) => {
     linkAtLoad.current = null;
     pendingSession.current = undefined; // read again: the restore offers it with Resume
-    setWalksStatus(message);
+    setLinkNotice(reason);
+    setWalksStatus(onList);
   };
   // A walk shared by link (?share=<uuid>): open it as a preview anyone can walk, signed in or not. It's read through
   // walk_share_by_link only; a stopped share comes back empty and says so.
@@ -691,7 +694,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     dropParam("share");
     import("../lib/supabase.mjs").then(({ supabase }) => loadLinkShare(supabase, id)).then(share => {
       onLinkUsed(userId ?? "guest");
-      if (!share) { linkFailed("That walk isn’t shared anymore, so here are all the walks."); return; }
+      if (!share) { linkFailed("That walk isn’t shared anymore, so here’s the walk you were on.", "That walk isn’t shared anymore, so here are all the walks."); return; }
       const walk = shareToWalk(share);
       setLinkShare(share);
       walkOrigin.current = "link";
@@ -699,7 +702,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       changeRoute(walk.id);
       setView("detail");
       collapseSheet();
-    }).catch(() => { onLinkUsed(userId ?? "guest"); linkFailed("Couldn’t open that walk link. Here are all the walks."); });
+    }).catch(() => { onLinkUsed(userId ?? "guest"); linkFailed("Couldn’t open that walk link, so here’s the walk you were on.", "Couldn’t open that walk link. Here are all the walks."); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refreshSharedRoutes = useCallback(async () => {
@@ -1155,6 +1158,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setArrived(false);
     walkRun.current = null;
     setPlanNotice("");
+    setLinkNotice("");
     setSelected(null);
     setStep(null);
     setComplete(false);
@@ -2099,6 +2103,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             onNextTurn={nextTurn} savedWhere={savedWhere} onRetrySave={() => setSyncTry(value => value + 1)} navHidden={navHidden && Boolean(navLeg)} onShowNav={() => { setNavHidden(false); collapseSheet(); }}
             onDeleteActivity={selectedCompletionId ? deleteSelectedActivity : null}
             onDeleteWalk={!selectedCompletionId && profile.customWalks.some(item => item.id === walk.id) ? deleteSelectedCustomWalk : null}
+            linkNote={linkNotice || null}
             notices={<>
                 {planNotice && <p className="plan-notice" role="status"><Icon name="check" size={16}/>{planNotice}</p>}
                 {shareButton}
