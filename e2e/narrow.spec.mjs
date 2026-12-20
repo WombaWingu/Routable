@@ -31,3 +31,28 @@ for (const size of [175, 200]) test(`320px with ${size}% text: the list reflows,
   await profile.click();
   await expect(page.getByRole("dialog", { name: "You" })).toBeVisible();
 });
+
+// O4 (QA pass 3): at 200% text the share and heart buttons covered the end of the walk's title, at 320 and 390.
+const titleClear = page => page.evaluate(() => {
+  const h2 = document.querySelector("#walk-title"), range = document.createRange();
+  range.selectNodeContents(h2);
+  const words = [...range.getClientRects()], buttons = [...h2.parentElement.querySelectorAll("button")].map(b => b.getBoundingClientRect());
+  const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  return { overlaps: words.some(w => buttons.some(b => hit(w, b))), inside: words.every(w => w.right <= innerWidth), sameLine: Math.abs(buttons[0].top - h2.getBoundingClientRect().top) < 8 };
+});
+for (const [w, h] of [[320, 568], [390, 844]]) for (const walk of ["esplanade-sunset-loop", "freedom-trail-lite"]) {
+  test(`${w}px with 200% text: ${walk}'s title is never under its share and heart buttons`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto(`/?walk=${walk}`);
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await expect(page.locator("#walk-title")).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await titleClear(page)).toMatchObject({ overlaps: false, inside: true });
+  });
+}
+test("390px at 100% text: the share and heart buttons still sit beside the title", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await expect(page.locator("#walk-title")).toBeVisible();
+  expect(await titleClear(page)).toEqual({ overlaps: false, inside: true, sameLine: true });
+});

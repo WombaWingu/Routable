@@ -1467,8 +1467,9 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .map-text.area-hidden { visibility: hidden; }
 
 /* favorites: heart button (like YouTube / X), list tabs, heart on cards */
-.plan-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.plan-title-row h2 { flex: 1; min-width: 0; }
+/* the title keeps at least 10rem beside share and the heart; with larger text they drop under it, never over its end (O4) */
+.plan-title-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+.plan-title-row h2 { flex: 1 1 10rem; min-width: 0; overflow-wrap: break-word; }
 .heart-button { position: relative; display: grid; place-items: center; flex: 0 0 42px; height: 42px; margin-top: 2px; padding: 0; border: 1px solid var(--line);
   border-radius: 50%; background: var(--surface); color: var(--label-land); transition: color .15s, border-color .15s, background .15s; }
 @media (hover: hover) and (pointer: fine) { .heart-button:hover { color: var(--favorite); border-color: var(--favorite-soft); } }
