@@ -13,7 +13,7 @@ import { whatNowLine } from "../lib/what-now.mjs";
 import { RouteFilters } from "./route-filters";
 import { PlaceProfile } from "./place-profile";
 import { DirectionsPanel } from "./directions-panel";
-import { PlanDetail } from "./plan-detail";
+import { PastWalk, PlanDetail } from "./plan-detail";
 import { PlanEditor } from "./plan-editor";
 import { DayPicker, DayPlan } from "./day-row";
 import { EventsSection } from "./events-section";
@@ -1402,12 +1402,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
 
   function openWalk(id, expand = false, completionId = null, origin = "catalogue") {
     if (view === "list") rememberSearch();
-    if (!allWalks.some(item => item.id === id)) return false;
-    if (!changeRoute(id)) return true; // mid-walk: back on the walk in progress
+    // M2: a walk you took on a walk that's gone opens from its own record
+    const pastOnly = !allWalks.some(item => item.id === id) && profile.completions.some(item => item.id === completionId);
+    if (!pastOnly && !allWalks.some(item => item.id === id)) return false;
+    if (!changeRoute(pastOnly ? null : id)) return true; // mid-walk: back on the walk in progress
     returnTo.current = null;
     walkOrigin.current = origin;
     setSelectedCompletionId(completionId);
-    setView("detail");
+    setView(pastOnly ? "past" : "detail");
     setShowProfile(false);
     setShowFeed(false);
     if (expand) {
@@ -1434,13 +1436,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
 
   async function deleteSelectedActivity() {
     const activity = profile.completions.find(item => item.id === selectedCompletionId);
-    if (!activity || !walk) throw new Error("This activity could not be found.");
-    const logged = walk.category === "Logged excursion";
+    if (!activity) throw new Error("This activity could not be found.");
+    const logged = walk?.category === "Logged excursion"; // no walk: a past walk whose walk is gone (M2), only its record goes
     const activityId = activity.activityId ?? (logged ? walk.activityId : null);
     const marks = logged ? [walk.id, ...profile.completions.filter(item => item.walkId === walk.id).map(item => item.id)] : [activity.id];
     await deleteOnline(marks, async () => {
       if (!activityId) return;
-      await deleteLoggedExcursion({ activityId, photoPaths: activity.photoPaths ?? walk.photoPaths ?? [] });
+      await deleteLoggedExcursion({ activityId, photoPaths: activity.photoPaths ?? walk?.photoPaths ?? [] });
       void refreshSharedRoutes();
     });
     updateProfile(old => logged ? {
@@ -1452,8 +1454,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     } : {
       removed: [...new Set([...(old.removed ?? []), activity.id])],
       completions: old.completions.filter(item => item.id !== activity.id),
-      ranking: old.completions.filter(item => item.id !== activity.id).some(item => item.walkId === walk.id)
-        ? old.ranking : old.ranking.filter(id => id !== walk.id),
+      ranking: old.completions.filter(item => item.id !== activity.id).some(item => item.walkId === activity.walkId)
+        ? old.ranking : old.ranking.filter(id => id !== activity.walkId),
     });
     landAfterDelete(logged ? `Deleted ${walk.title}.` : `Removed your ${walkedOn(activity.completedAt)} walk from your history.`);
   }
@@ -1955,6 +1957,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     ? [walk.stops[step].point, walk.stops[step + 1]?.point].filter(Boolean) : null, [walkPhase, walk, step]); // by id: re-frame only when the walk changes, not on every rebuild
   const MapView = googleMapRenders && !mapFailed ? GoogleBostonMap : BostonMap;
   // Share with friends: the walk you just finished, or a finished one opened from Profile
+  const pastFrame = useMemo(() => view === "past" ? profile.completions.find(item => item.id === selectedCompletionId)?.path ?? null : null,
+    [view, profile.completions, selectedCompletionId]); // M2: the map frames where you walked
   const selectedCompletion = selectedCompletionId ? profile.completions.find(item => item.id === selectedCompletionId) ?? null : null;
   const shareCompletion = !walk || social.status !== "ready" ? null
     : complete ? profile.completions.find(item => item.walkId === walk.id)
@@ -2039,7 +2043,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : null}
         onLocate={() => setFollowing(value => !value)}
         activeWalkId={view === "detail" ? selectedWalkId : view === "edit" ? draftWalk?.id ?? null : null} onOpenWalk={openWalk} /* editing keeps a walk open, so the map frames the draft instead of jumping back to all of Boston */
-        legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : walkFrame)}
+        legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : view === "past" ? pastFrame : walkFrame)}
         highlight={selectedPlace}
         doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
         onPlaceClick={openPlace} directions={directionsMap}
@@ -2067,7 +2071,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     <div className="sheet-spacer" aria-hidden="true"><span ref={peekMark} className="sheet-peek-mark"/></div>
 
     <section id="sheet" tabIndex={-1} className="bottom-sheet" ref={sheet} inert={overlay} aria-label={view === "edit" ? "Edit walk" : undefined}
-      aria-labelledby={view === "detail" ? "walk-title" : view === "list" ? "more-walks" : view === "directions" ? "directions-title" : undefined}
+      aria-labelledby={view === "detail" || view === "past" ? "walk-title" : view === "list" ? "more-walks" : view === "directions" ? "directions-title" : undefined}
       onPointerDown={walkPhase === "walking" || walkPhase === "arrived" ? dragWalkSheet : undefined}>
       {walkPhase === "walking" || walkPhase === "arrived"
         ? <button type="button" className="sheet-handle" data-sheet-drag aria-expanded={!sheetPeek}
@@ -2090,6 +2094,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
               onInvite={userId ? () => setInviteOpen(true) : null} onLeave={leaveThisLobby} onRemove={removeFromThisLobby}/>}
             building={building} error={routeError}
             savingOuting={savingOuting} saveFeedback={saveFeedback}/>
+        : view === "past" && selectedCompletion
+        ? <PastWalk completion={selectedCompletion} onBack={() => { setView("list"); collapseSheet(); }} onRemove={deleteSelectedActivity}/>
         : view === "detail" && walk
         ? <PlanDetail walk={walk} when={walkWhen(walk, when)} planDay={planDay} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
             complete={complete} selected={selected}

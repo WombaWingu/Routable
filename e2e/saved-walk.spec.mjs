@@ -247,3 +247,26 @@ test("a logged walk's delete confirm says its photos and shares go too", async (
   await page.getByRole("button", { name: /^Delete$/ }).click();
   await expect(page.getByRole("dialog", { name: "You" }).getByRole("status").filter({ hasText: "Deleted Harbor stroll." })).toBeVisible();
 });
+
+// M2 (re-check of pass 4): a walk you took on a walk that's gone (your saved walk deleted since, a catalogue walk
+// retired) did nothing when tapped in Profile. Decision 10 keeps past walks, so it opens a view of its own record:
+// no "Walk it again" with no walk to walk, and Remove from your history.
+test("M2: a past walk whose walk no longer exists opens from its record, and can be removed", async ({ page }) => {
+  const gone = { ...twice[0], id: "done-gone", walkId: "custom:gone", title: "Harbor at dusk", area: "Your walk", category: "Custom walk",
+    comments: "Windy on the pier", path: [[42.3601, -71.0505], [42.3588, -71.0493]] };
+  await seed(page, { completions: [gone], customWalks: [] });
+  await page.goto("/");
+  await openFromProfile(page, "Harbor at dusk");
+  const sheet = page.locator("#sheet");
+  await expect(sheet.getByRole("heading", { name: "Harbor at dusk" })).toBeVisible();
+  await expect(sheet).toContainText("Dec 12");
+  await expect(sheet).toContainText("1.5 mi");
+  await expect(sheet).toContainText("Windy on the pier");
+  await expect(page.getByRole("button", { name: /Walk it again|Start walk/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove from your history" }).click();
+  await page.getByRole("button", { name: /^Remove$/ }).click();
+  await expect(page.getByRole("dialog", { name: "You" }).getByRole("status").filter({ hasText: "Removed your Dec 12 walk from your history." })).toBeVisible();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+  expect(stored.completions).toEqual([]);
+  expect(stored.removed).toContain("done-gone");
+});

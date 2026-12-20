@@ -13,7 +13,7 @@ import { LEG_MODES, LONG_WALK_M, bikeNotQuicker, navSteps } from "../lib/legs.mj
 import { LINES, RouteSketch, lineChipColors, lineFamily, duration, costLabel } from "./route-list";
 import { groupOf, suggestRoutes } from "../lib/suggest.mjs";
 import { onTheme } from "../lib/suggest-data.mjs";
-import { ActivityPhotos, RouteThumb } from "./profile";
+import { ActivityPhotos, RouteThumb, walkedOn } from "./profile";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
 import { findsForLeg, findsForWalk, foundCount, loadFound, shrinkPhoto } from "../lib/finds.mjs";
@@ -151,6 +151,37 @@ function DeleteActivity({ label, onDelete, ask = null, detail = null }) {
 // A T line's chip: its color, with dark text where white wouldn't be readable (Orange, Silver).
 function tChipColors(lineId) {
   return lineChipColors(lineId);
+}
+
+// M2: a walk you took on a walk that's gone (your saved walk deleted since, a catalogue walk retired). Decision 10 keeps
+// it, so it opens from its own record: what you walked and when, and taking it out of your history. No "Walk it again",
+// with no walk to walk.
+export function PastWalk({ completion: c, onBack, onRemove }) {
+  const date = walkedOn(c.completedAt);
+  return <div className="plan-detail past-walk">
+    <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>All walks</button>
+    <section className="activity excursion-detail-card" aria-labelledby="walk-title">
+      <header>
+        <div>
+          <small>{[date, c.area].filter(Boolean).join(" · ")}</small>
+          <h2 id="walk-title" tabIndex={-1}>{c.title}</h2>
+        </div>
+      </header>
+      <div className="activity-stats">
+        <div><span>Distance</span><strong>{c.miles} mi</strong></div>
+        <div><span>Stops</span><strong>{c.stops}</strong></div>
+        <div><span>Walking</span><strong>{minutesLabel(c.minutes)}</strong></div>
+      </div>
+      {c.tStation && <span className="t-chip" style={tChipColors(c.tLines?.[0])}><Icon name="train" size={14}/>{c.tStation}</span>}
+      {c.comments && <p className="activity-comments">{c.comments}</p>}
+      <ActivityPhotos paths={c.photoPaths} activityId={c.activityId} title={c.title}/>
+      {c.path?.length > 1 && <div className="activity-map"><RouteThumb path={c.path}/></div>}
+    </section>
+    <p className="past-walk-gone">This walk is no longer in Routable, so it can’t be walked again from here.</p>
+    <div className="plan-delete-footer">
+      <DeleteActivity label="Remove from your history" onDelete={onRemove} ask={`Remove your ${date} walk from your history?`}/>
+    </div>
+  </div>;
 }
 
 function ExcursionSummary({ walk, stats }) {
