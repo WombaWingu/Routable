@@ -269,7 +269,7 @@ function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
 
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
   tab = "all", favoriteIds = new Set(), whatNow = null, startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [],
-  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic, planDay = null, daySlot = null, friendsSlot = null, notice = null }) {
+  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic, planDay = null, daySlot = null, friendsSlot = null, notice = null, linkLine = "" }) {
   // Picking where you are: the search shows places only, so a walk card can't be mistaken for "here".
   const placesOnly = picking && query;
   // searching for something: the planner steps aside, walks answer first and places follow
@@ -279,8 +279,10 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
   // so narrowing a search never turns the same label red.
   const quietClosed = mostlyClosed([...(availability?.keys() ?? [])].map(id => ({ id })), statusOf);
   return <section className="route-list" aria-label="What now and walks">
-    {!searching && whatNow}
+    {/* what just happened comes first: lower down, the tab bar covers it on a phone */}
     {notice && <p className="plan-notice" role="status"><Icon name="check" size={16}/>{notice}</p>}
+    {linkLine && <p className="routes-status" role="status">{linkLine}</p>}
+    {!searching && whatNow}
     {status && <p className="routes-status" role="status">{status}</p>}
     {scopeBar}
     {filterBar}

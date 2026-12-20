@@ -1,4 +1,4 @@
-import { test, expect } from "./test.mjs";
+import { test, expect, readable } from "./test.mjs";
 import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 // Links at load (review 2026-12-19: D3, N5). Your own walk's page has its id in the address bar, so a reload reopens it;
 // a friend's link that can't open never hides the walk you're on.
@@ -71,7 +71,9 @@ test("D6: a fresh browser whose account doesn't have that walk still says so", a
   const sb = await freshSignedIn(page);
   sb.db.profile_state.push({ user_id: "acct-1", data: { customWalks: [own] } });
   await page.goto("/?walk=custom:2");
-  await expect(page.getByText("That walk link doesn’t match any walk, so here are all of them.")).toBeVisible();
+  const answer = page.getByText("That walk link doesn’t match any walk, so here are all of them.");
+  await expect(answer).toBeVisible();
+  await expect.poll(() => readable(answer)).toBe(true);
 });
 test("D6: when the account can't be reached, the address still gets an answer", async ({ page }) => {
   test.setTimeout(45_000);
@@ -113,9 +115,11 @@ async function slowAccountLink(page) {
 }
 const waitingLine = page => page.getByRole("status").filter({ hasText: "Opening your walk link…" });
 
-test("L1: a link waiting for the account says so, then opens your walk", async ({ page }) => {
+for (const [w, h, text] of [[390, 844, 100], [320, 568, 200]]) test(`L1: a link waiting for the account says so where it can be read, then opens your walk (${w} wide, ${text}% text)`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: h });
   const arrive = await slowAccountLink(page);
-  await expect(waitingLine(page)).toBeInViewport();
+  if (text !== 100) await page.addStyleTag({ content: `html { font-size: ${text}% !important; }` });
+  await expect.poll(() => readable(waitingLine(page))).toBe(true); // not under the tab bar
   await arrive();
   await expect(page.locator("#walk-title")).toHaveText("Harbor");
   await expect(waitingLine(page)).toHaveCount(0);

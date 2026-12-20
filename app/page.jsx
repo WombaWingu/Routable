@@ -134,6 +134,7 @@ export default function Home() {
   return <AuthGate>{account => <Planner key={account.user?.id ?? "guest"} {...account}/>}</AuthGate>;
 }
 
+const LOADING_WALKS = "Loading premade walks…";
 function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null, onLinkUsed = () => {} }) {
   const [themeChoice, setThemeChoice] = useThemeChoice(); // System / Light / Dark, set in Profile
   const userId = user?.id;
@@ -142,7 +143,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [sharedRoutes, setSharedRoutes] = useState([]);
   const rankedWalks = useMemo(() => rankSharedWalks(routeCatalog, sharedRoutes), [routeCatalog, sharedRoutes]);
   const popularityRequest = useRef(0);
-  const [walksStatus, setWalksStatus] = useState("Loading premade walks…");
+  const [walksStatus, setWalksStatus] = useState(LOADING_WALKS);
   const [selectedWalkId, setSelectedWalkId] = useState(null);
   const [selectedCompletionId, setSelectedCompletionId] = useState(null);
   const [filters, setFilters] = useState(emptyFilters); // one set of filters for the list and the map
@@ -662,7 +663,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     loadRoutes({ signal: controller.signal }).then(routes => {
       if (controller.signal.aborted) return;
       setWalks(routes);
-      setWalksStatus(old => old === "Loading premade walks…" ? "" : old); // a link's line that came first stays
+      setWalksStatus(old => old === LOADING_WALKS ? "" : old); // a link's line that came first stays
     }).catch(error => {
       if (!controller.signal.aborted) setWalksStatus(`${friendlyError(error, "Couldn’t load the latest walks.")} Showing built-in walks.`);
     });
@@ -784,7 +785,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const linkHandled = useRef(false);
   const [linkWaiting, setLinkWaiting] = useState(false); // the list says so while it waits (L1)
   useEffect(() => {
-    if (linkHandled.current || walksStatus === "Loading premade walks…" || !profileLoaded) return;
+    if (linkHandled.current || walksStatus === LOADING_WALKS || !profileLoaded) return;
     const id = link?.walk;
     const known = id && (sharedWalk(catalogWalks, id) || customWalks.some(item => item.id === id));
     if (id && !known && signedIn && !historySynced && !pullFailed) { setLinkWaiting(true); return; }
@@ -2167,7 +2168,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             rankSlot={complete && !profile.ranking.includes(walk.id) && (profile.ranking.length < 2 || profile.completions.length % 3 === 0) && <RankPrompt newId={walk.id} ranking={profile.ranking}
               titleOf={id => allWalks.find(item => item.id === id)?.title ?? profile.completions.find(c => c.walkId === id)?.title ?? id}
               onDone={ranking => updateProfile({ ranking })}/>}/>
-        : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={linkWaiting ? "Opening your walk link…" : walksStatus} onOpen={openWalk} notice={doneNote && !doneNote.profile ? doneNote.text : null}
+        : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus === LOADING_WALKS ? walksStatus : ""} linkLine={linkWaiting ? "Opening your walk link…" : walksStatus === LOADING_WALKS ? "" : walksStatus} onOpen={openWalk} notice={doneNote && !doneNote.profile ? doneNote.text : null}
             places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
             favoriteIds={favoriteIds} picking={picking}
             whatNow={<WhatNow next={nextWalks} picks={start ? [] : rightNow /* a start is a plan: its walks lead */} onOpenPick={id => openWalk(id, false, null, "discover")}

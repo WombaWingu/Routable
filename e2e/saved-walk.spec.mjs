@@ -1,4 +1,4 @@
-import { test, expect } from "./test.mjs";
+import { test, expect, readable } from "./test.mjs";
 // X1 (re-review 2026-12-19): a walk you saved, your own version or a friend's walk saved for later, can be walked.
 // Start walk leads its bar as on any walk; Delete walk stays one tap away, with its confirm.
 
@@ -232,7 +232,9 @@ test("a saved walk's confirm says the walks you took on it stay; deleting it fro
   await expect(page.getByRole("alertdialog", { name: /^Delete this walk\?/ })).toContainText("The walks you took on it stay in your history.");
   await page.getByRole("button", { name: /^Delete$/ }).click();
   await expect(page.getByRole("heading", { name: "Find a walk", level: 1 })).toBeFocused(); // as before (focus after delete)
-  await expect(page.locator("#sheet").getByRole("status").filter({ hasText: "Deleted Harbor." })).toBeVisible();
+  const line = page.locator("#sheet").getByRole("status").filter({ hasText: "Deleted Harbor." });
+  await expect(line).toBeVisible();
+  await expect.poll(() => readable(line)).toBe(true); // not under the tab bar
 });
 
 test("a logged walk's delete confirm says its photos and shares go too", async ({ page }) => {
