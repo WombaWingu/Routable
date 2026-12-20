@@ -210,7 +210,6 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **Critical reviewer (second):** fix pass 5, `f66ac51..113168a` on `fix/p0-integrity` (Op 41). Then its merge, then one deploy, which needs your yes.
-  - **Sync engineer:** the small fixes from the last re-check, P7-1 to P7-4, on `feat/p0-sync` (Op 42).
   - **Designer:** the analytics screens (Op 39): the first-launch notice, the usage switch and the tester code row.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and fix pass 5 merges it into `fix/p0-integrity`.
 - **Done:**
@@ -222,7 +221,8 @@ Product, privacy and cost (after wave 2's directions and specs):
   - sync and analytics specs (Op 9);
   - independent review of `fix/p0-integrity` (Op 12);
   - spec review (Op 13), the SQL fixes (Op 16) and their re-review (Op 17);
-  - walking-bar spec (Op 15).
+  - walking-bar spec (Op 15);
+  - sync and analytics code, reviewed and ready to wire in (`0cb5e28`, Ops 42 and 43).
 - **Walking bar (decision 14):** specified (Op 15). It's built on a branch from `feat/phase1-engagement` once the fix branch merges and analytics is wired in (Op 42). QA turns AC-1–19 into e2e tests, and the designer checks the build. It also closes L2.
 - **Analytics client next (O2):** `lib/analytics.mjs` is built (Op 25) and reviewed (Op 27), and the review's fixes are built (Op 29). m2's production dry run passed (Op 42). Its wiring into `app/page.jsx` goes next, before the walking bar, once fix pass 5 merges and the screens are designed. Switching it on waits for the wiring's review. Then m2 is applied and the app deployed, each with your yes.
 - **Before testers start, on a real iPhone** (no agent can do these):
@@ -237,6 +237,21 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 43 · 2026-12-20 · The pass 7 fixes are in
+
+**Sync engineer,** on `feat/p0-sync` `43c6b47..0cb5e28`: five commits, tests first.
+- **P7-1:** a delete now cancels an Add that was tapped before it. The engineer saves the time Add was tapped, because the reviewer's suggestion would also have dropped an Add made after the delete.
+- **P7-2:** stopping sync now ends a cycle that's already running, including the walk log and a pending Add.
+- **Also done:** P7-3 (docs), P7-4 (the missing test), and analytics first in the tests' migration order.
+
+**The lead's checks:** read all the code changes. The worktree is clean, and both migration files, the dependencies and the hooks are unchanged, so the dry runs still hold. `npm test` 599/599 and hooks 7/7, rerun by the lead.
+
+**Known limit, accepted by the lead:** if another device deletes the history in the few seconds between this phone's check and its Add, the added walks stay on the account. It's rare, the person has only just asked for those walks to be added, and closing it means changing m1. It's written down in the sync spec (§7.2).
+
+**For the wiring:** call `sync.stop()` before any session change, wait for it within sign-out's 5 s cap, then change the session and clear. The earlier wiring notes still apply.
+
+**Review:** together with the wiring (Op 42).
 
 ### Op 42 · 2026-12-20 · The sync re-check passes, and both dry runs pass on production
 
