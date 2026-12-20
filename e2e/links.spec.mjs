@@ -94,3 +94,56 @@ test("a link's failure line stays when the walks finish loading after it", async
   await page.waitForTimeout(300);
   await expect(page.getByText("Couldn’t open that walk link. Here are all the walks.")).toBeVisible();
 });
+
+// L1 (re-check of pass 4): while a slow account was still bringing your walk, nothing said a link was pending, and when
+// it came the walk took over from whatever you'd opened or started meanwhile. The account's answer is held back here
+// until the test lets it go, so "slow" never depends on a timer.
+async function slowAccountLink(page) {
+  const sb = await freshSignedIn(page);
+  sb.db.profile_state.push({ user_id: "acct-1", data: { customWalks: [own] } });
+  let answer;
+  const held = new Promise(done => { answer = done; });
+  await page.route(/\/rest\/v1\/profile_state/, async route => { await held; await route.fallback(); });
+  await page.goto("/?walk=custom:1");
+  await expect(page.getByRole("heading", { name: /Walks in Boston/ })).toContainText(/\d+ walks/);
+  return async () => { // the account answers, and its walk is here
+    answer();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile") ?? "{}").customWalks?.length ?? 0)).toBe(1);
+  };
+}
+const waitingLine = page => page.getByRole("status").filter({ hasText: "Opening your walk link…" });
+
+test("L1: a link waiting for the account says so, then opens your walk", async ({ page }) => {
+  const arrive = await slowAccountLink(page);
+  await expect(waitingLine(page)).toBeInViewport();
+  await arrive();
+  await expect(page.locator("#walk-title")).toHaveText("Harbor");
+  await expect(waitingLine(page)).toHaveCount(0);
+});
+
+const esplanade = page => page.locator("#sheet").getByRole("button", { name: /^Esplanade Sunset Loop Esplanade/ }).first().click();
+const meanwhile = {
+  "opened another walk": { go: esplanade, still: page => expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop") },
+  "started another walk": { go: async page => { await esplanade(page); await page.getByRole("button", { name: /^Start (walk|now)$/ }).click(); },
+    still: async page => {
+      await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
+      await expect(page.getByText("Your walk is still on")).toHaveCount(0);
+    } },
+  "opened Profile": { go: page => page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click(),
+    still: page => expect(page.getByRole("dialog", { name: "Pat" })).toBeVisible() },
+  "started a search": { go: page => page.getByRole("searchbox").first().fill("harbor"),
+    still: page => expect(page.getByRole("searchbox").first()).toHaveValue("harbor") },
+};
+for (const [what, { go, still }] of Object.entries(meanwhile)) {
+  test(`L1: having ${what} while the link waited, you stay there when the account answers`, async ({ page }) => {
+    const arrive = await slowAccountLink(page);
+    await go(page);
+    await still(page);
+    await arrive();
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))); // what the answer changes has rendered
+    await still(page);
+    await expect(page.getByRole("heading", { name: "Harbor", exact: true })).toHaveCount(0);
+    await expect(waitingLine(page)).toHaveCount(0);
+    await expect(page).not.toHaveURL(/walk=custom/);
+  });
+}

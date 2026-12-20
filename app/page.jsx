@@ -782,12 +782,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // on a fresh browser, your walks are only in the account until its first pull lands, so an id that isn't here yet
   // waits for that pull (or for it to give up) before it's called a mismatch (D6).
   const linkHandled = useRef(false);
+  const [linkWaiting, setLinkWaiting] = useState(false); // the list says so while it waits (L1)
   useEffect(() => {
     if (linkHandled.current || walksStatus === "Loading premade walks…" || !profileLoaded) return;
     const id = link?.walk;
     const known = id && (sharedWalk(catalogWalks, id) || customWalks.some(item => item.id === id));
-    if (id && !known && signedIn && !historySynced && !pullFailed) return;
+    if (id && !known && signedIn && !historySynced && !pullFailed) { setLinkWaiting(true); return; }
     linkHandled.current = true;
+    setLinkWaiting(false);
     if (!id) return;
     dropParam("walk");
     onLinkUsed(userId ?? "guest");
@@ -1980,6 +1982,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // the walk: it's ended with End, never by a stray gesture.
   const sheetOpen = Boolean(daySheetFor || listSheetFor || shareFor || showHowTo); // a sheet or the help is a layer of its own
   const layers = (view !== "list" ? 1 : 0) + (view === "edit" ? 1 : 0) + (showProfile || showFeed || showLog ? 1 : 0) + (sheetOpen ? 1 : 0);
+  // L1: opened or started something else while a link waited for the account: the link is dropped, so it never takes over.
+  const movedOn = layers > 0 || Boolean(placeProfile || picking || build || filters.query.trim());
+  useEffect(() => {
+    if (!linkWaiting || !movedOn) return;
+    linkHandled.current = true;
+    setLinkWaiting(false);
+    dropParam("walk");
+    onLinkUsed(userId ?? "guest");
+  }, [linkWaiting, movedOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const pushedLayers = useRef(0);
   const ignorePop = useRef(false);
   const closeTopLayer = useRef(null);
@@ -2154,7 +2165,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             rankSlot={complete && !profile.ranking.includes(walk.id) && (profile.ranking.length < 2 || profile.completions.length % 3 === 0) && <RankPrompt newId={walk.id} ranking={profile.ranking}
               titleOf={id => allWalks.find(item => item.id === id)?.title ?? profile.completions.find(c => c.walkId === id)?.title ?? id}
               onDone={ranking => updateProfile({ ranking })}/>}/>
-        : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus} onOpen={openWalk} notice={doneNote && !doneNote.profile ? doneNote.text : null}
+        : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={linkWaiting ? "Opening your walk link…" : walksStatus} onOpen={openWalk} notice={doneNote && !doneNote.profile ? doneNote.text : null}
             places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
             favoriteIds={favoriteIds} picking={picking}
             whatNow={<WhatNow next={nextWalks} picks={start ? [] : rightNow /* a start is a plan: its walks lead */} onOpenPick={id => openWalk(id, false, null, "discover")}
