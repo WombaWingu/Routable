@@ -440,6 +440,8 @@ syncOnce(owner):
 
 **On a network or server error:** retry at 1, 4 and 10 s (the designer's three attempts), then every 30 s and then 60 s, with ±20% jitter. Reset on success. `online` and `visibilitychange` skip the wait.
 
+**Stop (pass 7, P7-2):** `stop()` comes before any change of session (sign-out, another account). It ends a running cycle, the first one included: no further push round, queue, retry or timer, and an answer still on its way writes nothing here. A request sent after the change would carry the next person's session, so wait for `stop()` (it resolves once the cycle is over) inside sign-out's 5 s cap, then change the session. What wasn't sent stays dirty. `start()` runs it again.
+
 **On an expired session (401):** state `signed_out` ("Sign in again"). Records stay dirty.
 
 **Right after a guest becomes an account** (§7.1), the device calls `refreshSession()` before its first cycle. Until the token refreshes it still carries `is_anonymous: true`, and `put_profile_items` refuses guests (§3). Supabase's docs say the same ("Refresh the session after linking").
