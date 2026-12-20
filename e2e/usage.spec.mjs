@@ -802,7 +802,7 @@ test("other events: the list is browsed once with its suggestions, the Feed open
   expect(named(events, "memory_viewed")).toEqual([{ surface: "past_walk", age_bucket: expect.stringMatching(/^(0_1|2_7|8_30|31_plus)$/) }]);
 });
 
-test("other events: Delete my walk history done says how much went; its opening went with the rest", async ({ page }) => {
+test("other events: Delete my walk history done, without how much went (decision 5); its opening went with the rest", async ({ page }) => {
   const { server } = await usageServer(page);
   await withHistory(page);
   await page.goto("/");
@@ -810,7 +810,7 @@ test("other events: Delete my walk history done says how much went; its opening 
   await expect(page.locator(".profile-feed > .plan-notice")).toHaveText("Your walk history is deleted from this browser.");
   const events = await recorded(page, server);
   expect(named(events, "history_delete_opened")).toEqual([]);   // recorded before the delete, so erased with everything else
-  expect(named(events, "history_deleted")).toEqual([{ scope: "browser", walks: 1, photos: 0 }]);
+  expect(named(events, "history_deleted")).toEqual([{ scope: "browser" }]);
 });
 
 test("other events: a history delete that fails is history_delete_failed", async ({ page }) => {

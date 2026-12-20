@@ -53,7 +53,7 @@ returns boolean language sql immutable set search_path = '' as $$
       "account_created_from_guest": ["walks_kept", "photos_kept"],
       "history_delete_opened": ["scope"],
       "history_delete_download_tapped": ["scope"],
-      "history_deleted": ["scope", "walks", "photos"],
+      "history_deleted": ["scope"],
       "history_delete_failed": ["scope", "kind"],
       "history_reset_applied": ["removed_local", "kept_in_progress"],
       "tester_code_entered": ["via"],
@@ -93,7 +93,6 @@ returns boolean language sql immutable set search_path = '' as $$
       "guest_claim_shown": {"walks": 5000, "favorites": 5000, "plans": 5000, "photos": 5000},
       "guest_claim_added": {"walks": 5000}, "guest_claim_left": {"walks": 5000}, "guest_claim_failed": {"walks": 5000},
       "account_created_from_guest": {"walks_kept": 5000, "photos_kept": 5000},
-      "history_deleted": {"walks": 5000, "photos": 5000},
       "history_reset_applied": {"removed_local": 5000, "kept_in_progress": 10},
       "tester_code_entered": {"via": ["link", "profile"]}
     }'::jsonb as rules,

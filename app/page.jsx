@@ -2393,9 +2393,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         setTimeout(() => URL.revokeObjectURL(link.href), 4000);
       }}
       onDeleteHistory={async () => {
-        const scope = signedIn ? "account" : "browser", walks = profile.completions.length;
-        const photos = profile.completions.reduce((sum, item) => sum + (item.photoPaths?.length ?? 0), 0);
-        try { await deleteAll(); analytics.track("history_deleted", { scope, walks, photos }); } catch (error) {
+        const scope = signedIn ? "account" : "browser";
+        try { await deleteAll(); analytics.track("history_deleted", { scope }); } catch (error) {   // no counts (decision 5)
           analytics.track("history_delete_failed", { scope, kind: navigator.onLine === false ? "offline" : "failed" });
           throw error;
         }
