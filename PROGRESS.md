@@ -10,9 +10,9 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Branch `feat/phase1-engagement` has the P0 fixes up to `f66ac51`, merged as `11232fd` (Op 40). Fix passes 5 and 6 are on `fix/p0-integrity`, reviewed and fit to go live (Op 48), with three small fixes being added, and sync and analytics are on `feat/p0-sync`. Nothing pushed |
-| Tests | On the merged result: `npm test` 302/302 plus hook guards 7/7, `npm run e2e` 167/167, production build passes (QA, 20 Dec, all mocked) |
-| Deployed | Live is `b3b531f`'s code with the corrected Boston Common hours: Cloudflare version `1294b643`, 20 Dec, 04:27 UTC (Op 37). **None of the P0 fixes are live yet** |
+| Code | Branch `feat/phase1-engagement` has all the P0 fixes: `fix/p0-integrity` up to `8701e56`, merged as `5a7f95b` (Op 49). Sync and analytics are on `feat/p0-sync`. Nothing pushed |
+| Tests | On the merged result: `npm test` 311/311 plus hook guards 7/7, and the production build passes (lead, 20 Dec). QA is running the whole suite on it; on the fix branch `npm run e2e` was 230/230 (engineer, mocked) |
+| Deployed | Live is `b3b531f`'s code with the corrected Boston Common hours: Cloudflare version `1294b643`, 20 Dec, 04:27 UTC (Op 37). **None of the P0 fixes are live yet.** **The site is down:** its address is switched off in Cloudflare, found on 20 Dec at 13:33 Boston time (Op 49) |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
@@ -212,11 +212,17 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 25. **Let people delete only their usage data, and keep their walks?** To ask once analytics has shipped. Recommended: yes. The server can already do it, so it's one button in the same row.
 
+26. **The live site's address is switched off in Cloudflare. Turn it back on?** Asked 20 Dec.
+    - **What:** `wrangler triggers deploy`. It changes only the address settings. The release that's there now stays as it is, with its known delete bugs, until the next deploy.
+    - **If you switched it off on purpose,** it stays off until you say so. The next deploy would switch it on as well.
+    - **Undo:** switch the address off again in Cloudflare.
+
 ## Next: P0 wave 2
 
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
-  - **Engineer:** three small fixes from the re-check (Op 48) and the tests that depend on the date, on `fix/p0-integrity`. Then the merge, QA on the merged result, and one deploy, which needs your yes.
+  - **The live site is down** (Op 49). Switching its address back on needs your answer (decision 26).
+  - **QA:** the merged result, `5a7f95b` (Op 49). Then one deploy, which needs your yes.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -238,12 +244,35 @@ Product, privacy and cost (after wave 2's directions and specs):
   - after testers' accounts exist: a two-device sync check against real Supabase, which needs your yes (QA, Op 26).
 - **Also before testers start:** a privacy page. The app has none (Op 45). The team drafts it from what the code really does, and you approve the words.
 - **Order of the builds:** analytics ships before the sync client, so the pilot's 32-day observation window isn't spent waiting (review O2, the lead's call).
-- **Merge order:** `f66ac51` merged on 20 Dec (Op 40). Fix passes 5 and 6 merge next, together, after the second review. `feat/p0-sync` then takes both in before its client build, because both touch `app/page.jsx`.
+- **Merge order:** `f66ac51` merged on 20 Dec (Op 40). Fix passes 5 and 6 merged the same day (Op 49). `feat/p0-sync` then takes both in before its client build, because both touch `app/page.jsx`.
 - **Then:** your before-the-build answers (9 and 12) and the spec review → build the sync foundation, tests first (PGlite for SQL), then the durability experience on top of it, as decided in 10 → independent review and QA → production steps one at a time with your approval.
 
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 49 · 2026-12-20 · The walk fixes are merged, and the live site is found switched off
+
+**The live site is down.** Found at 13:33 Boston time, while checking it against the new build. Every address answers 404, Cloudflare error 1042.
+- **Cause, confirmed read only:** the Worker's `workers.dev` address is switched off in Cloudflare (`workers_dev: false`, and its preview addresses too). The release from 20 December, 04:28 UTC is still fully deployed, and the database answers.
+- **Not from this session:** its only change in Cloudflare since then was that deploy, and the site answered right after it. So it went off between 11:28 PM on 19 December and 1:33 PM on 20 December, Boston time.
+- **Who did it isn't known.** Cloudflare's audit log shows who and when.
+- **Switching it back on** needs your answer: decision 26.
+
+**Merged:** `fix/p0-integrity` at `8701e56` into `feat/phase1-engagement`, as `5a7f95b`, with no conflicts. On the merged result the lead ran `npm test` (311/311, hooks 7/7) and the production build. The build has its settings and the same walk data as the last one.
+
+**The engineer's last commits,** `561bc97..8701e56`:
+- A logged walk can't be started again (`69d6450`). That also closes a way the review missed: the directions to its first stop.
+- A delete only speaks for its own walk (`687bd89`), and a late one leaves you where you are.
+- A friend's walk you've un-saved isn't called gone (`d84b6f0`).
+- The date tests and X1 (`be21d9e`, `e060beb`). X1 failed 7 of 150 runs before and none of 150 after.
+- **Results, the engineer's, mocked:** the whole suite 230/230 with the page's date on 2 January.
+
+**The lead** read every code change since the review. `687bd89` is bigger than asked and no independent agent had tested it, so QA is testing every kind of delete with its own tests.
+
+**Left as it is:** anyone who already walked a logged walk again has two records sharing one account row and its photos. Deleting either still deletes both. Nobody has checked whether such records exist.
+
+**Next:** your answer on the address, QA's report, then the deploy question.
 
 ### Op 48 · 2026-12-20 · The re-check says the fixes can go live
 
