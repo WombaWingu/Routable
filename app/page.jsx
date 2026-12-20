@@ -624,7 +624,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (token !== buildToken.current) return; // you went elsewhere while it built: don't pull you back
     // Named after where it goes, so Profile isn't a column of "From …". straightEstimate: time it the way its
     // suggestion card did, so the card's minutes and the walk page's agree.
-    const walk = { ...built, id: `preview:${Date.now()}`, title: `${stops[0].name} to ${stops.at(-1).name}`, area: "Suggested for you",
+    const walk = { ...built, id: `preview:${crypto.randomUUID()}`, title: `${stops[0].name} to ${stops.at(-1).name}`, area: "Suggested for you",
       category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops, straightEstimate: true,
       ...(startWhen && { afterEventAt: startWhen.toISOString() }), ...meta }; // its hours are judged when the event lets out
     walkOrigin.current = "suggestion"; // its own, never the walk opened before it (P3-8)
@@ -1914,7 +1914,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         routeNote = " Walking route unavailable right now, so the map shows straight lines.";
       }
       const saved = {
-        ...route, id: `custom:${Date.now()}`, title: draftTitle.trim(), area: "Your walk", category: "Custom walk",
+        ...route, id: `custom:${crypto.randomUUID()}`, title: draftTitle.trim(), area: "Your walk", category: "Custom walk",
         // outingId always set (null: kept on this device only), so Delete never looks for a row it never made
         symbol: "route", description: "Visit your selected places in the order shown.", stops, outingId,
       };

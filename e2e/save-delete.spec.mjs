@@ -207,3 +207,34 @@ for (const from of ["a link", "the list"]) test(`P3-5: after Save (opened from $
   await page.goBack(); // Back still steps out to the list, not onto the original walk
   await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
 });
+
+// Ids (re-check of pass 3): your walks' and suggestions' ids came from Date.now(), so two made in the same millisecond
+// (or on two devices) shared one id and merged into one. The page clock is pinned here, which makes every save the same ms.
+test("two walks saved in the same moment keep their own ids, and both stay", async ({ page }) => {
+  await fakeSupabase(page);
+  await page.goto("/?walk=esplanade-sunset-loop");
+  expect(await modifyAndSave(page)).toContain("Walk saved.");
+  await page.getByRole("button", { name: "All walks" }).click();
+  await openEsplanade(page);
+  await page.getByRole("button", { name: "Modify" }).click();
+  await page.getByRole("button", { name: "Remove Hatch Shell" }).click();
+  await page.getByPlaceholder("Name your walk").fill("Esplanade, short");
+  await page.locator("#sheet .plan-bar button").last().click();
+  await expect(page.getByText(SAVED).first()).toBeVisible();
+  await expect.poll(() => walksOnPhone(page).then(walks => walks.length)).toBe(2);
+  const ids = (await walksOnPhone(page)).map(walk => walk.id);
+  expect(new Set(ids).size).toBe(2);
+  for (const id of ids) expect(id).toMatch(/^custom:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+});
+
+test("a suggested walk's id is its own, not the time it was made", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await page.getByRole("button", { name: "Pick a place" }).click();
+  await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^To / }).first().click();
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("routable.walkSession.v1.guest") ?? "null")?.walkId))
+    .toMatch(/^preview:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+});
