@@ -231,7 +231,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC, with the P0 fixes, the delete fixes and the new name (Op 54). Live since 20:59 UTC: `09517cb`, which adds the status-bar fix (Op 57). The old address stays off (decision 26). You opened it on your phone, and Google's map showed (Op 55).
-  - **Status bar colour** (Ops 56, 57, 59): the theme-color tag went live (Op 57), but the user's iPhone still showed a light bar. iOS 26 takes the colour from the page's top edge, where Google's grey map sat. The fix is a theme-coloured strip along the top on phones (Op 59): built and tested, not deployed.
+  - **Status bar colour** (Ops 56, 57, 59): the theme-color tag went live (Op 57), but the user's iPhone still showed a light bar. iOS 26 takes the colour from the page's top edge, where Google's grey map sat. The fix is a theme-coloured strip along the top on phones (Op 59): built, tested and checked on a simulated iPhone; not deployed.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -282,12 +282,18 @@ Template for each entry: requirements · agents · research and sources · alter
 - **Tests:** they apply WebKit's rule inside the page: above the map with a Google-grey layer added, after a theme switch, and on the sign-in screen in both themes. They failed before the change (Google's grey, and a cream bar over the dark sign-in screen on a light phone) and pass after.
 - **Results (lead, mocked):** `npm test` 312/312, hook guards 7/7, `npm run e2e` 256/256, and the build passes. The build differs from live only in the pages, the stylesheet and the build id; scripts and walk data are unchanged.
 - **Seen (mocked, browser):** at phone size the strip is the top element at the point iOS checks, in both themes. Before and after pictures of the sign-in screen on a light phone: the cream band is gone.
+- **Seen on a simulated iPhone** (iPhone 18 Pro in the iOS Simulator, the local app with mock data, no Google calls; colours read from the screenshots):
+  - **A test page** copied the map's top edge, with Google's grey underneath. Without the strip, in dark mode, the bar was Google's grey (`rgb(229, 227, 223)`), both in Safari and as a Home Screen app: the bar the user saw.
+  - **With the strip**, the bar was `#101820` in dark and `#F8F7F2` in light, and it followed a theme switch without a reload.
+  - **The real app in Safari:** the bar was the cream canvas over the map in light mode, `#101820` in dark mode, and the dark harbor on the sign-in screen.
+  - **Layout:** in Safari and in the Home Screen app alike, the page starts below the status bar (top inset 0), so the strip is 12px and the Map key sits just below it.
+  - **Cleanup:** the test page and its Home Screen icon were removed afterwards.
 - **Not checked:**
-  - A real iPhone. The tests model WebKit's rule; they are not WebKit, and only the phone shows the bar.
+  - The user's own iPhone. The simulator runs the same WebKit; the user's phone is the final check.
   - iPads and wide windows (900px and up) get no strip.
 - **Privacy, cost, data:** no change. No Google calls, no database change.
 - **Review:** a contained fix by the lead; no independent review.
-- **Class:** developed and tested. Not deployed.
+- **Class:** developed, tested and checked on a simulated iPhone. Not deployed.
 
 **Next:** with the user's yes, deploy. Then the user looks at the bar on the map, the feed and the sign-in screen.
 
