@@ -259,7 +259,7 @@ function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
       <a href={build.mapsLink} target="_blank" rel="noreferrer">Look in Google Maps <Icon name="external" size={13}/></a></p>}
     {build?.status === "error" && <p className="start-here-error" role="alert">Couldn’t reach Google’s places. Try again in a moment.</p>}
     {popular.length > 0 && <>
-      <p className="build-here-or">Or one of the walks people like most:</p>
+      <p className="build-here-or">Or one of these walks:</p>
       <ul className="search-empty-walks">{popular.map(walk => <li key={walk.id}>
         <button type="button" className="inline-link" onClick={() => onOpenWalk(walk.id)}>{walk.title}<small>{walk.area}</small></button>
       </li>)}</ul>
@@ -339,7 +339,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
             : <>No walks or places match <b>“{query}”</b>.</>}</p>
           <button type="button" className="plan-secondary" onClick={onClear}>Clear search</button>
           {suggestions.length > 0 && <>
-            <h3>Popular walks instead</h3>
+            <h3>Walks to try instead</h3>
             <ul className="search-empty-walks">{suggestions.map(walk => <li key={walk.id}>
               <button type="button" className="inline-link" onClick={() => onOpen(walk.id)}>{walk.title}<small>{walk.area}</small></button>
             </li>)}</ul>
