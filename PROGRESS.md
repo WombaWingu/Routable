@@ -161,7 +161,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Next: P0 wave 2
 
 - **In progress:**
-  - **Paused on 19 Dec at the usage limit:** the three runs below were stopped before they finished. Resume each agent with the brief in Ops 24 and 25. Partial outputs are in the scratchpad's `review-p0-pass3/`, `qa-p0-fixes/` and `review-specs-pass4/`.
+  - **Resumed on 19 Dec** after a pause at the usage limit. QA had already committed its two assertion updates (`5c0fa02`).
   - critical reviewer and QA: re-check and re-run of fix pass 3 on `fix/p0-integrity`, `a52efc4..685e13d` (Op 24). If both agree, the branch merges;
   - critical reviewer (sync): review of `feat/p0-sync` `b9e28bc..2bc65a3`, covering the re-check's fixes and the whole analytics client module (Op 25). Wiring the client into the app waits for the walking bar.
 - **Done:**
