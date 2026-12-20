@@ -10,7 +10,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Branch `feat/phase1-engagement` has the P0 fixes up to `f66ac51`, merged as `11232fd` (Op 40). Fix pass 5 is still on `fix/p0-integrity`, and sync and analytics are on `feat/p0-sync`. Nothing pushed |
+| Code | Branch `feat/phase1-engagement` has the P0 fixes up to `f66ac51`, merged as `11232fd` (Op 40). Fix passes 5 and 6 are still on `fix/p0-integrity`, in a second review (Op 46), and sync and analytics are on `feat/p0-sync`. Nothing pushed |
 | Tests | On the merged result: `npm test` 302/302 plus hook guards 7/7, `npm run e2e` 167/167, production build passes (QA, 20 Dec, all mocked) |
 | Deployed | Live is `b3b531f`'s code with the corrected Boston Common hours: Cloudflare version `1294b643`, 20 Dec, 04:27 UTC (Op 37). **None of the P0 fixes are live yet** |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
@@ -216,8 +216,10 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
-  - **Engineer:** fix pass 6 on `fix/p0-integrity` (Op 44), the fixes that block the deploy. Then a re-check, the merge, QA on the merged result, and one deploy, which needs your yes.
-  - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and fix pass 5 merges it into `fix/p0-integrity`.
+  - **Critical reviewer:** can fix pass 6 go live (Op 46)? Then the merge, QA on the merged result, and one deploy, which needs your yes.
+  - **Engineer:** four tests that would fail from 26 December, and X1, on `fix/p0-integrity`, in `e2e/` only.
+  - **Engineer, fresh:** the analytics client's six additions on `feat/p0-sync`, and a plan for its wiring.
+  - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -230,7 +232,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - walking-bar spec (Op 15);
   - sync and analytics code, reviewed and ready to wire in (`0cb5e28`, Ops 42 and 43).
 - **Walking bar (decision 14):** specified (Op 15). It's built on a branch from `feat/phase1-engagement` once the fix branch merges and analytics is wired in (Op 42). QA turns AC-1–19 into e2e tests, and the designer checks the build. It also closes L2.
-- **Analytics client next (O2):** `lib/analytics.mjs` is built (Op 25) and reviewed (Op 27), and the review's fixes are built (Op 29). m2's production dry run passed (Op 42). Its wiring into `app/page.jsx` goes next, before the walking bar, once fix pass 6 merges. Its screens are designed (Op 45). Switching it on waits for the wiring's review. Then m2 is applied and the app deployed, each with your yes.
+- **Analytics client next (O2):** `lib/analytics.mjs` is built (Op 25) and reviewed (Op 27), and the review's fixes are built (Op 29). m2's production dry run passed (Op 42). Its six additions are being built (Op 46). Its wiring into `app/page.jsx` goes next, before the walking bar, once fix pass 6 merges. Its screens are designed (Op 45). Switching it on waits for the wiring's review. Then m2 is applied and the app deployed, each with your yes.
 - **Before testers start, on a real iPhone** (no agent can do these):
   - when a photo is picked, Safari hands over a JPEG, now that HEIC isn't accepted (QA, Op 19);
   - an app added to the home screen keeps the tester code (decision 17);
@@ -238,12 +240,36 @@ Product, privacy and cost (after wave 2's directions and specs):
   - after testers' accounts exist: a two-device sync check against real Supabase, which needs your yes (QA, Op 26).
 - **Also before testers start:** a privacy page. The app has none (Op 45). The team drafts it from what the code really does, and you approve the words.
 - **Order of the builds:** analytics ships before the sync client, so the pilot's 32-day observation window isn't spent waiting (review O2, the lead's call).
-- **Merge order:** `f66ac51` merged on 20 Dec (Op 40). Fix pass 5 merges next, after its review. `feat/p0-sync` then takes both in before its client build, because both touch `app/page.jsx`.
+- **Merge order:** `f66ac51` merged on 20 Dec (Op 40). Fix passes 5 and 6 merge next, together, after the second review. `feat/p0-sync` then takes both in before its client build, because both touch `app/page.jsx`.
 - **Then:** your before-the-build answers (9 and 12) and the spec review → build the sync foundation, tests first (PGlite for SQL), then the durability experience on top of it, as decided in 10 → independent review and QA → production steps one at a time with your approval.
 
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 46 · 2026-12-20 · Fix pass 6 is in, and the live database has what it needs
+
+**Done by the engineer** on `fix/p0-integrity`: `113168a..561bc97`, 8 commits, tests first.
+- **B1 (`dc04bde`):** opening or saving another walk lets go of the past one, so a delete acts on the walk on screen. There are four ways in, each with a test that failed first.
+- **B2 (`00a5b7a`):** a past walk is called gone only when the walks have loaded and it isn't there. One that's out of season says "Only your record of this walk is here."
+- **B3 (`db318a7`):** the map draws the record's own path, or nothing if none was kept.
+- **Also:** the date above the title (`6935645`), what a delete does to shares and photos (`4b10798`), directions from a past walk (`b0cf357`), and L3's own noon (`c904e84`).
+- **Results, the engineer's, all mocked:** e2e 214/214 on `561bc97`. At `4b10798`: unit 311/311, hooks 7/7, the build passes. Only two e2e files changed after that.
+
+**The lead checked:**
+- **The branch** is clean and merges cleanly. It has no migration, dependency, hook or secret in it.
+- **The live database, read only,** has the same 20 migrations as the merged app, every table and photo store it uses, and all 14 functions with the arguments it sends. So the deploy needs no database change.
+- **The delete message is true:** the database deletes a walk's shares with the walk (`ON DELETE CASCADE`).
+
+**Found:** four tests would fail from noon on Saturday 26 December because of their dates. The app is right; only the tests are wrong. X1 fails about 3 runs in 150, and did before this pass. The engineer is fixing both, and running the whole suite on a later date.
+
+**API cost:** "Get directions" on a past walk now makes the same request as on any other walk, so on the live site it can be billed.
+
+**Started:**
+- **Critical reviewer,** fresh: can `561bc97` go live?
+- **Engineer,** fresh: the analytics client's six additions (Op 45) on `feat/p0-sync`, which the fixes don't touch. It also plans the wiring, which starts after the merge.
+
+**Next:** the review, one merge, QA on the merged result, then the deploy question for you.
 
 ### Op 45 · 2026-12-20 · The analytics screens are designed
 
