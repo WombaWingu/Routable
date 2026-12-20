@@ -333,6 +333,7 @@ const { data, error } = await client.from("profile_items")
 
 **Applying each pulled row, in version order:**
 - `reset:all` with a version above `seenReset`: apply the reset (§8.2).
+- Any other row at or below `seenReset` is skipped: the reset already removed it, and this is a late answer. Settings are the exception, as they survive a reset (pass 5, P5-8).
 - The local record is clean or absent: replace it with the server row.
 - The local record is dirty and the row is newer than its base: merge (§4.3), and rebase on the row.
 - After the batch: `cursor` = the last version.
