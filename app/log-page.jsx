@@ -767,7 +767,7 @@ function ExcursionDetails({ excursion, onBack, onSaved, sharedRoutes }) {
           </figure>)}
         </div>}
         {refused.length > 0 && <p ref={refusal} className="log-save-error" role="alert">{refusedPhotosMessage(refused)}</p>}
-        {!loggedExcursionDatabaseReady && <p className="log-database-note">Photo uploads aren’t set up here yet. Your walk still saves on this device without them.</p>}
+        {!loggedExcursionDatabaseReady && <p className="log-database-note">Photo uploads aren’t set up here yet. Your walk still saves in this browser without them.</p>}
       </section>
 
       {error && <p className="log-save-error" role="alert">{error}</p>}

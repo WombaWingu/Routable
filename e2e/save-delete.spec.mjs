@@ -3,7 +3,7 @@ import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs
 // Save walk and Delete walk against an in-memory Supabase (M2, review 2026-12-19): a walk is only ever tied to a row
 // that this save made, and "Walk saved." only shows when a row was made.
 
-const SAVED = /Walk saved|Saved on this device only|already have/;
+const SAVED = /Walk saved|Saved in this browser only|already have/;
 async function modifyAndSave(page) {
   await page.getByRole("button", { name: "Modify" }).click();
   await page.getByRole("button", { name: "Remove Public Garden" }).click();
@@ -237,4 +237,32 @@ test("a suggested walk's id is its own, not the time it was made", async ({ page
   await page.getByRole("button", { name: "Start walk" }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("routable.walkSession.v1.guest") ?? "null")?.walkId))
     .toMatch(/^preview:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+});
+
+// Storage wording (durability spec §11): a stop that isn't a Google place keeps the walk out of the saved-walk rows. A
+// guest is told it's in this browser; an account's walks go up with its history all the same, so it just says saved.
+for (const account of [false, true]) test(`a walk with a stop that isn't a Google place, ${account ? "on an account: Walk saved" : "as a guest: saved in this browser only"}`, async ({ page }) => {
+  const stops = [{ id: "a", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] }, { id: "b", placeId: null, name: "The bench", point: [42.3657, -71.0526] },
+    { id: "c", placeId: "pc", name: "Paul Revere Mall", point: [42.3659, -71.0530] }];
+  const walk = { id: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", symbol: "route", outingId: null, description: "x", stops, path: stops.map(stop => stop.point) };
+  const me = fakeUser("acct-1");
+  const sb = await fakeSupabase(page, account ? { account: me } : {});
+  if (account) {
+    sb.db.profiles.push({ id: "acct-1", display_name: "Pat", avatar_path: "preset:sailboat", username: "pat" });
+    await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
+  }
+  await page.addInitScript(([walk, guest]) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("routable-guest-mode", guest ? "1" : "0");
+    localStorage.setItem("routable-profile", JSON.stringify({ customWalks: [walk], ...(guest ? {} : { owner: "acct-1" }) }));
+  }, [walk, !account]);
+  await page.goto("/?walk=custom:1");
+  await page.getByRole("button", { name: "Modify" }).click();
+  await page.getByRole("button", { name: "Remove Paul Revere Mall" }).click();
+  const warning = page.getByText("Some stops aren’t Google places, so this walk will only be saved in this browser.");
+  await expect(warning).toHaveCount(account ? 0 : 1);
+  await page.locator("#sheet .plan-bar button").last().click();
+  await expect(page.locator(".plan-notice")).toHaveText(account ? "Walk saved." : "Saved in this browser only, so it won’t show on your other devices.");
+  if (account) await expect.poll(() => sb.db.profile_state.find(row => row.user_id === "acct-1")?.data.customWalks?.length ?? 0).toBe(2); // the claim: it's in the account
 });

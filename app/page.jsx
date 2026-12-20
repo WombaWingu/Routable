@@ -1887,7 +1887,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   async function savePlan() {
     if (savingOuting || building || draftPlaces.length < 2 || !draftTitle.trim()) return;
     setSaveFeedback(null);
-    let notice = "Saved on this device only, so it won’t show on your other phones.";
+    // an account's walks go up with its history even without a row of their own (lib/profile-sync.mjs)
+    let notice = signedIn ? "Walk saved." : "Saved in this browser only, so it won’t show on your other devices.";
     const placeIds = draftPlaces.map(stop => stop.placeId);
     let outingId = null;
     if (supabaseReady && placeIds.every(Boolean)) {
@@ -2095,7 +2096,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             onBack={closeDirections} onRetry={() => loadDirections(dirTarget, dirMode, dirOrigin)}
             arrive={toFirstStop ? { label: hereLabel(company), onArrive: arriveFromDirections, near: nearHere } : null}/>
         : view === "edit"
-        ? <PlanEditor heading={forkOf?.heading ?? "New walk"} title={draftTitle} onTitle={setDraftTitle}
+        ? <PlanEditor signedIn={signedIn} heading={forkOf?.heading ?? "New walk"} title={draftTitle} onTitle={setDraftTitle}
             places={draftPlaces} maxStops={maxStops} onMove={moveStop} onRemove={removeStop}
             lastChange={editHistory.at(-1)?.message ?? null} onUndo={undoEdit} onCancel={lobby ? closeLobbyEditor : cancelEditing} onSave={lobby ? walkLobby : savePlan}
             nearby={draftNearby} catalogPlaces={suggestData.places} canSearchGoogle={googleMapsConfigured}
