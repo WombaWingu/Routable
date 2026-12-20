@@ -50,3 +50,16 @@ test("fault 1: a guest whose session can't be read gets a failed delete, never a
   await expect(page.locator(".profile-footer [role=alert]")).toHaveText("Couldn’t delete your walk history, so nothing was deleted. Try again.", { timeout: 70_000 });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.length)).toBe(1);
 });
+
+test("AC-26: on localhost the row says Not sent, whatever you choose, and nothing is sent", async ({ page }) => {
+  const asked = watch(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  const row = page.locator("details.usage");
+  await expect(row.locator("> summary .usage-value")).toHaveText("Not sent");
+  await row.locator("> summary").click();
+  await expect(row.locator(".usage-state")).toHaveText("No usage data is sent from this browser, whatever you choose here.");
+  await expect(page.locator(".usage-notice")).toHaveCount(0);
+  expect(asked).toEqual([]);
+});

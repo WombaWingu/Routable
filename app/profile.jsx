@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { ConfirmStep } from "./confirm-step";
+import { UsageRow } from "./usage";
 import { walkStats } from "./walks";
 import { sampleActivity } from "../lib/profile-store.mjs";
 import { Inserter } from "../lib/ranking.mjs";
@@ -348,7 +349,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
 }
 
 // ---------- page ----------
-export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
+export function ProfilePage({ usageOpen = false, profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
   nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onSample, onLogPast, sharedKeys = null, theme = "system", onTheme = null,
   onDownload = null, onDeleteHistory = null, savedToAccount = false, notice = null, onListToggle = null, onDeleteList = null, onForgetTaste = null, onUnhideAll = null }) {
   const [editing, setEditing] = useState(false);
@@ -369,6 +370,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
   const { ranking } = profile;
   // live completions and logged past walks in one list, by the day they happened
   const completions = useMemo(() => [...profile.completions].sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt))), [profile.completions]);
+  const canDelete = completions.length > 0 || profile.customWalks?.length > 0 || profile.favorites?.length > 0; // "Delete my walk history" is there
 
   useEffect(() => () => {
     if (draftAvatarFile?.preview) URL.revokeObjectURL(draftAvatarFile.preview);
@@ -545,6 +547,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
               <button key={value} type="button" aria-pressed={theme === value} onClick={() => onTheme(value)}>{label}</button>)}
           </div>
         </fieldset>}
+        <UsageRow openAtStart={usageOpen} signedIn={Boolean(onSignOut)} hasHistory={Boolean(onDeleteHistory) && canDelete}/>
       </section>
 
       {/* one grid cell for what you've kept: Your Boston, your lists, and what Routable has learned (each hides when empty) */}
@@ -629,7 +632,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
             </ol>}
       </section>
 
-      {(completions.length > 0 || profile.customWalks?.length > 0 || profile.favorites?.length > 0) && (clearing
+      {canDelete && (clearing
         ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). It also deletes the usage data sent about you so far. It can’t be undone.`}
             action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
             onConfirm={async () => {

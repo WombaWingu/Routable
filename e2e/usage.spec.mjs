@@ -1,6 +1,7 @@
 // Usage data as production sends it (docs/plan/2026-12-20-analytics-wiring.md; docs/designs/2026-12-20-analytics-screens.md),
 // on the server built with NEXT_PUBLIC_ANALYTICS=on, opened as ontheway.one on this machine (e2e/usage.mjs). Nothing
 // leaves the machine: every Supabase request is answered on the page.
+import AxeBuilder from "@axe-core/playwright";
 import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { alreadyTold, expect, test, usagePage, usageServer } from "./usage.mjs";
 
@@ -155,4 +156,253 @@ test("AC-46: the walks themselves can't be deleted: nothing is, today's error sh
   await expect(line(page)).toHaveCount(0);
   expect(server.erases).toHaveLength(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.length)).toBe(1);
+});
+
+// ---- commit 5: Profile's "Usage data" row and its tester code (screens spec §3.2, §3.3; AC-19 to AC-35) ---------------------
+const ON_WORDS = "Turning this off sends one last note with today’s date, so you aren’t counted as someone who left. After that, no usage data is sent.";
+const OFF_WORDS = "No usage data is sent from this browser. Any other phone or browser has its own switch, and clearing this site’s data turns this back on.";
+const WAITING = "One last note, with the date you turned it off, is still waiting. It goes once ontheway is open and can connect.";
+/** Profile from the list, past Welcome when it shows (a guest's first visit in this browser). */
+async function toProfile(page) {
+  const [see, profile] = [page.getByRole("button", { name: "See the walks" }), nav(page).getByRole("button", { name: "Profile" })];
+  await expect(see.or(profile)).toBeVisible();
+  if (await see.isVisible()) await see.click();
+  await profile.click();
+}
+async function openUsage(page) {
+  await page.goto("/");
+  await toProfile(page);
+  const row = page.locator("details.usage");
+  await row.locator("> summary").click();
+  return row;
+}
+const usageValue = row => row.locator("> summary .usage-value");
+const switchButton = (row, name) => row.getByRole("group", { name: "Usage data" }).getByRole("button", { name, exact: true });
+const nav = page => page.getByRole("navigation", { name: "Primary navigation" });
+async function aboveTabs(page, locator) {
+  const [box, bar] = [await locator.boundingBox(), await nav(page).boundingBox()];
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(bar.y + 1);
+}
+
+test("AC-19, AC-20: one closed row right after Appearance; its controls stay above the tabs by keyboard; Off is described by the last-note sentence", async ({ page }) => {
+  await usageServer(page);
+  await alreadyTold(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await nav(page).getByRole("button", { name: "Profile" }).click();
+  const row = page.locator("details.usage");
+  await expect(row).toHaveCount(1);
+  await expect(row).not.toHaveAttribute("open");
+  expect(await row.evaluate(element => element.previousElementSibling?.matches("fieldset.theme-choice"))).toBe(true);
+  await expect(row.locator("> summary")).toHaveText("Usage dataOn");
+  await row.locator("> summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(row).toHaveAttribute("open", "");
+  await expect(switchButton(row, "Off")).toHaveAccessibleDescription(ON_WORDS);
+  await expect(switchButton(row, "On")).toHaveAttribute("aria-pressed", "true");
+  await row.locator(".usage-code > summary").click();
+  await row.locator("> summary").focus();
+  for (const name of ["On", "Off", /^Tester code/, "Your code", "Save code"]) {   // the keys come fast
+    await page.keyboard.press("Tab");
+    const focused = page.locator(":focus");
+    await expect(focused).toHaveAccessibleName(name);
+    await aboveTabs(page, focused);
+    expect(await focused.evaluate(element => getComputedStyle(element).outlineStyle)).not.toBe("none");
+  }
+});
+
+test("AC-21, AC-24: Off sends exactly one analytics_off and nothing after, a reload included; On again sends again and promises nothing", async ({ page }) => {
+  const { names } = await usageServer(page);
+  await alreadyTold(page);
+  const row = await openUsage(page);
+  await expect.poll(names).toContain("app_opened");
+  await switchButton(row, "Off").click();
+  await expect(switchButton(row, "Off")).toHaveAttribute("aria-pressed", "true");
+  await expect(usageValue(row)).toHaveText("Off");
+  await expect(row.locator(".usage-state")).toHaveText(OFF_WORDS);
+  await expect.poll(() => names().filter(name => name === "analytics_off").length).toBe(1);
+  await page.waitForTimeout(1700);
+  await expect(row).not.toContainText("still waiting");
+  const sent = names().length;
+  await page.reload();
+  await toProfile(page);
+  await expect(usageValue(page.locator("details.usage"))).toHaveText("Off");
+  await page.waitForTimeout(800);
+  expect(names().length).toBe(sent);                                          // nothing more, the app open included
+  await page.locator("details.usage > summary").click();
+  await switchButton(page.locator("details.usage"), "On").click();
+  await expect(usageValue(page.locator("details.usage"))).toHaveText("On");
+  await expect(page.locator("details.usage")).not.toContainText(/fresh|filled|catch up|from now on/i);
+  expect(names().filter(name => name === "analytics_off")).toHaveLength(1);
+});
+
+test("AC-22: Off with the server failing: the waiting sentence, after a reload too, and it leaves by itself when the note lands", async ({ page }) => {
+  const { server, names } = await usageServer(page);
+  await alreadyTold(page);
+  const row = await openUsage(page);
+  await expect.poll(names).toContain("app_opened");
+  server.status = 503;
+  await switchButton(row, "Off").click();
+  await expect(usageValue(row)).toHaveText("Off");
+  await expect(row.locator(".usage-state")).toHaveText(`${OFF_WORDS}${WAITING}`, { timeout: 4000 });
+  await page.reload();
+  await toProfile(page);
+  const again = page.locator("details.usage");
+  await again.locator("> summary").click();
+  await expect(usageValue(again)).toHaveText("Off");
+  await expect(again.locator(".usage-state")).toHaveText(`${OFF_WORDS}${WAITING}`);   // at once after a reload
+  server.status = null;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => names().filter(name => name === "analytics_off").length).toBe(1);
+  await expect(again.locator(".usage-state")).toHaveText(OFF_WORDS);
+});
+
+test("AC-23: 'stopping' with no analytics_off left reads as plain Off", async ({ page }) => {
+  await usageServer(page);
+  await alreadyTold(page);
+  await page.addInitScript(() => { localStorage.setItem("rt2:analytics", "stopping"); localStorage.removeItem("rt2:analytics:q"); });
+  const row = await openUsage(page);
+  await expect(usageValue(row)).toHaveText("Off");
+  await expect(row.locator(".usage-state")).toHaveText(OFF_WORDS);
+});
+
+test.describe("in a European time zone", () => {
+  test.use({ timezoneId: "Europe/Paris" });
+  test("AC-25: Not sent with the European sentence; Off is kept and sends nothing", async ({ page }) => {
+    const { server } = await usageServer(page);
+    await alreadyTold(page);
+    const row = await openUsage(page);
+    await expect(usageValue(row)).toHaveText("Not sent");
+    await expect(row.locator(".usage-state")).toHaveText("No usage data is sent from this browser, because its time zone is in Europe. If that changes, your choice here applies.");
+    await switchButton(row, "Off").click();
+    await expect(usageValue(row)).toHaveText("Off");
+    expect(await page.evaluate(() => localStorage.getItem("rt2:analytics"))).toBe("off");
+    await page.waitForTimeout(500);
+    expect(server.sent).toEqual([]);
+  });
+});
+
+test("AC-27: storage refuses: the choice springs back and an alert says nothing changed", async ({ page }) => {
+  await usageServer(page);
+  await alreadyTold(page);
+  const row = await openUsage(page);
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });
+  await switchButton(row, "Off").click();
+  await expect(row.getByRole("alert")).toHaveText("Couldn’t save that choice in this browser, so nothing changed. Try again.");
+  await expect(switchButton(row, "On")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("AC-28: another tab switches it off: this one follows without a reload", async ({ page, context }) => {
+  await usageServer(page);
+  await alreadyTold(page);
+  const row = await openUsage(page);
+  const other = await context.newPage();
+  await usageServer(other);
+  await openUsage(other).then(otherRow => switchButton(otherRow, "Off").click());
+  await expect(usageValue(row)).toHaveText("Off");
+  await expect(switchButton(row, "Off")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("AC-29 to AC-33: the tester code: refused, saved, kept, refused by the browser, and idle while nothing is sent", async ({ page }) => {
+  const { names } = await usageServer(page);
+  await alreadyTold(page);
+  const row = await openUsage(page);
+  await expect.poll(names).toContain("app_opened");
+  const code = row.locator(".usage-code");
+  await code.locator("> summary").click();
+  await expect(code.locator("> summary")).toHaveText("Tester codeNone");
+  const field = code.getByLabel("Your code");
+  await expect(field).toHaveValue("");
+  await expect(field).not.toHaveAttribute("placeholder");
+  await field.fill("pilot01");
+  await code.getByRole("button", { name: "Save code" }).click();                       // AC-29
+  await expect(code.getByRole("status")).toHaveText("A tester code is ten letters, a to z, and this isn’t one. Nothing was saved.");
+  await expect(field).toHaveValue("pilot01");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  expect(await page.evaluate(() => localStorage.getItem("rt2:tester"))).toBeNull();
+  await field.fill("  ABCDEFGHIJ ");
+  await field.press("Enter");                                                          // AC-30
+  await expect(code.getByRole("status")).toHaveText("Saved: abcdefghij. ontheway can’t check it, so compare it with your personal link.");
+  await expect(field).toHaveValue("abcdefghij");
+  await expect(code.locator("> summary .usage-value")).toHaveText("abcdefghij");
+  expect(await page.evaluate(() => localStorage.getItem("rt2:tester"))).toBe("abcdefghij");
+  const queued = () => page.evaluate(() => JSON.parse(localStorage.getItem("rt2:analytics:q") ?? "[]").map(entry => entry.e));
+  expect((await queued()).filter(event => event.name === "tester_code_entered")).toEqual([expect.objectContaining({ props: { via: "profile" }, tester: "abcdefghij" })]);
+  await expect(row).not.toContainText(/\b(correct|verified|valid)\b/i);
+  await field.fill("abcdefghi");
+  await code.getByRole("button", { name: "Save code" }).click();                       // AC-31
+  await expect(code.getByRole("status")).toHaveText("A tester code is ten letters, a to z, and this isn’t one. Your saved code is still abcdefghij.");
+  expect(await page.evaluate(() => localStorage.getItem("rt2:tester"))).toBe("abcdefghij");
+  await page.evaluate(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key === "rt2:tester") throw new DOMException("full", "QuotaExceededError"); return set.call(this, key, value); }; });
+  await field.fill("klmnopqrst");
+  await code.getByRole("button", { name: "Save code" }).click();                       // AC-32
+  await expect(code.getByRole("status")).toHaveText("Couldn’t save the code in this browser. Try again.");
+  await expect(code.locator("> summary .usage-value")).toHaveText("abcdefghij");
+  await expect(code).not.toContainText("Saved");
+  await switchButton(row, "Off").click();                                              // AC-33
+  await expect(code).toContainText("No usage data is sent from this browser, so your code isn’t being used.");
+  await expect(code.locator("> summary .usage-value")).toHaveText("abcdefghij");
+});
+
+test("AC-34, AC-35: signed in with a code it says signing out removes it, and after, the value is None", async ({ page }) => {
+  const me = fakeUser("acct-1");
+  await usageServer(page, { account: me });
+  await alreadyTold(page);
+  await page.addInitScript(([key, session]) => {
+    if (sessionStorage.getItem("e2e-started")) return;
+    sessionStorage.setItem("e2e-started", "1");
+    localStorage.setItem(key, session);
+    localStorage.setItem("rt2:tester", "abcdefghij");
+  }, [authKey, JSON.stringify(sessionFor(me))]);
+  const row = await openUsage(page);
+  const code = row.locator(".usage-code");
+  await code.locator("> summary").click();
+  await expect(code).toContainText("Signing out removes the code.");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "See the walks" }).click();   // Welcome, once Profile has gone
+  await nav(page).getByRole("button", { name: "Profile" }).click();
+  await expect(page.locator("details.usage .usage-code > summary .usage-value")).toHaveText("None");
+});
+
+// ---- AC-39: axe, light and dark; 320px with 200% text: no sideways scroll, 44px targets, no type under 13px -------------------
+const axe = async page => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+  .exclude(".leaflet-tile-pane").exclude(".map-tiles").analyze()).violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")}`);
+async function fits(page, scope) {
+  expect(await page.evaluate(() => document.querySelector(".profile-page, html").scrollWidth <= innerWidth)).toBe(true);
+  for (const target of await scope.locator("button, summary, input").all()) {
+    if (!(await target.isVisible())) continue;
+    expect((await target.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+  expect(await scope.evaluate(root => Math.min(...[...root.querySelectorAll("*")].filter(el => el.childNodes.length && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
+    .map(el => parseFloat(getComputedStyle(el).fontSize))))).toBeGreaterThanOrEqual(13);
+}
+for (const scheme of ["light", "dark"]) {
+  test(`AC-39: the open row, Off with the note waiting and a refused code, ${scheme}: axe finds nothing`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    const { server } = await usageServer(page);
+    await alreadyTold(page);
+    const row = await openUsage(page);
+    await row.locator(".usage-code > summary").click();
+    await row.getByLabel("Your code").fill("pilot01");
+    await row.getByRole("button", { name: "Save code" }).click();
+    await fits(page, row);
+    expect(await axe(page)).toEqual([]);
+    server.status = 503;
+    await switchButton(row, "Off").click();
+    await expect(row.locator(".usage-state")).toContainText("still waiting", { timeout: 4000 });
+    expect(await axe(page)).toEqual([]);
+  });
+}
+test.describe("320px with 200% text", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+  test("AC-39: the open row fits: no sideways scroll, 44px targets, nothing under 13px", async ({ page }) => {
+    await usageServer(page);
+    await alreadyTold(page);
+    await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; }));
+    const row = await openUsage(page);
+    await row.locator(".usage-code > summary").click();
+    await fits(page, row);
+  });
 });

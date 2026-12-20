@@ -2514,3 +2514,37 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 /* dusk's walked green is light: its check is dark canvas, not white */
 :root[data-theme="dark"] .stop-progress .is-done span, :root[data-theme="dark"] .walk-stops li.is-done > span:first-child { color: var(--canvas); }
 .finish-next-label { margin: 8px 0 4px; color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
+
+/* Profile's "Usage data" row (screens spec §3.2): built like "Photos on the way", as wide as Appearance above it */
+.usage { width: min(100%, 300px); margin: 14px auto 0; text-align: left; }
+.usage summary { display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; list-style: none; font-weight: 600; }
+.usage summary::-webkit-details-marker { display: none; }
+.usage > summary { color: var(--muted); font-size: var(--text-sm); border-bottom: 1px solid var(--line); }
+.usage summary > span:first-child { flex: 1; }
+.usage-value { color: var(--ink); font-size: var(--text-sm); font-weight: 500; overflow-wrap: anywhere; }
+.usage summary svg { flex-shrink: 0; transition: transform 160ms var(--ease-out); }
+.usage[open] > summary svg, .usage-code[open] > summary svg { transform: rotate(180deg); }
+.usage summary:focus-visible { outline: 3px solid var(--accent-dark); outline-offset: 2px; border-radius: 8px; }
+.usage-body p, .usage-body li { margin: 0; line-height: 1.45; text-wrap: pretty; }
+.usage-body .theme-choice { margin-top: 12px; }
+.usage-body .theme-segments { grid-template-columns: 1fr 1fr; }
+.usage-state { display: grid; gap: 8px; margin-top: 12px; }
+.usage-body .usage-heading { margin: 18px 0 6px; font-weight: 600; }
+.usage-body ul { display: grid; gap: 8px; margin: 0; padding: 0 0 0 18px; }
+.usage-body > ul ~ p { margin-top: 10px; }
+.usage-body .editor-error { margin: 10px 0 0; }
+.usage-code { margin-top: 14px; border-top: 1px solid var(--line); }
+.usage-code > summary { font-size: var(--text-sm); color: var(--muted); }
+.usage-code form { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 10px 0 0; }
+.usage-code label { grid-column: 1 / -1; font-weight: 500; }
+.usage-code input { min-width: 0; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: inherit; }
+.usage-code input:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
+.usage-code [role="status"] p { margin-top: 10px; }
+.usage-code > p:not(:first-of-type) { margin-top: 10px; }
+@media (max-width: 420px) { .usage-code form { grid-template-columns: 1fr; } }
+/* desktop: open, the row is taller than the window, so the column it's in scrolls with the page */
+@media (min-width: 980px) { .profile-id:has(.usage[open]) { position: static; } }
+/* scrolls and keyboard focus stop clear of the status bar and the tabs ("Save code" was behind them) */
+.profile-page { scroll-padding: calc(var(--top-safe) + 12px) 0 var(--nav-clear); }
+/* reduced motion: the rows' chevrons turn at once (this row's, "Photos on the way" and "More from here") */
+@media (prefers-reduced-motion: reduce) { .usage summary svg, .your-boston-photos summary svg, .finish-next summary svg { transition: none; } }
