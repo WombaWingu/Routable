@@ -27,7 +27,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R1.4 | Controlled test-account creation | Partial | Procedure written (QA baseline §8: two accounts, iPhone Safari + Mac Chrome on the mock dev server, 12 steps, cleanup). Not run: needs your approval | QA, 19 Dec |
 | R1.5 | Deployment-version verification | Verified | See "Deployed" above (curl and local builds) | QA, 19 Dec |
 | R1.6 | Catalogue write permissions | Partial | `places` holds only Google place IDs that stops reference; curated routes can't be changed by clients. Four client paths insert, and any session including guests can insert junk of any length (a 100 kB id was accepted in PGlite). Revoking insert alone breaks Save walk. Proposed: an `ensure_places` function with format, batch and daily limits (drafted and tested in PGlite), then drop the insert policy. Needs approval | engineer, 19 Dec |
-| R1.7 | Concurrency-safe persistence | Partial | Reproduced: the simultaneous-save race (D6, L1) and deterministic merge losses: re-heart or re-plan reverts for signed-in users (D2, L3), a list edited on two phones keeps one edit (D7, L4), the 500-tombstone cap brings items back (L5), clock skew defeats a delete (L6), a guest's older tab drops a finished walk (D1), an overlapping save undoes "Delete my walk history" (D5). OCC, server-side merge and per-item rows compared by the engineer and the researcher. **Decided (Op 3): per-item rows with server-assigned versions.** Spec written (Op 9); SQL built on `feat/p0-sync` (Op 11). **Independent review (Op 13):** the sync core is sound on Postgres 17.5, but the new migration must not reach production as written: a guest who knows a photo's path can read and delete another person's logged-walk photos (F1), and guests can write without limit (F2). **Fixed on `feat/p0-sync` (Op 16):** F1, F2 and F10, each with a test that failed first; 114/114 SQL tests on 17.5 (the lead re-ran them). **Re-review (Op 17):** F1, F2 and F10 met. m1 could be applied after a dry-run check (F36), but it's held until the sync client is ready. Still open: F17 (two sessions at once, untested). F37 is fixed (Op 20) | engineer, QA, researcher, 19 Dec |
+| R1.7 | Concurrency-safe persistence | Partial | Reproduced: the simultaneous-save race (D6, L1) and deterministic merge losses: re-heart or re-plan reverts for signed-in users (D2, L3), a list edited on two phones keeps one edit (D7, L4), the 500-tombstone cap brings items back (L5), clock skew defeats a delete (L6), a guest's older tab drops a finished walk (D1), an overlapping save undoes "Delete my walk history" (D5). OCC, server-side merge and per-item rows compared by the engineer and the researcher. **Decided (Op 3): per-item rows with server-assigned versions.** Spec written (Op 9); SQL built on `feat/p0-sync` (Op 11). **Independent review (Op 13):** the sync core is sound on Postgres 17.5, but the new migration must not reach production as written: a guest who knows a photo's path can read and delete another person's logged-walk photos (F1), and guests can write without limit (F2). **Fixed on `feat/p0-sync` (Op 16):** F1, F2 and F10, each with a test that failed first; 114/114 SQL tests on 17.5 (the lead re-ran them). **Re-review (Op 17):** F1, F2 and F10 met. m1 could be applied after a dry-run check (F36), but it's held until the sync client is ready. Still open: F17 (two sessions at once, untested; decision 20). F37 is fixed (Op 20). **Device side built (Op 29):** five new modules, tests first, with a contract test against the real m1 functions; not wired yet | engineer, QA, researcher, 19 Dec |
 | R1.8 | Two devices, stale devices, tombstones, offline, guest migration, user isolation | Partial | Database isolation verified: RLS 28/28 on production in rolled-back transactions. Device side not met: sign-out leaves history for the next guest (D4); signing up creates a new user, so a guest's server rows are orphaned and logged-walk photos become unreadable (L8); an app opened offline never syncs until reload and the finish card says "saving" forever (D8); walk events are not retried (L10). Test plan T1–T12: QA baseline §7 | QA, engineer, researcher, 19 Dec |
 | R1.9 | Privacy promises (added by the lead from wave 1) | Partial | Guest copy "saved in this browser only" is false: Start and Log a past walk write to the server under an anonymous account (H3). "Delete my walk history" leaves logged walks, their photo rows and uploaded files although the confirmation says photos are removed; export omits activities, and a guest's omits their events. Deleting a draft deletes every activity with the same title. Logged-walk uploads keep EXIF (GPS, time, device) and the original filename; so do avatars, which friends can see (engineer, Op 4). **On `fix/p0-integrity`, not merged or reviewed:** deletes go by row id, only among planned rows; logged-walk photos and avatars are redrawn before upload with no EXIF and a random file name (unit tests with fakes, one real-Chromium check). Files already stored keep theirs (decision 8). **Independent review (Op 12):** uploads met (no EXIF, GPS or file name in the bytes on the wire); exact deletion met for the reported defect, but a device-only walk can still delete a same-titled saved walk's row (M1), and a stale save cache can tie two walks to one row (M2). Fixes in progress | reviewer, engineer, photo researcher, lead (code), 19 Dec |
 | R2.1 | Discovery cost ($0.29 → ~$0.02) | Partial | The details lookups request only `photos` (`lib/place-profile.mjs`), which Google bills as the free IDs-only SKU; the cost is photo loads: 2 at rest ($0.014), 12 at e2e depth ($0.084), 50 on a full scroll ($0.35). The "$0.29" priced details at Pro. Recommended: no Google calls on the list. Not built | photo researcher, reviewer, lead (code), 19 Dec |
@@ -42,7 +42,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). Never tried on a street | reviewer, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. Switching on waits for those fixes, the wiring, m2's production dry run and a real-iPhone check | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. Switching on waits for that review, the wiring, m2's production dry run and a real-iPhone check | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
 | R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; finished walks also keep Google's route line for good, and it syncs to the account (Op 24); off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested | photo researcher, lead (counts), 19 Dec |
 | R13 | Design transformation across all journeys | Partial | Walking researched in depth; six journeys had a light Mobbin pass (19 Dec). Design Arc and SVG Lab are not installed here | lead, 19 Dec |
 | R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2) | reviewer, 19 Dec |
@@ -115,6 +115,21 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
 19. ~~From the re-check (Op 22, M5).~~ **Decided 19 Dec ("Every walk"), as recommended,** and written into the memo's dated section. The lead added one cautious limit: walks from before a tester's enrolment day don't count, so a walk from before someone became a tester can't make their enrolment walk look like a return. The memo's decision 17 bullet, which said walks without the code never count, is corrected to match. **Which walks count for a tester?**
     - **Every walk by someone who has used the code** (recommended, as built). Once a browser or account has carried a tester's code, all its walks count, including walks made after the code was lost, once it's typed back in. Codes become random, so nobody can guess one. This catches real returns that the other rule misses, for example after a tester signs out and back in.
     - **Only walks made while the code was on the phone.** Simpler and strictly cautious, but it misses those returns.
+20. **From the sync engineer (Op 29, F17): a local Postgres 17 for the concurrency tests.**
+    - **Why:** PGlite has one connection, so nothing yet tests two sessions at once:
+      - two saves to one account;
+      - a pull while a save is still committing;
+      - a reset during a save;
+      - the analytics lock (P4-9).
+
+      These are R1.7's core risks.
+    - **Option 1 (recommended):** npm package `embedded-postgres@17.12.0-beta.19`.
+      - **What it is:** MIT licence, from github.com/leinelissen/embedded-postgres, with Postgres 17.12, the same version as production. "beta" is the wrapper's own version label.
+      - **Size:** about 119.5 MB to download for this Mac, 309 MB unpacked.
+      - **Install script:** its binary package runs a small one that restores file links.
+      - **The lead's condition:** it goes in a separate test folder with its own package file, so the app's installs and deploys never download it. The tests run only with `npm run test:pg17`, never in `npm test`.
+    - **Option 2:** Homebrew `postgresql@17`. Postgres 17.12, 69 MB compressed with 9 dependencies, installed system-wide and not pinned to the repo.
+    - **Option 3: neither.** Concurrency stays untested until the two-device check against real Supabase.
 
 Product, privacy and cost (after wave 2's directions and specs):
 9. Sync design: per-item rows, now specified (`docs/designs/2026-12-19-p0-sync-foundation.md` §14, Op 9).
@@ -168,7 +183,12 @@ Product, privacy and cost (after wave 2's directions and specs):
     - then the reviewer's P3-2 to P3-10, the evening tests and the random ids (Op 28).
 
     After that, a last check, and the branch merges;
-  - sync engineer: the device side of sync (`lib/sync.mjs` and the rest of spec §5–§8), in new files only, tests first, with a contract test against m1 in PGlite. Wiring waits for the merge and the walking bar. For F17, the engineer finds the lightest local Postgres 17 and reports its download before anything is installed. Then the review's fixes (Op 27), tests first.
+  - sync engineer: three follow-ups on `feat/p0-sync` (Op 29), tests first:
+    - "failed" only after failed attempts;
+    - enrolled codes skip the visitor pool;
+    - server time from each save's reply.
+
+    Then the critical reviewer reviews `2bc65a3..HEAD`. Wiring waits for the merge and the walking bar. F17 waits on decision 20.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -180,7 +200,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - spec review (Op 13), the SQL fixes (Op 16) and their re-review (Op 17);
   - walking-bar spec (Op 15).
 - **Walking bar (decision 14):** specified (Op 15). It's built on a branch from `feat/phase1-engagement` once the fix branch merges. QA turns AC-1–19 into e2e tests, and the designer checks the build. It also closes L2.
-- **Analytics client next (O2):** `lib/analytics.mjs` can be built alongside the walking bar, because it's a new file. Its wiring into `app/page.jsx` waits for the walking bar. The module is built and under review (Op 25). Switching it on waits for the review and for m2's production dry run. Then m2 is applied and the app deployed, each with your yes.
+- **Analytics client next (O2):** `lib/analytics.mjs` can be built alongside the walking bar, because it's a new file. Its wiring into `app/page.jsx` waits for the walking bar. The module is built (Op 25) and reviewed (Op 27), and the review's fixes are built (Op 29). Switching it on waits for their review, the wiring and m2's production dry run. Then m2 is applied and the app deployed, each with your yes.
 - **Before testers start, on a real iPhone** (no agent can do these):
   - when a photo is picked, Safari hands over a JPEG, now that HEIC isn't accepted (QA, Op 19);
   - an app added to the home screen keeps the tester code (decision 17);
@@ -193,6 +213,63 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 29 · 2026-12-19 · Sync client (device side) and the analytics review's fixes
+
+- **Sync engineer** (`feat/p0-sync`, `2bc65a3..a7a1eaf`, 15 commits, tests first).
+  - **The device side of sync (spec §5–§8)**, in five new files:
+    - `lib/items.mjs`: the legacy mapping both ways, the view diff and the merge;
+    - `lib/item-store.mjs`: the per-owner store and outbox;
+    - `lib/sync.mjs`: the cycle, outcomes, state, retries, tabs, a reset heard later, the delete, and the walk-log and file queues;
+    - `lib/legacy-import.mjs`;
+    - `lib/guest-claim.mjs`.
+
+    Nothing in `app/` imports them yet. A contract test runs them against the real m1 functions in PGlite (21 checks, both migration orders). Of 43 deliberate breaks, the tests caught all 43.
+  - **One refinement to the spec:** a reset keeps only the walk in progress that belongs to this device. A walk running on another phone comes back when that phone hears the reset.
+  - **All twelve items from the review (Op 27) are fixed,** each with a test that failed first:
+    - switching off sends only `analytics_off`;
+    - `forgetQueued` clears the queue before an erasure, including a batch in flight;
+    - a refused link is retried;
+    - no guest is made around a sign-in;
+    - codes are exactly 10 letters, with an `unknown_codes` view;
+    - walk ids pass an allow-list;
+    - enrolled testers skip the guest pool, with 3,000 events a day per code and an alarm above 20,000 events in a day;
+    - people per code are guests and accounts, and the dry run opens the link as a visitor. The expected rows were written before the run: per code T1 1, T4 2, T8 2, and the gate's all-traffic people rise from 21 to 26;
+    - a per-caller lock in `log_events`;
+    - "forgeable" where the numbers are read;
+    - the wording for decision 19 and for pseudonymous walk ids.
+- **The lead's verification** on a clean copy of `a7a1eaf`:
+  - clean tree, stash 0, secret scan 0, no `app/` file changed;
+  - `npm test` 565/565, plus hooks 7/7;
+  - SQL 190/190 in file order and in production order.
+  - The engineer reports a passing build and e2e 44/47. The 3 failures depend on the time of day: `next-up`, and two "Good for right now" checks run at 21:25.
+- **A test hazard the engineer found, and its impact.** On `feat/phase1-engagement` and `feat/p0-sync`, Playwright reuses any server already on port 3000. The main checkout's dev server has been running there since 10:30, so a worktree's e2e run could have tested the main checkout's code instead of its own.
+  - **No result we relied on was affected:**
+    - the fix branch already uses its own port (3197) and never reuses a server;
+    - QA and the reviewers ran their own servers on their own ports;
+    - the sync branch serves the same app as the main checkout. `feat/phase1-engagement` has no changes to `app/`, `lib/`, `e2e/` or `public/` since the sync branch's base, nothing is uncommitted, and nothing in `app/` imports the sync branch's new files.
+  - The fix branch's setting reaches both branches with the merge. Until then, agents pass their own port.
+- **The lead's calls on the engineer's questions.**
+  - **Accepted as built:**
+    - `forgetAnalytics` as its own hook, because `onReset` fires after the server call, which is too late;
+    - only this device's walk in progress survives a reset;
+    - on a device that never synced, a reset deletes imported items other than walks, because the reset's scope (the designer's 4A) covers them;
+    - walk-log refusals that can never change are dropped, while 401, 408, 429, server errors and network failures are retried;
+    - the database's tester check stays wider than the device's, since no real device can send another shape;
+    - a placeholder for the too-big refusal until the designer writes it.
+  - **Changed:**
+    - **"Failed" only after 3 failed attempts, never on time alone.** From 3 s, the person sees the calm still-saving line, as validated on the fix branch (N9). A 3-second timer would show a false failure on a slow network, which N1 and N9 removed.
+    - **Enrolled codes also skip the 10,000 visitor pool,** within the same 3,000 events a day per code, because a tester's first link open is a visitor event.
+    - **Server time without the `Date` header.** The lead checked the gateway's reply to a browser origin (no key, a 401). It allows any origin but exposes no headers. A reply from the database API itself wasn't checked, because that needs the key.
+      - **Why it matters:** if browsers can't read `Date`, no device ever learns its offset, so a reset heard later would never delete what an offline phone made before it. That's a failure on every device, not an edge case.
+      - **The change:** learn the offset from server time in each successful save's reply, and use the device clock as it is when no offset is known yet.
+      - The two-device check against real Supabase shows which source is used.
+  - **F17:** decision 20, the engineer's recommended option plus the lead's condition. It waits on you.
+- **Next:**
+  1. The engineer makes the three changes, tests first.
+  2. The critical reviewer reviews `2bc65a3..HEAD`, which covers the sync client and the analytics fixes, before any wiring.
+  3. m2's production dry run follows that review.
+- **Fix pass 4 so far** (`fix/p0-integrity`, 11 commits since `5c0fa02`): K1, the focus after a delete, D6, P3-1, O6, a link's failure line that stays, O7, O4, P3-2, P3-3 and the evening tests. Still to do: P3-4, P3-5, P3-7 to P3-10, the random ids and the N2 residual.
 
 ### Op 28 · 2026-12-19 · Re-check of fix pass 3
 
