@@ -209,7 +209,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
-  - **Engineer:** fix pass 5 on `fix/p0-integrity` (Op 34), tests first. All but L2 and the final gates are committed (head `2f8b229`). Then its review, then its merge.
+  - **Critical reviewer (second):** fix pass 5, `f66ac51..113168a` on `fix/p0-integrity` (Op 41). Then its merge, then one deploy, which needs your yes.
   - **Critical reviewer:** re-check of `feat/p0-sync` `26400b7..43c6b47`, the fixes for P6-1 to P6-5 (Op 39). Then the production dry run (decision 23: yes). Wiring waits for the merge and the walking bar.
   - **Designer:** the analytics screens (Op 39): the first-launch notice, the usage switch and the tester code row.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and fix pass 5 merges it into `fix/p0-integrity`.
@@ -237,6 +237,29 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 41 · 2026-12-20 · Fix pass 5 done; its review started
+
+**Done by the engineer** on `fix/p0-integrity`: `f66ac51..113168a`, 18 commits, tests first.
+- **Its gates:** `npm test` 307/307, hooks 7/7, e2e 189/189, and the build passes.
+- **Covered:** M1 to M3, L1, L3, L4, L6, O1 to O3, the popularity wording, the deletes and the storage wording. L2 wasn't done; see below.
+- **Map tiles are now answered locally in e2e** (`869f925`). OpenStreetMap was refusing this Mac's requests (HTTP 429), which failed one test 12 times out of 12. The sync branch doesn't have this yet.
+
+**The lead's checks:** the worktree is clean, `f66ac51` is still an ancestor, and the branch merges cleanly. No secrets, and no dependency, migration or hook changes. QA's specs are untouched. The lead didn't re-run the gates; the reviewer does.
+
+**L2, checked against production (read only):**
+- The app matches Freedom Trail Lite to its shared route by name and exact stop list. Repointing its first stop to the park breaks that match until one row in production changes too. The route has 0 finishes so far.
+- The holiday tree's walk has no shared route, so its stop can be repointed freely.
+- **The lead's proposal:** do both at the next deploy, with that one-row update. It's asked for together with the deploy.
+
+**New finding: 21 of the 65 catalogue walks have no shared route in production,** so finishing them is never counted. The 44 that exist all match the catalogue exactly, with 13 finishes on 6 walks. The four unmatched rows the engineer found in the seed file are among the 21. Adding the missing routes is a production change for later, with its own yes.
+
+**The lead's calls, for the next pass:**
+- "Get directions" on a past walk starts the walk. That's a defect: it should open directions, as it does on every other walk.
+- A slow `?share=` link can still take over after you've moved on.
+- The list line "Most places are closed right now" judges by arrival time.
+
+**Review started:** the critical reviewer, asked whether `113168a` can merge and then go live.
 
 ### Op 40 · 2026-12-20 · QA passes `f66ac51`, and the P0 fixes merge
 
