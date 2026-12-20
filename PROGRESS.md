@@ -15,7 +15,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | Code | Live: `aa1925b` on `feat/ontheway` (Op 54), with all the P0 fixes (Op 49), the new name and address (Op 50) and the fix for QA's two delete faults (Op 52). `feat/phase1-engagement` is level with it. Sync and analytics are on `feat/p0-sync`, which has the live release merged in (Op 55). Nothing pushed |
 | Tests | At `aa1925b`: `npm test` 312/312, hook guards 7/7, `npm run e2e` 249/249 and the build pass (QA and lead, mocked, 20 Dec). QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
 | Deployed | **https://ontheway.one**: the build of `aa1925b`, Cloudflare version `e5ff74d4`, 20 Dec, 20:04 UTC (Op 54). Every file checked against the build. Undo: `wrangler rollback 1294b643-27f9-4387-9e63-fbc2d4c0e3c1`. No database change. The old address stays off (decision 26) |
-| Real world | The user opened ontheway.one on their phone after the deploy, and a map showed (20 Dec, Op 55). No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
+| Real world | The user opened ontheway.one on their phone after the deploy, and Google's map showed, with its logo (20 Dec, Op 55). No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
 ## Register
@@ -230,7 +230,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
-  - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC: `aa1925b`, with the P0 fixes, the delete fixes and the new name (Op 54). The old address stays off (decision 26). You opened it on your phone, and a map showed (Op 55).
+  - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC: `aa1925b`, with the P0 fixes, the delete fixes and the new name (Op 54). The old address stays off (decision 26). You opened it on your phone, and Google's map showed (Op 55).
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -260,7 +260,7 @@ Template for each entry: requirements · agents · research and sources · alter
 
 ### Op 55 · 2026-12-20 · The sync branch takes in the live release; the analytics wiring starts
 
-**Observed by the user,** on their phone after the deploy: "Map shows". **But:** when Google refuses the key, the app switches to its own map (`mapFailed` in `app/page.jsx`), so this alone doesn't show that Google accepts ontheway.one. The user was asked whether the map has Google's logo.
+**Observed by the user,** on their phone after the deploy: "Map shows". **But:** when Google refuses the key, the app switches to its own map (`mapFailed` in `app/page.jsx`), so this alone doesn't show that Google accepts ontheway.one. The user was asked whether the map has Google's logo. **It has,** so Google accepts the key on ontheway.one.
 - **Merge `a9f9b73`:** `feat/ontheway` into `feat/p0-sync`, without conflicts. It is commit 1 of the wiring plan. There, `npm test` 664/664 and hooks 7/7 (lead).
 - **Analytics wiring started:** a fresh engineer on `feat/p0-sync`, plan commits 2 to 10, mock only, tests first. Then an independent review (the client included) and QA. The production steps each need the user's yes: m2, the team and tester lists, and a deploy with `NEXT_PUBLIC_ANALYTICS=on`.
 - **Usage at the start:** 5-hour limit 81% (resets 20:30 UTC), weekly 51%.
