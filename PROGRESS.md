@@ -10,7 +10,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Branch `feat/phase1-engagement` has the P0 fixes up to `f66ac51`, merged as `11232fd` (Op 40). Fix passes 5 and 6 are still on `fix/p0-integrity`, in a second review (Op 46), and sync and analytics are on `feat/p0-sync`. Nothing pushed |
+| Code | Branch `feat/phase1-engagement` has the P0 fixes up to `f66ac51`, merged as `11232fd` (Op 40). Fix passes 5 and 6 are on `fix/p0-integrity`, reviewed and fit to go live (Op 48), with three small fixes being added, and sync and analytics are on `feat/p0-sync`. Nothing pushed |
 | Tests | On the merged result: `npm test` 302/302 plus hook guards 7/7, `npm run e2e` 167/167, production build passes (QA, 20 Dec, all mocked) |
 | Deployed | Live is `b3b531f`'s code with the corrected Boston Common hours: Cloudflare version `1294b643`, 20 Dec, 04:27 UTC (Op 37). **None of the P0 fixes are live yet** |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
@@ -216,8 +216,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
-  - **Critical reviewer:** can fix pass 6 go live (Op 46)? Then the merge, QA on the merged result, and one deploy, which needs your yes.
-  - **Engineer:** four tests that would fail from 26 December, and X1, on `fix/p0-integrity`, in `e2e/` only.
+  - **Engineer:** three small fixes from the re-check (Op 48) and the tests that depend on the date, on `fix/p0-integrity`. Then the merge, QA on the merged result, and one deploy, which needs your yes.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -245,6 +244,26 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 48 · 2026-12-20 · The re-check says the fixes can go live
+
+**Critical reviewer,** fresh, on `fix/p0-integrity` `113168a..561bc97`. Filed verbatim: `docs/reviews/2026-12-20-p0-fixes-recheck-pass6.md`.
+- **Verdict: `561bc97` can go live.** B1, B2 and B3 are fixed, and the delete's words match the code and the database.
+- **Its own runs, all mocked:** 311/311 unit, 7/7 hooks, 214/214 e2e, the build passes. With the three fixes undone, 10 of the new tests fail, as they should.
+
+**It found two older ways to delete the wrong walk.** Both are on the live site and need unusual steps. The lead confirmed both causes in the code.
+1. **High:** a logged walk can be walked again through its "How a walk works" link. Both records then share one account row and the photos, so deleting either deletes both.
+2. **Medium:** a delete that fails on a bad connection, after you've opened another walk, shows its error there, with that walk's Delete button ready.
+
+**The lead's call:** both join this deploy, and so does a one-line fix for a false "no longer in Routable" on a friend's walk. The reviewer says not to wait for them. They're small, the reviewer already tried both, and the full test run on the merged result comes after them anyway.
+- The same change stops a delete that finishes late from pulling you off the walk you've opened since.
+- **One known case stays until sync:** as a guest with two tabs open, a delete in one also drops a walk finished in the other (D1).
+
+**For the next fix pass,** both older and low:
+- After cancelling an edit, Undo brings the edits back, but Save stays off.
+- The browser's Back button from directions goes to the list, not to the walk.
+
+**Next:** the engineer's fixes, the merge, QA on the merged result, then the deploy question.
 
 ### Op 47 · 2026-12-20 · The analytics client's six additions are built
 
