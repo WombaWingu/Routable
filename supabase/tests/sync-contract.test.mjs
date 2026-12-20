@@ -10,6 +10,7 @@ import { createSync } from "../../lib/sync.mjs";
 import { explodeLegacy, kindOf, same as eq } from "../../lib/items.mjs";
 import { confirmImport, importLegacy, LEGACY_KEY } from "../../lib/legacy-import.mjs";
 import { addGuestWalks, claimToken, finishUpgrade, redeemPending } from "../../lib/guest-claim.mjs";
+import { bostonDay, createAnalytics } from "../../lib/analytics.mjs";
 
 const db = await boot();
 const uuid = () => webcrypto.randomUUID();
@@ -37,7 +38,7 @@ async function asSession(session, sql, params) {
     return r;
   } catch (e) { await db.exec("rollback"); throw e; }
 }
-const CAST = { items: "jsonb", seen_reset: "bigint", p_install: "uuid", p_token: "text", p_walks: "uuid[]", p_saved: "boolean" };
+const CAST = { events: "jsonb", items: "jsonb", seen_reset: "bigint", p_install: "uuid", p_token: "text", p_walks: "uuid[]", p_saved: "boolean" };
 const SETOF = new Set(["put_profile_items"]);
 const plain = v => JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? Number(x) : x)));
 function postgrest(session) {
@@ -425,4 +426,35 @@ const walk = extra => ({ status: "completed", walkId: "esplanade", title: "Espla
   ok("§6/O1: a second import never resurrects a deletion: its creates meet the server's rows and take them",
     (await rows(s.user)).find(r => r.key === "fav:x")?.deleted === true && other.store.get("fav:x")?.d === true && other.store.pending().length === 0,
     JSON.stringify([other.store.get("fav:x"), other.puts()]));
+}
+
+// ---- P4-2: the analytics queue and the delete, through the real log_events and forget_my_analytics --------------------
+// A visitor keeps no erasure row (re-check M1), so only the device can keep its queue out: what's queued, and a batch
+// already in flight when the person taps delete. The control runs the same steps without the hook.
+async function visitorDeletes(withHook) {
+  const install = uuid(), storage = memoryStorage();
+  storage.setItem("rt2:install", install);
+  let analytics, gate = null, day = bostonDay(new Date(Date.now() - 86_400_000));
+  const visitor = device({ user: null }, { owner: "guest", install, hooks: withHook ? { forgetAnalytics: o => analytics.forgetQueued(o) } : {} });
+  analytics = createAnalytics({ storage, enabled: () => true, today: () => day, session: async () => null, link: async () => {}, warn: () => {},
+    send: async events => { await gate; const { data, error } = await visitor.client.rpc("log_events", { events }); if (error) throw new Error(error.message); return data; } });
+  analytics.track("app_opened", { entry: "direct" });                       // yesterday
+  day = bostonDay();
+  analytics.track("walks_browsed", { surface: "list" });
+  await analytics.flush();                                                  // both landed
+  analytics.track("feed_opened"); analytics.track("app_opened", { entry: "direct" });
+  let release;
+  gate = new Promise(resolve => { release = resolve; });
+  const flushing = analytics.flush();                                       // in flight when the person taps delete
+  const deleting = visitor.sync.deleteHistory();
+  for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve));
+  release();
+  await Promise.all([flushing, deleting]);
+  await analytics.flush();
+  return Number((await db.query(`select count(*) from public.analytics_events where install_id = $1`, [install])).rows[0].count);
+}
+{
+  const left = await visitorDeletes(true), control = await visitorDeletes(false);
+  ok("P4-2: after a visitor's \"Delete my walk history\", none of that browser's events are left, a batch in flight included (without the hook: 2 come back)",
+    left === 0 && control === 2, JSON.stringify({ left, control }));
 }

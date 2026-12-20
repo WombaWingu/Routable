@@ -743,7 +743,7 @@ So Safari's 7-day rule takes everything in the first two rows. The server rows s
    - delete every item except settings
    - set `seenReset = R`
    - delete the owner's photo and find stores
-   - clear the analytics queue (review F7), except the events of a walk kept in progress (decision 10): the device records that walk's `walk_started` again, because the erasure removed the one already sent (companion §3). The database ignores events dated before the reset day, and that day's events from any other browser.
+   - clear the analytics queue (review F7), except the events of a walk kept in progress (decision 10). This one runs first, before the server call, so a batch already in flight lands before the erasure rather than after it (pass 4, P4-2; `forgetAnalytics` hook = `analytics.forgetQueued`, resumed once the server answers, even if it fails). Then the device records that walk's `walk_started` again, because the erasure removed the one already sent (companion §3). The database ignores events dated before the reset day, and that day's events from any other browser.
 3. **Remove the files at once, on this device** (D6, decided 19 Dec):
    - `storage.from(bucket).remove(paths)` for the queued paths, then `rpc('confirm_file_deletions')`, which returns how many are still waiting.
    - The policies let the person remove exactly the files queued for them, even in a former guest's folder, and nobody else's [PGlite: removed 3, others 0, waiting 0].
@@ -818,7 +818,7 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
   - `completionFor` builds a walk record and stops copying the route path for catalogue walks (D13).
 - **`lib/profile-sync.mjs`:**
   - `mergeProfiles`, `pushProfile`, `pullProfile`, `withTombstone` and `remoteShape` retire. The legacy read moves to `legacy-import.mjs`.
-  - `deleteHistory` calls `reset_walk_history` with the install id, clears the analytics queue but a kept walk's events, then removes the queued files at once (§8.1).
+  - `deleteHistory` clears the analytics queue but a kept walk's events (waiting for a batch in flight), calls `reset_walk_history` with the install id, then removes the queued files at once (§8.1).
   - `recordWalkEvent` enqueues instead of swallowing errors.
   - `exportHistory` reads items, `walk_events`, and logged walks with stops and the photo list (AC-20).
 - **`lib/walk-session.mjs`:**
