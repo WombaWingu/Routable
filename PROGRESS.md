@@ -1,4 +1,6 @@
-# Routable progress register
+# ontheway progress register
+
+The app was called Routable until 20 December 2026 (Op 50). Entries from before then keep the old name.
 
 The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`](docs/plan/2026-12-19-sky-programme.md) (requirement IDs below) and the [Super Plan](docs/plan/Routable_Super_Plan.md). The lead updates it after every substantial operation (`/routable-dev-cycle`, step 10).
 
@@ -6,13 +8,13 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 **Evidence kinds:** unit · e2e (mock Google) · live Google · production DB (read-only or rolled back) · physical device · real walk · outside tester.
 **Four separate claims:** developed · deployed · observed in the real world · shown to create user value.
 
-## Where things stand (2026-12-20, the P0 fixes merged)
+## Where things stand (2026-12-20, the app is now ontheway)
 
 | | |
 |---|---|
-| Code | Branch `feat/phase1-engagement` has all the P0 fixes: `fix/p0-integrity` up to `8701e56`, merged as `5a7f95b` (Op 49). Sync and analytics are on `feat/p0-sync`. Nothing pushed |
-| Tests | On the merged result: `npm test` 311/311 plus hook guards 7/7, and the production build passes (lead, 20 Dec). QA is running the whole suite on it; on the fix branch `npm run e2e` was 230/230 (engineer, mocked) |
-| Deployed | Live is `b3b531f`'s code with the corrected Boston Common hours: Cloudflare version `1294b643`, 20 Dec, 04:27 UTC (Op 37). **None of the P0 fixes are live yet.** **The site is down:** its address is switched off in Cloudflare, found on 20 Dec at 13:33 Boston time (Op 49) |
+| Code | Branch `feat/phase1-engagement` has all the P0 fixes: `fix/p0-integrity` up to `8701e56`, merged as `5a7f95b` (Op 49). The new name and address are on top of it, on `feat/ontheway` (Op 50). Sync and analytics are on `feat/p0-sync`. Nothing pushed |
+| Tests | With the new name: `npm test` 312/312 plus hook guards 7/7 (lead, 20 Dec). The whole suite and the build haven't run on it yet. QA is testing the fixes at `5a7f95b`, without the new name; on the fix branch `npm run e2e` was 230/230 (engineer, mocked) |
+| Deployed | **https://ontheway.one**, since 20 Dec (Op 50). It's the same release as before: `b3b531f`'s code with the corrected Boston Common hours, Cloudflare version `1294b643`, 20 Dec, 04:27 UTC (Op 37). It still says Routable, and **none of the P0 fixes are live yet.** The old address is switched off (decision 26) |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
@@ -99,6 +101,7 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
           - **What the app already does:** its client uses the implicit flow, so a confirmation link works even when opened in another browser, such as a mail app's.
           - **Test:** sign up on the live app with the sender address itself. That account joins `team_ids`. The lead then checks the Auth logs.
           - **If a domain is bought later:** move the app to it before outside testers start, or accept that guests' on-device data stays behind on the old address.
+        - **20 Dec: there is a domain, ontheway.one** (Op 50), and no outside tester has started yet. Its Resend key is already in DNS. Once Resend shows the domain as verified, the sender can be an ontheway.one address, with the name ontheway.
       - **D2:** the memo's gate governs 31 January; decision 12 governs the 30-day north star. Each is reported next to the other.
       - **D3:** testers are counted by tester codes, each from a personal link opened once.
       - **D4:** switching analytics off sends one last note, so that person counts as not observed.
@@ -212,17 +215,21 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 25. **Let people delete only their usage data, and keep their walks?** To ask once analytics has shipped. Recommended: yes. The server can already do it, so it's one button in the same row.
 
-26. **The live site's address is switched off in Cloudflare. Turn it back on?** Asked 20 Dec.
-    - **What:** `wrangler triggers deploy`. It changes only the address settings. The release that's there now stays as it is, with its known delete bugs, until the next deploy.
-    - **If you switched it off on purpose,** it stays off until you say so. The next deploy would switch it on as well.
-    - **Undo:** switch the address off again in Cloudflare.
+26. **The old address, routable.boston-routable.workers.dev, is switched off. Turn it back on for a while?** Asked 20 Dec. Recommended: yes.
+    - **What's out of reach while it's off:** walks kept only in a browser there, links people already have, and home-screen icons.
+    - **Who:** at most 8 accounts and 11 guests. Four accounts and one guest were last there on 19 or 20 December.
+    - **How walks move over, with what the app already does:** sign in on the old address, then on ontheway.one. A guest's walks join the account they sign in to (`app/page.jsx:781`). Walk photos and finds stay behind, because they're kept only in the browser.
+    - **What I'd run:** `"workers_dev": true` in `wrangler.jsonc`, then `wrangler triggers deploy`. It changes only that address.
+    - **Undo:** the same with `false`.
+
+27. ~~The app's name.~~ **Decided 20 Dec: ontheway**, with the domain ontheway.one ("there is a new domain ontheway.one. So the new name is ontheway"). One lowercase word, as you typed it and like the logo (`DESIGN.md` › Copy).
 
 ## Next: P0 wave 2
 
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
-  - **The live site is down** (Op 49). Switching its address back on needs your answer (decision 26).
-  - **QA:** the merged result, `5a7f95b` (Op 49). Then one deploy, which needs your yes.
+  - **The app moved to ontheway.one and is called ontheway** (Op 50). Whether the old address comes back for a while needs your answer (decision 26).
+  - **QA:** the merged fixes, `5a7f95b` (Op 49), then the whole suite with the new name. Then one deploy with both, which needs your yes.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -251,7 +258,36 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
 
+### Op 50 · 2026-12-20 · The app is now ontheway, at ontheway.one
+
+**The founder's message:** "there is a new domain ontheway.one. So the new name is ontheway".
+
+**The site had moved. It wasn't down,** as Op 49 said. Checked read only:
+- ontheway.one is a custom domain on the same Cloudflare Worker, and serves the same release (`1294b643`).
+- Sign-up and reset emails lead to ontheway.one: Supabase accepts the address. Its Site URL, used as the fallback, is still the old one.
+- `www.ontheway.one` shows an empty Cloudflare page.
+- Cloudflare adds its own bot-check script to every page on the new domain. The check before a deploy has to ignore it, and the privacy page has to mention it.
+- **Not known:** whether the Google key accepts ontheway.one. The key only works on listed websites (`docs/reviews/2026-12-19-readiness.md`). If the new one isn't listed, the map and place search fail there. Finding out takes one live Google load, or a look at the key's settings.
+
+**Who the move touches** (production, read only): 8 accounts, 3 of them with 16 walks between them, and 11 guests, 7 of them with 17. See decision 26.
+
+**Changed on `feat/ontheway`:**
+- `a52019b`: the name in every text people read, the logo, the share texts and the share tags. A new check in `lib/design-rules.test.mjs` fails if the old name comes back; it failed before the change. Storage keys and calendar ids keep the old name, so nobody loses walks.
+- `bcf6e16`: the deploy file names the domain and keeps the old address off. Without it, the next deploy would have switched the old address back on. A dry run now shows no difference from what's live.
+- The picture shared links show, taken again with the new logo.
+- **Wording:** "on ontheway" reads badly, so shares say "with ontheway" or "from ontheway". The two invitations leave the name to the link.
+
+**On `feat/p0-sync`:** usage data counts only ontheway.one (`112c4e8`, 61/61 unit).
+
+**Tests:** `npm test` 312/312, hooks 7/7 (lead). **Not yet:** the whole suite and the build with the new name.
+
+**Also:** two test processes left over from the sync engineer's run on 19 December had used a full core each for almost 17 hours. Stopped.
+
+**Next:** the founder's answer on the old address, QA's report, then the deploy question.
+
 ### Op 49 · 2026-12-20 · The walk fixes are merged, and the live site is found switched off
+
+**Corrected in Op 50:** the site wasn't down. It had moved to ontheway.one.
 
 **The live site is down.** Found at 13:33 Boston time, while checking it against the new build. Every address answers 404, Cloudflare error 1042.
 - **Cause, confirmed read only:** the Worker's `workers.dev` address is switched off in Cloudflare (`workers_dev: false`, and its preview addresses too). The release from 20 December, 04:28 UTC is still fully deployed, and the database answers.

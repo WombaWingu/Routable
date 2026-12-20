@@ -1,6 +1,7 @@
 # Analytics wiring: the plan (R11, part B)
 
 **Date:** 20 December 2026. **Status:** not started. It waits for `fix/p0-integrity` to be reviewed and merged.
+**The app is called ontheway since 20 December, at ontheway.one** (`DESIGN.md` › Copy). In the texts below, in both specs and in `prototype.patch`, read ontheway for Routable. The notice is "ontheway sends its team usage data, like which walks you finish. You can turn that off in Profile." The client already counts only ontheway.one (`112c4e8`). `lib/design-rules.test.mjs` fails if the old name comes back.
 **Plan by** the engineer who built the client's six additions (`feat/p0-sync`, `0cb5e28..8694b8b`). **Decisions by** the lead.
 **Specs:** `docs/designs/2026-12-19-p0-analytics-foundation.md` (the client, events and deletion; newest on `feat/p0-sync`) and `docs/designs/2026-12-20-analytics-screens.md` (the screens and their 46 acceptance criteria).
 
