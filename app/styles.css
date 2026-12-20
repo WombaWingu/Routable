@@ -669,6 +669,8 @@ html:has(.app) { scroll-snap-type: y proximity; }
   @starting-style { .start-here li { transform: none; } }
 }
 /* Fork / Do this plan: on phones the bar keeps clear of the floating nav (66px tall, 14px up) with a white band behind it */
+/* keyboard focus scrolls clear of the sticky bar (WCAG 2.4.11): the page on phones, the sheet on desktop and mid-walk */
+html, .bottom-sheet { scroll-padding-bottom: var(--plan-bar-clear, 0px); }
 .plan-bar { position: sticky; bottom: 0; z-index: 3; display: flex; gap: 10px; margin: 0 -18px; padding: 12px 18px var(--nav-clear); background: var(--paper); box-shadow: 0 -1px 0 var(--line); } /* solid, so nothing half-shows behind the buttons */
 .plan-secondary, .plan-primary { min-height: 52px; border-radius: 12px; font-weight: 600; font-size: var(--text-md); }
 .plan-secondary { flex: 0 0 auto; padding: 0 22px; background: var(--surface); border: 1px solid var(--line-strong); }

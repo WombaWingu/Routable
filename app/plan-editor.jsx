@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { trackPlanBar } from "./plan-detail";
 import { walkMinutes } from "../lib/suggest.mjs";
 import { MIN_GOOGLE_CHARS, googlePlaceSuggestions, localPlaceMatches, mergePlaceResults } from "../lib/place-search.mjs";
 
@@ -101,7 +102,7 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
     {missingPlaceId && !lobbyMode && <p className="plan-meta">Some stops aren’t Google places, so this walk will only be saved on this device.</p>}
     {saveFeedback && <p className={saveFeedback.error ? "editor-error" : "plan-meta"}
       role={saveFeedback.error ? "alert" : "status"}>{saveFeedback.message}</p>}
-    <div className="plan-bar">
+    <div ref={trackPlanBar} className="plan-bar">
       {/* the last change, said out loud (a screen reader hears each move) and undoable. It lives in the bar, so the
           stop list never jumps under a thumb that is tapping Move again */}
       <div className="editor-undo-slot" role="status">{lastChange && <div className="editor-undo">

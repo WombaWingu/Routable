@@ -32,3 +32,55 @@ for (const [what, walk] of Object.entries(kept)) {
     await expect(page.getByRole("button", { name: "Delete walk" })).toHaveCount(0); // never mid-walk
   });
 }
+
+// K1 (QA pass 3, WCAG 2.4.11): by keyboard alone, Delete walk and then its whole confirm stay clear of the plan bar,
+// at a phone's size and at 320 wide with 200% text.
+const clearOfBar = loc => loc.evaluate(el => {
+  const r = el.getBoundingClientRect(), bar = document.querySelector("#sheet .plan-bar").getBoundingClientRect();
+  const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  return { inView: r.top >= 0 && r.bottom <= innerHeight, aboveBar: r.bottom <= bar.top + 0.5, onTop: el === top || el.contains(top) };
+});
+const clear = { inView: true, aboveBar: true, onTop: true };
+for (const [w, h, size] of [[390, 844, 100], [320, 568, 200]]) {
+  test(`K1: by keyboard at ${w} wide with ${size}% text, Delete walk and its confirm stay clear of the bar`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    const walk = kept["your own version"];
+    await page.addInitScript(walk => { localStorage.setItem("routable-guest-mode", "1"); localStorage.setItem("routable-profile", JSON.stringify({ customWalks: [walk] })); }, walk);
+    await page.goto("/");
+    if (size !== 100) await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    await page.getByRole("button", { name: /^Harbor Your walk/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#sheet .plan-bar .plan-primary")).toHaveText("Start walk");
+    await page.waitForFunction(() => !document.getAnimations().some(a => a.playState === "running")); // the sheet has risen
+    const del = page.getByRole("button", { name: "Delete walk" });
+    for (let i = 0; i < 60 && !(await del.evaluate(el => el === document.activeElement).catch(() => false)); i++) await page.keyboard.press("Tab");
+    await expect(del).toBeFocused();
+    expect(await clearOfBar(del)).toEqual(clear);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await expect.poll(() => clearOfBar(page.getByRole("alertdialog"))).toEqual(clear); // the question and both answers
+    for (const name of ["Cancel", /^Delete$/]) expect(await clearOfBar(page.getByRole("button", { name }))).toEqual(clear);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: /^Delete$/ })).toBeFocused();
+    expect(await clearOfBar(page.getByRole("button", { name: /^Delete$/ }))).toEqual(clear);
+  });
+}
+
+// K1's other half: opening a walk moves the sheet from code. That move used to land twice (at scrollend and again at a
+// timeout, or at the next scroll's end when nothing moved), pulling any scroll made since, by keyboard focus or a
+// finger, back to the top of the walk.
+test("K1: a scroll made just after a walk opens stays where it was put", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const walk = kept["your own version"];
+  await page.addInitScript(walk => { localStorage.setItem("routable-guest-mode", "1"); localStorage.setItem("routable-profile", JSON.stringify({ customWalks: [walk] })); }, walk);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Harbor Your walk/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#sheet .plan-bar .plan-primary")).toHaveText("Start walk");
+  await page.evaluate(() => new Promise(done => { let frames = 4; const tick = () => --frames ? requestAnimationFrame(tick) : done(); requestAnimationFrame(tick); })); // the sheet's own move (two frames after opening) has run
+  await page.getByRole("button", { name: "Delete walk" }).focus(); // the page scrolls to it at once
+  const y = await page.evaluate(() => scrollY);
+  expect(y).toBeGreaterThan(0);
+  await page.waitForTimeout(1000); // past the move's own timeout
+  expect(await page.evaluate(() => scrollY)).toBe(y);
+});

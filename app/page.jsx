@@ -93,15 +93,22 @@ let sheetMove = 0;
 function scrollSheetTo(top, instant = false) {
   const root = document.documentElement;
   const move = ++sheetMove;
+  const there = Math.abs(window.scrollY - Math.max(0, Math.min(top, root.scrollHeight - root.clientHeight))) <= 2;
   root.style.scrollSnapType = "none";
   window.scrollTo({ top, behavior: instant ? "auto" : scrollBehavior() });
+  // Once only, at scrollend or the timeout, whichever comes first: the later one would pull a scroll the person (or
+  // keyboard focus) made since back to `top`.
+  let timer = 0;
   const land = () => {
+    window.removeEventListener("scrollend", land);
+    clearTimeout(timer);
     if (move !== sheetMove) return; // a newer move took over
     if (Math.abs(window.scrollY - top) > 2) window.scrollTo(0, top);
     root.style.scrollSnapType = "";
   };
-  if ("onscrollend" in window) window.addEventListener("scrollend", land, { once: true });
-  setTimeout(land, 700); // no scrollend when already there, or in older Safari
+  if (there) return land(); // nothing will scroll, so no scrollend: don't leave one waiting for the next scroll
+  if ("onscrollend" in window) window.addEventListener("scrollend", land);
+  timer = setTimeout(land, 700); // older Safari has no scrollend
 }
 
 // A walk stop or suggested place, in the editor's place shape.

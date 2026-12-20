@@ -93,6 +93,15 @@ function LegRow({ leg, current, onMode, onSteps, landmarks = [] }) {
 
 const stopTarget = stop => ({ name: stop.name, point: stop.point, placeId: stop.placeId ?? null, primaryType: stop.primaryType ?? null });
 
+// The sticky plan bar's height (and room for a focus ring) as --plan-bar-clear, the page's scroll padding: whatever
+// keyboard focus scrolls to stops above the bar, never under it (WCAG 2.4.11). A ref callback with its own cleanup.
+export function trackPlanBar(bar) {
+  const root = document.documentElement;
+  const observer = new ResizeObserver(() => root.style.setProperty("--plan-bar-clear", `${Math.ceil(bar.offsetHeight) + 8}px`));
+  observer.observe(bar);
+  return () => { observer.disconnect(); root.style.removeProperty("--plan-bar-clear"); };
+}
+
 function DeleteActivity({ label, onDelete }) {
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -448,7 +457,7 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
       <DeleteActivity label="Delete walk" onDelete={onDeleteWalk}/>
     </div>}
 
-    {walking && arrived && <div className="plan-bar arrival-bar">
+    {walking && arrived && <div ref={trackPlanBar} className="plan-bar arrival-bar">
       {nextStop && <NextLeg stop={nextStop} minutes={legs[step]?.minutes ?? null}/>}
       <div className="arrival-actions">
         {/* at the last stop, End and Finish would mean the same thing: Finish alone */}
@@ -462,12 +471,12 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
               {savingCompletion ? "Saving…" : <><Icon name="check" size={18}/>Finish the walk</>}</button>}
       </div>
     </div>}
-    {complete && !walking && <div className="plan-bar">
+    {complete && !walking && <div ref={trackPlanBar} className="plan-bar">
       <button type="button" className="plan-secondary" onClick={onBack}>Done</button>
       <ShareResultButton title={walk.title} url={shareUrl} files={originalsFor(run)}
         text={resultShareText({ title: walk.title, favorite: pick, found: foundCount(walkFinds, found), total: walkFinds.length, voice: voiceOf(company) })}/>
     </div>}
-    {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !(onDeleteActivity ?? onDeleteWalk)) && <div className={`plan-bar${!walking && resume ? " is-resume" : ""}`}>
+    {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !(onDeleteActivity ?? onDeleteWalk)) && <div ref={trackPlanBar} className={`plan-bar${!walking && resume ? " is-resume" : ""}`}>
       {/* an ended walk: picking up where you stopped is the main action, so starting over can't happen by accident. It
           comes first (read and focused first, on top when large text stacks the bar); CSS keeps it on the right otherwise */}
       {!walking && resume && <button type="button" className="plan-primary" onClick={resume.onResume}>Resume walk</button>}
