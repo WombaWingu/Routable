@@ -153,10 +153,10 @@ function tChipColors(lineId) {
   return lineChipColors(lineId);
 }
 
-// M2: a walk you took on a walk that's gone (your saved walk deleted since, a catalogue walk retired). Decision 10 keeps
-// it, so it opens from its own record: what you walked and when, and taking it out of your history. No "Walk it again",
-// with no walk to walk.
-export function PastWalk({ completion: c, onBack, onRemove }) {
+// M2: a walk you took on a walk that isn't here: gone (your saved walk deleted since, a catalogue walk retired), or only
+// not known to be (B2: still loading, a friend's, out of season). Decision 10 keeps it, so it opens from its own record:
+// what you walked and when, and taking it out of your history. No "Walk it again", with no walk to walk.
+export function PastWalk({ completion: c, gone, onBack, onRemove }) {
   const date = walkedOn(c.completedAt);
   return <div className="plan-detail past-walk">
     <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>All walks</button>
@@ -177,7 +177,7 @@ export function PastWalk({ completion: c, onBack, onRemove }) {
       <ActivityPhotos paths={c.photoPaths} activityId={c.activityId} title={c.title}/>
       {c.path?.length > 1 && <div className="activity-map"><RouteThumb path={c.path}/></div>}
     </section>
-    <p className="past-walk-gone">This walk is no longer in Routable, so it can’t be walked again from here.</p>
+    <p className="past-walk-gone">{gone ? "This walk is no longer in Routable, so it can’t be walked again from here." : "Only your record of this walk is here."}</p>
     <div className="plan-delete-footer">
       <DeleteActivity label="Remove from your history" onDelete={onRemove} ask={`Remove your ${date} walk from your history?`}/>
     </div>

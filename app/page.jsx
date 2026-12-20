@@ -42,7 +42,7 @@ import { fetchPlaceProfile } from "../lib/place-profile.mjs";
 import { fetchDirections } from "../lib/directions.mjs";
 import { getLocationOnce, locationErrorMessage, locationRetryable, watchUserLocation } from "../lib/location.mjs";
 import { deleteSavedOuting, saveOuting } from "../lib/save-outing.mjs";
-import { loadRoutes, routesForMap } from "../lib/routes.mjs";
+import { loadRoutes, routesForMap, walkIsGone } from "../lib/routes.mjs";
 import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery, optionCounts, rankForCompany } from "../lib/route-filters.mjs";
 import { closedLast, mostlyClosed, walkAvailability } from "../lib/availability.mjs";
 import { bostonDayKey, DEFAULT_START_MIN, hoursNote, keepDay, planDays, planWhen } from "../lib/plan-day.mjs";
@@ -140,6 +140,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const userId = user?.id;
   const [mapFailed, setMapFailed] = useState(false); // Google Maps broke: show the built-in map
   const [routeCatalog, setWalks] = useState(fallbackWalks);
+  const [catalogIds, setCatalogIds] = useState(null); // every catalogue walk's id, out-of-season ones too; null until loaded
   const [sharedRoutes, setSharedRoutes] = useState([]);
   const rankedWalks = useMemo(() => rankSharedWalks(routeCatalog, sharedRoutes), [routeCatalog, sharedRoutes]);
   const popularityRequest = useRef(0);
@@ -342,6 +343,17 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     };
   }, [allWalks, selectedWalkId, profile.completions]);
   const walk = baseWalk;
+  const selectedCompletion = selectedCompletionId ? profile.completions.find(item => item.id === selectedCompletionId) ?? null : null;
+  // B2: a past walk opened from its record, and its walk is here now (the walks were still loading): on to its own page,
+  // as the same past walk. Focus goes along when it was on that view.
+  const pastWalkArrived = view === "past" && allWalks.some(item => item.id === selectedCompletion?.walkId);
+  useEffect(() => {
+    if (!pastWalkArrived) return;
+    const focused = sheet.current?.contains(document.activeElement);
+    setSelectedWalkId(selectedCompletion.walkId);
+    setView("detail");
+    if (focused) requestAnimationFrame(() => document.querySelector("#walk-title")?.focus({ preventScroll: true }));
+  }, [pastWalkArrived]); // eslint-disable-line react-hooks/exhaustive-deps
   const stats = walk ? walkStats(walk) : null;
   // While editing, the map shows the draft (straight lines between stops) so reordering is visible right away.
   const draftWalk = useMemo(() => {
@@ -660,9 +672,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
 
   useEffect(() => {
     const controller = new AbortController();
-    loadRoutes({ signal: controller.signal }).then(routes => {
+    loadRoutes({ signal: controller.signal }).then(({ routes, ids }) => {
       if (controller.signal.aborted) return;
       setWalks(routes);
+      setCatalogIds(ids);
       setWalksStatus(old => old === LOADING_WALKS ? "" : old); // a link's line that came first stays
     }).catch(error => {
       if (!controller.signal.aborted) setWalksStatus(`${friendlyError(error, "Couldn’t load the latest walks.")} Showing built-in walks.`);
@@ -1964,9 +1977,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     ? [walk.stops[step].point, walk.stops[step + 1]?.point].filter(Boolean) : null, [walkPhase, walk, step]); // by id: re-frame only when the walk changes, not on every rebuild
   const MapView = googleMapRenders && !mapFailed ? GoogleBostonMap : BostonMap;
   // Share with friends: the walk you just finished, or a finished one opened from Profile
-  const pastFrame = useMemo(() => view === "past" ? profile.completions.find(item => item.id === selectedCompletionId)?.path ?? null : null,
-    [view, profile.completions, selectedCompletionId]); // M2: the map frames where you walked
-  const selectedCompletion = selectedCompletionId ? profile.completions.find(item => item.id === selectedCompletionId) ?? null : null;
   const shareCompletion = !walk || social.status !== "ready" ? null
     : complete ? profile.completions.find(item => item.walkId === walk.id)
     : selectedCompletionId ? profile.completions.find(item => item.id === selectedCompletionId) : null;
@@ -2059,7 +2069,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : null}
         onLocate={() => setFollowing(value => !value)}
         activeWalkId={view === "detail" ? selectedWalkId : view === "edit" ? draftWalk?.id ?? null : null} onOpenWalk={openWalk} /* editing keeps a walk open, so the map frames the draft instead of jumping back to all of Boston */
-        legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : view === "past" ? pastFrame : walkFrame)}
+        legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : view === "past" ? selectedCompletion?.path ?? null /* M2: where you walked */ : walkFrame)}
         highlight={selectedPlace}
         doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
         onPlaceClick={openPlace} directions={directionsMap}
@@ -2111,7 +2121,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             building={building} error={routeError}
             savingOuting={savingOuting} saveFeedback={saveFeedback}/>
         : view === "past" && selectedCompletion
-        ? <PastWalk completion={selectedCompletion} onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }} onRemove={deleteSelectedActivity}/>
+        ? <PastWalk completion={selectedCompletion} gone={walkIsGone(selectedCompletion.walkId, catalogIds)} onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }} onRemove={deleteSelectedActivity}/>
         : view === "detail" && walk
         ? <PlanDetail walk={walk} when={walkWhen(walk, when)} planDay={planDay} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
             complete={complete} selected={selected}

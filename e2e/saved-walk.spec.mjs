@@ -273,6 +273,53 @@ test("M2: a past walk whose walk no longer exists opens from its record, and can
   expect(stored.removed).toContain("done-gone");
 });
 
+// B2 (review of pass 5): that view called a walk "no longer in Routable" while the walks were loading (and ever after),
+// when they couldn't load, and for a friend's or a link's walk that's still shared.
+const RECORD_ONLY = "Only your record of this walk is here.";
+const freedom = { ...twice[0], id: "done-ft", walkId: "freedom-trail-lite", title: "Freedom Trail Lite", area: "Downtown", category: "Landmarks" }; // in routes.json, not among the built-in walks
+for (const [what, walkId, says] of [
+  ["a walk you saved, deleted since", "custom:gone", "This walk is no longer in Routable"],
+  ["a friend's walk you saved, deleted since", "saved:8a6f", "This walk is no longer in Routable"],
+  ["a catalogue walk that was retired", "retired-walk", "This walk is no longer in Routable"],
+  ["a friend's or a link's walk", "share:0b9d2f5e-1c2a-4b8e-9f00-123456789abc", RECORD_ONLY],
+  ["a suggestion", "preview:abc", RECORD_ONLY],
+]) test(`B2: ${what}, opened from Profile, says only what's known`, async ({ page }) => {
+  await seed(page, { completions: [{ ...twice[0], walkId, title: "Harbor at dusk" }] });
+  await page.goto("/");
+  await openFromProfile(page, "Harbor at dusk");
+  await expect(page.locator(".past-walk-gone")).toContainText(says);
+  if (says === RECORD_ONLY) await expect(page.locator("#sheet")).not.toContainText("no longer");
+});
+
+test("B2: when the walks can't load, a past walk isn't called gone", async ({ page }) => {
+  await page.route(/\/routes\.json/, route => route.abort());
+  await seed(page, { completions: [freedom] });
+  await page.goto("/");
+  await expect(page.locator("#sheet")).toContainText("Showing built-in walks.");
+  await openFromProfile(page, "Freedom Trail Lite");
+  await expect(page.locator(".past-walk-gone")).toHaveText(RECORD_ONLY);
+});
+
+test("B2: opened before the walks have loaded, a past walk moves to its own page when they do, as the same past walk", async ({ page }) => {
+  let load;
+  const held = new Promise(done => { load = done; });
+  await page.route(/\/routes\.json/, async route => { await held; await route.continue(); });
+  await seed(page, { completions: [freedom, { ...freedom, id: "done-ft-05", completedAt: "2026-12-05T17:00:00.000Z" }] });
+  await page.goto("/");
+  await openFromProfile(page, "Freedom Trail Lite", 0);
+  await expect(page.locator(".past-walk-gone")).toHaveText(RECORD_ONLY);
+  load();
+  await expect(page.getByRole("button", { name: "Walk it again" })).toBeVisible();
+  await expect(page.locator(".past-walk")).toHaveCount(0);
+  await expect(page.locator(".plan-walked")).toContainText("Dec 12");
+  await expect(page.locator("#walk-title")).toBeFocused(); // it was on the record's heading, which is gone
+  expect(new URL(page.url()).searchParams.get("walk")).toBe("freedom-trail-lite");
+  await page.getByRole("button", { name: "Remove from your history" }).click();
+  await page.getByRole("button", { name: /^Remove$/ }).click();
+  await expect(page.getByRole("dialog", { name: "You" })).toBeVisible(); // still the walk Profile opened
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.map(item => item.id))).toEqual(["done-ft-05"]);
+});
+
 // O1 (re-check of pass 4): a logged walk's "Delete walk" was a filled red button beside Modify, louder than anything
 // else on its page. It's now the quiet outlined control at the end of the page, as "Remove from your history" is.
 for (const [w, h, text] of [[390, 844, 100], [320, 568, 200]]) test(`O1: a logged walk's Delete walk is quiet, outlined and last on its page at ${w} wide with ${text}% text`, async ({ page }) => {
