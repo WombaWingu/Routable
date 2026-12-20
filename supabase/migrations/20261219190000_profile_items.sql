@@ -114,6 +114,10 @@ begin
       if k is null or split_part(k, ':', 1) = 'reset' then
         raise exception 'Not a profile item.' using errcode = '22023';
       end if;
+      -- visited and skipped are lists: a device merges them as sets, and a malformed one stalled its sync (P5-5)
+      if coalesce(jsonb_typeof(val -> 'visited'), 'array') <> 'array' or coalesce(jsonb_typeof(val -> 'skipped'), 'array') <> 'array' then
+        raise exception 'A walk''s visited and skipped stops must be lists.' using errcode = '22023';
+      end if;
       -- shortcut: an edit counts its whole new value (not the difference) toward 10 MB, so an account within 128 KB of
       -- the limit may see an edit refused; fine while accounts hold kilobytes, revisit if any approaches the limit
       if n_bytes + coalesce(pg_column_size(val), 0) > 10485760 then

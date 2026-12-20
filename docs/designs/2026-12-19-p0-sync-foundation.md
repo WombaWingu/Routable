@@ -317,7 +317,7 @@ The function returns one row per item: `(item_key, outcome, item_version, item_d
 | `conflict` | The base was stale, or a create found the key taken. The server's current row comes back | Merges once (§4.3) with base = the stored base value, local = the device's value, server = the returned row; sends again if the result differs from the server's |
 | `missing` | An update whose row no longer exists (after a reset, or a claim moved it) | Resends as a create (base null) |
 | `parent_deleted` | A memory whose walk is deleted | Deletes the memory locally (delete wins), with its bytes |
-| `invalid` | The item broke a check (message in `item_value`) | Marks the item `rejected`, keeps it on the device, stops resending it, shows `rejected` with "Download it" (§5.5). The rest of the batch is unaffected |
+| `invalid` | The item broke a check (message in `item_value`), including a `visited` or `skipped` that isn't a list (pass 5, P5-5) | Marks the item `rejected`, keeps it on the device, stops resending it, shows `rejected` with "Download it" (§5.5). The rest of the batch is unaffected |
 | `reset` (one row, `reset:all`) | This device hasn't seen the latest history reset. Nothing in the batch landed | Pulls, applies the reset (§8.2), then pushes again |
 
 ### 4.2 Pull
@@ -473,7 +473,7 @@ The finish card's `savedWhere` and the Profile footer read one state:
 | `saving` | a request in flight, at most 3 s after the finish | yes: after 3 s it becomes `slow` or one of the states below |
 | `slow` | still saving 3 s after the finish, online, fewer than 3 failed attempts: "Saved on this phone. Still saving to your account…", no buttons (the fix branch's finish card, N9) | until it lands, or 3 attempts fail; a slow network never reads as a failure (the lead's call, 19 Dec, Op 29) |
 | `synced` | the server confirmed | — |
-| `offline` | `navigator.onLine` is false, or the fetch failed at the network | retries on `online` |
+| `offline` | `navigator.onLine` is false, or the fetch failed at the network (supabase-js answers that with status 0). Any other error, a bug included, is a failed attempt toward `failed`, never `offline` (P5-5); and a set field that isn't a list merges as an empty one | retries on `online` |
 | `failed` | online, but 3 attempts (1, 4, 10 s) failed, never on time alone: "Couldn't reach your account yet." with "Try again", which runs a cycle | background retries continue |
 | `rejected` | the server refused the item permanently (`invalid`) | terminal; "Download it" |
 | `signed_out` | 401, the session expired ("Sign in again") | until the person signs in |

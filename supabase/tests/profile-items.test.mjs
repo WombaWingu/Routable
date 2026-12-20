@@ -13,6 +13,14 @@ const one = rows => rows[0];
 const seedItems = (user, items) => db.query(`insert into public.profile_items (user_id, key, kind, value)
   select $1, x.key, split_part(x.key, ':', 1), x.value from jsonb_to_recordset($2::jsonb) as x(key text, value jsonb)`, [user, JSON.stringify(items)]);
 
+// --- P5-5: visited and skipped must be lists, or a device merging them would stall ---------------------------------
+{
+  const bad = await put(A, [{ key: "walk:p55-null", value: { status: "completed", visited: null } }, { key: "walk:p55-text", value: { skipped: "a" } },
+    { key: "walk:p55-ok", value: { status: "completed", visited: ["a"], skipped: [] } }, { key: "walk:p55-none", value: { status: "completed" } }]);
+  ok("P5-5: put refuses a visited or skipped that isn't a list (invalid); lists, or neither, land",
+    bad.map(x => x.outcome).join() === "invalid,invalid,applied,applied", JSON.stringify(bad));
+}
+
 // --- create, retry, update, stale base ---------------------------------------------------------------------------
 let r = one(await put(A, [{ key: "fav:esplanade", value: {} }]));
 ok("create with no base lands", r.outcome === "applied" && Number(r.item_version) > 0, JSON.stringify(r));
