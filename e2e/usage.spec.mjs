@@ -3,7 +3,7 @@
 // leaves the machine: every Supabase request is answered on the page.
 import AxeBuilder from "@axe-core/playwright";
 import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
-import { alreadyTold, expect, test, usagePage, usageServer } from "./usage.mjs";
+import { alreadyTold, expect, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 
 test.use(usagePage);
 
@@ -406,3 +406,254 @@ test.describe("320px with 200% text", () => {
     await fits(page, row);
   });
 });
+
+// ---- commit 6: the first-launch line (screens spec §3.1; AC-1 to AC-18) -------------------------------------------------------
+const notice = page => page.getByRole("region", { name: "Usage data" });
+const logged = server => server.sent.length;
+/** A new browser on the walk list, past Welcome. */
+async function newGuest(page, path = "/") {
+  await page.goto(path);
+  if (path === "/") await page.getByRole("button", { name: "See the walks" }).click();
+}
+const sentenceBox = page => notice(page).getByText(SENTENCE);
+
+test("AC-1, AC-15: a new guest's list: the line comes first under the handle, whole and above the tabs, once, in a status that was there before it", async ({ page }) => {
+  await usageServer(page);
+  await page.addInitScript(() => { window.__statusBefore = null; new MutationObserver(() => {
+    const status = document.querySelector("#sheet .usage-notice-status");
+    if (status && window.__statusBefore === null) window.__statusBefore = status.textContent; }).observe(document, { childList: true, subtree: true }); });
+  await newGuest(page);
+  await expect(sentenceBox(page)).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector("#sheet > .sheet-handle").nextElementSibling.matches(".usage-notice"))).toBe(true);
+  await aboveTabs(page, notice(page));
+  await expect(page.getByText(SENTENCE)).toHaveCount(1);
+  await expect(page.locator("#sheet [role=status]").filter({ hasText: SENTENCE })).toHaveCount(1);
+  expect(await page.evaluate(() => window.__statusBefore)).toBe("");   // the status was in the page, empty, before the sentence
+  await expect(notice(page).getByRole("button")).toHaveText(["See what’s sent", "Close"]);
+});
+
+test("AC-3, AC-6: nothing goes until the whole sentence has been on screen for a second, then what waited goes; after a reload, no line", async ({ page }) => {
+  const { server, names } = await usageServer(page);
+  await newGuest(page);
+  await expect(sentenceBox(page)).toBeVisible();
+  await page.waitForTimeout(600);
+  expect(logged(server)).toBe(0);
+  expect(server.calls).toEqual([]);
+  await expect.poll(names, { timeout: 4000 }).toContain("app_opened");
+  expect(await page.evaluate(() => localStorage.getItem("rt2:analytics:told"))).toBe("1");
+  await page.reload();
+  await expect(page.locator("#what-now-title")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test("AC-4: a reload within the second: the line is back and nothing was sent", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await newGuest(page);
+  await expect(sentenceBox(page)).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.reload();
+  await expect(sentenceBox(page)).toBeVisible();
+  expect(logged(server)).toBe(0);
+});
+
+test("AC-5: a tab in the background never counts; a second after it comes forward, it does", async ({ page }) => {
+  const { server, names } = await usageServer(page);
+  await page.addInitScript(() => { window.__hidden = true; Object.defineProperty(Document.prototype, "visibilityState", { get: () => window.__hidden ? "hidden" : "visible", configurable: true }); });
+  await newGuest(page);
+  await expect(sentenceBox(page)).toBeVisible();
+  await page.waitForTimeout(1600);
+  expect(await page.evaluate(() => localStorage.getItem("rt2:analytics:told"))).toBeNull();
+  expect(names().filter(name => name !== "api_usage")).toEqual([]);   // hiding can flush what's owed; nothing was told yet, so nothing goes
+  await page.evaluate(() => { window.__hidden = false; document.dispatchEvent(new Event("visibilitychange")); });
+  await expect.poll(names, { timeout: 4000 }).toContain("app_opened");
+  expect(logged(server)).toBeGreaterThan(0);
+});
+
+test("AC-2: from a walk link the line is on the walk's page, and the walk's title is where it is without it", async ({ browser }) => {
+  const titleAt = async told => {
+    const context = await browser.newContext({ ...usagePage, launchOptions: undefined, baseURL: usagePage.baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+    await page.route(/supabase\.co/, route => route.abort());
+    await usageServer(page);
+    if (told) await alreadyTold(page);
+    await page.goto("/?walk=esplanade-sunset-loop");
+    await expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop");
+    if (!told) await expect(sentenceBox(page)).toBeVisible();
+    else await expect(notice(page)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);           // the sheet has come to rest
+    const y = (await page.locator("#walk-title").boundingBox()).y;
+    await context.close();
+    return y;
+  };
+  expect(Math.abs(await titleAt(false) - await titleAt(true))).toBeLessThanOrEqual(1);
+});
+
+test("AC-7, AC-8: not seen yet, it moves to the walk you open, and nothing goes; once seen there, it's gone for good", async ({ page }) => {
+  const { server, names } = await usageServer(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await page.locator(".route-card").first().click();                       // within the second
+  await expect(page.locator("#walk-title")).toBeVisible();
+  await expect(sentenceBox(page)).toBeVisible();
+  expect(logged(server)).toBe(0);
+  await expect.poll(names, { timeout: 4000 }).toContain("app_opened");      // seen on the walk's page
+  await page.getByRole("button", { name: "All walks" }).click();
+  await expect(page.locator("#what-now-title")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test("AC-9: a walk started before the second is up: no line and nothing sent while walking, events waiting, and the line back after End walk", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await expect(notice(page)).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  expect(logged(server)).toBe(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rt2:analytics:q") ?? "[]").length)).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "I’m here" }).click();
+  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.getByRole("button", { name: "End walk", exact: true }).click();
+  await expect(sentenceBox(page)).toBeVisible();
+});
+
+test("AC-10, AC-16: Close: what was under it stays put, focus goes to the heading; by keyboard it goes at once", async ({ page }) => {
+  await usageServer(page);
+  await newGuest(page);
+  await expect(sentenceBox(page)).toBeVisible();
+  const under = page.locator("#sheet > .sheet-handle + * + *");               // what the sheet shows under the line
+  const before = (await under.boundingBox()).y;
+  await notice(page).getByRole("button", { name: "Close" }).click();
+  await expect(notice(page)).toHaveCount(0);
+  expect(Math.abs((await under.boundingBox()).y - before)).toBeLessThanOrEqual(1);
+  await expect(page.locator("#what-now-title")).toBeFocused();
+  await page.evaluate(() => localStorage.removeItem("rt2:analytics:told"));
+  await page.reload();
+  await expect(sentenceBox(page)).toBeVisible();
+  await page.locator("#sheet > .sheet-handle").focus();
+  await page.keyboard.press("Tab");
+  await expect(notice(page).getByRole("button", { name: "See what’s sent" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  const close = notice(page).getByRole("button", { name: "Close" });
+  await expect(close).toBeFocused();
+  expect(await close.evaluate(element => getComputedStyle(element).outlineStyle)).not.toBe("none");
+  await page.keyboard.press("Enter");
+  expect(await page.locator(".usage-notice").count()).toBe(0);              // at once, no fade
+  await expect(page.locator("#what-now-title")).toBeFocused();
+});
+
+test("AC-11: See what’s sent opens Profile on the row, open, focus on it, the state sentence above the tabs; back, no line and focus on the heading", async ({ page }) => {
+  await usageServer(page);
+  await newGuest(page);
+  await notice(page).getByRole("button", { name: "See what’s sent" }).click();
+  const row = page.locator("details.usage");
+  await expect(row).toHaveAttribute("open", "");
+  await expect(row.locator("> summary")).toBeFocused();
+  await aboveTabs(page, row.locator(".usage-state"));
+  await page.getByRole("button", { name: "Map" }).first().click();
+  await expect(page.locator("#what-now-title")).toBeFocused();
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test("AC-12: someone with three finished walks sees the line once too", async ({ page }) => {
+  await usageServer(page);
+  await page.addInitScript(() => { if (!localStorage.getItem("routable-profile")) localStorage.setItem("routable-profile", JSON.stringify({ completions: [1, 2, 3].map(n =>
+    ({ id: `done-${n}`, walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Back Bay", completedAt: `2026-12-1${n}T17:00:00.000Z`, miles: 1.2, minutes: 30, stops: 3, path: [] })) })); });
+  await page.goto("/");
+  await expect(sentenceBox(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("rt2:analytics:told")), { timeout: 4000 }).toBe("1");
+  await page.reload();
+  await expect(page.locator("#what-now-title")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test("AC-13: a walk link that can't open: its status line shows, the usage line doesn't, and nothing is sent", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await page.goto("/?walk=no-such-walk");
+  await expect(page.getByText("That walk link doesn’t match any walk, so here are all of them.")).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(notice(page)).toHaveCount(0);
+  expect(logged(server)).toBe(0);
+});
+
+test("AC-14: switched off, or storage that refuses writes: no line, nothing queued or sent", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await page.addInitScript(() => localStorage.setItem("rt2:analytics", "off"));
+  await newGuest(page);
+  await page.waitForTimeout(1500);
+  await expect(notice(page)).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("rt2:analytics:q"))).toBeNull();
+  expect(logged(server)).toBe(0);
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem("routable-guest-mode", "1"); });
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });
+  await page.reload();
+  await page.waitForTimeout(1500);
+  await expect(notice(page)).toHaveCount(0);
+  expect(logged(server)).toBe(0);
+});
+
+test.describe("AC-14 in Europe", () => {
+  test.use({ timezoneId: "Europe/Paris" });
+  test("a European time zone: no line, nothing queued or sent", async ({ page }) => {
+    const { server } = await usageServer(page);
+    await newGuest(page);
+    await page.waitForTimeout(1500);
+    await expect(notice(page)).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("rt2:analytics:q"))).toBeNull();
+    expect(logged(server)).toBe(0);
+  });
+});
+
+test("AC-17: reduced motion: only opacity changes on the line, and the chevron turns without a transition", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await usageServer(page);
+  await newGuest(page);
+  await expect(sentenceBox(page)).toBeVisible();
+  expect(await page.locator(".usage-notice").evaluate(element => getComputedStyle(element).transitionProperty)).toBe("opacity");
+  await notice(page).getByRole("button", { name: "See what’s sent" }).click();
+  expect(await page.locator("details.usage > summary svg").evaluate(element => getComputedStyle(element).transitionDuration)).toBe("0s");
+});
+
+for (const [w, h] of [[1280, 800], [844, 390]]) {
+  test.describe(`${w}×${h}`, () => {
+    test.use({ viewport: { width: w, height: h } });
+    test(`AC-1, AC-18: the line is whole above the tabs${w > 900 ? ", and the map still reaches the bottom of the window" : ""}`, async ({ page }) => {
+      await usageServer(page);
+      await newGuest(page);
+      await expect(sentenceBox(page)).toBeVisible();
+      await sentenceBox(page).scrollIntoViewIfNeeded();
+      const box = await notice(page).boundingBox();
+      expect(box.y + box.height).toBeLessThanOrEqual(h);
+      if (w > 900) expect(await page.locator(".map-panel").evaluate(element => Math.round(element.getBoundingClientRect().bottom))).toBe(h);
+    });
+  });
+}
+
+test.describe("320×568 with 200% text", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+  // a guest who comes back (no Welcome): coming from Welcome at this size, the list keeps Welcome's scroll, as it did
+  // before the line, so the line starts above the window and waits there unseen, with nothing sent
+  test("AC-1, AC-39: the line is whole above the tabs, no sideways scroll, 44px targets", async ({ page }) => {
+    await usageServer(page);
+    await page.addInitScript(() => { localStorage.setItem("routable-guest-mode", "1");
+      document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; }); });
+    await page.goto("/");
+    await expect(sentenceBox(page)).toBeVisible();
+    await aboveTabs(page, notice(page));
+    await fits(page, notice(page));
+  });
+});
+
+for (const scheme of ["light", "dark"]) {
+  test(`AC-39: the line, ${scheme}: axe finds nothing`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await usageServer(page);
+    await newGuest(page);
+    await expect(sentenceBox(page)).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+  });
+}

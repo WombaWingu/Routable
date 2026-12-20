@@ -412,21 +412,21 @@ h2 { margin: 6px 0 12px; font-size: clamp(var(--text-xl), 3.1vw, var(--text-2xl)
 /* full-screen map with a sheet over it (Strava-style) */
 .app { --peek: min(440px, 56svh); min-height: 100svh; } /* collapsed sheet: title, tabs, search + Filters, Start here and the first walk card show above the floating nav */
 html:has(.app) { scroll-snap-type: y proximity; }
-.map-panel { position: fixed; top: 0; left: 0; right: 0; bottom: var(--sheet-low, var(--peek)); z-index: 0; }
+.map-panel { position: fixed; top: 0; left: 0; right: 0; bottom: var(--sheet-low, var(--rest)); z-index: 0; }
 /* Explore on phones: the sheet can be pulled down past peek to a slim bar (its title row above the nav), so the map
    runs full height under it. Three snap points: the spacer's top (closed), the peek mark, the sheet's top (full). */
 @media (max-width: 899px) { .app:has(.route-list) { --sheet-low: calc(var(--nav-clear) + 64px); } }
 /* Directions get the same three heights; the slim bar keeps Back and "To Mike's · 4 min", the map and compass get the rest */
 @media (max-width: 899px) { .app:has(.directions-panel) { --sheet-low: calc(var(--nav-clear) + 92px); } }
 .sheet-peek-mark { display: none; }
-.app:is(:has(.route-list), :has(.directions-panel)) .sheet-peek-mark { display: block; position: absolute; left: 0; top: calc(var(--peek) - var(--sheet-low)); width: 1px; height: 1px; scroll-snap-align: start; }
+.app:is(:has(.route-list), :has(.directions-panel)) .sheet-peek-mark { display: block; position: absolute; left: 0; top: calc(var(--rest) - var(--sheet-low)); width: 1px; height: 1px; scroll-snap-align: start; }
 .map-panel .transit-toggle { will-change: transform; }
 /* phones: notices sit at the top beside Map key, so one that appears late ("Loading the map…") is never under the sheet */
 @media (max-width: 899px) { .app:has(.route-list) .map-panel .map-notice { top: var(--top-safe); bottom: auto; left: 12px; right: auto; max-width: calc(100% - 140px); } }
 .map-panel .map { height: 100%; border: 0; border-radius: 0; }
 .map-panel .transit-toggle { bottom: 40px; }
 
-.sheet-spacer { position: relative; height: calc(100svh - var(--sheet-low, var(--peek))); pointer-events: none; scroll-snap-align: start; }
+.sheet-spacer { position: relative; height: calc(100svh - var(--sheet-low, var(--rest))); pointer-events: none; scroll-snap-align: start; }
 .bottom-sheet { position: relative; z-index: 2; min-height: calc(100svh - 64px); padding: 4px 18px max(28px, env(safe-area-inset-bottom)); background: var(--paper); border-radius: 22px 22px 0 0; box-shadow: 0 -6px 24px rgb(40 34 32 / .15); scroll-snap-align: start; scroll-margin-top: 64px; }
 .sheet-handle { display: grid; place-items: center; width: 100%; height: 44px; margin: -8px 0; padding: 0; border: 0; background: none; }
 .sheet-handle span { width: 40px; height: 5px; border-radius: 9px; background: var(--line-strong); }
@@ -2548,3 +2548,13 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .profile-page { scroll-padding: calc(var(--top-safe) + 12px) 0 var(--nav-clear); }
 /* reduced motion: the rows' chevrons turn at once (this row's, "Photos on the way" and "More from here") */
 @media (prefers-reduced-motion: reduce) { .usage summary svg, .your-boston-photos summary svg, .finish-next summary svg { transition: none; } }
+
+/* The first-launch line (screens spec §3.1): a row first in the sheet, not a card. The sheet rests higher by its height
+   (--notice, measured), so nothing under it moves; from 900px the sheet floats and the map keeps its full height. */
+.app { --rest: min(var(--peek) + var(--notice, 0px), 100svh - 64px); }
+@media (min-width: 900px) { .app { --rest: var(--peek); } }
+.usage-notice { padding: 2px 0 10px; transition: opacity 150ms var(--ease-out); } /* padding, not margin: --notice counts it */
+.usage-notice.is-leaving { opacity: 0; }
+.usage-notice p { margin: 0; color: var(--ink); font-size: var(--text-md); line-height: 1.4; text-wrap: pretty; }
+.usage-notice-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 18px; border-bottom: 1px solid var(--line); }
+.usage-notice .inline-link { min-height: 44px; text-align: left; }

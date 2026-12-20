@@ -381,11 +381,20 @@ export function ProfilePage({ usageOpen = false, profile, walks, avatarPath, ava
   useEffect(() => { if (notice?.key) noticeLine.current?.focus(); }, [notice?.key]);
   useEffect(() => {
     const opener = document.activeElement; // focus goes back here when Profile closes
-    (noticeLine.current ?? close.current)?.focus(); // back from a delete: on the line that says what went
+    const row = usageOpen ? page.current?.querySelector(".usage") : null;
+    if (row) { // opened from the first-launch line: the row at the top, its state sentence clear of the tabs, focus on it
+      row.querySelector(":scope > summary").focus({ preventScroll: true });
+      row.scrollIntoView({ block: "start" });
+      row.querySelector(".usage-state")?.scrollIntoView({ block: "nearest" });
+    } else (noticeLine.current ?? close.current)?.focus(); // back from a delete: on the line that says what went
     const onKey = event => { if (event.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
     document.documentElement.classList.add("profile-open");
-    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); opener?.focus?.(); };
+    return () => {
+      document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open");
+      // the button that opened Profile can be gone (the first-launch line's): then the screen's heading
+      (opener?.isConnected && opener !== document.body ? opener : document.querySelector("#walk-title, #what-now-title"))?.focus?.({ preventScroll: true });
+    };
   }, [onClose]);
 
   const months = useMemo(() => {

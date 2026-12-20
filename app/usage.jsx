@@ -1,9 +1,11 @@
 "use client";
 
-// Usage data on screen (docs/designs/2026-12-20-analytics-screens.md): Profile's "Usage data" row with its switch and
-// tester code. Everything it shows comes from the analytics client (lib/analytics.mjs), in this tab and others.
+// Usage data on screen (docs/designs/2026-12-20-analytics-screens.md): the first-launch line, and Profile's "Usage data"
+// row with its switch and tester code. Everything they show comes from the analytics client (lib/analytics.mjs), in
+// this tab and others.
 
-import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { analytics } from "../lib/analytics.mjs";
 import { Icon } from "./icons";
 
@@ -11,6 +13,71 @@ const subscribe = changed => analytics.subscribe(changed);
 const snapshot = () => analytics.snapshot();
 /** What the client says now, or null while the page is drawn on the server (the static export has no storage). */
 export const useUsage = () => JSON.parse(useSyncExternalStore(subscribe, snapshot, () => "null"));
+
+const SEEN_MS = 1000;   // the whole sentence on screen this long, in a tab that's in front, without a break: seen (§3.1)
+const FADE_MS = 150;
+
+/** The bars fixed at the bottom of the window (the tabs, a walk's bottom bar): how much of the window they cover. */
+function bottomCover() {
+  const tops = [...document.querySelectorAll(".bottom-nav,.plan-bar")].map(element => element.getBoundingClientRect())
+    .filter(box => box.height && box.top > innerHeight / 2).map(box => box.top);
+  return tops.length ? Math.max(0, innerHeight - Math.min(...tops)) : 0;
+}
+
+/**
+ * The first-launch line (screens spec §3.1), first in the sheet. screen: the list or the walk page it may sit on now, or
+ * null. Until it's seen it moves along to the next screen that can hold it; once seen, it goes with the screen it was on.
+ */
+export function UsageNotice({ screen, onDetails }) {
+  const usage = useUsage(), box = useRef(null), line = useRef(null);
+  const due = Boolean(usage?.sends && usage.state === "on" && !usage.told);
+  const [at, setAt] = useState(null), [leaving, setLeaving] = useState(false);
+  useEffect(() => { // after the first paint, so the status is in the page, empty, before the sentence goes in
+    if (screen && due) setAt(screen);
+    else if (!due && at !== screen) setAt(null);
+  }, [screen, due, at]);
+  const visible = Boolean(at) && at === screen && Boolean(usage?.sends) && usage.state === "on";
+
+  useLayoutEffect(() => { // the sheet rests higher by the line's height (--rest), so nothing under it moves
+    if (!visible) return;
+    const app = box.current.closest(".app"), set = () => app?.style.setProperty("--notice", `${box.current.offsetHeight}px`);
+    set();
+    const watch = new ResizeObserver(set);
+    watch.observe(box.current);
+    return () => { watch.disconnect(); app?.style.removeProperty("--notice"); };
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible || usage.told) return;
+    let timer, whole = false;
+    const arm = () => { clearTimeout(timer); if (whole && document.visibilityState === "visible") timer = setTimeout(() => analytics.markTold(), SEEN_MS); };
+    // shortcut: the bars' height is read when the line appears, so a rotation within its first second uses the old one;
+    // read it again on resize if testers rotate that early
+    const watch = new IntersectionObserver(([entry]) => { whole = entry.intersectionRatio >= 0.99; arm(); },
+      { threshold: [0, 0.99, 1], rootMargin: `0px 0px -${bottomCover()}px 0px` });
+    watch.observe(line.current);
+    document.addEventListener("visibilitychange", arm);
+    return () => { clearTimeout(timer); watch.disconnect(); document.removeEventListener("visibilitychange", arm); };
+  }, [visible, usage?.told]);
+
+  const remove = () => { // what's under the line stays where it is: the sheet's edge comes down instead
+    if (!box.current) return;
+    const next = box.current.nextElementSibling, top = next?.getBoundingClientRect().top;
+    flushSync(() => { setAt(null); setLeaving(false); });
+    if (next) window.scrollBy({ top: next.getBoundingClientRect().top - top, behavior: "instant" });
+    document.querySelector("#what-now-title, #walk-title")?.focus({ preventScroll: true });
+  };
+  // from the keyboard (detail 0) it goes at once; a tap fades it first
+  const close = event => { analytics.markTold(); if (event.detail === 0) remove(); else { setLeaving(true); setTimeout(remove, FADE_MS); } };
+
+  return <div ref={box} {...visible && { className: `usage-notice${leaving ? " is-leaving" : ""}`, role: "region", "aria-label": "Usage data" }}>
+    <div role="status" className="usage-notice-status">{visible && <p ref={line}>ontheway sends its team usage data, like which walks you finish. You can turn that off in Profile.</p>}</div>
+    {visible && <div className="usage-notice-actions">
+      <button type="button" className="inline-link" onClick={() => { analytics.markTold(); setAt(null); onDetails(); }}>See what’s sent</button>
+      <button type="button" className="inline-link" onClick={close}>Close</button>
+    </div>}
+  </div>;
+}
 
 const NOTE_LATE_MS = 1500; // analytics_off usually lands within a second: say it's waiting only when it still is
 

@@ -19,6 +19,7 @@ import { DayPicker, DayPlan } from "./day-row";
 import { EventsSection } from "./events-section";
 import { afterWord, eventEnd, eventsOnDay, lateNight, walkWhen } from "../lib/my-events.mjs";
 import { ProfilePage, RankPrompt, walkedOn } from "./profile";
+import { UsageNotice } from "./usage";
 import { LogPage } from "./log-page";
 import { FeedPage, ShareSheet, useSocial } from "./feed";
 import { loadFeed, loadLinkShare, otherSide, savedCopy, savedId, shareFromWalk, sharerName, shareToWalk } from "../lib/social.mjs";
@@ -453,6 +454,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       .map(item => item.id === walkForMap?.id ? walkForMap : item),
   [draftWalk, availableWalks, previewWalk, view, selectedWalkId, walkForMap, selectedCompletion]);
   const closeProfile = useCallback(() => setShowProfile(false), []);
+  const [usageOpen, setUsageOpen] = useState(false); // Profile opened from the first-launch line: its row opens
+  useEffect(() => { if (!showProfile) setUsageOpen(false); }, [showProfile]);
   const closeFeed = useCallback(() => setShowFeed(false), []);
   const mapWalkRef = useRef(mapWalk);
   mapWalkRef.current = mapWalk;
@@ -2040,6 +2043,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // stepping turns by hand on a walk: Next turn sits in the bar under your thumb, not at the top of the screen
   const nextTurn = manualTurns && walkLeg && navFollow.index < navList.length - 1 ? () => setNavIndex(navFollow.index + 1) : null;
   const overlay = showProfile || showFeed || undefined;
+  // the first-launch line's screen (screens spec §3.1): the list with no other status line up (what just happened goes
+  // first), or a walk's page; never over Profile, Feed or Log, in Edit or directions, or while a walk is on or just done
+  const listLineUp = linkWaiting || (walksStatus && walksStatus !== LOADING_WALKS) || (doneNote && !doneNote.profile);
+  const usageScreen = overlay || showLog || walkPhase ? null : view === "detail" && walk ? `walk:${walk.id}` : view === "list" && !listLineUp ? "list" : null;
   const peeking = sheetPeek && (walkPhase === "walking" || walkPhase === "arrived");
   // The browser's Back steps out one layer (a page like Profile, then the editor, then the walk) instead of leaving the
   // site, and an open walk is in the URL (?walk=id), so it can be bookmarked or reopened. Each layer opened pushes one
@@ -2153,6 +2160,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         ? <button type="button" className="sheet-handle" data-sheet-drag aria-expanded={!sheetPeek}
             aria-label={sheetPeek ? "Show the card" : "Show the map"} onClick={() => setSheetPeek(value => !value)}><span/></button>
         : <button type="button" className="sheet-handle" onClick={toggleSheet} aria-label="Expand or collapse the panel"><span/></button>}
+      <UsageNotice screen={usageScreen} onDetails={() => { setUsageOpen(true); setShowProfile(true); }}/>
       {view === "directions" && dirTarget
         ? <DirectionsPanel target={dirTarget} mode={dirMode} onMode={changeDirMode} state={dirState}
             focus={dirFocus} onFocus={index => { setDirFocus(index); collapseSheet(); }}
@@ -2298,7 +2306,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onSave={plan => updateProfile(old => ({ plans: withPlan(upcoming(old.plans), plan), removed: withTombstone(old.removed, `plan:${plan.walkId}`, false) }))}
       onRemove={walkId => updateProfile(old => ({ plans: withoutPlan(old.plans, walkId), removed: withTombstone(old.removed, `plan:${walkId}`, true) }))}
       onClose={() => setDaySheetFor(null)}/>}
-    {showProfile && <ProfilePage profile={{ ...profile, name: displayName }} walks={allWalks} onClose={closeProfile}
+    {showProfile && <ProfilePage usageOpen={usageOpen} profile={{ ...profile, name: displayName }} walks={allWalks} onClose={closeProfile}
       theme={themeChoice} onTheme={setThemeChoice}
       avatarPath={userId ? accountAvatarPath : profile.avatarPath ?? null}
       avatarUrl={userId ? accountAvatarUrl : presetAvatarSource(profile.avatarPath)} canUploadAvatar={Boolean(userId)}
