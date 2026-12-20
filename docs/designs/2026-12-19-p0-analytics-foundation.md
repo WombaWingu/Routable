@@ -264,7 +264,7 @@ The screens are specified in `docs/designs/2026-12-20-analytics-screens.md`.
 
 `analytics.forget()` runs once the walks are gone. It writes what is owed to `rt2:analytics:forget` (a random id, who asked, the install id; never a token), then asks. The note goes only when the server has answered with its count. So no signal, a failing server or a tab closed halfway means it's asked again at the next start, on `online`, and on every flush, with the usual backoff.
 
-**It is the person's request, not usage data,** so it goes even with the switch off, before the first-launch line was seen, and from Europe.
+**It is the person's request, not usage data,** so it goes even with the switch off, before the first-launch line was seen, from Europe, and on a build that doesn't send usage data (`NEXT_PUBLIC_ANALYTICS` not `on`), which may have sent some before (decision 1, 20 Dec). The delete's confirm says "It also deletes the usage data sent about you so far." only on a build that sends it. A server without the function (PostgREST's 404 with code `PGRST202`, before m2 is applied) has nothing to erase: the note goes, with no retry and no "couldn't be deleted" line. Any other failure is asked again as below.
 
 **Who it erases.** `forget_my_analytics` erases whoever the request's token names, plus this browser's events that carry no user. So a retry is only ever sent as the person who asked, with their own token. The device makes the request itself rather than through supabase-js: when a guest's token can't be refreshed, supabase-js sends the public key instead, and the server then reports success for a *visitor's* erase while the guest's own events stay [checked with the real library against a stub, 20 December].
 
@@ -403,12 +403,12 @@ The database enforces the allowlist [PGlite]:
 
 | Event | Emitted in | Props (allowlisted) |
 |---|---|---|
-| `app_opened` | `app/page.jsx`, the first effect | `entry`: `direct`, `share_link` (`?share=`/`?walk=`), `invite` (`?lobby=`), `home_screen` (`display-mode: standalone`); `first_on_device`; `condition` (a pilot crossover arm, §7.3) |
-| `walks_browsed` | `app/route-list.jsx`, `app/places-catalog.jsx`; once per surface per session | `surface`, `result_count`, `filters_on` |
+| `app_opened` | `app/auth-gate.jsx`, at the page load; again on a return after 30 minutes hidden, which is a new app open (`first_on_device` false; review S1, 20 Dec) | `entry`: `direct`, `share_link` (`?share=`/`?walk=`), `invite` (`?lobby=`), `home_screen` (`display-mode: standalone`); `first_on_device`; `condition` (a pilot crossover arm, §7.3) |
+| `walks_browsed` | `app/route-list.jsx`; once per surface per app open, once it is on screen (below) | `surface`, `result_count`, `filters_on` |
 | `walk_opened` | `openWalk(id, expand, completionId, origin)`, `app/page.jsx:1322` | `walk_id`, `source` (= `origin`), `rank` |
-| `suggestions_shown` | the Right now, Near me and Pick a place surfaces (`lib/what-now.mjs` callers) | `surface`, `count` |
+| `suggestions_shown` | every surface whose walks open as recommendations (decision 2, 20 Dec): `right_now` (Right now's picks, which open as `discover`); `near_me` and `pick_a_place` (the walks offered from that start: built from it, the three to try when none, or the third stops after a next one), and `after_event` (Find stops after it), once per start; `build_from_here` (the walk Build from here makes, `count` 1, as it opens). Once per surface per app open, once it is on screen (below) | `surface`, `count` |
 | `walk_created` | `app/plan-editor.jsx` save | `anchors`, `stops` |
-| `walk_started` | `advance()` at the start, `app/page.jsx:1427–1431` | `walk_session` (= `walkRun.current.activityId`), `walk_id` (aliased for `preview:` and `custom:`, §3), `source_kind`, `origin`, `prompt` (the cue acted on, if any), `ms_since_open`, `condition` |
+| `walk_started` | `advance()` at the start, `app/page.jsx:1427–1431` | `walk_session` (= `walkRun.current.activityId`), `walk_id` (aliased for `preview:` and `custom:`, §3), `source_kind`, `origin`, `prompt` (the cue acted on, if any: `next_up` when the walk opened from Next up, origin `today`; `finish_suggestion` from a finish's From here, origin `from_here`; none otherwise; review M1), `ms_since_open`, `condition` |
 | `walk_end_opened` | the End panel opens (durability spec §9.1), on the walk or from the walking bar | `walk_session`, `stops_reached`, `has_memories`, `where` (`walk`, `bar`) |
 | `walk_resume_offered` | session restore (1143–1164), the finish card | `walk_session`, `where` (`finish`, `walk_page`, `reload`) |
 | `walk_resumed` | `resumeWalk` (1127), the finish card, and the walking bar's Resume | `walk_session`, `where` (`bar`, `list_card`, `link`, `reload`, `finish`, `walk_page`), `minutes_away` (`0_1`, `2_7`, `8_30`, `31_plus`) |
@@ -432,13 +432,17 @@ The database enforces the allowlist [PGlite]:
 | `signout_started`, `signout_confirm_shown`, `signout_completed`, `signout_cancelled` | the sign-out check (companion §7.3) | `unsynced_items`, `browser_only_photos`, `online`; `reason` (`unsynced`, `offline`, `photos`, and `walk_on` from the walking bar); `removed_items`, `removed_photos`, `confirmed` |
 | `guest_claim_shown`, `guest_claim_added`, `guest_claim_left`, `guest_claim_failed` | the claim step (companion §7.2) | `walks`, `favorites`, `plans`, `photos` |
 | `account_created_from_guest` | the upgrade in place succeeds | `walks_kept`, `photos_kept` |
-| `history_delete_opened`, `history_delete_download_tapped`, `history_deleted`, `history_delete_failed` | "Delete my walk history" | `scope`, `walks`, `photos`, `kind` |
+| `history_delete_opened`, `history_delete_download_tapped`, `history_deleted`, `history_delete_failed` | "Delete my walk history" | `scope`, `kind`. No walk or photo counts: how much someone deleted isn't the team's to know (decision 5, 20 Dec). The open-to-delete funnel counts each completed delete (`history_deleted`) as an open too, since a delete erases its own `history_delete_opened` (review C1) |
 | `history_reset_applied` | another phone applies a reset | `removed_local`, `kept_in_progress` |
 | `tester_code_entered` | a tester code is stored, from the personal link or from Profile (decision 17, §3) | `via` (`link`, `profile`), required |
 | `analytics_off` | the Profile switch, once, before sending stops (D4) | none: the event's day is the fact |
 
+**On screen** (review M2, 20 Dec): `walks_browsed`, `suggestions_shown` (but `build_from_here`) and Next up's `prompt_shown` are recorded once their surface has been at least partly on screen, clear of the tab bar, in a tab in front and not under Profile or the Feed, for a second (the first-launch line's rule, `useOnScreen` in `app/usage.jsx`). A tap on the surface counts as seen at once. A walk link that paints the list for two frames records none of them. Each records again in a new app open if its surface is on screen then.
+
+**Origin** (review S3 and D4, decision 3, 20 Dec): set by the surface the walk is opened from, never "the walk opened before it" (P3-8). A walk made in the editor, including the Feed's "Walk this" (your version of a friend's walk), is `made`. The origin is kept in the history entry the app writes, so a reload of the app's own walk address and Back or Forward onto a walk start with the origin it was opened with; a reload records no new `walk_opened` and no `share_link_opened`.
+
 **Allowed values and maximums** (re-review F31; the migration's `rules` are the source of truth):
-- **Values:** `entry` (`direct`, `share_link`, `invite`, `home_screen`); `origin` (`catalogue`, `suggestion`, `from_here`, `discover`, `saved`, `today`, `link`, `feed`, as `walk_events` allows); `source_kind` (`premade`, `custom`, `shared_copy`, as `walkSource` returns); `prompt` (`next_up`, `finish_suggestion`, `guest_durability`); `walk_ended.status` (`completed`, `ended_early`); `walk_deleted.status` (the four stored walk statuses); `age_bucket`; and the walking bar's.
+- **Values:** `entry` (`direct`, `share_link`, `invite`, `home_screen`); `origin` (`catalogue`, `suggestion`, `from_here`, `discover`, `saved`, `today`, `link`, `feed`, as `walk_events` allows, and `made`, a walk made in the editor, decision 3); `source_kind` (`premade`, `custom`, `shared_copy`, as `walkSource` returns); `prompt` (`next_up`, `finish_suggestion`, `guest_durability`); `walk_ended.status` (`completed`, `ended_early`); `walk_deleted.status` (the four stored walk statuses); `age_bucket`; and the walking bar's.
 - **Maximums:** Google calls in `api_usage` 1,000 each per report; `suggestions_shown.count` 50; stops 50; `rank` and `result_count` 1,000; `ms_since_open` 1 day; `ms_since_start` 2 days; `minutes` 2,880; `days_ahead` 400; `feedback_given.value` 5; item and photo counts 5,000 (the account cap). Every count is a whole number from 0.
 - **Required:** `walk_started` needs `walk_session`, `walk_id` and `origin`; `walk_ended` needs `walk_session` and `status`; `tester_code_entered` needs `via`.
 - **Session needed:** `walk_started`, `walk_ended`, `memory_created`, `memory_viewed` (§3).
@@ -477,7 +481,7 @@ All views follow the same rules:
 | `first_walk_completion` | first walk sessions completed within 12 h of their start (`ms_since_start`, measured on the device) | first walk sessions observed for 9+ days | 12 h (9 days: there is no time of day, so it ends the next day, plus the 8-day close) |
 | `memory_retrieval_30d` | people who viewed a memory 8+ days old within 30 days of their first memory | people whose window has closed | 30 days (38) |
 | `social_conversion_14d` | recipients' browsers that started a walk within 14 days of first opening a shared link | browsers whose window has closed | 14 days (22) |
-| `recommendation_acceptance_weekly` | suggestion-sourced opens started in the same app open | suggestions shown | per Boston week |
+| `recommendation_acceptance_weekly` | opens from a recommendation (`walk_opened.source` `suggestion`, from Near me, Pick a place, Find stops after it and Build from here, or `discover`, from Right now; decision 2, 20 Dec) whose walk was started in the same app open, each walk once per app open. **Forgeable** | `suggestions_shown` counts, recorded once on screen | per Boston week |
 | `decision_time_weekly` | median and range of `ms_since_open` at the first start of an app open | app opens with a start | per Boston week; no target |
 | `api_spend_weekly` | estimated Google spend (prices must match `PRICE_USD` in `lib/api-budget.mjs`). **Forgeable** with the publishable key (§10, risk 5); spend is checked on Google's billing page | completed walks | per Boston week |
 | `metric_summary` | numerator, denominator and not-yet-observed for each censored metric, with a `population`: the headline and its three variants have a row each for enrolled testers and for all traffic, even at 0; the rest are all traffic | | |
@@ -506,7 +510,7 @@ All views follow the same rules:
 - `app`: a `prompt` on the start
 - `self`: everything else
 
-*Known limit (review F13): `self` is the class left over, so a cue the app forgets to record counts as `self` and inflates "self-prompted only". The emit points in §7.1 set `origin` and `prompt` on every start; an e2e check that each start surface sets one is part of the client build.*
+*Known limit (review F13): `self` is the class left over, so a cue the app forgets to record counts as `self` and inflates "self-prompted only". The emit points in §7.1 set `origin` and `prompt` on every start; an e2e check that each start surface sets one is part of the client build.* Built (20 Dec): `e2e/analytics-review.spec.mjs` starts a walk from each surface (the list, Right now, Pick a place, Near me, Next up, From here, a walk in Profile, a walk link, a share link, the Feed, the editor, and Next up followed by a list walk) and checks its `origin` and `prompt`; a walk made in the editor (`made`) is `self`.
 
 **Partial walks** (`ended_early`) never count as a completion in the headline. A walk ended early and then resumed to completion counts once, as completed [PGlite: P11].
 
