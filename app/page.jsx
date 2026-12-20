@@ -64,7 +64,7 @@ import { LobbyBar, WithFriends } from "./lobby-bar";
 import { InviteSheet, JoinSheet } from "./lobby-sheets";
 import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
 import { excursionSession } from "../lib/log-excursion.mjs";
-import { deleteHistory, deleteWalkHistory, exportHistory, guestOwner, hasHistory, mergeProfiles, pullProfile, pushProfile, recordWalkEvent, remoteShape, sameProfile, walkSource, withRetries, withTombstone } from "../lib/profile-sync.mjs";
+import { deleteHistory, deleteWalkHistory, exportHistory, guestOwner, hasHistory, mergeProfiles, pullProfile, pushProfile, remoteShape, sameProfile, walkSource, withRetries, withTombstone } from "../lib/profile-sync.mjs";
 import { newAreas, routablePicks, walkedAreas, walksFromHere } from "../lib/your-boston.mjs";
 import { discoverPicks, tasteDetail, tasteOf } from "../lib/discover.mjs";
 import { addList, listsWith, removeList, toggleInList } from "../lib/lists.mjs";
@@ -856,14 +856,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     window.addEventListener("online", again);
     return () => window.removeEventListener("online", again);
   }, [sync.state]);
-  // Where the walk on screen was opened from, for the walk log: feed, catalogue, suggestion, from_here, saved, today.
+  // Where the walk on screen was opened from, for walk_started.origin: feed, catalogue, suggestion, from_here, saved, today, link.
+  // The walk log (walk_events) isn't written any more (wiring commit 9): usage data has the starts and ends, and obeys Off.
   const walkOrigin = useRef("catalogue");
-  const logWalk = (walkItem, kind, sessionId) => {
-    if (!supabaseReady || !walkItem || !sessionId) return;
-    const source = walkSource(walkItem);
-    excursionSession(client).then(({ supabase }) =>
-      recordWalkEvent(supabase, { sessionId, walkId: walkItem.id, kind, source, origin: walkOrigin.current })).catch(() => {});
-  };
   const updateProfile = change => setProfile(old => ({ ...old, ...(typeof change === "function" ? change(old) : change) }));
   // Usage data (lib/analytics.mjs). A walk's id always goes through analyticsWalkId: no time or place id in it.
   const trackWalk = (name, walkItem, props) => {
@@ -1622,7 +1617,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       // done: a day planned for this walk (today or before) has happened, so Home stops showing it
       updateProfile(old => ({ completions: withCompletion(old.completions, completion),
         plans: (old.plans ?? []).filter(item => !(item.walkId === walk.id && item.day && item.day <= bostonDayKey(new Date()))) }));
-      logWalk(walk, "finished", run.activityId);
       analytics.track("walk_ended", walkEnd(run, "completed", walk.stops.length - skipped.length));
       if (walkRun.current === run) {
         walkRun.current = null;
@@ -1637,7 +1631,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       setEnded(null); // starting over: the ended walk can't be resumed any more
       setSkipped([]);
       walkRun.current = { activityId: crypto.randomUUID(), startedAt: new Date().toISOString() };
-      logWalk(walk, "started", walkRun.current.activityId);
       const run = walkRun.current, started = { walk_session: run.activityId, source_kind: walkSource(walk), origin: walkOrigin.current,
         ms_since_open: analytics.msSinceOpen() };
       // kept with the run: a history delete while the walk is on records it again (wiring commit 4)

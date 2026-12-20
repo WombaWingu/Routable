@@ -880,3 +880,42 @@ test("other events: the finish's From here walks are a prompt, shown once and ac
   expect(named(await recorded(page, server), "prompt_shown")).toEqual([{ prompt: "finish_suggestion", where: "finish" }]);
 });
 
+// ---- commit 9: the walk log isn't written; its origin checks (resume spec N10, P3-8) read walk_started.origin ------------------------
+const SHARE = "8a6f0c2e-1b7d-4c55-9a3e-2f4d6b8c0e11";
+const SHARED = { id: SHARE, title: "Harbor afternoon", area: "Downtown", minutes: 25,
+  stops: [{ placeId: "ChIJszVjRqJw44kR4cN4jvmDeEg", name: "Long Wharf", point: [42.3601, -71.0505] },
+    { placeId: "ChIJPw35rvp544kRmrF_tPSFoiI", name: "Christopher Columbus Park", point: [42.3615, -71.051] },
+    { placeId: "ChIJJ6Im5Jhw44kRap5Y5x2_XJw", name: "Paul Revere Mall", point: [42.3657, -71.0526] }] };
+
+test("N10: a friend's link walk resumed after a reload is still a link walk, started once", async ({ page }) => {
+  const { server } = await usageServer(page, { rpcs: { walk_share_by_link: ({ share_id }) => share_id === SHARE ? [SHARED] : [] } });
+  await alreadyTold(page);
+  const writes = [];
+  await page.route(/\/rest\/v1\/walk_events/, route => { writes.push(route.request().method()); return route.fulfill({ status: 201, body: "" }); });
+  await page.goto(`/?share=${SHARE}`);
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await page.getByRole("button", { name: "I’m here" }).click();
+  await page.getByRole("button", { name: /^Walk to / }).click();
+  await expect.poll(async () => named(await recorded(page, server), "walk_started").length).toBe(1);
+  await page.reload();
+  await page.getByRole("button", { name: "Resume walk" }).click();
+  await expect(page.getByRole("button", { name: "End" })).toBeVisible();
+  const events = await recorded(page, server);
+  expect(named(events, "walk_started")).toEqual([expect.objectContaining({ origin: "link", source_kind: "shared_copy" })]);
+  expect(named(events, "walk_resumed")).toEqual([expect.objectContaining({ where: "reload" })]);
+  expect(writes).toEqual([]);
+});
+
+test("P3-8: a Pick a place walk opened after a link walk starts as a suggestion", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop");
+  await page.getByRole("button", { name: "All walks" }).click();
+  await page.getByRole("button", { name: "Pick a place" }).click();
+  await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^To / }).first().click();
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await expect.poll(async () => named(await recorded(page, server), "walk_started")).toEqual([expect.objectContaining({ origin: "suggestion" })]);
+});
