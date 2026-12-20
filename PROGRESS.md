@@ -261,6 +261,10 @@ Template for each entry: requirements · agents · research and sources · alter
 
 **Review started:** the critical reviewer, asked whether `113168a` can merge and then go live.
 
+**Pace:** 44% of the weekly limit was used at 11:04 on 20 Dec.
+- The lead's estimate for the rest of the foundation (fixes, analytics, sync, walking bar) is about 25% more, or 35% with rework. It's based on what this week's agents cost.
+- The lead checks with the user before going past 80%. The later features mostly wait for the reset on 26 Dec.
+
 ### Op 40 · 2026-12-20 · QA passes `f66ac51`, and the P0 fixes merge
 
 **QA's verdict:** `f66ac51` is fit to merge, with nothing blocking. Filed verbatim: `docs/reviews/2026-12-20-qa-p0-fixes-f66ac51.md`.
