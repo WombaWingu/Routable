@@ -12,8 +12,8 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Live: `09517cb` on `feat/ontheway` (Op 57), with all the P0 fixes (Op 49), the new name and address (Op 50), the fix for QA's two delete faults (Op 52) and the status-bar fix (Op 56). `feat/phase1-engagement` is level with it. Sync and analytics are on `feat/p0-sync`, which has the live release merged in (Op 55). Nothing pushed |
-| Tests | At `09517cb` (the status-bar fix): `npm test` 312/312, hook guards 7/7, `npm run e2e` 252/252 and the build pass (lead, mocked, 20 Dec, Op 56). At `aa1925b`, the live release: the same suites (249/249 e2e), QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
+| Code | Live: `09517cb` on `feat/ontheway` (Op 57), with all the P0 fixes (Op 49), the new name and address (Op 50), the fix for QA's two delete faults (Op 52) and the theme-color tag (Op 56). Built and tested, not live: `13aaffa`, the strip that colours the iPhone's status bar (Op 59). `feat/phase1-engagement` is level with `feat/ontheway`. Sync and analytics are on `feat/p0-sync`, which has the live release merged in (Op 55). Pushed to GitHub on 20 Dec, all but `main` (Op 58) |
+| Tests | At `13aaffa` (the status-bar strip): `npm test` 312/312, hook guards 7/7, `npm run e2e` 256/256 and the build pass (lead, mocked, 20 Dec, Op 59). At `09517cb` (the theme-color tag): `npm test` 312/312, hook guards 7/7, `npm run e2e` 252/252 and the build pass (lead, mocked, 20 Dec, Op 56). At `aa1925b`, the live release: the same suites (249/249 e2e), QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
 | Deployed | **https://ontheway.one**: the build of `09517cb`, Cloudflare version `d53eab4c`, 20 Dec, 20:59 UTC (Op 57). Every file checked against the build. Undo: `wrangler rollback e5ff74d4-9ea8-4446-9069-497c6a78ef8c`. No database change. The old address stays off (decision 26) |
 | Real world | The user opened ontheway.one on their phone after the deploy, and Google's map showed, with its logo (20 Dec, Op 55). No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
@@ -231,7 +231,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC, with the P0 fixes, the delete fixes and the new name (Op 54). Live since 20:59 UTC: `09517cb`, which adds the status-bar fix (Op 57). The old address stays off (decision 26). You opened it on your phone, and Google's map showed (Op 55).
-  - **Status bar colour** (Op 56): it now follows Appearance. Deployed (Op 57); not yet seen on a phone.
+  - **Status bar colour** (Ops 56, 57, 59): the theme-color tag went live (Op 57), but the user's iPhone still showed a light bar. iOS 26 takes the colour from the page's top edge, where Google's grey map sat. The fix is a theme-coloured strip along the top on phones (Op 59): built and tested, not deployed.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -259,6 +259,54 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
 
+### Op 59 · 2026-12-20 · The iPhone's status bar takes its colour from a strip at the top
+
+**Why:** after Op 57 the user looked on their iPhone and replied "Still light".
+- **Cause (lead):** iOS 26 doesn't colour the status bar from the theme-color tag, nor from the manifest. WebKit checks one point, 4px inside the top edge at its centre. It takes the first full-width fixed or sticky box there that is over 10px deep, and uses its background colour; without one, it samples pixels. Over the planner that box was the fixed map panel. The only background colour on the way up was Google's map background, grey `rgb(229, 227, 223)`: the exact colour of the bar in the user's screenshot, whatever the theme.
+- **Ruled out:** the phone keeping the old version. There is no service worker, and pages revalidate on every load.
+- **Sources:**
+  - WebKit's `LocalFrameView::fixedContainerEdges` and its commits (296175@main, 296428@main).
+  - The joe-bell/skills note on theme-color and the status bar, which reports checks on iOS 26.5 and 27.0.
+  - Google's documented map background, `#E5E3DF`.
+  - Other projects that fixed the same thing with a full-width fixed strip at the top.
+- **Change (`13aaffa`):**
+  - On phones (under 900px), every page now starts with a fixed strip, 12px plus the safe area deep, in the theme's canvas colour. It follows Appearance, including a switch.
+  - It sits above the map and below the sheet, the pages and the dialogs; iOS reads those instead when they cover it.
+  - The sign-in screen is the dark harbor in either theme, so there the strip is harbor-night (`#06222B`) and the bar carries on the picture.
+  - The fallback map's OpenStreetMap credit moves down below the strip.
+  - The theme-color tag stays, for Chrome and older iOS.
+- **Rejected:**
+  - Google's `backgroundColor` map option: it is set once, when the map is made, so a theme switch wouldn't reach it.
+  - A transparent map background: it depends on Google's internals and can't be tested without live Google.
+  - `black-translucent`: white status text on the light theme.
+- **Tests:** they apply WebKit's rule inside the page: above the map with a Google-grey layer added, after a theme switch, and on the sign-in screen in both themes. They failed before the change (Google's grey, and a cream bar over the dark sign-in screen on a light phone) and pass after.
+- **Results (lead, mocked):** `npm test` 312/312, hook guards 7/7, `npm run e2e` 256/256, and the build passes. The build differs from live only in the pages, the stylesheet and the build id; scripts and walk data are unchanged.
+- **Seen (mocked, browser):** at phone size the strip is the top element at the point iOS checks, in both themes. Before and after pictures of the sign-in screen on a light phone: the cream band is gone.
+- **Not checked:**
+  - A real iPhone. The tests model WebKit's rule; they are not WebKit, and only the phone shows the bar.
+  - iPads and wide windows (900px and up) get no strip.
+- **Privacy, cost, data:** no change. No Google calls, no database change.
+- **Review:** a contained fix by the lead; no independent review.
+- **Class:** developed and tested. Not deployed.
+
+**Next:** with the user's yes, deploy. Then the user looks at the bar on the map, the feed and the sign-in screen.
+
+### Op 58 · 2026-12-20 · Pushed to GitHub
+
+**On the user's request** ("can you also push everything you made"), the lead pushed the local branches to GitHub (`WombaWingu/Routable`, a **public** repository), without force.
+- **Pushed:** `feat/ontheway` (new: the live release and its notes) and `feat/phase1-engagement` (183 commits ahead, now level). `feat/p0-sync` (new) holds the analytics engineer's work in progress. `fix/late-deletes`, `fix/p0-integrity` and `hotfix/common-hours` are new and all inside `feat/ontheway`. Three older branches that were ahead went too: `feat/lobbies` (3 commits), `feat/plan-ahead` (1) and `compass` (new).
+- **Not pushed:**
+  - `main`: GitHub's `main` has 5 commits this checkout hadn't fetched (up to the merge of PR #8, 19 Dec), so the push was refused. The 2 local commits on `main` (9 Dec) are already inside `feat/ontheway`.
+  - `fix/walk-survives-reload`: it has no commits of its own.
+  - Uncommitted files stay where they are: in `Routable-compass` (`package.json`, `package-lock.json`) and in `Routable-sync` (the engineer's work in progress).
+- **Checked before pushing:**
+  - No key-shaped strings in the unpushed commits.
+  - The user's address appears only in commit author lines, as in 231 commits already on GitHub. The other addresses are test placeholders and Resend's public test sender.
+  - `main`'s 2 commits don't touch what the daily events workflow runs.
+- **Pre-push scan:** gstack's privacy hook flagged 490 possible items and didn't block. 460 were phone-shaped numbers; the rest were shaped like emails, hostnames, card numbers or IP addresses. The lead read them: the scratch folder's number (102 times), timestamps, test values, the column name `internal`, a browser user-agent and Resend's test address. None is personal data.
+- **Cloudflare:** after the push, production is still `d53eab4c` and no new version appeared. Commit `aa249ef` on `main` says Cloudflare's GitHub builds make previews only and production changes only on a manual `wrangler deploy`. The lead didn't open the Cloudflare dashboard.
+- **Class:** pushed. No production change.
+
 ### Op 57 · 2026-12-20 · Deployed: the status bar follows Appearance
 
 **On the user's yes** ("Yes, deploy it"), the lead deployed the build of `09517cb` from the main checkout at 20:59 UTC. The commit after it changes only notes.
@@ -271,6 +319,8 @@ Template for each entry: requirements · agents · research and sources · alter
 - **Class:** deployed. Not yet observed in the real world.
 
 **Next:** the user opens ontheway from the Home Screen and looks at the bar.
+
+**Observed (20 Dec, the user's iPhone):** still light. iOS 26 doesn't use the theme-color tag for the bar (Op 59).
 
 ### Op 56 · 2026-12-20 · The phone's status bar follows Appearance
 
