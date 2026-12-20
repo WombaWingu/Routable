@@ -210,6 +210,10 @@ begin
   if jsonb_typeof(events) is distinct from 'array' or jsonb_array_length(events) not between 1 and 100 then
     raise exception 'Send between 1 and 100 events.' using errcode = '22023';
   end if;
+  -- one call at a time per caller (pass 4, P4-9): parallel calls each read the caps once, so without it one guest could
+  -- pass 300 by about 100 per concurrent call. A visitor is keyed by the batch's first install. The shared pools can still
+  -- overshoot by about 100 per connection; tested on real Postgres with F17, as PGlite has one connection.
+  perform pg_advisory_xact_lock(hashtextextended('log_events:' || coalesce(me::text, events -> 0 ->> 'install_id', ''), 0));
   if me is null then
     select count(*) into used from public.analytics_events a where not a.had_session and a.received_on = today;
   else

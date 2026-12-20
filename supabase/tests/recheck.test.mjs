@@ -107,3 +107,28 @@ const erasures = async () => (await q(`select count(*)::int n from private.analy
     back.filter(o => o === "applied").length === 1 && back.filter(o => o === "invalid").length === 99 && live === 5000 && off.join() === "applied,applied",
     JSON.stringify({ applied: back.filter(o => o === "applied").length, live, off }));
 }
+
+// --- P4-9: one call at a time per caller, so parallel calls can't each read the caps before the others count ------------------
+// PGlite has one connection, so this shows the lock is taken with the right key; the race itself is tested with F17.
+{
+  const lockHeld = async (user, events, key) => {
+    await db.exec("begin");
+    try {
+      const anonymous = Boolean(user && (await q(`select is_anonymous from auth.users where id = $1`, [user]))[0]?.is_anonymous);
+      await db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(user ? { sub: user, role: "authenticated", is_anonymous: anonymous } : { role: "anon" })]);
+      await db.exec(`set local role ${user ? "authenticated" : "anon"}`);
+      const r = (await db.query(`select public.log_events($1::jsonb) j`, [JSON.stringify(events)])).rows[0].j;
+      await db.exec("reset role");
+      // PGlite runs single-user, so pg_locks shows no pid: the one transaction is this one
+      const held = (await q(`select count(*)::int n from pg_locks l where l.locktype = 'advisory'
+        and ((l.classid::bigint << 32) | l.objid::bigint) = hashtextextended($1, 0)`, [key]))[0].n;
+      return { inserted: r.inserted, held };
+    } finally { await db.exec("rollback"); }
+  };
+  const A = uuid(), install = uuid();
+  await db.query(`insert into auth.users (id, email) values ($1, $2)`, [A, `${A}@example.invalid`]);
+  const account = await lockHeld(A, [ev("feed_opened", {})], `log_events:${A}`);
+  const visitor = await lockHeld(null, [ev("feed_opened", {}, { install }), ev("feed_opened", {})], `log_events:${install}`);
+  ok("P4-9: log_events holds a per-caller transaction lock while it counts and inserts: the account or guest, or a visitor's first install",
+    account.inserted === 1 && account.held === 1 && visitor.inserted === 2 && visitor.held === 1, JSON.stringify({ account, visitor }));
+}
