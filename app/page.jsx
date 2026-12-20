@@ -1255,7 +1255,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const live = step != null && walk
       ? { walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now(), origin: walkOrigin.current, ...keptWith(walk) } : null;
     saveWalkSession(sessionKey, live ?? (ended && !complete ? ended : null));
-  }, [step, arrived, skipped, ended, complete, walk?.id, sessionKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [step, arrived, skipped, ended, complete, walk?.id, previewWalk, sessionKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Skip this stop: on to the next one; the skipped stop stays on the walk, marked, and never counts as visited.
   // The last stop has no skip (Finish the walk or End say what you mean there).

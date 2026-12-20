@@ -600,6 +600,22 @@ for (const fail of [false, 500]) for (const here of [false, true]) {
   });
 }
 
+test("a saved walk you're on when its delete goes through can still be resumed after a reload", async ({ page }) => {
+  const kind = kinds["a walk you saved"];
+  const sb = await withKind(page, kind);
+  const answer = await holdDeletes(page, { fail: false });
+  await load(page, sb);
+  await openKind(page, kind);
+  await startDelete(page, kind.label, kind.busy);
+  await page.locator("#sheet .plan-bar").getByRole("button", { name: "Start walk" }).click();
+  await expect(page.getByRole("button", { name: /^I’m here$/ })).toBeVisible();
+  answer();
+  await expect.poll(() => walksOnPhone(page)).toEqual([]);
+  await page.reload();
+  await expect(page.locator("#walk-title")).toHaveText("Harbor");
+  await expect(page.getByRole("button", { name: /Resume/ }).first()).toBeVisible();
+});
+
 test("a saved walk deleted while a walk you took on it is open: that walk stays open, from its record", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const sb = await withPastWalk(page, { ...took, walkId: harbor.id, title: harbor.title }, [harbor]);
