@@ -675,3 +675,19 @@ for (const what of ["a walk you logged", "a walk you took"]) test(`O6: ${what}, 
   await expect.poll(() => history(page)).toEqual([]);
   await expect.poll(() => inAccount(sb), { timeout: 10_000 }).toMatchObject({ completions: [], customWalks: [], removed: expect.arrayContaining(["done-12"]) });
 });
+
+// QA, 2026-12-20 (Medium): the confirm box covered the line that says the delete failed, so nothing seemed to happen.
+for (const [what, kind] of Object.entries(kinds)) for (const [device, size] of [["phone", { width: 390, height: 664 }], ["desktop", { width: 1280, height: 800 }]]) {
+  test(`${what}, on a ${device}: a delete that fails says so where you can read it`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const sb = await withKind(page, kind);
+    (await holdDeletes(page, { fail: 500 }))(); // answered at once
+    await load(page, sb);
+    await openKind(page, kind);
+    await page.locator("#sheet").getByRole("button", { name: kind.label }).click();
+    await page.locator(".activity-delete-confirm .activity-delete-button").click();
+    const line = page.locator(".activity-delete-error");
+    await expect(line).toHaveText(couldnt[kind.label]);
+    await expect.poll(() => readable(line)).toBe(true); // in view, with nothing over it
+  });
+}

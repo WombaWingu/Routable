@@ -126,6 +126,7 @@ function DeleteActivity({ label, onDelete, ask = null, detail, state = null, onC
     {confirming
       ? <div ref={confirmBox} className="activity-delete-confirm" role="alertdialog" aria-labelledby="delete-confirm-title">
           <p id="delete-confirm-title">{ask ?? words.ask}<span>{note && `${note} `}This can’t be undone.</span></p>
+          {state === "failed" && <p className="activity-delete-error" role="alert">{words.failed}</p>}
           <div>
             <button type="button" className="activity-delete-cancel" disabled={deleting}
               onClick={() => { setConfirming(false); onCancel(); }}>Cancel</button>
@@ -135,7 +136,6 @@ function DeleteActivity({ label, onDelete, ask = null, detail, state = null, onC
           </div>
         </div>
       : <button type="button" className="activity-delete-button" onClick={() => { setNote(detail()); setConfirming(true); }}>{label}</button>}
-    {state === "failed" && <p className="activity-delete-error" role="alert">{words.failed}</p>}
   </div>;
 }
 

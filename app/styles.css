@@ -695,7 +695,8 @@ html, .bottom-sheet { scroll-padding-bottom: var(--plan-bar-clear, 0px); }
 .activity-delete-confirm .activity-delete-button { min-height: 44px; }
 .activity-delete-cancel { min-height: 44px; padding: 0 18px; border: 1px solid var(--danger-soft); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; }
 .activity-delete-cancel:hover { background: var(--map-land); }
-.activity-delete-error { position: absolute; left: 0; right: 0; bottom: calc(100% + 7px); margin: 0; padding: 8px 8px; border-radius: 10px; background: var(--map-land); color: var(--danger); font-size: var(--text-xs); text-align: center; }
+/* in the confirm, above its buttons: the box opens upward, so they stay where they are when it appears */
+.activity-delete-confirm .activity-delete-error { padding: 8px 12px; border-radius: 12px; background: var(--danger-soft); font-size: var(--text-sm); font-weight: 500; }
 /* desktop: the bar reaches the panel's bottom edge, so at the end of a page it rests where it falls instead of being held
    20px up over the last thing above it (P3-10: Delete's confirm sat 4px under it), and nothing scrolls by beneath it */
 @media (min-width: 900px) {
