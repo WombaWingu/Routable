@@ -207,7 +207,6 @@ test("H1 pagehide, leaving for another page: the Google calls a tab made are rep
 });
 
 test("H2 a returning guest whose session is being refreshed: the Google calls the walk page makes meanwhile are reported in api_usage", async ({ page }) => {
-  defect("D3: the api_usage baseline is taken after start() has awaited the session, so Google calls made while it loads are never reported");
   const me = fakeUser("guest-back", true);
   const { server } = await usageServer(page, { account: me });
   const expired = { ...sessionFor(me), expires_at: Math.floor(PAGE_NOW.getTime() / 1000) - 60 };
