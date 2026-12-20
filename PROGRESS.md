@@ -198,8 +198,8 @@ Product, privacy and cost (after wave 2's directions and specs):
       - This replaces refuse-and-return and fixes H1. It's built after fix pass 2 merges.
     - **Spec written (Op 15):** `docs/designs/2026-12-19-walking-bar.md`. The lead's calls are at its top: line 2 reads "Walking to {stop}", and the DESIGN.md changes land with the build. Two questions from it are decision 16.
 
-23. **Dry-run the two database changes on production?** *Waiting on you.*
-    - **What:** run m2 (analytics) and m1 (sync) on the live database as one statement that always ends in an error, so everything rolls back and nothing is kept.
+23. ~~Dry-run the two database changes on production?~~ **Decided 20 Dec: "Yes, dry-run them", once the review passes.**
+    - **What:** run m2 (analytics), then m1 (sync), on the live database. Each is one statement that always ends in an error, so everything rolls back and nothing is kept.
     - **Why:** the tests run with full rights on a stand-in. Only production shows whether its real roles and photo storage accept the changes.
     - **When:** once the reviewer passes the final version (`43c6b47` is with the reviewer now).
     - **Risk:** while it runs, sign-ins and photos on the live app may wait. It took about 0.2 s in rehearsal, and it gives up if it can't get a lock within 3 s.
@@ -211,7 +211,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **Quality engineer:** the last check of `f66ac51` (Op 34). Then `fix/p0-integrity` merges into `feat/phase1-engagement`.
   - **Engineer:** fix pass 5 on `fix/p0-integrity` (Op 34), tests first. Items 1 to 5 are committed (head `136e0c5`); M3 is next.
-  - **Critical reviewer:** re-check of `feat/p0-sync` `26400b7..43c6b47`, the fixes for P6-1 to P6-5 (Op 39). Then the production dry run, which needs your yes (decision 23). Wiring waits for the merge and the walking bar.
+  - **Critical reviewer:** re-check of `feat/p0-sync` `26400b7..43c6b47`, the fixes for P6-1 to P6-5 (Op 39). Then the production dry run (decision 23: yes). Wiring waits for the merge and the walking bar.
   - **Designer:** the analytics screens (Op 39): the first-launch notice, the usage switch and the tester code row.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and fix pass 5 merges it into `fix/p0-integrity`.
 - **Done:**
