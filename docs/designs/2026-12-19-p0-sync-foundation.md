@@ -426,6 +426,7 @@ syncOnce(owner):
     if a result is "reset": pull, apply the reset, continue
     apply each result (§4.1), re-reading each record and comparing rev before writing it
   then flush the walk_events queue, the analytics queue, and the file-deletion queue (§8.1)
+  if anything is still dirty (a big push, or walks a pending claim just brought): the next cycle in 1.5 s (pass 6, P6-3)
   state per §5.5
 ```
 
