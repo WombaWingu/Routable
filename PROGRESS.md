@@ -12,9 +12,9 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Branch `feat/ontheway`, at `aa1925b`, is the next release: all the P0 fixes (Op 49), the new name and address (Op 50), and the fix for QA's two delete faults (Op 52). Sync and analytics are on `feat/p0-sync`. Nothing pushed |
+| Code | Live: `aa1925b` on `feat/ontheway` (Op 54), with all the P0 fixes (Op 49), the new name and address (Op 50) and the fix for QA's two delete faults (Op 52). `feat/phase1-engagement` is level with it. Sync and analytics are on `feat/p0-sync`. Nothing pushed |
 | Tests | At `aa1925b`: `npm test` 312/312, hook guards 7/7, `npm run e2e` 249/249 and the build pass (QA and lead, mocked, 20 Dec). QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
-| Deployed | **https://ontheway.one**, since 20 Dec (Op 50). It's the same release as before: `b3b531f`'s code with the corrected Boston Common hours, Cloudflare version `1294b643`, 20 Dec, 04:27 UTC (Op 37). It still says Routable, and **none of the P0 fixes are live yet.** The old address stays off (decision 26) |
+| Deployed | **https://ontheway.one**: the build of `aa1925b`, Cloudflare version `e5ff74d4`, 20 Dec, 20:04 UTC (Op 54). Every file checked against the build. Undo: `wrangler rollback 1294b643-27f9-4387-9e63-fbc2d4c0e3c1`. No database change. The old address stays off (decision 26) |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
@@ -230,9 +230,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
-  - **The app moved to ontheway.one and is called ontheway** (Op 50). The old address stays off (decision 26).
-  - **Deploy `aa1925b`,** the fixes and the new name in one: QA says yes (Op 53). Waiting for your yes.
-  - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and into `fix/p0-integrity`.
+  - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC: `aa1925b`, with the P0 fixes, the delete fixes and the new name (Op 54). The old address stays off (decision 26). Nobody has used this version on a real phone yet.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -259,6 +257,20 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 54 · 2026-12-20 · Deployed: the fixes and the new name are live
+
+**On the user's yes** ("Yes, deploy it"), the lead deployed the build of `aa1925b` from the main checkout at 20:04 UTC. The commits after it change only notes.
+- **Live:** Cloudflare version `e5ff74d4-9ea8-4446-9069-497c6a78ef8c`, at 100%. **Undo:** `wrangler rollback 1294b643-27f9-4387-9e63-fbc2d4c0e3c1`, this morning's version.
+- **Before uploading:** the folder was identical to the build QA's verdict covers: 71 files, with the dev pages set aside. Both dry runs passed, and the addresses showed no change. Wrangler's "Read 93 files" counts the 22 folders too.
+- **Uploaded:** 22 new files; 48 were already on Cloudflare. `_headers` is read as rules, not served.
+- **After:** all 71 files fetched back from ontheway.one match the build byte for byte; the three HTML pages do once Cloudflare's own script is cut out. The title says ontheway, and link previews use https://ontheway.one/share.jpg. Before, they pointed at the old address, which answers 404. A missing page answers 404, http goes to https, and the old address stays off.
+- **No database change.**
+- **Not checked:** the app running in a browser on the live site (that makes billed Google calls), a real phone, the real database in use, and whether the Google key accepts ontheway.one.
+- **Class:** deployed. Not yet observed in the real world: nobody has used this version yet.
+- **Cautions:** the three given before this deploy are lifted. One stays until the next fix pass: don't delete a walk on one device while walking it on another (Op 52).
+
+**Next:** the user opens ontheway.one on a phone. Then the analytics wiring, and the next fix pass.
 
 ### Op 53 · 2026-12-20 · QA: the release can go live
 
