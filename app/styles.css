@@ -504,7 +504,8 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .plan-walked { margin: 0; color: var(--muted); font-size: var(--text-xs); font-weight: 600; } /* above the title, as a logged walk's date is */
 .route-list > .plan-notice { margin: 0 0 12px; }
 .plan-notice.is-failed { background: var(--danger-soft); color: var(--danger); }
-.profile-feed > .plan-notice { margin: 0 0 12px; }
+.profile-feed > .plan-notice { margin: 12px 0; } /* clear of "Log a past walk" above it */
+.plan-notice.is-owed { display: block; background: var(--surface); color: var(--ink); font-size: var(--text-md); font-weight: 400; line-height: 1.45; }
 .plan-meet { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 0; font-size: var(--text-md); }
 .plan-meet strong { margin-left: -4px; }
 .plan-meet-lines { color: var(--muted); font-size: var(--text-sm); }

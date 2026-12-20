@@ -63,7 +63,7 @@ import { LobbyBar, WithFriends } from "./lobby-bar";
 import { InviteSheet, JoinSheet } from "./lobby-sheets";
 import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
 import { excursionSession } from "../lib/log-excursion.mjs";
-import { deleteHistory, exportHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, recordWalkEvent, remoteShape, sameProfile, walkSource, withRetries, withTombstone } from "../lib/profile-sync.mjs";
+import { deleteHistory, deleteWalkHistory, exportHistory, guestOwner, hasHistory, mergeProfiles, pullProfile, pushProfile, recordWalkEvent, remoteShape, sameProfile, walkSource, withRetries, withTombstone } from "../lib/profile-sync.mjs";
 import { newAreas, routablePicks, walkedAreas, walksFromHere } from "../lib/your-boston.mjs";
 import { discoverPicks, tasteDetail, tasteOf } from "../lib/discover.mjs";
 import { addList, listsWith, removeList, toggleInList } from "../lib/lists.mjs";
@@ -74,6 +74,7 @@ import { milestoneFor } from "../lib/milestones.mjs";
 import { START_TIMES, nextUp, upcoming, withPlan, withoutPlan } from "../lib/walk-days.mjs";
 import { WalkDaySheet } from "./walk-day-sheet";
 import { friendlyError } from "../lib/friendly-error.mjs";
+import { analytics } from "../lib/analytics.mjs";
 
 // If Google Maps fails (bad key, quota, offline) or throws while drawing, fall back to the built-in map instead of
 // taking the whole app down with it.
@@ -124,6 +125,11 @@ const LEG_MODES_KEY = "routable.legModes.v1";
 const BUZZ_KEY = "routable.buzz.v1"; // "off" when someone turned turn buzzes off
 const supabaseReady = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 const WALK_STILL_ON = "Your walk is still on. Tap End to stop it.";
+// after "Delete my walk history", when the server hasn't confirmed erasing the usage data (the client asks again by itself)
+const DELETE_OWED = {
+  guest: "Your usage data couldn’t be deleted just now, so ontheway tries again whenever it’s open here.",
+  account: "Your usage data couldn’t be deleted just now, so ontheway tries again whenever you’re signed in here.",
+};
 
 // Build from here: which of the map's place icons count for each intent, and what to search Google Maps for instead.
 const INTENT_ICONS = { eat: ["restaurant", "cafe", "bakery"], hang: ["cafe", "bar", "park", "books", "shopping"],
@@ -2314,10 +2320,22 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         setTimeout(() => URL.revokeObjectURL(link.href), 4000);
       }}
       onDeleteHistory={async () => {
-        // a guest's walk log sits under the anonymous session, when there is one
-        const guestId = !signedIn && supabaseReady ? (await client?.auth.getSession())?.data?.session?.user?.id ?? null : null;
-        const resetAt = await deleteHistory(signedIn || guestId ? client : null, userId ?? guestId, { account: signedIn });
-        setProfile(old => ({ ...emptyProfile(), name: old.name, owner: old.owner, avatarPath: old.avatarPath, resetAt }));
+        // a guest's walk log sits under the anonymous session, when there is one; one that can't be read fails (fault 1)
+        const guestId = !signedIn && supabaseReady && client ? await guestOwner(client) : null;
+        // One line at the top of Activity (screens spec §3.4): it can't wait for the erase, which can take 15 s, so the first
+        // sentence is up a second after the walks go; if the erase then isn't confirmed, the second joins while it's up.
+        const key = crypto.randomUUID(), owed = signedIn ? DELETE_OWED.account : DELETE_OWED.guest;
+        const done = signedIn ? "Your walk history is deleted from your account and this browser." : "Your walk history is deleted from this browser.";
+        let timer = null, shown = false;
+        const { erased } = await deleteWalkHistory({ analytics, keep: walkRun.current?.started ?? null,
+          remove: () => deleteHistory(signedIn || guestId ? client : null, userId ?? guestId, { account: signedIn }),
+          onWalksGone: resetAt => {
+            setProfile(old => ({ ...emptyProfile(), name: old.name, owner: old.owner, avatarPath: old.avatarPath, resetAt }));
+            timer = setTimeout(() => { shown = true; setDoneNote({ text: done, profile: true, key }); }, 1000);
+          } });
+        clearTimeout(timer);
+        if (!shown) setDoneNote({ text: done, owed: erased ? null : owed, profile: true, key });
+        else if (!erased) setDoneNote(note => note?.key === key ? { ...note, owed } : note); // gone already (Profile closed): stays gone
       }}
       onLogPast={() => { setShowProfile(false); setShowLog(true); }} sharedKeys={social.status === "ready" ? social.myShares : null}/>}
     {showFeed && <FeedPage client={client} me={userId} social={social} guest={!signedIn} onClose={closeFeed}

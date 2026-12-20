@@ -374,6 +374,9 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
     if (draftAvatarFile?.preview) URL.revokeObjectURL(draftAvatarFile.preview);
   }, [draftAvatarFile]);
 
+  // a history delete's line appears while Profile is open, and the button that had focus is gone: focus it, so it's read.
+  // A sentence joining it later is read by its status, and focus stays where it is.
+  useEffect(() => { if (notice?.key) noticeLine.current?.focus(); }, [notice?.key]);
   useEffect(() => {
     const opener = document.activeElement; // focus goes back here when Profile closes
     (noticeLine.current ?? close.current)?.focus(); // back from a delete: on the line that says what went
@@ -574,7 +577,9 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
           {onLogPast && <button type="button" className="plan-secondary feed-log" onClick={onLogPast}><Icon name="plus" size={16}/>Log a past walk</button>}
         </div>
         {/* after a delete from a walk you opened here: back here, and one quiet line says what went (research R14) */}
-        {notice && <p ref={noticeLine} tabIndex={-1} className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}
+        {/* after "Delete my walk history" too; with a second sentence (the usage data's erase not confirmed) nothing is all done, so no check */}
+        {notice && <p ref={noticeLine} tabIndex={-1} className={`plan-notice ${notice.failed ? "is-failed" : notice.owed ? "is-owed" : ""}`} role={notice.failed ? "alert" : "status"}>
+          {!notice.failed && !notice.owed && <Icon name="check" size={16}/>}{notice.owed ? `${notice.text} ${notice.owed}` : notice.text}</p>}
         {completions.length === 0
           ? <div className="feed-empty">
               <Icon name="route" size={28}/>
@@ -625,7 +630,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
       </section>
 
       {(completions.length > 0 || profile.customWalks?.length > 0 || profile.favorites?.length > 0) && (clearing
-        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). It can’t be undone.`}
+        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). It also deletes the usage data sent about you so far. It can’t be undone.`}
             action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
             onConfirm={async () => {
               setClearing(false);

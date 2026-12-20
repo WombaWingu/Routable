@@ -1,6 +1,7 @@
 // Usage data in a build without NEXT_PUBLIC_ANALYTICS=on, as every dev, preview and e2e build is (playwright.config.mjs's
 // first server): nothing is ever sent (docs/designs/2026-12-19-p0-analytics-foundation.md §5). The build that sends is
 // e2e/usage.spec.mjs's.
+import { authKey } from "./fake-supabase.mjs";
 import { expect, test } from "./test.mjs";
 
 const USAGE = /\/rest\/v1\/(rpc\/(log_events|forget_my_analytics)|analytics_installs)/;
@@ -14,4 +15,38 @@ test("the link's tester code and team flag are kept and leave the address bar, a
   expect(await page.evaluate(() => [localStorage.getItem("rt2:tester"), localStorage.getItem("rt2:internal")])).toEqual(["abcdefghij", "1"]);
   expect(await page.evaluate(() => localStorage.getItem("rt2:analytics:q"))).toBeNull();
   expect(asked).toEqual([]);
+});
+
+test("AC-42: in a browser that never sent anything, a delete says the first sentence alone, with its check mark", async ({ page }) => {
+  const asked = watch(page);
+  await page.addInitScript(() => { if (!localStorage.getItem("routable-profile")) localStorage.setItem("routable-profile", JSON.stringify({ completions: [
+    { id: "done-1", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Back Bay", completedAt: "2026-12-12T17:00:00.000Z", miles: 1.2, minutes: 30, stops: 3, path: [] }] })); });
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.locator(".profile-footer").getByRole("button", { name: "Delete my walk history" }).click();
+  await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();
+  const line = page.locator(".profile-feed > .plan-notice");
+  await expect(line).toHaveText("Your walk history is deleted from this browser.");
+  await expect(line.locator("svg")).toHaveCount(1);
+  await expect(line).toBeFocused();
+  expect(asked).toEqual([]);
+});
+
+test("fault 1: a guest whose session can't be read gets a failed delete, never a walk log left on the server without a word", async ({ page }) => {
+  test.setTimeout(90_000);   // supabase-js retries the refresh for up to 30 s before getSession answers with its error
+  const guest = { id: "guest-1", aud: "authenticated", role: "authenticated", is_anonymous: true, app_metadata: { provider: "anonymous" }, user_metadata: {} };
+  await page.route(/\/auth\/v1\/token/, route => route.abort("internetdisconnected"));   // its expired token can't be refreshed
+  await page.addInitScript(([key, session]) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem(key, session);
+    localStorage.setItem("routable-profile", JSON.stringify({ completions: [{ id: "done-1", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop",
+      area: "Back Bay", completedAt: "2026-12-12T17:00:00.000Z", miles: 1.2, minutes: 30, stops: 3, path: [] }] }));
+  }, [authKey, JSON.stringify({ access_token: "x.eyJleHAiOjF9.y", token_type: "bearer", expires_in: 1, expires_at: 1, refresh_token: "r", user: guest })]);
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.locator(".profile-footer").getByRole("button", { name: "Delete my walk history" }).click();
+  await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();
+  await expect(page.locator(".profile-footer [role=alert]")).toHaveText("Couldn’t delete your walk history, so nothing was deleted. Try again.", { timeout: 70_000 });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.length)).toBe(1);
 });
