@@ -231,7 +231,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC, with the P0 fixes, the delete fixes and the new name (Op 54). Live since 20:59 UTC: `09517cb`, which adds the status-bar fix (Op 57). The old address stays off (decision 26). You opened it on your phone, and Google's map showed (Op 55).
-  - **Status bar colour** (Ops 56, 57, 59): the theme-color tag went live (Op 57), but the user's iPhone still showed a light bar. iOS 26 takes the colour from the page's top edge, where Google's grey map sat. The fix is a theme-coloured strip along the top on phones (Op 59): checked on a simulated iPhone and deployed (Op 61). On the user's iPhone it now follows the appearance (Op 61, observed). The user then asked for the Find a walk sheet's shade, and for the sheet to stop showing an empty page when pulled far; both are built with fewer spot icons zoomed out (Op 62) and deployed (Op 63); not yet seen on the user's phone.
+  - **Status bar colour** (Ops 56, 57, 59): the theme-color tag went live (Op 57), but the user's iPhone still showed a light bar. iOS 26 takes the colour from the page's top edge, where Google's grey map sat. The fix is a theme-coloured strip along the top on phones (Op 59): checked on a simulated iPhone and deployed (Op 61). On the user's iPhone it now follows the appearance (Op 61, observed). The user then asked for the Find a walk sheet's shade, and for the sheet to stop showing an empty page when pulled far; both are built with fewer spot icons zoomed out (Op 62) and deployed (Op 63). The user checked all three on their iPhone: "Looks right".
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -272,10 +272,8 @@ Template for each entry: requirements · agents · research and sources · alter
   - All 70 served files fetched back from ontheway.one match the build: 67 byte for byte, and the 3 HTML pages once Cloudflare's own script is cut out.
   - Pages revalidate on every load, the stylesheet stays cached, and a missing page returns 404.
 - **No database change, and no change in Google calls.**
-- **Not checked:** the user's iPhone, and Google's icons on the real map.
-- **Class:** deployed. Not yet observed in the real world.
-
-**Next:** the user reopens ontheway from the Home Screen, compares the bar with the sheet, pulls the sheet past both ends, and looks at the map zoomed out and in.
+- **Observed (the user's iPhone, 20 Dec):** "Looks right": the bar matches the sheet, the sheet stops at its ends, and the zoomed-out map is calmer, on the real Google map.
+- **Class:** deployed and observed in the real world.
 
 ### Op 62 · 2026-12-20 · The bar takes the sheet's shade, the sheet stops at its ends, fewer spot icons zoomed out
 
