@@ -56,3 +56,41 @@ test("390px at 100% text: the share and heart buttons still sit beside the title
   await expect(page.locator("#walk-title")).toBeVisible();
   expect(await titleClear(page)).toEqual({ overlaps: false, inside: true, sameLine: true });
 });
+
+// M3 (re-check of pass 4): Profile at 320 px with 200% text. This month's bars and the stats rows ran past the
+// screen. Nothing in Profile goes past the viewport: the bars shrink inside the chart, and the stats rows wrap.
+const overflowing = page => page.evaluate(() => {
+  const dialog = document.querySelector(".profile-page");
+  const clipped = el => { // inside a box (not Profile itself) that clips or scrolls sideways and itself fits: not past the screen
+    for (let up = el.parentElement; up && up !== dialog; up = up.parentElement) {
+      const x = getComputedStyle(up).overflowX;
+      if (x !== "visible") return up.getBoundingClientRect().right <= innerWidth + 0.5;
+    }
+    return false;
+  };
+  const past = [...dialog.querySelectorAll("*")].filter(el => {
+    const box = el.getBoundingClientRect();
+    return box.width > 0 && box.right > innerWidth + 0.5 && !clipped(el);
+  }).map(el => `${el.tagName.toLowerCase()}.${String(el.className.baseVal ?? el.className).split(" ")[0]} right ${Math.round(el.getBoundingClientRect().right)}`);
+  if (dialog.scrollWidth > dialog.clientWidth) past.unshift(`Profile scrolls sideways: ${dialog.scrollWidth} > ${dialog.clientWidth}`);
+  return [...new Set(past)].slice(0, 10);
+});
+for (const size of [100, 200]) test(`M3: 320px with ${size}% text: nothing in Profile goes past the screen, chart and stats included`, async ({ page }) => {
+  const completions = [3, 2, 1, 0].map(back => ({ id: `m3-${back}`, walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Esplanade",
+    category: "Waterfront", completedAt: new Date(Date.UTC(2026, 11 - back, 12, 17)).toISOString(), miles: 12.5, minutes: 615, stops: 14 }));
+  await page.addInitScript(profile => {
+    localStorage.setItem("routable-guest-mode", "1");
+    localStorage.setItem("routable-profile", JSON.stringify(profile));
+  }, { completions, ranking: ["esplanade-sunset-loop"] });
+  await page.goto("/");
+  await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  const dialog = page.getByRole("dialog", { name: "You" });
+  await expect(dialog).toBeVisible();
+  for (const part of [dialog.locator(".month-chart"), dialog.locator(".month-stats"), dialog.locator(".activity-stats").first()]) {
+    await part.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(100);
+    expect(await overflowing(page)).toEqual([]);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});

@@ -559,9 +559,10 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
           <div><span>Walking</span><strong>{timeLabel(thisMonth.minutes)}</strong></div>
           <div><span>Walks</span><strong>{thisMonth.plans}</strong></div>
         </div>
-        <div className="month-chart" role="img" aria-label={`Miles walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
-          {months.map((m, i) => <div key={m.label} className="month-bar">
-            <span className={i === months.length - 1 ? "now" : ""} style={{ height: `${Math.max(4, (m.miles / maxMiles) * 100)}%` }} title={`${m.miles} mi`}/>
+        {/* focusable, so the arrow keys can scroll it when large text makes it wider than the card */}
+        <div className="month-chart" role="img" tabIndex={0} aria-label={`Miles walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
+          {[...months].reverse().map((m, i) => <div key={m.label} className="month-bar">
+            <span className={i === 0 ? "now" : ""} style={{ height: `${Math.max(4, (m.miles / maxMiles) * 100)}%` }} title={`${m.miles} mi`}/>
             <small>{m.label}</small>
           </div>)}
         </div>
