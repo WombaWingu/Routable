@@ -92,3 +92,102 @@ for (const who of ["a guest", "an account"]) {
     }, { timeout: 10_000 }).toEqual([[walked.id], false, 0]);
   });
 }
+
+// O6 (QA pass 3): Delete walk reached the server, then the page reloaded before its answer came back. The walk came
+// back here (and stayed in the account) pointing at a row that no longer exists. Its deletion marker now goes first.
+const stops = [{ id: "google:pa", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] }, { id: "google:pb", placeId: "pb", name: "Paul Revere Mall", point: [42.3657, -71.0526] }];
+const harbor = { id: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", symbol: "route", outingId: "row-1", description: "x", stops, path: stops.map(s => s.point) };
+async function withHarbor(page, signedIn) {
+  const me = fakeUser("acct-1");
+  const sb = await fakeSupabase(page, { account: me });
+  sb.db.profiles.push({ id: "acct-1", display_name: "Pat", avatar_path: "preset:sailboat", username: "pat" });
+  sb.db.activities.push({ id: "row-1", user_id: "acct-1", name: "Harbor", status: "planned" });
+  if (signedIn) sb.db.profile_state.push({ user_id: "acct-1", data: { customWalks: [harbor] } }); // it synced earlier
+  await page.addInitScript(([key, session, signedIn, stored]) => {
+    if (sessionStorage.getItem("seeded")) return; // a reload keeps what the app wrote since
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem(key, session); // a guest has a session too (an anonymous one); its row is the same
+    localStorage.setItem("routable-guest-mode", signedIn ? "0" : "1");
+    localStorage.setItem("routable-profile", stored);
+  }, [authKey, JSON.stringify(sessionFor(signedIn ? me : { ...me, is_anonymous: true })), signedIn, JSON.stringify({ customWalks: [harbor], ...(signedIn ? { owner: "acct-1" } : {}) })]);
+  return sb;
+}
+async function deleteHarbor(page) {
+  await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
+  await page.mouse.move(200, 600); // to the end of its page as a finger would
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 300);
+  await page.getByRole("button", { name: "Delete walk" }).click();
+  await page.getByRole("button", { name: /^Delete$/ }).click();
+}
+for (const who of ["signed in", "a guest"]) {
+  test(`O6 (${who}): a reload while Delete walk's answer is on its way doesn't bring the walk back`, async ({ page }) => {
+    const sb = await withHarbor(page, who === "signed in");
+    let reached = false;
+    const hold = route => { // the row goes, the answer never comes back to this page
+      if (route.request().method() !== "DELETE") return route.fallback();
+      sb.db.activities = sb.db.activities.filter(row => row.id !== "row-1");
+      reached = true;
+    };
+    await page.route(/\/rest\/v1\/activities/, hold);
+    await page.goto("/");
+    if (who === "signed in") await expect.poll(() => sb.log.some(entry => entry.method === "GET" && entry.path === "/rest/v1/profile_state")).toBe(true);
+    await deleteHarbor(page);
+    await expect.poll(() => reached).toBe(true);
+    await page.unroute(/\/rest\/v1\/activities/, hold);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
+    if (who === "signed in") await expect.poll(() => sb.log.filter(entry => entry.method === "GET" && entry.path === "/rest/v1/profile_state").length).toBeGreaterThan(1);
+    await page.waitForTimeout(500);
+    await expect(page.getByRole("button", { name: /^Harbor Your walk/ })).toHaveCount(0);
+    expect(await walksOnPhone(page)).toEqual([]);
+    if (who === "signed in") await expect.poll(() => (sb.db.profile_state[0]?.data?.customWalks ?? []).map(walk => walk.id)).toEqual([]); // and not in the account
+  });
+}
+test("O6: a delete that fails online keeps the walk, says so on its confirm, and marks nothing deleted", async ({ page }) => {
+  const sb = await withHarbor(page, false);
+  const fail = route => route.request().method() === "DELETE"
+    ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" }) : route.fallback();
+  await page.route(/\/rest\/v1\/activities/, fail);
+  await page.goto("/");
+  await deleteHarbor(page);
+  await expect(page.getByText("Couldn’t delete this walk. Try again.")).toBeVisible();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+  expect(stored.customWalks.map(walk => walk.id)).toEqual(["custom:1"]);
+  expect(stored.removed ?? []).not.toContain("custom:1");
+  await page.unroute(/\/rest\/v1\/activities/, fail);
+  await page.getByRole("button", { name: /^Delete$/ }).click(); // and the retry goes through
+  await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
+  expect(sb.db.activities).toEqual([]);
+  expect(await walksOnPhone(page)).toEqual([]);
+});
+test("O6: a walk you took, deleted from its page, stays deleted through a reload before the answer", async ({ page }) => {
+  const sb = await fakeSupabase(page);
+  sb.db.activities.push({ id: "row-9", name: "Esplanade Sunset Loop", status: "completed" });
+  const done = { id: "done-1", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Esplanade", category: "Waterfront",
+    completedAt: "2026-12-12T17:00:00.000Z", activityId: "row-9", miles: 1.5, minutes: 60, stops: 3 };
+  await page.addInitScript(done => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("routable-guest-mode", "1");
+    localStorage.setItem("routable-profile", JSON.stringify({ completions: [done], ranking: ["esplanade-sunset-loop"] }));
+  }, done);
+  let reached = false;
+  const hold = route => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    sb.db.activities = [];
+    reached = true;
+  };
+  await page.route(/\/rest\/v1\/activities/, hold);
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: "Esplanade Sunset Loop" }).first().click();
+  await page.getByRole("button", { name: "Delete activity" }).click();
+  await page.getByRole("button", { name: /^Delete$/ }).click();
+  await expect.poll(() => reached).toBe(true);
+  await page.unroute(/\/rest\/v1\/activities/, hold);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+  expect(stored.completions).toEqual([]);
+  expect(stored.removed).toContain("done-1");
+});

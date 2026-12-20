@@ -722,7 +722,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }, [refreshSharedRoutes]);
 
   useEffect(() => {
-    const stored = loadProfile();
+    const stored = mergeProfiles(loadProfile(), {}); // anything its deletion markers name stays gone (O6)
     setProfile(guestName === null ? stored : { ...stored, name: guestName }); // browser-only, so after the first render
     setProfileLoaded(true);
   }, [guestName]);
@@ -1407,23 +1407,38 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     return true;
   }
 
+  // A delete is marked deleted here before it goes online (O6), so a reload while it's on its way never brings it back:
+  // loading applies every deletion marker. If the delete online fails, the marks come off and its confirm says so.
+  async function deleteOnline(marks, run) {
+    const fresh = marks.filter(id => !(profile.removed ?? []).includes(id));
+    updateProfile(old => ({ removed: [...(old.removed ?? []), ...fresh] }));
+    try {
+      await run();
+    } catch (error) {
+      updateProfile(old => ({ removed: (old.removed ?? []).filter(id => !fresh.includes(id)) }));
+      throw error;
+    }
+  }
+
   async function deleteSelectedActivity() {
     const activity = profile.completions.find(item => item.id === selectedCompletionId);
     if (!activity || !walk) throw new Error("This activity could not be found.");
     const logged = walk.category === "Logged excursion";
     const activityId = activity.activityId ?? (logged ? walk.activityId : null);
-    if (activityId) {
+    const marks = logged ? [walk.id, ...profile.completions.filter(item => item.walkId === walk.id).map(item => item.id)] : [activity.id];
+    await deleteOnline(marks, async () => {
+      if (!activityId) return;
       await deleteLoggedExcursion({ activityId, photoPaths: activity.photoPaths ?? walk.photoPaths ?? [] });
       void refreshSharedRoutes();
-    }
+    });
     updateProfile(old => logged ? {
-      removed: [...(old.removed ?? []), walk.id, ...old.completions.filter(item => item.walkId === walk.id).map(item => item.id)],
+      removed: [...new Set([...(old.removed ?? []), walk.id, ...old.completions.filter(item => item.walkId === walk.id).map(item => item.id)])],
       completions: old.completions.filter(item => item.walkId !== walk.id),
       customWalks: old.customWalks.filter(item => item.id !== walk.id),
       ranking: old.ranking.filter(id => id !== walk.id),
       favorites: (old.favorites ?? []).filter(id => id !== walk.id),
     } : {
-      removed: [...(old.removed ?? []), activity.id],
+      removed: [...new Set([...(old.removed ?? []), activity.id])],
       completions: old.completions.filter(item => item.id !== activity.id),
       ranking: old.completions.filter(item => item.id !== activity.id).some(item => item.walkId === walk.id)
         ? old.ranking : old.ranking.filter(id => id !== walk.id),
@@ -1437,17 +1452,19 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
 
   async function deleteSelectedCustomWalk() {
     if (!walk || !profile.customWalks.some(item => item.id === walk.id)) throw new Error("This walk could not be found.");
-    // Online, only this walk's own row, by id (never by title, which also took a logged walk of the same name with its
-    // photos and shares): a logged walk goes with its photos, as from Profile; a saved one is its own planned row.
-    if (walk.category === "Logged excursion") {
-      if (walk.activityId) { await deleteLoggedExcursion({ activityId: walk.activityId, photoPaths: walk.photoPaths ?? [] }); void refreshSharedRoutes(); }
-    } else if (supabaseReady && client) await deleteSavedOuting(client, walk);
-    if (savedOuting.current?.id === walk.outingId) savedOuting.current = null; // its row is gone: never reuse that id
     // A walk you logged is its own history entry, so it goes with it. The walks you took on a walk you saved stay
     // (P3-1): each finished walk keeps its own title, path and stats.
     const taken = walk.category === "Logged excursion" ? profile.completions.filter(item => item.walkId === walk.id).map(item => item.id) : [];
+    // Online, only this walk's own row, by id (never by title, which also took a logged walk of the same name with its
+    // photos and shares): a logged walk goes with its photos, as from Profile; a saved one is its own planned row.
+    await deleteOnline([walk.id, ...taken], async () => {
+      if (walk.category === "Logged excursion") {
+        if (walk.activityId) { await deleteLoggedExcursion({ activityId: walk.activityId, photoPaths: walk.photoPaths ?? [] }); void refreshSharedRoutes(); }
+      } else if (supabaseReady && client) await deleteSavedOuting(client, walk);
+    });
+    if (savedOuting.current?.id === walk.outingId) savedOuting.current = null; // its row is gone: never reuse that id
     updateProfile(old => ({
-      removed: [...(old.removed ?? []), walk.id, ...taken],
+      removed: [...new Set([...(old.removed ?? []), walk.id, ...taken])],
       customWalks: old.customWalks.filter(item => item.id !== walk.id),
       completions: old.completions.filter(item => !taken.includes(item.id)),
       ranking: old.ranking.filter(id => id !== walk.id),
