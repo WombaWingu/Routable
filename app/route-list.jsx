@@ -259,7 +259,7 @@ function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
       <a href={build.mapsLink} target="_blank" rel="noreferrer">Look in Google Maps <Icon name="external" size={13}/></a></p>}
     {build?.status === "error" && <p className="start-here-error" role="alert">Couldn’t reach Google’s places. Try again in a moment.</p>}
     {popular.length > 0 && <>
-      <p className="build-here-or">Or one of the walks people like most:</p>
+      <p className="build-here-or">Or one of these walks:</p>
       <ul className="search-empty-walks">{popular.map(walk => <li key={walk.id}>
         <button type="button" className="inline-link" onClick={() => onOpenWalk(walk.id)}>{walk.title}<small>{walk.area}</small></button>
       </li>)}</ul>
@@ -269,7 +269,7 @@ function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
 
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
   tab = "all", favoriteIds = new Set(), whatNow = null, startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [],
-  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic, planDay = null, daySlot = null, friendsSlot = null }) {
+  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic, planDay = null, daySlot = null, friendsSlot = null, notice = null, linkLine = "" }) {
   // Picking where you are: the search shows places only, so a walk card can't be mistaken for "here".
   const placesOnly = picking && query;
   // searching for something: the planner steps aside, walks answer first and places follow
@@ -279,6 +279,9 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
   // so narrowing a search never turns the same label red.
   const quietClosed = mostlyClosed([...(availability?.keys() ?? [])].map(id => ({ id })), statusOf);
   return <section className="route-list" aria-label="What now and walks">
+    {/* what just happened comes first: lower down, the tab bar covers it on a phone */}
+    {notice && <p className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}
+    {linkLine && <p className="routes-status" role="status">{linkLine}</p>}
     {!searching && whatNow}
     {status && <p className="routes-status" role="status">{status}</p>}
     {scopeBar}
@@ -339,7 +342,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
             : <>No walks or places match <b>“{query}”</b>.</>}</p>
           <button type="button" className="plan-secondary" onClick={onClear}>Clear search</button>
           {suggestions.length > 0 && <>
-            <h3>Popular walks instead</h3>
+            <h3>Walks to try instead</h3>
             <ul className="search-empty-walks">{suggestions.map(walk => <li key={walk.id}>
               <button type="button" className="inline-link" onClick={() => onOpen(walk.id)}>{walk.title}<small>{walk.area}</small></button>
             </li>)}</ul>

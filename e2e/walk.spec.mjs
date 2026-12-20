@@ -1,4 +1,4 @@
-import { test, expect, PAGE_NOW } from "./test.mjs";
+import { test, expect, saturdayAt } from "./test.mjs";
 
 const WALK = "/?walk=esplanade-sunset-loop";
 
@@ -154,11 +154,31 @@ for (const [width, textSize] of [[390, 100], [320, 100], [390, 150], [320, 200]]
 // The re-check of pass 3: the pinned noon hid that the flagship walk called Boston Common closed every evening and early
 // morning (P3-2). The pin stays the default; these set the page's time on purpose.
 for (const hour of [7, 22]) test(`Saturday ${String(hour).padStart(2, "0")}:00: Freedom Trail Lite can be started, with Boston Common open`, async ({ page }) => {
-  await page.clock.setFixedTime(new Date(PAGE_NOW.getTime() + (hour - 12) * 3_600_000)); // the pinned Saturday, Boston time
+  await page.clock.setFixedTime(saturdayAt(hour));
   await page.goto("/?walk=freedom-trail-lite");
   await expect(page.locator("#walk-title")).toHaveText("Freedom Trail Lite");
   await expect(page.getByText("Boston Common is closed")).toHaveCount(0);
   await page.locator("#sheet .plan-bar").getByRole("button", { name: /^Start (walk|now)$/ }).click();
   await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
   await expect(page.locator("#walk-title")).toHaveText("Boston Common");
+});
+
+// L3 (re-check of pass 4): the check is about when you'd get to a stop, but the line said "closed right now" for one
+// that's open now and shuts before you'd arrive. At noon on the pinned Saturday; the second stop is about 50 minutes on.
+const daily = (from, to) => ({ periods: Array.from({ length: 7 }, (_, day) => ({ open: { day, hour: from[0], minute: from[1] }, close: { day, hour: to[0], minute: to[1] } })) });
+for (const [what, hours, says, never] of [
+  ["open now but shut by then", daily([8, 0], [12, 30]), "Corner Museum will be closed by the time you get there.", "closed right now"],
+  ["closed now", daily([17, 0], [20, 0]), "Corner Museum is closed right now.", "by the time you get there"],
+]) test(`L3: a stop that's ${what} is said to be just that`, async ({ page }) => {
+  await page.clock.setFixedTime(saturdayAt(12)); // its own noon, whatever hour the rest of the suite is run at
+  const stops = [{ id: "a", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] },
+    { id: "b", placeId: "pb", name: "Corner Museum", point: [42.3625, -71.0526], hours }];
+  await page.addInitScript(profile => {
+    localStorage.setItem("routable-guest-mode", "1");
+    localStorage.setItem("routable-profile", JSON.stringify(profile));
+  }, { customWalks: [{ id: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", symbol: "route", description: "x", outingId: null, stops, path: stops.map(stop => stop.point) }] });
+  await page.goto("/?walk=custom:1");
+  const line = page.locator(".plan-hours").first();
+  await expect(line).toContainText(says);
+  await expect(line).not.toContainText(never);
 });

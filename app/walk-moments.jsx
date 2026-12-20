@@ -180,14 +180,16 @@ export function ArrivalCard({ stop, walk = null, order, here, skipped = [], tota
 // zone in `actions`. Unfound finds never show: only what you found counts. Sharing and Done are in the bar. Time under
 // 3 minutes means the walk was tapped through, so it's left out rather than shown as "1 min". No Google call renders
 // here: the route is the app's own drawing.
-// Where the walk was kept, in plain words: never "saved" for a walk that only lives on this phone.
+// Where the walk was kept, in plain words: never "saved" for a walk that only lives here. "This phone" only on a phone;
+// a computer or a tablet says "in this browser", as a guest's walks do everywhere (durability spec §11).
+const keptHere = () => /iPhone|iPod|Android.*Mobile/.test(globalThis.navigator?.userAgent ?? "") ? "on this phone" : "in this browser";
 const SAVED = {
   device: "Saved in this browser only. Sign in to keep it on all your devices.", // a guest: as Profile says (X2)
   saving: "Saving to your account…",
   synced: "Saved to your Boston",
-  trying: "Saved on this phone. Still saving to your account…",
-  failed: "Saved on this phone. Couldn’t reach your account yet.",
-  offline: "Saved on this phone. It goes to your account when you’re back online.",
+  trying: "Still saving to your account…",
+  failed: "Couldn’t reach your account yet.",
+  offline: "It goes to your account when you’re back online.",
 };
 
 export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null, savedWhere = "device", onRetrySave }) {
@@ -208,7 +210,7 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
       <p className="finish-line">{facts.join(" · ")}</p>
       {/* where it's kept, first thing after what you did: never below the fold, never "saved" when it's only on this phone */}
       <p className="finish-saved" role="status" data-saved={savedWhere}>
-        {savedWhere !== "saving" && <Icon name="check" size={14}/>}<span>{SAVED[savedWhere] ?? SAVED.device}</span>
+        {savedWhere !== "saving" && <Icon name="check" size={14}/>}<span>{["trying", "failed", "offline"].includes(savedWhere) && `Saved ${keptHere()}. `}{SAVED[savedWhere] ?? SAVED.device}</span>
         {savedWhere === "failed" && onRetrySave && <button type="button" className="inline-link" onClick={onRetrySave}>Try again</button>}
       </p>
     </div>

@@ -1,4 +1,4 @@
-import { test, expect, PAGE_NOW } from "./test.mjs";
+import { test, expect, saturdayAt } from "./test.mjs";
 
 // Google calls per journey, counted by the mock exactly as live Google would bill them (lib/api-budget.mjs).
 // Super Plan §5: a cost ceiling per journey, and no calls for pan/zoom, the feed or merely opening Profile.
@@ -25,7 +25,6 @@ test("discover: open the app and browse the walks", async ({ page }) => {
 
 // P3-3 and the re-check's clock judgement: the pinned noon hid that the list ordered by what's open at 07:00 and 22:00
 // put a 13th card photo in view ($0.312). The ceiling holds at any hour: list cards load at most 12 photos.
-const saturdayAt = hour => new Date(PAGE_NOW.getTime() + (hour - 12) * 3_600_000); // the pinned Saturday, Boston time
 for (const hour of [7, 22]) test(`discover at ${String(hour).padStart(2, "0")}:00: within the same ceiling`, async ({ page }) => {
   await page.clock.setFixedTime(saturdayAt(hour));
   await page.goto("/");

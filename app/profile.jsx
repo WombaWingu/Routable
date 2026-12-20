@@ -297,6 +297,11 @@ function dayLabel(iso) {
   if (days < 7) return d.toLocaleDateString("en-US", { weekday: "long" });
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
+// "Dec 12" (with the year when it isn't this year): which time you walked it, on its page and in its confirm
+export function walkedOn(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
+}
 const timeLabel = min => min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
 const round1 = n => Math.round(n * 10) / 10;
 
@@ -345,7 +350,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
 // ---------- page ----------
 export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
   nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onSample, onLogPast, sharedKeys = null, theme = "system", onTheme = null,
-  onDownload = null, onDeleteHistory = null, savedToAccount = false, onListToggle = null, onDeleteList = null, onForgetTaste = null, onUnhideAll = null }) {
+  onDownload = null, onDeleteHistory = null, savedToAccount = false, notice = null, onListToggle = null, onDeleteList = null, onForgetTaste = null, onUnhideAll = null }) {
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.name);
   const [draftAvatarPath, setDraftAvatarPath] = useState(avatarPath);
@@ -360,6 +365,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
   const accountAlert = useRef(null);
   useEffect(() => { if (accountError) accountAlert.current?.scrollIntoView({ block: "nearest" }); }, [accountError]);
   const close = useRef(null);
+  const noticeLine = useRef(null);
   const { ranking } = profile;
   // live completions and logged past walks in one list, by the day they happened
   const completions = useMemo(() => [...profile.completions].sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt))), [profile.completions]);
@@ -370,7 +376,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
 
   useEffect(() => {
     const opener = document.activeElement; // focus goes back here when Profile closes
-    close.current?.focus();
+    (noticeLine.current ?? close.current)?.focus(); // back from a delete: on the line that says what went
     const onKey = event => { if (event.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
     document.documentElement.classList.add("profile-open");
@@ -553,9 +559,10 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
           <div><span>Walking</span><strong>{timeLabel(thisMonth.minutes)}</strong></div>
           <div><span>Walks</span><strong>{thisMonth.plans}</strong></div>
         </div>
-        <div className="month-chart" role="img" aria-label={`Miles walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
-          {months.map((m, i) => <div key={m.label} className="month-bar">
-            <span className={i === months.length - 1 ? "now" : ""} style={{ height: `${Math.max(4, (m.miles / maxMiles) * 100)}%` }} title={`${m.miles} mi`}/>
+        {/* focusable, so the arrow keys can scroll it when large text makes it wider than the card */}
+        <div className="month-chart" role="img" tabIndex={0} aria-label={`Miles walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
+          {[...months].reverse().map((m, i) => <div key={m.label} className="month-bar">
+            <span className={i === 0 ? "now" : ""} style={{ height: `${Math.max(4, (m.miles / maxMiles) * 100)}%` }} title={`${m.miles} mi`}/>
             <small>{m.label}</small>
           </div>)}
         </div>
@@ -566,6 +573,8 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
           <h2 id="feed-title">Activity</h2>
           {onLogPast && <button type="button" className="plan-secondary feed-log" onClick={onLogPast}><Icon name="plus" size={16}/>Log a past walk</button>}
         </div>
+        {/* after a delete from a walk you opened here: back here, and one quiet line says what went (research R14) */}
+        {notice && <p ref={noticeLine} tabIndex={-1} className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}
         {completions.length === 0
           ? <div className="feed-empty">
               <Icon name="route" size={28}/>

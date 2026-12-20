@@ -115,3 +115,18 @@ test("signed in with the account reachable: the finish says Saved to your Boston
   await expect(page.locator(".finish-saved")).toContainText("Saved to your Boston", { timeout: 6000 });
   expect(sb.db.profile_state.length).toBe(1);
 });
+
+// Storage wording (durability spec §9 and §11): a guest's walks live "in this browser"; a signed-in walk waiting for its
+// account is "on this phone". On a computer it isn't a phone, so there too it's "in this browser".
+test.describe("on a computer", () => {
+  test.use({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+    viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+  test("signed in with the account unreachable: the walk is in this browser, never on this phone", async ({ page }) => {
+    const me = fakeUser("acct-1");
+    await fakeSupabase(page, { account: me });
+    await page.route(/\/rest\/v1\//, route => route.abort("internetdisconnected"));
+    await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
+    await walkAll(page);
+    await expect(page.locator(".finish-saved")).toHaveText("Saved in this browser. Still saving to your account…", { timeout: 6000 });
+  });
+});
