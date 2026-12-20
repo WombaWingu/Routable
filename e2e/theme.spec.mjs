@@ -37,3 +37,66 @@ for (const [choice, scheme, want] of [["dark", "light", "dark"], ["light", "dark
     expect(errors.filter(text => /hydrat/i.test(text)), "no hydration error from the extra meta").toEqual([]);
   });
 }
+
+// iOS 26 doesn't take the status bar colour from theme-color: WebKit (LocalFrameView::fixedContainerEdges) hit-tests
+// 4px inside the top edge at its centre, ignoring pointer-events and anything not fixed or sticky, and uses the one
+// background colour between that element and its fixed or sticky box, which must span the width and be over 10px deep.
+// On the live map that chain ended in Google's grey map div, so the bar stayed light under every theme (20 Dec).
+function topEdge() {
+  const all = document.createElement("style");
+  all.textContent = "*{pointer-events:auto!important}";
+  document.head.append(all);
+  const stack = document.elementsFromPoint(innerWidth / 2, 4);
+  all.remove();
+  const pinnedBox = el => {
+    for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
+      if (/fixed|sticky/.test(getComputedStyle(e).position)) return e;
+    }
+    return null;
+  };
+  const hit = stack.find(pinnedBox);
+  if (!hit) return null;
+  const box = pinnedBox(hit), colours = new Set();
+  for (let e = hit; e; e = e.parentElement) {
+    const colour = getComputedStyle(e).backgroundColor;
+    if (!/^transparent$|^rgba\(.*, 0\)$/.test(colour)) colours.add(colour);
+    if (e === box) break;
+  }
+  const { width, height } = box.getBoundingClientRect();
+  return { spansWidth: width >= 0.9 * (innerWidth - 8), deep: height > 10, colours: [...colours] };
+}
+const bar = theme => ({ spansWidth: true, deep: true,
+  colours: [`rgb(${THEME_COLOR[theme].match(/\w\w/g).map(pair => parseInt(pair, 16)).join(", ")})`] });
+
+for (const [choice, scheme] of [["dark", "light"], ["light", "dark"]]) {
+  const other = choice === "dark" ? "light" : "dark";
+  test(`${choice} on a ${scheme} phone: the bar iOS samples above the map is ${choice}, and follows a switch`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.addInitScript(([key, value]) => {
+      localStorage.setItem("routable-guest-mode", "1");
+      localStorage.setItem(key, value);
+    }, [THEME_KEY, choice]);
+    await page.goto("/");
+    await expect(page.locator(".map-panel .map")).toBeVisible();
+    // the mock map has no Google div: add one as Google paints it, grey unless told otherwise
+    await page.evaluate(() => {
+      const google = document.createElement("div");
+      google.style.cssText = "position: absolute; inset: 0; z-index: 9; background-color: rgb(229, 227, 223)";
+      document.querySelector(".map-panel .map").append(google);
+    });
+    expect(await page.evaluate(topEdge)).toEqual(bar(choice));
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, other); // as Appearance does
+    expect(await page.evaluate(topEdge)).toEqual(bar(other));
+  });
+}
+
+// the sign-in screen is the dark harbor in either theme, so its bar carries on the harbor, not the theme
+for (const scheme of ["light", "dark"]) {
+  test(`on a ${scheme} phone the welcome screen's bar carries on its dark harbor`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/");
+    await expect(page.locator("#welcome-title")).toBeVisible();
+    const harbor = await page.locator("main.welcome").evaluate(main => getComputedStyle(main).backgroundColor);
+    expect(await page.evaluate(topEdge)).toEqual({ spansWidth: true, deep: true, colours: [harbor] });
+  });
+}

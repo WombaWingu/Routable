@@ -33,6 +33,7 @@
   --surface: #FFFFFF;
   --paper: var(--surface); /* older name for surface */
   --top-safe: max(12px, env(safe-area-inset-top)); /* every overlay pinned to the top edge: clear of the notch / status bar */
+  --status-edge: calc(env(safe-area-inset-top) + 12px); /* the phone's top strip (.status-edge): over 10px, so iOS reads its colour */
   --canvas: #F8F7F2;       /* the cream behind everything */
   --surface-raised: #FFFFFF; /* modals and raised controls (lifts off --surface in dark) */
   --sunk: #EFEEE8;         /* quiet fills: chips, skeletons, inputs */
@@ -413,6 +414,13 @@ h2 { margin: 6px 0 12px; font-size: clamp(var(--text-xl), 3.1vw, var(--text-2xl)
 .app { --peek: min(440px, 56svh); min-height: 100svh; } /* collapsed sheet: title, tabs, search + Filters, Start here and the first walk card show above the floating nav */
 html:has(.app) { scroll-snap-type: y proximity; }
 .map-panel { position: fixed; top: 0; left: 0; right: 0; bottom: var(--sheet-low, var(--peek)); z-index: 0; }
+/* iOS 26 colours the status bar from the full-width fixed box 4px inside the top edge, by its background colour, not
+   from theme-color (WebKit's fixedContainerEdges). Over the map that was Google's grey: this strip is the box it finds. */
+.status-edge { display: none; }
+@media (max-width: 899px) {
+  .status-edge { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 1; height: var(--status-edge); background: var(--canvas); pointer-events: none; }
+  body:has(.welcome) .status-edge { background: var(--harbor-night); } /* sign-in is the dark harbor in either theme */
+}
 /* Explore on phones: the sheet can be pulled down past peek to a slim bar (its title row above the nav), so the map
    runs full height under it. Three snap points: the spacer's top (closed), the peek mark, the sheet's top (full). */
 @media (max-width: 899px) { .app:has(.route-list) { --sheet-low: calc(var(--nav-clear) + 64px); } }
@@ -2467,7 +2475,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 /* on a walk the line is the only route on the map: its "Walking route" key would only sit on the location notices */
 .app[data-walk] .map-key { display: none; }
 /* phones: the sheet covers the map's bottom edge, so the OSM credit (required) moves to the top left, where nothing sits */
-@media (max-width: 899px) { .attribution { top: max(0px, env(safe-area-inset-top)); bottom: auto; right: auto; left: 0; border-bottom-right-radius: 8px; } }
+@media (max-width: 899px) { .attribution { top: var(--status-edge); bottom: auto; right: auto; left: 0; border-bottom-right-radius: 8px; } }
 /* Pick a day and Add to a list side by side: a clear gap, so the bookmark never touches "day" */
 .pick-day-link + .pick-day-link { margin-left: 20px; }
 /* every sheet: one title size (the display face at --text-lg), a visible Close, and its own scroll that never pulls the page */

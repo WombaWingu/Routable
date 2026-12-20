@@ -31,6 +31,6 @@ export default function Layout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: googleEarlyScript() }}/>
       </>}
     </head>
-    <body>{children}</body>
+    <body><div className="status-edge" aria-hidden="true"/>{children}</body>
   </html>;
 }
