@@ -164,6 +164,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - **Resumed on 19 Dec** after a pause at the usage limit. QA had already committed its two assertion updates (`5c0fa02`).
   - critical reviewer and QA: re-check and re-run of fix pass 3 on `fix/p0-integrity`, `a52efc4..685e13d` (Op 24). If both agree, the branch merges;
   - critical reviewer (sync): review of `feat/p0-sync` `b9e28bc..2bc65a3`, covering the re-check's fixes and the whole analytics client module (Op 25). Wiring the client into the app waits for the walking bar.
+  - sync engineer: the device side of sync (`lib/sync.mjs` and the rest of spec §5–§8), in new files only, tests first, with a contract test against m1 in PGlite. Wiring waits for the merge and the walking bar. For F17, the engineer finds the lightest local Postgres 17 and reports its download before anything is installed.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
