@@ -747,7 +747,7 @@ button.editor-add[aria-expanded="true"] { border-style: solid; border-color: var
 .editor-add-list small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: var(--text-sm); line-height: 1.35; } /* two lines: the reason for the pick is the point */
 .editor-add-empty { padding: 8px 4px; color: var(--muted); font-size: var(--text-sm); }
 .editor-add-map { justify-self: start; min-height: 44px; }
-.editor-error { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-size: var(--text-sm); overflow-wrap: anywhere; } /* can carry a file name */
+.editor-error { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-size: var(--text-sm); overflow-wrap: anywhere; scroll-margin: 16px 16px var(--nav-clear); } /* can carry a file name; brought into view clear of the tab bar */
 .plan-primary:disabled { background: var(--sunk); color: var(--muted); box-shadow: none; cursor: default; } /* reads as waiting, never as a live button */
 
 /* profile avatars */
@@ -1061,6 +1061,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .profile-cover .topo { position: absolute; inset: 0; width: 100%; height: 100%; }
 .profile-back { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px 8px 10px; border: 0; border-radius: 12px; background: var(--surface); font-weight: 600; box-shadow: 0 2px 8px rgb(0 0 0 / .20); }
 .profile-grid { display: grid; gap: 14px; max-width: 1180px; margin: 0 auto; padding: 0 16px 40px;
+  grid-template-columns: minmax(0, 1fr); /* the screen's width, never its widest content's: 200% text at 320 went past the edge (P3-9) */
   grid-template-areas: "id" "album" "month" "feed" "footer"; }
 .profile-id { grid-area: id; position: relative; z-index: 1; text-align: center; margin-top: -56px; }
 .profile-month { grid-area: month; } .profile-feed { grid-area: feed; } .profile-footer { grid-area: footer; }
@@ -1073,7 +1074,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
   background: radial-gradient(circle, var(--sunk) 15px, transparent 16px); color: var(--muted); } /* 44px to tap, a 32px circle to see */
 .name-form { display: grid; justify-items: center; gap: 14px; }
 .profile-name-input { width: min(280px, 100%); padding: 4px 10px; text-align: center; font: inherit; font-size: var(--text-xl); font-weight: 600; letter-spacing: -.05em; line-height: 1.1; border: 1px solid var(--accent-dark); border-radius: 10px; }
-.profile-avatar-picker { width: min(360px, 100%); margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); text-align: left; }
+.profile-avatar-picker { width: min(360px, 100%); min-width: 0; /* a fieldset is min-content wide by default: at 200% text it pushed Profile past 320 */ margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); text-align: left; }
 .profile-avatar-picker legend { padding: 0 6px; color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
 .profile-avatar-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .profile-avatar-option { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; padding: 6px; overflow: hidden; border: 2px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--muted); cursor: pointer; }

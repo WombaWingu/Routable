@@ -67,6 +67,25 @@ test("Log page: a refusal that lands off screen is brought into view", async ({ 
   expect(box.y + box.height, "above the floating tab bar").toBeLessThanOrEqual(nav.y);
 });
 
+// P3-9 (re-check of pass 3): the profile picture's refusal landed under the tab bar at 320, and below the fold at 200% text.
+for (const text of [100, 200]) test(`profile picture: at 320 with ${text}% text, a refusal is brought into view above the tab bar`, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const me = fakeUser("acct-1");
+  const sb = await fakeSupabase(page, { account: me });
+  sb.db.profiles.push({ id: "acct-1", display_name: "Pat", avatar_path: "preset:sailboat", username: "pat" });
+  await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
+  await page.goto("/");
+  if (text !== 100) await page.addStyleTag({ content: `html { font-size: ${text}% !important; }` });
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  await page.locator(".profile-avatar-upload input[type=file]").setInputFiles(heic);
+  const alert = page.getByRole("alert").filter({ hasText: /HEIC/ });
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(300);
+  const [box, nav] = [await alert.boundingBox(), await page.getByRole("navigation", { name: "Primary navigation" }).boundingBox()];
+  expect(box.y + box.height, "above the floating tab bar").toBeLessThanOrEqual(nav.y);
+});
+
 // N7 (re-review 2026-12-19): a long file name at 320 with 200% text pushed the message and Save walk off the screen.
 test("Log page: a long file name in a refusal wraps inside the screen at 320 with 200% text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });

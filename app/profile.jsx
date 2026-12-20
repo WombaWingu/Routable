@@ -356,6 +356,9 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
   const [savingName, setSavingName] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [accountError, setAccountError] = useState("");
+  // a refusal shows under the edit form, which can run past the tab bar at 320: bring it into view, as Log a walk does (P3-9)
+  const accountAlert = useRef(null);
+  useEffect(() => { if (accountError) accountAlert.current?.scrollIntoView({ block: "nearest" }); }, [accountError]);
   const close = useRef(null);
   const { ranking } = profile;
   // live completions and logged past walks in one list, by the day they happened
@@ -516,7 +519,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                 onClick={beginEditing} aria-label="Edit profile"><Icon name="pencil" size={15}/></button>
             </div>}
         {nameLoading && <p role="status">Loading your display name…</p>}
-        {(accountError || nameError) && <p className="editor-error" role="alert">{accountError || nameError}</p>}
+        {(accountError || nameError) && <p ref={accountAlert} className="editor-error" role="alert">{accountError || nameError}</p>}
         <p className="profile-where">Boston, MA</p>
         <div className="profile-account-actions">
           {onSignOut
