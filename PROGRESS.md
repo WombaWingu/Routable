@@ -205,8 +205,8 @@ Product, privacy and cost (after wave 2's directions and specs):
     - **Risk:** while it runs, sign-ins and photos on the live app may wait. It took about 0.2 s in rehearsal, and it gives up if it can't get a lock within 3 s.
     - **Not included:** applying them. m2 goes first, then m1 with the sync wiring, each with its own yes.
 
-24. **The first-launch notice: short, or with the server logs in it?** Asked 20 Dec.
-    - **Short (recommended):** "Routable sends its team usage data, like which walks you finish. You can turn that off in Profile." The sentence about server logs (time and IP address) sits beside the switch, one tap away.
+24. ~~The first-launch notice: short, or with the server logs in it?~~ **Decided 20 Dec: "Short wording".** The server-log sentence sits beside the switch in Profile. The wiring updates the analytics spec to match (§6, and decision 1 in §9).
+    - **Short (chosen):** "Routable sends its team usage data, like which walks you finish. You can turn that off in Profile." The sentence about server logs (time and IP address) sits beside the switch, one tap away.
     - **Longer:** "Routable sends its team usage data, like which walks you finish, and its server logs the time and your IP address. You can turn the usage data off in Profile." It's four lines on a phone instead of two, and too tall at the largest text size.
     - **Why it's yours:** the analytics spec you approved says the notice mentions the logs.
 
@@ -259,7 +259,7 @@ Template for each entry: requirements · agents · research and sources · alter
 - **The durability spec is updated:** sign-out keeps the usage-data switch and whether the line was seen, and both delete questions have the new sentence.
 - **m2 is applied just before analytics is switched on,** which replaces Op 42's "waits for the design". Until then nothing would use it, and it would only leave a public entry point open. It still needs your yes.
 
-**For you:** decision 24 now, the notice's wording. Decision 25 can wait until analytics has shipped.
+**Decided the same day:** the short notice (decision 24). Decision 25 can wait until analytics has shipped.
 
 **Gap found:** Routable has no privacy page. It needs one before outside testers start, because they'll make accounts, add photos and share their location. It's on the list of things to do first.
 
