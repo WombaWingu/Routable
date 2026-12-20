@@ -12,8 +12,8 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Branch `feat/ontheway` has all the P0 fixes (merged as `5a7f95b`, Op 49) and the new name and address (Op 50). QA found two delete faults in it; their fix is on `fix/late-deletes` (Op 51). Sync and analytics are on `feat/p0-sync`. Nothing pushed |
-| Tests | At `e9db15c`, fixes and new name together: `npm test` 312/312, hook guards 7/7, `npm run e2e` 230/230, the build and the main journeys pass (QA, mocked, 20 Dec). QA's own delete tests found two faults the suites had missed (Op 51) |
+| Code | Branch `feat/ontheway`, at `aa1925b`, is the next release: all the P0 fixes (Op 49), the new name and address (Op 50), and the fix for QA's two delete faults (Op 52). Sync and analytics are on `feat/p0-sync`. Nothing pushed |
+| Tests | At `aa1925b`: `npm test` 312/312, hook guards 7/7 and the production build pass (lead, 20 Dec); `npm run e2e` 249/249 (engineer, mocked). QA is testing it again (Op 52) |
 | Deployed | **https://ontheway.one**, since 20 Dec (Op 50). It's the same release as before: `b3b531f`'s code with the corrected Boston Common hours, Cloudflare version `1294b643`, 20 Dec, 04:27 UTC (Op 37). It still says Routable, and **none of the P0 fixes are live yet.** The old address stays off (decision 26) |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
@@ -231,7 +231,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **The app moved to ontheway.one and is called ontheway** (Op 50). The old address stays off (decision 26).
-  - **QA says not yet** (Op 51): two delete faults, being fixed on `fix/late-deletes`. Then QA again, and one deploy with the fixes and the new name, which needs your yes.
+  - **QA tests `aa1925b` again** (Op 52), with both delete faults fixed. Then one deploy with the fixes and the new name, which needs your yes.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -259,6 +259,22 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 52 · 2026-12-20 · Both delete faults fixed, and the release build is ready
+
+**Engineer,** `2591b5b..aa1925b`, now in `feat/ontheway`:
+- `6a6b89d`: a walk goes only once the server has confirmed its delete. The early mark is gone.
+- `3c69397`: a failed delete says so inside its confirm.
+- `aa1925b`: if you were on a saved walk when its delete went through, a reload now offers Resume. Before, it lost the walk.
+- **Tests (the engineer's, mocked):** unit 312/312, hooks 7/7, e2e 249/249, the build. Without the first fix 14 tests fail, without the second 8.
+
+**The lead** read the whole code change and merged it. On `aa1925b`, `npm test` (312/312, hooks 7/7) and the production build pass. The build has the same 71 files as live, the same walk data, its settings and the new share address, and no trace of the old name or address.
+
+**Found, older, also in the live release:** if you're on a saved walk and it's deleted on another device, the walk vanishes at the next sync, and the app crashes if you had tapped "I'm here". It goes to the next fix pass (lead's call), because this deploy doesn't make it worse.
+
+**Not tested on the real Supabase:** deleting a walk again when its photos are already gone.
+
+**Next:** QA's re-test. If it passes, the deploy question.
 
 ### Op 51 · 2026-12-20 · QA says not yet: two delete faults
 
