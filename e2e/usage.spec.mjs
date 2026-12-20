@@ -132,6 +132,29 @@ test("AC-41, AC-44, AC-45: the erase doesn't answer: the walks go, the first sen
   await expect(line(page)).toHaveCount(0);
 });
 
+for (const via of ["online", "start"]) {
+  test(`AC-37: a guest's erase that failed is asked again at the next ${via}, before any usage data goes; nothing from before the delete is ever sent`, async ({ page }) => {
+    const { server } = await usageServer(page);
+    await withHistory(page);
+    server.offline = true;                                                 // what the open records waits, and the erase fails
+    await page.goto("/");
+    await page.locator(".route-card").first().click();
+    await page.getByRole("button", { name: "All walks" }).click();
+    const before = await page.evaluate(() => JSON.parse(localStorage.getItem("rt2:analytics:q") ?? "[]").map(entry => entry.e.event_id));
+    expect(before.length).toBeGreaterThan(0);
+    await deleteHistory(page);
+    await expect(line(page)).toHaveText(`${DONE.guest} ${OWED.guest}`);
+    const order = [];
+    page.on("request", request => { const m = /rpc\/(log_events|forget_my_analytics)$/.exec(request.url()); if (m) order.push(m[1]); });
+    server.offline = false;
+    if (via === "online") await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    else await page.reload();                                              // the next start: a new app open waits behind it
+    await expect.poll(() => order.includes("log_events")).toBe(true);
+    expect(order[0]).toBe("forget_my_analytics");
+    expect(server.sent.filter(event => before.includes(event.event_id))).toEqual([]);
+  });
+}
+
 test("AC-43: signed in, the walks go and forget_my_analytics answers 503: both signed-in sentences", async ({ page }) => {
   const me = fakeUser("acct-1");
   const { server, names } = await usageServer(page, { account: me });

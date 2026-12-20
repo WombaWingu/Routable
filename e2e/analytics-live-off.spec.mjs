@@ -1,4 +1,4 @@
-// AC-37 (wiring commit 10): the env switch alone keeps usage data off. At ontheway.one's own name, by a browser that
+// Wiring commit 10 (the lead's "no analytics request at all" check): the env switch alone keeps usage data off. At ontheway.one's own name, by a browser that
 // doesn't say it's automated (everything else lib/analytics.mjs › analyticsAllowed asks for), a build without
 // NEXT_PUBLIC_ANALYTICS=on (playwright.config.mjs's first server) sends nothing, queues nothing and writes no walk log
 // through a whole walk, the Feed, Profile, going back online and leaving the page. Nothing reaches the live site:
@@ -13,7 +13,7 @@ test.use({ baseURL: OFF_LIVE, timezoneId: "America/New_York", serviceWorkers: "b
 
 const USAGE = /\/rest\/v1\/(rpc\/(log_events|forget_my_analytics)|analytics_installs)/;
 
-test("AC-37: a whole walk and everything around it sends no request at all", async ({ page }) => {
+test("without NEXT_PUBLIC_ANALYTICS=on, a whole walk and everything around it sends no request at all", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
   await page.addInitScript(() => localStorage.setItem("rt2:analytics:told", "1"));  // so an open gate would send at once
   const asked = [], logged = [];
