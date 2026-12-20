@@ -218,7 +218,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **Critical reviewer:** can fix pass 6 go live (Op 46)? Then the merge, QA on the merged result, and one deploy, which needs your yes.
   - **Engineer:** four tests that would fail from 26 December, and X1, on `fix/p0-integrity`, in `e2e/` only.
-  - **Engineer, fresh:** the analytics client's six additions on `feat/p0-sync`, and a plan for its wiring.
+  - **Designer:** the words for a usage-data erase the server hasn't confirmed yet (Op 47).
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -232,7 +232,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - walking-bar spec (Op 15);
   - sync and analytics code, reviewed and ready to wire in (`0cb5e28`, Ops 42 and 43).
 - **Walking bar (decision 14):** specified (Op 15). It's built on a branch from `feat/phase1-engagement` once the fix branch merges and analytics is wired in (Op 42). QA turns AC-1–19 into e2e tests, and the designer checks the build. It also closes L2.
-- **Analytics client next (O2):** `lib/analytics.mjs` is built (Op 25) and reviewed (Op 27), and the review's fixes are built (Op 29). m2's production dry run passed (Op 42). Its six additions are being built (Op 46). Its wiring into `app/page.jsx` goes next, before the walking bar, once fix pass 6 merges. Its screens are designed (Op 45). Switching it on waits for the wiring's review. Then m2 is applied and the app deployed, each with your yes.
+- **Analytics client next (O2):** `lib/analytics.mjs` is built (Op 25) and reviewed (Op 27), and the review's fixes are built (Op 29). m2's production dry run passed (Op 42). Its six additions are built (Op 47). Its wiring into `app/page.jsx` (`docs/plan/2026-12-20-analytics-wiring.md`) goes next, before the walking bar, once fix pass 6 merges. Its screens are designed (Op 45). Switching it on waits for the wiring's review. Then m2 is applied and the app deployed, each with your yes.
 - **Before testers start, on a real iPhone** (no agent can do these):
   - when a photo is picked, Safari hands over a JPEG, now that HEIC isn't accepted (QA, Op 19);
   - an app added to the home screen keeps the tester code (decision 17);
@@ -246,6 +246,33 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 47 · 2026-12-20 · The analytics client's six additions are built
+
+**Done by the engineer** on `feat/p0-sync`: `0cb5e28..8694b8b`, 4 commits, tests first. The migration and the app are untouched.
+- Nothing is sent, and no account is linked, until the first-launch line has been seen.
+- The screens can now read the switch, the tester code, and whether this browser sends at all.
+- **A failed erase is remembered** and asked again, only ever as the person who asked. Nothing else goes for them first.
+
+**A bug found and fixed:** when a guest's session can't be renewed, the Supabase library sends the public key instead. The server then erases as a visitor and reports success, while the guest's own usage data stays. The client now sends the request itself, with the guest's exact token. It was never live.
+
+**The lead** read all of the code and ran its tests, with the two database contract tests the engineer held back: 96/96.
+
+**Limits accepted, written in the spec:**
+- If the browser's storage is wiped before a failed erase gets through, a guest's usage data stays until the 13-month clean-up. The privacy page has to say so.
+- A late retry can also take what that same person did in between. It never takes anyone else's.
+
+**The lead's answers to the engineer's questions:**
+- The app stops writing `walk_events` in the same deploy, as the spec says. Otherwise "No usage data is sent" would be false.
+- Only a sign-out someone asks for clears the tester code.
+- Both DESIGN.md changes were already approved (Op 45).
+- The designer writes the words for "walks deleted, usage data not confirmed yet".
+
+**The wiring plan** is `docs/plan/2026-12-20-analytics-wiring.md`. A fresh engineer builds it, because this one's context is nearly full. It starts once the fixes are merged. It isn't started earlier, so the tests stay reliable and the 5-hour limit isn't reached again (Op 39).
+
+**Test fixes on `fix/p0-integrity`:** `be21d9e` and `e060beb`, in `e2e/` only. The engineer is still running them.
+
+**Next:** the review of the fixes, then the merge.
 
 ### Op 46 · 2026-12-20 · Fix pass 6 is in, and the live database has what it needs
 
