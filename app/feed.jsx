@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { ConfirmStep } from "./confirm-step";
 import { sharePhotosOn } from "../lib/features.mjs";
+import { analytics } from "../lib/analytics.mjs";
 import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
 import { Avatar, RouteThumb } from "./profile";
 import { RouteSketch, duration } from "./route-list";
@@ -435,6 +436,7 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
     try {
       if (shared) {
         const share = await publishShare(client, projection, audience);
+        if (!sharedId) analytics.track("share_created", { kind: audience }); // a new share, not a change to one
         let photoPath = share.photo_path ?? null;
         onShared(share.id, photoPath, audience);
         if (audience === "link") {

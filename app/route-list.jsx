@@ -9,6 +9,7 @@ import { CARD_PHOTOS_MAX } from "../lib/api-budget.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
 import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
+import { analytics } from "../lib/analytics.mjs";
 
 export const LINES = [
   { id: "Red", color: "#DA291C" },
@@ -76,12 +77,17 @@ function PlaceResults({ places, loading, onPick, limit = Infinity }) {
 // "What now?": the screen's first question, answered from where you are or a place you name. Near me leads; when
 // location fails, Pick a place takes the fill (same spots, only the fills swap) and one line says why.
 export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace, next = [], picks = [], onOpenPick = null, onHidePick = null }) {
+  const showsPicks = picks.length > 0 && Boolean(onOpenPick);
+  // usage data: the Right now row was shown, once per app open
+  useEffect(() => { if (showsPicks) analytics.trackOnce("suggestions_shown", { surface: "right_now", count: picks.length }, "suggestions_shown:right_now"); }, [showsPicks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const NEXT_UP = { prompt: "next_up", where: "list" };
+  useEffect(() => { if (next.length > 0) analytics.trackOnce("prompt_shown", NEXT_UP, "prompt_shown:next_up"); }, [next.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   return <section className="what-now" aria-labelledby="what-now-title">
     {/* walks you picked a day for, soonest first: today's leads, the rest wait quietly below it */}
     {next.length > 0 && <section className="next-up" aria-labelledby="next-up-title">
       <p className="next-up-title" id="next-up-title">Next up</p>
       <ul>{next.map(item => <li key={item.walkId}>
-        <button type="button" className={item.today ? "today-walk" : "today-walk later"} onClick={item.onOpen}>
+        <button type="button" className={item.today ? "today-walk" : "today-walk later"} onClick={() => { analytics.track("prompt_acted", NEXT_UP); item.onOpen(); }}>
           <span className="today-walk-sketch" aria-hidden="true"><RouteSketch walk={item.walk}/></span>
           <span><small>{item.label}{item.time ? `, around ${item.time}` : ""}</small><strong>{item.walk.title}</strong></span>
           <Icon name="chevronRight" size={18}/>
@@ -278,6 +284,8 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
   // night or a holiday: one line, not a red label on every card. Judged on every walk, not the filtered list,
   // so narrowing a search never turns the same label red.
   const quietClosed = mostlyClosed([...(availability?.keys() ?? [])].map(id => ({ id })), statusOf);
+  // usage data: the walk list was browsed, once per app open, when its walks have loaded
+  useEffect(() => { if (!status) analytics.trackOnce("walks_browsed", { surface: "list", result_count: walks.length, filters_on: filterCount > 0 }, "walks_browsed:list"); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
   return <section className="route-list" aria-label="What now and walks">
     {/* what just happened comes first: lower down, the tab bar covers it on a phone */}
     {notice && <p className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}

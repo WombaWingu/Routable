@@ -740,8 +740,8 @@ test("walk events: deleting walk history while a walk is on records its start ag
   await withHistory(page);
   await page.goto("/?walk=esplanade-sunset-loop");
   await page.getByRole("button", { name: "Start walk" }).click();
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));      // send what waits now
-  await expect.poll(names).toContain("walk_started");
+  // send what waits, asked again each time: walk_started waits for its walk_id's hash, so a single ask can come first
+  await expect.poll(async () => { await page.evaluate(() => window.dispatchEvent(new Event("online"))); return names(); }).toContain("walk_started");
   const [first] = server.sent.filter(event => event.name === "walk_started");
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
   await page.locator(".profile-footer").getByRole("button", { name: "Delete my walk history" }).click();
@@ -750,3 +750,133 @@ test("walk events: deleting walk history while a walk is on records its start ag
   const again = (await recorded(page, server)).filter(event => event.name === "walk_started" && event.event_id !== first.event_id);
   expect(again.map(event => event.props)).toEqual([first.props]);            // same walk_session and props, a new event
 });
+
+// ---- commit 8: the other events (wiring plan, "Where each event is recorded") ---------------------------------------------------
+test("other events: the list is browsed once with its suggestions, the Feed opens, a heart saves, a planned day, a past walk viewed", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await withHistory(page);
+  await page.goto("/");
+  await expect(page.locator("#what-now-title")).toBeVisible();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: /^Feed/ }).click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Map" }).click();
+  await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).click();
+  await page.getByRole("button", { name: "Add Esplanade Sunset Loop to favorites" }).click();
+  await page.getByRole("button", { name: "Pick a day", exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.locator(".day-chips").first().getByRole("button").nth(1).click();   // the day after today
+  await sheet.getByRole("button", { name: "3 pm" }).click();
+  await sheet.getByRole("button", { name: "Save the day" }).click();
+  await page.getByRole("button", { name: "All walks" }).click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.locator(".profile-page .feed-list").getByRole("button", { name: "Esplanade Sunset Loop" }).first().click();
+  await expect.poll(async () => named(await recorded(page, server), "memory_viewed").length).toBe(1);
+  const events = await recorded(page, server);
+  expect(named(events, "walks_browsed")).toEqual([{ surface: "list", result_count: expect.any(Number), filters_on: false }]);
+  expect(named(events, "suggestions_shown")).toEqual(expect.arrayContaining([{ surface: "right_now", count: expect.any(Number) }]));
+  expect(named(events, "feed_opened")).toEqual([{}]);
+  expect(named(events, "saved")).toEqual([{ what: "favorite", where: "walk", walk_id: "esplanade-sunset-loop" }]);
+  expect(named(events, "plan_saved")).toEqual([{ days_ahead: 1, walk_id: "esplanade-sunset-loop" }]);
+  expect(named(events, "memory_viewed")).toEqual([{ surface: "past_walk", age_bucket: expect.stringMatching(/^(0_1|2_7|8_30|31_plus)$/) }]);
+});
+
+test("other events: Delete my walk history done says how much went; its opening went with the rest", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await withHistory(page);
+  await page.goto("/");
+  await deleteHistory(page);
+  await expect(page.locator(".profile-feed > .plan-notice")).toHaveText("Your walk history is deleted from this browser.");
+  const events = await recorded(page, server);
+  expect(named(events, "history_delete_opened")).toEqual([]);   // recorded before the delete, so erased with everything else
+  expect(named(events, "history_deleted")).toEqual([{ scope: "browser", walks: 1, photos: 0 }]);
+});
+
+test("other events: a history delete that fails is history_delete_failed", async ({ page }) => {
+  const me = fakeUser("acct-1");
+  const { server } = await usageServer(page, { account: me });
+  await withHistory(page, me);
+  await page.goto("/");
+  await page.route(/\/rest\/v1\/walk_events/, route => route.abort("internetdisconnected"));
+  await deleteHistory(page);
+  await expect(page.locator(".profile-footer [role=alert]")).toBeVisible();
+  const events = await recorded(page, server);
+  // what was waiting goes as the delete starts (forgetQueued, the plan's order), even when the walks then can't go
+  expect(named(events, "history_delete_opened")).toEqual([]);
+  expect(named(events, "history_delete_failed")).toEqual([{ scope: "account", kind: "failed" }]);
+});
+
+test("other events: the walks that can't load say so, and that's error_shown", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.route("**/routes.json", route => route.fulfill({ status: 500, body: "" }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await expect(page.getByText(/Showing built-in walks/)).toBeVisible();
+  await expect.poll(async () => named(await recorded(page, server), "error_shown")).toEqual([{ area: "sync", kind: "failed", where: "walks" }]);
+});
+
+test("other events: a walk link is share_link_opened, a photo on the way is memory_created", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await page.getByRole("button", { name: "I’m here" }).click();
+  await page.getByRole("button", { name: /^Walk to / }).click();
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  await page.getByLabel(/Take a photo|Take another photo/).first().setInputFiles({ name: "stretch.png", mimeType: "image/png", buffer: png });
+  await expect(page.locator(".snap-roll")).toContainText("1 on the roll");
+  const events = await recorded(page, server);
+  const session = named(events, "walk_started")[0].walk_session;
+  expect(named(events, "share_link_opened")).toEqual([{ kind: "walk", recipient_state: "guest" }]);
+  expect(named(events, "memory_created")).toEqual([{ kind: "photo", phase: "walking", walk_session: session }]);
+});
+
+test("other events: a past walk removed from your history is walk_deleted", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await withHistory(page);
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.locator(".profile-page .feed-list").getByRole("button", { name: "Esplanade Sunset Loop" }).first().click();
+  await page.locator("#sheet").getByRole("button", { name: "Remove from your history" }).click();
+  await page.locator(".activity-delete-confirm .activity-delete-button").click();
+  await expect.poll(async () => named(await recorded(page, server), "walk_deleted")).toEqual([{ where: "walk", status: "completed", had_photos: false }]);
+});
+
+test("other events: Next up is a prompt shown on the list and acted on when tapped", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Pick a day", exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.locator(".day-chips").first().getByRole("button").nth(1).click();
+  await sheet.getByRole("button", { name: "3 pm" }).click();
+  await sheet.getByRole("button", { name: "Save the day" }).click();
+  await page.getByRole("button", { name: "All walks" }).click();
+  await page.getByRole("region", { name: "Next up" }).getByRole("button").first().click();
+  await expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop");
+  const events = await recorded(page, server);
+  expect(named(events, "prompt_shown")).toEqual([{ prompt: "next_up", where: "list" }]);
+  expect(named(events, "prompt_acted")).toEqual([{ prompt: "next_up", where: "list" }]);
+});
+
+test("other events: the finish's From here walks are a prompt, shown once and acted on when one is opened", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Start walk" }).click();
+  for (;;) {
+    const finish = page.getByRole("button", { name: "Finish the walk" });
+    const here = page.getByRole("button", { name: /^I’m here$/ });
+    await expect(finish.or(here)).toBeVisible();
+    if (await finish.isVisible()) { await finish.click(); break; }
+    await here.click();
+    if (await finish.isVisible()) { await finish.click(); break; }
+    await page.getByRole("button", { name: /^Walk to / }).click();
+  }
+  const walks = page.locator(".from-here-walks button");
+  await expect(walks.first()).toBeVisible();
+  await walks.first().click();
+  await expect.poll(async () => named(await recorded(page, server), "prompt_acted")).toEqual([{ prompt: "finish_suggestion", where: "finish" }]);
+  expect(named(await recorded(page, server), "prompt_shown")).toEqual([{ prompt: "finish_suggestion", where: "finish" }]);
+});
+

@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { ConfirmStep } from "./confirm-step";
 import { UsageRow } from "./usage";
+import { analytics } from "../lib/analytics.mjs";
 import { walkStats } from "./walks";
 import { sampleActivity } from "../lib/profile-store.mjs";
 import { Inserter } from "../lib/ranking.mjs";
@@ -654,7 +655,10 @@ export function ProfilePage({ usageOpen = false, profile, walks, avatarPath, ava
             <div className="profile-footer-actions">
               {onDownload && <button type="button" onClick={() => onDownload().catch(error => setHistoryError(friendlyError(error, "Couldn’t make the download. Try again.")))}>
                 <Icon name="download" size={16}/>Download my walks</button>}
-              {onDeleteHistory && <button ref={clearButton} type="button" className="is-danger" onClick={() => setClearing(true)}>Delete my walk history</button>}
+              {onDeleteHistory && <button ref={clearButton} type="button" className="is-danger" onClick={() => {
+                analytics.track("history_delete_opened", { scope: savedToAccount ? "account" : "browser" });
+                setClearing(true);
+              }}>Delete my walk history</button>}
             </div>
             {historyError && <p className="editor-error" role="alert">{historyError}</p>}
           </div>)}
