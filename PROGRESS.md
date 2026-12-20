@@ -209,7 +209,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
-  - **Critical reviewer (second):** fix pass 5, `f66ac51..113168a` on `fix/p0-integrity` (Op 41). Then its merge, then one deploy, which needs your yes.
+  - **Engineer:** fix pass 6 on `fix/p0-integrity` (Op 44), the fixes that block the deploy. Then a re-check, the merge, QA on the merged result, and one deploy, which needs your yes.
   - **Designer:** the analytics screens (Op 39): the first-launch notice, the usage switch and the tester code row.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and fix pass 5 merges it into `fix/p0-integrity`.
 - **Done:**
@@ -237,6 +237,26 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 44 · 2026-12-20 · Review of fix pass 5: merge yes, go live not yet
+
+**Critical reviewer,** on `fix/p0-integrity` `f66ac51..113168a`. Filed verbatim: `docs/reviews/2026-12-20-p0-fixes-review-pass5.md`.
+- **Verdict:** it can merge. B1, B2 and B3 come before it goes live.
+- **B1, high, and on the live site today:** save a copy of a past walk, or open a suggestion after looking at one, and that page's delete removes the past walk instead. Its record goes, and so do a logged walk's photos and account row. The lead confirmed the cause: `changeRoute` (`app/page.jsx:1278`) changes the walk but keeps the past walk selected.
+- **B2, medium, new:** "This walk is no longer in Routable" also shows while the walks are loading, when they failed to load, and for walks that still exist.
+- **B3, medium, new:** on that same page, the map draws other walks' routes and not yours.
+- **Met:** M1, M3, L1, L3, L6, O1 to O3, the popularity and storage wording, and the message after a delete.
+- **Partly met:** M2 (B2 and B3), the walk's date (hidden on phones), and the confirm (it doesn't say when a share ends).
+
+**The lead's calls:**
+- **Pass 6 covers** B1 to B3 and four small things on the same screens: the date on phones, what the confirm says about shares and photos, "Get directions" on a past walk, and a test that only passes at noon.
+- **Left for the pass after:** late and failed links (with `?share=`), "Most places are closed right now", keyboard focus from the list and after Cancel, the double tap after Remove, and Your Boston's chips.
+- **No separate hotfix for B1.** The live site has few users and no outside testers yet, and the fix goes out with the next deploy. The user is told what to avoid until then.
+- **One merge, after pass 6,** so there's one QA run on the merged result.
+- **Should removing a walk delete the photos taken on it?** Already decided: the durability spec deletes a walk together with its photos. Today's photos aren't linked to a walk, so until that's built the confirm says they stay.
+- **L2 moves out of this deploy.** Freedom Trail Lite's first stop changes together with adding the 21 missing shared routes (Op 41), as one production change with its own yes. Its finishes keep counting until then.
+
+**Started:** a fresh engineer on pass 6, because the previous one's context is nearly full.
 
 ### Op 43 · 2026-12-20 · The pass 7 fixes are in
 
