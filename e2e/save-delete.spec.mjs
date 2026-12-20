@@ -290,6 +290,11 @@ async function withPastWalk(page, done, customWalks = []) {
   }, [authKey, JSON.stringify(sessionFor(me)), JSON.stringify({ ...profile, owner: "acct-1" })]);
   return sb;
 }
+/** Opens the app and waits for the account: the planner starts again when its session answers, and a tap before that is lost. */
+async function load(page, sb, url = "/") {
+  await page.goto(url);
+  await expect.poll(() => sb.log.some(entry => entry.method === "GET" && entry.path === "/rest/v1/profile_state")).toBe(true);
+}
 async function openPastWalk(page, title) {
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
   await page.locator(".profile-page .feed-list").getByRole("button", { name: title }).click();
@@ -319,7 +324,7 @@ for (const [what, done, customWalks, change] of [
   ["a catalogue walk you took", took, [], page => page.getByRole("button", { name: "Remove Public Garden" }).click()],
 ]) test(`B1: ${what}, then Modify and Save walk: deleting the copy leaves the original`, async ({ page }) => {
   const sb = await withPastWalk(page, done, customWalks);
-  await page.goto("/");
+  await load(page, sb);
   await openPastWalk(page, done.title);
   await page.getByRole("button", { name: "Modify" }).click();
   await change(page);
@@ -335,7 +340,7 @@ for (const [what, done, customWalks, change] of [
 
 test("B1: a past walk, then All walks and Pick a place: the suggestion isn't that walk", async ({ page }) => {
   const sb = await withPastWalk(page, took);
-  await page.goto("/");
+  await load(page, sb);
   await openPastWalk(page, took.title);
   await page.getByRole("button", { name: "All walks" }).click();
   await page.getByRole("button", { name: "Pick a place" }).click();
@@ -358,7 +363,7 @@ test("B1: a link that opens while a past walk is on screen isn't that walk", asy
   const shared = { id: "0b9d2f5e-1c2a-4b8e-9f00-123456789abc", title: "North End afternoon", area: "North End", minutes: 52,
     stops: stops.map(({ name, placeId, point }) => ({ name, placeId, point })) };
   await page.route(/\/rpc\/walk_share_by_link/, async route => { await held; await route.fulfill({ contentType: "application/json", body: JSON.stringify([shared]) }); });
-  await page.goto(`/?share=${shared.id}`);
+  await load(page, sb, `/?share=${shared.id}`);
   await openPastWalk(page, took.title);
   open();
   await expect(page.locator("#walk-title")).toHaveText(shared.title);
@@ -368,4 +373,40 @@ test("B1: a link that opens while a past walk is on screen isn't that walk", asy
   expect(offered).toBe(null);
   expect(said).not.toContain("You walked this");
   expect(said).toContain("Start walk");
+});
+
+// Review of pass 5: Remove could end a share without saying so (the share goes with the walk's account row), and nothing
+// said that a share with no row, or the photos taken on the way, stay. What's deleted is as it was.
+const shotOn = walkId => ({ [walkId]: { title: "x", shots: [{ at: "2026-12-12T17:20:00.000Z", to: "Hatch Shell", photo: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }] } });
+for (const [what, { row, audience = null, photos = false, gone = false }, says] of [
+  ["shared with friends, with an account row", { row: true, audience: "friends" }, "Friends won’t see it any more. This can’t be undone."],
+  ["shared by link, with an account row", { row: true, audience: "link" }, "Friends and anyone with the link won’t see it any more. This can’t be undone."],
+  ["shared, with no account row", { row: false, audience: "friends" }, "It stays shared with friends. This can’t be undone."],
+  ["not shared, with photos taken on the way", { row: true, photos: true }, "Photos taken on the way stay in Your Boston. This can’t be undone."],
+  ["shared, with photos, opened from its record", { row: true, audience: "friends", photos: true, gone: true }, "Friends won’t see it any more, but photos taken on the way stay in Your Boston. This can’t be undone."],
+  ["neither shared nor with photos", { row: true }, "This can’t be undone."],
+]) test(`the Remove confirm of a walk ${what}, says what goes and what stays`, async ({ page }) => {
+  const done = { ...took, ...(row ? {} : { activityId: null }), photoPaths: [], ...(gone && { walkId: "custom:gone", title: "Harbor at dusk" }) };
+  const sb = await withPastWalk(page, done);
+  sb.db.friendships = [];
+  sb.db.walk_shares = audience ? [{ id: "share-1", owner: "acct-1", source_key: done.id, activity_id: done.activityId, audience }] : [];
+  if (photos) await page.addInitScript(album => localStorage.setItem("routable.walkPhotos.v1", album), JSON.stringify(shotOn(done.walkId)));
+  await load(page, sb);
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await expect(page.locator(".profile-page .activity header small")).toContainText(audience ? "Shared with friends" : "Only me"); // your shares have loaded
+  await page.locator(".profile-page .feed-list").getByRole("button", { name: done.title }).click();
+  await page.getByRole("button", { name: "Remove from your history" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveAccessibleName(`Remove your Dec 12 walk from your history? ${says}`);
+});
+test("a saved walk's Delete confirm says the walks you took and your photos on the way stay", async ({ page }) => {
+  const sb = await withPastWalk(page, { ...took, walkId: harbor.id, title: harbor.title, activityId: null, photoPaths: [] }, [harbor]);
+  await page.addInitScript(album => localStorage.setItem("routable.walkPhotos.v1", album), JSON.stringify(shotOn(harbor.id)));
+  await load(page, sb);
+  await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
+  await page.getByRole("button", { name: "Delete walk" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveAccessibleName("Delete this walk? The walks you took on it stay in your history, and photos taken on the way stay in Your Boston. This can’t be undone.");
+  await page.locator(".activity-delete-confirm .activity-delete-button").click();
+  await expect(page.locator("#sheet").getByRole("status").filter({ hasText: "Deleted Harbor." })).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("routable.walkPhotos.v1"))))).toEqual([harbor.id]); // and they do
+  expect(sb.db.activities.map(item => item.id)).toEqual(["act-1"]);
 });

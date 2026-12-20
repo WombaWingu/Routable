@@ -43,6 +43,8 @@ import { fetchDirections } from "../lib/directions.mjs";
 import { getLocationOnce, locationErrorMessage, locationRetryable, watchUserLocation } from "../lib/location.mjs";
 import { deleteSavedOuting, saveOuting } from "../lib/save-outing.mjs";
 import { loadRoutes, routesForMap, walkIsGone } from "../lib/routes.mjs";
+import { deleteNote } from "../lib/delete-note.mjs";
+import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
 import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery, optionCounts, rankForCompany } from "../lib/route-filters.mjs";
 import { closedLast, mostlyClosed, walkAvailability } from "../lib/availability.mjs";
 import { bostonDayKey, DEFAULT_START_MIN, hoursNote, keepDay, planDays, planWhen } from "../lib/plan-day.mjs";
@@ -1982,6 +1984,18 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const shareCompletion = !walk || social.status !== "ready" ? null
     : complete ? profile.completions.find(item => item.walkId === walk.id)
     : selectedCompletionId ? profile.completions.find(item => item.id === selectedCompletionId) : null;
+  // What a delete's confirm says goes too, and what stays. Called when it opens: the photos are a big read.
+  const deleteDetail = () => {
+    const item = walk ?? selectedCompletion, walkId = walk?.id ?? selectedCompletion.walkId;
+    const shareId = social.myShares.get(selectedCompletion?.id);
+    return deleteNote({
+      logged: item.category === "Logged excursion",
+      taken: !selectedCompletion && profile.completions.some(done => done.walkId === walkId),
+      shared: shareId ? (social.myLinks.has(shareId) ? "link" : "friends") : ["loading", "error"].includes(social.status) ? "unknown" : null,
+      goes: Boolean(selectedCompletion?.activityId),
+      photos: shotsFor(loadWalkPhotos(), walkId).length > 0,
+    });
+  };
   const shareButton = shareCompletion && <button type="button" className="plan-secondary share-open"
     onClick={() => setShareFor({ walk, completion: shareCompletion })}>
     {social.myShares.has(shareCompletion.id) ? <><Icon name="check" size={16}/>Shared with friends</> : "Share with friends"}</button>;
@@ -2123,7 +2137,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             building={building} error={routeError}
             savingOuting={savingOuting} saveFeedback={saveFeedback}/>
         : view === "past" && selectedCompletion
-        ? <PastWalk completion={selectedCompletion} gone={walkIsGone(selectedCompletion.walkId, catalogIds)} onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }} onRemove={deleteSelectedActivity}/>
+        ? <PastWalk completion={selectedCompletion} gone={walkIsGone(selectedCompletion.walkId, catalogIds)} onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }} onRemove={deleteSelectedActivity} detail={deleteDetail}/>
         : view === "detail" && walk
         ? <PlanDetail walk={walk} when={walkWhen(walk, when)} planDay={planDay} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
             complete={complete} selected={selected}
@@ -2152,9 +2166,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             onDeleteWalk={!selectedCompletionId && profile.customWalks.some(item => item.id === walk.id) ? deleteSelectedCustomWalk : null}
             linkNote={linkNotice || null}
             walkedNote={selectedCompletion && walk.category !== "Logged excursion" ? `You walked this ${walkedOn(selectedCompletion.completedAt)} · ${selectedCompletion.miles} mi` : null}
-            confirmText={walk.category === "Logged excursion" ? { detail: "Its photos and anything you shared from it go too." }
-              : selectedCompletion ? { ask: `Remove your ${walkedOn(selectedCompletion.completedAt)} walk from your history?` }
-              : profile.completions.some(item => item.walkId === walk.id) ? { detail: "The walks you took on it stay in your history." } : null}
+            confirmText={{ detail: deleteDetail,
+              ...(selectedCompletion && walk.category !== "Logged excursion" && { ask: `Remove your ${walkedOn(selectedCompletion.completedAt)} walk from your history?` }) }}
             notices={<>
                 {planNotice && <p className="plan-notice" role="status"><Icon name="check" size={16}/>{planNotice}</p>}
                 {shareButton}
