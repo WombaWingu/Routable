@@ -13,7 +13,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | | |
 |---|---|
 | Code | Branch `feat/ontheway`, at `aa1925b`, is the next release: all the P0 fixes (Op 49), the new name and address (Op 50), and the fix for QA's two delete faults (Op 52). Sync and analytics are on `feat/p0-sync`. Nothing pushed |
-| Tests | At `aa1925b`: `npm test` 312/312, hook guards 7/7 and the production build pass (lead, 20 Dec); `npm run e2e` 249/249 (engineer, mocked). QA is testing it again (Op 52) |
+| Tests | At `aa1925b`: `npm test` 312/312, hook guards 7/7, `npm run e2e` 249/249 and the build pass (QA and lead, mocked, 20 Dec). QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
 | Deployed | **https://ontheway.one**, since 20 Dec (Op 50). It's the same release as before: `b3b531f`'s code with the corrected Boston Common hours, Cloudflare version `1294b643`, 20 Dec, 04:27 UTC (Op 37). It still says Routable, and **none of the P0 fixes are live yet.** The old address stays off (decision 26) |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
@@ -231,7 +231,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **The app moved to ontheway.one and is called ontheway** (Op 50). The old address stays off (decision 26).
-  - **QA tests `aa1925b` again** (Op 52), with both delete faults fixed. Then one deploy with the fixes and the new name, which needs your yes.
+  - **Deploy `aa1925b`,** the fixes and the new name in one: QA says yes (Op 53). Waiting for your yes.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -259,6 +259,20 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 53 · 2026-12-20 · QA: the release can go live
+
+**QA,** on `aa1925b`, everything mocked. Filed verbatim: `docs/reviews/2026-12-20-qa-delete-fix.md`.
+- **Verdict: yes, it can go live.** Both delete faults are fixed, and QA found nothing new.
+- **Suites:** `npm test` 312/312, hooks 7/7, `npm run e2e` 249/249, and the build.
+- **Its own checks:** 390 of 391 passed on the production build. The one miss (the message on a phone held sideways, dark mode) came from load: alone it passed twice. A slice run on `e9db15c` failed 14 of 14, so the checks catch both old faults.
+- **Delete matrix, 294 cases:** nothing was lost before the answer came, a failure kept everything everywhere, and a success removed exactly that walk's records, row, photos and share. A walk started meanwhile goes on, and after a reload offers Resume. Reloads and a second tab behaved as decided in Op 51.
+- **Also passed:** the main journeys 10/10, and a profile saved by the live release opens with nothing lost.
+- **Not tested:** a real iPhone or Safari, the real Supabase, live Google (including whether the key accepts ontheway.one), and Cloudflare serving the build.
+
+**Not run:** an independent code review of this last fix. It mostly removes code, and deletes go back to how the live release does them; QA's matrix and the lead's reading cover it.
+
+**Next:** the deploy question.
 
 ### Op 52 · 2026-12-20 · Both delete faults fixed, and the release build is ready
 
