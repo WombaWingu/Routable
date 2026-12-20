@@ -272,6 +272,8 @@ const walk = extra => ({ status: "completed", walkId: "esplanade", title: "Espla
   b.store.write("walk:going", { value: walk({ status: "in_progress", startedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(), device: "b" }) });
   await b.sync.syncOnce(); await c.sync.syncOnce(); await a.sync.syncOnce();
   const taught = b.store.meta().offset;   // from the put's server_now, less half the round trip
+  const slow = ms => new Date(ms - 2 * 3_600_000).toISOString();
+  b.store.write("walk:before", { value: walk({ startedAt: slow(Date.now() - 30 * 60_000) }) });   // b goes offline with it unsent; the delete comes next
   // a logged walk with a photo in the person's folder, and the walk log
   const act = (await asSession(s, `insert into public.activities (name, status) values ('Harbor loop', 'completed') returning id`)).rows[0].id;
   const path = `${s.user}/${act}/1-harbor.jpg`;
@@ -303,9 +305,7 @@ const walk = extra => ({ status: "completed", walkId: "esplanade", title: "Espla
     eq(c.puts(), [["reset"], ["applied"]]) && live.includes("fav:late") && !live.includes("fav:c") && eq(c.keys(), ["fav:late", "setting:avatarPath"]),
     JSON.stringify([c.puts(), c.keys(), live]));
 
-  // phone b was offline through all of it, its clock 2 h slow; it made two more walks meanwhile
-  const slow = ms => new Date(ms - 2 * 3_600_000).toISOString();
-  b.store.write("walk:before", { value: walk({ startedAt: slow(T - 30 * 60_000) }) });
+  // phone b was offline through all of it, its clock 2 h slow; it made one walk before the delete and one after
   b.store.write("walk:after", { value: walk({ startedAt: slow(T + 60_000) }) });
   await b.sync.syncOnce();
   const server = await liveKeys(s.user);
