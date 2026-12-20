@@ -54,6 +54,22 @@ const erasures = async () => (await q(`select count(*)::int n from private.analy
   ok("M2: all guest sessions together log at most 30,000 events a day: the batch that crosses it is 'capped' from there; accounts and visitors aren't",
     near.inserted === 50 && near.capped === 50 && at.inserted === 0 && at.capped === 100 && others.every(r => r.inserted === 10),
     JSON.stringify({ near, at, others }));
+
+  // P4-3 (the lead's call): with the pool full, an enrolled tester's walk still gets in; each code has its own 3,000 a day
+  await db.query(`insert into analytics.pilot_testers (code, joined_on) values ('poolcodeaa', $1), ('poolcodebb', $1)`, [today]);
+  const testerWalk = code => { const s = uuid(), install = uuid();
+    return [{ ...ev("walk_started", { walk_session: s, walk_id: "esplanade", source_kind: "premade", origin: "catalogue" }, { install }), tester: code },
+      { ...ev("walk_ended", { walk_session: s, status: "completed", stops_reached: 4, stops_total: 4, ms_since_start: 3600000 }, { install }), tester: code }]; };
+  const enrolled = await log(await guest(), testerWalk("poolcodeaa"));
+  const typo = await log(await guest(), testerWalk("poolcodeax"));            // not enrolled: still the pool's
+  await db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, app_version, tester, had_session, guest_session)
+    select overlay(gen_random_uuid()::text placing $1 from 1 for 13)::uuid, gen_random_uuid(), $2, gen_random_uuid(), 0, 'feed_opened', '{}', $3, 'seed', 'poolcodebb', true, true
+    from generate_series(1, 2999)`, [dayUuidV7(today).slice(0, 13), filler, today]);
+  const lastOne = await log(await guest(), testerWalk("poolcodebb"));         // the code's 3,000th event lands, the 3,001st waits
+  const otherCode = await log(await guest(), testerWalk("poolcodeaa"));       // another code's own cap is untouched
+  ok("P4-3: with the 30,000 guest pool full, an enrolled tester's walk is inserted (a typo'd code's is capped); a code's own cap is 3,000 events a day",
+    enrolled.inserted === 2 && typo.capped === 2 && lastOne.inserted === 1 && lastOne.capped === 1 && otherCode.inserted === 2,
+    JSON.stringify({ enrolled, typo, lastOne, otherCode }));
 }
 
 // --- L1: a window is final from the 8th day after its last day, when nothing dated inside it can still arrive -------------

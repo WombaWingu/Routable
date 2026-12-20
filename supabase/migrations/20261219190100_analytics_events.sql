@@ -156,6 +156,7 @@ create index if not exists analytics_events_user_day on public.analytics_events 
 create index if not exists analytics_events_name_day on public.analytics_events (name, occurred_on);
 create index if not exists analytics_events_visitor_day on public.analytics_events (received_on) where not had_session; -- the visitor cap
 create index if not exists analytics_events_guest_day on public.analytics_events (received_on) where guest_session; -- the guests' pool
+create index if not exists analytics_events_tester_day on public.analytics_events (tester, received_on) where tester is not null; -- a code's own cap
 
 -- Clients never touch the table. One function writes it: user_id comes from the session, never from the request; a
 -- retried event is ignored by event_id; an invalid event is skipped and counted, so it can't block the device's queue.
@@ -183,7 +184,9 @@ alter table private.analytics_erasures enable row level security;
 -- session and 300 per guest session (the spec estimates 10–30 KB, about 30–90 events, per person); 10,000 for all
 -- browse-only visitors together and 30,000 for all guest sessions together (about 3 MB and 10 MB). At a cap the call
 -- stops, and the rest of the batch comes back as 'capped' (always its tail), so the device keeps those events for a later
--- day: a full pool delays events, it loses none.
+-- day, at most 7 days: a pool someone fills on purpose every day would cost those events. So events carrying an enrolled
+-- tester code skip the guests' pool and count against that code's own 3,000 a day instead (pass 4, P4-3, the lead's
+-- call): a troll can't stall the pilot, and a leaked code can't reopen the volume. Codes are 10 random letters.
 -- Walk and memory events need a session; without one they come back as 'needs_session', and the device keeps them until
 -- the guest session exists (review F4, F27).
 create or replace function public.log_events(events jsonb)
@@ -200,6 +203,9 @@ declare
   used integer;           -- today's events so far: the session's, or all visitors' together
   pool integer := 0;      -- today's events from all guest sessions together
   inst uuid; inst_used integer;
+  tcode text;             -- the tester code last looked up, enrolled or not
+  enrolled boolean := false;
+  code_used integer := 0; -- today's events carrying that enrolled code (P4-3)
 begin
   if jsonb_typeof(events) is distinct from 'array' or jsonb_array_length(events) not between 1 and 100 then
     raise exception 'Send between 1 and 100 events.' using errcode = '22023';
@@ -225,11 +231,17 @@ begin
           erased_by := inst;
         end if;
       end if;
+      if e.tester is distinct from tcode then
+        tcode := e.tester;
+        enrolled := tcode is not null and exists (select 1 from analytics.pilot_testers t where t.code = tcode);
+        if enrolled then select count(*) into code_used from public.analytics_events a where a.tester = tcode and a.received_on = today; end if;
+      end if;
       -- erased means erased: days before the erasure, and its own day from any other browser
       if e.occurred_on < erased_day or (e.occurred_on = erased_day and e.install_id is distinct from erased_by) then
         ignored := ignored + 1; continue;
       end if;
-      if inst_used >= 1000 or used >= (case when me is null then 10000 when guest then 300 else 2000 end) or pool >= 30000 then
+      if inst_used >= 1000 or used >= (case when me is null then 10000 when guest then 300 else 2000 end)
+         or (case when enrolled then code_used >= 3000 else pool >= 30000 end) then
         capped := jsonb_array_length(events) - inserted - ignored - invalid - needs_session;
         exit;
       end if;
@@ -238,7 +250,9 @@ begin
                 e.app_version, coalesce(e.internal, false), e.tester, me is not null, guest)
         on conflict (event_id) do nothing;
       get diagnostics n = row_count;
-      if n = 1 then inserted := inserted + 1; used := used + 1; inst_used := inst_used + 1; pool := pool + guest::int; else ignored := ignored + 1; end if;
+      if n = 1 then
+        inserted := inserted + 1; used := used + 1; inst_used := inst_used + 1; pool := pool + guest::int; code_used := code_used + enrolled::int;
+      else ignored := ignored + 1; end if;
     exception when data_exception or integrity_constraint_violation then
       invalid := invalid + 1;
     end;
