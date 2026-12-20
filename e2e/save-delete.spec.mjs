@@ -266,3 +266,106 @@ for (const account of [false, true]) test(`a walk with a stop that isn't a Googl
   await expect(page.locator(".plan-notice")).toHaveText(account ? "Walk saved." : "Saved in this browser only, so it won’t show on your other devices.");
   if (account) await expect.poll(() => sb.db.profile_state.find(row => row.user_id === "acct-1")?.data.customWalks?.length ?? 0).toBe(2); // the claim: it's in the account
 });
+
+// B1 (review of pass 5, High): saving a walk, and opening a suggestion or a link, left the last past walk selected. The
+// new walk said "You walked this", and its only delete took that other walk's record, photos and account row. Each way
+// in uses whatever delete the new walk offers, then looks at what's left of the walk you took.
+const PHOTO = "acct-1/act-1/one.jpg";
+const took = { id: "done-12", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Esplanade", category: "Waterfront",
+  completedAt: "2026-12-12T17:00:00.000Z", miles: 1.5, minutes: 60, stops: 4, activityId: "act-1", photoPaths: [PHOTO] };
+const stroll = { ...harbor, id: "logged:1", title: "Harbor stroll", area: "Waterfront", category: "Logged excursion", activityId: "act-1", photoPaths: [PHOTO] };
+async function withPastWalk(page, done, customWalks = []) {
+  const me = fakeUser("acct-1");
+  const sb = await fakeSupabase(page, { account: me });
+  const profile = { completions: [done], customWalks, ranking: [], removed: [] };
+  sb.db.profiles.push({ id: "acct-1", display_name: "Pat", avatar_path: "preset:sailboat", username: "pat" });
+  sb.db.profile_state.push({ user_id: "acct-1", data: profile });
+  sb.db.activities.push({ id: "act-1", user_id: "acct-1", name: done.title, status: "completed" });
+  sb.db.activity_photos.push({ id: "photo-1", activity_id: "act-1", storage_path: PHOTO });
+  await page.addInitScript(([key, session, stored]) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem(key, session);
+    localStorage.setItem("routable-profile", stored);
+  }, [authKey, JSON.stringify(sessionFor(me)), JSON.stringify({ ...profile, owner: "acct-1" })]);
+  return sb;
+}
+async function openPastWalk(page, title) {
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.locator(".profile-page .feed-list").getByRole("button", { name: title }).click();
+  await expect(page.locator("#walk-title")).toHaveText(title);
+}
+/** Taps and confirms the delete the walk on screen offers; says which one it was, or null when it offers none. */
+async function deleteWhatItOffers(page) {
+  const offered = page.locator("#sheet").getByRole("button", { name: /^(Delete walk|Remove from your history)$/ });
+  if (!await offered.count()) return null;
+  const label = await offered.textContent();
+  await offered.click();
+  await page.locator(".activity-delete-confirm .activity-delete-button").click();
+  await expect(page.locator("#walk-title")).toHaveCount(0);
+  return label;
+}
+async function expectKept(page, sb, done) {
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+  expect(stored.completions.map(item => item.id), "its record").toEqual([done.id]);
+  expect(stored.removed ?? [], "nothing marks it deleted on other devices").not.toContain(done.id);
+  expect(sb.db.activities.map(row => row.id), "its account row").toContain("act-1");
+  expect(sb.db.activity_photos.map(row => row.storage_path), "its photos' rows").toEqual([PHOTO]);
+  expect(sb.log.filter(entry => entry.method === "DELETE" && entry.path.startsWith("/storage/")), "its photos' files").toEqual([]);
+}
+for (const [what, done, customWalks, change] of [
+  ["a logged walk with photos", { ...took, walkId: stroll.id, title: stroll.title, category: stroll.category }, [stroll],
+    page => page.getByPlaceholder("Name your walk").fill("Harbor stroll, shorter")],
+  ["a catalogue walk you took", took, [], page => page.getByRole("button", { name: "Remove Public Garden" }).click()],
+]) test(`B1: ${what}, then Modify and Save walk: deleting the copy leaves the original`, async ({ page }) => {
+  const sb = await withPastWalk(page, done, customWalks);
+  await page.goto("/");
+  await openPastWalk(page, done.title);
+  await page.getByRole("button", { name: "Modify" }).click();
+  await change(page);
+  await page.locator("#sheet .plan-bar button").last().click();
+  await expect(page.locator(".plan-notice")).toBeVisible();
+  const said = await page.locator("#sheet").innerText();
+  const offered = await deleteWhatItOffers(page);
+  await expectKept(page, sb, done);
+  expect(await walksOnPhone(page).then(walks => walks.map(walk => walk.id)), "the copy went").toEqual(customWalks.map(walk => walk.id));
+  expect(offered).toBe("Delete walk"); // its own, and nobody has walked it
+  expect(said).not.toContain("You walked this");
+});
+
+test("B1: a past walk, then All walks and Pick a place: the suggestion isn't that walk", async ({ page }) => {
+  const sb = await withPastWalk(page, took);
+  await page.goto("/");
+  await openPastWalk(page, took.title);
+  await page.getByRole("button", { name: "All walks" }).click();
+  await page.getByRole("button", { name: "Pick a place" }).click();
+  await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^To / }).first().click();
+  await expect(page.locator("#walk-title")).toBeVisible();
+  const said = await page.locator("#sheet").innerText();
+  const offered = await deleteWhatItOffers(page);
+  await expectKept(page, sb, took);
+  expect(offered).toBe(null); // nothing is saved yet, so there's nothing to delete
+  expect(said).not.toContain("You walked this");
+  expect(said).toContain("Start walk");
+});
+
+test("B1: a link that opens while a past walk is on screen isn't that walk", async ({ page }) => {
+  const sb = await withPastWalk(page, took);
+  let open;
+  const held = new Promise(done => { open = done; });
+  const shared = { id: "0b9d2f5e-1c2a-4b8e-9f00-123456789abc", title: "North End afternoon", area: "North End", minutes: 52,
+    stops: stops.map(({ name, placeId, point }) => ({ name, placeId, point })) };
+  await page.route(/\/rpc\/walk_share_by_link/, async route => { await held; await route.fulfill({ contentType: "application/json", body: JSON.stringify([shared]) }); });
+  await page.goto(`/?share=${shared.id}`);
+  await openPastWalk(page, took.title);
+  open();
+  await expect(page.locator("#walk-title")).toHaveText(shared.title);
+  const said = await page.locator("#sheet").innerText();
+  const offered = await deleteWhatItOffers(page);
+  await expectKept(page, sb, took);
+  expect(offered).toBe(null);
+  expect(said).not.toContain("You walked this");
+  expect(said).toContain("Start walk");
+});

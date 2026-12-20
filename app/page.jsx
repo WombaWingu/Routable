@@ -1272,10 +1272,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     return true;
   }
 
-  // false: a walk is in progress, so nothing changed (you're back on it)
+  // false: a walk is in progress, so nothing changed (you're back on it). Another walk is never the past one that was
+  // showing (B1: its delete took that one's record and photos); openWalk and Profile set theirs right after this.
   function changeRoute(id) {
     if (keepWalkOn()) return false;
     setSelectedWalkId(id);
+    setSelectedCompletionId(null);
+    returnTo.current = null;
     resetWalkInteraction();
     return true;
   }
@@ -1410,7 +1413,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (!pastOnly && !allWalks.some(item => item.id === id)) return false;
     if (!changeRoute(pastOnly ? null : id)) return true; // mid-walk: back on the walk in progress
     if (showProfile || showFeed) requestAnimationFrame(() => document.querySelector("#walk-title")?.focus({ preventScroll: true })); // O3: the page it was opened from is gone
-    returnTo.current = null;
     walkOrigin.current = origin;
     setSelectedCompletionId(completionId);
     setView(pastOnly ? "past" : "detail");
@@ -1467,7 +1469,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Back where the walk was opened: Profile (its line takes focus there) or the list (focus on its heading, as before).
   function landAfterDelete(text) {
     const toProfile = returnTo.current === "profile";
-    setSelectedCompletionId(null);
+    setSelectedCompletionId(null); // also when a walk was started meanwhile, where changeRoute changes nothing
     changeRoute(null);
     setView("list");
     collapseSheet();
@@ -2109,7 +2111,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             building={building} error={routeError}
             savingOuting={savingOuting} saveFeedback={saveFeedback}/>
         : view === "past" && selectedCompletion
-        ? <PastWalk completion={selectedCompletion} onBack={() => { setView("list"); collapseSheet(); }} onRemove={deleteSelectedActivity}/>
+        ? <PastWalk completion={selectedCompletion} onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }} onRemove={deleteSelectedActivity}/>
         : view === "detail" && walk
         ? <PlanDetail walk={walk} when={walkWhen(walk, when)} planDay={planDay} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
             complete={complete} selected={selected}
