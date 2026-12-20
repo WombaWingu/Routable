@@ -108,12 +108,13 @@ const DELETE_WORDS = {
   "Remove from your history": { ask: "Remove this walk from your history?", yes: "Remove", busy: "Removing…",
     failed: "Couldn’t remove this walk from your history. Try again." },
 };
+// One per record (its key), so a confirm never follows you to another walk.
 // detail: what goes with it and what stays, asked for when the confirm opens
-function DeleteActivity({ label, onDelete, ask = null, detail }) {
-  const [confirming, setConfirming] = useState(false);
-  const [note, setNote] = useState("");
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState("");
+// state: "busy" or "failed", kept by the page: a delete on its way when this page was opened (or took over) shows here too
+function DeleteActivity({ label, onDelete, ask = null, detail, state = null, onCancel }) {
+  const [confirming, setConfirming] = useState(Boolean(state));
+  const [note, setNote] = useState(() => state ? detail() : "");
+  const deleting = state === "busy";
   const words = DELETE_WORDS[label];
   // focus goes to the safe choice in the confirm, without moving the page (the page scroll is the sheet)
   const confirmBox = useRef(null);
@@ -121,32 +122,20 @@ function DeleteActivity({ label, onDelete, ask = null, detail }) {
     if (confirming) confirmBox.current?.querySelector(".activity-delete-cancel")?.focus({ preventScroll: true });
   }, [confirming]);
 
-  async function remove() {
-    if (deleting) return;
-    setDeleting(true);
-    setError("");
-    try {
-      await onDelete();
-    } catch {
-      setError(words.failed);
-      setDeleting(false);
-    }
-  }
-
   return <div className="plan-delete-control">
     {confirming
       ? <div ref={confirmBox} className="activity-delete-confirm" role="alertdialog" aria-labelledby="delete-confirm-title">
           <p id="delete-confirm-title">{ask ?? words.ask}<span>{note && `${note} `}This can’t be undone.</span></p>
           <div>
             <button type="button" className="activity-delete-cancel" disabled={deleting}
-              onClick={() => { setConfirming(false); setError(""); }}>Cancel</button>
-            <button type="button" className="activity-delete-button" disabled={deleting} onClick={remove}>
+              onClick={() => { setConfirming(false); onCancel(); }}>Cancel</button>
+            <button type="button" className="activity-delete-button" disabled={deleting} onClick={onDelete}>
               {deleting ? words.busy : words.yes}
             </button>
           </div>
         </div>
       : <button type="button" className="activity-delete-button" onClick={() => { setNote(detail()); setConfirming(true); }}>{label}</button>}
-    {error && <p className="activity-delete-error" role="alert">{error}</p>}
+    {state === "failed" && <p className="activity-delete-error" role="alert">{words.failed}</p>}
   </div>;
 }
 
@@ -158,7 +147,7 @@ function tChipColors(lineId) {
 // M2: a walk you took on a walk that isn't here: gone (your saved walk deleted since, a catalogue walk retired), or only
 // not known to be (B2: still loading, a friend's, out of season). Decision 10 keeps it, so it opens from its own record:
 // what you walked and when, and taking it out of your history. No "Walk it again", with no walk to walk.
-export function PastWalk({ completion: c, gone, onBack, onRemove, detail }) {
+export function PastWalk({ completion: c, gone, onBack, onRemove, deleteConfirm }) {
   const date = walkedOn(c.completedAt);
   return <div className="plan-detail past-walk">
     <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>All walks</button>
@@ -181,7 +170,7 @@ export function PastWalk({ completion: c, gone, onBack, onRemove, detail }) {
     </section>
     <p className="past-walk-gone">{gone ? "This walk is no longer in Routable, so it can’t be walked again from here." : "Only your record of this walk is here."}</p>
     <div className="plan-delete-footer">
-      <DeleteActivity label="Remove from your history" onDelete={onRemove} ask={`Remove your ${date} walk from your history?`} detail={detail}/>
+      <DeleteActivity key={c.id} label="Remove from your history" onDelete={onRemove} {...deleteConfirm}/>
     </div>
   </div>;
 }
@@ -284,7 +273,7 @@ function ShareButton({ onShare, title, url }) {
 }
 
 export function PlanDetail({ walk, when = undefined, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
-  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, linkNote = null, walkedNote = null, confirmText, company = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
+  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
   favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null, savingCompletion = false,
   milestone = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [] }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
@@ -499,13 +488,13 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
         <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>
       </div>
       <div className="plan-delete-footer is-last">
-        <DeleteActivity label="Delete walk" onDelete={onDeleteActivity ?? onDeleteWalk} {...confirmText}/>
+        <DeleteActivity key={recordId} label="Delete walk" onDelete={onDeleteActivity ?? onDeleteWalk} {...deleteConfirm}/>
       </div>
     </>}
     {/* a walk you saved, or one you took opened from Profile: the bar is for walking it (X1, P3-4); deleting it, or taking
         it out of your history, sits at the end of its page, one tap and its confirm */}
     {!walking && !complete && !loggedExcursion && (onDeleteWalk || onDeleteActivity) && <div className="plan-delete-footer">
-      <DeleteActivity label={onDeleteWalk ? "Delete walk" : "Remove from your history"} onDelete={onDeleteWalk ?? onDeleteActivity} {...confirmText}/>
+      <DeleteActivity key={recordId} label={onDeleteWalk ? "Delete walk" : "Remove from your history"} onDelete={onDeleteWalk ?? onDeleteActivity} {...deleteConfirm}/>
     </div>}
 
     {walking && arrived && <div ref={trackPlanBar} className="plan-bar arrival-bar">

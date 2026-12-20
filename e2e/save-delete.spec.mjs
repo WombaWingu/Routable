@@ -1,4 +1,4 @@
-import { test, expect } from "./test.mjs";
+import { test, expect, readable } from "./test.mjs";
 import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 // Save walk and Delete walk against an in-memory Supabase (M2, review 2026-12-19): a walk is only ever tied to a row
 // that this save made, and "Walk saved." only shows when a row was made.
@@ -274,14 +274,18 @@ const PHOTO = "acct-1/act-1/one.jpg";
 const took = { id: "done-12", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Esplanade", category: "Waterfront",
   completedAt: "2026-12-12T17:00:00.000Z", miles: 1.5, minutes: 60, stops: 4, activityId: "act-1", photoPaths: [PHOTO] };
 const stroll = { ...harbor, id: "logged:1", title: "Harbor stroll", area: "Waterfront", category: "Logged excursion", activityId: "act-1", photoPaths: [PHOTO] };
-async function withPastWalk(page, done, customWalks = []) {
+async function withPastWalk(page, done, customWalks = [], also = []) { // also: more walks you took, each with its own account row and photo
   const me = fakeUser("acct-1");
   const sb = await fakeSupabase(page, { account: me });
-  const profile = { completions: [done], customWalks, ranking: [], removed: [] };
+  const profile = { completions: [done, ...also], customWalks, ranking: [], removed: [] };
   sb.db.profiles.push({ id: "acct-1", display_name: "Pat", avatar_path: "preset:sailboat", username: "pat" });
   sb.db.profile_state.push({ user_id: "acct-1", data: profile });
   sb.db.activities.push({ id: "act-1", user_id: "acct-1", name: done.title, status: "completed" });
   sb.db.activity_photos.push({ id: "photo-1", activity_id: "act-1", storage_path: PHOTO });
+  for (const item of also) {
+    sb.db.activities.push({ id: item.activityId, user_id: "acct-1", name: item.title, status: "completed" });
+    sb.db.activity_photos.push({ id: `photo-${item.id}`, activity_id: item.activityId, storage_path: item.photoPaths[0] });
+  }
   await page.addInitScript(([key, session, stored]) => {
     if (sessionStorage.getItem("seeded")) return;
     sessionStorage.setItem("seeded", "1");
@@ -447,4 +451,170 @@ test("a logged walk that was in progress before this can't be resumed into a sec
   await expect.poll(() => page.evaluate(() => localStorage.getItem("routable.walkSession.v1.acct-1"))).toBe(null);
   await expect(page.getByRole("button", { name: /Resume/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Find a walk", level: 1 })).toBeVisible();
+});
+
+// Re-check of pass 6, item 2: the confirm kept its state when the walk behind it changed. A delete that failed could be
+// tried again on another walk, and one that worked took you off the walk you'd opened since.
+const seaport = { ...stroll, id: "logged:2", title: "Seaport evening", activityId: "act-2", photoPaths: ["acct-1/act-2/two.jpg"] };
+const seaported = { ...strolled, id: "done-05", walkId: seaport.id, title: seaport.title, completedAt: "2026-12-05T17:00:00.000Z", activityId: "act-2", photoPaths: seaport.photoPaths };
+/** Holds every online delete until the returned function is called; then they fail, or go through. */
+async function holdDeletes(page, { fail }) {
+  let answer;
+  const held = new Promise(done => { answer = done; });
+  await page.route(/\/(rest\/v1\/activities|storage\/v1\/object)/, async route => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    await held;
+    return fail ? route.abort("internetdisconnected") : route.fallback();
+  });
+  return answer;
+}
+async function startDelete(page, label, busy) {
+  await page.locator("#sheet").getByRole("button", { name: label }).click();
+  await page.locator(".activity-delete-confirm .activity-delete-button").click();
+  await expect(page.getByRole("button", { name: busy })).toBeVisible();
+}
+const history = page => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.map(item => item.id));
+const PROFILE = { name: "Pat" };
+
+const oneAndOther = {
+  "a logged walk": [strolled, seaported, [stroll, seaport], "Delete walk"],
+  "a past walk": [took, { ...took, id: "done-05", walkId: "cannoli-showdown", title: "Cannoli evening", completedAt: "2026-12-05T17:00:00.000Z", activityId: "act-2", photoPaths: seaport.photoPaths }, [], "Remove from your history"],
+  "a past walk whose walk is gone": [{ ...took, walkId: "custom:a", title: "Gone A" }, { ...took, id: "done-05", walkId: "custom:b", title: "Gone B", completedAt: "2026-12-05T17:00:00.000Z", activityId: "act-2", photoPaths: seaport.photoPaths }, [], "Remove from your history"],
+};
+for (const [what, [one, other, walks, label]] of Object.entries(oneAndOther)) {
+  test(`the delete confirm of ${what} doesn't follow you to the next one you open`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 }); // Profile is at hand on every walk's page
+    const sb = await withPastWalk(page, one, walks, [other]);
+    await load(page, sb);
+    await openPastWalk(page, one.title);
+    await page.locator("#sheet").getByRole("button", { name: label }).click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.locator(".profile-page .feed-list").getByRole("button", { name: other.title }).click();
+    await expect(page.locator("#sheet").getByRole("button", { name: label })).toBeVisible();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  });
+}
+
+test("a delete that fails after you've opened another walk says so on the list, by name, and never on that walk", async ({ page }) => {
+  const sb = await withPastWalk(page, strolled, [stroll, seaport], [seaported]);
+  const answer = await holdDeletes(page, { fail: true });
+  await load(page, sb);
+  await openPastWalk(page, stroll.title);
+  await startDelete(page, "Delete walk", "Deleting…");
+  await openPastWalk(page, seaport.title);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  const failed = page.waitForEvent("requestfailed", request => request.method() === "DELETE");
+  answer();
+  await failed;
+  await page.waitForTimeout(300);
+  await expect(page.locator("#walk-title")).toHaveText(seaport.title);
+  await expect(page.locator(".activity-delete-error")).toHaveCount(0);
+  await page.getByRole("button", { name: "All walks" }).click();
+  const line = page.locator("#sheet").getByRole("alert").filter({ hasText: "Couldn’t delete Harbor stroll. Try again." });
+  await expect(line).toBeVisible();
+  await expect.poll(() => readable(line)).toBe(true);
+  expect(await history(page)).toEqual(["done-12", "done-05"]);
+  expect(sb.db.activities.map(row => row.id)).toEqual(["act-1", "act-2"]);
+  await page.locator(".route-card", { hasText: seaport.title }).first().click(); // said once
+  await page.getByRole("button", { name: "All walks" }).click();
+  await expect(line).toHaveCount(0);
+});
+
+test("a delete that goes through after you've opened another walk leaves you there; the list says what went", async ({ page }) => {
+  const sb = await withPastWalk(page, strolled, [stroll, seaport], [seaported]);
+  const answer = await holdDeletes(page, { fail: false });
+  await load(page, sb);
+  await openPastWalk(page, stroll.title);
+  await startDelete(page, "Delete walk", "Deleting…");
+  await openPastWalk(page, seaport.title);
+  answer();
+  await expect.poll(() => history(page)).toEqual(["done-05"]);
+  await page.waitForTimeout(300);
+  await expect(page.locator("#walk-title")).toHaveText(seaport.title);
+  expect(sb.db.activities.map(row => row.id)).toEqual(["act-2"]);
+  await page.getByRole("button", { name: "All walks" }).click();
+  await expect(page.locator("#sheet").getByRole("status").filter({ hasText: "Deleted Harbor stroll." })).toBeVisible();
+});
+
+for (const fail of [true, false]) test(`a delete that ${fail ? "fails" : "goes through"} while you're in Profile says so there, and leaves you there`, async ({ page }) => {
+  const sb = await withPastWalk(page, strolled, [stroll, seaport], [seaported]);
+  const answer = await holdDeletes(page, { fail });
+  await load(page, sb);
+  await openPastWalk(page, stroll.title);
+  await startDelete(page, "Delete walk", "Deleting…");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  answer();
+  const profile = page.getByRole("dialog", PROFILE);
+  await expect(profile.getByRole(fail ? "alert" : "status").filter({ hasText: fail ? "Couldn’t delete Harbor stroll. Try again." : "Deleted Harbor stroll." })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(profile).toHaveCount(0);
+  if (fail) await expect(page.locator(".activity-delete-error")).toHaveText("Couldn’t delete this walk. Try again."); // and on its own page
+  else await expect(page.getByRole("heading", { name: "Find a walk", level: 1 })).toBeVisible(); // its page is gone
+});
+
+test("a Remove that goes through while you're editing keeps your edit; Cancel goes to the list", async ({ page }) => {
+  const sb = await withPastWalk(page, took);
+  const answer = await holdDeletes(page, { fail: false });
+  await load(page, sb);
+  await openPastWalk(page, took.title);
+  await startDelete(page, "Remove from your history", "Removing…");
+  await page.getByRole("button", { name: "Modify" }).click();
+  await page.getByPlaceholder("Name your walk").fill("Sunset, shorter");
+  answer();
+  await expect.poll(() => history(page)).toEqual([]);
+  await page.waitForTimeout(300);
+  await expect(page.getByPlaceholder("Name your walk")).toHaveValue("Sunset, shorter");
+  await page.locator("#sheet").getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("heading", { name: "Find a walk", level: 1 })).toBeVisible();
+  await expect(page.locator("#sheet").getByRole("status").filter({ hasText: "Removed your Dec 12 walk from your history." })).toBeVisible();
+});
+
+test("a saved walk you start while its delete is on its way stays walkable", async ({ page }) => {
+  const sb = await withPastWalk(page, { ...took, id: "done-x" }, [harbor]);
+  sb.db.activities.push({ id: "row-1", user_id: "acct-1", name: "Harbor", status: "planned" });
+  const answer = await holdDeletes(page, { fail: false });
+  await load(page, sb);
+  await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
+  await startDelete(page, "Delete walk", "Deleting…");
+  await page.locator("#sheet .plan-bar").getByRole("button", { name: "Start walk" }).click();
+  await expect(page.getByRole("button", { name: /^I’m here$/ })).toBeVisible();
+  answer();
+  await expect.poll(() => walksOnPhone(page)).toEqual([]);
+  await page.waitForTimeout(300);
+  await page.getByRole("button", { name: /^I’m here$/ }).click();
+  await expect(page.getByRole("button", { name: "Walk to Paul Revere Mall" }).or(page.getByRole("button", { name: "Walk to next stop" }))).toBeVisible();
+});
+
+test("a saved walk deleted while a walk you took on it is open: that walk stays open, from its record", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const sb = await withPastWalk(page, { ...took, walkId: harbor.id, title: harbor.title }, [harbor]);
+  sb.db.activities.push({ id: "row-1", user_id: "acct-1", name: "Harbor", status: "planned" });
+  const answer = await holdDeletes(page, { fail: false });
+  await load(page, sb);
+  await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
+  await startDelete(page, "Delete walk", "Deleting…");
+  await openPastWalk(page, harbor.title);
+  await expect(page.getByRole("button", { name: "Walk it again" })).toBeVisible();
+  answer();
+  await expect(page.locator(".past-walk #walk-title")).toHaveText(harbor.title);
+  expect(await history(page)).toEqual(["done-12"]);
+});
+
+for (const fail of [true, false]) test(`a Remove that ${fail ? "fails" : "goes through"} after the walks finished loading ${fail ? "says so on the walk's page" : "lands as usual"}`, async ({ page }) => {
+  let loadWalks;
+  const held = new Promise(done => { loadWalks = done; });
+  await page.route(/\/routes\.json/, async route => { await held; await route.continue(); });
+  const sb = await withPastWalk(page, { ...took, walkId: "freedom-trail-lite", title: "Freedom Trail Lite" }); // not among the built-in walks
+  const answer = await holdDeletes(page, { fail });
+  await load(page, sb);
+  await openPastWalk(page, "Freedom Trail Lite");
+  await startDelete(page, "Remove from your history", "Removing…");
+  loadWalks();
+  await expect(page.locator(".plan-walked")).toContainText("Dec 12"); // its own page now
+  await expect(page.getByRole("button", { name: "Removing…" })).toBeVisible(); // still on its way
+  answer();
+  if (fail) await expect(page.locator(".activity-delete-error")).toHaveText("Couldn’t remove this walk from your history. Try again.");
+  else await expect(page.getByRole("dialog", PROFILE).getByRole("status").filter({ hasText: "Removed your Dec 12" })).toBeVisible();
+  expect(await history(page)).toEqual(fail ? ["done-12"] : []);
 });

@@ -280,7 +280,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
   const quietClosed = mostlyClosed([...(availability?.keys() ?? [])].map(id => ({ id })), statusOf);
   return <section className="route-list" aria-label="What now and walks">
     {/* what just happened comes first: lower down, the tab bar covers it on a phone */}
-    {notice && <p className="plan-notice" role="status"><Icon name="check" size={16}/>{notice}</p>}
+    {notice && <p className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}
     {linkLine && <p className="routes-status" role="status">{linkLine}</p>}
     {!searching && whatNow}
     {status && <p className="routes-status" role="status">{status}</p>}

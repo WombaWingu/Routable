@@ -574,7 +574,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
           {onLogPast && <button type="button" className="plan-secondary feed-log" onClick={onLogPast}><Icon name="plus" size={16}/>Log a past walk</button>}
         </div>
         {/* after a delete from a walk you opened here: back here, and one quiet line says what went (research R14) */}
-        {notice && <p ref={noticeLine} tabIndex={-1} className="plan-notice" role="status"><Icon name="check" size={16}/>{notice}</p>}
+        {notice && <p ref={noticeLine} tabIndex={-1} className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}
         {completions.length === 0
           ? <div className="feed-empty">
               <Icon name="route" size={28}/>
