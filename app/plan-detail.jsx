@@ -93,11 +93,31 @@ function LegRow({ leg, current, onMode, onSteps, landmarks = [] }) {
 
 const stopTarget = stop => ({ name: stop.name, point: stop.point, placeId: stop.placeId ?? null, primaryType: stop.primaryType ?? null });
 
+// The sticky plan bar's height (and room for a focus ring) as --plan-bar-clear, the page's scroll padding: whatever
+// keyboard focus scrolls to stops above the bar, never under it (WCAG 2.4.11). A ref callback with its own cleanup.
+export function trackPlanBar(bar) {
+  const root = document.documentElement;
+  const observer = new ResizeObserver(() => root.style.setProperty("--plan-bar-clear", `${Math.ceil(bar.offsetHeight) + 8}px`));
+  observer.observe(bar);
+  return () => { observer.disconnect(); root.style.removeProperty("--plan-bar-clear"); };
+}
+
+// Each delete says what it takes: a saved walk itself, or one walk you took out of your history (P3-4).
+const DELETE_WORDS = {
+  "Delete walk": { ask: "Delete this walk?", yes: "Delete", busy: "Deleting…", failed: "Couldn’t delete this walk. Try again." },
+  "Remove from your history": { ask: "Remove this walk from your history?", yes: "Remove", busy: "Removing…",
+    failed: "Couldn’t remove this walk from your history. Try again." },
+};
 function DeleteActivity({ label, onDelete }) {
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
-  const subject = label === "Delete walk" ? "walk" : "activity";
+  const words = DELETE_WORDS[label];
+  // focus goes to the safe choice in the confirm, without moving the page (the page scroll is the sheet)
+  const confirmBox = useRef(null);
+  useEffect(() => {
+    if (confirming) confirmBox.current?.querySelector(".activity-delete-cancel")?.focus({ preventScroll: true });
+  }, [confirming]);
 
   async function remove() {
     if (deleting) return;
@@ -106,20 +126,20 @@ function DeleteActivity({ label, onDelete }) {
     try {
       await onDelete();
     } catch {
-      setError(`Couldn’t delete this ${subject}. Try again.`);
+      setError(words.failed);
       setDeleting(false);
     }
   }
 
   return <div className="plan-delete-control">
     {confirming
-      ? <div className="activity-delete-confirm" role="alertdialog" aria-labelledby="delete-confirm-title">
-          <p id="delete-confirm-title">Delete this {subject}?<span>This can’t be undone.</span></p>
+      ? <div ref={confirmBox} className="activity-delete-confirm" role="alertdialog" aria-labelledby="delete-confirm-title">
+          <p id="delete-confirm-title">{words.ask}<span>This can’t be undone.</span></p>
           <div>
             <button type="button" className="activity-delete-cancel" disabled={deleting}
               onClick={() => { setConfirming(false); setError(""); }}>Cancel</button>
             <button type="button" className="activity-delete-button" disabled={deleting} onClick={remove}>
-              {deleting ? "Deleting…" : "Delete"}
+              {deleting ? words.busy : words.yes}
             </button>
           </div>
         </div>
@@ -178,7 +198,7 @@ function EndButton({ disabled, onEnd }) {
     return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("visibilitychange", hidden); };
   }, [asking]);
   return <button ref={button} type="button" className={`plan-secondary end-link ${asking ? "is-confirming" : ""}`} disabled={disabled}
-    onClick={() => asking ? onEnd() : setAsking(true)}>{asking ? "End walk?" : "End"}</button>;
+    onClick={() => asking ? onEnd() : setAsking(true)}>{asking ? "End walk" : "End"}</button>; // the second tap, in danger red, is the confirm
 }
 
 // "Share this walk": the phone's share sheet with the result line, or the line copied where there is none.
@@ -231,8 +251,8 @@ function ShareButton({ onShare, title, url }) {
 }
 
 export function PlanDetail({ walk, when = undefined, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
-  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, company = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
-  favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, deleteLabel = "Delete activity", savingCompletion = false,
+  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, linkNote = null, company = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
+  favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null, savingCompletion = false,
   milestone = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [] }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
@@ -322,6 +342,8 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
             {lines.length > 0 && <span className="t-card-lines" aria-hidden="true">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>}
             Meet at <strong>{walk.tStation}</strong>{lines.length > 0 && <span className="plan-meet-lines">{lines.map(line => line.id).join(" / ")} Line</span>}</p>}
           <p className="plan-meta">{meta}</p>
+          {/* a friend's link that didn't open brought you back to this walk: why, where you're looking (P3-7) */}
+          {linkNote && <p className="plan-link-note" role="status">{linkNote}</p>}
           {onPickDay && <button type="button" className="inline-link pick-day-link" onClick={onPickDay}>
             <Icon name="calendar" size={16}/>{plannedDay ? `Planned for ${planDays(new Date()).find(item => item.key === plannedDay)?.label ?? "a day"} · Change` : "Pick a day"}</button>}
           {onAddToList && <button type="button" className="inline-link pick-day-link" onClick={onAddToList}>
@@ -434,12 +456,17 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
     </section>}
 
 
-    {!walking && loggedExcursion && onDeleteActivity && <div className="excursion-footer-actions">
+    {!walking && loggedExcursion && (onDeleteActivity ?? onDeleteWalk) && <div className="excursion-footer-actions">
       <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>
-      <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>
+      <DeleteActivity label="Delete walk" onDelete={onDeleteActivity ?? onDeleteWalk}/>
+    </div>}
+    {/* a walk you saved, or one you took opened from Profile: the bar is for walking it (X1, P3-4); deleting it, or taking
+        it out of your history, sits at the end of its page, one tap and its confirm */}
+    {!walking && !complete && !loggedExcursion && (onDeleteWalk || onDeleteActivity) && <div className="plan-delete-footer">
+      <DeleteActivity label={onDeleteWalk ? "Delete walk" : "Remove from your history"} onDelete={onDeleteWalk ?? onDeleteActivity}/>
     </div>}
 
-    {walking && arrived && <div className="plan-bar arrival-bar">
+    {walking && arrived && <div ref={trackPlanBar} className="plan-bar arrival-bar">
       {nextStop && <NextLeg stop={nextStop} minutes={legs[step]?.minutes ?? null}/>}
       <div className="arrival-actions">
         {/* at the last stop, End and Finish would mean the same thing: Finish alone */}
@@ -453,12 +480,15 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
               {savingCompletion ? "Saving…" : <><Icon name="check" size={18}/>Finish the walk</>}</button>}
       </div>
     </div>}
-    {complete && !walking && <div className="plan-bar">
+    {complete && !walking && <div ref={trackPlanBar} className="plan-bar">
       <button type="button" className="plan-secondary" onClick={onBack}>Done</button>
       <ShareResultButton title={walk.title} url={shareUrl} files={originalsFor(run)}
         text={resultShareText({ title: walk.title, favorite: pick, found: foundCount(walkFinds, found), total: walkFinds.length, voice: voiceOf(company) })}/>
     </div>}
-    {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !onDeleteActivity) && <div className="plan-bar">
+    {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !(onDeleteActivity ?? onDeleteWalk)) && <div ref={trackPlanBar} className={`plan-bar${!walking && resume ? " is-resume" : ""}`}>
+      {/* an ended walk: picking up where you stopped is the main action, so starting over can't happen by accident. It
+          comes first (read and focused first, on top when large text stacks the bar); CSS keeps it on the right otherwise */}
+      {!walking && resume && <button type="button" className="plan-primary" onClick={resume.onResume}>Resume walk</button>}
       {walking
         ? <><EndButton key={`end:${step}`} disabled={savingCompletion} onEnd={onEndWalk}/>
             {onNextTurn && !arrived && <button type="button" className="plan-secondary next-turn" onClick={onNextTurn}>
@@ -466,17 +496,14 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
         : resume ? <button type="button" className="plan-secondary" onClick={onAdvance}>Start over</button>
         : closedFirst ? null // Swap in the hours note is the way to change it; the bar keeps two buttons
         : <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>}
-      {/* an ended walk: picking up where you stopped is the main action, so starting over can't happen by accident */}
       {!walking && resume
-        ? <button type="button" className="plan-primary" onClick={resume.onResume}>Resume walk</button>
-        : !walking && onDeleteActivity
-        ? <DeleteActivity label={deleteLabel} onDelete={onDeleteActivity}/>
+        ? null
         // the first stop is shut right now: planning a day leads, and starting is still one tap away
         : closedFirst
         ? <><button type="button" className="plan-secondary" disabled={savingCompletion} onClick={onAdvance}>Start now</button>
             <button type="button" className="plan-primary" onClick={onPickDay}>Pick a day</button></>
         : <button type="button" className="plan-primary" disabled={savingCompletion} onClick={onAdvance}>
-            {!walking ? "Start walk" : hereLabel(company)}
+            {walking ? hereLabel(company) : onDeleteActivity ? "Walk it again" : "Start walk"}
           </button>}
     </div>}
   </div>;

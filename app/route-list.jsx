@@ -5,6 +5,7 @@
 import { Icon } from "./icons";
 import { useEffect, useRef, useState } from "react";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
+import { CARD_PHOTOS_MAX } from "../lib/api-budget.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
 import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
@@ -89,7 +90,7 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
     </section>}
     {/* who you're with sits on the heading's line: one compact picker, still answered before Near me / Pick a place */}
     <div className="what-now-head">
-      <h1 id="what-now-title">Find a walk</h1>
+      <h1 id="what-now-title" tabIndex={-1}>Find a walk</h1>
       <CompanyPicker company={company} onCompany={onCompany}/>
     </div>
     <div className="what-now-actions">
@@ -288,7 +289,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     {!placesOnly && <>
     {friendsSlot}
     <div className="list-head">
-      <h2 id="more-walks" className="list-title">{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}{companyNote && ` · ${companyNote}`}</span></h2>
+      <h2 id="more-walks" className="list-title" tabIndex={-1}>{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}{companyNote && ` · ${companyNote}`}</span></h2>
       {listControl}
     </div>
     {/* under the Day picker it answers to: the start time and what the hours mean on another day, and that day's events */}
@@ -366,6 +367,7 @@ export function RouteSketch({ walk, favorite }) {
 // Logged excursions show a photo the user uploaded. Premade walks show their first stop's Google photo: one per card,
 // loaded only when the card nears the screen (each one is billed). Until it loads, or when there's no photo, the card
 // shows the route drawing.
+const cardCovers = new Set(); // the places whose photo a card has asked for, this page load (CARD_PHOTOS_MAX)
 function CardPhoto({ walk, favorite }) {
   const box = useRef(null);
   const [photo, setPhoto] = useState(null);
@@ -382,6 +384,8 @@ function CardPhoto({ walk, favorite }) {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
       if (!userExcursion) {
+        if (!cardCovers.has(coverId) && cardCovers.size >= CARD_PHOTOS_MAX) return; // past the cap: its sketch stays
+        cardCovers.add(coverId);
         fetchPlacePhoto(coverId).then(found => { if (active && found) setPhoto(found); }).catch(() => {});
         return;
       }

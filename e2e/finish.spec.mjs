@@ -1,8 +1,9 @@
 import { test, expect } from "./test.mjs";
+import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 
 // A guest walks the whole thing: no account, no location, no photo.
 async function walkAll(page) {
-  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.goto("/?walk=esplanade-sunset-loop"); // signed in too: the link survives the planner's remount (D1, F11)
   await page.getByRole("button", { name: "Start walk" }).click();
   for (;;) {
     await page.getByRole("button", { name: /^I’m here$/ }).click();
@@ -12,9 +13,11 @@ async function walkAll(page) {
   }
 }
 
-test("a guest finishes a walk with no photo and is told it lives on this phone", async ({ page }) => {
+// X2 (re-review 2026-12-19): a guest's walk is kept by this browser (clearing site data removes it), as Profile says;
+// "this phone" is for an account's walk waiting to get online (durability spec, section 11).
+test("a guest finishes a walk with no photo and is told it lives in this browser", async ({ page }) => {
   await walkAll(page);
-  await expect(page.locator(".finish-saved")).toContainText("Saved on this phone. Sign in to keep it on all your devices.");
+  await expect(page.locator(".finish-saved")).toHaveText("Saved in this browser only. Sign in to keep it on all your devices.");
   await expect(page.locator(".finish-saved")).not.toContainText("Saved to your Boston"); // never claims a sync that didn't happen
 });
 
@@ -54,7 +57,7 @@ test("a finished walk can be deleted from Profile and stays deleted after a relo
   await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: "Esplanade Sunset Loop" }).click();
   page.on("dialog", dialog => dialog.accept());
   for (let i = 0; i < 2; i++) { // a two-tap confirm, or one tap and a browser confirm
-    const del = page.getByRole("button", { name: /^Delete/ }).filter({ visible: true }).last();
+    const del = page.getByRole("button", { name: /^Remove/ }).filter({ visible: true }).last(); // P3-4: "Remove from your history", then "Remove"
     if (await del.count()) await del.click();
   }
   await page.reload();
@@ -82,4 +85,33 @@ test("where the walk is kept is said above the fold on a phone", async ({ page }
   await walkAll(page);
   const box = await page.locator(".finish-saved").boundingBox();
   expect(box.y + box.height).toBeLessThan(page.viewportSize().height - 80); // above the Done / Share bar
+});
+
+// F3 and N9 (durability spec §9.5, 2026-12-19): signed in, but the account can't be reached. "Saving to your
+// account…" lasts at most 3 s; while it's still trying, a calm line with nothing to tap; only once its attempts (about
+// 1 s, 4 s and 10 s) have failed, "Couldn't reach your account yet." with Try again.
+test("signed in with the account unreachable: Saving for 3 s at most, still trying with nothing to tap, then Try again", async ({ page }) => {
+  test.setTimeout(45_000);
+  const me = fakeUser("acct-1");
+  await fakeSupabase(page, { account: me });
+  await page.route(/\/rest\/v1\//, route => route.abort("internetdisconnected")); // the account's data can't be reached
+  await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
+  await walkAll(page);
+  const saved = page.locator(".finish-saved");
+  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved on this phone. Still saving to your account…", { timeout: 3500 });
+  await expect(saved.getByRole("button")).toHaveCount(0); // nothing has failed yet
+  await expect(saved).toContainText("Saved on this phone. Couldn’t reach your account yet.", { timeout: 15_000 });
+  await page.unroute(/\/rest\/v1\//); // the account is back: Try again reads it and saves the walk
+  await saved.getByRole("button", { name: "Try again" }).click();
+  await expect(saved).toContainText("Saved to your Boston", { timeout: 6000 });
+});
+
+test("signed in with the account reachable: the finish says Saved to your Boston", async ({ page }) => {
+  const me = fakeUser("acct-1");
+  const sb = await fakeSupabase(page, { account: me });
+  await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
+  await walkAll(page);
+  await expect(page.locator(".finish-saved")).toContainText("Saved to your Boston", { timeout: 6000 });
+  expect(sb.db.profile_state.length).toBe(1);
 });

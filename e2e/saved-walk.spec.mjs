@@ -1,0 +1,189 @@
+import { test, expect } from "./test.mjs";
+// X1 (re-review 2026-12-19): a walk you saved, your own version or a friend's walk saved for later, can be walked.
+// Start walk leads its bar as on any walk; Delete walk stays one tap away, with its confirm.
+
+const stops = [{ id: "google:pa", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] }, { id: "google:pb", placeId: "pb", name: "Paul Revere Mall", point: [42.3657, -71.0526] }];
+const kept = {
+  "your own version": { id: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", symbol: "route", outingId: null, description: "x", stops, path: stops.map(s => s.point) },
+  "a friend's walk saved for later": { id: "saved:8a6f", title: "Harbor afternoon", area: "Saved walk", category: "Custom walk", symbol: "route", description: "Saved from a shared link.", stops, path: stops.map(s => s.point) },
+};
+
+for (const [what, walk] of Object.entries(kept)) {
+  test(`X1: ${what} can be started from its page; Delete walk is one tap away with its confirm`, async ({ page }) => {
+    await page.addInitScript(walk => { localStorage.setItem("routable-guest-mode", "1"); localStorage.setItem("routable-profile", JSON.stringify({ customWalks: [walk] })); }, walk);
+    await page.goto("/");
+    await page.getByRole("button", { name: new RegExp(`^${walk.title} ${walk.area}`) }).click();
+    const bar = page.locator("#sheet .plan-bar");
+    await expect(bar.locator(".plan-primary")).toHaveText("Start walk");
+    await expect(bar.getByRole("button", { name: "Modify" })).toBeVisible();
+    await page.mouse.move(200, 600); // scroll to the end of its page as a finger would (a scroll from code snaps back to peek)
+    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 300);
+    await expect(page.getByRole("button", { name: "Delete walk" })).toBeInViewport();
+    const del = await page.getByRole("button", { name: "Delete walk" }).boundingBox();
+    await page.mouse.click(del.x + del.width / 2, del.y + del.height / 2); // one tap, then the same confirm as before
+    await expect(page.getByRole("alertdialog", { name: /Delete this walk\?/ })).toBeVisible();
+    const cancel = page.getByRole("button", { name: "Cancel" });
+    await expect(cancel).toBeFocused(); // the safe choice, in view above the bar
+    const [box, barBox] = [await cancel.boundingBox(), await bar.boundingBox()];
+    expect(box.y + box.height).toBeLessThanOrEqual(barBox.y);
+    await cancel.click();
+    await bar.getByRole("button", { name: "Start walk" }).click();
+    await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete walk" })).toHaveCount(0); // never mid-walk
+  });
+}
+
+// K1 (QA pass 3, WCAG 2.4.11): by keyboard alone, Delete walk and then its whole confirm stay clear of the plan bar,
+// at a phone's size and at 320 wide with 200% text.
+const clearOfBar = loc => loc.evaluate(el => {
+  const r = el.getBoundingClientRect(), bar = document.querySelector("#sheet .plan-bar").getBoundingClientRect();
+  const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  return { inView: r.top >= 0 && r.bottom <= innerHeight, aboveBar: r.bottom <= bar.top + 0.5, onTop: el === top || el.contains(top) };
+});
+const clear = { inView: true, aboveBar: true, onTop: true };
+for (const [w, h, size] of [[390, 844, 100], [320, 568, 200]]) {
+  test(`K1: by keyboard at ${w} wide with ${size}% text, Delete walk and its confirm stay clear of the bar`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    const walk = kept["your own version"];
+    await page.addInitScript(walk => { localStorage.setItem("routable-guest-mode", "1"); localStorage.setItem("routable-profile", JSON.stringify({ customWalks: [walk] })); }, walk);
+    await page.goto("/");
+    if (size !== 100) await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    await page.getByRole("button", { name: /^Harbor Your walk/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#sheet .plan-bar .plan-primary")).toHaveText("Start walk");
+    await page.waitForFunction(() => !document.getAnimations().some(a => a.playState === "running")); // the sheet has risen
+    const del = page.getByRole("button", { name: "Delete walk" });
+    for (let i = 0; i < 60 && !(await del.evaluate(el => el === document.activeElement).catch(() => false)); i++) await page.keyboard.press("Tab");
+    await expect(del).toBeFocused();
+    expect(await clearOfBar(del)).toEqual(clear);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await expect.poll(() => clearOfBar(page.getByRole("alertdialog"))).toEqual(clear); // the question and both answers
+    for (const name of ["Cancel", /^Delete$/]) expect(await clearOfBar(page.getByRole("button", { name }))).toEqual(clear);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: /^Delete$/ })).toBeFocused();
+    expect(await clearOfBar(page.getByRole("button", { name: /^Delete$/ }))).toEqual(clear);
+  });
+}
+
+// K1's other half: opening a walk moves the sheet from code. That move used to land twice (at scrollend and again at a
+// timeout, or at the next scroll's end when nothing moved), pulling any scroll made since, by keyboard focus or a
+// finger, back to the top of the walk.
+test("K1: a scroll made just after a walk opens stays where it was put", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const walk = kept["your own version"];
+  await page.addInitScript(walk => { localStorage.setItem("routable-guest-mode", "1"); localStorage.setItem("routable-profile", JSON.stringify({ customWalks: [walk] })); }, walk);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Harbor Your walk/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#sheet .plan-bar .plan-primary")).toHaveText("Start walk");
+  await page.evaluate(() => new Promise(done => { let frames = 4; const tick = () => --frames ? requestAnimationFrame(tick) : done(); requestAnimationFrame(tick); })); // the sheet's own move (two frames after opening) has run
+  await page.getByRole("button", { name: "Delete walk" }).focus(); // the page scrolls to it at once
+  const y = await page.evaluate(() => scrollY);
+  expect(y).toBeGreaterThan(0);
+  await page.waitForTimeout(1000); // past the move's own timeout
+  expect(await page.evaluate(() => scrollY)).toBe(y);
+});
+
+// QA pass 3: after a delete by keyboard, focus fell to the page body. It lands on the list's heading, in view.
+test("a walk deleted by keyboard leaves focus on the list's heading, not the page body", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const walk = kept["your own version"];
+  await page.addInitScript(walk => { localStorage.setItem("routable-guest-mode", "1"); localStorage.setItem("routable-profile", JSON.stringify({ customWalks: [walk] })); }, walk);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Harbor Your walk/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#sheet .plan-bar .plan-primary")).toHaveText("Start walk");
+  const del = page.getByRole("button", { name: "Delete walk" });
+  for (let i = 0; i < 60 && !(await del.evaluate(el => el === document.activeElement).catch(() => false)); i++) await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter"); // Delete
+  await expect(page.getByRole("button", { name: /^Harbor Your walk/ })).toHaveCount(0);
+  const heading = page.getByRole("heading", { name: "Find a walk", level: 1 });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  await page.keyboard.press("Tab"); // and the list carries on from there
+  await expect(page.locator(":focus")).toBeVisible();
+});
+
+// P3-4 (re-check of pass 3): a past walk opened from Profile had a red "Delete walk" (or "Delete activity") as its main
+// action and no way to start it, looking just like a saved walk's page where those words delete the walk itself. Its bar
+// is for walking it again; taking it out of your history sits at the end of its page, as on a saved walk (X1).
+const takenOn = { completedAt: "2026-12-12T17:00:00.000Z", miles: 1.5, minutes: 60, stops: 2 };
+const past = {
+  "a catalogue walk": { done: { id: "done-1", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Esplanade", category: "Waterfront", ...takenOn }, customWalks: [] },
+  "your own version": { done: { id: "done-2", walkId: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", ...takenOn }, customWalks: [kept["your own version"]] },
+};
+for (const [what, { done, customWalks }] of Object.entries(past)) {
+  test(`P3-4: ${what} you took, opened from Profile: Walk it again leads; Remove from your history is at the end of its page`, async ({ page }) => {
+    await page.addInitScript(([done, customWalks]) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("routable-guest-mode", "1");
+      localStorage.setItem("routable-profile", JSON.stringify({ completions: [done], customWalks, ranking: [done.walkId] }));
+    }, [done, customWalks]);
+    await page.goto("/");
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: done.title }).first().click();
+    const bar = page.locator("#sheet .plan-bar");
+    await expect(bar.locator(".plan-primary")).toHaveText("Walk it again");
+    await expect(bar.getByRole("button", { name: "Modify" })).toBeVisible();
+    await expect(bar.locator(".activity-delete-button")).toHaveCount(0); // nothing destructive in the bar
+    await expect(page.getByRole("button", { name: /^Delete (walk|activity)$/ })).toHaveCount(0); // not the saved walk's words
+    await page.mouse.move(200, 600);
+    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 300);
+    const remove = page.getByRole("button", { name: "Remove from your history" });
+    await expect(remove).toBeInViewport();
+    const box = await remove.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByRole("alertdialog", { name: "Remove this walk from your history? This can’t be undone." })).toBeVisible();
+    const cancel = page.getByRole("button", { name: "Cancel" });
+    await expect(cancel).toBeFocused();
+    const [cancelBox, barBox] = [await cancel.boundingBox(), await bar.boundingBox()];
+    expect(cancelBox.y + cancelBox.height).toBeLessThanOrEqual(barBox.y);
+    await cancel.click();
+    await bar.getByRole("button", { name: "Walk it again" }).click();
+    await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
+  });
+
+  test(`P3-4: removing ${what} from your history takes only that walk you took`, async ({ page }) => {
+    await page.addInitScript(([done, customWalks]) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("routable-guest-mode", "1");
+      localStorage.setItem("routable-profile", JSON.stringify({ completions: [done], customWalks, ranking: [done.walkId] }));
+    }, [done, customWalks]);
+    await page.goto("/");
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: done.title }).first().click();
+    await page.getByRole("button", { name: "Remove from your history" }).click();
+    await page.getByRole("button", { name: /^Remove$/ }).click();
+    await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+    expect(stored.completions).toEqual([]);
+    expect(stored.customWalks.map(walk => walk.id)).toEqual(customWalks.map(walk => walk.id)); // the walk itself stays
+  });
+}
+
+// P3-10 (re-check of pass 3): on a desktop, the confirm sat 4 px under the walk's bar once Delete walk was scrolled into view.
+test.describe("on a desktop", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  for (const how of ["scrolled into view", "by keyboard"]) test(`P3-10: Delete walk (${how}) and its confirm stay clear of the bar`, async ({ page }) => {
+    const walk = kept["your own version"];
+    await page.addInitScript(walk => { localStorage.setItem("routable-guest-mode", "1"); localStorage.setItem("routable-profile", JSON.stringify({ customWalks: [walk] })); }, walk);
+    await page.goto(`/?walk=${encodeURIComponent(walk.id)}`);
+    await expect(page.locator("#walk-title")).toHaveText(walk.title);
+    await page.waitForTimeout(600);
+    const del = page.getByRole("button", { name: "Delete walk" });
+    if (how === "by keyboard") { await del.focus(); await del.press("Enter"); }
+    else { await del.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); await del.click(); }
+    const confirm = page.getByRole("alertdialog", { name: /Delete this walk\?/ });
+    await expect(confirm).toBeVisible();
+    await page.waitForTimeout(400);
+    const [box, bar] = [await confirm.boundingBox(), await page.locator("#sheet .plan-bar").boundingBox()];
+    expect(box.y + box.height, "the confirm ends above the bar").toBeLessThanOrEqual(bar.y);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+  });
+});

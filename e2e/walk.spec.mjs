@@ -1,4 +1,4 @@
-import { test, expect } from "./test.mjs";
+import { test, expect, PAGE_NOW } from "./test.mjs";
 
 const WALK = "/?walk=esplanade-sunset-loop";
 
@@ -80,4 +80,85 @@ test("the walking strip names where you're going, and Next turn sits by the thum
   expect(box.y, "in the bottom third").toBeGreaterThan(page.viewportSize().height * 2 / 3);
   await page.getByRole("button", { name: "Show the card" }).click();
   await expect(page.getByRole("button", { name: /^Stops · Then: Hatch Shell/ })).toBeVisible();
+});
+
+// Only End ends a walk: on a wide screen the tab bar stays beside a walk in progress, so every way out of it is checked.
+test.describe("a walk in progress on a wide screen", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  const TRAIL = "/?walk=freedom-trail-lite";
+  const session = page => page.evaluate(() => JSON.parse(localStorage.getItem("routable.walkSession.v1.guest") ?? "null"));
+  async function startTrail(page) {
+    await page.goto(TRAIL);
+    await page.getByRole("button", { name: "Start walk" }).click();
+    await page.getByRole("button", { name: "I’m here" }).click();
+    await page.getByRole("button", { name: "Walk to Granary Burying Ground" }).click();
+    await expect.poll(() => session(page).then(saved => saved?.step)).toBe(1);
+  }
+  const stillOn = async page => {
+    await expect(page.getByText("Your walk is still on. Tap End to stop it.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "End" })).toBeVisible();
+    expect((await session(page))?.walkId).toBe("freedom-trail-lite");
+  };
+
+  test("the Map tab keeps the walk, and a reload still offers Resume", async ({ page }) => {
+    await startTrail(page);
+    await page.getByRole("button", { name: "Map" }).click();
+    await stillOn(page);
+    await expect(page.getByRole("heading", { name: "Find a walk" })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Resume walk" })).toBeVisible();
+  });
+
+  test("a walk opened from the Feed doesn't replace the walk in progress", async ({ page }) => {
+    await startTrail(page);
+    await page.getByRole("button", { name: "Feed" }).click();
+    await page.locator(".routable-picks button").first().click();
+    await stillOn(page);
+  });
+
+  test("after a reload, the Map tab and a link to another walk leave it resumable", async ({ page }) => {
+    await startTrail(page);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Resume walk" })).toBeVisible();
+    await page.getByRole("button", { name: "Map" }).click(); // not resumed yet: Map goes to the list, the walk waits
+    await expect.poll(() => session(page).then(saved => saved?.walkId)).toBe("freedom-trail-lite");
+    await page.goto("/?walk=esplanade-sunset-loop"); // a link to another walk opens it, and the trail waits
+    await expect(page.getByRole("button", { name: "Start walk" })).toBeVisible();
+    await expect.poll(() => session(page).then(saved => saved?.walkId)).toBe("freedom-trail-lite");
+    await page.goto("/");
+    await page.getByRole("button", { name: "Resume walk" }).click();
+    await expect(page.locator("#walk-title")).toHaveText("Granary Burying Ground");
+  });
+});
+
+// F9 (durability spec, 2026-12-19): the walk-ended toast cut the stop name off ("Charles River Esplan…"). It wraps
+// instead, at 390 and 320, and grows at large text (N4, re-review 2026-12-19: 150% and 200% still cut it).
+for (const [width, textSize] of [[390, 100], [320, 100], [390, 150], [320, 200]]) test(`${width}px, ${textSize}% text: the walk-ended toast names the whole stop, wrapping instead of cutting it off`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+  if (textSize !== 100) await page.addInitScript(size => document.addEventListener("DOMContentLoaded", () =>
+    document.head.append(Object.assign(document.createElement("style"), { textContent: `html { font-size: ${size}% !important; }` }))), textSize);
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await page.getByRole("button", { name: "I’m here" }).click();
+  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.getByRole("button", { name: "End walk", exact: true }).click();
+  const text = page.locator(".arrival-toast span");
+  await expect(text).toHaveText("Walk ended at Charles River Esplanade");
+  const fits = await text.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1);
+  expect(fits, "no ellipsis, nothing clipped").toBe(true);
+  const box = await page.locator(".arrival-toast").boundingBox();
+  expect(box.x >= 0 && box.x + box.width <= width).toBe(true);
+});
+
+// The re-check of pass 3: the pinned noon hid that the flagship walk called Boston Common closed every evening and early
+// morning (P3-2). The pin stays the default; these set the page's time on purpose.
+for (const hour of [7, 22]) test(`Saturday ${String(hour).padStart(2, "0")}:00: Freedom Trail Lite can be started, with Boston Common open`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date(PAGE_NOW.getTime() + (hour - 12) * 3_600_000)); // the pinned Saturday, Boston time
+  await page.goto("/?walk=freedom-trail-lite");
+  await expect(page.locator("#walk-title")).toHaveText("Freedom Trail Lite");
+  await expect(page.getByText("Boston Common is closed")).toHaveCount(0);
+  await page.locator("#sheet .plan-bar").getByRole("button", { name: /^Start (walk|now)$/ }).click();
+  await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
+  await expect(page.locator("#walk-title")).toHaveText("Boston Common");
 });

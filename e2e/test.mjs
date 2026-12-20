@@ -1,10 +1,37 @@
 // Every e2e test runs offline from the real Supabase project: no anonymous sign-ins, walk logs or rows created there.
-// (npm run dev reads .env.local, which points at the live project.) Google is already the mock.
+// playwright.config.mjs points its own server at a fake project (e2e.supabase.invalid); requests to it, or to any
+// supabase.co host, are aborted here unless a spec answers them (e2e/fake-supabase.mjs). Google is already the mock.
 import { test as base, expect } from "@playwright/test";
+export const SUPABASE = /supabase\.(co|invalid)/;
+// the fake project playwright.config.mjs gives its server (E2E_SUPABASE_URL lets a run point at another fake)
+export const FAKE_SUPABASE_URL = process.env.E2E_SUPABASE_URL ?? "https://e2e.supabase.invalid";
+// The page's clock is pinned to a Saturday at noon in Boston, so what's open and what's suggested is the same at any
+// hour (walks and stops have opening hours by weekday). It's the next such noon, never earlier than now, so a token a
+// spec makes expire "now" is expired for the page too; the fake's tokens last longer than that (fake-supabase.mjs).
+export const PAGE_NOW = nextBostonSaturdayNoon(new Date());
+export function nextBostonSaturdayNoon(now) {
+  for (let day = 0; day < 8; day++) {
+    const date = new Date(now.getTime() + day * 86_400_000);
+    const [weekday, ymd] = [{ weekday: "short" }, { year: "numeric", month: "2-digit", day: "2-digit" }]
+      .map(part => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", ...part }).format(date));
+    if (weekday !== "Sat") continue;
+    for (const offset of ["-05:00", "-04:00"]) { // EST or EDT: the one whose noon reads 12 in Boston
+      const noon = new Date(`${ymd}T12:00:00${offset}`);
+      const hour = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(noon);
+      if (hour === "12" && noon >= now) return noon;
+    }
+  }
+  throw new Error("no Saturday noon within a week"); // unreachable
+}
 export const test = base.extend({
   page: async ({ page }, use) => {
-    await page.route(/supabase\.co/, route => route.abort());
+    await page.clock.setFixedTime(PAGE_NOW); // Date only; timers run as usual
+    await page.route(SUPABASE, route => route.abort());
+    await page.routeWebSocket(SUPABASE, ws => ws.close());
     await use(page);
   },
 });
 export { expect };
+// Evidence screenshots go to test-results/shots (ignored); UPDATE_SHOTS=1 npm run e2e refreshes the tracked ones in
+// docs/reviews/shots, so a plain run never rewrites files under version control.
+export const shotPath = name => `${process.env.UPDATE_SHOTS ? "docs/reviews/shots" : "test-results/shots"}/${name}`;

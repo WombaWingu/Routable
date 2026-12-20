@@ -13,7 +13,7 @@ import { Inserter } from "../lib/ranking.mjs";
 import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
 import { MAP_STYLES, routeTheme } from "../lib/map-style.mjs";
 import { useResolvedTheme } from "./theme";
-import { DEFAULT_PROFILE_AVATARS, isPresetAvatar, presetAvatarPath, validateProfileAvatar } from "../lib/profile-avatar.mjs";
+import { DEFAULT_PROFILE_AVATARS, avatarRefusal, isPresetAvatar, presetAvatarPath, validateProfileAvatar } from "../lib/profile-avatar.mjs";
 import { TopoArt } from "./topo-art";
 import { HarborWater } from "./harbor-water";
 import Lenis from "lenis";
@@ -356,6 +356,9 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
   const [savingName, setSavingName] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [accountError, setAccountError] = useState("");
+  // a refusal shows under the edit form, which can run past the tab bar at 320: bring it into view, as Log a walk does (P3-9)
+  const accountAlert = useRef(null);
+  useEffect(() => { if (accountError) accountAlert.current?.scrollIntoView({ block: "nearest" }); }, [accountError]);
   const close = useRef(null);
   const { ranking } = profile;
   // live completions and logged past walks in one list, by the day they happened
@@ -422,12 +425,20 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
     if (!file) return;
     try {
       validateProfileAvatar(file);
-      setDraftAvatarFile({ file, preview: URL.createObjectURL(file) });
+      setDraftAvatarFile({ file, preview: URL.createObjectURL(file), before: draftAvatarPath });
       setDraftAvatarPath(null);
       setAccountError("");
     } catch (error) {
       setAccountError(error.message);
     }
+  }
+
+  // the preview couldn't be drawn (a HEIC outside Safari, a broken file): refuse it now, back to the picture chosen before
+  function refuseUpload() {
+    URL.revokeObjectURL(draftAvatarFile.preview);
+    setAccountError(avatarRefusal(draftAvatarFile.file));
+    setDraftAvatarPath(draftAvatarFile.before);
+    setDraftAvatarFile(null);
   }
 
   function cancelEditing() {
@@ -488,10 +499,11 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                     </button>;
                   })}
                   <label className={`profile-avatar-option profile-avatar-upload${draftAvatarFile || (draftAvatarPath && !isPresetAvatar(draftAvatarPath)) ? " selected" : ""}`}>
-                    <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={chooseUpload}
+                    {/* no HEIC: Chrome and Firefox can't open it; iOS is expected to hand over a JPEG when HEIC isn't asked for (not yet checked on a device) */}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseUpload}
                       disabled={!canUploadAvatar}/>
                     {draftAvatarFile?.preview || (draftAvatarPath && !isPresetAvatar(draftAvatarPath) ? avatarUrl : null)
-                      ? <img src={draftAvatarFile?.preview ?? avatarUrl} alt="Custom profile preview"/>
+                      ? <img src={draftAvatarFile?.preview ?? avatarUrl} alt="Custom profile preview" onError={draftAvatarFile ? refuseUpload : undefined}/>
                       : <span><strong>+</strong><small>{canUploadAvatar ? "Your photo" : "Sign in to upload"}</small></span>}
                   </label>
                 </div>
@@ -507,7 +519,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                 onClick={beginEditing} aria-label="Edit profile"><Icon name="pencil" size={15}/></button>
             </div>}
         {nameLoading && <p role="status">Loading your display name…</p>}
-        {(accountError || nameError) && <p className="editor-error" role="alert">{accountError || nameError}</p>}
+        {(accountError || nameError) && <p ref={accountAlert} className="editor-error" role="alert">{accountError || nameError}</p>}
         <p className="profile-where">Boston, MA</p>
         <div className="profile-account-actions">
           {onSignOut

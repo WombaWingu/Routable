@@ -21,3 +21,18 @@ test("a live share link opens the walk for a guest, with nothing about who share
   await expect(page.getByRole("heading", { name: "North End afternoon" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Start walk" })).toBeVisible();
 });
+
+// P3-7 (re-check of pass 3): a friend's link that can't open while a walk is in progress brings that walk back with
+// Resume (N5), but its message went to the walk list, which isn't on screen. The walk's page says it.
+for (const [what, answer, said] of [["isn’t shared anymore", "[]", "That walk isn’t shared anymore, so here’s the walk you were on."], ["can't load", null, "Couldn’t open that walk link, so here’s the walk you were on."]])
+  test(`a friend's link that ${what}, opened mid-walk, says so on the walk in progress`, async ({ page }) => {
+    if (answer) await page.route(/walk_share_by_link/, route => route.fulfill({ status: 200, contentType: "application/json", body: answer }));
+    await page.goto("/?walk=freedom-trail-lite");
+    await page.getByRole("button", { name: "Start walk" }).click();
+    await page.getByRole("button", { name: "I’m here" }).click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("routable.walkSession.v1.guest"))).toContain("freedom-trail-lite");
+    await page.goto(`/?share=${ID}`);
+    await expect(page.getByRole("button", { name: "Resume walk" })).toBeVisible();
+    await expect(page.locator("#sheet").getByRole("status").filter({ hasText: said })).toBeInViewport(); // on the screen you're looking at
+    await expect(page.getByText(/here are all the walks/i)).toHaveCount(0); // not the list's words: the list isn't showing
+  });

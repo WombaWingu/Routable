@@ -182,10 +182,12 @@ export function ArrivalCard({ stop, walk = null, order, here, skipped = [], tota
 // here: the route is the app's own drawing.
 // Where the walk was kept, in plain words: never "saved" for a walk that only lives on this phone.
 const SAVED = {
-  device: "Saved on this phone. Sign in to keep it on all your devices.",
+  device: "Saved in this browser only. Sign in to keep it on all your devices.", // a guest: as Profile says (X2)
   saving: "Saving to your account…",
   synced: "Saved to your Boston",
-  failed: "Saved on this phone. Couldn’t reach your account.",
+  trying: "Saved on this phone. Still saving to your account…",
+  failed: "Saved on this phone. Couldn’t reach your account yet.",
+  offline: "Saved on this phone. It goes to your account when you’re back online.",
 };
 
 export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null, savedWhere = "device", onRetrySave }) {

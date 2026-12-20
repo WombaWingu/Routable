@@ -1,4 +1,4 @@
-import { test, expect } from "./test.mjs";
+import { test, expect, shotPath } from "./test.mjs";
 
 // Zoomed in on the map, places show as icons; tapping one opens it, and it can start a walk from there.
 test("zoomed-in places are tappable and can start a walk", async ({ page }) => {
@@ -15,15 +15,15 @@ test("zoomed-in places are tappable and can start a walk", async ({ page }) => {
   }));
   expect(index).toBeGreaterThanOrEqual(0);
   const place = map.locator(".poi-marker").nth(index);
-  await page.screenshot({ path: "docs/reviews/shots/2026-12-19-map-places.png" });
+  await page.screenshot({ path: shotPath("2026-12-19-map-places.png") });
   const name = await place.getAttribute("aria-label");
   await place.click();
   const profile = page.getByRole("dialog", { name });
   await expect(profile).toBeVisible();
-  await page.screenshot({ path: "docs/reviews/shots/2026-12-19-map-place-open.png" });
+  await page.screenshot({ path: shotPath("2026-12-19-map-place-open.png") });
   await profile.getByRole("button", { name: "Start here" }).click();
   await expect(profile).toBeHidden();
   await expect(page.getByRole("heading", { name: `Walks from ${name}` })).toBeInViewport();
   await page.waitForTimeout(600); // the sheet's scroll settles
-  await page.screenshot({ path: "docs/reviews/shots/2026-12-19-map-place-started.png" });
+  await page.screenshot({ path: shotPath("2026-12-19-map-place-started.png") });
 });
