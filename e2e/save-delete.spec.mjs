@@ -386,6 +386,7 @@ for (const [what, { row, audience = null, photos = false, gone = false }, says] 
   ["shared, with photos, opened from its record", { row: true, audience: "friends", photos: true, gone: true }, "Friends won’t see it any more, but photos taken on the way stay in Your Boston. This can’t be undone."],
   ["neither shared nor with photos", { row: true }, "This can’t be undone."],
 ]) test(`the Remove confirm of a walk ${what}, says what goes and what stays`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-26T17:00:00.000Z")); // in the walk's year: later, its day is named with the year
   const done = { ...took, ...(row ? {} : { activityId: null }), photoPaths: [], ...(gone && { walkId: "custom:gone", title: "Harbor at dusk" }) };
   const sb = await withPastWalk(page, done);
   sb.db.friendships = [];

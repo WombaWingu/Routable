@@ -357,9 +357,10 @@ for (const [w, h, text] of [[390, 844, 100], [390, 664, 100], [320, 568, 100], [
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0); // at rest, as it opens
     await expect.poll(() => readable(date)).toBe(true);
     await expect(title).toHaveAccessibleDescription(new RegExp(`^You walked this ${day}`)); // focus lands on the title, after it
-    const [dateBox, titleBox, bar] = [await date.boundingBox(), await title.boundingBox(), await page.locator("#sheet .plan-bar").boundingBox()];
-    expect(dateBox.y + dateBox.height).toBeLessThanOrEqual(titleBox.y);
-    expect(bar.y - titleBox.y, "and the title's first line is still there").toBeGreaterThan(28 * text / 100);
+    await expect.poll(() => page.evaluate(line => { // one read: the sheet may still be moving between two
+      const box = css => document.querySelector(css).getBoundingClientRect(), title = box("#walk-title").top;
+      return { dateAbove: box(".plan-walked").bottom <= title, titleShows: box("#sheet .plan-bar").top - title > line };
+    }, 28 * text / 100)).toEqual({ dateAbove: true, titleShows: true });
     await page.getByRole("button", { name: "All walks" }).click();
   }
 });
