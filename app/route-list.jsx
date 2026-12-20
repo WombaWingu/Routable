@@ -10,6 +10,7 @@ import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
 import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
 import { analytics } from "../lib/analytics.mjs";
+import { useOnScreen } from "./usage";
 
 export const LINES = [
   { id: "Red", color: "#DA291C" },
@@ -78,16 +79,17 @@ function PlaceResults({ places, loading, onPick, limit = Infinity }) {
 // location fails, Pick a place takes the fill (same spots, only the fills swap) and one line says why.
 export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace, next = [], picks = [], onOpenPick = null, onHidePick = null }) {
   const showsPicks = picks.length > 0 && Boolean(onOpenPick);
-  // usage data: the Right now row was shown, once per app open
-  useEffect(() => { if (showsPicks) analytics.trackOnce("suggestions_shown", { surface: "right_now", count: picks.length }, "suggestions_shown:right_now"); }, [showsPicks]); // eslint-disable-line react-hooks/exhaustive-deps
+  // usage data: the Right now row and Next up were on screen, once per app open
+  const picksBox = useRef(null), nextBox = useRef(null);
+  const picksShown = useOnScreen(picksBox, () => analytics.trackOnce("suggestions_shown", { surface: "right_now", count: picks.length }, "suggestions_shown:right_now"), showsPicks);
   const NEXT_UP = { prompt: "next_up", where: "list" };
-  useEffect(() => { if (next.length > 0) analytics.trackOnce("prompt_shown", NEXT_UP, "prompt_shown:next_up"); }, [next.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nextShown = useOnScreen(nextBox, () => analytics.trackOnce("prompt_shown", NEXT_UP, "prompt_shown:next_up"), next.length > 0);
   return <section className="what-now" aria-labelledby="what-now-title">
     {/* walks you picked a day for, soonest first: today's leads, the rest wait quietly below it */}
-    {next.length > 0 && <section className="next-up" aria-labelledby="next-up-title">
+    {next.length > 0 && <section ref={nextBox} className="next-up" aria-labelledby="next-up-title">
       <p className="next-up-title" id="next-up-title">Next up</p>
       <ul>{next.map(item => <li key={item.walkId}>
-        <button type="button" className={item.today ? "today-walk" : "today-walk later"} onClick={() => { analytics.track("prompt_acted", NEXT_UP); item.onOpen(); }}>
+        <button type="button" className={item.today ? "today-walk" : "today-walk later"} onClick={() => { nextShown(); analytics.track("prompt_acted", NEXT_UP); item.onOpen(); }}>
           <span className="today-walk-sketch" aria-hidden="true"><RouteSketch walk={item.walk}/></span>
           <span><small>{item.label}{item.time ? `, around ${item.time}` : ""}</small><strong>{item.walk.title}</strong></span>
           <Icon name="chevronRight" size={18}/>
@@ -111,8 +113,8 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
     {/* no plan yet: three walks that fit now and who you're with, each with the reason it's here */}
     {picks.length > 0 && onOpenPick && <div className="right-now">
       <p className="right-now-title" id="right-now-title">Right now</p>
-      <ul className="right-now-list" aria-labelledby="right-now-title">{picks.map(pick => <li key={pick.walk.id}>
-        <button type="button" onClick={() => onOpenPick(pick.walk.id)}>
+      <ul ref={picksBox} className="right-now-list" aria-labelledby="right-now-title">{picks.map(pick => <li key={pick.walk.id}>
+        <button type="button" onClick={() => { picksShown(); onOpenPick(pick.walk.id); }}>
           <CardPhoto walk={pick.walk}/>{/* the same first-stop photo as the walk's card below: cached, not a second call */}
           <small>{pick.label}</small><strong>{pick.walk.title}</strong><span>{pick.reason}</span>
         </button>
@@ -175,8 +177,13 @@ function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
 }
 
 export function StartHere({ start, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
-  popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild }) {
+  popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me" }) {
   const [slow, setSlow] = useState(false);
+  // usage data: the walks offered from this start (Near me, Pick a place), whichever list shows, once per start and app
+  // open; every one of them opens as a suggestion (review M2)
+  const box = useRef(null), offered = next ? thirds.length : routes.length || popular.length;
+  const shown = useOnScreen(box, () => analytics.trackOnce("suggestions_shown", { surface, count: Math.min(offered, 50) },
+    `suggestions_shown:${surface}:${start?.placeId ?? start?.point}:${next?.placeId ?? ""}`), Boolean(start) && offered > 0);
   useEffect(() => {
     setSlow(false);
     if (!building) return;
@@ -184,7 +191,7 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
     return () => clearTimeout(timer);
   }, [building]);
   if (!start) return null; // until a start is picked, "What now?" above asks for one
-  return <section className="keep-going start-here" aria-labelledby="start-here-title">
+  return <section ref={box} className="keep-going start-here" aria-labelledby="start-here-title">
     <div className="start-here-head">
       <h3 id="start-here-title">Walks from {start.name}</h3>
       <button type="button" className="start-here-clear" aria-label="Clear starting point" onClick={onClear}><Icon name="close" size={16}/></button>
@@ -200,14 +207,14 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
     </ol>}
     {!next && onAddNext && routes.length > 0 && <button type="button" className="add-anchor" onClick={onAddNext}>
       <Icon name="plus" size={16}/>Add a place you already know</button>}
-    {next ? <ThirdStops thirds={thirds} next={next} onPick={onPick} building={building} buildError={buildError} slow={slow}
+    {next ? <ThirdStops thirds={thirds} next={next} onPick={route => { shown(); onPick(route); }} building={building} buildError={buildError} slow={slow}
         onStartTwo={start.placeId ? onStartTwo : null}/>
     : routes.length
       ? <><p className="what-now-line">{lead ? `${lead}.` : ""} Tap one to start it.</p>
         <ul>
           {routes.map(route => { const key = routeKey(route); const busy = building === key; return <li key={key}>
             <button type="button" className={busy ? "is-building" : ""} aria-busy={busy} disabled={Boolean(building) && !busy}
-              onClick={() => !busy && onPick(route)}>
+              onClick={() => { if (!busy) { shown(); onPick(route); } }}>
               {/* Photos first: you choose by what the places look like. The start is the same for every suggestion, so it
                   gets no photo when it's a picked place; from your location every stop is new. Minutes match the walk. */}
               <span className="keep-going-head">
@@ -225,7 +232,7 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
             </button>
           </li>; })}
         </ul></>
-      : <BuildFromHere start={start} build={build} onBuild={onBuild} popular={popular} onOpenWalk={onOpenWalk}/>}
+      : <BuildFromHere start={start} build={build} onBuild={onBuild} popular={popular} onOpenWalk={id => { shown(); onOpenWalk(id); }}/>}
   </section>;
 }
 
@@ -284,9 +291,10 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
   // night or a holiday: one line, not a red label on every card. Judged on every walk, not the filtered list,
   // so narrowing a search never turns the same label red.
   const quietClosed = mostlyClosed([...(availability?.keys() ?? [])].map(id => ({ id })), statusOf);
-  // usage data: the walk list was browsed, once per app open, when its walks have loaded
-  useEffect(() => { if (!status) analytics.trackOnce("walks_browsed", { surface: "list", result_count: walks.length, filters_on: filterCount > 0 }, "walks_browsed:list"); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <section className="route-list" aria-label="What now and walks">
+  // usage data: the walk list was on screen, once per app open, when its walks have loaded
+  const listBox = useRef(null);
+  const browsed = useOnScreen(listBox, () => analytics.trackOnce("walks_browsed", { surface: "list", result_count: walks.length, filters_on: filterCount > 0 }, "walks_browsed:list"), !status);
+  return <section ref={listBox} className="route-list" aria-label="What now and walks">
     {/* what just happened comes first: lower down, the tab bar covers it on a phone */}
     {notice && <p className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}
     {linkLine && <p className="routes-status" role="status">{linkLine}</p>}
@@ -309,7 +317,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     <ul className="route-cards">
       {walks.map(walk => {
         return <li key={walk.id}>
-          <button type="button" className="route-card" aria-pressed={walk.id === selectedId} onClick={() => onOpen(walk.id)}>
+          <button type="button" className="route-card" aria-pressed={walk.id === selectedId} onClick={() => { browsed(); onOpen(walk.id); }}>
             <CardPhoto walk={walk} favorite={favoriteIds.has(walk.id)}/>
             <span className="route-card-body">
             <span className="route-card-title">{walk.title}

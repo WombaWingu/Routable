@@ -211,3 +211,98 @@ test("S3: Back to the list and Forward onto a Right now pick starts it as discov
   await startWalk(page);
   expect(await starts(page, server)).toEqual([{ origin: "discover" }]);
 });
+
+// ---- M2: what a surface shows is recorded once it's really on screen, for every surface whose opens count as recommended ------
+test("M2: a walk link paints the list for a moment: neither walks_browsed nor suggestions_shown (nor Next up's prompt) is recorded", async ({ browser }) => {
+  const context = await browser.newContext({ ...usagePage });   // a new browser, as a link's visitor has
+  const page = await context.newPage();
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+  await page.clock.setFixedTime(PAGE_NOW);
+  await page.route(/supabase\.(co|invalid)/, route => route.abort());
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.addInitScript(day => localStorage.setItem("routable-profile", JSON.stringify({ plans: [{ walkId: "esplanade-sunset-loop", day, startMin: 900 }] })),
+    new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(PAGE_NOW));
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop");
+  await page.waitForTimeout(2500);
+  const names = (await recorded(page, server)).map(event => event.name);
+  expect(names).toContain("walk_opened");
+  expect(names.filter(name => ["walks_browsed", "suggestions_shown", "prompt_shown"].includes(name))).toEqual([]);
+  await context.close();
+});
+
+test("M2: the list and Next up are recorded a second after they're on screen; Right now, under the tabs at first, once it's scrolled into view", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.addInitScript(day => { localStorage.setItem("routable-guest-mode", "1");
+    localStorage.setItem("routable-profile", JSON.stringify({ plans: [{ walkId: "esplanade-sunset-loop", day, startMin: 900 }] })); },
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(PAGE_NOW));
+  await page.goto("/");                                                  // 390×664: Next up pushes Right now under the tabs
+  const shown = async () => (await recorded(page, server)).map(event => event.name).filter(name => !["app_opened", "api_usage"].includes(name)).sort();
+  await expect.poll(shown).toEqual(["prompt_shown", "walks_browsed"]);
+  await page.waitForTimeout(1500);
+  expect(await shown()).toEqual(["prompt_shown", "walks_browsed"]);
+  await page.mouse.move(200, 400);
+  for (let i = 0; i < 2; i++) await page.mouse.wheel(0, 200);           // as a finger scrolls the sheet
+  await expect(page.locator(".right-now-list")).toBeInViewport({ ratio: 0.5 });
+  await expect.poll(shown).toEqual(["prompt_shown", "suggestions_shown", "walks_browsed"]);
+  const events = await recorded(page, server);
+  expect(named(events, "suggestions_shown")).toEqual([{ surface: "right_now", count: await page.locator(".right-now-list > li").count() }]);
+  expect(named(events, "prompt_shown")).toEqual([{ prompt: "next_up", where: "list" }]);
+  expect(named(events, "walks_browsed")).toHaveLength(1);
+});
+
+for (const [surface, reach] of [
+  ["pick_a_place", async page => {
+    await page.getByRole("button", { name: "Pick a place" }).click();
+    await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+    await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  }],
+  ["near_me", async (page, context) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: 42.3550, longitude: -71.0656 });
+    await page.getByRole("button", { name: "Near me" }).click();
+  }],
+]) {
+  test(`M2: ${surface}'s suggestions are suggestions_shown, and one opened and started is a recommendation taken`, async ({ page, context }) => {
+    const { server } = await usageServer(page);
+    await alreadyTold(page);
+    await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+    await page.goto("/");
+    await reach(page, context);
+    const offered = page.locator(".start-here").getByRole("button", { name: /^To / });
+    await expect(offered.first()).toBeVisible();
+    await expect.poll(async () => named(await recorded(page, server), "suggestions_shown").filter(props => props.surface === surface))
+      .toEqual([{ surface, count: await offered.count() }]);
+    await offered.first().click();
+    await startWalk(page);
+    expect(await starts(page, server)).toEqual([{ origin: "suggestion" }]);
+    expect(named(await recorded(page, server), "walk_opened")).toEqual([{ walk_id: expect.stringMatching(/^preview:[a-p]{16}$/), source: "suggestion" }]);
+  });
+}
+
+// ---- S1 / D5: a return after 30 minutes hidden is a new app open -----------------------------------------------------------
+test("S1: back after 31 minutes hidden: a new app open with its own app_opened, and the list, Right now and Next up on screen again", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });               // all three on screen at the sheet's rest
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.addInitScript(day => { localStorage.setItem("routable-guest-mode", "1");
+    localStorage.setItem("routable-profile", JSON.stringify({ plans: [{ walkId: "esplanade-sunset-loop", day, startMin: 900 }] }));
+    window.__hidden = false;
+    Object.defineProperty(Document.prototype, "visibilityState", { get: () => window.__hidden ? "hidden" : "visible", configurable: true }); },
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(PAGE_NOW));
+  const SHOWN = ["prompt_shown", "suggestions_shown", "walks_browsed"];
+  const opens = async () => { const by = new Map();
+    for (const event of await recorded(page, server)) by.set(event.session_id, [...(by.get(event.session_id) ?? []), event]);
+    return [...by.values()].map(events => events.sort((a, b) => a.seq - b.seq).map(event => event.name).filter(name => name !== "api_usage")); };
+  await page.goto("/");
+  await expect.poll(async () => (await opens())[0]?.slice(1).sort()).toEqual(SHOWN);
+  await page.evaluate(() => { window.__hidden = true; document.dispatchEvent(new Event("visibilitychange")); });
+  await page.clock.setFixedTime(PAGE_NOW.getTime() + 31 * 60_000);
+  await page.evaluate(() => { window.__hidden = false; document.dispatchEvent(new Event("visibilitychange")); });
+  await expect.poll(async () => (await opens()).length).toBe(2);
+  await expect.poll(async () => { const second = (await opens())[1]; return [second[0], second.slice(1).sort()]; }).toEqual(["app_opened", SHOWN]);
+  const reopened = (await recorded(page, server)).filter(event => event.name === "app_opened").map(event => event.props);
+  expect(reopened).toEqual([{ entry: "direct", first_on_device: true }, { entry: "direct", first_on_device: false }]);
+});

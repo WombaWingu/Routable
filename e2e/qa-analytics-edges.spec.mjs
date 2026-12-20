@@ -146,7 +146,6 @@ test("A2 hidden for 5 minutes and back: the same app open, no second app_opened,
 });
 
 test("A3 back after 30 minutes away is a new app open (analytics spec §3): it gets a new session and its own app_opened", async ({ page }) => {
-  defect("D5: a return after 30 minutes starts a new session_id but records no app_opened (nor walks_browsed, suggestions_shown) for it");
   const { server } = await usageServer(page);
   await alreadyTold(page);
   await page.addInitScript(() => { window.__hidden = false; Object.defineProperty(Document.prototype, "visibilityState", { get: () => window.__hidden ? "hidden" : "visible", configurable: true }); });

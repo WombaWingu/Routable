@@ -672,6 +672,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops, straightEstimate: true,
       ...(startWhen && { afterEventAt: startWhen.toISOString() }), ...meta }; // its hours are judged when the event lets out
     walkOrigin.current = "suggestion"; // its own, never the walk opened before it (P3-8)
+    // Build from here's walk is a suggestion shown as it opens, so acceptance has it in both counts (review M2)
+    if (meta.category === "Nearby places") analytics.track("suggestions_shown", { surface: "build_from_here", count: 1 });
     trackWalk("walk_opened", walk, { source: "suggestion" });
     setPreviewWalk(walk);
     changeRoute(walk.id);
@@ -2315,7 +2317,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
               onClear={() => setStart(null)} onPick={planFromStart} building={suggesting} buildError={buildError}
               company={company} onCompany={chooseCompany} popular={catalogWalks.filter(item => popularIds.has(item.id)).slice(0, 3)} onOpenWalk={id => openWalk(id, false, null, "suggestion")}
               next={next} nextMin={nextMin} onAddNext={() => beginPicking("next")} onRemoveNext={() => setNext(null)} thirds={thirds}
-              onStartTwo={() => planFromStart({ stops: [next] })} build={build} onBuild={buildFromHere}/>}
+              onStartTwo={() => planFromStart({ stops: [next] })} build={build} onBuild={buildFromHere}
+              surface={afterEvent ? "after_event" : start?.placeId ? "pick_a_place" : "near_me"}/>}
             availability={availability} companyNote={{ date: "date walks first", friends: "group walks first", solo: "solo walks first", family: "family walks first" }[company] ?? ""}
             filtered={anyActive(filters) || openNow} onClear={() => { setFilters(emptyFilters); setOpenNow(false); }}
             query={filters.query.trim()} filterCount={anyActive({ ...filters, query: "" }) ? 1 : 0}

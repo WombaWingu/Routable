@@ -780,6 +780,8 @@ test("other events: the list is browsed once with its suggestions, the Feed open
   await withHistory(page);
   await page.goto("/");
   await expect(page.locator("#what-now-title")).toBeVisible();
+  // the list and Right now are recorded once they've been on screen for a second (review M2)
+  await expect.poll(async () => named(await recorded(page, server), "suggestions_shown").length).toBe(1);
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: /^Feed/ }).click();
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Map" }).click();
   await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).click();

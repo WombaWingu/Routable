@@ -8,8 +8,10 @@ import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { normalUsername, usernameAvailable } from "../lib/social.mjs";
 import { shareIdFromSearch, walkIdFromSearch } from "../lib/share-link.mjs";
 import { analytics } from "../lib/analytics.mjs";
+import { useAppOpen } from "./usage";
 
 const guestKey = "routable-guest-mode";
+const homeScreen = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
 
 function guestPreference(value) {
   try {
@@ -40,6 +42,11 @@ export function AuthGate({ children }) {
     usedBy.current.add(planner);
     if (planner === answeredFor.current) loadLink.current = null;
   }).current;
+  // back after 30 minutes away is a new app open (analytics spec §3, review S1): recorded like the page load's below
+  const appOpen = useAppOpen();
+  useEffect(() => {
+    if (appOpen) analytics.trackOnce("app_opened", { first_on_device: false, entry: homeScreen() ? "home_screen" : "direct" });
+  }, [appOpen]);
 
   useEffect(() => {
     let active = true;
@@ -56,10 +63,9 @@ export function AuthGate({ children }) {
     // count the app open twice (wiring plan, decision 5): the link's flags, then the app open, then what sends.
     const firstHere = analytics.installId() === null;
     analytics.readLinkFlags();
-    const homeScreen = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
     analytics.trackOnce("app_opened", { first_on_device: firstHere,
       // a reload of a walk's page (an entry the app wrote: { routable: true }) isn't a link someone shared
-      entry: query.has("lobby") ? "invite" : sharedWalk && history.state?.routable !== true ? "share_link" : homeScreen ? "home_screen" : "direct" });
+      entry: query.has("lobby") ? "invite" : sharedWalk && history.state?.routable !== true ? "share_link" : homeScreen() ? "home_screen" : "direct" });
     analytics.start();
 
     const callbackError = new URLSearchParams(window.location.hash.slice(1)).get("error_description");

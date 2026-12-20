@@ -24,6 +24,33 @@ function bottomCover() {
   return tops.length ? Math.max(0, innerHeight - Math.min(...tops)) : 0;
 }
 
+/** Which app open this is (0 at load, then one more for each return after 30 minutes away): an effect's dep to record again. */
+export const useAppOpen = () => useSyncExternalStore(subscribe, () => analytics.appOpen(), () => 0);
+
+/**
+ * record() once `box` has been at least partly on screen, clear of the bars at the bottom, in a tab that's in front and
+ * not under Profile or the Feed (inert), for SEEN_MS: a list a walk link shows for two frames isn't seen (review M2). It
+ * runs again in each new app open (S1); record() is a trackOnce, so it counts once per app open. Returns record, for a
+ * tap on what it shows: acting on something is seeing it, however quick.
+ */
+export function useOnScreen(box, record, on = true) {
+  const latest = useRef(record), open = useAppOpen();
+  latest.current = record;
+  useEffect(() => {
+    if (!on || !box.current) return;
+    let timer, inView = false;
+    const seen = () => { if (box.current?.closest("[inert]")) timer = setTimeout(seen, SEEN_MS); else latest.current(); };
+    const arm = () => { clearTimeout(timer); if (inView && document.visibilityState === "visible") timer = setTimeout(seen, SEEN_MS); };
+    // shortcut: any part on screen counts, so a row's top edge above the tabs is "shown"; ask for half of it in view if
+    // the shown counts read high against the opens
+    const watch = new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; arm(); }, { rootMargin: `0px 0px -${bottomCover()}px 0px` });
+    watch.observe(box.current);
+    document.addEventListener("visibilitychange", arm);
+    return () => { clearTimeout(timer); watch.disconnect(); document.removeEventListener("visibilitychange", arm); };
+  }, [on, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return () => latest.current();
+}
+
 /**
  * The first-launch line (screens spec §3.1), first in the sheet. screen: the list or the walk page it may sit on now, or
  * null. Until it's seen it moves along to the next screen that can hold it; once seen, it goes with the screen it was on.
