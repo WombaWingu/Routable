@@ -187,7 +187,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **In progress:**
   - **Resumed on 19 Dec** after a pause at the usage limit. QA had already committed its two assertion updates (`5c0fa02`).
   - critical reviewer: re-check of fix pass 4 on `fix/p0-integrity` (`5c0fa02..f66ac51`, Op 31). Then QA's last check, and the branch merges;
-  - critical reviewer: the first review of the sync client, its follow-ups and F17 on `feat/p0-sync` (`2bc65a3..c5a2d4c`, Op 30). Wiring waits for the merge and the walking bar.
+  - sync engineer: the pass-5 review's fixes on `feat/p0-sync` (Op 33), tests first. Then the reviewer re-runs its saved probes. Wiring waits for the merge and the walking bar.
   - researcher, two runs: Mobbin research for the areas that had none (decision 21). Read-only; the lead files and commits their docs.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -213,6 +213,46 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 33 · 2026-12-19 · Sync review, pass 5: the sync client, its follow-ups and F17
+
+- **Critical reviewer** (`feat/p0-sync`, `2bc65a3..c5a2d4c`, read-only, from an archive copy). Filed verbatim: `docs/reviews/2026-12-19-p0-sync-review-pass5.md`.
+- **Verdicts:**
+  - **Sync client:** fit to wire after five fixes, each tested first (P5-1, P5-3, P5-5, P5-7, P5-8), plus one decision (P5-4).
+  - **Analytics client:** fit to switch on after P5-6, P5-2 and P5-1.
+  - **m2:** yes, after one added line (P5-2) and the lead's dry run.
+  - **m1:** yes, after the dry run, applied with the wiring (Op 17).
+  - **The pg17 tests:** they prove the per-account ordering and the per-caller lock. Each lock the reviewer removed failed its test.
+  - **The shared pools:** acceptable without a lock for the pilot.
+  - Production was checked read-only: 20 migrations, no m1 or m2 objects, Postgres 17.12.
+- **Pass-4 items:** 11 met, and P4-2 partly met (its remaining parts are P5-1, P5-2 and P5-6). The reviewer confirmed the new tests fail on the old code.
+- **New findings:** none critical.
+  - **High, P5-1:** with the real supabase-js client, a guest with no session who deletes their history gets an exception after the local delete. The analytics erasure never runs. The test fakes hid this.
+  - **Medium:**
+    - P5-2: the erasure doesn't take the `log_events` lock, so a batch in flight survives it;
+    - P5-3: the claim moves walks before the redeem lands, and a 429 strands them with "synced" shown;
+    - P5-4: a walk in progress at a delete on another device, but finished offline before this phone heard about it, is deleted;
+    - P5-5: a malformed set field stalls a device's sync for good and shows "offline".
+  - **Low:**
+    - P5-6: a kept walk's events go out during the pause;
+    - P5-7: a list with the same name is duplicated;
+    - P5-8: a setting is skipped after a reset;
+    - P5-9: the weekly full pull and `unsaved()` aren't built;
+    - P5-10: two spots where the docs have drifted from the code.
+- **The lead's verification:**
+  - **P5-1:** the real client's `rpc()` result has `then` but no `catch`.
+  - **P5-2:** `forget_my_analytics` takes no advisory lock.
+- **The lead's calls:**
+  - **P5-4:** "in progress" means at the time of the delete. This is decision 10, item 6, which you approved as the designer recommended (durability §9.4, step 7). A walk that ended at or after the delete is kept, with its memories and photos.
+  - **P5-2:** the lock goes into m2 before it's applied.
+  - **Pools:** accepted without a lock for the pilot. The 20,000-event alarm stays and goes into the rollout table.
+  - **P5-9:** the weekly full pull comes out of the spec, because the pg17 tests carry the rule. We revisit if the pilot shows drift. `unsaved()` gets built with the wiring.
+  - P5-11 (one retry rule) goes into P5-3's fix.
+- **Sent to the sync engineer:** all of the above, tests first, with real-client tests and fakes that behave like the real client.
+- **Next:**
+  1. The engineer's fixes.
+  2. The reviewer re-runs its saved probes.
+  3. The m2 dry run, which needs your yes, as do m1 and any deploy.
 
 ### Op 32 · 2026-12-19 · Mobbin usage audit (your request)
 
