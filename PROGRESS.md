@@ -34,18 +34,26 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R2.2 | Hybrid visual system | Missing | Researched: own covers (team-walked photos or a commissioned photographer) or a code-drawn route illustration; Google content only when a stop is opened (Places UI Kit trial). Waiting on your decisions | photo researcher, 19 Dec |
 | R2.3 | API cost report per journey, reconciled with billing | Partial | Mock counts at the meter's prices: discover $0.288, open a walk $0.024, start to finish $0.094, repeat visit ≈ $0.17 (every card re-fetched), open a share link $0.024, two-anchor planning $0.085, feed and profile $0. The meter's prices are wrong: details at Pro, URLs counted instead of image loads, no map-load line. Not covered: creating a share link, a third stop, Near me, the Google map itself. No billing reconciliation (needs a capped live session, your approval) | QA, photo researcher, 19 Dec |
 | R2.4 | Production performance | Partial | Mock: 318 kB gz JS for modern browsers on `/` (358 kB counts noModule polyfills they don't download); three.js 151 kB gz, lazy, doesn't delay the map. Simulated slow 4G, cold: welcome 4.9 s, first map tile 6.8–7.8 s; warm 0.7–0.8 s. The hidden Log page mounts a Google map on every load (likely a second billed map load live, unverified). Not measured on a phone or with Google's map | QA, reviewer, 19 Dec |
-| R3 | Recommendation system | Partial | Right now ignores time and day: at 3 am on a Sunday it offers "Good for right now" (`minutesLeft` floors at 60 between midnight and 6 am). Weights .35/.30/.20/.15 not evaluated; no constraint/preference split | reviewer, 19 Dec |
-| R4 | Opening hours and temporal intelligence | Partial | An Open now / Open then filter with counts already exists (54 → 45). "Open now" keeps unknown and closing-soon stops; no stop substitution; "closed at your planned time" missing | reviewer, 19 Dec |
-| R5 | Walking With as contextual discovery | Partial | Ranks by company only | reviewer, 19 Dec |
-| R6 | Off-route handling | Missing | 400 m off route shows only "Head toward the next stop · in 0.4 mi" (mock legs) | reviewer, 19 Dec |
+| R3 | Recommendation system | Partial | Right now ignores time and day: at 3 am on a Sunday it offers "Good for right now" (corrected by the Mobbin research and checked by the lead: `minutesLeft` counts the minutes to 9 pm today and floors at 60 only from 8 pm to midnight, so after midnight there is no limit at all; 03:00 gives 1080). "Good for right now" goes to the top walk whatever its status, and "Not for me" has no Undo in place (Op 36). Weights .35/.30/.20/.15 not evaluated; no constraint/preference split | reviewer, 19 Dec |
+| R4 | Opening hours and temporal intelligence | Partial | An Open now / Open then filter with counts already exists (54 → 45). "Open now" keeps unknown and closing-soon stops; no stop substitution; "closed at your planned time" missing. The arrival-time status is already computed. The words lack the time ("open until 9"), and a closed stop offers no two ways out (Mobbin, Op 36). **Live defect, fixed on `hotfix/common-hours` (Op 34):** two Boston Common stops carried the visitor centre's hours, so every evening the live site called the Common and the Holiday Tree closed. Not deployed (decision 22) | reviewer, lead, 19 Dec |
+| R5 | Walking With as contextual discovery | Partial | Ranks by company only. "Family" is "Visiting family" in the filters but "An easy one" in the Right now line. Every precedent treats kids, dogs and step-free access as constraints of their own (Mobbin, Op 36) | reviewer, researcher, 19 Dec |
+| R6 | Off-route handling | Missing | 400 m off route shows only "Head toward the next stop · in 0.4 mi" (mock legs). `wrongWay` runs only with the compass on, and only wiggles the banner. Six Mobbin searches found no live off-route screen (Op 36) | reviewer, researcher, 19 Dec |
 | R7 | Partial, interrupted and manual walks | Partial | Ending early saves nothing lasting (C1). History records the planned stops, miles and minutes, not what was walked; the finish-card pick and real duration are never saved (H2). On desktop the Map tab silently discards a walk in progress (H1). Reload resumes but says "Walk ended" (M1); the photo run is lost on resume, so walks' photos mix (M2). Log a past walk fails offline (M4). Finishing twice still makes one entry (verified). **On `fix/p0-integrity`, not merged or reviewed:** only End and Finish end a walk; the Map tab, Feed, Profile and other walks bring you back with "Your walk is still on. Tap End to stop it.", and the walk stays resumable after a reload (e2e, mock Google: 3 failed before, 3 pass after). **Independent review (Op 12): partly met.** Starting another walk from a link silently ends the one in progress (H1, needs decision 14); suggested and shared-link walks can't be resumed after a reload (H2, fix in progress) | reviewer, engineer, 19 Dec |
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
-| R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). Never tried on a street | reviewer, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. Switching on waits for that review, the wiring, m2's production dry run and a real-iPhone check | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
-| R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; finished walks also keep Google's route line for good, and it syncs to the account (Op 24); off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested | photo researcher, lead (counts), 19 Dec |
-| R13 | Design transformation across all journeys | Partial | Mobbin, per the audit (Op 32): walking had 2 calls in phase 0 (22 of 36 screens seen); six journeys had one quick call each; the durability and walking-bar specs 17 each. R3–R6, R10 and R11's screens had none. Design Arc and SVG Lab are not installed here | lead, 19 Dec |
-| R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2) | reviewer, 19 Dec |
+| R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). It reaches the archive too: a photo taken while the cameo is up is filed as that colour and counted as caught (`app/plan-detail.jsx:297`, `lib/your-boston.mjs`; checked by the lead, Op 36). Never tried on a street | reviewer, researcher, 19 Dec |
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. **Reviewed (Op 33):** fit to switch on after three fixes. **Fixed (Op 35);** re-check running. Switching on waits for the re-check, the wiring, m2's production dry run and a real-iPhone check. **Mobbin (Op 36):**
+<br>- the switch and the code row can't live in the Profile footer, which shows only once there's history;
+<br>- the switch has four states;
+<br>- never say "anonymous" | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
+| R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; finished walks also keep Google's route line for good, and it syncs to the account (Op 24); off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested. **Mobbin (Op 36):**
+<br>- good empty states name the place and its limit;
+<br>- Routable's fallback list uses the popularity label and shows no distance | photo researcher, researcher, lead (counts), 19 Dec |
+| R13 | Design transformation across all journeys | Partial | Mobbin, per the audit (Op 32): walking had 2 calls in phase 0 (22 of 36 screens seen); six journeys had one quick call each; the durability and walking-bar specs 17 each. Decision 21's research (Op 36) then covered R11, R12, the fix branch's UI (R14), R3, R4, R5 and R10. R6 has no precedent on Mobbin. Design Arc and SVG Lab are not installed here | lead, 19 Dec |
+| R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2). **Mobbin (Op 36):** Delete at the end of the page and "Walk it again" match precedent. Still missing, all in fix pass 5:
+<br>- which walk a past walk's page shows;
+<br>- what a delete removes;
+<br>- where you land after it | reviewer, researcher, 19 Dec |
 | V | Physical-device and real-world protocol; 10 outside testers | Missing | Two-device procedure written (QA §8); pre-registered metrics and H1–H6 decision rules proposed (researcher §6). Recruitment and the real-walk protocol not written | QA, researcher, 19 Dec |
 
 ## Decisions waiting on you
@@ -140,6 +148,14 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
 
     Both briefs require "n of N seen" for each flow, links only to results that were returned, and every claim labelled [O], [I], [W] or [P].
 
+    **Done (Op 36).** Both runs finished. The lead checked their call counts and links against their transcripts.
+
+22. **Put the hours fix live?** *Waiting on you.*
+    - **What it is:** `hotfix/common-hours` (`7aa9275`) is the live commit `b3b531f` plus the City park hours (06:00–23:30) for two Boston Common stops. Nothing else changes.
+    - **Why:** every evening the live site tells people the Common, and the holiday walk's tree, are closed. The tree walk's season ends 3 Jan.
+    - **How:** `npm run build`, then a manual `npx wrangler deploy` from `../Routable-hotfix`, the same way the live site was deployed.
+    - **Undo:** roll back to the current Cloudflare version, `f961c994`.
+
 Product, privacy and cost (after wave 2's directions and specs):
 9. Sync design: per-item rows, now specified (`docs/designs/2026-12-19-p0-sync-foundation.md` §14, Op 9).
     - Before the build, decided 19 Dec ("Yes, all six"):
@@ -186,9 +202,10 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - **Resumed on 19 Dec** after a pause at the usage limit. QA had already committed its two assertion updates (`5c0fa02`).
-  - critical reviewer: re-check of fix pass 4 on `fix/p0-integrity` (`5c0fa02..f66ac51`, Op 31). Then QA's last check, and the branch merges;
-  - sync engineer: the pass-5 review's fixes on `feat/p0-sync` (Op 33), tests first. Then the reviewer re-runs its saved probes. Wiring waits for the merge and the walking bar.
-  - researcher, two runs: Mobbin research for the areas that had none (decision 21). Read-only; the lead files and commits their docs.
+  - **Quality engineer:** the last check of `f66ac51` (Op 34). Then `fix/p0-integrity` merges into `feat/phase1-engagement`.
+  - **Engineer:** fix pass 5 on `fix/p0-integrity` (Op 34), tests first.
+  - **Critical reviewer:** re-check of `feat/p0-sync` `c5a2d4c..26400b7` (Op 35). Wiring waits for the merge and the walking bar.
+  - **Ready, not deployed:** `hotfix/common-hours` (`7aa9275`, in `../Routable-hotfix`). Deploying it waits on decision 22.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -213,6 +230,134 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 36 · 2026-12-19 · Mobbin research for the areas that had none (decision 21)
+
+Two read-only researcher runs. The lead checked each against its transcript.
+
+**The runs:**
+- **Near screens (R11, R14, R12):** 22 Mobbin calls and no other outside tools. All 155 links come from its own results. Doc: `docs/research/2026-12-19-mobbin-analytics-fix-ui-sparse.md`.
+- **Later journeys (R3, R4, R5, R6, R10):** 29 Mobbin calls, plus 2 web searches, 3 web fetches (refused with 403) and 2 PubMed calls. All 184 links come from its own results. Doc: `docs/research/2026-12-19-mobbin-later-journeys.md`.
+
+**Spot checks of their code claims:** both match the code.
+- `minutesLeft` gives 1230 at 00:30, 1080 at 03:00 and 60 at 20:30.
+- A photo taken while the cameo is up is filed as that colour (`plan-detail.jsx:297`).
+
+**What it changed now:** fix pass 5 takes in four things:
+- the date on a past walk's page;
+- naming what a delete removes;
+- where you land after a delete;
+- the popularity wording, which rests on one completion. Your Sky rule says "Do not create false social proof".
+
+**Routed for later; nothing needs an answer now:**
+- **Analytics UI**, to the designer with the wiring:
+  - place it outside the Profile footer;
+  - the switch's four states;
+  - never "anonymous";
+  - the code row's details.
+- **R3**, to the next engineering batch after fix pass 5:
+  - the night bug;
+  - "Good for right now" only for a walk that's good;
+  - Undo on "Not for me".
+- **To the designer:**
+  - R4's time words and the two ways out;
+  - R10's cameo as an invitation, and the archive's honesty.
+- **R6:** replay recorded traces before any design.
+
+**Questions for you, raised when each journey is designed:**
+- What "Right now" shows when nothing fits.
+- What "Family" means.
+- Whether a hard constraint (a dog, a pushchair, step-free) may filter.
+- Whether the app may reorder a curated walk's stops.
+- Undo instead of a confirm for removing a past walk. Decision 10 stands meanwhile.
+- A sparse-area request, which would send a place.
+
+**Questions for testers** are listed in both docs.
+
+**Status:** developed nothing, deployed nothing, observed nothing in the real world, proven nothing valuable to users.
+
+### Op 35 · 2026-12-19 · Sync pass-5 fixes
+
+**The sync engineer's work** (`c5a2d4c..26400b7`, 9 commits):
+- P5-1 to P5-12 are fixed. Each code fix has a test that failed first, and the reviewer's probes were re-run before and after.
+- New real-client tests run supabase-js over a stub fetch for every call the clients make. The test fakes now behave like supabase-js.
+- m1 and m2 changed in place again:
+  - m1 refuses a `visited` or `skipped` that isn't a list;
+  - m2's erasure takes the lock.
+
+**The lead's check** (archive copy of `26400b7`):
+
+| Check | Result |
+|---|---|
+| Worktree | clean |
+| Secrets in the diff | 0 |
+| App files changed | 0 |
+| `npm test` | 584/584, plus hooks 7/7 |
+| SQL tests | 192/192 in both orders |
+| pg17 tests | 9/9, no server left |
+| The erasure's lock | one advisory lock |
+
+**Open from the engineer:**
+- The refused-claim line (`CLAIM_REFUSED`) is a placeholder and needs the designer's words.
+- The wiring must pass the guest store to `redeemPending`, or a claim retries forever. This is on the wiring list.
+
+**Next:**
+1. The reviewer's re-check (running).
+2. The m1 and m2 dry runs, which need your yes.
+
+### Op 34 · 2026-12-19 · Fix branch re-check pass 4; the hours hotfix; fix pass 5
+
+**The re-check.** Critical reviewer, on `5c0fa02..f66ac51`. Filed verbatim: `docs/reviews/2026-12-19-p0-fixes-recheck-pass4.md`.
+- **Verdict:** `f66ac51` can merge.
+- Nothing critical or high. Every pass-3 finding is met, or met with a named residual.
+- **Tests:** 302/302 plus 7/7. e2e passes 167/167 at the pinned time and at Monday noon. At other times, the only failures come from the tests' own clock assumptions.
+- **New findings:**
+  - **M1:** the holiday walk calls its tree closed at every hour.
+  - **M2:** a past walk whose walk is gone can't be opened.
+  - **M3:** Profile is cut off at 320 px with 200% text.
+  - Low: L1–L6. Opinion: O1–O4.
+
+**The lead's verification:**
+- **M1 is live.**
+  - The live site's `routes.json` is byte-identical to the live commit's.
+  - That file gives the tree, and Freedom Trail Lite's Boston Common, the visitor centre's hours: 08:30–16:45.
+  - The live build has the "is closed right now" line.
+- Only one place id in the catalogue carries two sets of hours.
+- The park's own place is already in the catalogue: `city_park`, used by two other Common stops. So L2 needs no live Google.
+- The merge is clean. Only `lib/social.mjs` was touched on both sides, and it merges without conflict.
+
+**The hotfix:** `hotfix/common-hours`, `7aa9275`, in `../Routable-hotfix`, cut from the live commit.
+- **The change:** both stops get the City park rule, 06:00–23:30. Data only.
+- **The live build's own hours check, Saturday:**
+  - **The tree, before:** closed at 07:00, 16:00, 19:00, 22:00 and 23:45.
+  - **The tree, after:** open at all of those except 23:45, and closing soon at 22:00.
+  - **Freedom Trail Lite, after:** its first stop is open until 23:30. The walk still reads closed in the evening, because Granary, the Old State House and Faneuil Hall really are closed then.
+- **Unit tests:** 268/269. The one failure ("a place closing within the hour says so") fails the same way on the untouched live commit.
+- **The build** passes, and `out/routes.json` carries the fix.
+- **Not deployed:** decision 22.
+
+**The lead's calls on the reviewer's four questions:**
+1. **Park hours for every stop on the Common:** yes, following Op 31.
+2. **Repointing the two stops to the park:** no live Google is needed. The engineer checks stored data first.
+3. **Photo cap:** stays per page load, as in Op 31. A per-tab cap goes with decision 13.
+4. **A past walk whose walk is gone:** it opens a simple view, under decision 10.
+
+**The merge** still waits for QA's last check, as Op 31 set. QA has resumed on `f66ac51` from its own archive copy.
+
+**Sent to the engineer, fix pass 5:**
+- M1's merge, plus a test that one place never carries two sets of hours;
+- the popularity wording;
+- the delete wording, and where a delete lands;
+- M2, O1, M3, L1, L3 and O3;
+- the storage wording;
+- L6;
+- O2, with DESIGN.md's exceptions;
+- L2, if it's safe.
+
+**Not in this pass:**
+- L5 and O4;
+- whether "Get directions" starts a walk, which the engineer reports on only;
+- the "Modify" wording, which goes to testers.
 
 ### Op 33 · 2026-12-19 · Sync review, pass 5: the sync client, its follow-ups and F17
 
