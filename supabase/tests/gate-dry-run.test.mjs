@@ -20,7 +20,9 @@ const day = k => { const t = new Date(`${gateDay}T12:00:00Z`); t.setUTCDate(t.ge
 // enrolled testers: 18 codes; T13 never walked. Started a different walk: T1, T3, T4, T7, T8, T10, T11, T15 (T7 only before
 // 31 January). Own cue: T10. From a link: T11. Inside 30 days: all finishers but T2 and T12 (first walk 40 days back).
 // Switched off without a second walk: T12.
-// all traffic: 21 people (T4 and T8 are two people each; the non-tester N and P; the team device is excluded). Different
+// all traffic: 26 people (T4 and T8 are two people each; the non-tester N and P; the team device is excluded; and 5 browsers
+// that opened a personal link before any session, re-seeded for pass 4's P4-4: T1, T4's two devices, T7 and T8's first, each
+// its own person until its walk makes a guest, spec §4 "Person and browser"; they have no walks). Different
 // walk: G1, A3, G7, G8b, A10, A11, A15, G18, N. Inside 30 days: all but A2, A12 and G18 (first walk 30 days back).
 // Which walks count for a tester (decision 19, founder, 19 Dec): every walk on or after the code's enrolment day (the
 // first day any of its browsers or accounts carried it), by any of them: T3's walk after signing back in and T8's before
@@ -33,7 +35,7 @@ const T7 = beforeGate ? 1 : 0;
 const EXPECTED = {
   "enrolled testers": { people: 18, finished_a_walk: 17, started_a_different_walk: 7 + T7, of_which_after_own_cue_can_overlap: 1, of_which_from_link_or_feed_can_overlap: 1,
     finishers_inside_30_days: 15, finishers_switched_off: 1 },
-  "all traffic": { people: 21, finished_a_walk: 21, started_a_different_walk: 8 + T7, of_which_after_own_cue_can_overlap: 1, of_which_from_link_or_feed_can_overlap: 1,
+  "all traffic": { people: 26, finished_a_walk: 21, started_a_different_walk: 8 + T7, of_which_after_own_cue_can_overlap: 1, of_which_from_link_or_feed_can_overlap: 1,
     finishers_inside_30_days: 18, finishers_switched_off: 1 },
 };
 const EXPECTED_CODE_ENTRIES = { link: 18, profile: 1 };   // pre-registered next to the gate (decision 17), as events
@@ -41,7 +43,10 @@ const EXPECTED_CODE_ENTRIES = { link: 18, profile: 1 };   // pre-registered next
 // Profile (T8), the same on both rows (every code here is enrolled)
 const EXPECTED_GATE_CODES = { codes_entered_from_link: 17, codes_reentered_in_profile: 1 };
 // people and browsers per code, beside the gate (decision 19): T1 (the team device is excluded), T4 (two devices), T8 (Safari
-// cleared, then Profile), T13 (never opened the link), T18 (enrolled on its link's day)
+// cleared, then Profile), T13 (never opened the link), T18 (enrolled on its link's day). People are accounts and guests only
+// (pass 4, P4-4, the lead's call): the browser that opened the link before its walk made the guest isn't a second person. The
+// rule written before the re-seeded run: T1 1 (its guest), T4 2 (two guests), T8 2 (two guests), T18 1; counting that
+// browser too would read T1 2, T4 4, T8 3
 const EXPECTED_PER_CODE = { T1: [1, 1, 1, 0, 25], T4: [2, 2, 2, 0, 25], T8: [2, 2, 1, 1, 25], T13: [0, 0, 0, 0, null], T18: [1, 1, 1, 0, 20] };
 // the north star follows the same rules: P's second walk (prompted) and T18's enrolment walk (its first, as a tester) are
 // no success in any variant; T15's unprompted second walk is one in all four
@@ -65,9 +70,11 @@ const enter = (who, on, opt, via = "link") => ev(who, "tester_code_entered", { v
 const rows = [];
 const timeline = (...events) => rows.push(...events.flat());
 
+// A new tester opens the personal link with no session, so its entry is a visitor's (user_id null, P4-4); the walk then
+// makes the guest, as the client does (readLinkFlags runs at load). T18 and the accounts had a session when they opened it.
 // T1 guest: a different walk 5 days later
 const G1 = await guest(), i1 = uuid(), c1 = { install: i1, tester: codes[0] };
-timeline(enter(G1, day(25), c1), walk(G1, day(25), "freedom-trail", c1), walk(G1, day(20), "harborwalk", c1));
+timeline(enter(null, day(25), c1), walk(G1, day(25), "freedom-trail", c1), walk(G1, day(20), "harborwalk", c1));
 // T2 account: the same walk again (not different), first walk 40 days back
 const A2 = await account(), c2 = { install: uuid(), tester: codes[1] };
 timeline(enter(A2, day(40), c2), walk(A2, day(40), "freedom-trail", c2), walk(A2, day(35), "freedom-trail", c2));
@@ -76,7 +83,7 @@ const A3 = await account(), i3 = uuid(), c3 = { install: i3, tester: codes[2] };
 timeline(enter(A3, day(25), c3), walk(A3, day(25), "freedom-trail", c3), walk(A3, day(15), "harborwalk", { install: i3 }));
 // T4 second device: the phone's guest finishes; the laptop's guest (opened the personal link) walks something else
 const G4a = await guest(), G4b = await guest(), c4a = { install: uuid(), tester: codes[3] }, c4b = { install: uuid(), tester: codes[3] };
-timeline(enter(G4a, day(25), c4a), walk(G4a, day(25), "freedom-trail", c4a), enter(G4b, day(18), c4b), walk(G4b, day(18), "north-end", c4b));
+timeline(enter(null, day(25), c4a), walk(G4a, day(25), "freedom-trail", c4a), enter(null, day(18), c4b), walk(G4b, day(18), "north-end", c4b));
 // T5 link, then the saved copy: one friend's walk, not a different one
 const A5 = await account(), c5 = { install: uuid(), tester: codes[4] }, share = uuid();
 timeline(enter(A5, day(25), c5), walk(A5, day(25), `share:${share}`, { ...c5, origin: "link" }), walk(A5, day(15), `saved:${share}`, { ...c5, origin: "saved" }));
@@ -86,11 +93,11 @@ timeline(enter(A6, day(25), c6), walk(A6, day(25), "freedom-trail", { ...c6, ws:
   walk(A6, day(25), "harborwalk", { ...c6, ws: "00000000-0000-4000-8000-000000000001" }), walk(A6, day(15), "harborwalk", c6));
 // T7 offline start: below, through log_events
 const G7 = await guest(), i7 = uuid(), c7 = { install: i7, tester: codes[6] };
-timeline(enter(G7, day(10), c7), walk(G7, day(10), "freedom-trail", c7));
+timeline(enter(null, day(10), c7), walk(G7, day(10), "freedom-trail", c7));
 // T8 code re-entered in Profile (decision 17): Safari cleared the guest; the new guest walks without the code, enters it
 // in Profile, then walks with it. The new guest joins the unit, so its walk before the entry counts too
 const G8a = await guest(), G8b = await guest(), c8a = { install: uuid(), tester: codes[7] }, i8 = uuid(), c8b = { install: i8, tester: codes[7] };
-timeline(enter(G8a, day(25), c8a), walk(G8a, day(25), "freedom-trail", c8a), walk(G8b, day(12), "harborwalk", { install: i8 }),
+timeline(enter(null, day(25), c8a), walk(G8a, day(25), "freedom-trail", c8a), walk(G8b, day(12), "harborwalk", { install: i8 }),
   enter(G8b, day(10), c8b, "profile"), walk(G8b, day(8), "north-end", c8b));
 // T9 team prompt logged by code: the next start, without the code, is the team's
 const A9 = await account(), i9 = uuid(), c9 = { install: i9, tester: codes[8] };

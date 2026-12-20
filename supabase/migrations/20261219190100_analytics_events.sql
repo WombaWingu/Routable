@@ -627,17 +627,20 @@ left join off o on o.population = f.population and o.unit = f.unit
 group by p.population, today.d;
 comment on view analytics.gate_2027_01_31 is 'v1 2026-12-19 (decided): the memo''s gate (D2), enrolled testers by code (D3): finished a walk; then started a different walk on a later Boston day, unprompted (no team prompt dated from the first walk''s day through the start''s day), by 31 January 2027. A tester''s walks count from the enrolment day, the first day any of their browsers or accounts carried the code, by any of them (decision 19). Existence, not a rate.';
 
--- Beside the gate (decision 19): per enrolled code, its enrolment day, how many people (accounts, guests or browsers
--- without a session) and browsers it covers, and how often it was entered from the link or re-entered in Profile. A code
--- covering more people than one tester has devices is someone else's walk counting as the tester's. No names.
+-- Beside the gate (decision 19): per enrolled code, its enrolment day, how many people (accounts and guests) and browsers
+-- it covers, and how often it was entered from the link or re-entered in Profile. A code covering more people than one
+-- tester has devices is someone else's walk counting as the tester's. A browser without a session isn't a person here
+-- (pass 4, P4-4, the lead's call): the personal link opens before the walk makes the guest, so the browser that opened it
+-- would otherwise count as a second person for every tester; it shows under browsers. No names.
 create or replace view analytics.gate_2027_01_31_codes as
-select t.code, min(u.counts_from) as enrolled_on, count(distinct u.person_id) as people,
+select t.code, min(u.counts_from) as enrolled_on, count(distinct a.id) as people,
   (select count(distinct e.install_id) from analytics.events_eligible e where e.tester = t.code) as browsers,
   (select count(*) from analytics.events_eligible e where e.tester = t.code and e.name = 'tester_code_entered' and e.props ->> 'via' = 'link') as link_entries,
   (select count(*) from analytics.events_eligible e where e.tester = t.code and e.name = 'tester_code_entered' and e.props ->> 'via' = 'profile') as profile_entries
 from analytics.pilot_testers t left join analytics.units u on u.population = 'enrolled testers' and u.unit = t.code
+left join auth.users a on a.id = u.person_id
 group by t.code;
-comment on view analytics.gate_2027_01_31_codes is 'v1 2026-12-19 (decided): beside the gate, per enrolled code: enrolment day, people and browsers covered, entries from the link and in Profile (decision 19; re-check L3). No names.';
+comment on view analytics.gate_2027_01_31_codes is 'v1 2026-12-19 (decided): beside the gate, per enrolled code: enrolment day, people (accounts and guests, P4-4) and browsers covered, entries from the link and in Profile (decision 19; re-check L3). No names.';
 
 -- Codes on events that aren't enrolled (P4-7): a mistyped code takes a tester out of the enrolled line without a sound,
 -- so the team matches these against the tester sheet. The code and how many browsers carried it; no names.
