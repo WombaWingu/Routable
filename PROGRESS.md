@@ -226,6 +226,13 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 27. ~~The app's name.~~ **Decided 20 Dec: ontheway**, with the domain ontheway.one ("there is a new domain ontheway.one. So the new name is ontheway"). One lowercase word, as you typed it and like the logo (`DESIGN.md` › Copy).
 
+28. ~~The analytics review's five questions (Op 64).~~ **Decided 20 Dec ("Yes, go with them"), as recommended:**
+    1. Deleting walk history always asks the server to erase usage data too. A missing erase function counts as nothing to erase, so there's no false failure and no retry. The confirm mentions usage data only when the build sends it.
+    2. Right now picks count as recommendations: acceptance counts `suggestion` and `discover` opens. Near me and Pick a place record what they show, once it's on screen.
+    3. A walk made in the editor gets its own origin, `made`, never that of the walk opened before it.
+    4. A guest who came by link and walked skips Welcome next time, through a note in the browser instead of an anonymous session.
+    5. The deletion record drops the walk and photo counts.
+
 ## Next: P0 wave 2
 
 - **In progress:**
@@ -277,7 +284,7 @@ Template for each entry: requirements · agents · research and sources · alter
   - `forget()` doesn't check `enabled()`.
   - `createWalk` opens the saved walk with `changeRoute` and never sets the origin.
   - No view reads `history_deleted`'s walk and photo counts or `history_delete_opened`. The migration's `photos` cost line belongs to `api_usage`.
-- **The lead's proposed calls on the reviewer's five decisions** (the user's to confirm):
+- **The reviewer's five decisions,** as the lead proposed them. **The user decided all five as recommended** ("Yes, go with them", decision 28):
   1. A history delete always asks the server to erase, because data may have been sent earlier or from another device. A missing erase function counts as nothing to erase, so there's no false failure and no retry. The confirm mentions usage data only when the build sends it. *Losing argument:* an off build would stay entirely silent, but data sent earlier would be kept.
   2. Right now picks count as recommendations. The spec already counts them as shown (foundation spec line 409), so the view counts `suggestion` and `discover` opens. Near me and Pick a place record what they show, and only once it's on screen. *Losing argument:* leaving Right now out of both sides would also be consistent, but would drop the main contextual surface H1 is about.
   3. A walk made in the editor gets a new origin, `made`, following P3-8. The value goes into the allowlist and m2 before m2 is applied. *Losing argument:* the origin of the walk it came from would credit the link that inspired it, which P3-8 rules out.
