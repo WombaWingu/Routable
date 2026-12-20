@@ -12,8 +12,9 @@ import { PGlite } from "@electric-sql/pglite";
 const MIGRATIONS = new URL("../migrations/", import.meta.url);
 export const migrationFiles = () => readdirSync(MIGRATIONS).filter(f => f.endsWith(".sql")).sort();
 // Not in production yet. Production applies them after everything there, the walk_events cap (stamped 20261219232505)
-// included, though their files sort before it; order "production" (or MIGRATION_ORDER=production) replays that order.
-export const UNAPPLIED = ["_profile_items.sql", "_analytics_events.sql"];
+// included, though their files sort before it, and analytics first: it goes live first (O2). Order "production" (or
+// MIGRATION_ORDER=production) replays that order. Once one is live, take it out of this list.
+export const UNAPPLIED = ["_analytics_events.sql", "_profile_items.sql"];
 export const ordered = order => order !== "production" ? migrationFiles()
   : [...migrationFiles().filter(f => !UNAPPLIED.some(u => f.includes(u))), ...UNAPPLIED.map(u => migrationFiles().find(f => f.includes(u))).filter(Boolean)];
 export const migrationSql = name => readFileSync(new URL(migrationFiles().find(f => f.includes(name)), MIGRATIONS), "utf8");
