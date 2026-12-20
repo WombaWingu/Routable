@@ -1,6 +1,6 @@
 # P0 analytics foundation: first-party usage events and censored metrics (R11)
 
-*Implementation spec, wave 2, 19 December 2026. Author: engineer. Status: revised after the independent review (`docs/reviews/2026-12-19-p0-specs-review.md`), the decisions of 19 Dec (decision 12; the lead's O2; the founder's D2, D3 and D4 in decision 15), and again after the re-review (`docs/reviews/2026-12-19-p0-sync-rereview.md`, F24–F39 and O7) and decision 17 (pilot testers stay guests). The SQL is built and tested on `feat/p0-sync` (`supabase/migrations/20261219190100_analytics_events.sql`). Nothing is applied or deployed.*
+*Implementation spec, wave 2, 19 December 2026. Author: engineer. Status: revised after the independent review (`docs/reviews/2026-12-19-p0-specs-review.md`), the decisions of 19 Dec (decision 12; the lead's O2; the founder's D2, D3 and D4 in decision 15), and again after the re-review (`docs/reviews/2026-12-19-p0-sync-rereview.md`, F24–F39 and O7) and decision 17 (pilot testers stay guests). 20 December: the client gained the six additions the screens need (§3, "What the screens need"), and the founder chose the short first-launch line (§6, §9). The SQL is built and tested on `feat/p0-sync` (`supabase/migrations/20261219190100_analytics_events.sql`). Nothing is applied or deployed.*
 
 **Inputs:**
 - `docs/research/2026-12-19-p0-persistence-and-analytics.md`: §6–§9 (the options, the foundation, the taxonomy and the metric definitions) and §14 (the founder's questions)
@@ -40,7 +40,7 @@
 - **Erasure:** "Delete my walk history" erases the person's analytics too (decision 12). `forget_my_analytics` records the erasure, so an event that arrives later from before it, or from its day on another browser, is ignored; the browser that asked keeps the rest of its day (re-review F28, F29). It takes the caller's `log_events` lock first (pass 5, P5-2), so a batch in flight from the same person on another tab or device either commits first and is erased with the rest, or waits and meets the erasure record [Postgres 17.12, `npm run test:pg17`: without the lock, 3 events in flight and 2 arriving survived; with it, 0]. *Known limit:* a visitor browser linked to the account is locked by its install, not the account, so it isn't serialized with the erasure.
 - **Measurement, fixed before any data (decided 19 Dec):** the north star and its three variants; the 31 January gate, counted by tester code; switching analytics off counts as "not observed", never as "not returning" (§7.2). The north star and the gate each have an enrolled-tester line beside all traffic, and activation and social conversion count browsers (re-review F24, F30; decided, decision 18).
 
-**Validation [PGlite 0.3.16, Postgres 17.5]:** 90/90 across `analytics.test.mjs` (27), `attacks-analytics.test.mjs` (8), `metrics.test.mjs` (10), `rereview.test.mjs` (22, of which 3 are the companion's F37), `gate-dry-run.test.mjs` (7, O7), `decision-18.test.mjs` (5), `recheck.test.mjs` (5) and `analytics-contract.test.mjs` (6); the device's `lib/analytics.test.mjs` 29/29 (§8). **Decisions:** §9.
+**Validation [PGlite 0.3.16, Postgres 17.5]:** 90/90 across `analytics.test.mjs` (27), `attacks-analytics.test.mjs` (8), `metrics.test.mjs` (10), `rereview.test.mjs` (22, of which 3 are the companion's F37), `gate-dry-run.test.mjs` (7, O7), `decision-18.test.mjs` (5), `recheck.test.mjs` (5) and `analytics-contract.test.mjs` (6); the device's `lib/analytics.test.mjs` 61/61 on 20 December (§8). The SQL suites haven't been run since the client's additions; two of them had their devices marked as having seen the line. **Decisions:** §9.
 
 ---
 
@@ -137,13 +137,14 @@ The migration in the repo is the source of truth. This section says what it does
 
 ## 3. The device (`lib/analytics.mjs`)
 
-**Built 19 Dec, not yet wired into the app** (the wiring waits for the fix engineer's app changes and the walking bar). Unit tests: `lib/analytics.test.mjs` (29) against a fake `log_events`. Contract test: `supabase/tests/analytics-contract.test.mjs` (6), with every shape the device builds going through the real `log_events` in PGlite. The lists are `lib/analytics-allowlist.mjs`, and the contract test fails if they differ from the migration's.
-- **`createAnalytics({ storage, send, session, ensureSession, link, enabled, today, now, win, doc })`** builds one device's analytics. The defaults are the browser's, and `export const analytics` is the app's instance, the one the wiring uses. Its `ensureSession` is the walk start's own guest sign-in, `excursionSession` (`lib/log-excursion.mjs`), so the F27 retry runs in the app (pass 4, P4-6; it was `null` before).
+**Built 19 and 20 Dec, not yet wired into the app** (the wiring waits for `fix/p0-integrity`). Unit tests: `lib/analytics.test.mjs` (61) against a fake `log_events`. Contract test: `supabase/tests/analytics-contract.test.mjs` (6), with every shape the device builds going through the real `log_events` in PGlite. The lists are `lib/analytics-allowlist.mjs`, and the contract test fails if they differ from the migration's.
+- **`createAnalytics({ storage, send, erase, session, ensureSession, link, enabled, today, now, win, doc })`** builds one device's analytics. The defaults are the browser's, and `export const analytics` is the app's instance, the one the wiring uses. Its `ensureSession` is the walk start's own guest sign-in, `excursionSession` (`lib/log-excursion.mjs`), so the F27 retry runs in the app (pass 4, P4-6; it was `null` before).
 - **Recording and flushing:** `track(name, props)`, `flush()`, and `start()` (it learns the session, adds the triggers and resolves to a stop function).
 - **Tester code and link flags:** `readLinkFlags(url, history)` and `enterTesterCode(code)` (Profile, decision 17).
 - **Around sign-in and sign-out:** `beforeAuthChange()` (the 5 s flush before a sign-in, sign-up, claim or sign-out), `signedIn(userId, { permanent })` on every auth change that has a session (sign-in, sign-up, claim, token refresh, an upgrade in place), with `permanent: !user.is_anonymous` always passed, and `signedOut()`.
 - **Erasure:** `installId()` is the `p_install` every `reset_walk_history` and `forget_my_analytics` call passes (re-review L6). It only reads: `null` if this browser never recorded an event.
 - **The switch:** `switchOff()` and `switchOn()`.
+- **The screens:** `snapshot()`, `subscribe(fn)` and `markTold()`; and `forget()` for a delete (below, "What the screens need").
 - **Owner:** each queued event keeps the session's user id, `null` for none, or `?` until the first session read. A flush reads the session and drops events owned by any other user. A walk or memory event with no owner becomes the guest's when a guest session is learned, and is dropped when an account's is (M3, below).
 - **Erasure's queue** (pass 4, P4-2): `forgetQueued({ keepWalkSession, resetAt })` stops any flush from starting, waits for the batch in flight to land (the run sends no further batch while paused, pass 5, P5-6, so the kept walk's events wait for resume rather than going out and being erased), then drops the queue except the kept walk's events; with `resetAt` (a reset heard later) only events dated on or before its Boston day go. It resolves to `resume()`, which the caller runs once the server has answered, so nothing is sent in between. The sync client calls it as its `forgetAnalytics` hook: before `reset_walk_history` or `forget_my_analytics`, and when it applies a reset heard later [PGlite: a visitor's queued events and a batch in flight leave nothing behind; 2 come back without it].
 - **Not built in this module:** the emit points, `app_opened` and `walks_browsed` once per session, `api_usage` on `pagehide`, and re-recording a kept walk's `walk_started` after the reset. These come with the wiring.
@@ -228,24 +229,69 @@ export function readLinkFlags(url = new URL(globalThis.location.href), store = g
 - The Profile switch records one last `analytics_off` (no props; the day is the event's own) and stops recording anything else at once. It stores `rt2:analytics = off` only once `analytics_off` is delivered (`inserted` or `ignored`); until then the queue keeps flushing, offline included, on its usual triggers (re-review F39). Whatever was queued before the switch is dropped, not sent (pass 4, P4-1, the lead's call): after a walk in a dead zone that would be the whole walk. A batch already in flight still lands. So nothing else is sent after the switch, and nothing at all after `analytics_off` lands.
 - Every metric then counts the person as "not observed" from that day, never as "not returning" (§7.2).
 - **The switch's copy must say so.** The words are the designer's. The content: one last note with today's date is sent so the person isn't counted as gone, and nothing after it.
+- **`stopping` with no `analytics_off` left in the queue is off.** The note can pass 7 days, go with a delete, or go at a sign-out; before, the switch then stayed on `stopping` for good.
 - Switching back on resumes sending. The views keep treating the person as not observed from their first `analytics_off` (conservative).
 
 **Erasure on the device (review F7):**
-- **Before the sync client ships (O2),** today's "Delete my walk history" (`lib/profile-sync.mjs` `deleteHistory`) first runs `analytics.forgetQueued({ keepWalkSession })`, then its own deletes, then `forget_my_analytics(install)`, then the `resume()` it was given, even when a step fails (P4-2's order; pass 7, P7-3). Clearing the queue last would let a batch in flight land after the erasure: 2 rows left, against 0 in this order [PGlite]. The database records the erasure itself (re-review F28), so decision 12 holds from the first day analytics is on, including for another device's queue.
+- **Before the sync client ships (O2),** today's "Delete my walk history" (`lib/profile-sync.mjs` `deleteHistory`) first runs `analytics.forgetQueued({ keepWalkSession })`, then its own deletes, then `analytics.forget()` (which asks `forget_my_analytics(install)`, and asks again if it isn't answered), then the `resume()` it was given, even when a step fails (P4-2's order; pass 7, P7-3). Clearing the queue last would let a batch in flight land after the erasure: 2 rows left, against 0 in this order [PGlite]. The database records the erasure itself (re-review F28), so decision 12 holds from the first day analytics is on, including for another device's queue.
 - **After it ships,** the device first runs `analytics.forgetQueued({ keepWalkSession })` (P4-2: a batch already in flight lands before the server erases, rather than after), then `rpc('reset_walk_history', { p_install: analytics.installId() })`, always with `p_install` (re-check L6: without it, the asking browser's own events of that day are erased too), erases the person's analytics in its transaction, and the device clears the queue. A device that later applies a reset drops queued events dated on or before the reset day.
-- **A visitor with no session** runs `forgetQueued()`, then calls `forget_my_analytics(install)`. No erasure row is kept (re-check M1), so clearing the queue is what keeps its older events out.
+- **A guest, or a visitor with no session,** runs `forgetQueued()`, deletes the walks, then runs `analytics.forget()` (the sync client's `eraseAnalytics` hook). No erasure row is kept (re-check M1), so clearing the queue is what keeps its older events out.
 - **A walk kept on through the reset** (decision 10; re-review F29): the erasure removed the `walk_started` already sent. The device that asked keeps that walk's unsent events and records its `walk_started` again (same `walk_session` and props, today's day, a new `event_id`). The database keeps the asking browser's events of that day, so the walk and its end count. Other browsers' events from that day are ignored.
 
 **Sign-out (D5)** first flushes the queue under the session that is still valid, inside the sign-out cycle's 5 s cap (companion §7.3). So the last walk's events, such as `walk_ended`, aren't lost when someone signs out right after a walk. It then drops only what couldn't be sent, because that would otherwise go under the next session, and clears `rt2:tester`. A tester whose code was cleared can enter it again in Profile (below).
 
-**Linking an install** (re-check L4): whenever the session's JWT is permanent, `from('analytics_installs').upsert({ install_id }, { ignoreDuplicates: true })`: on any auth change that passes `permanent: true` (an upgrade in place fires no sign-in, but its token refresh does), and at any flush whose session reads `is_anonymous` false. Once per user per page load; the upsert is idempotent anyway. A refusal (a JWT from before the upgrade, or an account's 21st browser) is retried at the next one: the link only helps attribution.
+**Linking an install** (re-check L4): whenever the session's JWT is permanent, the first-launch line has been seen and no erase is owed (below), `from('analytics_installs').upsert({ install_id }, { ignoreDuplicates: true })`: on any auth change that passes `permanent: true` (an upgrade in place fires no sign-in, but its token refresh does), and at any flush whose session reads `is_anonymous` false. Once per user per page load; the upsert is idempotent anyway. A refusal (a JWT from before the upgrade, or an account's 21st browser) is retried at the next one: the link only helps attribution.
 
 **A tester's code** (D3; decision 17, decided 19 Dec: pilot testers stay guests, with no accounts at enrolment; re-review F33):
 - **From the personal link:** opening `?tester=<code>` stores the code (the same 10 lowercase letters, P4-7), as today, and records `tester_code_entered` with `via: link`. Reopening the link restores a lost code the same way.
-- **From Profile:** a tester can enter their code again in Profile, for a home-screen app opened without the link (`app/manifest.js` `start_url` is `/`), or storage that Safari cleared after 7 days. The entry accepts exactly the enrolled shape, `^[a-z]{10}$` after trimming and lowercasing (pass 4, P4-7), so a near miss (9 or 11 letters, a digit, `pilot01`) is refused and never replaces a stored code. The events' own check stays wider (`^[a-z0-9]{6,12}$`). It stores the code as `rt2:tester`, and records `tester_code_entered` with `via: profile`. From then on events carry it exactly like a code from the link.
+- **From Profile:** a tester can enter their code again in Profile, for a home-screen app opened without the link (`app/manifest.js` `start_url` is `/`), or storage that Safari cleared after 7 days. The entry accepts exactly the enrolled shape, `^[a-z]{10}$` after trimming and lowercasing (pass 4, P4-7), so a near miss (9 or 11 letters, a digit, `pilot01`) is refused and never replaces a stored code. The events' own check stays wider (`^[a-z0-9]{6,12}$`). It stores the code as `rt2:tester`, reads it back, and only then records `tester_code_entered` with `via: profile`. From then on events carry it exactly like a code from the link.
 - The count of `tester_code_entered` by `via` is pre-registered in the memo next to the gate, so the report says how often a code had to be re-entered.
 - **Which walks count for a tester** (decision 19, founder, 19 Dec: "every walk"): every walk started on or after their enrolment day, by any guest or account that has carried their code (the rule as built, per person; the memo says "guests and accounts" since 19 Dec, pass 4, P4-8). The enrolment day is the first day any of them carried it, counting the personal link's opening, which a new tester's browser records just before its walk makes the guest. Signing out clears the code from that browser, so a new guest who walks there afterwards counts only once the code is entered again (P4-8: conservative, it can only push the gate toward "no"). So a walk after the code was lost counts once the code is typed back in (O7, T8), and so does a walk after signing out and back in (T3). A walk from before the enrolment day doesn't count, even from a guest or account that carries the code later, so a walk from before someone became a tester can't make their enrolment walk look like a return (T18). The views apply it as `analytics.units.counts_from`; all traffic has no floor.
 - **Behaviour only:** the designer decides how the entry looks when it's built. Nothing is built now.
+
+### What the screens need (20 December; screens spec §3.5)
+
+The screens are specified in `docs/designs/2026-12-20-analytics-screens.md`.
+
+1. **Nothing goes before the first-launch line was seen.** `markTold()` stores `rt2:analytics:told` and sends what was waiting. Until then events are recorded and wait on the device. Two places check it: `run()`, where batches leave (the send before a sign-in included), and `linkOnce()`, which ties this browser's id to an account by its own request. Tapping On or Off in Profile counts as seen.
+2. **`stopping` with no note left is off** (above, "Switching off").
+3. **Whether this browser sends at all, and why not.** `snapshot()` is one string, so React's `useSyncExternalStore` can compare it: `{ state, told, sends, europe, code }`. `sends` leaves the switch aside and includes a test write to storage. `europe` is true only when the time zone is the *only* reason nothing is sent.
+4. **Changes are heard.** `subscribe(fn)` calls back after a change in this tab, and after a `storage` event from another. It can call when nothing changed: compare `snapshot()`.
+5. **The code as storage holds it.** `enterTesterCode()` returns the code read back from storage, `false` for a malformed one, and `null` if the browser didn't keep it. Then the code held before is unchanged, and no event is recorded.
+6. **An erase the server didn't confirm is asked again** (next section).
+
+### An erase the server didn't confirm
+
+`analytics.forget()` runs once the walks are gone. It writes what is owed to `rt2:analytics:forget` (a random id, who asked, the install id; never a token), then asks. The note goes only when the server has answered with its count. So no signal, a failing server or a tab closed halfway means it's asked again at the next start, on `online`, and on every flush, with the usual backoff.
+
+**It is the person's request, not usage data,** so it goes even with the switch off, before the first-launch line was seen, and from Europe.
+
+**Who it erases.** `forget_my_analytics` erases whoever the request's token names, plus this browser's events that carry no user. So a retry is only ever sent as the person who asked, with their own token. The device makes the request itself rather than through supabase-js: when a guest's token can't be refreshed, supabase-js sends the public key instead, and the server then reports success for a *visitor's* erase while the guest's own events stay [checked with the real library against a stub, 20 December].
+
+**Until it is answered, nothing else goes** for the person who asked: no event, no account link. Otherwise the retry would take events from after the delete.
+
+| Between the failed erase and the retry | What happens |
+|---|---|
+| Nothing: the same person, or a visitor | It is asked first, then usage data goes |
+| **They sign out** | It is tried once more before the sign-out, within its 5 s. Still unanswered, it waits for that account's own session on this browser. Nobody else's session asks for it. This browser's signed-out events from before are erased meanwhile, once |
+| **Another account signs in** | That account's events go and stay. The first account's erase keeps waiting |
+| **A guest signs in to an account** | The guest's last token, held in memory only, still asks for the guest's own events until it expires (an hour by Supabase's default, not checked in production) or the page is closed. An account's token is never kept |
+| **A guest becomes an account in place** | Same id, so it is still theirs |
+| **A visitor's walk makes a guest** | Only this browser's signed-out events are erased; the guest's stay |
+| **The session couldn't be read at the delete** (a guest offline with an expired token) | It belongs to the guest whose session comes back. If an account or nobody comes back, only this browser's signed-out events go: an account's delete needs its session, so an account found here didn't ask |
+| **Storage refuses the note** | It is kept for as long as the page is open |
+
+While an erase is owed to someone who isn't here, this browser's signed-out events wait too. They carry no user, so that person's erase would take them, and they may be someone else's.
+
+**Limits, each the honest answer:**
+- **The browser's storage is wiped:** the note goes, with the install id and any guest session. Nobody can name a visitor's or guest's events any more, so they stay until the 13-month prune. An account can delete again from any device where it has walks.
+- **The account never comes back to this browser,** or **the guest's token has expired:** their own events stay on the server. The note stays in this browser, and no other device knows about it.
+- **The retry takes more than the delete asked for, always of the same person's:** the function has no "before" date, so everything the person's id has on the server goes, events their other devices sent in between included. Its record carries the retry's day, so what they did here on the days in between is ignored too. Closing this needs a date argument on `forget_my_analytics`; it isn't worth holding the launch for.
+- **Signed-out events held for someone who never comes back** are dropped after 7 days, so that browser's signed-out browsing isn't counted.
+
+**Two rules for the wiring:**
+- **Sign-out keeps `rt2:analytics:forget`,** beside `rt2:analytics` and `rt2:analytics:told`. Cleared, the erase is forgotten without a word. It holds the account's id, not a credential.
+- **A guest's Add (companion §7.2) while that guest's erase is owed passes the chosen walk ids, never null.** Null moves all of the guest's events to the account, the ones meant to be erased included.
 
 **`api_usage`:** sent on `pagehide` (or when the page is hidden) with the difference in `googleCalls()` counts since the last report. `lib/api-budget.mjs` is unchanged and **no Google call is added**.
 
@@ -279,13 +325,14 @@ export function readLinkFlags(url = new URL(globalThis.location.href), store = g
 
 ## 5. Exclusion at the source, and eligibility in views
 
-**Nothing is sent unless all six hold** (`analyticsAllowed`, §3):
+**Nothing is sent unless all seven hold** (the first six are `analyticsAllowed`, §3; an erase the person asked for is the exception, §3):
 1. **The build flag:** `NEXT_PUBLIC_ANALYTICS=on`, set only for the production deploy. Dev, preview and e2e builds don't set it.
 2. **No automation:** `navigator.webdriver` is false. The WebDriver spec sets it to true under remote control, which covers Playwright.
 3. **No known crawler** in the user agent (review F21). The user agent is read on the device and never sent.
 4. **The production host:** `routable.boston-routable.workers.dev` (from `app/layout.jsx`'s `metadataBase`).
 5. **Not a `Europe/*` time zone** (decision 12). The research suggests a lawyer check this before a public launch.
 6. **The Profile switch** is not off (decision 12, D4).
+7. **The first-launch line has been seen** in this browser (20 December, §3). Until then events wait on the device.
 
 **Team devices** send with `internal: true` after a one-time `?internal=1`, so the live pipeline stays testable. The device strips the parameter from the address bar, so a team link passed on can't silently exclude a tester (review F19).
 
@@ -328,7 +375,7 @@ The database enforces the allowlist [PGlite]:
 - future days are refused
 - a malformed app version is refused
 
-**Outside our table:** Supabase's API gateway logs keep the IP and time of every `log_events` call for the platform's own log retention (review F22). They aren't in our database or our metrics. The first-run notice must say so, rather than claiming "no IP".
+**Outside our table:** Supabase's API gateway logs keep the IP and time of every `log_events` call for the platform's own log retention (review F22). They aren't in our database or our metrics. **The sentence that says so sits beside the switch in Profile, not in the first-launch line** (the founder, 20 December: "Short wording"): "Supabase, which runs Routable’s database, logs the time and IP address of every request the app makes to it, with this on or off." The line is one tap from it, and neither place may claim "no IP".
 
 **Daily check, read-only** (re-check M2; the lead runs it until decision 7's move to Pro):
 - `select pg_size_pretty(pg_database_size(current_database())), (select count(*) from public.analytics_events where received_on = (now() at time zone 'America/New_York')::date) as events_today, (select count(*) from public.walk_events where (created_at at time zone 'America/New_York')::date = (now() at time zone 'America/New_York')::date) as walk_rows_today;`
@@ -344,7 +391,7 @@ The database enforces the allowlist [PGlite]:
 **Deletion:**
 - **`forget_my_analytics(install)`** deletes the caller's events, plus the signed-out events of this install and of every install the caller linked. Another person's signed-in events on a shared browser stay theirs [PGlite: deleted 4, left B's].
 - **Browse-only visitors** can erase their install's events [PGlite].
-- **With "Delete my walk history"** (decision 12): `reset_walk_history` calls it in its transaction (companion §8.1). Until the sync client ships, today's delete calls it (§3).
+- **With "Delete my walk history"** (decision 12): `reset_walk_history` calls it in its transaction (companion §8.1). Until the sync client ships, today's delete calls it (§3). If the server doesn't answer, the device asks again, only as the person who asked (§3, "An erase the server didn't confirm").
 - **Late events after an erasure** (review F7; re-review F28, F29): `forget_my_analytics` records the erasure's day and the browser that asked, whichever path called it. `log_events` then ignores events dated before that day, and events dated that day from any other browser; the device clears its queue. The record is pruned after 14 days (§4, item 6).
 - **Account deletion** (none exists today): call `forget_my_analytics` first. The `on delete set null` foreign key is for Supabase's anonymous-user cleanup, so removing abandoned guests doesn't remove their installs' history from denominators; `had_session` keeps those events from being adopted by an account (re-review F32).
 
@@ -489,7 +536,7 @@ The decision rules are the researcher's proposals (research §6 and §10), to be
 
 ---
 
-## 8. Validation [PGlite 0.3.16, Postgres 17.5]: 90/90, and the device 29/29
+## 8. Validation [PGlite 0.3.16, Postgres 17.5]: 90/90, and the device 61/61
 
 Run on the 19 repo migrations (as renamed to production's versions), then the companion's m1, then this m2; one check applies m2 without m1. Every check passes. Fixtures that seed history write each event as received on its own day (`seedEvents` in the harness), since `log_events` takes nothing more than 7 days late (decision 18).
 
@@ -618,7 +665,7 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 |---|---|
 | `supabase/tests/analytics.test.mjs` (27), `attacks-analytics.test.mjs` (8), `metrics.test.mjs` (10), `rereview.test.mjs` (22), `gate-dry-run.test.mjs` (7), `decision-18.test.mjs` (5), `recheck.test.mjs` (5), harness `supabase/tests/pglite.mjs` (`MIGRATION_ORDER=production` replays production's order: the cap before m1 and m2) | P, `npm test` |
 | `scripts/tester-codes.test.mjs` (1): 20,000 codes, the format, no repeats, no letter favoured | U, `npm test` |
-| `lib/analytics.test.mjs` (with the client): a day-only id; the Boston day across midnight UTC from `formatToParts`; each gate of `analyticsAllowed` (build flag, webdriver, crawler, host, `Europe/`, switch); `readLinkFlags` stores and strips `internal` and `tester`, refuses a bad code and records `tester_code_entered`; the Profile code entry checks the format; `analyticsWalkId` gives `share:` for a saved copy and the same id for one old custom or draft walk on two devices; a bad prop is dropped, not the event; the queue keeps `event_id` across retries, keeps `capped` events and the walk and memory events of a `needs_session` batch, holds walk and memory events without a session, drops events older than 7 days, and sends no event under another owner's session; `analytics_off` is kept until delivered and is the last event sent; device-side prop checks match the SQL allowlist (one fixture list, used by both tests). **Built (29):** as listed, with events older than 7 days dropped (decision 18), plus the backoff, batches of 100 with one owner, the sign-out flush within its cap, the offline guest sign-in retry (F27), the session-id rotation and the flush triggers; re-check M3 (an ownerless walk becomes the guest's, never an account's: 2 tests), M4 (200,000 hash ids, letters only), L4 (the link on a permanent session, once, retried) and L6 (`installId()`) | U, `npm test` |
+| `lib/analytics.test.mjs` (with the client): a day-only id; the Boston day across midnight UTC from `formatToParts`; each gate of `analyticsAllowed` (build flag, webdriver, crawler, host, `Europe/`, switch); `readLinkFlags` stores and strips `internal` and `tester`, refuses a bad code and records `tester_code_entered`; the Profile code entry checks the format; `analyticsWalkId` gives `share:` for a saved copy and the same id for one old custom or draft walk on two devices; a bad prop is dropped, not the event; the queue keeps `event_id` across retries, keeps `capped` events and the walk and memory events of a `needs_session` batch, holds walk and memory events without a session, drops events older than 7 days, and sends no event under another owner's session; `analytics_off` is kept until delivered and is the last event sent; device-side prop checks match the SQL allowlist (one fixture list, used by both tests). **Built (29):** as listed, with events older than 7 days dropped (decision 18), plus the backoff, batches of 100 with one owner, the sign-out flush within its cap, the offline guest sign-in retry (F27), the session-id rotation and the flush triggers; re-check M3 (an ownerless walk becomes the guest's, never an account's: 2 tests), M4 (200,000 hash ids, letters only), L4 (the link on a permanent session, once, retried) and L6 (`installId()`). **20 December (61 in all):** the first-launch line (2), what the screens read (5), and the erase that wasn't confirmed (14), against a fake server that follows `forget_my_analytics`'s own rules about whose rows go | U, `npm test` |
 | `supabase/tests/analytics-contract.test.mjs` (6): the device's lists equal the migration's; every shape the device builds (all events, every listed value and maximum, every walk-id kind, `analytics_off` last) comes back `inserted` from the real `log_events`; a visitor's events go without a session; 900 hash walk ids all come back `inserted` (re-check M4); the device's prop check agrees with the database's | P, `npm test` |
 | `e2e/analytics.spec.mjs`: under Playwright (`navigator.webdriver`) and without the build flag, **zero** requests reach `log_events` | E, `npm run e2e` |
 
@@ -627,7 +674,7 @@ Run on the 19 repo migrations (as renamed to production's versions), then the co
 ## 9. Decisions
 
 **Decided 19 Dec, and built:**
-1. **Consent** (decision 12): on, with a one-line notice at first run and an off switch in Profile. Pilot testers also sign a research consent. The notice mentions the API logs (§6, F22).
+1. **Consent** (decision 12): on, with a one-line notice at first run and an off switch in Profile. Pilot testers also sign a research consent. **Short wording** (the founder, 20 December): the notice reads "Routable sends its team usage data, like which walks you finish. You can turn that off in Profile." It doesn't mention the API logs; that sentence sits beside the switch in Profile (§6, F22). Nothing is sent before the notice has been seen (§3).
 2. **EU time zones** (decision 12): a device in a `Europe/*` time zone sends nothing (§3). A lawyer check before any public launch.
 3. **"Delete my walk history" erases analytics** (decision 12): built into `reset_walk_history`, and into today's delete until the sync client ships (§3).
 4. **The north star** (decision 12): any completed walk on a later day within 30 days, the same route included, any cue but the team's, completed walks only. The three variants are reported alongside, never instead (§7.2).
