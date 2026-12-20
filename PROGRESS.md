@@ -162,7 +162,8 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - **Resumed on 19 Dec** after a pause at the usage limit. QA had already committed its two assertion updates (`5c0fa02`).
-  - critical reviewer and QA: re-check and re-run of fix pass 3 on `fix/p0-integrity`, `a52efc4..685e13d` (Op 24). If both agree, the branch merges;
+  - critical reviewer: re-check of fix pass 3 on `fix/p0-integrity`, `a52efc4..685e13d` (Op 24). QA has reported (Op 26);
+  - engineer: fix pass 4 on `fix/p0-integrity`, covering QA's K1, D6, O6, O7, O4 and the focus after a delete (Op 26), tests first. The reviewer's findings join it when they arrive. Then a last check, and the branch merges;
   - critical reviewer (sync): review of `feat/p0-sync` `b9e28bc..2bc65a3`, covering the re-check's fixes and the whole analytics client module (Op 25). Wiring the client into the app waits for the walking bar.
   - sync engineer: the device side of sync (`lib/sync.mjs` and the rest of spec §5–§8), in new files only, tests first, with a contract test against m1 in PGlite. Wiring waits for the merge and the walking bar. For F17, the engineer finds the lightest local Postgres 17 and reports its download before anything is installed.
 - **Done:**
@@ -179,14 +180,45 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **Analytics client next (O2):** `lib/analytics.mjs` can be built alongside the walking bar, because it's a new file. Its wiring into `app/page.jsx` waits for the walking bar. The module is built and under review (Op 25). Switching it on waits for the review and for m2's production dry run. Then m2 is applied and the app deployed, each with your yes.
 - **Before testers start, on a real iPhone** (no agent can do these):
   - when a photo is picked, Safari hands over a JPEG, now that HEIC isn't accepted (QA, Op 19);
-  - an app added to the home screen keeps the tester code (decision 17).
+  - an app added to the home screen keeps the tester code (decision 17);
+  - a real walk: start, lock the phone, come back to Resume, finish, and see the saving states (QA, Op 26);
+  - after testers' accounts exist: a two-device sync check against real Supabase, which needs your yes (QA, Op 26).
 - **Order of the builds:** analytics ships before the sync client, so the pilot's 32-day observation window isn't spent waiting (review O2, the lead's call).
-- **Merge order:** after fix pass 3 (Op 18), its re-check and QA, `fix/p0-integrity` merges into `feat/phase1-engagement` first. `feat/p0-sync` then takes that in before its client build, because both touch `app/page.jsx`.
+- **Merge order:** after fix pass 4 (Op 26) and a last check, `fix/p0-integrity` merges into `feat/phase1-engagement` first. `feat/p0-sync` then takes that in before its client build, because both touch `app/page.jsx`.
 - **Then:** your before-the-build answers (9 and 12) and the spec review → build the sync foundation, tests first (PGlite for SQL), then the durability experience on top of it, as decided in 10 → independent review and QA → production steps one at a time with your approval.
 
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 26 · 2026-12-19 · QA of fix pass 3
+
+- **QA** (`fix/p0-integrity` at `5c0fa02`). Filed verbatim: `docs/reviews/2026-12-19-qa-p0-fixes-pass3.md`. All results are mocked.
+  - **Verdict:**
+    - Internal use: ready.
+    - Closed beta: no QA blockers left. It still needs a real-iPhone pass and a two-device check against real Supabase.
+  - **QA's two assertion changes** follow the lead's N9 and O3 calls (`5c0fa02`); nothing else changed in QA's tests.
+  - **Fixed:**
+    - D1–D5, T1–T3, N9, O1, O3 and O5.
+    - D1: 108 of 108 link loads opened the right walk, up from 40 of 40 failing for `?share`.
+    - T1 and T2: the clock-pinned flows also pass at 20:30 and at 06:30, 54/54 each.
+  - **New:**
+    - **K1 (accessibility, from the new Delete placement):** with a keyboard, Delete walk and its confirm sit under the plan bar at 390 and at 320 with 200% text. Touch is fine.
+    - **D6:** your own walk's link on a fresh browser shows "doesn't match" before the account's walks arrive. This was the engineer's known limit on D3.
+    - **Focus after a keyboard delete** falls to the page body.
+  - **Older:**
+    - **O6:** an instant reload after Delete brings the walk back (1 in 4 tries).
+    - **O7:** at 175% text and above, the list header is wider than a 320 screen and pushes the tab bar out of view.
+    - **O4:** the title still runs under the share and heart buttons at 200%.
+  - **Counts:** `npm test` 300 + 7; build OK; e2e 125/125 twice (18:29 and 20:41).
+- **The lead's calls:**
+  - **Fix pass 4, now, on the same branch,** covering:
+    - K1 and the focus after a delete;
+    - D6 and O6;
+    - O7 and O4. This replaces Op 19's plan to leave O4 for R14: both are small wraps at large text, and O7 hides the tab bar.
+  - **The reviewer's findings** join fix pass 4 when they arrive. Then a last check, and the merge.
+  - **QA's question of whether K1 and O7 block the closed beta** goes away, because both are fixed now.
+  - **The real-iPhone pass and the two-device check against real Supabase** go on the closed-beta list. The Supabase check needs your yes when it comes.
 
 ### Op 25 · 2026-12-19 · Sync branch: the analytics client module and the re-check's fixes
 
