@@ -5,6 +5,7 @@
 import { Icon } from "./icons";
 import { useEffect, useRef, useState } from "react";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
+import { CARD_PHOTOS_MAX } from "../lib/api-budget.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
 import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
@@ -366,6 +367,7 @@ export function RouteSketch({ walk, favorite }) {
 // Logged excursions show a photo the user uploaded. Premade walks show their first stop's Google photo: one per card,
 // loaded only when the card nears the screen (each one is billed). Until it loads, or when there's no photo, the card
 // shows the route drawing.
+const cardCovers = new Set(); // the places whose photo a card has asked for, this page load (CARD_PHOTOS_MAX)
 function CardPhoto({ walk, favorite }) {
   const box = useRef(null);
   const [photo, setPhoto] = useState(null);
@@ -382,6 +384,8 @@ function CardPhoto({ walk, favorite }) {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
       if (!userExcursion) {
+        if (!cardCovers.has(coverId) && cardCovers.size >= CARD_PHOTOS_MAX) return; // past the cap: its sketch stays
+        cardCovers.add(coverId);
         fetchPlacePhoto(coverId).then(found => { if (active && found) setPhoto(found); }).catch(() => {});
         return;
       }
