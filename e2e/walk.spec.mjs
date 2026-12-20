@@ -1,4 +1,4 @@
-import { test, expect } from "./test.mjs";
+import { test, expect, PAGE_NOW } from "./test.mjs";
 
 const WALK = "/?walk=esplanade-sunset-loop";
 
@@ -149,4 +149,16 @@ for (const [width, textSize] of [[390, 100], [320, 100], [390, 150], [320, 200]]
   expect(fits, "no ellipsis, nothing clipped").toBe(true);
   const box = await page.locator(".arrival-toast").boundingBox();
   expect(box.x >= 0 && box.x + box.width <= width).toBe(true);
+});
+
+// The re-check of pass 3: the pinned noon hid that the flagship walk called Boston Common closed every evening and early
+// morning (P3-2). The pin stays the default; these set the page's time on purpose.
+for (const hour of [7, 22]) test(`Saturday ${String(hour).padStart(2, "0")}:00: Freedom Trail Lite can be started, with Boston Common open`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date(PAGE_NOW.getTime() + (hour - 12) * 3_600_000)); // the pinned Saturday, Boston time
+  await page.goto("/?walk=freedom-trail-lite");
+  await expect(page.locator("#walk-title")).toHaveText("Freedom Trail Lite");
+  await expect(page.getByText("Boston Common is closed")).toHaveCount(0);
+  await page.locator("#sheet .plan-bar").getByRole("button", { name: /^Start (walk|now)$/ }).click();
+  await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
+  await expect(page.locator("#walk-title")).toHaveText("Boston Common");
 });
