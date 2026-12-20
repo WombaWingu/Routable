@@ -112,12 +112,14 @@ test("a walk deleted by keyboard leaves focus on the list's heading, not the pag
 // action and no way to start it, looking just like a saved walk's page where those words delete the walk itself. Its bar
 // is for walking it again; taking it out of your history sits at the end of its page, as on a saved walk (X1).
 const takenOn = { completedAt: "2026-12-12T17:00:00.000Z", miles: 1.5, minutes: 60, stops: 2 };
+const THAT_YEAR = new Date("2026-12-26T17:00:00.000Z"); // for tests that read the day: from January it's "Dec 12, 2026"
 const past = {
   "a catalogue walk": { done: { id: "done-1", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Esplanade", category: "Waterfront", ...takenOn }, customWalks: [] },
   "your own version": { done: { id: "done-2", walkId: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", ...takenOn }, customWalks: [kept["your own version"]] },
 };
 for (const [what, { done, customWalks }] of Object.entries(past)) {
   test(`P3-4: ${what} you took, opened from Profile: Walk it again leads; Remove from your history is at the end of its page`, async ({ page }) => {
+    await page.clock.setFixedTime(THAT_YEAR);
     await page.addInitScript(([done, customWalks]) => {
       if (sessionStorage.getItem("seeded")) return;
       sessionStorage.setItem("seeded", "1");
@@ -206,6 +208,7 @@ const twice = [
 ];
 
 test("a past walk says when you walked it; its confirm names that day; Remove lands back on Profile and says what went", async ({ page }) => {
+  await page.clock.setFixedTime(THAT_YEAR);
   await seed(page, { completions: twice, ranking: ["esplanade-sunset-loop"] });
   await page.goto("/");
   await openFromProfile(page, "Esplanade Sunset Loop", 0); // newest first: Dec 12
@@ -254,6 +257,7 @@ test("a logged walk's delete confirm says its photos and shares go too", async (
 // retired) did nothing when tapped in Profile. Decision 10 keeps past walks, so it opens a view of its own record:
 // no "Walk it again" with no walk to walk, and Remove from your history.
 test("M2: a past walk whose walk no longer exists opens from its record, and can be removed", async ({ page }) => {
+  await page.clock.setFixedTime(THAT_YEAR);
   const gone = { ...twice[0], id: "done-gone", walkId: "custom:gone", title: "Harbor at dusk", area: "Your walk", category: "Custom walk",
     comments: "Windy on the pier", path: [[42.3601, -71.0505], [42.3588, -71.0493]] };
   await seed(page, { completions: [gone], customWalks: [] });
