@@ -1,6 +1,6 @@
-# Routable design rules
+# ontheway design rules
 
-Rules the founder has set for Routable's UI. Each one has its reason and the source. `lib/design-rules.test.mjs` enforces the ones that can be checked in code.
+Rules the founder has set for ontheway's UI. Each one has its reason and the source. `lib/design-rules.test.mjs` enforces the ones that can be checked in code.
 
 ## Color
 
@@ -65,8 +65,8 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
   Why: a city isn't a checklist you can fail (research report, P2/P3); `lib/design-rules.test.mjs` checks the new screens.
 - **A walk's finish ends with "From here": up to two nearby walks and "Pick a day", never a feed or a score.**
 - **Lists are yours to make ("Add to a list" on a walk's page) and never a goal: no sizes, no "x of y", nothing to finish.**
-- **Taste is said in words and can be undone: "Because you liked …" only from walks you hearted or did; Profile's "What Routable has learned" lets you forget each part, and "Not for me" hides a Right now walk for good.**
-- **Never say "people" for a count that isn't people: transitions between stops come from curated walks, so they read "Next on a Routable walk". Catalogue hours say when they were checked.**
+- **Taste is said in words and can be undone: "Because you liked …" only from walks you hearted or did; Profile's "What ontheway has learned" lets you forget each part, and "Not for me" hides a Right now walk for good.**
+- **Never say "people" for a count that isn't people: transitions between stops come from curated walks, so they read "Next on an ontheway walk". Catalogue hours say when they were checked.**
 - **No false social proof: never "popular", "lots of people" or "walks people like most". The glow on a walk's line means one thing, someone has finished it (any account, one is enough), and the key says exactly that; lists it feeds have neutral headings ("Or one of these walks", "Walks to try instead").**
   Why: the founder's rule; `completedUsers > 0` (lib/popular.mjs) counts one finish by anyone, test traffic included. Checked by `lib/design-rules.test.mjs`.
 - **A walk shared by link shows its title, named stops in order, area and duration: never who sent it, the day, a photo or anything private. Stopping sharing kills the link at once.**
@@ -77,6 +77,9 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
 
 ## Copy
 
+- **The app is called "ontheway": one word, all lowercase, also at the start of a sentence. The logo adds the teal dot ("ontheway."). Say "with ontheway" or "from ontheway", never "on ontheway".**
+  Why: the founder renamed the app, with the domain ontheway.one. "Routable" stays only in names nobody reads: folders, branches, the Cloudflare Worker, class names, storage keys and calendar ids. Renaming the storage keys would lose people's walks. Checked by `lib/design-rules.test.mjs`.
+  <!-- 2026-12-20: "there is a new domain ontheway.one. So the new name is ontheway" -->
 - **Headings and form labels name a thing; they're never questions ("Date", "Walking with", "Your favorite stop"), and nothing ends in an exclamation mark. One exception: a confirm before something is deleted may ask, because there the answer is the point ("Remove your Dec 12 walk from your history?"). Buttons are a verb and what you get ("Sign in", "Find a next stop").**
   Why: /design-taste-frontend copy rules: a label says what goes in, a question makes you stop and answer.
 - **No caption or label on a picture.** What a photo shows goes in its alt text; Google's author credit is the one exception (Google requires it).

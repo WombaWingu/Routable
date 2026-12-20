@@ -592,8 +592,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       const stops = chainNearby(start, places.filter(place => INTENT_ICONS[intent].includes(place.icon)));
       if (stops.length < 2) { setBuild({ intent, status: failed ? "error" : "none", mapsLink }); return; }
       setBuild(null);
-      await planFromStart({ stops }, { category: "Nearby places", area: "not a Routable walk", // said under the title
-        description: "Not a Routable walk: nearby places from Google, put in walking order. Their hours and the paths between them aren’t checked." });
+      await planFromStart({ stops }, { category: "Nearby places", area: "not an ontheway walk", // said under the title
+        description: "Not an ontheway walk: nearby places from Google, put in walking order. Their hours and the paths between them aren’t checked." });
     } catch {
       setBuild({ intent, status: "error", mapsLink });
     }
@@ -1403,7 +1403,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     } catch (error) {
       const quota = /quota|RESOURCE_EXHAUSTED/i.test(error?.message ?? "");
       // no fix on where you are: the panel stops claiming "from your location" and the mode chips can't help
-      const noLocation = !origin, denied = noLocation && /is off for Routable|secure connection/.test(error?.message ?? "");
+      const noLocation = !origin, denied = noLocation && /is off for ontheway|secure connection/.test(error?.message ?? "");
       setDirState({ status: "error", noLocation, denied, error: quota ? "Google’s directions limit is used up for today. Try again later, or use Google Maps below."
         : friendlyError(error, "Couldn’t get directions. Try again.") });
     }
@@ -2200,7 +2200,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             onShare={sharedWalk(catalogWalks, walk.id) ? () => shareWalk({ title: walk.title, url: walkLink(window.location.origin, walk.id) })
               // your own and suggested walks have no public link: share the stops as text
               : walk.category === "Logged excursion" ? null
-              : () => shareWalk({ title: walk.title, text: `${{ i: "I’m walking", we: "We’re walking" }[voiceOf(company)] ?? "Walking"} ${walk.stops.map(stop => stop.name).join(" → ")} on Routable` })}
+              : () => shareWalk({ title: walk.title, text: `${{ i: "I’m walking", we: "We’re walking" }[voiceOf(company)] ?? "Walking"} ${walk.stops.map(stop => stop.name).join(" → ")} with ontheway` })}
             legs={legRows} travel={travel} onLegMode={setLegMode}
             onLegSteps={index => legs[index] && ensureLeg(legs[index].from, legs[index].to, modeOf(index))}
             calm={/* a turn coming up: no color cameo */ !navStep || !Number.isFinite(navFollow.metersLeft) || navFollow.metersLeft >= 80}
@@ -2324,7 +2324,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         removed: [...(old.removed ?? []), ...(old.taste?.notFor ?? []).map(id => `notfor:${id}`)] }))}
       onDownload={async () => {
         const json = await exportHistory(signedIn ? client : null, userId, profile);
-        const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([json], { type: "application/json" })), download: "routable-walks.json" });
+        const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([json], { type: "application/json" })), download: "ontheway-walks.json" });
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 4000);
       }}

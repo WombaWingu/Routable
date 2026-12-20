@@ -136,7 +136,7 @@ export function SnapButton({ prompt = null, dare = null, taken = 0, roll = [], o
       await onPhoto(file);
     } catch (failure) {
       setError(failure?.name === "QuotaExceededError"
-        ? "Your phone is out of room for Routable’s photos, so this one wasn’t kept."
+        ? "Your phone is out of room for ontheway’s photos, so this one wasn’t kept."
         : "Couldn’t read that photo. Try taking it again.");
     } finally {
       setBusy(false);
@@ -318,7 +318,7 @@ function FindCard({ find, entry, onFound, location }) {
       onFound(saveFound(find.id, photo));
     } catch (failure) {
       setError(failure?.name === "QuotaExceededError"
-        ? "Your phone is out of room for Routable’s photos, so this one wasn’t kept."
+        ? "Your phone is out of room for ontheway’s photos, so this one wasn’t kept."
         : "Couldn’t read that photo. Try taking it again.");
     } finally {
       setBusy(false);

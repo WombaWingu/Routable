@@ -10,6 +10,7 @@ You are one of five specialists. The main session is the lead: it assigns your t
 
 ## What we're building
 
+- The product is called **ontheway** since 20 Dec 2026 (https://ontheway.one). "Routable" is its old name, kept for folders, branches, agents and storage keys. Never write it in anything people read (`DESIGN.md` › Copy).
 - North star: **a second meaningful walk, voluntarily completed within 30 days of the first.** Not screen time, opens or scores.
 - Loop: Discover → Walk → Notice (optional) → Remember → Return. Each step must be useful with no sharing, no photo, no account.
 - Autonomy over pressure: no streaks, denominators, leaderboards, default notifications, fake social proof, or claims about dopamine. Skipping anything optional costs the user nothing.

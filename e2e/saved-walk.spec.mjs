@@ -284,9 +284,9 @@ test("M2: a past walk whose walk no longer exists opens from its record, and can
 const RECORD_ONLY = "Only your record of this walk is here.";
 const freedom = { ...twice[0], id: "done-ft", walkId: "freedom-trail-lite", title: "Freedom Trail Lite", area: "Downtown", category: "Landmarks" }; // in routes.json, not among the built-in walks
 for (const [what, walkId, says] of [
-  ["a walk you saved, deleted since", "custom:gone", "This walk is no longer in Routable"],
+  ["a walk you saved, deleted since", "custom:gone", "This walk is no longer in ontheway"],
   ["a friend's walk you saved, then let go", "saved:8a6f", RECORD_ONLY], // the Feed may still offer it
-  ["a catalogue walk that was retired", "retired-walk", "This walk is no longer in Routable"],
+  ["a catalogue walk that was retired", "retired-walk", "This walk is no longer in ontheway"],
   ["a friend's or a link's walk", "share:0b9d2f5e-1c2a-4b8e-9f00-123456789abc", RECORD_ONLY],
   ["a suggestion", "preview:abc", RECORD_ONLY],
 ]) test(`B2: ${what}, opened from Profile, says only what's known`, async ({ page }) => {

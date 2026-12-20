@@ -60,7 +60,7 @@ function Learned({ profile, walks, onForgetTaste, onUnhideAll }) {
   const hidden = profile.taste?.notFor ?? [];
   if (!detail.length && !hidden.length) return null;
   return <section className="learned card-block" aria-labelledby="learned-title">
-    <h2 id="learned-title">What Routable has learned</h2>
+    <h2 id="learned-title">What ontheway has learned</h2>
     <p className="learned-note">From walks you hearted or did. It picks “Right now” walks with it, and nothing else.</p>
     {detail.length > 0 && <ul className="learned-list">{detail.map(([category, item]) => <li key={category}>
       <span><strong>{category} walks</strong><small>Because you {item.hearts ? "hearted" : "walked"} {item.example}</small></span>
@@ -625,7 +625,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
       </section>
 
       {(completions.length > 0 || profile.customWalks?.length > 0 || profile.favorites?.length > 0) && (clearing
-        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from Routable (not from your camera roll). It can’t be undone.`}
+        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). It can’t be undone.`}
             action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
             onConfirm={async () => {
               setClearing(false);

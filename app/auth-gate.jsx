@@ -225,7 +225,7 @@ function Welcome({ client, startupError, onGuest, initialMode = null }) {
   return <main className="welcome">
     <WelcomeScene/>
     <section ref={card} className="welcome-card" aria-labelledby="welcome-title" data-enter>
-      <div className="brand"><span><Icon name="route" size={20}/></span>routable<span className="brand-period">.</span></div>
+      <div className="brand"><span><Icon name="route" size={20}/></span>ontheway<span className="brand-period">.</span></div>
       <h1 id="welcome-title" tabIndex={-1}>{creating ? "Create an account" : mode === "signin" ? "Sign in" : "Boston walks, ready to go"}</h1>
       {!mode && <p className="welcome-pitch">Two to five stops, from cannoli in the North End to bookshops in Harvard Square, with the route between them and the nearest T. No account needed.</p>}
       <>
@@ -300,7 +300,7 @@ function NewPassword({ client, onDone }) {
   return <main className="welcome">
     <WelcomeScene/>
     <section className="welcome-card" aria-labelledby="welcome-title">
-      <div className="brand"><span><Icon name="route" size={20}/></span>routable<span className="brand-period">.</span></div>
+      <div className="brand"><span><Icon name="route" size={20}/></span>ontheway<span className="brand-period">.</span></div>
       <h1 id="welcome-title">New password</h1>
       {error && <p className="editor-error" role="alert">{error}</p>}
       <form onSubmit={submit}><fieldset disabled={busy}>

@@ -51,7 +51,7 @@ export function InviteSheet({ client, lobby, people, friends, isOwner, onClose }
     const current = !fresh && link ? link : await setLobbyLink(client, lobby.id, true);
     setLink(current);
     const url = lobbyLink(window.location.origin, current.token);
-    const result = await shareWalk({ title: lobby.title, url, text: `Help me pick the stops for ${lobby.title} on Routable` });
+    const result = await shareWalk({ title: lobby.title, url, text: `Help me pick the stops for ${lobby.title}` });
     setStatus(result === "copied" ? "Link copied" : result === "failed" ? { copy: url } : "");
   });
   const turnOff = () => run("link", async () => { await setLobbyLink(client, lobby.id, false); setLink(null); setStatus(""); });

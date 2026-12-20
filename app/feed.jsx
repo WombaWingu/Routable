@@ -74,7 +74,7 @@ const avatarOf = (urls, path) => ({ src: path ? urls[path] ?? null : null, conta
 function RoutablePicks({ picks, onOpen }) {
   if (!picks?.length || !onOpen) return null;
   return <section className="routable-picks" aria-labelledby="routable-picks-title">
-    <h2 id="routable-picks-title">From Routable</h2>
+    <h2 id="routable-picks-title">From ontheway</h2>
     <p className="routable-picks-note">Walks we picked for this time of year.</p>
     <ul>{picks.map(walk => <li key={walk.id}>
       <button type="button" onClick={() => onOpen(walk.id)}>
@@ -170,7 +170,7 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
         ? <div className="feed-empty" role="status">
             <Icon name="route" size={28}/>
             <strong>Friends isn’t set up yet</strong>
-            <p>This copy of Routable doesn’t have friends and sharing switched on. Walks still work as usual.</p>
+            <p>This copy of ontheway doesn’t have friends and sharing switched on. Walks still work as usual.</p>
             <div><button type="button" className="plan-secondary" onClick={onClose}>Explore walks</button></div>
           </div>
         : <>
@@ -299,7 +299,7 @@ function PersonRow({ person, state, busy, onAdd, onCancel, confirm = null, avata
 function InviteLink() {
   const [copied, setCopied] = useState(false);
   async function invite() {
-    const data = { title: "Routable", text: "Walk Boston with me on Routable", url: window.location.origin };
+    const data = { title: "ontheway", text: "Walk Boston with me", url: window.location.origin };
     try {
       if (navigator.share) await navigator.share(data);
       else { await navigator.clipboard.writeText(data.url); setCopied(true); }
@@ -439,7 +439,7 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
         onShared(share.id, photoPath, audience);
         if (audience === "link") {
           const url = shareLinkUrl(window.location.origin, share.id);
-          const how = await shareWalk({ title: share.title, url, text: `${share.title}, a walk on Routable` });
+          const how = await shareWalk({ title: share.title, url, text: `${share.title}, a walk from ontheway` });
           setCopied(url);
           if (how === "failed") { setError("Shared. Copy the link below to send it."); return; }
         }

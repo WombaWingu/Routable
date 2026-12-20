@@ -31,14 +31,14 @@ const PRICE = {
   PRICE_LEVEL_EXPENSIVE: "$$$", PRICE_LEVEL_VERY_EXPENSIVE: "$$$$",
 };
 
-// One short reason for a suggested route: "Next on a Routable walk" (the engine counts curated walks, not people), else
+// One short reason for a suggested route: "Next on an ontheway walk" (the engine counts curated walks, not people), else
 // "Open now", else the first reason.
 // "Open now" is no reason to visit a park, so it's skipped for outdoor stops.
 function reasonFor(route, typeOf) {
   const first = route.stops[0];
   const outdoors = first && groupOf(typeOf(first.placeId)) === "outdoors";
   const reasons = (first?.reasons ?? []).filter(reason => !(outdoors && reason === "Open now"));
-  return (reasons.some(reason => reason.includes("went here next")) ? "Next on a Routable walk" : null) ?? reasons.find(reason => reason === "Open now")
+  return (reasons.some(reason => reason.includes("went here next")) ? "Next on an ontheway walk" : null) ?? reasons.find(reason => reason === "Open now")
     ?? reasons.find(reason => !reason.endsWith("min walk")) ?? "Nearby";
 }
 
@@ -168,7 +168,7 @@ export function PastWalk({ completion: c, gone, onBack, onRemove, deleteConfirm 
       <ActivityPhotos paths={c.photoPaths} activityId={c.activityId} title={c.title}/>
       {c.path?.length > 1 && <div className="activity-map"><RouteThumb path={c.path}/></div>}
     </section>
-    <p className="past-walk-gone">{gone ? "This walk is no longer in Routable, so it can’t be walked again from here." : "Only your record of this walk is here."}</p>
+    <p className="past-walk-gone">{gone ? "This walk is no longer in ontheway, so it can’t be walked again from here." : "Only your record of this walk is here."}</p>
     <div className="plan-delete-footer">
       <DeleteActivity key={c.id} label="Remove from your history" onDelete={onRemove} {...deleteConfirm}/>
     </div>
