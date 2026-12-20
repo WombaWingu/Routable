@@ -12,8 +12,8 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Live: `aa1925b` on `feat/ontheway` (Op 54), with all the P0 fixes (Op 49), the new name and address (Op 50) and the fix for QA's two delete faults (Op 52). `feat/phase1-engagement` is level with it. Sync and analytics are on `feat/p0-sync`, which has the live release merged in (Op 55). Nothing pushed |
-| Tests | At `aa1925b`: `npm test` 312/312, hook guards 7/7, `npm run e2e` 249/249 and the build pass (QA and lead, mocked, 20 Dec). QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
+| Code | Live: `aa1925b` on `feat/ontheway` (Op 54), with all the P0 fixes (Op 49), the new name and address (Op 50) and the fix for QA's two delete faults (Op 52). `feat/phase1-engagement` is level with it. `feat/ontheway` also has the status-bar fix (`3250ff1`, `09517cb`, Op 56), not live. Sync and analytics are on `feat/p0-sync`, which has the live release merged in (Op 55). Nothing pushed |
+| Tests | At `09517cb` (the status-bar fix): `npm test` 312/312, hook guards 7/7, `npm run e2e` 252/252 and the build pass (lead, mocked, 20 Dec, Op 56). At `aa1925b`, the live release: the same suites (249/249 e2e), QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
 | Deployed | **https://ontheway.one**: the build of `aa1925b`, Cloudflare version `e5ff74d4`, 20 Dec, 20:04 UTC (Op 54). Every file checked against the build. Undo: `wrangler rollback 1294b643-27f9-4387-9e63-fbc2d4c0e3c1`. No database change. The old address stays off (decision 26) |
 | Real world | The user opened ontheway.one on their phone after the deploy, and Google's map showed, with its logo (20 Dec, Op 55). No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
@@ -231,6 +231,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC: `aa1925b`, with the P0 fixes, the delete fixes and the new name (Op 54). The old address stays off (decision 26). You opened it on your phone, and Google's map showed (Op 55).
+  - **Status bar colour** (Op 56): it now follows Appearance. Fixed on `feat/ontheway`, not deployed: it waits for your yes, then a look on your phone.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -257,6 +258,22 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 56 · 2026-12-20 · The phone's status bar follows Appearance
+
+**Reported by the user,** with a screenshot from their phone: the strip at the top of the screen was light above the app in dark mode.
+- **Measured in the screenshot:** the strip is the status bar, 62 pt tall, solid `#E5E3DF`: the light canvas `#F8F7F2`, 8% darker. The dark canvas is `#101820`. The map starts below the strip, so the page doesn't draw there: iOS paints it from the page's theme colour. OpenPWA measured the same layout on iOS 18.6.2: the page's `theme-color` meta, or the manifest's when there's none (openpwa.net, status-bar colour source).
+- **Cause, in two parts,** both shown by a new test before the fix:
+  1. The first-paint script set the theme but not the theme colour. On a phone set to Light, the page loaded with Next's light colour in force, whatever Appearance said.
+  2. On start, the app applied System for a moment before reading the saved choice. Dark on a light phone went dark → light → dark, a flash, and the colour went with it.
+- **Fix** (`3250ff1`, `09517cb`: `lib/theme.mjs`, `app/theme.js`, `app/layout.jsx`): the first-paint script writes the page's only theme colour, from the choice; the layout no longer renders Next's light/dark pair. The app applies nothing until it has read the choice.
+- **Test** (`e2e/theme.spec.mjs`): Dark on a light phone, Light on a dark phone, System on a dark phone. Each keeps one theme and one colour from the first frame, with no hydration error. The original code fails 2 of 3. Each half of the fix alone failed 2 of 3 too, measured while the pair was still rendered. The pair went because, under load, the test caught a frame with its light colour in force before the script ran. The final test passes 30 of 30, ten repeats run four at a time.
+- **Checked** (lead, mocked): `npm test` 312/312, hooks 7/7, `npm run e2e` 252/252, and the build. The build differs from the live one in 22 of 71 files: the pages that carry the script, one script file and the build id. Walk data and images are identical. In the browser pane, the colour was dark from the start, and switching Appearance in Profile changed it at once.
+- **Not checked:** an iPhone. The iOS Simulator needs Xcode, which isn't installed. Unknown: whether iOS repaints the bar as soon as Appearance changes, or only when the app is reopened.
+- **No independent review:** a 10-line change, with a test that fails on the cause and passes on the fix.
+- **Class:** developed. Not deployed.
+
+**Next:** the user's yes to deploy, then a look at the bar on their phone.
 
 ### Op 55 · 2026-12-20 · The sync branch takes in the live release; the analytics wiring starts
 
