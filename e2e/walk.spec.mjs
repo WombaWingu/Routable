@@ -164,12 +164,13 @@ for (const hour of [7, 22]) test(`Saturday ${String(hour).padStart(2, "0")}:00: 
 });
 
 // L3 (re-check of pass 4): the check is about when you'd get to a stop, but the line said "closed right now" for one
-// that's open now and shuts before you'd arrive. It's noon on the pinned Saturday; the second stop is about 50 minutes on.
+// that's open now and shuts before you'd arrive. At noon on the pinned Saturday; the second stop is about 50 minutes on.
 const daily = (from, to) => ({ periods: Array.from({ length: 7 }, (_, day) => ({ open: { day, hour: from[0], minute: from[1] }, close: { day, hour: to[0], minute: to[1] } })) });
 for (const [what, hours, says, never] of [
   ["open now but shut by then", daily([8, 0], [12, 30]), "Corner Museum will be closed by the time you get there.", "closed right now"],
   ["closed now", daily([17, 0], [20, 0]), "Corner Museum is closed right now.", "by the time you get there"],
 ]) test(`L3: a stop that's ${what} is said to be just that`, async ({ page }) => {
+  await page.clock.setFixedTime(saturdayAt(12)); // its own noon, whatever hour the rest of the suite is run at
   const stops = [{ id: "a", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] },
     { id: "b", placeId: "pb", name: "Corner Museum", point: [42.3625, -71.0526], hours }];
   await page.addInitScript(profile => {
