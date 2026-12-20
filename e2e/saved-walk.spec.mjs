@@ -270,3 +270,33 @@ test("M2: a past walk whose walk no longer exists opens from its record, and can
   expect(stored.completions).toEqual([]);
   expect(stored.removed).toContain("done-gone");
 });
+
+// O1 (re-check of pass 4): a logged walk's "Delete walk" was a filled red button beside Modify, louder than anything
+// else on its page. It's now the quiet outlined control at the end of the page, as "Remove from your history" is.
+for (const [w, h, text] of [[390, 844, 100], [320, 568, 200]]) test(`O1: a logged walk's Delete walk is quiet, outlined and last on its page at ${w} wide with ${text}% text`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: h });
+  const stops = kept["your own version"].stops;
+  const logged = { id: "logged:1", title: "Harbor stroll", area: "Waterfront", category: "Logged excursion", symbol: "route", description: "x",
+    stops, path: stops.map(stop => stop.point), activityId: null, photoPaths: [] };
+  await seed(page, { customWalks: [logged], completions: [{ ...twice[0], id: "done-l", walkId: logged.id, title: "Harbor stroll", area: "Waterfront", category: "Logged excursion" }] });
+  await page.goto("/");
+  if (text !== 100) await page.addStyleTag({ content: `html { font-size: ${text}% !important; }` });
+  await openFromProfile(page, "Harbor stroll");
+  const del = page.getByRole("button", { name: "Delete walk" });
+  await del.scrollIntoViewIfNeeded();
+  const look = await del.evaluate(el => {
+    const style = getComputedStyle(el), danger = getComputedStyle(document.documentElement).getPropertyValue("--danger").trim();
+    const probe = document.createElement("i"); probe.style.color = danger; document.body.append(probe);
+    const dangerRgb = getComputedStyle(probe).color; probe.remove();
+    const box = el.getBoundingClientRect();
+    const buttons = [...document.querySelectorAll("#sheet button")];
+    return { border: style.borderTopWidth, background: style.backgroundColor, color: style.color, dangerRgb,
+      last: buttons.at(-1) === el, onTop: document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el };
+  });
+  expect(look.border).toBe("1px");
+  expect(look.background).not.toBe(look.dangerRgb); // not a filled red button
+  expect(look.color).toBe(look.dangerRgb); // its words say it deletes
+  expect(look.last).toBe(true);
+  expect(look.onTop).toBe(true); // clear of the tab bar
+  await expect(page.getByRole("button", { name: "Modify" })).toBeVisible(); // still there, before it
+});

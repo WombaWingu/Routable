@@ -1147,9 +1147,9 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .excursion-detail-card .activity-photos,
 .excursion-detail-card .activity-photo-status { margin-left: 0; }
 .excursion-detail-card .activity-map { margin-top: 10px; }
-.excursion-footer-actions { display: flex; align-items: stretch; gap: 10px; margin-top: 16px; padding: 16px 0 var(--nav-clear); border-top: 1px solid var(--line); }
-.excursion-footer-actions .plan-secondary { flex: 0 0 auto; }
-@media (min-width: 900px) { .excursion-footer-actions { padding-bottom: 8px; } }
+.excursion-footer-actions { display: grid; margin: 16px 0 20px; }
+.plan-delete-footer.is-last { margin-bottom: 0; padding-bottom: var(--nav-clear); } /* no bar below: clear the tab bar */
+@media (min-width: 900px) { .plan-delete-footer.is-last { padding-bottom: 8px; } }
 /* Delete walk at the end of a saved walk's page: quiet (danger text, not a red block) beside the bar's Start walk; its
    confirm keeps the filled Delete */
 .plan-delete-footer { display: grid; margin: 4px 0 16px; padding-top: 16px; border-top: 1px solid var(--line); }

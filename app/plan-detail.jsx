@@ -489,10 +489,15 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
     </section>}
 
 
-    {!walking && loggedExcursion && (onDeleteActivity ?? onDeleteWalk) && <div className="excursion-footer-actions">
-      <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>
-      <DeleteActivity label="Delete walk" onDelete={onDeleteActivity ?? onDeleteWalk} {...confirmText}/>
-    </div>}
+    {/* a walk you logged has no bar: Modify, then deleting it as the quiet last control on its page (O1) */}
+    {!walking && loggedExcursion && (onDeleteActivity ?? onDeleteWalk) && <>
+      <div className="excursion-footer-actions">
+        <button type="button" className="plan-secondary" onClick={() => onFork([])}>Modify</button>
+      </div>
+      <div className="plan-delete-footer is-last">
+        <DeleteActivity label="Delete walk" onDelete={onDeleteActivity ?? onDeleteWalk} {...confirmText}/>
+      </div>
+    </>}
     {/* a walk you saved, or one you took opened from Profile: the bar is for walking it (X1, P3-4); deleting it, or taking
         it out of your history, sits at the end of its page, one tap and its confirm */}
     {!walking && !complete && !loggedExcursion && (onDeleteWalk || onDeleteActivity) && <div className="plan-delete-footer">
