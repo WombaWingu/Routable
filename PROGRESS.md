@@ -12,9 +12,9 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Next: `ca3b7c6` on `feat/ontheway`, the sheet's shade, no bounce and Google's spot icons from zoom 16 (Op 62), tested, not deployed. Live: `13aaffa` (Op 61), with all the P0 fixes (Op 49), the new name and address (Op 50), the fix for QA's two delete faults (Op 52), the theme-color tag (Op 56) and the strip that colours the iPhone's status bar (Op 59). `feat/phase1-engagement` is level with `feat/ontheway`. Sync and analytics are on `feat/p0-sync`, which has the live release merged in (Op 55). Pushed to GitHub on 20 Dec, all but `main` (Op 58) |
+| Code | Live: `ca3b7c6` on `feat/ontheway` (Op 63), with the sheet's shade, no bounce and Google's spot icons from zoom 16 (Op 62), all the P0 fixes (Op 49), the new name and address (Op 50), the fix for QA's two delete faults (Op 52), the theme-color tag (Op 56) and the strip that colours the iPhone's status bar (Op 59). `feat/phase1-engagement` is level with `feat/ontheway`. Sync and analytics are on `feat/p0-sync`, which has the live release merged in (Op 55). Pushed to GitHub on 20 Dec, all but `main` (Op 58) |
 | Tests | At `ca3b7c6` (Op 62): `npm test` 313/313, hook guards 7/7, `npm run e2e` 256/256 and the build pass (lead, mocked, 20 Dec). At `13aaffa` (the status-bar strip): `npm test` 312/312, hook guards 7/7, `npm run e2e` 256/256 and the build pass (lead, mocked, 20 Dec, Op 59). At `09517cb` (the theme-color tag): `npm test` 312/312, hook guards 7/7, `npm run e2e` 252/252 and the build pass (lead, mocked, 20 Dec, Op 56). At `aa1925b`, the live release: the same suites (249/249 e2e), QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
-| Deployed | **https://ontheway.one**: the build of `13aaffa`, Cloudflare version `8baad1d9`, 20 Dec, 21:50 UTC (Op 61). Every file checked against the build. Undo: `wrangler rollback d53eab4c-ae69-474b-bfd2-674f5bca7741`. No database change. The old address stays off (decision 26) |
+| Deployed | **https://ontheway.one**: the build of `ca3b7c6`, Cloudflare version `08ac63e6`, 20 Dec, 22:14 UTC (Op 63). Every file checked against the build. Undo: `wrangler rollback 8baad1d9-afe1-4c99-b4ba-3fb0d96f509a`. No database change. The old address stays off (decision 26) |
 | Real world | The user opened ontheway.one on their phone after the deploy, and Google's map showed, with its logo (20 Dec, Op 55). No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
@@ -231,7 +231,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC, with the P0 fixes, the delete fixes and the new name (Op 54). Live since 20:59 UTC: `09517cb`, which adds the status-bar fix (Op 57). The old address stays off (decision 26). You opened it on your phone, and Google's map showed (Op 55).
-  - **Status bar colour** (Ops 56, 57, 59): the theme-color tag went live (Op 57), but the user's iPhone still showed a light bar. iOS 26 takes the colour from the page's top edge, where Google's grey map sat. The fix is a theme-coloured strip along the top on phones (Op 59): checked on a simulated iPhone and deployed (Op 61). On the user's iPhone it now follows the appearance (Op 61, observed). The user then asked for the Find a walk sheet's shade, and for the sheet to stop showing an empty page when pulled far; both are built with fewer spot icons zoomed out (Op 62), not yet deployed.
+  - **Status bar colour** (Ops 56, 57, 59): the theme-color tag went live (Op 57), but the user's iPhone still showed a light bar. iOS 26 takes the colour from the page's top edge, where Google's grey map sat. The fix is a theme-coloured strip along the top on phones (Op 59): checked on a simulated iPhone and deployed (Op 61). On the user's iPhone it now follows the appearance (Op 61, observed). The user then asked for the Find a walk sheet's shade, and for the sheet to stop showing an empty page when pulled far; both are built with fewer spot icons zoomed out (Op 62) and deployed (Op 63); not yet seen on the user's phone.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -258,6 +258,24 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 63 · 2026-12-20 · Deployed: the sheet's shade, no bounce, fewer spot icons
+
+**On the user's yes** ("Yes, deploy it"), the lead deployed the build of `ca3b7c6` from the main checkout at 22:14 UTC. The commit after it changes only notes.
+- **Live:** Cloudflare version `08ac63e6-00e2-4099-9c87-3d5d292ba4ed`, at 100%. **Undo:** `wrangler rollback 8baad1d9-afe1-4c99-b4ba-3fb0d96f509a`, the version from Op 61.
+- **Before uploading:**
+  - The folder: 71 files, with the dev pages set aside, and no old address.
+  - Against the live build (Op 61's copy, still live), 49 files were identical. The stylesheet differed only by the strip's colour and the no-bounce rule. The two changed scripts differed only by the bar colours and the zoom-16 rule, once the minifier's renamed variables were folded. Pages and payloads differed only by the bar colours in the theme script and the new file names, and the manifest only by its theme colour.
+  - Both dry runs passed, and the addresses showed no change.
+- **Uploaded:** 14 new files; 56 were already on Cloudflare.
+- **After:**
+  - All 70 served files fetched back from ontheway.one match the build: 67 byte for byte, and the 3 HTML pages once Cloudflare's own script is cut out.
+  - Pages revalidate on every load, the stylesheet stays cached, and a missing page returns 404.
+- **No database change, and no change in Google calls.**
+- **Not checked:** the user's iPhone, and Google's icons on the real map.
+- **Class:** deployed. Not yet observed in the real world.
+
+**Next:** the user reopens ontheway from the Home Screen, compares the bar with the sheet, pulls the sheet past both ends, and looks at the map zoomed out and in.
 
 ### Op 62 · 2026-12-20 · The bar takes the sheet's shade, the sheet stops at its ends, fewer spot icons zoomed out
 
