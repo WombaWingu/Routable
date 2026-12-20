@@ -29,6 +29,9 @@ import { tasteDetail } from "../lib/discover.mjs";
 import { earnedBadges } from "../lib/badges.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
 
+// a build that sends usage data says the delete takes it too; the erase is asked either way (decision 1, 20 Dec)
+const USAGE_BUILD = process.env.NEXT_PUBLIC_ANALYTICS === "on";
+
 // Your lists: collections you made, each a list of its walks. Never a goal: no sizes, no "x of y".
 function YourLists({ lists = [], walks, onOpenWalk, onListToggle, onDeleteList }) {
   const [deleting, setDeleting] = useState(null);
@@ -643,7 +646,7 @@ export function ProfilePage({ usageOpen = false, profile, walks, avatarPath, ava
       </section>
 
       {canDelete && (clearing
-        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). It also deletes the usage data sent about you so far. It can’t be undone.`}
+        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll).${USAGE_BUILD ? " It also deletes the usage data sent about you so far." : ""} It can’t be undone.`}
             action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
             onConfirm={async () => {
               setClearing(false);

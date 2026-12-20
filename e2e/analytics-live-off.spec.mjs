@@ -48,3 +48,34 @@ test("without NEXT_PUBLIC_ANALYTICS=on, a whole walk and everything around it se
   expect(logged).toEqual([]);
   expect(await page.evaluate(() => localStorage.getItem("rt2:analytics:q"))).toBeNull();
 });
+
+// Decision 1 (20 Dec): a history delete asks the server to erase usage data even on a build that sends none, since data
+// may have gone earlier or from another device. The confirm says nothing about usage data here, and an erase function the
+// database doesn't have yet (PostgREST 404, PGRST202) is nothing to erase: no failure sentence, no retry.
+test("without NEXT_PUBLIC_ANALYTICS=on, a signed-in history delete still asks the erase once; the confirm doesn't mention usage data", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+  const { authKey, fakeUser, sessionFor } = await import("./fake-supabase.mjs");
+  const me = fakeUser("acct-1"), erases = [], other = [];
+  await fakeSupabase(page, { account: me });
+  page.on("request", request => { if (/log_events|analytics_installs/.test(request.url())) other.push(request.url()); });
+  await page.route(/\/rest\/v1\/rpc\/forget_my_analytics$/, route => { erases.push(route.request().postDataJSON());
+    return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ code: "PGRST202", message: "Could not find the function" }) }); });
+  await page.addInitScript(([key, session, profile]) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
+    localStorage.setItem(key, session); localStorage.setItem("routable-profile", profile); },
+  [authKey, JSON.stringify(sessionFor(me)), JSON.stringify({ owner: me.id, completions: [{ id: "done-1", walkId: "esplanade-sunset-loop",
+    title: "Esplanade Sunset Loop", area: "Back Bay", completedAt: "2026-12-12T17:00:00.000Z", miles: 1.2, minutes: 30, stops: 3, path: [] }] })]);
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Primary navigation" });
+  await nav.getByRole("button", { name: "Profile" }).click();
+  await page.locator(".profile-footer").getByRole("button", { name: "Delete my walk history" }).click();
+  const confirm = page.getByRole("group", { name: "Delete my walk history" });
+  await expect(confirm).toContainText("(not from your camera roll). It can’t be undone.");
+  await expect(confirm).not.toContainText("usage data");
+  await confirm.getByRole("button", { name: "Delete my walk history" }).click();
+  await expect(page.locator(".profile-feed > .plan-notice")).toHaveText("Your walk history is deleted from your account and this browser.");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForTimeout(500);
+  expect(erases).toEqual([{ p_install: null }]);
+  expect(other).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("rt2:analytics:forget"))).toBeNull();
+});
