@@ -1,5 +1,5 @@
 import { test, expect } from "./test.mjs";
-import { fakeSupabase } from "./fake-supabase.mjs";
+import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 // Links at load (review 2026-12-19: D3, N5). Your own walk's page has its id in the address bar, so a reload reopens it;
 // a friend's link that can't open never hides the walk you're on.
 test.use({ viewport: { width: 390, height: 844 } });
@@ -40,3 +40,43 @@ for (const why of ["stopped", "failing"]) {
     });
   }
 }
+
+// D6 (QA pass 3): signed in on a fresh browser, your own walk is only in the account until the first pull lands. Its
+// address waits for that pull before saying it doesn't match; a pull that fails still gets an answer.
+const own = { id: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", symbol: "route", outingId: "row-1", description: "x", stops, path: stops.map(stop => stop.point) };
+async function freshSignedIn(page) {
+  const me = fakeUser("acct-1");
+  const sb = await fakeSupabase(page, { account: me });
+  sb.db.profiles.push({ id: "acct-1", display_name: "Pat", avatar_path: "preset:sailboat", username: "pat" });
+  sb.db.activities.push({ id: "row-1", user_id: "acct-1", name: "Harbor", status: "planned" });
+  await page.addInitScript(([key, session]) => { localStorage.setItem(key, session); localStorage.setItem("routable-guest-mode", "0"); },
+    [authKey, JSON.stringify(sessionFor(me))]); // nothing else in this browser
+  return sb;
+}
+for (const delay of [0, 1500]) {
+  test(`D6: your own walk's address opens on a fresh browser once the account's walks arrive (pull after ${delay} ms)`, async ({ page }) => {
+    const sb = await freshSignedIn(page);
+    sb.db.profile_state.push({ user_id: "acct-1", data: { customWalks: [own] } });
+    if (delay) await page.route(/\/rest\/v1\/profile_state/, async route => {
+      if (route.request().method() === "GET") await new Promise(done => setTimeout(done, delay));
+      await route.fallback();
+    });
+    await page.goto("/?walk=custom:1");
+    await expect(page.getByRole("heading", { name: "Harbor" }).first()).toBeVisible({ timeout: delay + 5000 });
+    await expect(page.locator("#sheet .plan-bar .plan-primary")).toHaveText("Start walk");
+    await expect(page.getByText("That walk link doesn’t match any walk")).toHaveCount(0);
+  });
+}
+test("D6: a fresh browser whose account doesn't have that walk still says so", async ({ page }) => {
+  const sb = await freshSignedIn(page);
+  sb.db.profile_state.push({ user_id: "acct-1", data: { customWalks: [own] } });
+  await page.goto("/?walk=custom:2");
+  await expect(page.getByText("That walk link doesn’t match any walk, so here are all of them.")).toBeVisible();
+});
+test("D6: when the account can't be reached, the address still gets an answer", async ({ page }) => {
+  test.setTimeout(45_000);
+  await freshSignedIn(page);
+  await page.route(/\/rest\/v1\/profile_state/, route => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
+  await page.goto("/?walk=custom:1");
+  await expect(page.getByText("That walk link doesn’t match any walk, so here are all of them.")).toBeVisible({ timeout: 20_000 });
+});

@@ -701,21 +701,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     }).catch(() => { onLinkUsed(userId ?? "guest"); linkFailed("Couldn’t open that walk link. Here are all the walks."); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A link (?walk=<id>) opens that premade walk once the walks have loaded; your own walk's id (its page's address,
-  // reloaded) opens it from your profile (D3): a custom walk, a friend's walk saved for later, a logged walk.
-  const linkHandled = useRef(false);
-  useEffect(() => {
-    if (linkHandled.current || walksStatus === "Loading premade walks…" || !profileLoaded) return;
-    linkHandled.current = true;
-    const id = link?.walk;
-    if (!id) return;
-    dropParam("walk");
-    onLinkUsed(userId ?? "guest");
-    if (sharedWalk(catalogWalks, id)) openWalk(id, false, null, "link"); // at peek: the route on the map is the first thing a link shows
-    else if (customWalks.some(item => item.id === id)) openWalk(id, false, null, "saved");
-    else setWalksStatus("That walk link doesn’t match any walk, so here are all of them.");
-  }, [walksStatus, catalogWalks, profileLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const refreshSharedRoutes = useCallback(async () => {
     if (!client) return;
     const request = ++popularityRequest.current;
@@ -747,6 +732,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Signed in: the account's history joins this browser's once (and again on return), then every change goes up after a
   // short pause. Each is tried three times before the finish card says it couldn't reach the account (§9.5).
   const [historySynced, setHistorySynced] = useState(false);
+  const [pullFailed, setPullFailed] = useState(false); // the account's first pull gave up after its tries (a link stops waiting)
   const [syncTry, setSyncTry] = useState(0); // Try again, or back online: pull and save again
   // A save's state, and which save it is: "Saving…" counts its 3 s from the moment a save starts, never from page load (N1).
   const [sync, setSync] = useState({ state: "idle", id: 0 }); // idle (nothing to save yet) | saving | synced | failed
@@ -769,7 +755,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       setSync(old => ({ ...old, state: "synced" }));
       // another phone added something: show it here too (only when it differs, or this would save forever)
       if (!sameProfile(result, profile)) setProfile(old => mergeProfiles(old, remoteShape(result)));
-    }, () => active && setSync(old => old.state === "saving" ? { ...old, state: "failed" } : old)), historySynced ? 1500 : 0);
+    }, () => {
+      if (!active) return;
+      if (!historySynced) setPullFailed(true);
+      setSync(old => old.state === "saving" ? { ...old, state: "failed" } : old);
+    }), historySynced ? 1500 : 0);
     return () => { active = false; clearTimeout(timer); };
   }, [client, userId, profileLoaded, profile, historySynced, syncTry]);
   useEffect(() => {
@@ -778,6 +768,25 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
   }, [historySynced]);
+
+  // A link (?walk=<id>) opens that premade walk once the walks have loaded; your own walk's id (its page's address,
+  // reloaded) opens it from your profile (D3): a custom walk, a friend's walk saved for later, a logged walk. Signed in
+  // on a fresh browser, your walks are only in the account until its first pull lands, so an id that isn't here yet
+  // waits for that pull (or for it to give up) before it's called a mismatch (D6).
+  const linkHandled = useRef(false);
+  useEffect(() => {
+    if (linkHandled.current || walksStatus === "Loading premade walks…" || !profileLoaded) return;
+    const id = link?.walk;
+    const known = id && (sharedWalk(catalogWalks, id) || customWalks.some(item => item.id === id));
+    if (id && !known && signedIn && !historySynced && !pullFailed) return;
+    linkHandled.current = true;
+    if (!id) return;
+    dropParam("walk");
+    onLinkUsed(userId ?? "guest");
+    if (sharedWalk(catalogWalks, id)) openWalk(id, false, null, "link"); // at peek: the route on the map is the first thing a link shows
+    else if (known) openWalk(id, false, null, "saved");
+    else setWalksStatus("That walk link doesn’t match any walk, so here are all of them.");
+  }, [walksStatus, catalogWalks, profileLoaded, historySynced, pullFailed]); // eslint-disable-line react-hooks/exhaustive-deps
   const [slowSave, setSlowSave] = useState(0); // the save that's been going 3 s
   useEffect(() => {
     if (sync.state !== "saving") return;
