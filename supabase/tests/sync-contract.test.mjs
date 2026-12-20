@@ -92,11 +92,11 @@ function postgrest(session) {
 
 const quiet = { set: () => 0, clear: () => {} };   // cycles run when a test says so
 // skew: this phone's clock reads that many ms behind. serverOffset null: the browser can't read Date (Op 29)
-function device(session, { owner = session.user, storage = memoryStorage(), skew = 0, hooks = {}, install = uuid() } = {}) {
+function device(session, { owner = session.user, storage = memoryStorage(), skew = 0, hooks = {}, flushers = [], install = uuid() } = {}) {
   const client = postgrest(session);
   const now = () => Date.now() - skew;
   const store = createItemStore({ owner, storage, now });
-  const sync = createSync({ client, owner, uid: session.user, store, install, hooks, now, timers: quiet, locks: null, online: () => true, win: null, doc: null, serverOffset: () => null });
+  const sync = createSync({ client, owner, uid: session.user, store, install, hooks, flushers, now, timers: quiet, locks: null, online: () => true, win: null, doc: null, serverOffset: () => null });
   const keys = () => store.entries().filter(([, r]) => !r.d).map(([k]) => k).sort();
   const puts = () => client.log.filter(l => l.what === "put_profile_items").map(l => l.outcomes ?? l.error);
   return { client, store, sync, session, storage, keys, puts, value: k => store.get(k)?.v };
@@ -391,6 +391,61 @@ for (const dropped of [false, true]) {
   ok("P6-2: the second tap's redeem lost at the network: the first's refusal leaves its claim pending and says nothing; the next sync brings the walks",
     /expired/.test(first.error ?? "") && eq(second, { moved: 0, redeemed: null }) && waiting && claimNotice === null && later?.moved === 1 && acct.store.meta().claim === null
     && guest.entries().length === 0, JSON.stringify([first, second, claim, claimNotice, later]));
+}
+
+// ---- P7-1: "Delete my walk history" while an Add is still waiting -------------------------------------------------------
+// redeem: what happened to the Add's own redeem ("lost": it landed, the answer didn't; "unsent": it never got there)
+async function waitingAdd(redeem, { before } = {}) {
+  const s = await account();
+  const G = await newUser({ anonymous: true }), gs = { user: G, anonymous: true };
+  const storage = memoryStorage(), guest = createItemStore({ owner: "guest", storage });
+  const w = uuid(), key = `walk:${w}`;
+  guest.write(key, { value: walk({ startedAt: "2026-12-18T14:00:00Z", completedAt: "2026-12-18T15:00:00Z" }) });
+  await asSession(gs, `insert into public.walk_events (session_id, walk_id, kind, source) values ($1, 'esplanade', 'finished', 'premade')`, [w]);
+  const laptop = device(s), phone = device(s, { storage, flushers: [() => redeemPending({ client: phone.client, store: phone.store, guest })] });
+  phone.store.write("fav:seen", { value: {} });
+  await phone.sync.syncOnce();
+  await before?.(laptop);
+  const real = phone.client.rpc;
+  phone.client.rpc = (name, args) => (name !== "redeem_guest_claim" ? real(name, args) : { then: (res, rej) => (async () => {
+    if (redeem === "lost") await real(name, args);
+    return { data: null, error: { message: "TypeError: Failed to fetch" }, status: 0 };
+  })().then(res, rej) });
+  const add = () => addGuestWalks({ guestClient: postgrest(gs), client: phone.client, guest, account: phone.store });
+  const added = await add();
+  phone.client.rpc = real;
+  await new Promise(r => setTimeout(r, 20));
+  const now = async () => ({ onAccount: (await liveKeys(s.user)).includes(key), onPhone: Boolean(phone.store.get(key)), guest: guest.entries().length, claim: phone.store.meta().claim ?? null,
+    log: (await db.query(`select count(*)::int n from public.walk_events where user_id = $1`, [s.user])).rows[0].n });
+  return { phone, laptop, add, added, now };
+}
+for (const redeem of ["lost", "unsent"]) for (const where of ["laptop", "phone"]) {
+  const t = await waitingAdd(redeem);
+  await t[where].sync.deleteHistory();
+  await t.phone.sync.syncOnce(); await t.phone.sync.syncOnce();
+  const after = await t.now(), again = await t.add();
+  ok(`P7-1: a delete on ${where === "phone" ? "the same phone" : "another device"} cancels an Add still waiting (its redeem ${redeem}): nothing comes back, the walk stays the guest's and can be added again`,
+    eq(t.added, { moved: 0, redeemed: null }) && eq(after, { onAccount: false, onPhone: false, guest: 1, claim: null, log: 0 }) && again.moved === 1, JSON.stringify([t.added, after, again]));
+}
+{
+  const t = await waitingAdd("unsent", { before: laptop => laptop.sync.deleteHistory() });   // the phone hasn't heard it when Add is tapped
+  const waiting = Boolean(t.phone.store.meta().claim);
+  await t.phone.sync.syncOnce(); await t.phone.sync.syncOnce();
+  const after = await t.now();
+  ok("P7-1: an Add tapped after the delete still lands, though this phone hears of the delete only later (it counts from the Add, P6-5)",
+    waiting && eq(after, { onAccount: true, onPhone: true, guest: 0, claim: null, log: 1 }), JSON.stringify([waiting, after]));
+}
+{
+  const t = await waitingAdd("unsent");
+  const real = t.phone.client.rpc;
+  t.phone.client.rpc = (name, args) => (name !== "redeem_guest_claim" ? real(name, args)
+    : { then: (res, rej) => real(name, args).then(async r => { await t.phone.sync.deleteHistory(); return r; }).then(res, rej) });
+  await t.phone.sync.syncOnce();
+  t.phone.client.rpc = real;
+  await t.phone.sync.syncOnce();
+  const after = await t.now();
+  ok("P7-1: the delete lands while the redeem's answer is on its way: the walk still isn't brought here",
+    eq(after, { onAccount: false, onPhone: false, guest: 1, claim: null, log: 0 }), JSON.stringify(after));
 }
 
 // ---- §7.1: a new account keeps the guest's user id -----------------------------------------------------------------------
