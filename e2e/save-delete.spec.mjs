@@ -411,3 +411,40 @@ test("a saved walk's Delete confirm says the walks you took and your photos on t
   expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("routable.walkPhotos.v1"))))).toEqual([harbor.id]); // and they do
   expect(sb.db.activities.map(item => item.id)).toEqual(["act-1"]);
 });
+
+// Re-check of pass 6, item 1 (High): a walk you logged could be walked again. Its new record shared the logged one's account
+// row and photos, so deleting either took both. A logged walk is a memory: nothing starts it.
+const strolled = { ...took, walkId: stroll.id, title: stroll.title, category: stroll.category };
+test("a walk you logged has no help that leads to Start walk", async ({ page }) => {
+  const sb = await withPastWalk(page, strolled, [stroll]);
+  await load(page, sb);
+  await openPastWalk(page, stroll.title);
+  await expect(page.locator("#sheet").getByRole("button", { name: "Delete walk" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /How a walk works|Start walk|Walk it again/ })).toHaveCount(0);
+});
+for (const [what, walk, starts] of [["a walk you logged", stroll, false], ["a walk you saved", harbor, true]]) {
+  test(`at the first stop of ${what}, from its place's Directions, I'm here ${starts ? "starts it" : "isn't offered"}`, async ({ page, context }) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: stops[0].point[0], longitude: stops[0].point[1] });
+    const sb = await withPastWalk(page, { ...took, walkId: walk.id, title: walk.title, category: walk.category }, [walk]);
+    await load(page, sb);
+    await openPastWalk(page, walk.title);
+    await page.locator(".plan-stops").getByRole("button", { name: /Long Wharf/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Directions", exact: true }).click();
+    await expect(page.locator("#directions-title")).toHaveText("To Long Wharf");
+    await expect(page.locator("#sheet")).toContainText(/min/); // the directions have arrived
+    const here = page.getByRole("button", { name: /^I’m here$/ });
+    if (!starts) { await page.waitForTimeout(800); return expect(here).toHaveCount(0); }
+    await here.first().click();
+    await expect(page.getByRole("button", { name: "Walk to Paul Revere Mall" }).or(page.getByRole("button", { name: "Walk to next stop" }))).toBeVisible();
+  });
+}
+test("a logged walk that was in progress before this can't be resumed into a second record", async ({ page }) => {
+  const sb = await withPastWalk(page, strolled, [stroll]);
+  await page.addInitScript(walkId => localStorage.setItem("routable.walkSession.v1.acct-1", JSON.stringify(
+    { walkId, step: 1, arrived: true, skipped: [], run: { activityId: "run-9", startedAt: new Date().toISOString() }, at: Date.now() })), stroll.id);
+  await load(page, sb);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("routable.walkSession.v1.acct-1"))).toBe(null);
+  await expect(page.getByRole("button", { name: /Resume/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Find a walk", level: 1 })).toBeVisible();
+});

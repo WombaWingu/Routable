@@ -486,7 +486,8 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
     </ol>}
 
     {/* Getting there: the T stop is where the group meets, then one Directions button to the first stop */}
-    {!walking && !complete && onHowItWorks && <section className="getting-there" aria-label="Help">
+    {/* none on a walk you logged: the help leads to Start walk, and a logged walk isn't walked again */}
+    {!walking && !complete && !loggedExcursion && onHowItWorks && <section className="getting-there" aria-label="Help">
       {/* the meeting T stop is already in the header ("Meet at Haymarket"): no second line saying it */}
       {onHowItWorks && <button type="button" className="inline-link how-link" onClick={onHowItWorks}>How a walk works</button>}
     </section>}

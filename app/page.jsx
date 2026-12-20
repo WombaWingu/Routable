@@ -346,6 +346,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }, [allWalks, selectedWalkId, profile.completions]);
   const walk = baseWalk;
   const selectedCompletion = selectedCompletionId ? profile.completions.find(item => item.id === selectedCompletionId) ?? null : null;
+  // A walk you logged is a memory, its walk and its history entry in one: nothing starts it again, and a delete takes both.
+  const loggedWalk = walk?.category === "Logged excursion";
   // B2: a past walk opened from its record, and its walk is here now (the walks were still loading): on to its own page,
   // as the same past walk. Focus goes along when it was on that view.
   const pastWalkArrived = view === "past" && allWalks.some(item => item.id === selectedCompletion?.walkId);
@@ -395,7 +397,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // It never moves on by itself; the walker taps Here. Once per stop (a new leg starts it over).
   // Directions to the first stop of the walk you came from: arriving there opens its arrival card, the walk started.
   const firstStopClosed = useMemo(() => walk?.stops.length ? walkAvailability(walk, walkWhen(walk, when)).stops[0] === "closed" : false, [walk, when]);
-  const toFirstStop = view === "directions" && dirFrom === "detail" && walk && step == null && dirTarget
+  const toFirstStop = view === "directions" && dirFrom === "detail" && walk && !loggedWalk && step == null && dirTarget
     && (dirTarget.placeId ? dirTarget.placeId === walk.stops[0].placeId : dirTarget.name === walk.stops[0].name);
   const hereLeg = walkLeg ?? (toFirstStop ? dirLeg : null);
   const [nearHere, setNearHere] = useState(false);
@@ -1230,7 +1232,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     // its walk may still be loading; once the walks and your own have loaded, one that isn't there can't come back
     if (!savedWalk) { if (profileLoaded && walksStatus === "") forget(); return; }
     pendingSession.current = null;
-    if (saved.step >= savedWalk.stops.length) { forget(); return; } // the walk changed
+    if (saved.step >= savedWalk.stops.length || savedWalk.category === "Logged excursion") { forget(); return; } // the walk changed, or can't be walked
     setEnded(saved); // kept either way: Resume is on its page even when a link opens another walk first
     // a reload on the walk's own link (?walk=) is the same walk: still offer it back; a link to another walk wins
     const linked = selectedWalkId ?? linkAtLoad.current;
@@ -1519,7 +1521,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }
 
   async function advance() {
-    if (completing.current) return;
+    if (completing.current || (step === null && loggedWalk)) return; // a logged walk walked again would share its account row and photos
     setSkipToast(null); // moving on: a skip can't be undone from here any more
     markSheet();
     if (step !== null && !arrived) {
