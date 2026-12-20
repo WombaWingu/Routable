@@ -626,6 +626,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const walk = { ...built, id: `preview:${Date.now()}`, title: `${stops[0].name} to ${stops.at(-1).name}`, area: "Suggested for you",
       category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops, straightEstimate: true,
       ...(startWhen && { afterEventAt: startWhen.toISOString() }), ...meta }; // its hours are judged when the event lets out
+    walkOrigin.current = "suggestion"; // its own, never the walk opened before it (P3-8)
     setPreviewWalk(walk);
     changeRoute(walk.id);
     setView("detail");

@@ -176,3 +176,22 @@ test("N2, N3, N10: a friend's link walk resumed after a reload keeps its length,
   await expect.poll(() => origins.length).toBeGreaterThan(1);
   expect(new Set(origins)).toEqual(new Set(["link"])); // N10: never "catalogue"
 });
+
+// P3-8 (re-check of pass 3): a Pick a place walk set no origin of its own, so it took the previous walk's ("link"
+// here, "catalogue" by default). It's a suggestion, in the walk log and in its kept session.
+test("P3-8: a Pick a place walk opened after a link walk is counted as a suggestion", async ({ page }) => {
+  const events = [];
+  await fakeSupabase(page);
+  await page.route(/\/rest\/v1\/walk_events/, route => { events.push(JSON.parse(route.request().postData() || "{}")); return route.fulfill({ status: 201, body: "" }); });
+  await page.goto("/?walk=esplanade-sunset-loop"); // a link walk first
+  await expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop");
+  await page.getByRole("button", { name: "All walks" }).click();
+  await page.getByRole("button", { name: "Pick a place" }).click();
+  await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^To / }).first().click();
+  await walkToStop2(page);
+  expect((await session(page)).origin).toBe("suggestion");
+  await expect.poll(() => events.map(event => event.origin)).toContain("suggestion");
+  expect(events.map(event => event.origin)).not.toContain("link");
+});
