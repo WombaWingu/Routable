@@ -2,13 +2,13 @@
 
 **Date:** 20 December 2026. **Status:** not started. It waits for `fix/p0-integrity` to be reviewed and merged.
 **Plan by** the engineer who built the client's six additions (`feat/p0-sync`, `0cb5e28..8694b8b`). **Decisions by** the lead.
-**Specs:** `docs/designs/2026-12-19-p0-analytics-foundation.md` (the client, events and deletion; newest on `feat/p0-sync`) and `docs/designs/2026-12-20-analytics-screens.md` (the screens and their 40 acceptance criteria).
+**Specs:** `docs/designs/2026-12-19-p0-analytics-foundation.md` (the client, events and deletion; newest on `feat/p0-sync`) and `docs/designs/2026-12-20-analytics-screens.md` (the screens and their 46 acceptance criteria).
 
 ## Decided
 
 1. **The app stops writing `walk_events` in the same deploy.** The analytics spec already says so (§9). If it kept writing, "No usage data is sent" would be false for anyone who switched analytics off. Old rows stay for the download and for "Delete my walk history". Finished walks are in the download's profile anyway. Check that nothing else relied on the guest session that write created at the start of a walk. Switching off inserts in the database is a later production change, with its own yes.
 2. **Only a sign-out someone asks for clears the tester code.** If a session ends by itself, the code stays: pilot testers are guests (decision 17), and it's still the same person's browser.
-3. **An erase the server hasn't confirmed** needs its own words. The designer is adding them to the screens spec (§3.4).
+3. **An erase the server hasn't confirmed** has its own words (screens spec §1 and §3.4, AC-41 to AC-46). The first sentence shows within a second of the walks going. It can't wait for the erase, which may take 15 seconds, and `deleteHistory()` in `lib/sync.mjs` only answers after it.
 4. **Both DESIGN.md changes** in the screens spec (§5) are approved. They land with the screens.
 5. **`app_opened` goes in auth-gate's first effect,** not in `page.jsx`, where the planner remounts once the account resolves and would count it twice.
 
@@ -19,6 +19,15 @@
 - **A guest's Add** (sync wiring) passes the chosen walk ids, never null, while an erase is owed. Null would move the events meant to be erased to the account.
 - **The migration doesn't change.** It passed its dry run on the live database on 20 December.
 - **The database change goes live before the wired build.** Without it, an account's erase has nothing to ask.
+
+## Two faults in today's delete, to fix in commit 4
+
+The designer found them and the lead confirmed them in the code. Both are on the live site.
+
+1. **A guest's old walk log can stay on the server without a word.** If `getSession()` returns an error (offline with an expired session, for example), `onDeleteHistory` (page 2289) treats the guest as having no session and skips the server. `forget_my_analytics` doesn't cover `walk_events`. Do what any failed delete does: nothing is deleted, and it says so.
+2. **The failure sentence says "from your account" to guests,** who don't have one (`lib/profile-sync.mjs` 156).
+
+**When sync is wired:** a guest who has a session goes through `reset_walk_history`, which deletes the old log too. The path for no session doesn't.
 
 ## Where each event is recorded
 

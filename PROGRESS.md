@@ -218,7 +218,6 @@ Product, privacy and cost (after wave 2's directions and specs):
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **Critical reviewer:** can fix pass 6 go live (Op 46)? Then the merge, QA on the merged result, and one deploy, which needs your yes.
   - **Engineer:** four tests that would fail from 26 December, and X1, on `fix/p0-integrity`, in `e2e/` only.
-  - **Designer:** the words for a usage-data erase the server hasn't confirmed yet (Op 47).
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -266,7 +265,11 @@ Template for each entry: requirements · agents · research and sources · alter
 - The app stops writing `walk_events` in the same deploy, as the spec says. Otherwise "No usage data is sent" would be false.
 - Only a sign-out someone asks for clears the tester code.
 - Both DESIGN.md changes were already approved (Op 45).
-- The designer writes the words for "walks deleted, usage data not confirmed yet".
+- "Walks deleted, usage data not confirmed yet" needed words. The designer added them the same day: screens spec §3.4, AC-41 to AC-46.
+
+**Two faults in today's delete,** found by the designer and confirmed by the lead in the code. Both are live, and both get fixed with the wiring:
+- If a guest's session can't be read, their old walk log stays on the server and nothing tells them.
+- A guest whose delete fails is told it couldn't be deleted "from your account".
 
 **The wiring plan** is `docs/plan/2026-12-20-analytics-wiring.md`. A fresh engineer builds it, because this one's context is nearly full. It starts once the fixes are merged. It isn't started earlier, so the tests stay reliable and the 5-hour limit isn't reached again (Op 39).
 

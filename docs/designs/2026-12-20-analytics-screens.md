@@ -75,6 +75,15 @@ Below that, the same in every state:
 
 > It also deletes the usage data sent about you so far.
 
+**After the delete.** The line at the top of Activity in Profile, which says "Deleted Esplanade Sunset Loop." after one walk, now covers a full delete too. Today a full delete that works says nothing.
+
+| | A guest | Signed in, today's delete |
+|---|---|---|
+| The walks are deleted | Your walk history is deleted from this browser. | Your walk history is deleted from your account and this browser. |
+| The server hasn't confirmed deleting the usage data: add | Your usage data couldn’t be deleted just now, so Routable tries again whenever it’s open here. | Your usage data couldn’t be deleted just now, so Routable tries again whenever you’re signed in here. |
+
+In the durability version the first sentence is the done line in §9.4, and only a guest can need the second one: an account's walks and usage data are deleted together, or not at all.
+
 **The refusal line (`CLAIM_REFUSED`).** Change it. "On this phone" is the wrong storage word for a guest's walks (DESIGN.md; durability §9.5), and "add to your account" is what the button says.
 
 | | Words |
@@ -263,6 +272,22 @@ What the team can tell testers (not a screen): "Open your personal link again, o
 
 The new sentence is the same for a guest and an account, today and in the durability version. It's only true if the erase really happens, so it depends on item 6 in section 3.5. The delete changes neither the switch nor whether the line has been seen.
 
+**The walks are deleted, but the server hasn't confirmed deleting the usage data.** The phone is offline, the server failed, or a guest's session couldn't be read. The words are in section 1, and the rest is the same today and in the durability version:
+
+- **Where:** the line at the top of Activity (`notice` in `ProfilePage`). The §9.4 mock draws its done line under the empty Activity, but it was made before this line was built. Use this one, so there's one place.
+- **Look:** the first sentence alone looks as it does after one walk: green, with the check mark. With the second sentence there's no check mark, because not everything is done: `--ink` on `--surface`, at 16px/1.45. Either way it needs 12px above it. Today it touches "Log a past walk".
+- **When:** as soon as the erase answers, or one second after the walks are deleted if it hasn't, because the client waits up to 15 seconds. If the answer is then no, the second sentence joins, as long as the line is still up. In the durability version `deleteHistory()` only answers after the erase, so the screen can't wait for that alone.
+- **Screen readers:** one `role="status"` element, as now. Focus goes to it when it appears, because the button that had focus is gone, and that's what gets it read. If the second sentence joins later, the status reads it out and focus stays where it is.
+- **How long:** as that line does today, until they close Profile or open a walk. No timer. It isn't back after a reload, even if the erase is still owed.
+- **The retry gets through while it's up:** nothing changes, and nothing is announced. The words are about the moment of the delete, so they stay true. So the client doesn't have to report later tries. The cost: nobody is told when it's done. If testers ask, the "Usage data" row is the place to say it, and then the client does have to report it.
+- **What they have to do:** nothing, or open Routable here again if they close it first. There's no button, because Routable already tries by itself.
+- **The question's sentence stays as it is.** It says what the button does, and with a working connection it's true at once. A doubt there would worry everyone, and this line tells the people it happens to.
+- **Where the retry can still fail:** the browser's storage is cleared first, or a guest signs in to an account and the page closes first (analytics spec, §3). The line doesn't go into that. The privacy page has to.
+
+If the walks themselves can't be deleted, nothing is, and the error that's there today shows instead of this line.
+
+I checked the look on a static page with the app's stylesheet, not in the app. It's four lines at 390px, with contrast of 15.8:1 in light and 14.1:1 in dark. At 320px with 200% text it's nine lines for a guest and eleven signed in, so people have to scroll to read it all.
+
 The refusal line is words only. It stays where the sync work puts it.
 
 ### 3.5 What the analytics client has to add
@@ -343,6 +368,12 @@ The refusal line is words only. It stays where the sync work puts it.
 | AC-38 | `CLAIM_REFUSED` and the line in `addGuestWalks` match section 1, and neither says "phone" | no |
 | AC-39 | axe finds nothing in any state above, in light and dark. No sideways scroll at 320px with 200% text, every target at least 44px, no type under 13px | yes |
 | AC-40 | The new words never claim "anonymous", and never say "this device", "verified" or "correct". No heading is a question. No exclamation marks (`lib/design-rules.test.mjs` is the place) | yes, by script |
+| AC-41 | A guest deletes their walk history while `forget_my_analytics` is blocked: the walks go, and the line at the top of Activity holds both guest sentences from section 1, in one `role="status"` element, with no check mark and no button. Focus is on it and it's in view. AC-39 and AC-40 hold for it too | the look only, on a static page |
+| AC-42 | The same when the server confirms, and in a browser that never sent anything: the first sentence alone, with the check mark, and focus on it | no |
+| AC-43 | Signed in, today's delete: the walks go, then `forget_my_analytics` answers 503. The line holds both signed-in sentences | no |
+| AC-44 | The server never answers: one second after the walks are deleted, the first sentence is up. When the request times out the second one joins, and focus doesn't move. If they've left Profile by then, no line comes back | no |
+| AC-45 | The retry gets through while the line is up: no word changes, focus stays, and nothing is announced. Closing Profile, opening a walk or reloading removes the line, and it doesn't come back while the erase is still owed | no |
+| AC-46 | The walks themselves can't be deleted: nothing is, the error that's there today shows, and this line doesn't | no |
 
 ### Only a phone or a person can judge
 
