@@ -148,3 +148,26 @@ ok("P4-10: api_spend_weekly, every all-traffic metric and metric_summary say 'fo
     made.rows[0].j.inserted === 1 && after.made === "self" && after["today+next_up"] === "app" && after["from_here+finish_suggestion"] === "app",
     JSON.stringify({ made: made.rows[0].j, after }));
 }
+
+// --- decision 28 (20 Dec): Right now picks count as recommendations, each walk once per app open ------------------------------
+{
+  const R = await person("recommendations"), install = uuid(), at = 3;
+  const opened = (session, seq, walk_id, source) => ({ ...ev(R, "walk_opened", at, { walk_id, source }), install_id: install, session_id: session, seq });
+  const began = (session, seq, walk_id) => ({ ...ev(R, "walk_started", at, { walk_session: uuid(), walk_id, source_kind: "premade", origin: "discover" }),
+    install_id: install, session_id: session, seq });
+  const shown = (session, seq, surface, count) => ({ ...ev(R, "suggestions_shown", at, { surface, count }), install_id: install, session_id: session, seq });
+  const [s1, s2, s3] = [uuid(), uuid(), uuid()];
+  await db.exec(`delete from public.analytics_events where name in ('walk_opened', 'suggestions_shown')`);
+  await insert([
+    shown(s1, 0, "right_now", 3), opened(s1, 1, "harbor", "discover"), opened(s1, 2, "harbor", "discover"), began(s1, 3, "harbor"),   // opened twice, started: 1
+    shown(s2, 0, "pick_a_place", 3), opened(s2, 1, "preview:abcdefghabcdefgh", "suggestion"), began(s2, 2, "preview:abcdefghabcdefgh"), // 1
+    opened(s2, 3, "north-end", "suggestion"),                                                       // opened, never started: 0
+    shown(s3, 0, "near_me", 2), opened(s3, 1, "esplanade", "catalogue"), began(s3, 2, "esplanade"),  // not a recommendation: 0
+    opened(s3, 3, "harborwalk", "discover"),                                                         // started in another app open only: 0
+    { ...began(uuid(), 0, "harborwalk") },
+  ]);
+  const week = (await db.query(`select date_trunc('week', $1::date)::date::text w`, [dayMinus(at)])).rows[0].w;
+  const row = (await db.query(`select numerator, denominator from analytics.recommendation_acceptance_weekly where week = $1`, [week])).rows[0];
+  ok("decision 28: recommendation acceptance counts Right now (discover) and suggestion opens started in the same app open, each walk once per open, over every suggestion shown",
+    Number(row?.numerator) === 2 && Number(row?.denominator) === 8, JSON.stringify(row));
+}

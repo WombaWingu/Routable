@@ -562,15 +562,17 @@ select f.install_id, f.first_on, today.d - f.first_on as days_observed, s.starte
 from firsts f cross join today left join starts s using (install_id) left join off o using (install_id);
 comment on view analytics.social_conversion_14d is 'v1 2026-12-19 (decided): first shared link opened; any walk started within 14 days. Per browser (install), review F24. Forgeable (re-check L5, P4-10): anyone with the publishable key can add the events it reads, so read it as a lower bound on trouble, never as evidence.';
 
--- recommendation acceptance, per Boston week: suggestion-sourced opens started in the same app open / suggestions shown
+-- recommendation acceptance, per Boston week: recommended walks opened and started in the same app open / suggestions shown.
+-- Recommended: Near me's and Pick a place's suggestions (source suggestion) and Right now's picks (source discover;
+-- decision 28, 20 Dec). Each walk counts once per app open, however often it was opened before its start.
 create or replace view analytics.recommendation_acceptance_weekly as
 select date_trunc('week', e.occurred_on)::date as week,
-  count(*) filter (where e.name = 'walk_opened' and e.props ->> 'source' = 'suggestion' and exists (
+  count(distinct (e.session_id, e.props ->> 'walk_id')) filter (where e.name = 'walk_opened' and e.props ->> 'source' in ('suggestion', 'discover') and exists (
     select 1 from analytics.events_eligible s where s.session_id = e.session_id and s.name = 'walk_started'
       and s.props ->> 'walk_id' = e.props ->> 'walk_id' and s.seq > e.seq)) as numerator,
   coalesce(sum((e.props ->> 'count')::int) filter (where e.name = 'suggestions_shown'), 0) as denominator
 from analytics.events_eligible e where e.name in ('walk_opened', 'suggestions_shown') group by 1;
-comment on view analytics.recommendation_acceptance_weekly is 'v1 2026-12-19 (decided): per Boston week, suggestion-sourced opens started in the same app open, over suggestions shown. Forgeable (re-check L5, P4-10): anyone with the publishable key can add the events it reads, so read it as a lower bound on trouble, never as evidence.';
+comment on view analytics.recommendation_acceptance_weekly is 'v1 2026-12-19 (decided): per Boston week, recommended walks (Near me and Pick a place suggestions, and Right now picks: decision 28, 20 Dec) opened and started in the same app open, each once per app open, over suggestions shown. Forgeable (re-check L5, P4-10): anyone with the publishable key can add the events it reads, so read it as a lower bound on trouble, never as evidence.';
 
 -- decision time: the first start of each app open, ms since the app opened (median and range, no target)
 create or replace view analytics.decision_time_weekly as
