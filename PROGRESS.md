@@ -44,7 +44,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). Never tried on a street | reviewer, 19 Dec |
 | R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. Switching on waits for that review, the wiring, m2's production dry run and a real-iPhone check | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
 | R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; finished walks also keep Google's route line for good, and it syncs to the account (Op 24); off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested | photo researcher, lead (counts), 19 Dec |
-| R13 | Design transformation across all journeys | Partial | Walking researched in depth; six journeys had a light Mobbin pass (19 Dec). Design Arc and SVG Lab are not installed here | lead, 19 Dec |
+| R13 | Design transformation across all journeys | Partial | Mobbin, per the audit (Op 32): walking had 2 calls in phase 0 (22 of 36 screens seen); six journeys had one quick call each; the durability and walking-bar specs 17 each. R3–R6, R10 and R11's screens had none. Design Arc and SVG Lab are not installed here | lead, 19 Dec |
 | R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2) | reviewer, 19 Dec |
 | V | Physical-device and real-world protocol; 10 outside testers | Missing | Two-device procedure written (QA §8); pre-registered metrics and H1–H6 decision rules proposed (researcher §6). Recruitment and the real-walk protocol not written | QA, researcher, 19 Dec |
 
@@ -134,6 +134,7 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
       - **The lead's condition:** it goes in a separate test folder with its own package file, so the app's installs and deploys never download it. The tests run only with `npm run test:pg17`, never in `npm test`.
     - **Option 2:** Homebrew `postgresql@17`. Postgres 17.12, 69 MB compressed with 9 dependencies, installed system-wide and not pinned to the repo.
     - **Option 3: neither.** Concurrency stays untested until the two-device check against real Supabase.
+21. **From the Mobbin audit (Op 32): Mobbin research for the screens that had none.** R11's analytics switch, its note and the tester-code entry come with the analytics wiring, right after the walking bar, and have had no Mobbin research. Neither have R3–R6 and R10. **Recommended:** the researcher runs those Mobbin journeys now. It's read-only work and stops nothing in progress. Waiting on you.
 
 Product, privacy and cost (after wave 2's directions and specs):
 9. Sync design: per-item rows, now specified (`docs/designs/2026-12-19-p0-sync-foundation.md` §14, Op 9).
@@ -181,18 +182,8 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - **Resumed on 19 Dec** after a pause at the usage limit. QA had already committed its two assertion updates (`5c0fa02`).
-  - engineer: fix pass 4 on `fix/p0-integrity`, tests first:
-    - first P3-1, deleting a saved walk erasing your history (Op 28);
-    - then QA's K1, D6, O6, O7, O4 and the focus after a delete (Op 26);
-    - then the reviewer's P3-2 to P3-10, the evening tests and the random ids (Op 28).
-
-    After that, a last check, and the branch merges;
-  - sync engineer: three follow-ups on `feat/p0-sync` (Op 29), tests first:
-    - "failed" only after failed attempts;
-    - enrolled codes skip the visitor pool;
-    - server time from each save's reply.
-
-    Then F17, decided (decision 20): it installs `embedded-postgres` in a separate test folder and writes the two-connection tests. Then the critical reviewer reviews `2bc65a3..HEAD`. Wiring waits for the merge and the walking bar.
+  - critical reviewer: re-check of fix pass 4 on `fix/p0-integrity` (`5c0fa02..f66ac51`, Op 31). Then QA's last check, and the branch merges;
+  - critical reviewer: the first review of the sync client, its follow-ups and F17 on `feat/p0-sync` (`2bc65a3..c5a2d4c`, Op 30). Wiring waits for the merge and the walking bar.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -217,6 +208,104 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 32 · 2026-12-19 · Mobbin usage audit (your request)
+
+- **Asked:** an audit of actual Mobbin use across the Super Plan operation, journey by journey. It had to separate Mobbin from web research, prior knowledge and inference. The lead built it from the transcripts while the builds went on; nothing was stopped or restarted.
+- **Output:** `docs/reviews/2026-12-19-mobbin-usage-audit.md`.
+- **Findings:**
+  - **57 Mobbin calls in all.**
+    - 8 by the lead in session 1, before the team existed.
+    - 49 by four agent runs in session 2: the researcher twice and the designer twice.
+    - None by the lead in session 2, the engineers, the reviewers or QA.
+  - **Screens seen:** 529 of the 864 screens listed came back as preview images (61%). Nobody opened full-size screens.
+  - **Links:** all 105 Mobbin links in the team's docs match results returned to the agent that wrote the doc.
+  - **What's live:** two Mobbin-informed changes, phase 0's walking framing with the Next turn placement, and Next up. Everything else is specified, or built on unmerged branches.
+  - **No Mobbin research at all:** R3, R4, R5, R6, R10, R11's screens, R12, and the fix branch's UI changes.
+- **Corrections made:**
+  - R13's row in the register.
+  - A dated note in the durability spec §3: its flows were "complete" but were in fact seen in part, 183 of 299 screens.
+  - A dated note in the journey research's Discovery section: the live count and removable chips it proposed were already built.
+  - The Super Plan's four Mobbin links are your research. The team opened one of them.
+- **Proposed:** decision 21.
+
+### Op 31 · 2026-12-19 · Fix pass 4 on `fix/p0-integrity`
+
+- **Engineer** (`5c0fa02..f66ac51`, 19 commits, one per item, tests first). Nothing pushed, mock-only, QA's `e2e/qa-p0-*` files untouched.
+  - **QA's items:**
+    - K1 (`8f91a8e`);
+    - the focus after a keyboard delete (`731166f`);
+    - D6 (`04703d2`);
+    - O6 (`fa117f6`): the deletion marker is written before the server delete;
+    - O7 (`e5b151b`);
+    - O4 (`b7df39d`);
+    - a link's failure line that now stays (`f5aeee2`).
+  - **The reviewer's items:**
+    - P3-1 (`9362d24`): deleting a saved walk keeps the walks you took on it;
+    - P3-2 (`8c26be8`): Boston Common is open 06:00–23:30 every day, from the City of Boston's park rules. Only hours changed;
+    - the evening and early-morning tests (`2e97634`);
+    - P3-3 (`0707adb`): at most 12 list-card photos per page load, in production too. Discover now costs $0.288 at noon, 07:00 and 22:00, and for the whole list;
+    - P3-8 (`f4ff2a7`);
+    - P3-4 (`8fc2cc2`): a past walk gets Modify, Walk it again, and a quiet "Remove from your history";
+    - P3-5 (`b402f84`), P3-7 (`1c80226`), P3-9 (`9ca3203`) and P3-10 (`d8faf36`);
+    - random ids (`b0c1cb9`);
+    - the N2 residual (`f66ac51`).
+  - **Known limits, per the engineer:**
+    - "Charlestown" breaks mid-word at 320 px and 200% text;
+    - deleting a saved walk still drops it from ranking and favourites;
+    - in live mode, the place profile still shows the visitor centre's Google hours;
+    - the photo cap is per page load;
+    - on a past walk, "Get directions" still starts the walk;
+    - two Profile items run 34 px past the edge at 320 px and 200% text.
+- **The lead's verification** on a clean copy of `f66ac51`:
+  - clean tree, secret scan 0, QA's files unchanged;
+  - `npm test` 302/302, plus hooks 7/7;
+  - `public/routes.json` changes 28 values, all of them `hour` or `minute`.
+- **Reported by the engineer only:** the build passes, and `npm run e2e` gives 167/167 in 2.3 min.
+- **The lead's calls on the engineer's questions:**
+  - **Boston Common's hours:** keep the City's rule, the official source. Repointing the stop to the park's own place needs a billed live Google route regeneration. It isn't needed now, and would need your yes.
+  - **Discover cost:** keep the 12-photo cap as a guard under the $0.30 ceiling. Going further is decision 13.
+  - **Deleting a saved walk** keeps the walks taken on it. That was already decided in Op 28, under decision 10.
+  - **Merge:** the lead merges after the re-check and QA's last check. Pushing needs your yes.
+- **Next:** the critical reviewer re-checks `5c0fa02..f66ac51` (running), then QA's last check, then the merge.
+
+### Op 30 · 2026-12-19 · Sync follow-ups, and F17: concurrency tests on a real Postgres 17.12
+
+- **Sync engineer** (`feat/p0-sync`, `a7a1eaf..c5a2d4c`, 4 commits, tests first). Nothing pushed, no production access.
+  - **`64412b2`:** a slow save is never a failure.
+    - A new `slow` state shows "Saved on this phone. Still saving to your account…" from 3 s.
+    - `failed` needs three failed attempts, and time alone never sets it.
+  - **`41fb6fb`:** enrolled codes skip the visitor pool too (m2, edited in place). The cap is the code's own 3,000 a day, else the visitors' 10,000, else the guests' 30,000.
+  - **`b532871`:** the device learns server time from each put (m1, edited in place).
+    - `put_profile_items` returns `server_now` on every row.
+    - The `Date` header still wins when the browser can read it. With no offset learned, the device's clock is used as it is.
+    - Contract test T5c was restructured, and is stricter: an item made before the reset goes, and one made after it lands.
+  - **`c5a2d4c`:** F17 (decision 20).
+    - **Folder:** `supabase/pg17/`, with its own package file and lock:
+      - embedded-postgres 17.12.0-beta.19 and pg 8.23.1;
+      - 24 packages, all from registry.npmjs.org, each with a sha512 hash.
+    - **Root changes:** only the `test:pg17` script, plus a `.gitignore` entry for the nested `node_modules`.
+    - **Install:** with `--ignore-scripts` and a scratch npm cache.
+      - 124.1 MB downloaded, of which the binary is 119.3 MB; 313 MB on disk.
+      - The binary reports 17.12.
+      - The install script only makes links from a list, which is empty on darwin-arm64, so it wasn't run.
+    - **Tests:** 7/7, three runs. Each of six deliberate breaks fails its case. The trigger's lock is a backstop that no case can show on its own.
+  - **Measured:** 8 simultaneous calls with 50 events left in a pool went 350 over. The worst case is (calls − 1) × min(left, 100). m2 and the analytics spec record this as a known limit.
+- **The lead's verification** on a clean copy of `c5a2d4c`:
+  - clean tree, stash 0, no `app/` file changed, no binaries;
+  - the secret scan's two hits are the role name `service_role` in the test harness;
+  - `npm test` 568/568, plus hooks 7/7;
+  - SQL 191/191 in file order and in production order;
+  - `npm run test:pg17` 7/7, with no server left afterwards.
+- **Reported by the engineer only:**
+  - the build passes;
+  - e2e on port 3411 with a fake Supabase: 43 passed, 4 failed.
+    - Three are the time-of-day checks, which the fix branch's evening tests fix.
+    - The fourth, the share-revoked spec, passed 3/3 on its own, so it's a flake.
+- **The lead's calls:**
+  - The question of the pools going over goes to the reviewer first: accept it for a pilot of about 10 people, or lock each pool.
+  - m1 and m2 are still unapplied. Applying them needs your yes, after the review and a dry run.
+- **Next:** the critical reviewer reviews `2bc65a3..c5a2d4c` (running). It's the first review of the sync client.
 
 ### Op 29 · 2026-12-19 · Sync client (device side) and the analytics review's fixes
 

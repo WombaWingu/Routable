@@ -81,6 +81,8 @@ There are five moments, each on a phone in the street or right after:
 
 Sources are Mobbin iOS and web journeys viewed on 19 Dec 2026 (complete flows unless marked). **Observed** means seen in the screens. **Inferred** means my reading of why.
 
+> **Correction (lead, 19 Dec, Mobbin audit):** not complete flows. Mobbin sends back only some of each flow's screens as preview images. These 17 calls listed 299 screens and returned 183, so most flows here were seen in part. See `docs/reviews/2026-12-19-mobbin-usage-audit.md` §4.3, §4.5 and §5.
+
 ### Activities that end early or get interrupted
 - **Strava, "Completing an activity"** ([flow](https://mobbin.com/flows/43164ca7-ef57-4eab-a081-8c12407234bc)). Observed: Pause leads to a save form with Resume. A 0.01 km, 10-second run is saved and listed with its real figures. **"Cropping an activity"** ([flow](https://mobbin.com/flows/c2eaae31-3f66-4e5c-869a-5cfb2d6589ab)) trims the start and end afterwards.
 - **AllTrails, "Completing a trail"** ([flow](https://mobbin.com/flows/0e8b3765-acf9-46a0-8c75-7ac38d7fe42e)) and **"Completing an activity"** ([flow](https://mobbin.com/flows/f0eadf6b-c4ea-4851-91d8-51b6b076edf0)). Observed: Pause opens a "Finished with your activity?" sheet showing actual 0.1 km and 5 min, with "Yes, I'm done" and Resume. The recap is a separate record from the trail it's linked to.
