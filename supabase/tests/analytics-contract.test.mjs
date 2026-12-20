@@ -39,7 +39,8 @@ for (const id of ["esplanade", `logged:${u}`, `custom:${u}`, `share:${u}`, `save
 
 const results = [];
 const send = async (events, token) => { const r = (await as(token, `select public.log_events($1::jsonb) j`, [JSON.stringify(events)])).rows[0].j; results.push(r); return r; };
-const storage = (() => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })();
+const told = ["rt2:analytics:told", "1"];   // the first-launch line was seen, so events may go
+const storage = (() => { const m = new Map([told]); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })();
 const device = createAnalytics({ storage, send, enabled: () => true, session: async () => ({ userId: ids.A, token: ids.A, anonymous: false }), link: async () => {}, warn: () => {} });
 storage.setItem("rt2:tester", "kqzmvxwpta"); storage.setItem("rt2:internal", "1");
 const kept = shapes.filter(([name, props]) => device.track(name, props));
@@ -54,7 +55,7 @@ ok(`every event shape the device builds (${shapes.length + 1}, all ${Object.keys
 
 // a visitor's events go without a session; the walk and memory events wait
 const visitorResults = [];
-const visitor = createAnalytics({ storage: (() => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })(),
+const visitor = createAnalytics({ storage: (() => { const m = new Map([told]); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })(),
   send: async (events, token) => { const r = await send(events, token); visitorResults.push([token, r]); return r; }, enabled: () => true, session: async () => null, warn: () => {} });
 const visitorShapes = shapes.filter(([name]) => !NEEDS_SESSION.includes(name)).slice(0, 60);
 visitorShapes.forEach(([name, props]) => visitor.track(name, props));
@@ -91,7 +92,7 @@ ok(`the device's prop check agrees with private.analytics_event_ok on ${cases.le
 const hashed = [];
 for (let i = 0; i < 900; i++) hashed.push(await analyticsWalkId({ id: `custom:${1766170927512 + i}`, stops: [{ id: `google:${i}` }, { id: `osm:${i * 7}` }] }));
 const m4 = [];
-const second = createAnalytics({ storage: (() => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })(),
+const second = createAnalytics({ storage: (() => { const m = new Map([told]); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })(),
   send: async (events, token) => { const r = await send(events, token); m4.push(r); return r; }, enabled: () => true,
   session: async () => ({ userId: ids.B, token: ids.B, anonymous: false }), link: async () => {}, warn: () => {} });
 hashed.forEach(walk_id => second.track("walk_started", { walk_session: uuid(), walk_id, source_kind: "custom", origin: "saved" }));

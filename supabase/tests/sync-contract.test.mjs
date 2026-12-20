@@ -534,7 +534,7 @@ for (const redeem of ["lost", "unsent"]) for (const where of ["laptop", "phone"]
 // already in flight when the person taps delete. The control runs the same steps without the hook.
 async function visitorDeletes(withHook) {
   const install = uuid(), storage = memoryStorage();
-  storage.setItem("rt2:install", install);
+  storage.setItem("rt2:install", install); storage.setItem("rt2:analytics:told", "1");
   let analytics, gate = null, day = bostonDay(new Date(Date.now() - 86_400_000));
   const visitor = device({ user: null }, { owner: "guest", install, hooks: withHook ? { forgetAnalytics: o => analytics.forgetQueued(o) } : {} });
   analytics = createAnalytics({ storage, enabled: () => true, today: () => day, session: async () => null, link: async () => {}, warn: () => {},
