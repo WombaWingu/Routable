@@ -12,8 +12,8 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Branch `feat/phase1-engagement` has all the P0 fixes: `fix/p0-integrity` up to `8701e56`, merged as `5a7f95b` (Op 49). The new name and address are on top of it, on `feat/ontheway` (Op 50). Sync and analytics are on `feat/p0-sync`. Nothing pushed |
-| Tests | With the new name: `npm test` 312/312 plus hook guards 7/7 (lead, 20 Dec). The whole suite and the build haven't run on it yet. QA is testing the fixes at `5a7f95b`, without the new name; on the fix branch `npm run e2e` was 230/230 (engineer, mocked) |
+| Code | Branch `feat/ontheway` has all the P0 fixes (merged as `5a7f95b`, Op 49) and the new name and address (Op 50). QA found two delete faults in it; their fix is on `fix/late-deletes` (Op 51). Sync and analytics are on `feat/p0-sync`. Nothing pushed |
+| Tests | At `e9db15c`, fixes and new name together: `npm test` 312/312, hook guards 7/7, `npm run e2e` 230/230, the build and the main journeys pass (QA, mocked, 20 Dec). QA's own delete tests found two faults the suites had missed (Op 51) |
 | Deployed | **https://ontheway.one**, since 20 Dec (Op 50). It's the same release as before: `b3b531f`'s code with the corrected Boston Common hours, Cloudflare version `1294b643`, 20 Dec, 04:27 UTC (Op 37). It still says Routable, and **none of the P0 fixes are live yet.** The old address stays off (decision 26) |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
@@ -231,7 +231,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **The app moved to ontheway.one and is called ontheway** (Op 50). The old address stays off (decision 26).
-  - **QA:** the merged fixes, `5a7f95b` (Op 49), then the whole suite with the new name. Then one deploy with both, which needs your yes.
+  - **QA says not yet** (Op 51): two delete faults, being fixed on `fix/late-deletes`. Then QA again, and one deploy with the fixes and the new name, which needs your yes.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -259,6 +259,27 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 51 · 2026-12-20 · QA says not yet: two delete faults
+
+**QA,** on `e9db15c`, the fixes plus the new name. Filed verbatim: `docs/reviews/2026-12-20-qa-merged-and-renamed.md`. Everything mocked.
+- **Passed:** 312/312 unit, 7/7 hooks, 230/230 e2e, the build, the main journeys 10/10, 72 screens with the new name, and a browser profile saved by the live release, which opened unchanged.
+- **Verdict: not yet.** Both faults are new in this version. The live release has neither.
+  1. **High:** signed in, a delete that fails after about 1.5 s loses the walk in the browser and the account, while the app says the delete failed (33 of 33 late failures).
+  2. **Medium:** that message is hidden behind the confirm box (8 of 8).
+
+**The lead confirmed both causes in the code.**
+1. `deleteOnline` in `app/page.jsx` marks the walk as deleted before the server answers, and the account sync sends that mark after 1.5 s. The early mark was the lead's own call (`fa117f6`, for O6, a Low). It was wrong.
+2. The confirm box covers the message (`app/styles.css`).
+
+**Why the suites missed them:** their deletes failed at once, never late, and they checked that the message existed, not that it could be seen. The new tests check both.
+
+**Decided (lead): the early mark comes out again.**
+- **Chosen:** a walk is marked and removed only once the server confirms. A reload before the answer shows it again, and it can be deleted again.
+- **Not chosen:** QA's trial, a separate list that never syncs. It stops the late failures, but a reload right after Delete would leave the row, photos and share on the server without a word (QA, 4 of 4).
+- **Later:** the sync wiring has to keep a delete and retry it. That settles O6 and the reload case.
+
+**Next:** the engineer fixes both on `fix/late-deletes`, tests first. QA tests again. Then the deploy question. QA's smaller items go to the next fix pass.
 
 ### Op 50 · 2026-12-20 · The app is now ontheway, at ontheway.one
 
