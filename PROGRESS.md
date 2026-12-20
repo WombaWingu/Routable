@@ -14,7 +14,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 |---|---|
 | Code | Branch `feat/phase1-engagement` has all the P0 fixes: `fix/p0-integrity` up to `8701e56`, merged as `5a7f95b` (Op 49). The new name and address are on top of it, on `feat/ontheway` (Op 50). Sync and analytics are on `feat/p0-sync`. Nothing pushed |
 | Tests | With the new name: `npm test` 312/312 plus hook guards 7/7 (lead, 20 Dec). The whole suite and the build haven't run on it yet. QA is testing the fixes at `5a7f95b`, without the new name; on the fix branch `npm run e2e` was 230/230 (engineer, mocked) |
-| Deployed | **https://ontheway.one**, since 20 Dec (Op 50). It's the same release as before: `b3b531f`'s code with the corrected Boston Common hours, Cloudflare version `1294b643`, 20 Dec, 04:27 UTC (Op 37). It still says Routable, and **none of the P0 fixes are live yet.** The old address is switched off (decision 26) |
+| Deployed | **https://ontheway.one**, since 20 Dec (Op 50). It's the same release as before: `b3b531f`'s code with the corrected Boston Common hours, Cloudflare version `1294b643`, 20 Dec, 04:27 UTC (Op 37). It still says Routable, and **none of the P0 fixes are live yet.** The old address stays off (decision 26) |
 | Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
@@ -215,11 +215,13 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 25. **Let people delete only their usage data, and keep their walks?** To ask once analytics has shipped. Recommended: yes. The server can already do it, so it's one button in the same row.
 
-26. **The old address, routable.boston-routable.workers.dev, is switched off. Turn it back on for a while?** Asked 20 Dec. Recommended: yes.
+26. ~~The old address, routable.boston-routable.workers.dev, is switched off. Turn it back on for a while?~~ **Decided 20 Dec: "Keep it off".** The lead had recommended turning it on. `wrangler.jsonc` already keeps it off.
+    - **Follows from it:** the 11 guests' records on the server, 17 walks among them, can't be opened or deleted any more by the people who made them, because a guest's sign-in lives in their browser on the old address. They belong in the anonymous-user cleanup, which needs its own yes.
+    - **To tidy up, by the founder:** the Google key and Supabase's redirect list can drop the old address.
     - **What's out of reach while it's off:** walks kept only in a browser there, links people already have, and home-screen icons.
     - **Who:** at most 8 accounts and 11 guests. Four accounts and one guest were last there on 19 or 20 December.
     - **How walks move over, with what the app already does:** sign in on the old address, then on ontheway.one. A guest's walks join the account they sign in to (`app/page.jsx:781`). Walk photos and finds stay behind, because they're kept only in the browser.
-    - **What I'd run:** `"workers_dev": true` in `wrangler.jsonc`, then `wrangler triggers deploy`. It changes only that address.
+    - **If it's ever needed after all:** `"workers_dev": true` in `wrangler.jsonc`, then `wrangler triggers deploy`. It changes only that address.
     - **Undo:** the same with `false`.
 
 27. ~~The app's name.~~ **Decided 20 Dec: ontheway**, with the domain ontheway.one ("there is a new domain ontheway.one. So the new name is ontheway"). One lowercase word, as you typed it and like the logo (`DESIGN.md` › Copy).
@@ -228,7 +230,7 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
-  - **The app moved to ontheway.one and is called ontheway** (Op 50). Whether the old address comes back for a while needs your answer (decision 26).
+  - **The app moved to ontheway.one and is called ontheway** (Op 50). The old address stays off (decision 26).
   - **QA:** the merged fixes, `5a7f95b` (Op 49), then the whole suite with the new name. Then one deploy with both, which needs your yes.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and into `fix/p0-integrity`.
 - **Done:**
@@ -283,7 +285,9 @@ Template for each entry: requirements · agents · research and sources · alter
 
 **Also:** two test processes left over from the sync engineer's run on 19 December had used a full core each for almost 17 hours. Stopped.
 
-**Next:** the founder's answer on the old address, QA's report, then the deploy question.
+**The old address:** "Keep it off" (the founder, the same day, decision 26).
+
+**Next:** QA's report, then the deploy question.
 
 ### Op 49 · 2026-12-20 · The walk fixes are merged, and the live site is found switched off
 
