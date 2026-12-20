@@ -2,7 +2,7 @@
 // lib/guest-claim.mjs, driven through a thin PostgREST stand-in, against the real m1 functions (put_profile_items, the
 // pull, reset_walk_history, confirm_file_deletions, begin/redeem_guest_claim) in PGlite. Every case of sync spec §4.4 the
 // device can reach, the delete on both devices (§8), guest to account both ways (§7) and the import (§6).
-// Not covered here: two connections at once (PGlite has one; see the F17 note), Auth itself, Storage's own API.
+// Not covered here: two connections at once (PGlite has one; supabase/pg17, `npm run test:pg17`), Auth itself, Storage's own API.
 import { webcrypto } from "node:crypto";
 import { boot, ok } from "./pglite.mjs";
 import { createItemStore } from "../../lib/item-store.mjs";

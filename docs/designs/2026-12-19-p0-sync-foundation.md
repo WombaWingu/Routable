@@ -1086,7 +1086,7 @@ Three devices, every order of pull and push, real SQL, the prototype merge:
 
 **Risks:**
 1. **The adapter misses a field.** A field missing from `explodeLegacy` or `buildView` silently doesn't sync. *Mitigation:* the round-trip and random-edit property tests (§10), and an `unknown key → setting:` fallback so nothing is dropped.
-2. **Lock behaviour under real concurrency is untested** (review F17). PGlite has one connection, and the production dry run is one transaction. A two-connection test on Postgres 17 needs a Supabase branch or the CLI's local stack (§14). The design needs only per-account ordering, and per-account traffic is a person's own devices, so contention is low. *Mitigation:* the cursor invariant also has a client-side safety net. A full pull from cursor 0 runs once a week; it is one request and repairs anything a skipped row could have missed.
+2. **Lock behaviour under real concurrency** (review F17): now tested on a real Postgres 17.12, opt-in, `npm run test:pg17` (embedded-postgres in `supabase/pg17/`, the founder's yes, decision 20). Two puts on one account take turns and another account's doesn't wait; a pull during an uncommitted put never skips the version that commits late; two creates of one key give `applied` and `conflict`; a reset and a put on one account wait for each other in either order, and a put that hasn't heard the reset lands nothing. The design needs only per-account ordering, and per-account traffic is a person's own devices, so contention is low. *Mitigation:* the cursor invariant also has a client-side safety net. A full pull from cursor 0 runs once a week; it is one request and repairs anything a skipped row could have missed.
 3. **localStorage limits:** about 5 MB, with photos first in line. Safari also deletes a guest's storage after 7 days without a visit (L7). *Mitigation:* the `full` state is loud; `SYNC_GUESTS` and IndexedDB for photo bytes are follow-ups and decisions.
 4. **Old in-memory clients** (home-screen apps on iOS) may live for days. *Mitigation (O1):* after the revoke they show their existing failed-save state, and their local copy is imported at the next open of the new build (§6.2–6.3).
 5. **Email delivery on conversion.** Decided (D1): custom SMTP through a Gmail sender, which Google limits to 500 messages a day. *Mitigation:* §11, step 9 checks delivery before the sync client ships; the 6-digit code covers mail apps that open links in their own browser.
@@ -1130,7 +1130,7 @@ Three devices, every order of pull and push, real SQL, the prototype merge:
 4. Drop the backup after 90 days (step 11). Destructive.
 5. Anonymous-user cleanup (step 12): no longer blocked by F32; it waits until the analytics migration is applied, then needs its own yes from the founder (the lead, Op 20).
 6. Leftover photo files (step 13): the lead removes queued files older than 30 days with the service role.
-7. The two-connection concurrency test on Postgres 17 (review F17): a Supabase branch (paid) or the Supabase CLI's local stack (a Docker download).
+7. The two-connection concurrency tests (review F17) run on a local Postgres 17.12 only when asked (`npm run test:pg17`, after `npm --prefix supabase/pg17 ci --ignore-scripts`); `npm test` doesn't run them, and the app's installs never download it.
 8. Follow-up, not P0: IndexedDB for photo bytes.
 
 The analytics decisions are listed in the companion spec, §9.

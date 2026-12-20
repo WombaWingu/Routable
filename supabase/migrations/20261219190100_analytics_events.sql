@@ -213,7 +213,8 @@ begin
   end if;
   -- one call at a time per caller (pass 4, P4-9): parallel calls each read the caps once, so without it one guest could
   -- pass 300 by about 100 per concurrent call. A visitor is keyed by the batch's first install. The shared pools can still
-  -- overshoot by about 100 per connection; tested on real Postgres with F17, as PGlite has one connection.
+  -- overshoot: N calls from different callers at once can pass one by (N - 1) x min(what's left, 100). Measured on Postgres
+  -- 17.12 (supabase/pg17, F17): 8 calls sent at once with 50 left went 350 over, the worst case.
   perform pg_advisory_xact_lock(hashtextextended('log_events:' || coalesce(me::text, events -> 0 ->> 'install_id', ''), 0));
   if me is null then
     select count(*) into used from public.analytics_events a where not a.had_session and a.received_on = today;

@@ -134,7 +134,7 @@ const erasures = async () => (await q(`select count(*)::int n from private.analy
 }
 
 // --- P4-9: one call at a time per caller, so parallel calls can't each read the caps before the others count ------------------
-// PGlite has one connection, so this shows the lock is taken with the right key; the race itself is tested with F17.
+// PGlite has one connection, so this shows the lock is taken with the right key; the race itself: supabase/pg17 (npm run test:pg17).
 {
   const lockHeld = async (user, events, key) => {
     await db.exec("begin");

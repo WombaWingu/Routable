@@ -1,7 +1,8 @@
 // SQL tests without a database server: PGlite (Postgres 17 compiled to WASM) with Supabase's stand-ins, then every
 // migration in supabase/migrations in order. Stand-ins: the anon/authenticated/service_role roles, auth.uid() and
 // auth.role() read from the request's JWT claims (as PostgREST sets them), a storage stub, and production's default
-// privileges. Not covered here: lock contention (one connection), Auth, Storage and PostgREST themselves.
+// privileges. Not covered here: lock contention (one connection; supabase/pg17 reuses this setup on a real Postgres 17),
+// Auth, Storage and PostgREST themselves.
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -13,11 +14,11 @@ export const migrationFiles = () => readdirSync(MIGRATIONS).filter(f => f.endsWi
 // Not in production yet. Production applies them after everything there, the walk_events cap (stamped 20261219232505)
 // included, though their files sort before it; order "production" (or MIGRATION_ORDER=production) replays that order.
 export const UNAPPLIED = ["_profile_items.sql", "_analytics_events.sql"];
-const ordered = order => order !== "production" ? migrationFiles()
+export const ordered = order => order !== "production" ? migrationFiles()
   : [...migrationFiles().filter(f => !UNAPPLIED.some(u => f.includes(u))), ...UNAPPLIED.map(u => migrationFiles().find(f => f.includes(u))).filter(Boolean)];
 export const migrationSql = name => readFileSync(new URL(migrationFiles().find(f => f.includes(name)), MIGRATIONS), "utf8");
 
-const BOOTSTRAP = `
+export const BOOTSTRAP = `
 create role anon nologin noinherit;
 create role authenticated nologin noinherit;
 create role service_role nologin noinherit bypassrls;
