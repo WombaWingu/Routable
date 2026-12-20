@@ -69,8 +69,10 @@ create policy "own items: change" on public.profile_items for update to authenti
 --    call (the device sends at most 512 KB), and per account 5,000 items and 10 MB (production's one profile: 30, 27 KB).
 --    Deleted items don't count toward the 5,000 (re-review F37); 20,000 rows in all, deleted ones included, keep
 --    create-and-delete from growing the table without end.
+--    Every row carries server_now, the server's clock for this call (the same now() as updated_at and the reset marker's
+--    time), so a device whose browser can't read the Date header still learns its offset (the lead's call, Op 29).
 create or replace function public.put_profile_items(items jsonb, seen_reset bigint default 0)
-returns table (item_key text, outcome text, item_version bigint, item_deleted boolean, item_value jsonb)
+returns table (item_key text, outcome text, item_version bigint, item_deleted boolean, item_value jsonb, server_now timestamptz)
 language plpgsql security invoker set search_path = '' as $$
 declare
   me uuid := (select auth.uid());
@@ -93,11 +95,12 @@ begin
   end if;
   if octet_length(items::text) > 614400 then raise exception 'Send at most 600 KB at once.' using errcode = '22023'; end if;
   perform set_config('routable.write_path', 'rpc', true);
+  server_now := now();
   perform pg_advisory_xact_lock(7301, hashtext(me::text)); -- resets and writes for this account take turns
   select p.version into reset_at from public.profile_items p where p.user_id = me and p.key = 'reset:all';
   if coalesce(reset_at, 0) > coalesce(seen_reset, 0) then
     -- this device hasn't seen the latest "Delete my walk history": nothing it sends lands until it has
-    return query select 'reset:all'::text, 'reset'::text, reset_at, true, null::jsonb;
+    return query select 'reset:all'::text, 'reset'::text, reset_at, true, null::jsonb, server_now;
     return;
   end if;
   select count(*) filter (where not p.deleted), count(*), coalesce(sum(pg_column_size(p.value)), 0) into n_items, n_rows, n_bytes

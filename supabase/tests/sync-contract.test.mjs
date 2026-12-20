@@ -90,11 +90,12 @@ function postgrest(session) {
 }
 
 const quiet = { set: () => 0, clear: () => {} };   // cycles run when a test says so
-function device(session, { owner = session.user, storage = memoryStorage(), offset = null, hooks = {}, install = uuid() } = {}) {
+// skew: this phone's clock reads that many ms behind. serverOffset null: the browser can't read Date (Op 29)
+function device(session, { owner = session.user, storage = memoryStorage(), skew = 0, hooks = {}, install = uuid() } = {}) {
   const client = postgrest(session);
-  const store = createItemStore({ owner, storage });
-  if (offset != null) store.setMeta({ offset });
-  const sync = createSync({ client, owner, uid: session.user, store, install, hooks, timers: quiet, locks: null, online: () => true, win: null, doc: null, serverOffset: () => null });
+  const now = () => Date.now() - skew;
+  const store = createItemStore({ owner, storage, now });
+  const sync = createSync({ client, owner, uid: session.user, store, install, hooks, now, timers: quiet, locks: null, online: () => true, win: null, doc: null, serverOffset: () => null });
   const keys = () => store.entries().filter(([, r]) => !r.d).map(([k]) => k).sort();
   const puts = () => client.log.filter(l => l.what === "put_profile_items").map(l => l.outcomes ?? l.error);
   return { client, store, sync, session, storage, keys, puts, value: k => store.get(k)?.v };
@@ -262,13 +263,14 @@ const walk = extra => ({ status: "completed", walkId: "esplanade", title: "Espla
   const s = await account();
   const resets = [];
   const a = device(s), c = device(s);
-  const b = device(s, { install: "b", offset: 2 * 3_600_000, hooks: { onReset: r => resets.push(r) } });   // this phone's clock is 2 h slow
+  const b = device(s, { install: "b", skew: 2 * 3_600_000, hooks: { onReset: r => resets.push(r) } });   // this phone's clock is 2 h slow
   a.store.write("walk:old", { value: walk({ startedAt: "2026-12-01T15:00:00Z" }) });
   a.store.write("fav:old", { value: {} });
   a.store.write("setting:avatarPath", { value: { v: "preset:fox" } });
   await a.sync.syncOnce();
-  b.store.write("walk:going", { value: walk({ status: "in_progress", startedAt: new Date().toISOString(), device: "b" }) });
+  b.store.write("walk:going", { value: walk({ status: "in_progress", startedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(), device: "b" }) });
   await b.sync.syncOnce(); await c.sync.syncOnce(); await a.sync.syncOnce();
+  const taught = b.store.meta().offset;   // from the put's server_now, less half the round trip
   // a logged walk with a photo in the person's folder, and the walk log
   const act = (await asSession(s, `insert into public.activities (name, status) values ('Harbor loop', 'completed') returning id`)).rows[0].id;
   const path = `${s.user}/${act}/1-harbor.jpg`;
@@ -276,9 +278,16 @@ const walk = extra => ({ status: "completed", walkId: "esplanade", title: "Espla
   await asSession(s, `insert into public.activity_photos (activity_id, storage_path) values ($1, $2)`, [act, path]);
   await asSession(s, `insert into public.walk_events (session_id, walk_id, kind, source) values ($1, 'esplanade', 'finished', 'premade')`, [uuid()]);
 
-  // phone c pushes just as phone a deletes: nothing of c's lands until c has heard the reset
+  // phone c pushes just as phone a deletes: nothing of c's lands until c has heard the reset; what c made before the
+  // delete goes with it, what it made after lands (c learned its clock from its earlier put; Date is hidden)
   let once = true;
-  c.client.before = async what => { if (what === "put_profile_items" && once) { once = false; await a.sync.deleteHistory(); } };
+  c.client.before = async what => {
+    if (what !== "put_profile_items" || !once) return;
+    once = false;
+    await a.sync.deleteHistory();
+    await new Promise(r => setTimeout(r, 20));
+    c.store.write("fav:late", { value: {} });
+  };
   c.store.write("fav:c", { value: {} });
   await c.sync.syncOnce();
   const T = new Date((await db.query(`select updated_at from public.profile_items where user_id = $1 and key = 'reset:all'`, [s.user])).rows[0].updated_at).getTime();
@@ -288,8 +297,10 @@ const walk = extra => ({ status: "completed", walkId: "esplanade", title: "Espla
   ok("§8.1: delete clears the server in one call, then this phone (settings stay), then the photo files at once (removed and confirmed)",
     eq(a.keys(), ["setting:avatarPath"]) && Number(left) === 0 && afterDelete.includes("reset:all") && !afterDelete.includes("walk:old"),
     JSON.stringify([a.keys(), Number(left), afterDelete]));
-  ok("T5c: a phone pushing as the delete lands is refused whole (reset), hears the reset, then lands what it made after it",
-    eq(c.puts(), [["reset"], ["applied"]]) && (await liveKeys(s.user)).includes("fav:c") && !c.keys().includes("fav:old"), JSON.stringify([c.puts(), c.keys()]));
+  const live = await liveKeys(s.user);
+  ok("T5c: a phone pushing as the delete lands is refused whole (reset), hears the reset, drops what it made before it, then lands what it made after it",
+    eq(c.puts(), [["reset"], ["applied"]]) && live.includes("fav:late") && !live.includes("fav:c") && eq(c.keys(), ["fav:late", "setting:avatarPath"]),
+    JSON.stringify([c.puts(), c.keys(), live]));
 
   // phone b was offline through all of it, its clock 2 h slow; it made two more walks meanwhile
   const slow = ms => new Date(ms - 2 * 3_600_000).toISOString();
@@ -297,11 +308,11 @@ const walk = extra => ({ status: "completed", walkId: "esplanade", title: "Espla
   b.store.write("walk:after", { value: walk({ startedAt: slow(T + 60_000) }) });
   await b.sync.syncOnce();
   const server = await liveKeys(s.user);
-  ok("§8.2: the phone that hears later drops what the server had and what it started before the delete; its walk in progress and a walk started after stay, even on a clock 2 h slow (T5d)",
-    eq(b.keys(), ["fav:c", "setting:avatarPath", "walk:after", "walk:going"])
+  ok("§8.2: the phone that hears later drops what the server had and what it started before the delete; its walk in progress and a walk started after stay, even on a clock 2 h slow it learned from a put, not from Date (T5d, Op 29)",
+    Math.abs(taught - 2 * 3_600_000) < 5_000 && eq(b.keys(), ["fav:late", "setting:avatarPath", "walk:after", "walk:going"])
     && ["walk:going", "walk:after"].every(k => server.includes(k)) && !server.includes("walk:before") && !server.includes("fav:old")
     && resets[0]?.T === T && b.store.meta().resetNotice === T,
-    JSON.stringify([b.keys(), server, resets[0]?.removed]));
+    JSON.stringify([taught, b.keys(), server, resets[0]?.removed]));
 }
 
 // ---- §7.2: a guest signs in to an account that has walks ---------------------------------------------------------------

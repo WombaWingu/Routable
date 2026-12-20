@@ -309,7 +309,7 @@ Each call is `rpc('put_profile_items', { items, seen_reset })`. Each item is `{ 
 - `base: null` means "create".
 - `base: n` means "I last saw version n".
 
-The function returns one row per item: `(item_key, outcome, item_version, item_deleted, item_value)`.
+The function returns one row per item: `(item_key, outcome, item_version, item_deleted, item_value, server_now)`. `server_now` is the server's clock for the call (§5.2).
 
 | Outcome | Meaning | The device then |
 |---|---|---|
@@ -442,7 +442,7 @@ syncOnce(owner):
 
 **Right after a guest becomes an account** (§7.1), the device calls `refreshSession()` before its first cycle. Until the token refreshes it still carries `is_anonymous: true`, and `put_profile_items` refuses guests (§3). Supabase's docs say the same ("Refresh the session after linking").
 
-**Server time:** a wrapper around the Supabase client's `fetch` (`createClient(…, { global: { fetch } })`) reads each response's `Date` header and keeps `serverOffset = server − device` in `meta`. Every local record also stores `t`, the device time of its first write plus the offset at that moment. Only the reset rule for items the server never saw reads it (§8.2); nothing else compares times.
+**Server time:** a wrapper around the Supabase client's `fetch` (`createClient(…, { global: { fetch } })`) reads each response's `Date` header and keeps `serverOffset = server − device` in `meta`. A browser may never see that header: the gateway's CORS reply lists no `Access-Control-Expose-Headers` (the lead's check, 19 Dec). So each successful `put_profile_items` also teaches the offset from its `server_now`, taken as the moment halfway between sending and the answer; the `Date` header wins when the browser can read it. With no offset learned yet, the offset is 0: the device clock as it is. Every local record also stores `t`, the device time of its first write plus the offset at that moment. Only the reset rule for items the server never saw reads it (§8.2); nothing else compares times.
 
 **When `navigator.locks` is missing** (Safari before 15.4), the cycle runs without the lock. *shortcut: two tabs may then sync at once, which is wasteful but safe, because the server's compare-and-set and the revision check decide.*
 
@@ -774,9 +774,9 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
 
 **Why the clock here does not reopen D9:**
 - Conflict order never uses time.
-- This one rule needs "started before" for items the server never saw. A constant skew cancels, because the offset is measured from the server's `Date` header at every sync. So a phone 2 h slow still keeps a walk started after the reset (T5d).
-- A device that has never synced has no offset. It treats its items as started after T, so they are kept.
-- The residual error is clock drift since the last sync (seconds) and the `Date` header's 1 s resolution.
+- This one rule needs "started before" for items the server never saw. A constant skew cancels, because the offset is measured at every sync: from the server's `Date` header when the browser can read it, otherwise from each successful put's `server_now` less half the round trip (Op 29). So a phone 2 h slow still keeps a walk started after the reset (T5d), once one put has taught it the offset.
+- A device that has learned no offset yet (it has never put anything, and can't read `Date`) uses its own clock as it is, offset 0 (the lead's call, Op 29). What it made before T goes and what it made after stays, as long as its clock is right; a phone whose clock is wrong and has never put anything can misjudge items near T by that error. Before Op 29 such a device kept everything, which let a reset heard later spare everything an offline phone made before it.
+- The residual error is clock drift since the last sync (seconds), plus the `Date` header's 1 s resolution or, from a put, an asymmetric round trip (at most half of it).
 
 ### 8.3 Also
 
@@ -806,7 +806,7 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
   - `moveNamespace(from, to, { walks, saved })` for the claim step. It writes claimed creates and resolves clashes by kind (§7.2, step 3: the account's plan, ranking and settings win; flags union; same-name lists merge)
   - `unsaved(owner)`: what the guest left on this browser first, then dirty records with titles and stops, other dirty items by count, and memories whose bytes are only here (for the sign-out check, §7.3)
 - **`lib/sync.mjs`:**
-  - `createSync({ client, owner, uid, store })`: the cycle (§5.2), triggers, backoff, the Web Lock (wait once on a miss, F20), the server-time offset from the `Date` header, and reset application (§8.2)
+  - `createSync({ client, owner, uid, store })`: the cycle (§5.2), triggers, backoff, the Web Lock (wait once on a miss, F20), the server-time offset (the `Date` header, else a put's `server_now`), and reset application (§8.2)
   - a state emitter
   - queues for `walk_events` (`upsert(…, { onConflict: "session_id,kind", ignoreDuplicates: true })`, which fixes L10), analytics, and file deletions (§8.1)
 - **`lib/legacy-import.mjs`:** reads `profile_state` once and the local `routable-profile` whenever it exists; imports, then deletes the local key (§6.2–6.3).
