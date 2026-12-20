@@ -191,3 +191,19 @@ test("O6: a walk you took, deleted from its page, stays deleted through a reload
   expect(stored.completions).toEqual([]);
   expect(stored.removed).toContain("done-1");
 });
+
+// P3-5 (re-check of pass 3): after Save the address bar still said ?walk=esplanade-sunset-loop while the page showed your
+// version, so a reload (or iOS reloading the tab) opened the original. Closing the editor stepped back in history and
+// never wrote the new walk's id.
+for (const from of ["a link", "the list"]) test(`P3-5: after Save (opened from ${from}), the address names your version and a reload reopens it`, async ({ page }) => {
+  await fakeSupabase(page);
+  if (from === "a link") await page.goto("/?walk=esplanade-sunset-loop");
+  else { await page.goto("/"); await page.getByRole("button", { name: "See the walks" }).click(); await openEsplanade(page); }
+  expect(await modifyAndSave(page)).toContain("Walk saved.");
+  const [mine] = await walksOnPhone(page);
+  await expect.poll(() => new URL(page.url()).searchParams.get("walk")).toBe(mine.id);
+  await page.reload();
+  await expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop, your version");
+  await page.goBack(); // Back still steps out to the list, not onto the original walk
+  await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
+});

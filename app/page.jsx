@@ -1978,7 +1978,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   };
   useEffect(() => {
     const onPop = () => {
-      if (ignorePop.current) { ignorePop.current = false; return; }
+      if (ignorePop.current) { // our own step back: the entry it lands on gets what's open now (after Save, your version: P3-5)
+        ignorePop.current = false;
+        if (layerHref.current && layerHref.current !== window.location.pathname + window.location.search + window.location.hash)
+          window.history.replaceState(window.history.state, "", layerHref.current);
+        return;
+      }
       const forwardTo = walkIdFromSearch(window.location.search);
       if (pushedLayers.current === 0) { // Forward, onto a walk we'd stepped out of: reopen it, on the entry that's already there
         if (forwardTo && openWalkRef.current) { pushedLayers.current = 1; if (!openWalkRef.current(forwardTo)) pushedLayers.current = 0; }
