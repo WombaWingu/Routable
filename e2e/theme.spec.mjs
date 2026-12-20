@@ -27,7 +27,8 @@ for (const [choice, scheme, want] of [["dark", "light", "dark"], ["light", "dark
     await page.emulateMedia({ colorScheme: scheme });
     await page.addInitScript(record, [THEME_KEY, choice]);
     await page.goto("/");
-    await page.waitForFunction(() => !document.querySelector('meta[name="theme-color"][media]')); // the app applied it
+    // the first-paint script sets data-theme once; the app sets it again (even to the same value) when it applies
+    await page.waitForFunction(() => window.__theme.themes.length >= 2);
     await expect(page.locator("html")).toHaveAttribute("data-theme", want);
     const seen = await page.evaluate(() => window.__theme);
     const themes = [...seen.themes.filter(Boolean), want];
