@@ -359,6 +359,40 @@ const walk = extra => ({ status: "completed", walkId: "esplanade", title: "Espla
     eq(retried, { moved: 0, redeemed: { already: true } }) && again.moved === 0 && eq(again.redeemed, { walk_events: 0, activities: 0, items: 0 }), JSON.stringify([retried, again]));
 }
 
+// ---- P6-2: Add tapped twice. PGlite has one connection, so the calls run whole, in the order two connections would commit them:
+// begin t1, begin t2 (which replaces t1), redeem t1 (refused), redeem t2
+for (const dropped of [false, true]) {
+  const s = await account();
+  const G = await newUser({ anonymous: true }), gs = { user: G, anonymous: true };
+  const acct = device(s);
+  const guest = createItemStore({ owner: "guest", storage: acct.storage });
+  const w = uuid();
+  guest.write(`walk:${w}`, { value: walk({ completedAt: "2026-12-18T15:00:00Z" }) });
+  await asSession(gs, `insert into public.walk_events (session_id, walk_id, kind, source) values ($1, 'esplanade', 'finished', 'premade')`, [w]);
+  const guestClient = postgrest(gs), real = { guest: guestClient.rpc, account: acct.client.rpc };
+  let chain = Promise.resolve(), redeems = 0;
+  const serial = rpc => (name, args) => ({ then: (res, rej) => {
+    const p = chain.then(() => (name === "redeem_guest_claim" && ++redeems === 2 && dropped ? { data: null, error: { message: "TypeError: Failed to fetch" }, status: 0 } : rpc(name, args)));
+    chain = p.catch(() => {});
+    return p.then(res, rej);
+  } });
+  guestClient.rpc = serial(real.guest); acct.client.rpc = serial(real.account);
+  const add = () => addGuestWalks({ guestClient, client: acct.client, guest, account: acct.store });
+  const [first, second] = await Promise.all([add(), add()]);
+  const { claim, claimNotice } = acct.store.meta();
+  if (!dropped) {
+    ok("P6-2: two taps on Add: the first code is refused, the second brings the walks, and no refusal line is left",
+      /expired/.test(first.error ?? "") && second.moved === 1 && claim === null && claimNotice === null && guest.entries().length === 0, JSON.stringify([first, second, claim, claimNotice]));
+    continue;
+  }
+  const waiting = Boolean(claim);
+  acct.client.rpc = real.account;
+  const later = await redeemPending({ client: acct.client, store: acct.store, guest });
+  ok("P6-2: the second tap's redeem lost at the network: the first's refusal leaves its claim pending and says nothing; the next sync brings the walks",
+    /expired/.test(first.error ?? "") && eq(second, { moved: 0, redeemed: null }) && waiting && claimNotice === null && later?.moved === 1 && acct.store.meta().claim === null
+    && guest.entries().length === 0, JSON.stringify([first, second, claim, claimNotice, later]));
+}
+
 // ---- §7.1: a new account keeps the guest's user id -----------------------------------------------------------------------
 {
   const G = await newUser({ anonymous: true });
