@@ -359,8 +359,11 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
     {walking || complete ? null : loggedExcursion
       ? <ExcursionSummary walk={walk} stats={stats}/>
       : <>
+          {/* a walk you took, opened from Profile: which time it was, so two of the same walk can't be mistaken (L4). Above
+              the title, as on a logged walk: below it, it opened under the bar on a phone */}
+          {walkedNote && <p id="walk-walked" className="plan-walked">{walkedNote}</p>}
           <div className="plan-title-row">
-            <h2 id="walk-title" tabIndex={-1}>{walk.title}</h2>
+            <h2 id="walk-title" tabIndex={-1} aria-describedby={walkedNote ? "walk-walked" : undefined}>{walk.title}</h2>
             {onShare && <ShareButton onShare={onShare} title={walk.title} url={typeof window === "undefined" ? "" : walkLink(window.location.origin, walk.id)}/>}
             {onFavorite && <HeartButton on={favorite} onToggle={onFavorite} label={walk.title}/>}
           </div>
@@ -375,8 +378,6 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
           <p className="plan-meta">{meta}</p>
           {/* a friend's link that didn't open brought you back to this walk: why, where you're looking (P3-7) */}
           {linkNote && <p className="plan-link-note" role="status">{linkNote}</p>}
-          {/* a walk you took, opened from Profile: which time it was, so two of the same walk can't be mistaken (L4) */}
-          {walkedNote && <p className="plan-walked">{walkedNote}</p>}
           {onPickDay && <button type="button" className="inline-link pick-day-link" onClick={onPickDay}>
             <Icon name="calendar" size={16}/>{plannedDay ? `Planned for ${planDays(new Date()).find(item => item.key === plannedDay)?.label ?? "a day"} · Change` : "Pick a day"}</button>}
           {onAddToList && <button type="button" className="inline-link pick-day-link" onClick={onAddToList}>

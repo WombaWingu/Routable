@@ -344,6 +344,26 @@ for (const [what, path] of [["its own path", [[42.3601, -71.0505], [42.3610, -71
   });
 }
 
+// Review of pass 5: on a phone, which time you walked it was under the bar when the page opened, so two past walks on the
+// same walk opened to the same screen. It's above the title, as on a logged walk.
+for (const [w, h, text] of [[390, 844, 100], [390, 664, 100], [320, 568, 100], [320, 568, 200]]) test(`a past catalogue walk shows its date when it opens, at ${w}x${h} with ${text}% text`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: h });
+  await seed(page, { completions: twice });
+  await page.goto("/");
+  if (text !== 100) await page.addStyleTag({ content: `html { font-size: ${text}% !important; }` });
+  for (const [nth, day] of [[0, "Dec 12"], [1, "Dec 5"]]) {
+    await openFromProfile(page, "Esplanade Sunset Loop", nth);
+    const [date, title] = [page.locator("#sheet").getByText(`You walked this ${day}`), page.locator("#walk-title")];
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0); // at rest, as it opens
+    await expect.poll(() => readable(date)).toBe(true);
+    await expect(title).toHaveAccessibleDescription(new RegExp(`^You walked this ${day}`)); // focus lands on the title, after it
+    const [dateBox, titleBox, bar] = [await date.boundingBox(), await title.boundingBox(), await page.locator("#sheet .plan-bar").boundingBox()];
+    expect(dateBox.y + dateBox.height).toBeLessThanOrEqual(titleBox.y);
+    expect(bar.y - titleBox.y, "and the title's first line is still there").toBeGreaterThan(28 * text / 100);
+    await page.getByRole("button", { name: "All walks" }).click();
+  }
+});
+
 // Review of pass 5: on a past walk, "Get directions" started the walk. It's the same button as on any walk.
 test("Get directions on a past walk opens directions to its first stop, and Back is still that past walk", async ({ page, context }) => {
   await context.grantPermissions(["geolocation"]);
