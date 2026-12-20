@@ -194,6 +194,12 @@ await db.query(`update private.guest_claims set expires_at = now() - interval '1
 const expired = await fails(() => as(A, `select public.redeem_guest_claim($1)`, [oldToken]));
 const hLeft = (await db.query(`select count(*)::int n from private.guest_claims where guest_id = $1 and claimed_by is null`, [H])).rows[0].n;
 ok("a hand-over lasts 24 hours; an expired one moves nothing", Number(ttl) === 24 && Boolean(expired) && hLeft === 1, `${ttl} h; ${expired}`);
+// P6-1: the redeem landed but its answer was lost, and the phone's retry comes after the 24 h expiry
+await db.query(`update private.guest_claims set expires_at = now() - interval '1 hour' where token_hash = sha256(convert_to($1, 'UTF8'))`, [token]);
+const lateRetry = await fails(() => as(B, `select public.redeem_guest_claim($1) as j`, [token]).then(x => { if (x.rows[0].j?.already !== true) throw new Error(JSON.stringify(x.rows[0].j)); }));
+const lateThief = await fails(() => as(A, `select public.redeem_guest_claim($1)`, [token]));
+ok("P6-1: the account that redeemed hears 'already' even after the expiry; another account still hears 'expired'",
+  lateRetry === null && /expired/.test(lateThief ?? ""), `${lateRetry}; ${lateThief}`);
 const gNow = (await as(H, `select count(*)::int n from storage.objects where name = $1`, [path])).rows[0].n;
 ok("another guest still can't read the moved photo", gNow === 0);
 

@@ -676,7 +676,7 @@ The flow:
 
       Then push.
 4. **Leave:** nothing moves now. The walks stay with this browser's guest, hidden while signed in. The step comes back at the next sign-in on this browser, and sign-out lists them first among what would be lost (D5).
-5. **Retries and double taps:** the redeem is an outbox entry. Redeeming a token again is a no-op that returns `{"already": true}`; another account is refused. The local move writes creates, so repeating it changes nothing.
+5. **Retries and double taps:** the redeem is an outbox entry. Redeeming a token again is a no-op that returns `{"already": true}`, even after the 24 h expiry, so a retry whose first answer was lost still hears it landed (pass 6, P6-1); another account is refused. The local move writes creates, so repeating it changes nothing.
 
 **[PGlite] results:**
 - Moving everything moved `{"items":1,"activities":2,"walk_events":1}`.

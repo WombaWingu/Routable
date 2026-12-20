@@ -292,10 +292,11 @@ begin
     raise exception 'Sign in to your account first.' using errcode = '42501';
   end if;
   select * into claim from private.guest_claims c where c.token_hash = sha256(convert_to(coalesce(p_token, ''), 'UTF8')) for update;
+  -- a retried or double-tapped redeem; before the expiry check, so a retry after 24 h whose first answer was lost still hears it landed
+  if claim.claimed_by = me then return jsonb_build_object('already', true); end if;
   if claim.guest_id is null or claim.expires_at < now() or (claim.claimed_by is not null and claim.claimed_by <> me) then
     raise exception 'That hand-over has expired. Your walks are still on this phone.' using errcode = '22023';
   end if;
-  if claim.claimed_by = me then return jsonb_build_object('already', true); end if; -- a retried or double-tapped redeem
   if claim.guest_id = me or not coalesce((select u.is_anonymous from auth.users u where u.id = claim.guest_id), false) then
     raise exception 'That hand-over isn''t from a guest.' using errcode = '22023';
   end if;
