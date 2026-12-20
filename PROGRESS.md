@@ -162,8 +162,12 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 - **In progress:**
   - **Resumed on 19 Dec** after a pause at the usage limit. QA had already committed its two assertion updates (`5c0fa02`).
-  - critical reviewer: re-check of fix pass 3 on `fix/p0-integrity`, `a52efc4..685e13d` (Op 24). QA has reported (Op 26);
-  - engineer: fix pass 4 on `fix/p0-integrity`, covering QA's K1, D6, O6, O7, O4 and the focus after a delete (Op 26), tests first. The reviewer's findings join it when they arrive. Then a last check, and the branch merges;
+  - engineer: fix pass 4 on `fix/p0-integrity`, tests first:
+    - first P3-1, deleting a saved walk erasing your history (Op 28);
+    - then QA's K1, D6, O6, O7, O4 and the focus after a delete (Op 26);
+    - then the reviewer's P3-2 to P3-10, the evening tests and the random ids (Op 28).
+
+    After that, a last check, and the branch merges;
   - sync engineer: the device side of sync (`lib/sync.mjs` and the rest of spec §5–§8), in new files only, tests first, with a contract test against m1 in PGlite. Wiring waits for the merge and the walking bar. For F17, the engineer finds the lightest local Postgres 17 and reports its download before anything is installed. Then the review's fixes (Op 27), tests first.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -189,6 +193,49 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 28 · 2026-12-19 · Re-check of fix pass 3
+
+- **Critical reviewer** (`fix/p0-integrity`, `a52efc4..685e13d` plus QA's `5c0fa02`). Filed verbatim: `docs/reviews/2026-12-19-p0-fixes-recheck-pass3.md`.
+  - **Verdict: merge after one small fix (P3-1).** Every item in the brief is met, or met with a named residual.
+  - **Status of earlier items:**
+    - **Met:**
+      - the reviewer's own N1, N3–N5, N7–N9, N12, X1 and X2;
+      - QA's D1, D3 (QA's case), D4, T3 and O1–O3;
+      - the lead's calls.
+    - **Partly met:** N2 for recorded stats only; N10 (see P3-8).
+    - **Deferred and no worse:** N11, O4 and L3.
+  - **Delete walk at the end of the page:** accepted. Reaching it takes a scroll, but ending a detail page with its destructive action is a familiar pattern.
+  - **The pinned clock hides two real bugs.** Real-clock runs: 125/125 at noon on Saturday and Monday, 116–120 of 125 at 07:00, 17:30 and 22:00.
+    - The flagship Freedom Trail Lite says Boston Common is closed outside 08:30–16:45, because its stop carries the Visitor Information Center's hours (P3-2).
+    - The discover journey costs $0.312 at 07:00 and 22:00, over its $0.30 ceiling (P3-3).
+  - **New findings:**
+    - **P3-1 (High):** deleting a saved walk also erases every walk you took on it from your history. For an account, the loss syncs everywhere. X1 made this reachable.
+    - **P3-4:** a past walk opened from Profile has a red "Delete walk" as its main action and no Start walk. The same words mean something different on the saved walk's page.
+    - **P3-5:** right after Save, the address bar still shows the original walk.
+    - **P3-6 (QA's D6):** your own walk's link on a fresh browser never recovers.
+    - **P3-7:** a friend's link that fails mid-walk shows no message on screen.
+    - **P3-8:** Pick a place walks inherit the previous walk's origin (analytics only).
+    - **P3-9:** the profile picture refusal still lands off-screen at 320.
+    - **P3-10:** on desktop the confirm sits 4 px under the bar.
+    - **Ids built from `Date.now()`** leak the time of day into analytics (F8), and they collide under the pinned clock.
+  - **Scores (0–4):**
+    - reliability 2;
+    - accessibility 3;
+    - visual 3;
+    - decision quality 2;
+    - emotional clarity 2;
+    - privacy, cost and performance 3.
+- **The lead's calls:**
+  - **P3-1:** deleting a saved walk always keeps the walks you took on it. Fix pass 4 does this first, test first. The reviewer framed it as a question for you, but silently losing someone's history is never right.
+  - **P3-2:** the Boston Common stop gets the park's hours, from a public source, not the visitor centre's. The engineer lists any other stop whose hours conflict across plans. Whether Google's hours may be stored at all is still decision 13.
+  - **P3-3:** the discover journey stays within $0.30 at every hour, because it never loads more than 12 cards' details and photos. Decision 13 (no Google photos on the list) would remove most of the cost.
+  - **Evening and early-morning tests:** the flagship walk can be started, and discover stays within budget at its worst hour.
+  - **Also in fix pass 4:**
+    - P3-4: a past walk's main action becomes Walk it again, and its delete says what it deletes;
+    - P3-5, P3-7, P3-8, P3-9 and P3-10;
+    - `crypto.randomUUID()` instead of ids built from `Date.now()`.
+  - **Then:** the reviewer gives fix pass 4 a last check, and the branch merges.
 
 ### Op 27 · 2026-12-19 · Review of the analytics client module and the re-check's fixes
 
