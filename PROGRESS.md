@@ -42,7 +42,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). It reaches the archive too: a photo taken while the cameo is up is filed as that colour and counted as caught (`app/plan-detail.jsx:297`, `lib/your-boston.mjs`; checked by the lead, Op 36). Never tried on a street | reviewer, researcher, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. **Reviewed (Op 33):** fit to switch on after three fixes. **Fixed (Op 35);** re-check running. Switching on waits for the re-check, the wiring, m2's production dry run and a real-iPhone check. **Mobbin (Op 36):**
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. **Reviewed (Op 33):** fit to switch on after three fixes. **Fixed (Op 35).** **Re-checked (Op 38):** fit to switch on once m2 is applied and the wiring and the iPhone check pass. Switching on waits for the re-check, the wiring, m2's production dry run and a real-iPhone check. **Mobbin (Op 36):**
 <br>- the switch and the code row can't live in the Profile footer, which shows only once there's history;
 <br>- the switch has four states;
 <br>- never say "anonymous" | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
@@ -204,7 +204,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - **Resumed on 19 Dec** after a pause at the usage limit. QA had already committed its two assertion updates (`5c0fa02`).
   - **Quality engineer:** the last check of `f66ac51` (Op 34). Then `fix/p0-integrity` merges into `feat/phase1-engagement`.
   - **Engineer:** fix pass 5 on `fix/p0-integrity` (Op 34), tests first.
-  - **Critical reviewer:** re-check of `feat/p0-sync` `c5a2d4c..26400b7` (Op 35). Wiring waits for the merge and the walking bar.
+  - **Sync engineer:** P6-1 to P6-5 from the pass-6 re-check (Op 38), tests first. Then the reviewer re-runs its P6 probes, and then the m1 and m2 dry run, which needs your yes. Wiring waits for the merge and the walking bar.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and fix pass 5 merges it into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -230,6 +230,40 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 38 · 2026-12-20 · Sync re-check, pass 6
+
+**The re-check.** Critical reviewer, on `feat/p0-sync` `c5a2d4c..26400b7`. Filed verbatim: `docs/reviews/2026-12-20-p0-sync-recheck-pass6.md`.
+
+**Verdicts:**
+- **The sync client:** fit to wire.
+- **Analytics for about 10 people:** fit, once m2 is applied and the wiring and the iPhone check pass.
+- **m1 and m2:** both fit for the lead's dry run.
+- **The pg17 tests:** they prove what they claim. All five deliberate lock removals are caught.
+
+**What it found:**
+- All twelve pass-5 findings are met. The new tests fail on the old code.
+- Nothing critical, high or medium.
+- **Low:**
+  - **P6-1:** a redeem whose answer was lost, retried after 24 h, shows a false "couldn't bring your walks" line. In m1, the expiry is checked before "already claimed by you".
+  - **P6-2:** a double-tapped Add leaves the refusal line showing.
+  - **P6-3:** after a delayed redeem, the moved walks wait as "saving".
+  - **P6-4:** a wiring hazard: `redeemPending` without the guest store.
+  - **P6-5:** a past walk logged offline after a delete elsewhere is removed.
+- Production, read only, is unchanged: 20 migrations, no m1 or m2 objects.
+
+**The lead's verification:** P6-1's order is in m1 (lines 295 and 298).
+
+**The lead's calls:**
+- P6-1 goes into m1 now, while it's still unapplied.
+- P6-3 and P6-4 are fixed now, not left for the wiring.
+- **P6-5: yes.** A record this device created is judged by when it was first written, so a walk logged after a delete stays. Legacy imports keep `startedAt`.
+- The time-of-day unit test (`lib/google-mock.test.mjs:117`) fails at night on every branch, the live commit included. The fix-branch engineer pins its clock in fix pass 5.
+
+**Next:**
+1. The sync engineer's P6 fixes, tests first.
+2. The reviewer's P6 probes.
+3. The m1 and m2 dry run on production, which needs your yes.
 
 ### Op 37 · 2026-12-20 · The hours hotfix goes live (decision 22)
 
