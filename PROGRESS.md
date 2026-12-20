@@ -42,7 +42,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). It reaches the archive too: a photo taken while the cameo is up is filed as that colour and counted as caught (`app/plan-detail.jsx:297`, `lib/your-boston.mjs`; checked by the lead, Op 36). Never tried on a street | reviewer, researcher, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. **Reviewed (Op 33):** fit to switch on after three fixes. **Fixed (Op 35).** **Re-checked (Op 38):** fit to switch on once m2 is applied and the wiring and the iPhone check pass. Switching on waits for the re-check, the wiring, m2's production dry run and a real-iPhone check. **Mobbin (Op 36):**
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. **Reviewed (Op 33):** fit to switch on after three fixes. **Fixed (Op 35).** **Re-checked (Op 38):** fit to switch on once m2 is applied and the wiring and the iPhone check pass. **Op 39:** m2's dry run is rehearsed, and its screens are with the designer. Switching on waits for the re-check, the wiring, m2's production dry run and a real-iPhone check. **Mobbin (Op 36):**
 <br>- the switch and the code row can't live in the Profile footer, which shows only once there's history;
 <br>- the switch has four states;
 <br>- never say "anonymous" | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
@@ -198,13 +198,21 @@ Product, privacy and cost (after wave 2's directions and specs):
       - This replaces refuse-and-return and fixes H1. It's built after fix pass 2 merges.
     - **Spec written (Op 15):** `docs/designs/2026-12-19-walking-bar.md`. The lead's calls are at its top: line 2 reads "Walking to {stop}", and the DESIGN.md changes land with the build. Two questions from it are decision 16.
 
+23. **Dry-run the two database changes on production?** *Waiting on you.*
+    - **What:** run m2 (analytics) and m1 (sync) on the live database as one statement that always ends in an error, so everything rolls back and nothing is kept.
+    - **Why:** the tests run with full rights on a stand-in. Only production shows whether its real roles and photo storage accept the changes.
+    - **When:** once the reviewer passes the final version (`43c6b47` is with the reviewer now).
+    - **Risk:** while it runs, sign-ins and photos on the live app may wait. It took about 0.2 s in rehearsal, and it gives up if it can't get a lock within 3 s.
+    - **Not included:** applying them. m2 goes first, then m1 with the sync wiring, each with its own yes.
+
 ## Next: P0 wave 2
 
 - **In progress:**
-  - **Resumed on 19 Dec** after a pause at the usage limit. QA had already committed its two assertion updates (`5c0fa02`).
+  - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
   - **Quality engineer:** the last check of `f66ac51` (Op 34). Then `fix/p0-integrity` merges into `feat/phase1-engagement`.
-  - **Engineer:** fix pass 5 on `fix/p0-integrity` (Op 34), tests first.
-  - **Sync engineer:** P6-1 to P6-5 from the pass-6 re-check (Op 38), tests first. Then the reviewer re-runs its P6 probes, and then the m1 and m2 dry run, which needs your yes. Wiring waits for the merge and the walking bar.
+  - **Engineer:** fix pass 5 on `fix/p0-integrity` (Op 34), tests first. Items 1 to 5 are committed (head `136e0c5`); M3 is next.
+  - **Critical reviewer:** re-check of `feat/p0-sync` `26400b7..43c6b47`, the fixes for P6-1 to P6-5 (Op 39). Then the production dry run, which needs your yes (decision 23). Wiring waits for the merge and the walking bar.
+  - **Designer:** the analytics screens (Op 39): the first-launch notice, the usage switch and the tester code row.
   - **Deployed 20 Dec:** `hotfix/common-hours` (Op 37). It is merged into `feat/phase1-engagement`, and fix pass 5 merges it into `fix/p0-integrity`.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
@@ -230,6 +238,39 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 39 · 2026-12-20 · The team resumed; the P6 fixes; the migrations' dry run rehearsed
+
+**What stopped the team:** the usage limit stopped both engineers at 23:35 on 19 Dec. An app restart stopped QA, whose last step was at 23:36.
+
+**What was left behind:** nothing running and nothing being written.
+- **Sync branch:** P6-1 committed, worktree clean.
+- **Fix branch:** nine commits past `f66ac51` (head `136e0c5`) and one uncommitted e2e test for M3.
+- **The lead's safety look** at both unreviewed ranges and the agents' transcripts found no outside calls, secrets, settings changes or injected instructions. That isn't a code review; each range still gets one.
+
+**Resumed at 10:41:** QA (the last check of `f66ac51`), the fix engineer (from M3) and the sync engineer (from P6-2).
+
+**The sync fixes are done:** `26400b7..43c6b47`, five commits, one per finding, tests first.
+- **The engineer's gates:** `npm test` 590/590 and hooks 7/7, SQL 195/195 in both orders, pg17 9/9, and the build passes.
+- **Beyond the five findings:**
+  - an imported item's first-write time is now 0, so history that was imported and then edited still goes with a delete;
+  - one contract test writes its "before" walk before the delete, as a real phone would. Its assertion is unchanged.
+- **The lead read the diff:** m2 is unchanged, and nothing in it looks like a secret. The lead didn't re-run the gates; the reviewer does.
+
+**The dry run is prepared, not run on production** (decision 23):
+- It's one statement holding both migrations. It always ends by raising an error, so it can't commit, and it gives up if it can't get a lock within 3 s.
+- **Rehearsed in PGlite** on top of the 20 live migrations: 14 of 14 checks pass, nothing is left behind, and it takes about 0.2 s. With one row-security line removed, exactly that check fails.
+- **Order:** m2 can go live on its own, first. m2 alone, m2 then m1, and m1 alone all apply; erasing analytics and deleting history work wherever they exist.
+- **What a rehearsal can't show:** whether production's roles and its real storage tables accept the changes.
+
+**The designer started** on the analytics screens (R11), into `docs/designs/2026-12-20-analytics-screens.md`: the first-launch notice, the usage switch, the tester code row, and the wording of the "couldn't bring your walks over" line. They block the analytics wiring, and the pilot's first gate is 31 January 2027.
+
+**Next:**
+1. QA's verdict on `f66ac51`, then the merge into `feat/phase1-engagement`.
+2. The reviewer's re-check of `26400b7..43c6b47`.
+3. The production dry run (decision 23).
+4. Fix pass 5, then its review.
+5. The analytics screens, with any questions for you.
 
 ### Op 38 · 2026-12-20 · Sync re-check, pass 6
 
