@@ -433,10 +433,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const mapWalk = view === "directions" ? emptyWalk : draftWalk ?? (view === "detail" ? walkForMap : null) ?? emptyWalk;
   const mapWalks = useMemo(() => view === "directions" ? []
     : draftWalk ? [draftWalk]
+    // B3: a past walk opened from its record: the path you walked, never another walk's
+    : view === "past" && selectedCompletion ? (selectedCompletion.path?.length > 1 ? [{ id: selectedCompletion.walkId, path: selectedCompletion.path, stops: [] }] : [])
     // a suggested walk isn't in the list, so add it while it's the one open, or its line never draws
     : routesForMap(previewWalk?.id === selectedWalkId ? [...availableWalks, previewWalk] : availableWalks, view === "detail" ? selectedWalkId : null)
       .map(item => item.id === walkForMap?.id ? walkForMap : item),
-  [draftWalk, availableWalks, previewWalk, view, selectedWalkId, walkForMap]);
+  [draftWalk, availableWalks, previewWalk, view, selectedWalkId, walkForMap, selectedCompletion]);
   const closeProfile = useCallback(() => setShowProfile(false), []);
   const closeFeed = useCallback(() => setShowFeed(false), []);
   const mapWalkRef = useRef(mapWalk);
@@ -2068,7 +2070,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
       <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : null}
         onLocate={() => setFollowing(value => !value)}
-        activeWalkId={view === "detail" ? selectedWalkId : view === "edit" ? draftWalk?.id ?? null : null} onOpenWalk={openWalk} /* editing keeps a walk open, so the map frames the draft instead of jumping back to all of Boston */
+        activeWalkId={view === "detail" ? selectedWalkId : view === "edit" ? draftWalk?.id ?? null : view === "past" ? selectedCompletion?.walkId ?? null : null} onOpenWalk={openWalk} /* editing keeps a walk open, so the map frames the draft instead of jumping back to all of Boston */
         legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : view === "past" ? selectedCompletion?.path ?? null /* M2: where you walked */ : walkFrame)}
         highlight={selectedPlace}
         doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}

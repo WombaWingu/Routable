@@ -320,6 +320,30 @@ test("B2: opened before the walks have loaded, a past walk moves to its own page
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.map(item => item.id))).toEqual(["done-ft-05"]);
 });
 
+// B3 (review of pass 5): the map behind that view zoomed to where you walked and drew the nearby catalogue walks there.
+for (const [what, path] of [["its own path", [[42.3601, -71.0505], [42.3610, -71.0520], [42.3657, -71.0526]]], ["nothing, with no path kept", undefined]]) {
+  test(`B3: a past walk opened from its record: the map draws ${what}, and no other walk`, async ({ page }) => {
+    await seed(page, { completions: [{ ...twice[0], walkId: "custom:gone", title: "Harbor at dusk", path }] });
+    await page.goto("/");
+    const lines = page.locator(".map-panel .route-hit");
+    await expect.poll(() => lines.count()).toBeGreaterThan(5); // the list's walks
+    await openFromProfile(page, "Harbor at dusk");
+    await expect(page.locator(".past-walk")).toBeVisible();
+    await expect(lines).toHaveCount(path ? 1 : 0);
+    await expect(page.locator(".map-panel :is(.pin, .poi-marker)")).toHaveCount(0); // nor another walk's stops, or places
+    if (path) {
+      const drawn = await lines.evaluate(el => el.getAttribute("points").trim().split(/\s+/).length);
+      expect(drawn).toBe(path.length);
+      await expect.poll(async () => { // in the part of the map you can see, once the sheet has settled
+        const [line, sheet] = [await lines.boundingBox(), await page.locator("#sheet").boundingBox()];
+        return line.y > 0 && line.y + line.height < sheet.y;
+      }).toBe(true);
+    }
+    await page.getByRole("button", { name: "All walks" }).click();
+    await expect.poll(() => lines.count()).toBeGreaterThan(5); // and the list's walks are back
+  });
+}
+
 // O1 (re-check of pass 4): a logged walk's "Delete walk" was a filled red button beside Modify, louder than anything
 // else on its page. It's now the quiet outlined control at the end of the page, as "Remove from your history" is.
 for (const [w, h, text] of [[390, 844, 100], [320, 568, 200]]) test(`O1: a logged walk's Delete walk is quiet, outlined and last on its page at ${w} wide with ${text}% text`, async ({ page }) => {
