@@ -16,6 +16,8 @@ for (const [what, walk] of Object.entries(kept)) {
     const bar = page.locator("#sheet .plan-bar");
     await expect(bar.locator(".plan-primary")).toHaveText("Start walk");
     await expect(bar.getByRole("button", { name: "Modify" })).toBeVisible();
+    // the sheet has landed (snapping is off while it moves): a scroll meanwhile is pulled back
+    await expect.poll(() => page.evaluate(() => [scrollY, document.documentElement.style.scrollSnapType])).toEqual([0, ""]);
     await page.mouse.move(200, 600); // scroll to the end of its page as a finger would (a scroll from code snaps back to peek)
     for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 300);
     await expect(page.getByRole("button", { name: "Delete walk" })).toBeInViewport();
