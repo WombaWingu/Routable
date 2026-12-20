@@ -1,0 +1,59 @@
+// A page the analytics client takes for production (lib/analytics.mjs › analyticsAllowed): the server built with
+// NEXT_PUBLIC_ANALYTICS=on (playwright.config.mjs), opened at ontheway.one's own name, by a browser that doesn't say it's
+// automated. Nothing reaches the live site: Chromium maps the name to this machine (--host-resolver-rules), and every
+// Supabase request is answered on the page or aborted (e2e/test.mjs). A spec calls test.use(usagePage) at its top.
+import { fakeSupabase } from "./fake-supabase.mjs";
+import { test as base, expect } from "./test.mjs";
+
+export const USAGE_PORT = Number(process.env.E2E_USAGE_PORT ?? 3198);
+const LIVE = `http://ontheway.one:${USAGE_PORT}`;
+export const usagePage = {
+  baseURL: LIVE,
+  timezoneId: "America/New_York",
+  serviceWorkers: "block",
+  // the name stays on this machine; http there counts as secure, as https://ontheway.one is (crypto.randomUUID needs it).
+  // Chromium's own headless mode: the headless shell ignores the secure-origin switch
+  launchOptions: { channel: "chromium", args: ["--host-resolver-rules=MAP ontheway.one 127.0.0.1", `--unsafely-treat-insecure-origin-as-secure=${LIVE}`] },
+};
+export const SENTENCE = "ontheway sends its team usage data, like which walks you finish. You can turn that off in Profile.";
+
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    // Playwright says it drives the browser (navigator.webdriver), which the client rightly takes for a robot
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+    await use(page);
+  },
+});
+
+/**
+ * The fake Supabase with usage data answered as the database does: log_events takes every event (or fails with
+ * `server.status`, or as if offline with `server.offline`), forget_my_analytics answers its count. `sent` lists every
+ * event that landed, `erases` every erase asked for.
+ */
+export async function usageServer(page, options = {}) {
+  const server = { sent: [], calls: [], erases: [], offline: false, status: null, eraseStatus: null, eraseHang: null };
+  const sb = await fakeSupabase(page, options);
+  await page.route(/\/rest\/v1\/rpc\/(log_events|forget_my_analytics)$/, async route => {
+    const name = new URL(route.request().url()).pathname.split("/").at(-1);
+    if (server.offline) return route.abort("internetdisconnected");
+    if (name === "forget_my_analytics") {
+      server.erases.push(JSON.parse(route.request().postData() || "{}"));
+      if (server.eraseHang) await server.eraseHang;
+      if (server.eraseStatus) return route.fulfill({ status: server.eraseStatus, contentType: "application/json", body: "{}" });
+      return route.fulfill({ status: 200, contentType: "application/json", body: "0" });
+    }
+    if (server.status) return route.fulfill({ status: server.status, contentType: "application/json", body: "{}" });
+    const { events } = JSON.parse(route.request().postData() || "{}");
+    // a visitor's batch carries the publishable key as its token; a session's, its own JWT
+    server.calls.push({ names: events.map(event => event.name), withKey: /e2e-fake-publishable-key$/.test(route.request().headers().authorization ?? "") });
+    server.sent.push(...events);
+    route.fulfill({ status: 200, contentType: "application/json",
+      body: JSON.stringify({ inserted: events.length, ignored: 0, invalid: 0, capped: 0, needs_session: 0 }) });
+  });
+  return { ...sb, server, names: () => server.sent.map(event => event.name) };
+}
+
+/** The first-launch line counts as seen in this browser, for specs about something else. */
+export const alreadyTold = page => page.addInitScript(() => localStorage.setItem("rt2:analytics:told", "1"));
+
+export { expect };

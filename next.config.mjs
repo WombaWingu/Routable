@@ -13,6 +13,7 @@ export default {
   devIndicators: false,
   env: { NEXT_PUBLIC_APP_VERSION: commit ? `${pkg.version}-${commit}` : pkg.version },
   outputFileTracingRoot: fileURLToPath(new URL(".", import.meta.url)),
-  // Lets a phone on the same Wi-Fi open the dev server by this Mac's address (dev only).
-  allowedDevOrigins: ["10.239.79.100"],
+  // Lets a phone on the same Wi-Fi open the dev server by this Mac's address (dev only), and e2e/usage.mjs open it by the
+  // live site's name, which its browser maps to this machine (dev only: an exported build has no dev resources).
+  allowedDevOrigins: ["10.239.79.100", "ontheway.one"],
 };

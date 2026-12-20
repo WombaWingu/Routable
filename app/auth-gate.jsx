@@ -7,6 +7,7 @@ import { hasStoredProfile } from "../lib/profile-store.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { normalUsername, usernameAvailable } from "../lib/social.mjs";
 import { shareIdFromSearch, walkIdFromSearch } from "../lib/share-link.mjs";
+import { analytics } from "../lib/analytics.mjs";
 
 const guestKey = "routable-guest-mode";
 
@@ -51,6 +52,15 @@ export function AuthGate({ children }) {
     loadLink.current ??= link.walk || link.share ? link : null; // ??=: Strict Mode runs this twice
     setGuestConfirmed(choice === "1" || (choice === null && (hasStoredProfile() || sharedWalk)));
 
+    // Usage data (lib/analytics.mjs), here rather than in the planner, which remounts once the session answers and would
+    // count the app open twice (wiring plan, decision 5): the link's flags, then the app open, then what sends.
+    const firstHere = analytics.installId() === null;
+    analytics.readLinkFlags();
+    const homeScreen = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+    analytics.trackOnce("app_opened", { first_on_device: firstHere,
+      entry: query.has("lobby") ? "invite" : sharedWalk ? "share_link" : homeScreen ? "home_screen" : "direct" });
+    analytics.start();
+
     const callbackError = new URLSearchParams(window.location.hash.slice(1)).get("error_description");
     if (callbackError) setError(friendlyAuthError(callbackError));
 
@@ -74,6 +84,9 @@ export function AuthGate({ children }) {
         clearTimeout(slow);
         setError(old => old.startsWith("Accounts are slow") ? "" : old); // answered after all
         if (event === "PASSWORD_RECOVERY") setRecovering(true);
+        // every session it hears, a guest's and a token refresh included; a session that ends by itself keeps the tester
+        // code: only a sign-out someone asks for clears it (decision 2)
+        if (session?.user) analytics.signedIn(session.user.id, { permanent: !session.user.is_anonymous });
         const account = session?.user && !session.user.is_anonymous ? session.user : null;
         if (answeredFor.current === undefined) {
           answeredFor.current = account?.id ?? "guest";
@@ -105,8 +118,12 @@ export function AuthGate({ children }) {
   }, []);
 
   async function signOut() {
+    analytics.track("signout_started", { online: navigator.onLine });
+    await analytics.beforeAuthChange(); // what's waiting goes under the session that's still valid, 5 s at most (D5)
     const { error: signOutError } = await client.auth.signOut({ scope: "local" });
     if (signOutError) throw signOutError;
+    analytics.signedOut(); // keeps the switch, the line and an erase still owed; the tester code goes (decision 2)
+    analytics.track("signout_completed");
   }
 
   function enterGuest(name = "") {
@@ -197,6 +214,7 @@ function Welcome({ client, startupError, onGuest, initialMode = null }) {
     setBusy(true);
     setError("");
     try {
+      await analytics.beforeAuthChange(); // this browser's waiting usage data goes as a visitor's first, never the account's
       if (creating) {
         if (await usernameAvailable(client, username) === false) {
           setError(`@${username} is taken. Try another username.`);
