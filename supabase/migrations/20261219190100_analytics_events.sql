@@ -311,6 +311,11 @@ returns integer language plpgsql security definer set search_path = '' as $$
 declare me uuid := (select auth.uid()); n integer;
 begin
   if me is null and p_install is null then raise exception 'Nothing to forget.' using errcode = '22023'; end if;
+  -- log_events' lock for this caller (P5-2): a batch in flight from another tab or device commits first and goes with
+  -- the rest, and one arriving now waits, then meets the erasure record. reset_walk_history takes 7301 before this, and
+  -- log_events never takes 7301, so the order can't deadlock. shortcut: a visitor browser linked to the account (locked
+  -- by its install) isn't serialized with this; its events are erased if committed, else ignored only if dated before
+  perform pg_advisory_xact_lock(hashtextextended('log_events:' || coalesce(me::text, p_install::text, ''), 0));
   delete from public.analytics_events e
    where (me is not null and e.user_id = me)
       or (e.user_id is null and (e.install_id = p_install

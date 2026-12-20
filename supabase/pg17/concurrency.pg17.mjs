@@ -183,6 +183,33 @@ test("a put arriving while a reset is open waits, then is refused whole ('reset'
     { waited: true, outcomes: ["reset"], left: ["reset:all"] });
 });
 
+// P5-2 (the reviewer's probes): the erasure takes the caller's log_events lock, so a batch from the same person on
+// another tab or device is either erased with the rest or refused as dated before the erasure
+const yesterday = async () => (await admin.query(`select ((now() at time zone 'America/New_York')::date - 1)::text d`)).rows[0].d;
+const datedBatch = (n, day, install = randomUUID()) => events(n, install).map(e => ({ ...e, event_id: dayUuidV7(day), occurred_on: day }));
+const theirs = async user => Number((await admin.query(`select count(*) n from public.analytics_events where user_id = $1`, [user])).rows[0].n);
+
+test("P5-2: an erasure waits for the same guest's log_events batch in flight, then removes it with the rest", async () => {
+  const G = await newUser({ anonymous: true });
+  const [a, b] = [await connect(), await connect()];
+  const first = await log(a, G, datedBatch(3, await yesterday()));        // another tab's batch: open, not committed
+  const erasing = open(b, G, `select public.forget_my_analytics($1::uuid) n`, [randomUUID()]);
+  const waited = await waits(b, erasing);
+  if (waited) { await commit(a); await erasing; await commit(b); } else { await erasing; await commit(b); await commit(a); }
+  assert.deepEqual({ waited, sent: first.inserted, left: await theirs(G) }, { waited: true, sent: 3, left: 0 });
+});
+
+test("P5-2: a log_events call arriving while the erasure is open waits, then ignores what's dated before it", async () => {
+  const G = await newUser({ anonymous: true });
+  const [a, b] = [await connect(), await connect()];
+  await open(b, G, `select public.forget_my_analytics($1::uuid) n`, [randomUUID()]);   // open, not committed
+  const logging = log(a, G, datedBatch(2, await yesterday()));
+  const waited = await waits(a, logging);
+  let answer;
+  if (waited) { await commit(b); answer = await logging; await commit(a); } else { answer = await logging; await commit(a); await commit(b); }
+  assert.deepEqual({ waited, ignored: answer.ignored, left: await theirs(G) }, { waited: true, ignored: 2, left: 0 });
+});
+
 // A known limit (m2's comment): each call reads the shared pool once, and different callers don't take turns, so
 // concurrent calls can pass it. Worst case: every call reads the pool before any commits, each inserting up to what was
 // left (at most a batch, 100): overshoot (calls - 1) x min(left, 100). Measured here at 50 left, 8 calls.
