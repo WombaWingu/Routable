@@ -77,10 +77,13 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
 
 ## Copy
 
-- **Headings and form labels name a thing; they're never questions ("Date", "Walking with", "Your favorite stop"), and nothing ends in an exclamation mark. Buttons are a verb and what you get ("Sign in", "Find a next stop").**
+- **Headings and form labels name a thing; they're never questions ("Date", "Walking with", "Your favorite stop"), and nothing ends in an exclamation mark. One exception: a confirm before something is deleted may ask, because there the answer is the point ("Remove your Dec 12 walk from your history?"). Buttons are a verb and what you get ("Sign in", "Find a next stop").**
   Why: /design-taste-frontend copy rules: a label says what goes in, a question makes you stop and answer.
 - **No caption or label on a picture.** What a photo shows goes in its alt text; Google's author credit is the one exception (Google requires it).
 
-- **User-visible text calls it a "walk", never a plan, excursion or outing. The primary action is "Start walk". Internal ids, variable names and stored category values may keep their old names.**
+- **Where a walk is kept: a guest's walks are "in this browser"; a signed-in walk still waiting for its account is "on this phone", or "in this browser" on anything that isn't a phone. Never "this device".**
+  Why: clearing the browser's data is what removes a guest's walks, so that's the true scope (durability spec §11). Checked by `lib/design-rules.test.mjs` and `e2e/finish.spec.mjs`.
+
+- **User-visible text calls it a "walk", never a plan, excursion or outing. The primary action is "Start walk"; on a walk you've taken, opened from your history, it's "Walk it again". Internal ids, variable names and stored category values may keep their old names.**
   Why: one name for one thing, so people never wonder whether a "plan" and a "walk" are different.
   <!-- 2026-11-29: design review, "the app says 'walk' everywhere instead of 'plan', 'excursion' or 'outing'"; "write all and apply all of them" -->
