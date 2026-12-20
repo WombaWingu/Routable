@@ -134,7 +134,11 @@ Production (each needs your yes; the team prepares the exact SQL or command, its
       - **The lead's condition:** it goes in a separate test folder with its own package file, so the app's installs and deploys never download it. The tests run only with `npm run test:pg17`, never in `npm test`.
     - **Option 2:** Homebrew `postgresql@17`. Postgres 17.12, 69 MB compressed with 9 dependencies, installed system-wide and not pinned to the repo.
     - **Option 3: neither.** Concurrency stays untested until the two-device check against real Supabase.
-21. ~~From the Mobbin audit (Op 32): Mobbin research for the screens that had none.~~ **Answered 19 Dec: "Not now".** Nothing was started. The gap stands: R11's analytics switch, its note and the tester-code entry come with the analytics wiring, right after the walking bar, and have had no Mobbin research. Neither have R3–R6 and R10. The lead raises it again before those screens are designed.
+21. ~~From the Mobbin audit (Op 32): Mobbin research for the screens that had none.~~ **Decided 19 Dec: yes.** You first answered "Not now", then "sorry i change my mind". Two researcher runs started at once, both read-only:
+    - **The near screens:** R11's analytics switch, its note and the tester-code entry; the fix branch's UI choices (R14); and sparse areas (R12). They write `docs/research/2026-12-19-mobbin-analytics-fix-ui-sparse.md`.
+    - **The later journeys:** R3, R4, R5, R6 and R10. They write `docs/research/2026-12-19-mobbin-later-journeys.md`.
+
+    Both briefs require "n of N seen" for each flow, links only to results that were returned, and every claim labelled [O], [I], [W] or [P].
 
 Product, privacy and cost (after wave 2's directions and specs):
 9. Sync design: per-item rows, now specified (`docs/designs/2026-12-19-p0-sync-foundation.md` §14, Op 9).
@@ -184,6 +188,7 @@ Product, privacy and cost (after wave 2's directions and specs):
   - **Resumed on 19 Dec** after a pause at the usage limit. QA had already committed its two assertion updates (`5c0fa02`).
   - critical reviewer: re-check of fix pass 4 on `fix/p0-integrity` (`5c0fa02..f66ac51`, Op 31). Then QA's last check, and the branch merges;
   - critical reviewer: the first review of the sync client, its follow-ups and F17 on `feat/p0-sync` (`2bc65a3..c5a2d4c`, Op 30). Wiring waits for the merge and the walking bar.
+  - researcher, two runs: Mobbin research for the areas that had none (decision 21). Read-only; the lead files and commits their docs.
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
