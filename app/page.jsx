@@ -75,7 +75,7 @@ import { milestoneFor } from "../lib/milestones.mjs";
 import { START_TIMES, nextUp, upcoming, withPlan, withoutPlan } from "../lib/walk-days.mjs";
 import { WalkDaySheet } from "./walk-day-sheet";
 import { friendlyError } from "../lib/friendly-error.mjs";
-import { analytics, analyticsWalkId } from "../lib/analytics.mjs";
+import { analytics, analyticsWalkId, usageBuild } from "../lib/analytics.mjs";
 
 // If Google Maps fails (bad key, quota, offline) or throws while drawing, fall back to the built-in map instead of
 // taking the whole app down with it.
@@ -2119,8 +2119,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         timer = setTimeout(() => { shown = true; setDoneNote({ text: done, profile: true, key }); }, 1000);
       } });
     clearTimeout(timer);
-    if (!shown) setDoneNote({ text: done, owed: erased ? null : owed, profile: true, key });
-    else if (!erased) setDoneNote(note => note?.key === key ? { ...note, owed } : note); // gone already (Profile closed): stays gone
+    // a build that sends no usage data doesn't mention it (the user's decision, 20 Dec; QA N3): the erase is retried quietly
+    const untold = erased || !usageBuild;
+    if (!shown) setDoneNote({ text: done, owed: untold ? null : owed, profile: true, key });
+    else if (!untold) setDoneNote(note => note?.key === key ? { ...note, owed } : note); // gone already (Profile closed): stays gone
   }
   // a page over the map and the sheet (Profile, the Feed, Log a past walk): what it covers is inert, for the keyboard,
   // screen readers and the on-screen rule alike (review S-3)

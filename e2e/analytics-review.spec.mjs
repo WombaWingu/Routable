@@ -463,3 +463,12 @@ test.describe("390×844", () => {
     await expect.poll(async () => named(await recorded(page, server), "history_deleted")).toEqual([{ scope: "account" }]);
   });
 });
+
+test("W-5: on the build that sends usage data, the Usage row says the delete takes it too", async ({ page }) => {
+  await usageServer(page);
+  await withHistory(page);
+  await page.goto("/");
+  await nav(page).getByRole("button", { name: "Profile" }).click();
+  await page.locator("details.usage > summary").click();
+  await expect(page.locator(".usage-body")).toContainText("“Delete my walk history”, at the end of this page, deletes the usage data sent about you too.");
+});

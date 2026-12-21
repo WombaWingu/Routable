@@ -1,7 +1,7 @@
 // Usage data in a build without NEXT_PUBLIC_ANALYTICS=on, as every dev, preview and e2e build is (playwright.config.mjs's
 // first server): nothing is ever sent (docs/designs/2026-12-19-p0-analytics-foundation.md §5). The build that sends is
 // e2e/usage.spec.mjs's.
-import { authKey } from "./fake-supabase.mjs";
+import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { expect, test } from "./test.mjs";
 
 const USAGE = /\/rest\/v1\/(rpc\/(log_events|forget_my_analytics)|analytics_installs)/;
@@ -62,4 +62,39 @@ test("AC-26: on localhost the row says Not sent, whatever you choose, and nothin
   await expect(row.locator(".usage-state")).toHaveText("No usage data is sent from this browser, whatever you choose here.");
   await expect(page.locator(".usage-notice")).toHaveCount(0);
   expect(asked).toEqual([]);
+});
+
+// Usage data is mentioned only when the build sends it (the user's decision, 20 Dec; review W-5, QA N3). The erase is still
+// asked on this build (decision 1), but nothing on screen says usage data was sent.
+const WALKED = { id: "done-1", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Back Bay", completedAt: "2026-12-12T17:00:00.000Z",
+  miles: 1.2, minutes: 30, stops: 3, path: [] };
+test("W-5: on a build that sends no usage data, the Usage row doesn't say the delete takes usage data too", async ({ page }) => {
+  await page.addInitScript(profile => { if (!localStorage.getItem("routable-profile")) localStorage.setItem("routable-profile", profile); },
+    JSON.stringify({ completions: [WALKED] }));
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await expect(page.locator(".profile-footer").getByRole("button", { name: "Delete my walk history" })).toBeVisible();
+  await page.locator("details.usage > summary").click();
+  await expect(page.locator(".usage-state")).toHaveText("No usage data is sent from this browser, whatever you choose here.");
+  await expect(page.locator(".usage-body")).not.toContainText("Delete my walk history");
+});
+
+test("N3: on a build that sends no usage data, an erase that fails leaves the done line alone: no usage-data sentence, and it's still asked again", async ({ page }) => {
+  const me = fakeUser("acct-n3"), erases = [];
+  await fakeSupabase(page, { account: me });
+  await page.route(/\/rest\/v1\/rpc\/forget_my_analytics$/, route => { erases.push(route.request().postDataJSON());
+    return route.fulfill({ status: 503, contentType: "application/json", body: "{}" }); });
+  await page.addInitScript(([key, session, profile]) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
+    localStorage.setItem(key, session); localStorage.setItem("routable-profile", profile); },
+  [authKey, JSON.stringify(sessionFor(me)), JSON.stringify({ owner: me.id, completions: [WALKED] })]);
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.locator(".profile-footer").getByRole("button", { name: "Delete my walk history" }).click();
+  await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();
+  await expect.poll(() => erases.length).toBe(1);
+  const line = page.locator(".profile-feed > .plan-notice");
+  await expect(line).toHaveText("Your walk history is deleted from your account and this browser.");
+  await page.waitForTimeout(1500);                                         // the erase has answered: nothing joins the line
+  await expect(line).toHaveText("Your walk history is deleted from your account and this browser.");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rt2:analytics:forget") ?? "[]").length)).toBe(1);
 });

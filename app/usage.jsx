@@ -6,7 +6,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { analytics } from "../lib/analytics.mjs";
+import { analytics, usageBuild } from "../lib/analytics.mjs";
 import { SEEN_MS, watchOnScreen } from "../lib/on-screen.mjs";
 import { Icon } from "./icons";
 
@@ -163,7 +163,8 @@ function UsageBody({ usage, signedIn, hasHistory }) {
       <li>Never your name, your location, the time of day, or your photos and notes.</li>
     </ul>
     <p>Supabase, which runs ontheway’s database, logs the time and IP address of every request the app makes to it, with this on or off.</p>
-    {hasHistory && <p>“Delete my walk history”, at the end of this page, deletes the usage data sent about you too.</p>}
+    {/* only on a build that sends usage data: this one has none to delete (the user's decision, 20 Dec; review W-5) */}
+    {hasHistory && usageBuild && <p>“Delete my walk history”, at the end of this page, deletes the usage data sent about you too.</p>}
     <TesterCode usage={usage} signedIn={signedIn}/>
   </div>;
 }
