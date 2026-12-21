@@ -7,6 +7,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { analytics } from "../lib/analytics.mjs";
+import { SEEN_MS, watchOnScreen } from "../lib/on-screen.mjs";
 import { Icon } from "./icons";
 
 const subscribe = changed => analytics.subscribe(changed);
@@ -14,7 +15,6 @@ const snapshot = () => analytics.snapshot();
 /** What the client says now, or null while the page is drawn on the server (the static export has no storage). */
 export const useUsage = () => JSON.parse(useSyncExternalStore(subscribe, snapshot, () => "null"));
 
-const SEEN_MS = 1000;   // the whole sentence on screen this long, in a tab that's in front, without a break: seen (§3.1)
 const FADE_MS = 150;
 
 /** The bars fixed at the bottom of the window (the tabs, a walk's bottom bar): how much of the window they cover. */
@@ -28,26 +28,17 @@ function bottomCover() {
 export const useAppOpen = () => useSyncExternalStore(subscribe, () => analytics.appOpen(), () => 0);
 
 /**
- * record() once `box` has been at least partly on screen, clear of the bars at the bottom, in a tab that's in front and
- * not under Profile or the Feed (inert), for SEEN_MS: a list a walk link shows for two frames isn't seen (review M2). It
- * runs again in each new app open (S1) and whenever `on` changes to another truthy value (a new start's walks); record()
- * is a trackOnce, so it counts once per app open. Returns record, for a tap on what it shows: acting on something is
- * seeing it, however quick.
+ * record() once `box` has been on screen by lib/on-screen.mjs's rule: a list a walk link shows for two frames isn't seen
+ * (review M2). It runs again in each new app open (S1) and whenever `on` changes to another truthy value (a new start's
+ * walks); record() is a trackOnce, so it counts once per app open. Returns record, for a tap on what it shows: acting on
+ * something is seeing it, however quick.
  */
 export function useOnScreen(box, record, on = true) {
   const latest = useRef(record), open = useAppOpen();
   latest.current = record;
   useEffect(() => {
     if (!on || !box.current) return;
-    let timer, inView = false;
-    const seen = () => { if (box.current?.closest("[inert]")) timer = setTimeout(seen, SEEN_MS); else latest.current(); };
-    const arm = () => { clearTimeout(timer); if (inView && document.visibilityState === "visible") timer = setTimeout(seen, SEEN_MS); };
-    // shortcut: any part on screen counts, so a row's top edge above the tabs is "shown"; ask for half of it in view if
-    // the shown counts read high against the opens
-    const watch = new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; arm(); }, { rootMargin: `0px 0px -${bottomCover()}px 0px` });
-    watch.observe(box.current);
-    document.addEventListener("visibilitychange", arm);
-    return () => { clearTimeout(timer); watch.disconnect(); document.removeEventListener("visibilitychange", arm); };
+    return watchOnScreen(box.current, () => latest.current(), { cover: bottomCover });
   }, [on, open]); // eslint-disable-line react-hooks/exhaustive-deps
   return () => latest.current();
 }
