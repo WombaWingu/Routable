@@ -526,6 +526,7 @@ test.describe("390×844", () => {
     await alreadyTold(page);
     await guest(page);
     await page.goto("/");
+    await expect(page.locator(".right-now-list > li").first()).toBeAttached();
     await expect.poll(() => rightNow(page, server)).toEqual([{ surface: "right_now", count: await page.locator(".right-now-list > li").count(), via: "view" }]);
     await page.locator(".right-now-list li > button:first-child").first().click();
     await expect(page.locator("#walk-title")).toBeVisible();
