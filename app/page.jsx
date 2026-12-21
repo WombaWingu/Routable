@@ -868,9 +868,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     window.addEventListener("online", again);
     return () => window.removeEventListener("online", again);
   }, [sync.state]);
-  // Where the walk on screen was opened from, for walk_started.origin: feed, catalogue, suggestion, from_here, saved, today, link.
+  // Where the walk on screen was opened from, for walk_started.origin: feed, catalogue, suggestion, from_here, saved, today, link, made.
   // The walk log (walk_events) isn't written any more (wiring commit 9): usage data has the starts and ends, and obeys Off.
   const walkOrigin = useRef("catalogue");
+  // the origin a walk saved from the editor starts with: the Feed's Walk this keeps the friend's post as its cue; any
+  // other way into the editor clears it, and the walk is one you made (decision 3; the lead, 20 Dec)
+  const editOrigin = useRef(null);
   const updateProfile = change => setProfile(old => ({ ...old, ...(typeof change === "function" ? change(old) : change) }));
   // Usage data (lib/analytics.mjs). A walk's id always goes through analyticsWalkId: no time or place id in it.
   const trackWalk = (name, walkItem, props) => {
@@ -1672,9 +1675,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   function walkThis(share) {
     setShowFeed(false);
     startEditing(shareToWalk(share).stops.map(asPlace), share.title, `${sharerName(share)}’s walk, your version`);
+    editOrigin.current = "feed";
   }
 
   function startEditing(places, title, heading) {
+    editOrigin.current = null;
     setDraftPlaces(places.slice(0, maxStops));
     setDraftTitle(title);
     setSaveFeedback(null);
@@ -2042,7 +2047,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         symbol: "route", description: "Visit your selected places in the order shown.", stops, outingId,
       };
       updateProfile(old => ({ customWalks: [...old.customWalks, saved] }));
-      walkOrigin.current = "made"; // its own origin (decision 3), never the walk it was modified from (P3-8)
+      walkOrigin.current = editOrigin.current ?? "made"; // never the walk it was modified from (P3-8)
       changeRoute(saved.id);
       setView("detail");
       setDraftPlaces([]);

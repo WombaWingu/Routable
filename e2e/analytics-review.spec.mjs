@@ -90,6 +90,11 @@ const SHARED = { id: SHARE, title: "Harbor afternoon", area: "Downtown", minutes
   stops: [{ placeId: "ChIJszVjRqJw44kR4cN4jvmDeEg", name: "Long Wharf", point: [42.3601, -71.0505] },
     { placeId: "ChIJPw35rvp544kRmrF_tPSFoiI", name: "Christopher Columbus Park", point: [42.3615, -71.051] }] };
 
+/** A friend's shared walk in the Feed (the fake answers walk_shares with nothing otherwise). */
+const friendShares = page => page.route(/\/rest\/v1\/walk_shares/, route => route.request().method() !== "GET" ? route.fallback()
+  : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ ...SHARED, owner: "friend-1", shared_on: "2026-12-19",
+    source_key: "custom:friend", created_at: "2026-12-19T15:00:00Z", owner_profile: { display_name: "Sam", username: "sam", avatar_path: null } }]) }));
+
 /** Each start surface (analytics spec §7.1, F13): how it's reached from a fresh page, and the origin and prompt its start carries. */
 const SURFACES = {
   "a card on the list": { expected: [{ origin: "catalogue" }], go: async page => {
@@ -145,6 +150,28 @@ const SURFACES = {
     await page.locator("#sheet .plan-bar button").last().click();
     await expect(page.getByText(/Walk saved|Saved in this browser only/).first()).toBeVisible();
   } },
+  // a friend's walk in the Feed, made yours with Walk this: its cue is the friend's post (the lead, 20 Dec; H4, the gate's social row)
+  "the Feed's Walk this, saved": { expected: [{ origin: "feed" }], account: true, go: async page => {
+    await friendShares(page);
+    await page.goto("/");
+    await nav(page).getByRole("button", { name: /^Feed/ }).click();
+    await page.getByRole("button", { name: "Walk this" }).first().click();
+    await page.locator("#sheet .plan-bar button").last().click();
+    await expect(page.locator("#walk-title")).toHaveText("Harbor afternoon");
+  } },
+  // the Feed's cue goes with that edit only: any other way into the editor is a walk you made
+  "the Feed's Walk this cancelled, then Modify on a list walk": { expected: [{ origin: "made" }], account: true, go: async page => {
+    await friendShares(page);
+    await page.goto("/");
+    await nav(page).getByRole("button", { name: /^Feed/ }).click();
+    await page.getByRole("button", { name: "Walk this" }).first().click();
+    await page.locator("#sheet .plan-bar").getByRole("button", { name: "Cancel" }).click();
+    await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).click();
+    await page.getByRole("button", { name: "Modify" }).click();
+    await page.getByRole("button", { name: "Remove Public Garden" }).click();
+    await page.locator("#sheet .plan-bar button").last().click();
+    await expect(page.locator("#walk-title")).toHaveText(/Esplanade Sunset Loop, your version/);
+  } },
   "Next up, then another walk from the list (the prompt clears)": { expected: [{ origin: "catalogue" }], go: async page => {
     await page.goto("/?walk=esplanade-sunset-loop");
     await planToday(page);
@@ -153,12 +180,14 @@ const SURFACES = {
     await page.locator(".route-card").filter({ hasNotText: "Esplanade Sunset Loop" }).first().click();
   } },
 };
-for (const [surface, { expected, go }] of Object.entries(SURFACES)) {
+for (const [surface, { expected, go, account = false }] of Object.entries(SURFACES)) {
   test(`F13: a start from ${surface} carries ${JSON.stringify(expected.at(-1))}`, async ({ page, context }) => {
     test.setTimeout(60_000);
-    const { server } = await usageServer(page, { rpcs: { walk_share_by_link: ({ share_id }) => share_id === SHARE ? [SHARED] : [] } });
+    const me = account ? fakeUser("acct-f13") : null;   // the Feed's friends need an account
+    const { server } = await usageServer(page, { account: me, rpcs: { walk_share_by_link: ({ share_id }) => share_id === SHARE ? [SHARED] : [] } });
     await alreadyTold(page);
-    await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+    if (me) await page.addInitScript(([key, session]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, session); }, [authKey, JSON.stringify(sessionFor(me))]);
+    else await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
     await go(page, context);
     await startWalk(page);
     expect(await starts(page, server, expected.length)).toEqual(expected);
