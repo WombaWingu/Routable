@@ -1762,8 +1762,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   function cancelEditing() {
     // Edits made: keep them a moment, so a slip of the thumb on Cancel can be undone.
     const changed = draftPlaces.map(place => place.osm_id).join("|") !== editStart?.ids || draftTitle !== editStart?.title;
-    // with its origin: the Feed's Walk this brought back is still the friend's walk (QA N4)
-    setDiscarded(changed ? { places: draftPlaces, title: draftTitle, heading: forkOf?.heading ?? "New walk", from: editFrom, at: Date.now(), origin: editOrigin.current } : null);
+    // with its origin: the Feed's Walk this brought back is still the friend's walk (QA N4). With its start: it's still
+    // judged against the walk it was made from, so a Modify brought back can be saved as it is (QA N6)
+    setDiscarded(changed ? { places: draftPlaces, title: draftTitle, heading: forkOf?.heading ?? "New walk", from: editFrom, at: Date.now(), origin: editOrigin.current, start: editStart } : null);
     setDraftPlaces([]);
     setEditHistory([]);
     setRouteError("");
@@ -2230,7 +2231,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       {walkPhase === "arrived" && <ArrivalToast key={`${walk.id}:${step}`} text={`Arrived at ${walk.stops[step].name}`}
         onAction={() => { markSheet(); setArrived(false); }}/>}
       {discarded && view !== "edit" && <ArrivalToast key={`discarded:${discarded.at}`} text="Edits discarded" low
-        onAction={() => { startEditing(discarded.places, discarded.title, discarded.heading); editOrigin.current = discarded.origin; }}/>}
+        onAction={() => { startEditing(discarded.places, discarded.title, discarded.heading); editOrigin.current = discarded.origin; setEditStart(discarded.start); }}/>}
       {endedHere && <ArrivalToast key={`ended:${ended.at}`} text={`Walk ended at ${walk.stops[ended.step]?.name ?? "this stop"}`}
         action="Resume" onAction={resumeWalk} low/>}
     </div>

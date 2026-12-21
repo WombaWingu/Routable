@@ -9,6 +9,9 @@ const surfaces = {
   walking: async page => { await page.goto("/?walk=esplanade-sunset-loop"); await page.getByRole("button", { name: "Start walk" }).click(); },
   profile: async page => { await page.goto("/"); await page.getByRole("button", { name: "See the walks" }).click(); await page.getByRole("button", { name: "Profile" }).click(); },
   feed: async page => { await page.goto("/"); await page.getByRole("button", { name: "See the walks" }).click(); await page.getByRole("button", { name: /^Feed/ }).click(); },
+  // a place field with its results showing (QA N7)
+  "log a past walk": async page => { await surfaces.profile(page); await page.getByRole("button", { name: "Log a past walk" }).click();
+    await page.locator(".log-place-search input").first().fill("Boston Common"); await expect(page.locator(".log-place-results button").first()).toBeVisible(); },
 };
 
 for (const scheme of ["light", "dark"]) for (const [name, open] of Object.entries(surfaces)) {

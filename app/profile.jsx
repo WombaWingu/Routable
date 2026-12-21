@@ -644,7 +644,7 @@ export function ProfilePage({ usageOpen = false, profile, walks, avatarPath, ava
       </section>
 
       {canDelete && (clearing
-        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll).${usageBuild ? " It also deletes the usage data sent about you so far." : ""} It can’t be undone.`}
+        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${deleteScope === "account" ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll).${usageBuild ? " It also deletes the usage data sent about you so far." : ""} It can’t be undone.`}
             action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
             onConfirm={async () => {
               setClearing(false);
