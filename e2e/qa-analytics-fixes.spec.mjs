@@ -5,7 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
-import { alreadyTold, expect, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
+import { alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 
 test.use(usagePage);
 
@@ -129,8 +129,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }
       const names = (await recorded(page, server)).map(event => event.name);
       expect(names, returning ? "returning" : "new").toContain("walk_opened");
       expect(names.filter(name => ["walks_browsed", "suggestions_shown", "prompt_shown"].includes(name)), returning ? "returning" : "new").toEqual([]);
-      // back on the list, it is seen: recorded then, once
+      // back on the list, it is seen once its walk cards are (review S-2, W-2): recorded then, once
       await page.getByRole("button", { name: "All walks" }).click();
+      await seeWalks(page);
       await expect.poll(async () => (await recorded(page, server)).filter(event => event.name === "walks_browsed").length, { timeout: 5000 }).toBe(1);
       await context.close();
     }
@@ -142,10 +143,13 @@ test("M2-5 the list under Profile (inert) isn't seen: walks_browsed waits until 
   await alreadyTold(page);
   await guest(page);
   await page.goto("/");
-  await nav(page).getByRole("button", { name: "Profile" }).click();                 // under a second after the list painted
+  await seeWalks(page);                                   // the walk cards above the tabs (review S-2), then at once:
+  await nav(page).getByRole("button", { name: "Profile" }).click();                 // under a second after they came into view
   await page.waitForTimeout(2500);
   expect(named(await recorded(page, server), "walks_browsed")).toEqual([]);
   await nav(page).getByRole("button", { name: "Map" }).click();
+  await expect(page.locator(".route-cards > li").first()).not.toBeInViewport();   // Map puts the sheet back at its rest
+  await seeWalks(page);
   await expect.poll(async () => named(await recorded(page, server), "walks_browsed").length, { timeout: 5000 }).toBe(1);
 });
 
@@ -156,6 +160,7 @@ test("M2-6 a tab in the background isn't looking: nothing shown is recorded whil
   await page.addInitScript(() => { window.__hidden = true; Object.defineProperty(Document.prototype, "visibilityState", { get: () => window.__hidden ? "hidden" : "visible", configurable: true }); });
   await page.goto("/");
   await expect(page.locator("#what-now-title")).toBeAttached();
+  await seeWalks(page);                                   // the walk cards above the tabs while hidden (review S-2)
   await page.waitForTimeout(2500);
   const shown = async () => (await recorded(page, server)).map(event => event.name).filter(name => ["walks_browsed", "suggestions_shown"].includes(name));
   expect(await shown()).toEqual([]);

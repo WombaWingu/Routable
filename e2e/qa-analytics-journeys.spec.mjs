@@ -3,7 +3,7 @@
 // Supabase answered on the page: nothing leaves the machine. Every result here is "mocked".
 import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
-import { alreadyTold, expect, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
+import { alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 import { ALLOWED, REQUIRED, RULES } from "../lib/analytics-allowlist.mjs";
 
 test.use(usagePage);
@@ -87,7 +87,8 @@ test("J1 first launch: the exact line, nothing before it's seen, then the app op
   await page.waitForTimeout(700);
   expect(seen.posts).toEqual([]);                                             // nothing before the second
   await expect.poll(() => server.sent.length, { timeout: 4000 }).toBeGreaterThan(0);
-  await page.waitForTimeout(1000);
+  await seeWalks(page);                                   // the walk cards, below Right now at rest (review S-2, W-2)
+  await expect.poll(async () => (await recorded(page, server)).map(event => event.name), { timeout: 5000 }).toContain("walks_browsed");
   const events = await recorded(page, server);
   events.forEach(envelopeOk);
   expect(events.map(event => event.name).sort()).toEqual(["app_opened", "suggestions_shown", "walks_browsed"]);

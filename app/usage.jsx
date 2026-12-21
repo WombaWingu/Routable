@@ -28,18 +28,24 @@ function bottomCover() {
 export const useAppOpen = () => useSyncExternalStore(subscribe, () => analytics.appOpen(), () => 0);
 
 /**
- * record() once `box` has been on screen by lib/on-screen.mjs's rule: a list a walk link shows for two frames isn't seen
- * (review M2). It runs again in each new app open (S1) and whenever `on` changes to another truthy value (a new start's
- * walks); record() is a trackOnce, so it counts once per app open. Returns record, for a tap on what it shows: acting on
+ * record() once the surface in `box` has been on screen by lib/on-screen.mjs's rule, judged on its first card (the first
+ * `ul > li`; an empty list, where it would be): a list a walk link shows for two frames isn't seen (review M2), nor a
+ * sliver above the tabs (under a third of the card, W-2). It runs again in each new app open (S1), whenever `on` changes
+ * to another truthy value (a new start's walks), and when the first card is another element (the walks re-sorted);
+ * record() is a trackOnce, so it counts once per app open. Returns record, for a tap on what it shows: acting on
  * something is seeing it, however quick.
  */
 export function useOnScreen(box, record, on = true) {
-  const latest = useRef(record), open = useAppOpen();
+  const latest = useRef(record), open = useAppOpen(), watching = useRef(null);
   latest.current = record;
-  useEffect(() => {
-    if (!on || !box.current) return;
-    return watchOnScreen(box.current, () => latest.current(), { cover: bottomCover });
-  }, [on, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {   // after every render: a querySelector, and a new watch only when something above changed
+    const card = on ? box.current?.querySelector("ul > li") ?? box.current : null;
+    const was = watching.current;
+    if (was?.card === card && was.on === on && was.open === open) return;
+    was?.stop();
+    watching.current = card ? { card, on, open, stop: watchOnScreen(card, () => latest.current(), { cover: bottomCover }) } : null;
+  });
+  useEffect(() => () => { watching.current?.stop(); watching.current = null; }, []);
   return () => latest.current();
 }
 

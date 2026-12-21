@@ -4,7 +4,7 @@
 // answered on the page, nothing leaves the machine.
 import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
-import { alreadyTold, expect, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
+import { alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 
 test.use(usagePage);
 
@@ -172,7 +172,7 @@ const SURFACES = {
     await page.locator("#sheet .plan-bar button").last().click();
     await expect(page.locator("#walk-title")).toHaveText(/Esplanade Sunset Loop, your version/);
   } },
-  "Next up, then another walk from the list (the prompt clears)": { expected: [{ origin: "catalogue" }], go: async page => {
+"Next up, then another walk from the list (the prompt clears)": { expected: [{ origin: "catalogue" }], go: async page => {
     await page.goto("/?walk=esplanade-sunset-loop");
     await planToday(page);
     await page.getByRole("region", { name: "Next up" }).getByRole("button").first().click();
@@ -261,7 +261,7 @@ test("M2: a walk link paints the list for a moment: neither walks_browsed nor su
   await context.close();
 });
 
-test("M2: the list and Next up are recorded a second after they're on screen; Right now, under the tabs at first, once it's scrolled into view", async ({ page }) => {
+test("M2: Next up is recorded a second after it's on screen; Right now and the walk cards, under the tabs at first, once they're scrolled into view", async ({ page }) => {
   const { server } = await usageServer(page);
   await alreadyTold(page);
   await page.addInitScript(day => { localStorage.setItem("routable-guest-mode", "1");
@@ -269,12 +269,14 @@ test("M2: the list and Next up are recorded a second after they're on screen; Ri
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(PAGE_NOW));
   await page.goto("/");                                                  // 390×664: Next up pushes Right now under the tabs
   const shown = async () => (await recorded(page, server)).map(event => event.name).filter(name => !["app_opened", "api_usage"].includes(name)).sort();
-  await expect.poll(shown).toEqual(["prompt_shown", "walks_browsed"]);
+  await expect.poll(shown).toEqual(["prompt_shown"]);
   await page.waitForTimeout(1500);
-  expect(await shown()).toEqual(["prompt_shown", "walks_browsed"]);
+  expect(await shown()).toEqual(["prompt_shown"]);                        // the walk cards are further down still (S-2)
   await page.mouse.move(200, 400);
   for (let i = 0; i < 2; i++) await page.mouse.wheel(0, 200);           // as a finger scrolls the sheet
   await expect(page.locator(".right-now-list")).toBeInViewport({ ratio: 0.5 });
+  await expect.poll(shown).toEqual(["prompt_shown", "suggestions_shown"]);
+  await seeWalks(page);
   await expect.poll(shown).toEqual(["prompt_shown", "suggestions_shown", "walks_browsed"]);
   const events = await recorded(page, server);
   expect(named(events, "suggestions_shown")).toEqual([{ surface: "right_now", count: await page.locator(".right-now-list > li").count() }]);
@@ -331,7 +333,7 @@ test("M2: picking another place while the first one's walks show records the new
 
 // ---- S1 / D5: a return after 30 minutes hidden is a new app open -----------------------------------------------------------
 test("S1: back after 31 minutes hidden: a new app open with its own app_opened, and the list, Right now and Next up on screen again", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });               // all three on screen at the sheet's rest
+  await page.setViewportSize({ width: 1280, height: 1000 });             // all three wholly on screen at rest (on a phone the walk cards are below)
   const { server } = await usageServer(page);
   await alreadyTold(page);
   await page.addInitScript(day => { localStorage.setItem("routable-guest-mode", "1");
@@ -371,5 +373,41 @@ test.describe("320×568 with 200% text", () => {
     expect(Math.abs(y - peek)).toBeLessThanOrEqual(2);
     await expect(page.getByText(SENTENCE)).toBeInViewport();
     await expect.poll(() => server.sent.length, { timeout: 5000 }).toBeGreaterThan(0);   // seen for a second, so it goes
+  });
+});
+
+// ---- The second review's findings (docs/reviews/2026-12-20-analytics-fixes-review.md S-2, S-3, W-2, W-4, W-5) ---------------
+/** Scrolls so `fraction` of the first `selector` is above the tab bar, without the sheet's snap; answers the fraction it got. */
+const above = (page, selector, fraction) => page.evaluate(([selector, fraction]) => {
+  document.documentElement.style.scrollSnapType = "none";
+  const tabs = document.querySelector(".bottom-nav").getBoundingClientRect().top, box = () => document.querySelector(selector).getBoundingClientRect();
+  window.scrollBy({ top: box().top - (tabs - fraction * box().height), behavior: "instant" });
+  return (tabs - box().top) / box().height;
+}, [selector, fraction]);
+
+test.describe("320×568", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+  test("S-2 and W-2: a surface is shown once a third of its first card has been above the tabs for a second: Right now's sliver isn't, and walks_browsed waits for the walk cards", async ({ page }) => {
+    test.setTimeout(45_000);
+    const { server } = await usageServer(page);
+    await alreadyTold(page);
+    await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+    await page.goto("/");
+    await expect(page.locator(".route-cards > li").first()).toBeAttached();
+    await expect(page.locator(".right-now-list > li").first()).toBeAttached();
+    const shown = async name => named(await recorded(page, server), name);
+    await page.waitForTimeout(2500);                                       // at rest: the planner is up, the walk cards under the tabs
+    expect(await shown("walks_browsed")).toEqual([]);
+    expect(await above(page, ".right-now-list > li", 0.2)).toBeCloseTo(0.2, 1);
+    await page.waitForTimeout(2000);
+    expect(await shown("suggestions_shown")).toEqual([]);
+    expect(await above(page, ".right-now-list > li", 0.5)).toBeCloseTo(0.5, 1);
+    await expect.poll(() => shown("suggestions_shown")).toEqual([{ surface: "right_now", count: await page.locator(".right-now-list > li").count() }]);
+    expect(await shown("walks_browsed")).toEqual([]);                       // "Find a walk" and Right now aren't the walks
+    expect(await above(page, ".route-cards > li", 0.2)).toBeCloseTo(0.2, 1);
+    await page.waitForTimeout(2000);
+    expect(await shown("walks_browsed")).toEqual([]);
+    expect(await above(page, ".route-cards > li", 0.5)).toBeCloseTo(0.5, 1);
+    await expect.poll(() => shown("walks_browsed")).toEqual([{ surface: "list", result_count: await page.locator(".route-cards > li").count(), filters_on: false }]);
   });
 });

@@ -292,10 +292,11 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
   // night or a holiday: one line, not a red label on every card. Judged on every walk, not the filtered list,
   // so narrowing a search never turns the same label red.
   const quietClosed = mostlyClosed([...(availability?.keys() ?? [])].map(id => ({ id })), statusOf);
-  // usage data: the walk list was on screen, once per app open, when its walks have loaded
+  // usage data: the walks themselves ("Walks in Boston" and its cards, not the planner above them) were on screen, once per
+  // app open, when they have loaded (review S-2)
   const listBox = useRef(null);
   const browsed = useOnScreen(listBox, () => analytics.trackOnce("walks_browsed", { surface: "list", result_count: walks.length, filters_on: filterCount > 0 }, "walks_browsed:list"), !status);
-  return <section ref={listBox} className="route-list" aria-label="What now and walks">
+  return <section className="route-list" aria-label="What now and walks">
     {/* what just happened comes first: lower down, the tab bar covers it on a phone */}
     {notice && <p className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}
     {linkLine && <p className="routes-status" role="status">{linkLine}</p>}
@@ -315,7 +316,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     {/* under the Day picker it answers to: the start time and what the hours mean on another day, and that day's events */}
     {daySlot}
     {quietClosed && <p className="list-closed-note">{planDay ? "Most places are closed then. Walks you can do then come first." : "Most places are closed right now. Walks you can do now come first."}</p>}
-    <ul className="route-cards">
+    <ul ref={listBox} className="route-cards">
       {walks.map(walk => {
         return <li key={walk.id}>
           <button type="button" className="route-card" aria-pressed={walk.id === selectedId} onClick={() => { browsed(); onOpen(walk.id); }}>

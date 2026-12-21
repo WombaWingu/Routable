@@ -53,6 +53,30 @@ export async function usageServer(page, options = {}) {
   return { ...sb, server, names: () => server.sent.map(event => event.name) };
 }
 
+/**
+ * Scrolls the sheet with the wheel, as a finger would, until the first walk card is wholly above the tab bar: the walk
+ * list is seen once a third of that card has been on screen for a second (review S-2 and W-2), and at the sheet's rest
+ * it is below Right now.
+ */
+export async function seeWalks(page) {
+  const card = page.locator(".route-cards > li").first();
+  await expect(card).toBeAttached();
+  for (let step = 0; step < 40; step++) {
+    const { done, x, y } = await card.evaluate(el => {
+      if (!el.isConnected) return { done: false };                      // re-rendered as it was read: read the new one
+      const tabs = document.querySelector(".bottom-nav")?.getBoundingClientRect(), bottom = tabs && tabs.top > innerHeight / 2 ? tabs.top : innerHeight;
+      const box = el.getBoundingClientRect(), sheet = (el.closest(".bottom-sheet") ?? document.body).getBoundingClientRect();
+      return { done: box.top >= 0 && box.bottom <= bottom, x: sheet.left + sheet.width / 2, y: (Math.max(sheet.top, 0) + Math.min(sheet.bottom, bottom)) / 2 };
+    });
+    if (done) return;
+    if (x === undefined) continue;
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, 120);
+    await page.waitForTimeout(60);
+  }
+  throw new Error("the first walk card never came above the tab bar");
+}
+
 /** The first-launch line counts as seen in this browser, for specs about something else. */
 export const alreadyTold = page => page.addInitScript(() => localStorage.setItem("rt2:analytics:told", "1"));
 
