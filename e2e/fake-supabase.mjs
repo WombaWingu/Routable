@@ -29,6 +29,10 @@ const matches = (row, filters) => filters.every(([column, op, value]) => op === 
 const nameTaken = (rows, row) => row.status !== "completed" && rows.some(other => other.user_id === row.user_id && other.status !== "completed"
   && other.name?.trim().toLowerCase() === row.name?.trim().toLowerCase());
 
+/** A walk_shares row as shared_walks() returns it. */
+export const asSharedWalk = ({ created_at, owner_profile, ...row }) => ({ caption: null, audience: null, photo_path: null, friend: true, reactions: 0, reacted: false, comments: 0, held: false,
+  ...row, at: created_at, avatar_path: null, ...owner_profile });
+
 /** { db, log, flags }: flags.failRest aborts every write to /rest/v1, as a dropped connection would. */
 export async function fakeSupabase(page, { account = null, rpcs = {} } = {}) {
   const db = { activities: [], activity_stops: [], activity_photos: [], places: [], profiles: [], profile_state: [] };
@@ -54,6 +58,8 @@ export async function fakeSupabase(page, { account = null, rpcs = {} } = {}) {
     if (flags.failRest && path.startsWith("/rest/v1/") && method !== "GET") return route.abort("internetdisconnected");
     if (path.startsWith("/rest/v1/rpc/")) {
       const name = path.slice("/rest/v1/rpc/".length);
+      if (name === "shared_walks" && !rpcs[name]) return json(200, (db.walk_shares ?? []).map(asSharedWalk)); // the Feed, with social on
+      if (name === "share_talk" && !rpcs[name]) return json(200, []); // no comments yet
       return json(200, rpcs[name] ? rpcs[name](JSON.parse(request.postData() || "{}")) : null);
     }
     const table = path.replace("/rest/v1/", "");

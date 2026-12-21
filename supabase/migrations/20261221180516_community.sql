@@ -1,5 +1,5 @@
 -- Community: a walk you deliberately make public, seen by anyone with an account, and the page of the person who shared
--- it. Plus "I'd walk this" and comments, on friends' walks too. Needs 20261220090000. NOT APPLIED to production.
+-- it. Plus "I'd walk this" and comments, on friends' walks too. Needs 20261221175758.
 --
 -- Nothing becomes public by itself: existing shares keep their audience, a new one is 'friends' unless the row says
 -- 'public', and even that is refused while the 'community' switch is off. A public walk holds what a friends' share

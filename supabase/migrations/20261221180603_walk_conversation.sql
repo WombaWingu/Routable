@@ -1,5 +1,5 @@
 -- The conversation on a walk you're planning together: private text, and places suggested as things you can add to the
--- plan. Needs 20261220090000. NOT APPLIED to production.
+-- plan. Needs 20261221175758.
 --
 -- Only people who have joined read or write it: an invitation shows the plan, not the talk, and leaving or being
 -- removed ends access at once (every read asks lobby_status). As before, clients only read; every write is a function.

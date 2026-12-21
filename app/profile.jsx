@@ -241,7 +241,9 @@ export function MePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar,
         {editing && <EditProfile {...{ profile, avatarPath, avatarUrl, canUploadAvatar, onSaveProfile }} nameRequired={signedIn} onDone={() => setEditing(false)}/>}
         {nameLoading && <p role="status">Loading your display name…</p>}
         {nameError && <p className="editor-error" role="alert">{nameError}</p>}
-        <YourBoston completions={completions} walks={walks} photos={photos} onOpenWalk={onOpenWalk} onFind={onClose}/>
+        <YourBoston completions={completions} walks={walks} photos={photos} onOpenWalk={onOpenWalk} onFind={onClose}>
+          {completions.length > 0 && <Months completions={completions}/>}
+        </YourBoston>
         {onExitGuest && <div className="me-guest">
           <p>You’re a guest, so only this browser can open your walks. Clearing this site’s data loses them.</p>
           <button type="button" className="plan-secondary" disabled={savingOuting} onClick={onExitGuest}>Sign in or create an account</button>
@@ -279,7 +281,6 @@ export function MePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar,
         <ComingUp profile={profile} walks={walks} onOpenWalk={onOpenWalk}/>
         {onListToggle && <YourLists lists={profile.lists} walks={walks} onOpenWalk={onOpenWalk} onListToggle={onListToggle} onDeleteList={onDeleteList}/>}
         <Badges completions={completions}/>
-        {completions.length > 0 && <Months completions={completions}/>}
       </div>
     </div>
   </div>;
@@ -297,7 +298,7 @@ function Months({ completions }) {
   }, [completions]);
   const most = Math.max(1, ...months.map(m => m.miles)), now = months.at(-1);
   return <section className="profile-month" aria-labelledby="month-title">
-    <h2 id="month-title">By month</h2>
+    <h3 id="month-title">By month</h3>
     <p>{now.walks ? `${now.walks} ${now.walks === 1 ? "walk" : "walks"} this month, ${now.miles} mi of routes.` : "No walks yet this month."}</p>
     {/* focusable, so the arrow keys can scroll it when large text makes it wider than the page */}
     <div className="month-chart" role="img" tabIndex={0} aria-label={`Miles of routes walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>

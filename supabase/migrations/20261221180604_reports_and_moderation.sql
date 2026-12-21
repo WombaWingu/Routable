@@ -1,4 +1,4 @@
--- Reporting anything someone else wrote, and what happens then. Needs the three files before it. NOT APPLIED.
+-- Reporting anything someone else wrote, and what happens then. Needs the three files before it.
 --
 -- A report keeps a copy of what was reported (it may be edited or deleted before anyone looks). Three different
 -- accounts reporting the same thing hides it until the owner decides. The owner works in the SQL editor:

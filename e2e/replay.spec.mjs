@@ -180,7 +180,7 @@ test("a walk shared with friends replays in a friend's Feed from the share alone
   await expect.poll(() => pat.log.some(entry => entry.method === "POST" && entry.path === "/rest/v1/walk_shares")).toBe(true);
   const { id: _, ...sent } = pat.db.walk_shares.at(-1);
   expect(sent.stops.map(stop => stop.name)).toEqual(skipped.walked.filter(Boolean)); // only the stops reached
-  expect(Object.keys(sent).sort()).toEqual(["activity_id", "area", "audience", "minutes", "source_key", "stops", "title"]);
+  expect(Object.keys(sent).sort()).toEqual(["activity_id", "area", "audience", "caption", "minutes", "source_key", "stops", "title"]);
 
   // Sam, a friend, on their own phone
   const context = await browser.newContext({ ...test.info().project.use });

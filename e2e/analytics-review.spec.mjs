@@ -2,7 +2,7 @@
 // S2, S3, C7; docs/reviews/2026-12-20-qa-analytics.md D1 to D5) and the user's decisions of 20 Dec (decision 28). On the
 // server built with usage data on, opened as ontheway.one on this machine (e2e/usage.mjs): mock Google, a fake Supabase
 // answered on the page, nothing leaves the machine.
-import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { asSharedWalk, authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
 import { alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 
@@ -90,10 +90,10 @@ const SHARED = { id: SHARE, title: "Harbor afternoon", area: "Downtown", minutes
   stops: [{ placeId: "ChIJszVjRqJw44kR4cN4jvmDeEg", name: "Long Wharf", point: [42.3601, -71.0505] },
     { placeId: "ChIJPw35rvp544kRmrF_tPSFoiI", name: "Christopher Columbus Park", point: [42.3615, -71.051] }] };
 
-/** A friend's shared walk in the Feed (the fake answers walk_shares with nothing otherwise). */
-const friendShares = page => page.route(/\/rest\/v1\/walk_shares/, route => route.request().method() !== "GET" ? route.fallback()
-  : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ ...SHARED, owner: "friend-1", shared_on: "2026-12-19",
-    source_key: "custom:friend", created_at: "2026-12-19T15:00:00Z", owner_profile: { display_name: "Sam", username: "sam", avatar_path: null } }]) }));
+/** A friend's shared walk in the Feed (the fake answers with nothing otherwise). */
+const friendShares = page => page.route(/\/rest\/v1\/rpc\/shared_walks/, route =>
+  route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([asSharedWalk({ ...SHARED, owner: "friend-1", shared_on: "2026-12-19",
+    source_key: "custom:friend", created_at: "2026-12-19T15:00:00Z", owner_profile: { display_name: "Sam", username: "sam", avatar_path: null } })]) }));
 
 /** Each start surface (analytics spec §7.1, F13): how it's reached from a fresh page, and the origin and prompt its start carries. */
 const SURFACES = {
@@ -156,7 +156,7 @@ const SURFACES = {
     await page.goto("/");
     await nav(page).getByRole("button", { name: /^Feed/ }).click();
     await page.getByRole("button", { name: "Open Harbor afternoon" }).click();
-  await page.getByRole("button", { name: "Walk this" }).click();
+  await page.getByRole("button", { name: "Walk this", exact: true }).click();
     await page.locator("#sheet .plan-bar button").last().click();
     await expect(page.locator("#walk-title")).toHaveText("Harbor afternoon");
   } },
@@ -166,7 +166,7 @@ const SURFACES = {
     await page.goto("/");
     await nav(page).getByRole("button", { name: /^Feed/ }).click();
     await page.getByRole("button", { name: "Open Harbor afternoon" }).click();
-  await page.getByRole("button", { name: "Walk this" }).click();
+  await page.getByRole("button", { name: "Walk this", exact: true }).click();
     await page.locator("#sheet .plan-bar").getByRole("button", { name: "Cancel" }).click();
     await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).click();
     await page.getByRole("button", { name: "Modify" }).click();

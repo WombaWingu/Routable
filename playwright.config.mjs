@@ -17,7 +17,7 @@ const server = (port, dist, flags = {}) => ({
   env: { NEXT_DIST_DIR: dist, NEXT_PUBLIC_GOOGLE_MODE: "mock", NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "e2e-fake-publishable-key", ...flags },
 });
 
-const LIVE = { NEXT_PUBLIC_LOBBIES: "on", NEXT_PUBLIC_SHARE_PHOTOS: "on", NEXT_PUBLIC_EVENTS: "on" };
+const LIVE = { NEXT_PUBLIC_LOBBIES: "on", NEXT_PUBLIC_SHARE_PHOTOS: "on", NEXT_PUBLIC_EVENTS: "on", NEXT_PUBLIC_SOCIAL: "on" };
 
 export default defineConfig({
   testDir: "e2e",
@@ -31,5 +31,5 @@ export default defineConfig({
     { name: "social", testMatch: /social\.spec/, use: { baseURL: `http://localhost:${PORT + 2}` } },
   ],
   webServer: [server(PORT, ".next-e2e", LIVE), server(USAGE_PORT, ".next-e2e-usage", { ...LIVE, NEXT_PUBLIC_ANALYTICS: "on" }),
-    server(PORT + 2, ".next-e2e-social", { ...LIVE, NEXT_PUBLIC_SOCIAL: "on" })],
+    server(PORT + 2, ".next-e2e-social", LIVE)],
 });

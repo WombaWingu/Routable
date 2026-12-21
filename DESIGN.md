@@ -130,6 +130,11 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
 - **The coast, river, parks and streets are hand-drawn from real coordinates (`lib/boston-shape.mjs`). Check a change against map tiles before keeping it. It's a drawing: no Google call, no tiles, and never used to find the way.**
 - **Me is private. What someone else sees of a person is built from their shares alone, never from this page.**
 - **A page over a page is a `PageSheet`, or `useLayer` for anything else: one Back closes one layer, and focus returns to what opened it.**
+- **By month sits right under the neighborhoods, before photographs and journeys.**
+  <!-- 2026-12-21: "move by month after neighborhoods" -->
+- **Settings is five groups, each one panel of rows: Account, Look and feel, Privacy and sharing, Your data, Help and about. A short choice sits on its row's right; an explanation is one small note under the panel, or on the page the row opens, never a paragraph between rows. An arrow means the row opens a page.**
+  Why: nine headings, some over a single sentence, made it hard to scan.
+  <!-- 2026-12-21: "organize the settings page make it look clean" -->
 - **Settings holds controls and plain facts. If something can't be changed, say what's true in a sentence; never show a dead switch, and never a contact, policy or promise that doesn't exist.**
 
 ## Feed, people and planning together (`app/feed.jsx`, `app/shared-walk.jsx`, `app/person-page.jsx`, `app/walk-talk.jsx`)

@@ -54,7 +54,7 @@ function NeighborhoodPage({ area, from, completions, walks, photos, onOpenWalk, 
 }
 
 /** The map, and the neighborhoods as a row of pictures (the same pages, for anyone who'd rather read than find). */
-export function YourBoston({ completions, walks, photos, onOpenWalk, onFind }) {
+export function YourBoston({ completions, walks, photos, onOpenWalk, onFind, children }) {
   const [open, setOpen] = useState(null); // { name, from }
   const areas = useMemo(() => walkedAreas(completions, walks), [completions, walks]);
   const routes = useMemo(() => {
@@ -77,6 +77,7 @@ export function YourBoston({ completions, walks, photos, onOpenWalk, onFind }) {
           <span className="hood-art"><AreaArt area={item.name}/></span><strong>{item.name}</strong><small>Since {day(item.firstOn)}</small>
         </button></li>)}</ul>
     </div>}
+    {children}
     {area && <NeighborhoodPage area={area} from={open.from} completions={completions} walks={walks} photos={photos} onOpenWalk={onOpenWalk} onClose={() => setOpen(null)}/>}
   </section>;
 }

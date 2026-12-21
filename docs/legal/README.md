@@ -6,7 +6,7 @@
 - [Privacy Policy](privacy.md)
 - [Community Guidelines](guidelines.md)
 
-They describe the app **with the social features on** (`NEXT_PUBLIC_SOCIAL=on` and the four `20261220*` migrations applied). The site as deployed today has no account deletion, comments, Community or walk conversations, so these texts would be untrue of it.
+They describe the app **with the social features on**, which the live site has had since 21 December 2026: comments, walk conversations, people's pages and account deletion. **Community is still closed**, so what they say about walks shared with everyone isn't true of the live site yet.
 
 ## Before publishing
 

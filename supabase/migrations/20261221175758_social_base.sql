@@ -1,5 +1,5 @@
 -- What the social features stand on: rate limits, content held back by moderation, the blocked list with names, and
--- deleting an account. NOT APPLIED to production. Apply this file and the three after it together, in order.
+-- deleting an account. Live since 21 Dec 2026 (Op 81), with the three after it.
 -- Tests: supabase/tests/social.test.mjs.
 
 begin;

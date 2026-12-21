@@ -16,22 +16,26 @@ import { friendlyError } from "../lib/friendly-error.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { blockedPeople, unblockPerson } from "../lib/social.mjs";
 
-function Group({ title, children }) {
+/** One panel of rows. `status` is what just happened there, `note` the plain fact under it. */
+function Group({ title, note, status, children }) {
   const id = `settings-${title.toLowerCase().replace(/\W+/g, "-")}`;
-  return <section className="settings-group" aria-labelledby={id}><h2 id={id}>{title}</h2><div className="settings-rows">{children}</div></section>;
+  return <section className="settings-group" aria-labelledby={id}><h2 id={id}>{title}</h2><div className="settings-rows">{children}</div>
+    {status}{note && <p className="settings-note">{note}</p>}</section>;
 }
-/** A row that opens something. `note` is its current state, in words. */
-const Row = ({ icon, label, note, onClick, href, danger = false, disabled = false }) => {
-  const inner = <><Icon name={icon} size={20}/><span><strong>{label}</strong>{note && <small>{note}</small>}</span>{!danger && <Icon name="chevronRight" size={18}/>}</>;
+/** A row. `note` is its current state, in words; the arrow is only on one that opens a page. */
+const Row = ({ icon, label, note, onClick, href, opens = Boolean(href), danger = false, disabled = false }) => {
+  const inner = <><Icon name={icon} size={20}/><span><strong>{label}</strong>{note && <small>{note}</small>}</span>{opens && <Icon name="chevronRight" size={18}/>}</>;
   return href ? <a className="settings-row" href={href}>{inner}</a>
     : <button type="button" className={`settings-row ${danger ? "is-danger" : ""}`} disabled={disabled} onClick={onClick}>{inner}</button>;
 };
 /** One choice of a few, side by side. */
 function Choice({ legend, note, value, options, onChange }) {
-  return <fieldset className="settings-choice"><legend>{legend}</legend>{note && <small>{note}</small>}
+  const id = `settings-choice-${legend.toLowerCase().replace(/\W+/g, "-")}`;
+  return <div className="settings-choice" role="group" aria-labelledby={id} aria-describedby={note && `${id}-note`}>
+    <span><strong id={id}>{legend}</strong>{note && <small id={`${id}-note`}>{note}</small>}</span>
     <div className="theme-segments">{options.map(([id, label]) =>
       <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{label}</button>)}</div>
-  </fieldset>;
+  </div>;
 }
 
 function Password({ client, onClose }) {
@@ -68,9 +72,10 @@ function Blocked({ client, onChanged, onClose }) {
   }
   return <PageSheet title="Blocked people" onClose={onClose}>
     <p className="page-sheet-lede">Someone you block can’t find you, send you a request, or see anything you share. They aren’t told.</p>
+    <p>{socialOn ? "To report or block someone, open the menu on their walk, or their page. You can report a single comment or message where it is." : "To report a walk or the person who shared it, open the menu on that walk in the Feed."}</p>
     {error && <p className="editor-error" role="alert">{error}</p>}
     {!people && !error && <p role="status">Loading…</p>}
-    {people && !people.length && <p>You haven’t blocked anyone. You can block someone from a walk they shared.</p>}
+    {people && !people.length && <p>You haven’t blocked anyone.</p>}
     {people?.length > 0 && <ul className="settings-people">{people.map(person => <li key={person.id}>
       <span>{person.name}</span><button type="button" className="plan-secondary" aria-label={`Unblock ${person.name}`} onClick={() => unblock(person.id)}>Unblock</button></li>)}</ul>}
   </PageSheet>;
@@ -147,47 +152,40 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
   return <div ref={page} className="profile-page settings-page" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div className="settings">
       <h1 id="settings-title" ref={heading} tabIndex={-1}>Settings</h1>
-      <Group title="Account and security">
+      <Group title="Account" status={error.account && <p className="editor-error" role="alert">{error.account}</p>}
+        note={!signedIn && "You’re a guest, so only this browser can open your walks, and clearing this site’s data loses them. When you save, finish or log a walk, a record of it without your name also goes to our server."}>
         {signedIn ? <>
-          {email && <p className="settings-fact"><strong>Signed in as</strong><span>{email}</span></p>}
-          <Row icon="lock" label="Password" note="Choose a new one" onClick={() => setOpen("password")}/>
+          {email && <div className="settings-row"><Icon name="person" size={20}/><span><strong>Signed in as</strong><small>{email}</small></span></div>}
+          <Row opens icon="lock" label="Password" onClick={() => setOpen("password")}/>
           <Row icon="devices" label={busy === "others" ? "Signing out…" : "Sign out everywhere else"} note={note || "Keeps you signed in here"} disabled={Boolean(busy)}
             onClick={async () => { if (await run("others", "account", async () => { const { error } = await client.auth.signOut({ scope: "others" }); if (error) throw error; }, "Couldn’t sign out your other devices. Try again.")) setNote("Done. Only this browser is signed in."); }}/>
           <Row icon="logout" label={busy === "out" ? "Signing out…" : "Sign out"} disabled={Boolean(busy) || savingOuting} onClick={() => run("out", "account", onSignOut, "Couldn’t sign out. Try again.")}/>
-        </> : <>
-          <p className="settings-fact">You’re a guest, so only this browser can open your walks, and clearing this site’s data loses them. When you save, finish or log a walk, a record of it without your name also goes to our server.</p>
-          {onExitGuest && <Row icon="person" label="Sign in or create an account" note="Keeps your walks on every phone you use" disabled={savingOuting} onClick={onExitGuest}/>}
-        </>}
-        {error.account && <p className="editor-error" role="alert">{error.account}</p>}
+        </> : onExitGuest && <Row opens icon="person" label="Sign in or create an account" note="Keeps your walks on every phone you use" disabled={savingOuting} onClick={onExitGuest}/>}
       </Group>
 
-      <Group title="Appearance">
+      <Group title="Look and feel" note="ontheway sends no notifications.">
         <Choice legend="Color" value={theme} onChange={onTheme} options={[["system", "System"], ["light", "Light"], ["dark", "Dark"]]}/>
-        <Choice legend="Motion" note="Less keeps the fades and drops the movement." value={motion} onChange={onMotion} options={[["system", "System"], ["reduce", "Less"]]}/>
-      </Group>
-
-      <Group title="Privacy and sharing">
-        <p className="settings-fact">A walk you finish is private. Other people see it only if you share it, one walk at a time, and you can stop sharing whenever you like.</p>
-        {sharedCount != null && onOpenFeed && <Row icon="share" label="Walks you’ve shared" note={sharedCount ? `${sharedCount} shared` : "None shared"} onClick={onOpenFeed}/>}
-        <Row icon="arrive" label="Your location" note="When it’s used, and what’s kept" onClick={() => setOpen("location")}/>
-        <Row icon="sliders" label="What ontheway has learned" note="And how to make it forget" onClick={() => setOpen("learned")}/>
-        <UsageRow openAtStart={usageOpen} signedIn={signedIn} hasHistory={hasHistory}/>
-      </Group>
-
-      <Group title="Notifications">
-        <p className="settings-fact">ontheway sends no notifications. {signedIn ? "It emails you only when you ask it to, to reset your password." : ""}</p>
-        {buzzOn != null && <Choice legend="Buzz at turns" note="While you follow a walk." value={buzzOn ? "on" : "off"} options={[["on", "On"], ["off", "Off"]]}
+        <Choice legend="Motion" note="Less keeps the fades, drops the movement" value={motion} onChange={onMotion} options={[["system", "System"], ["reduce", "Less"]]}/>
+        {buzzOn != null && <Choice legend="Buzz at turns" note="While you follow a walk" value={buzzOn ? "on" : "off"} options={[["on", "On"], ["off", "Off"]]}
           onChange={next => { if ((next === "on") !== buzzOn) onBuzz(); }}/>}
       </Group>
 
-      {signedIn && <Group title="Safety">
-        <Row icon="block" label="Blocked people" onClick={() => setOpen("blocked")}/>
-        <p className="settings-fact">{socialOn ? "To report or block someone, open the menu on their walk, or their page. You can report a single comment or message where it is." : "To report a walk or the person who shared it, open the menu on that walk in the Feed."}</p>
-      </Group>}
+      <Group title="Privacy and sharing" note="A walk you finish is private. Other people see it only if you share it, and you can stop sharing whenever you like.">
+        {sharedCount != null && onOpenFeed && <Row opens icon="share" label="Walks you’ve shared" note={sharedCount ? `${sharedCount} shared` : "None shared"} onClick={onOpenFeed}/>}
+        {signedIn && <Row opens icon="block" label="Blocked people" note="And how to report someone" onClick={() => setOpen("blocked")}/>}
+        <Row opens icon="arrive" label="Your location" note="When it’s used, and what’s kept" onClick={() => setOpen("location")}/>
+        <Row opens icon="sliders" label="What ontheway has learned" note="And how to make it forget" onClick={() => setOpen("learned")}/>
+        <UsageRow openAtStart={usageOpen} signedIn={signedIn} hasHistory={hasHistory}/>
+      </Group>
 
-      <Group title="Your data">
-        <p className="settings-fact">{savedToAccount ? "Saved to your account, so your walks are on every phone you sign in on." : "Only this browser can open them."}</p>
-        <Row icon="download" label="Download my walks" note="Your history, lists and plans as a file, without photos" disabled={Boolean(busy)}
+      <Group title="Your data" note={savedToAccount ? "Saved to your account, so your walks are on every phone you sign in on." : "Only this browser can open your walks."}
+        status={<>
+          {error.data && <p className="editor-error" role="alert">{error.data}</p>}
+          {/* with a second sentence (the usage data's erase not confirmed) nothing is all done, so no check */}
+          {notice && <p ref={noticeLine} tabIndex={-1} className={`plan-notice ${notice.owed ? "is-owed" : ""}`} role="status">
+            {!notice.owed && <Icon name="check" size={16}/>}{notice.owed ? `${notice.text} ${notice.owed}` : notice.text}</p>}
+        </>}>
+        <Row icon="download" label="Download my walks" note="History, lists and plans, without photos" disabled={Boolean(busy)}
           onClick={() => run("download", "data", onDownload, "Couldn’t make the download. Try again.")}/>
         {hasHistory && (clearing
           ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). ${signedIn ? "Walks you shared stop showing for everyone. " : ""}${usageBuild ? "It also deletes the usage data sent about you so far. " : ""}It can’t be undone.`}
@@ -202,21 +200,14 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
               action={busy === "account" ? "Deleting…" : "Delete my account"} busy={busy === "account"} home={leaveButton} onCancel={() => setLeaving(false)}
               onConfirm={() => run("account", "data", onDeleteAccount, "Couldn’t delete your account. Try again.")}/>
           : <span ref={node => { leaveButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="person" label="Delete my account" disabled={Boolean(busy)} onClick={() => setLeaving(true)}/></span>)}
-        {error.data && <p className="editor-error" role="alert">{error.data}</p>}
-        {/* with a second sentence (the usage data's erase not confirmed) nothing is all done, so no check */}
-        {notice && <p ref={noticeLine} tabIndex={-1} className={`plan-notice ${notice.owed ? "is-owed" : ""}`} role="status">
-          {!notice.owed && <Icon name="check" size={16}/>}{notice.owed ? `${notice.text} ${notice.owed}` : notice.text}</p>}
       </Group>
 
-      <Group title="Help">
-        <Row icon="walk" label="How a walk works" onClick={onHowItWorks}/>
+      <Group title="Help and about">
+        <Row opens icon="walk" label="How a walk works" onClick={onHowItWorks}/>
         {supportEmail && <Row icon="mail" label="Contact" note={supportEmail} href={`mailto:${supportEmail}`}/>}
-      </Group>
-
-      <Group title="About">
         {legalOn && [["terms", "Terms of Service"], ["privacy", "Privacy Policy"], ["guidelines", "Community Guidelines"]].map(([page, label]) =>
           <Row key={page} icon="document" label={label} href={`/${page}`}/>)}
-        <Row icon="info" label="Credits" note="Maps, data, type and code from others" onClick={() => setOpen("credits")}/>
+        <Row opens icon="info" label="Credits" note="Maps, data, type and code from others" onClick={() => setOpen("credits")}/>
       </Group>
     </div>
     {open === "password" && <Password client={client} onClose={close}/>}

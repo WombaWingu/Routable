@@ -3,7 +3,7 @@
 // this machine (e2e/usage.mjs): mock Google, a fake Supabase answered on the page, nothing leaves the machine. Every result
 // here is "mocked".
 import AxeBuilder from "@axe-core/playwright";
-import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { asSharedWalk, authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
 import { alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 
@@ -273,9 +273,9 @@ const SHARE = "8a6f0c2e-1b7d-4c55-9a3e-2f4d6b8c0e11";
 const SHARED = { id: SHARE, title: "Harbor afternoon", area: "Downtown", minutes: 25,
   stops: [{ placeId: "ChIJszVjRqJw44kR4cN4jvmDeEg", name: "Long Wharf", point: [42.3601, -71.0505] },
     { placeId: "ChIJPw35rvp544kRmrF_tPSFoiI", name: "Christopher Columbus Park", point: [42.3615, -71.051] }] };
-const friendShares = page => page.route(/\/rest\/v1\/walk_shares/, route => route.request().method() !== "GET" ? route.fallback()
-  : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ ...SHARED, owner: "friend-1", shared_on: "2026-12-19",
-    source_key: "custom:friend", created_at: "2026-12-19T15:00:00Z", owner_profile: { display_name: "Sam", username: "sam", avatar_path: null } }]) }));
+const friendShares = page => page.route(/\/rest\/v1\/rpc\/shared_walks/, route =>
+  route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([asSharedWalk({ ...SHARED, owner: "friend-1", shared_on: "2026-12-19",
+    source_key: "custom:friend", created_at: "2026-12-19T15:00:00Z", owner_profile: { display_name: "Sam", username: "sam", avatar_path: null } })]) }));
 async function signedInWithFriends(page) {
   const me = fakeUser("acct-qa");
   const { server } = await usageServer(page, { account: me });
@@ -293,7 +293,7 @@ test("O7 the Feed's Walk this, saved, then All walks and Forward onto it: the st
   await page.goto("/");
   await nav(page).getByRole("button", { name: /^Feed/ }).click();
   await page.getByRole("button", { name: "Open Harbor afternoon" }).click();
-  await page.getByRole("button", { name: "Walk this" }).click();
+  await page.getByRole("button", { name: "Walk this", exact: true }).click();
   await page.locator("#sheet .plan-bar button").last().click();
   await expect(page.locator("#walk-title")).toHaveText("Harbor afternoon");
   await page.getByRole("button", { name: "All walks" }).click();
@@ -310,7 +310,7 @@ test("O8 the Feed's Walk this, saved, then Modify on it and saved again: a walk 
   await page.goto("/");
   await nav(page).getByRole("button", { name: /^Feed/ }).click();
   await page.getByRole("button", { name: "Open Harbor afternoon" }).click();
-  await page.getByRole("button", { name: "Walk this" }).click();
+  await page.getByRole("button", { name: "Walk this", exact: true }).click();
   await page.locator("#sheet .plan-bar button").last().click();
   await expect(page.locator("#walk-title")).toHaveText("Harbor afternoon");
   await page.getByRole("button", { name: "Modify" }).click();
@@ -328,7 +328,7 @@ test("O9 the Feed's Walk this, edited, Cancel, then the 'Edits discarded' toast'
   await page.goto("/");
   await nav(page).getByRole("button", { name: /^Feed/ }).click();
   await page.getByRole("button", { name: "Open Harbor afternoon" }).click();
-  await page.getByRole("button", { name: "Walk this" }).click();
+  await page.getByRole("button", { name: "Walk this", exact: true }).click();
   await page.getByRole("button", { name: "Move Christopher Columbus Park up" }).click();   // an edit, so Cancel offers it back
   await page.locator("#sheet .plan-bar").getByRole("button", { name: "Cancel" }).click();
   const toast = page.locator(".arrival-toast, [class*=toast]").filter({ hasText: "Edits discarded" });

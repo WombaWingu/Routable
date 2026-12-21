@@ -104,3 +104,18 @@ for (const theme of ["light", "dark"]) test(`Me, a neighborhood and Settings pas
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await check(".settings-page");
 });
+
+test("By month sits right under the neighborhoods, and Settings is five panels that fit at 320 with large text", async ({ page }) => {
+  const me = await open(page, { completions: [harbor, back] });
+  expect(await me.locator(".hoods").evaluate(element => element.nextElementSibling.querySelector("h3").textContent)).toBe("By month");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.locator(".settings-page");
+  await expect(settings.locator("h2")).toHaveText(["Account", "Look and feel", "Privacy and sharing", "Your data", "Help and about"]);
+  const color = settings.getByRole("group", { name: "Color" });
+  await color.getByRole("button", { name: "Dark" }).click();
+  await expect(color.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  expect(await settings.evaluate(page => [...page.querySelectorAll("*")].filter(item => item.getClientRects().length && item.getBoundingClientRect().right > 321 && !item.closest(".sr-only")).length)).toBe(0);
+});
