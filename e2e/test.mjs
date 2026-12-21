@@ -30,9 +30,13 @@ export function nextBostonSaturdayNoon(now) {
 // the map then says its tiles are unavailable. Only a run that refreshes the tracked screenshots loads real ones.
 const TILES = /^https:\/\/(tile\.openstreetmap\.org|basemaps\.cartocdn\.com)\//;
 const TILE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN48ewhAAVpArB44nOfAAAAAElFTkSuQmCC", "base64"); // one light grey pixel
+// ontheway.one with a port is this machine too, for the specs that open it (e2e/usage.mjs maps the name); the live site has none
+const LOCAL = /^(localhost|127\.0\.0\.1)(:\d+)?$|^ontheway\.one:\d+$/;
 export const test = base.extend({
   page: async ({ page }, use) => {
     await page.clock.setFixedTime(PAGE_NOW); // Date only; timers run as usual
+    // refused first, so a route added later (the ones below, or a spec's) still answers: nothing but this machine is asked
+    if (!process.env.UPDATE_SHOTS) await page.route(url => Boolean(url.host) && !LOCAL.test(url.host), route => route.abort());
     await page.route(SUPABASE, route => route.abort());
     await page.routeWebSocket(SUPABASE, ws => ws.close());
     if (!process.env.UPDATE_SHOTS) await page.route(TILES, route => route.fulfill({ contentType: "image/png", body: TILE }));
