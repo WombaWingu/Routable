@@ -2,7 +2,7 @@
 
 21 December 2026. Live at [ontheway.one](https://ontheway.one) as `7e4962d`.
 
-**In short:** the brief's three stages, the new logo and its opening, a cleaner Settings and the social features for friends are live. Community, where walks are shown to everyone, is built but closed. Everything was tested with made-up data. Nobody has yet used the social features with two real accounts, and nothing here has been shown to bring people back.
+**In short:** the brief's three stages, the new logo and its opening, a cleaner Settings and the social features for friends are live. Community, where walks are shown to everyone, opened later the same day. Everything was tested with made-up data. Nobody has yet used the social features with two real accounts, and nothing here has been shown to bring people back.
 
 ![Settings, Me, another person's page, and a conversation on a planned walk](experience/screens.jpg)
 
@@ -15,7 +15,7 @@
 | Map, finishing a walk, replay, Me, Your Boston, Settings, logo | Live |
 | Sharing with friends or by link | Live |
 | Comments, "I'd walk this", people's pages, talk on a planned walk, reports, blocking, deleting an account | Live since today, for people with an account |
-| Community: walks shown to everyone | **Closed**, by a switch in the database |
+| Community: walks shown to everyone with an account | Live, opened later the same day. Empty until someone shares a walk with everyone |
 | Terms, Privacy Policy, Guidelines | **Not on the site.** Drafts in [docs/legal](../legal/README.md) need a lawyer and facts only you know |
 | Usage data | **Off.** Nothing is sent |
 
@@ -36,7 +36,7 @@
 - Each choice sits on its own row, and longer explanations are one small note or their own page.
 
 **Friends**
-- Walks start private. You choose friends or a link, and can edit or take a walk down later.
+- Walks start private. You choose friends, a link or everyone, and can edit or take a walk down later.
 - A shared walk opens into its stops, words, photo and replay, with comments and "I'd walk this".
 - Another person's page holds only what they shared with you. There is no public version of Me.
 - A walk planned together has a private conversation. Someone suggests a place, and a person who may edit adds it.
@@ -73,12 +73,13 @@ One change touched existing data: the five walks already shared lost their time 
 ## What needs you
 
 1. **Someone to read reports.** Nobody is assigned. In Supabase, open the SQL editor and run `select * from private.moderation_queue;`. Until someone looks, only the three-report rule acts.
-2. **Community.** Open it after someone reads reports and a lawyer has seen the three texts.
+2. **A lawyer's reading of the three texts.** Community opened before that and before anyone was assigned to reports.
 3. **A try with two phones**, for the list above.
 
 ## Undoing it
 
+- **Only Community:** in the Supabase SQL editor, `update private.app_switches set is_on = false where name = 'community';`. Public walks are hidden from strangers at once, and nothing is deleted.
 - **Only the social features:** set `NEXT_PUBLIC_SOCIAL=off` in `.env.production` and push to `main`. The database can stay as it is.
 - **Everything from today:** `wrangler rollback 7db8b227-ffbe-40f4-811e-468c637e09e4`. The next push to `main` publishes again.
 
-The full record is in [PROGRESS.md](../../PROGRESS.md), Ops 73 to 81.
+The full record is in [PROGRESS.md](../../PROGRESS.md), Ops 73 to 82.
