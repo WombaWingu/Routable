@@ -59,3 +59,54 @@ test("F1 analytics-off build: a share link, the Profile row and a tester code, D
   expect(await page.evaluate(() => [localStorage.getItem("rt2:analytics:q"), localStorage.getItem("rt2:install"), localStorage.getItem("rt2:analytics:forget")]))
     .toEqual([null, null, null]);
 });
+
+// Decision 1 (20 Dec): on a build that sends no usage data, a signed-in history delete still asks the erase, once; the
+// confirm says nothing about usage data. The erase answering (200), and failing (503), each through a reload.
+const WALKED = { id: "done-1", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop", area: "Back Bay", completedAt: "2026-12-12T17:00:00.000Z",
+  miles: 1.2, minutes: 30, stops: 3, path: [] };
+for (const [status, label] of [[200, "answers"], [503, "fails"]]) {
+  test(`F2 analytics-off build, signed in, the erase ${label}: the confirm has no usage-data sentence; the erase is asked ${status === 200 ? "once and never again" : "again later, as the same account"}; nothing else goes`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+    const { authKey, sessionFor } = await import("./fake-supabase.mjs");
+    const me = fakeUser("acct-1"), erases = [], other = [];
+    await fakeSupabase(page, { account: me });
+    page.on("request", request => { if (/log_events|analytics_installs/.test(request.url())) other.push(request.url()); });
+    await page.route(/\/rest\/v1\/rpc\/forget_my_analytics$/, route => {
+      erases.push({ body: route.request().postDataJSON(), auth: route.request().headers().authorization ?? "" });
+      return route.fulfill({ status, contentType: "application/json", body: status === 200 ? "0" : "{}" });
+    });
+    await page.addInitScript(([key, session, profile]) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
+      localStorage.setItem(key, session); localStorage.setItem("routable-profile", profile); },
+    [authKey, JSON.stringify(sessionFor(me)), JSON.stringify({ owner: me.id, completions: [WALKED] })]);
+    await page.goto("/");
+    const nav = page.getByRole("navigation", { name: "Primary navigation" });
+    await nav.getByRole("button", { name: "Profile" }).click();
+    await page.locator(".profile-footer").getByRole("button", { name: "Delete my walk history" }).click();
+    const confirm = page.getByRole("group", { name: "Delete my walk history" });
+    await expect(confirm).toContainText("(not from your camera roll). It can’t be undone.");
+    await expect(confirm).not.toContainText("usage data");
+    await confirm.getByRole("button", { name: "Delete my walk history" }).click();
+    const line = page.locator(".profile-feed > .plan-notice");
+    await expect(line).toContainText("Your walk history is deleted from your account and this browser.");
+    test.info().annotations.push({ type: "the line", description: await line.textContent() });
+    expect(erases).toHaveLength(1);
+    expect(erases[0].body).toEqual({ p_install: null });
+    expect(erases[0].auth).not.toMatch(/e2e-fake-publishable-key$/);                // the account's own token
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.reload();
+    await expect(nav.getByRole("button", { name: "Profile" })).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForTimeout(1500);
+    const owed = await page.evaluate(() => localStorage.getItem("rt2:analytics:forget"));
+    if (status === 200) {
+      expect(erases).toHaveLength(1);
+      expect(owed).toBeNull();
+    } else {
+      expect(erases.length).toBeGreaterThan(1);                                      // asked again, at the start or online
+      expect(erases.every(erase => erase.auth === erases[0].auth && erase.body.p_install === null)).toBe(true);
+      expect(JSON.parse(owed)).toEqual([expect.objectContaining({ who: "acct-1" })]);
+    }
+    expect(other).toEqual([]);
+  });
+}
