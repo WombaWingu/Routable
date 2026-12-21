@@ -106,6 +106,9 @@ const rows = async uid => (await db.query(`select key, value, deleted, version f
 const liveKeys = async uid => (await rows(uid)).filter(r => !r.deleted).map(r => r.key);
 const serverValue = async (uid, key) => (await rows(uid)).find(r => r.key === key)?.value;
 const walk = extra => ({ status: "completed", walkId: "esplanade", title: "Esplanade", ...extra });
+// A write and a delete in the same millisecond tie, and a tie keeps the item (the product's >=: a memory is never lost to
+// a clock that can't order them). A test that means "before the delete" waits past a coarse clock's tick (QA N1: 25 ms).
+const apart = () => new Promise(r => setTimeout(r, 30));
 
 // ---- T1: different items -----------------------------------------------------------------------------------------------
 {
@@ -287,6 +290,7 @@ const walk = extra => ({ status: "completed", walkId: "esplanade", title: "Espla
   c.client.before = async what => {
     if (what !== "put_profile_items" || !once) return;
     once = false;
+    await apart();   // fav:c was written before the delete: in an earlier millisecond than the reset, as the test means (N1)
     await a.sync.deleteHistory();
     await new Promise(r => setTimeout(r, 20));
     c.store.write("fav:late", { value: {} });
@@ -414,7 +418,7 @@ async function waitingAdd(redeem, { before } = {}) {
   const add = () => addGuestWalks({ guestClient: postgrest(gs), client: phone.client, guest, account: phone.store });
   const added = await add();
   phone.client.rpc = real;
-  await new Promise(r => setTimeout(r, 20));
+  await apart();   // the Add before any delete that follows, by the clock too (N1)
   const now = async () => ({ onAccount: (await liveKeys(s.user)).includes(key), onPhone: Boolean(phone.store.get(key)), guest: guest.entries().length, claim: phone.store.meta().claim ?? null,
     log: (await db.query(`select count(*)::int n from public.walk_events where user_id = $1`, [s.user])).rows[0].n });
   return { phone, laptop, add, added, now };
