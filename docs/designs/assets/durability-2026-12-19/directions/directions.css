@@ -1,0 +1,28 @@
+/* Low-fidelity annotated wireframes of the directions considered. Greyscale on purpose: these compare models, not looks. */
+@font-face { font-family: "Young Serif"; src: url("../../../../../public/fonts/young-serif-400-latin.woff2") format("woff2"); }
+:root { --ink: #212320; --muted: #4E524A; --line: #BFC3B6; --box: #EFEEE8; --paper: #FFFFFF; --canvas: #F8F7F2; --pick: #0A7F95; --pick-soft: #DFF2F5; --risk: #B42318; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px; background: var(--canvas); color: var(--ink); font: 15px/1.45 "Avenir Next", Avenir, system-ui, sans-serif; }
+h1 { margin: 0 0 4px; font: 400 32px/1.1 "Young Serif", Georgia, serif; }
+.question { margin: 0 0 24px; max-width: 70ch; color: var(--muted); font-size: 16px; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
+.dir { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+.dir.is-pick { border: 2px solid var(--pick); }
+.dir h2 { margin: 0; font-size: 18px; }
+.dir .verdict { justify-self: start; padding: 3px 10px; border-radius: 99px; background: var(--box); font-size: 13px; font-weight: 700; }
+.dir.is-pick .verdict { background: var(--pick-soft); color: #086A7C; }
+.phone { display: grid; gap: 6px; align-content: start; width: 220px; height: 400px; margin: 0 auto; padding: 14px 12px; border: 2px solid var(--ink); border-radius: 26px; background: var(--paper); overflow: hidden; font-size: 12px; }
+.phone .map { height: 70px; border-radius: 8px; background: var(--box); }
+.phone .t { font: 400 17px/1.1 "Young Serif", Georgia, serif; }
+.phone .s { color: var(--muted); }
+.phone .b { display: grid; place-items: center; min-height: 28px; border: 1.5px solid var(--ink); border-radius: 8px; font-weight: 600; }
+.phone .b.fill { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.phone .b.risk { border-color: var(--risk); color: var(--risk); }
+.phone .box { padding: 8px; border-radius: 8px; background: var(--box); }
+.phone .sheet { margin-top: auto; padding: 10px; border: 1.5px solid var(--ink); border-radius: 12px; display: grid; gap: 6px; }
+.phone .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.phone .tag { justify-self: start; padding: 1px 6px; border: 1px solid var(--muted); border-radius: 99px; color: var(--muted); font-size: 11px; }
+dl { display: grid; grid-template-columns: 92px 1fr; gap: 6px 10px; margin: 0; font-size: 14px; }
+dt { color: var(--muted); font-weight: 700; }
+dd { margin: 0; }
+.source { color: var(--muted); font-size: 13px; }

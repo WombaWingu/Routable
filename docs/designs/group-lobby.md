@@ -13,7 +13,7 @@ It's for planning, not for the walk itself. Live positions during the walk stay 
 
 ## What already exists (reuse, don't rebuild)
 - Friends, blocks, `private.are_friends()` and `private.blocked_between()`:
-  `supabase/migrations/20261203000000_friends_and_walk_shares.sql`.
+  `supabase/migrations/20261203165700_friends_and_walk_shares.sql`.
 - The share-safe stop shape `{ name, placeId, point }` and the rule "only named Google places leave the phone":
   `shareProjection` in `lib/social.mjs`.
 - The editor: `app/plan-editor.jsx` (title, reorder, remove with undo, add from the map, 5-stop cap) driven by

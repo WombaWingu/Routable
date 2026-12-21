@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useResolvedTheme } from "./theme";
-import { POPULAR_ROUTE_HALOS, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
+import { ICON_PATHS, POPULAR_ROUTE_HALOS, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
+import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, isRealPark, minZoomFor, placesForView } from "../lib/nearby-places.mjs";
 import { clamp, fitRoute, MAX_ZOOM, MIN_ZOOM, project, tileLayout, unproject } from "./map-math";
 
 const baseURL = "https://basemaps.cartocdn.com/rastertiles/voyager";
@@ -38,7 +39,7 @@ function PopularPin({ stop, number = null, x, y, selected = false, done = false,
   </button>;
 }
 
-export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus }) {
+export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null }) {
   const element = useRef(null);
   const theme = useResolvedTheme();
   const ROUTE_THEME = routeTheme(theme); // day or night route colors
@@ -69,6 +70,37 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
       setView(fitRoute(path, size));
     }
   }, [size, walks]);
+
+  // A stretch to frame (the leg you're walking, a stop and the next): fit it into the part of the map the turn banner
+  // and the sheet leave clear, like the Google map does.
+  const focusKey = focusPath?.map(point => point.join(",")).join("|") ?? "";
+  useEffect(() => {
+    if (!focusPath || focusPath.length < 2 || !size.width || !element.current) return;
+    // the banner mounts a beat after the leg starts (its directions load): frame now, and again once it's there
+    fitFocus();
+    // and whenever the banner or sheet changes height (directions arriving, a longer instruction, larger text)
+    const chrome = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => fitFocus());
+    const watch = () => [document.querySelector(".nav-banner"), document.querySelector(".bottom-sheet"), element.current?.querySelector(".map-notice")]
+      .forEach(el => { if (el) chrome?.observe(el); });
+    watch();
+    const timers = [setTimeout(() => { fitFocus(); watch(); }, 350), setTimeout(() => { fitFocus(); watch(); }, 900)];
+    return () => { timers.forEach(clearTimeout); chrome?.disconnect(); };
+  }, [focusKey, size.width, size.height]); // eslint-disable-line react-hooks/exhaustive-deps
+  function fitFocus() {
+    if (!element.current) return;
+    const box = element.current.getBoundingClientRect();
+    const banner = document.querySelector(".nav-banner")?.getBoundingClientRect();
+    // the location / tiles notice floats above the sheet: frame above it too, so it never covers the leg
+    const noticeTop = element.current.querySelector(".map-notice")?.getBoundingClientRect().top ?? Infinity; // this map's own: the hidden Log page has another
+    const sheetTop = Math.min(document.querySelector(".bottom-sheet")?.getBoundingClientRect().top ?? box.bottom, noticeTop + 52);
+    // clear of the banner (or the Map key and buttons at the top right), and of the route key above the sheet
+    const top = banner ? Math.max(12, banner.bottom - box.top + 16) : 64;
+    const bottom = Math.min(size.height, Math.max(top + 120, sheetTop - box.top - 52));
+    // 64 px down / 96 px across: a stop marker and its ring stay whole inside the clear band
+    const fit = fitRoute(focusPath, { width: size.width, height: bottom - top }, { x: 96, y: 64 });
+    const [x, y] = project(fit.center, fit.zoom);
+    setView({ zoom: fit.zoom, center: unproject([x, y + (size.height / 2 - (top + bottom) / 2)], fit.zoom) });
+  }
 
   useEffect(() => {
     if (following && location) setView(old => ({ ...old, center: location }));
@@ -156,6 +188,24 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     popular: Boolean(popularIds?.has(item.id)),
   })).sort((a, b) => Number(a.active) - Number(b.active) || Number(a.popular) - Number(b.popular));
   const overviewStops = walk.stops.length ? [] : popularMapStops(walks, popularIds);
+  // Places around you once zoomed in (same data and rules as the Google map's markers); a tap opens the place,
+  // which can start a walk from there. Not while a walk is open: its own stops lead then.
+  const exploring = !activeWalkId && Boolean(onPlaceClick) && view.zoom >= PLACES_MIN_ZOOM;
+  const [nearby, setNearby] = useState([]);
+  useEffect(() => {
+    if (!exploring || !size.width) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      const [north, west] = unproject([left, top], view.zoom), [south, east] = unproject([left + size.width, top + size.height], view.zoom);
+      // shortcut: searches every unsearched cell on screen (no "Search this area" here); this map only runs on mock data or when Google's map failed
+      placesForView({ north, south, east, west }, view.center, { maxNew: MAX_NEW_CELLS })
+        .then(({ places }) => { if (!stale) setNearby(places); }).catch(() => {});
+    }, SETTLE_MS);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [exploring, view, size.width, size.height, left, top]);
+  const stopIds = new Set(walks.flatMap(item => item.stops.map(stop => stop.placeId)).filter(Boolean));
+  const places = exploring ? nearby.filter(place => place.icon !== "train" && view.zoom >= minZoomFor(place)
+    && !(place.icon === "park" && !isRealPark(place)) && !stopIds.has(place.placeId)) : [];
   const gps = location && screen(location);
 
   return <section
@@ -192,6 +242,17 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
       })}
     </svg>
     {gps && <span className="gps" style={{ left: gps[0], top: gps[1] }} title="Your location" />}
+    {places.map(place => {
+      const [x, y] = screen(place.point);
+      if (x < 0 || x > size.width || y < 0 || y > size.height) return null;
+      return <button type="button" data-map-ui key={place.placeId} className={place.icon === "park" ? "poi-marker is-park" : "poi-marker"}
+        style={{ position: "absolute", left: x, top: y, transform: "translate(-11px,-50%)", "--poi": place.color }} aria-label={place.name}
+        onClick={() => onPlaceClick(place.placeId, { name: place.name, point: place.point })}>
+        <span className="poi-dot"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={ICON_PATHS[place.icon] ?? ICON_PATHS.place}/></svg></span>
+        {view.zoom >= LABEL_ZOOM && <span className="poi-name" style={{ display: "block" }}>{place.name}</span>}
+      </button>;
+    })}
     {overviewStops.map(({ key, stop, walkId }) => {
       const [x, y] = screen(stop.point);
       if (x < 0 || x > size.width || y < 0 || y > size.height) return null;

@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- Component sheet for docs/designs/2026-12-19-walking-bar.md: every state of the walking bar, its End ask and the
+     replace ask, with the copy. Concept mock; walk and stop names are illustrative. Add ?theme=dark for the dark theme. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Walking bar states (concept mock, illustrative data)</title>
+<style>
+/* Harbor tokens, copied from app/styles.css */
+:root { color-scheme: light; --font-body: "Avenir Next", Avenir, system-ui, sans-serif;
+  --text-xs: .8125rem; --text-sm: .875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.75rem;
+  --ink: #212320; --muted: #4E524A; --surface: #FFFFFF; --canvas: #F8F7F2; --sunk: #EFEEE8; --line: #E7E6DF; --line-strong: #BFC3B6;
+  --accent: #0A7F95; --accent-ink: #FFFFFF; --accent-dark: #086A7C; --on-accent: #FFFFFF; --stop: #1B2A4A; --stop-ring: #5B6CF0;
+  --accent-on-dark: #6FC3D3; --top-safe: 12px; --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+:root[data-theme="dark"] { color-scheme: dark; --ink: #F2F3EE; --muted: #B8C7CB; --surface: #19242D; --canvas: #101820; --sunk: #111C24;
+  --line: #344550; --line-strong: #697E8B; --accent-dark: #78CDD8; --stop-ring: #7889FF; }
+@font-face { font-family: "Young Serif"; src: url("../../../../../public/fonts/young-serif-400-latin.woff2") format("woff2"); font-weight: 400; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 24px 40px; background: var(--canvas); color: var(--ink); font: var(--text-md)/1.45 var(--font-body); -webkit-font-smoothing: antialiased; }
+h1, h2 { margin: 0; font-family: "Young Serif", Georgia, serif; font-weight: 400; }
+h1 { font-size: var(--text-xl); }
+h2 { margin: 30px 0 12px; font-size: var(--text-lg); }
+h1, h2 { text-wrap: balance; }
+.lede { max-width: 62ch; margin: 6px 0 0; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 22px 28px; align-items: flex-start; }
+figure { display: grid; gap: 8px; margin: 0; }
+figcaption { color: var(--muted); font-size: var(--text-sm); }
+.w366 { width: 366px; } .w296 { width: 296px; } .w420 { width: 420px; }
+.zoom200 { width: 296px; font-size: 200%; }
+/* the bar is fixed in the app; here it sits in the page */
+.row .walking-bar { position: relative; left: auto; right: auto; bottom: auto; width: 100%; transform: none; }
+.plan-bar { display: block; padding: 12px 0 0; }
+.confirm-step { display: grid; }
+.confirm-step p { margin: 0; color: var(--ink); }
+.confirm-step-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.confirm-step-actions button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; }
+</style>
+<link rel="stylesheet" href="walking-bar.css">
+<script>if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.dataset.theme = "dark";</script>
+</head>
+<body>
+<h1>Walking bar</h1>
+<p class="lede">While a walk is on and you are anywhere but the walk itself. The body is one button that resumes the walk; End is its own button. Names are illustrative.</p>
+
+<h2>On a phone (390)</h2>
+<div class="row">
+  <figure class="w366"><section class="walking-bar" aria-label="Walk in progress"><div class="walking-bar-row">
+    <button type="button" class="walking-bar-resume" aria-label="Resume Freedom Trail Lite" aria-describedby="n1"><span class="walking-bar-badge" aria-hidden="true">2</span><span class="walking-bar-name">Freedom Trail Lite</span><span class="walking-bar-next" id="n1">Next: Granary Burying Ground</span><span class="walking-bar-go">Resume</span></button>
+    <button type="button" class="walking-bar-end" aria-label="End Freedom Trail Lite"><span>End</span></button></div></section>
+    <figcaption>Walking to a stop</figcaption></figure>
+  <figure class="w366"><section class="walking-bar" aria-label="Walk in progress"><div class="walking-bar-row">
+    <button type="button" class="walking-bar-resume" aria-label="Resume Freedom Trail Lite" aria-describedby="n2"><span class="walking-bar-badge" aria-hidden="true">2</span><span class="walking-bar-name">Freedom Trail Lite</span><span class="walking-bar-next" id="n2">At Granary Burying Ground</span><span class="walking-bar-go">Resume</span></button>
+    <button type="button" class="walking-bar-end" aria-label="End Freedom Trail Lite"><span>End</span></button></div></section>
+    <figcaption>At a stop</figcaption></figure>
+  <figure class="w366"><section class="walking-bar" aria-label="Walk in progress"><div class="walking-bar-row">
+    <button type="button" class="walking-bar-resume" aria-label="Resume Freedom Trail Lite" aria-describedby="n3"><span class="walking-bar-badge" aria-hidden="true">5</span><span class="walking-bar-name">Freedom Trail Lite</span><span class="walking-bar-next" id="n3">At Bova’s Bakery</span><span class="walking-bar-go">Resume</span></button>
+    <button type="button" class="walking-bar-end" aria-label="Finish Freedom Trail Lite"><span>Finish</span></button></div></section>
+    <figcaption>At the last stop: Finish, as on the walk</figcaption></figure>
+  <figure class="w366"><section class="walking-bar" aria-label="Walk in progress"><div class="walking-bar-row">
+    <button type="button" class="walking-bar-resume" aria-label="Resume Charlestown Navy Yard to Bunker Hill Monument" aria-describedby="n4"><span class="walking-bar-badge" aria-hidden="true">3</span><span class="walking-bar-name">Charlestown Navy Yard to Bunker Hill Monument</span><span class="walking-bar-next" id="n4">Next: Warren Tavern</span><span class="walking-bar-go">Resume</span></button>
+    <button type="button" class="walking-bar-end" aria-label="End Charlestown Navy Yard to Bunker Hill Monument"><span>End</span></button></div></section>
+    <figcaption>A suggested walk with a long name: one line, the full name in the button's name</figcaption></figure>
+  <figure class="w366"><section class="walking-bar is-over-plan" aria-label="Walk in progress"><div class="walking-bar-row">
+    <button type="button" class="walking-bar-resume" aria-label="Resume Freedom Trail Lite" aria-describedby="n8"><span class="walking-bar-badge" aria-hidden="true">2</span><span class="walking-bar-name">Freedom Trail Lite</span><span class="walking-bar-next" id="n8">Next: Granary Burying Ground</span><span class="walking-bar-go">Resume</span></button>
+    <button type="button" class="walking-bar-end" aria-label="End Freedom Trail Lite"><span>End</span></button></div></section>
+    <figcaption>On another walk's page, over its Start: one row</figcaption></figure>
+</div>
+
+<h2>Small phone (320) and desktop (420)</h2>
+<div class="row">
+  <figure class="w296"><section class="walking-bar" aria-label="Walk in progress"><div class="walking-bar-row">
+    <button type="button" class="walking-bar-resume" aria-label="Resume Freedom Trail Lite" aria-describedby="n5"><span class="walking-bar-badge" aria-hidden="true">1</span><span class="walking-bar-name">Freedom Trail Lite</span><span class="walking-bar-next" id="n5">Next: Boston Common</span><span class="walking-bar-go">Resume</span></button>
+    <button type="button" class="walking-bar-end" aria-label="End Freedom Trail Lite"><span>End</span></button></div></section>
+    <figcaption>320: the badge steps aside</figcaption></figure>
+  <figure class="w420"><section class="walking-bar" aria-label="Walk in progress"><div class="walking-bar-row">
+    <button type="button" class="walking-bar-resume" aria-label="Resume Esplanade Sunset Loop" aria-describedby="n6"><span class="walking-bar-badge" aria-hidden="true">3</span><span class="walking-bar-name">Esplanade Sunset Loop</span><span class="walking-bar-next" id="n6">Next: Hatch Shell</span><span class="walking-bar-go">Resume</span></button>
+    <button type="button" class="walking-bar-end" aria-label="End Esplanade Sunset Loop"><span>End</span></button></div></section>
+    <figcaption>Desktop: centred over the map with the tabs</figcaption></figure>
+  <figure class="zoom200"><section class="walking-bar" aria-label="Walk in progress"><div class="walking-bar-row">
+    <button type="button" class="walking-bar-resume" aria-label="Resume Freedom Trail Lite" aria-describedby="n7"><span class="walking-bar-badge" aria-hidden="true">2</span><span class="walking-bar-name">Freedom Trail Lite</span><span class="walking-bar-next" id="n7">Next: Granary Burying Ground</span><span class="walking-bar-go">Resume</span></button>
+    <button type="button" class="walking-bar-end" aria-label="End Freedom Trail Lite"><span>End</span></button></div></section>
+    <figcaption style="font-size: var(--text-sm)">Stacked, as at large text (the real 200% renders are in renders/): the next stop is read out, not shown</figcaption></figure>
+</div>
+
+<h2>End, asked in place</h2>
+<div class="row">
+  <figure class="w366"><section class="walking-bar" aria-label="Walk in progress"><div class="walking-bar-ask" role="group" aria-labelledby="a1">
+    <p id="a1" class="walking-bar-ask-title">End Freedom Trail Lite</p><p>Boston Common and Granary Burying Ground go to your Boston, with your 3 photos.</p>
+    <div class="walking-bar-ask-actions"><button type="button" class="is-primary">End walk</button><button type="button" class="is-quiet">Keep walking</button></div></div></section>
+    <figcaption>Stops reached (Keep walking has focus)</figcaption></figure>
+  <figure class="w366"><section class="walking-bar" aria-label="Walk in progress"><div class="walking-bar-ask" role="group" aria-labelledby="a2">
+    <p id="a2" class="walking-bar-ask-title">End Freedom Trail Lite</p><p>You haven’t reached a stop yet, so this walk won’t go to your Boston.</p>
+    <div class="walking-bar-ask-actions"><button type="button" class="is-primary">End walk</button><button type="button" class="is-quiet">Keep walking</button></div></div></section>
+    <figcaption>Before the first stop, nothing made</figcaption></figure>
+  <figure class="w366"><section class="walking-bar" aria-label="Walk in progress"><div class="walking-bar-ask" role="group" aria-labelledby="a3">
+    <p id="a3" class="walking-bar-ask-title">End Freedom Trail Lite</p><p>You haven’t reached a stop yet. Your 2 photos go to your Boston with this walk.</p>
+    <div class="walking-bar-ask-actions"><button type="button" class="is-primary">End walk</button><button type="button" class="is-quiet">Keep walking</button></div></div></section>
+    <figcaption>Before the first stop, with photos</figcaption></figure>
+</div>
+
+<h2>Starting another walk (in place of Start walk)</h2>
+<div class="row">
+  <figure class="w366"><div class="plan-bar"><div class="confirm-step is-calm" role="group" aria-labelledby="r1">
+    <p id="r1" class="confirm-step-title">Freedom Trail Lite is still on</p><p>Starting Esplanade Sunset Loop ends it. Boston Common and Granary Burying Ground go to your Boston.</p>
+    <div class="confirm-step-actions"><button type="button" class="is-primary">Start this walk instead</button><button type="button">Cancel</button></div></div></div>
+    <figcaption>Stops reached (Cancel has focus)</figcaption></figure>
+  <figure class="w366"><div class="plan-bar"><div class="confirm-step is-calm" role="group" aria-labelledby="r2">
+    <p id="r2" class="confirm-step-title">Freedom Trail Lite is still on</p><p>Starting Esplanade Sunset Loop ends it. With no stop reached yet, it won’t go to your Boston.</p>
+    <div class="confirm-step-actions"><button type="button" class="is-primary">Start this walk instead</button><button type="button">Cancel</button></div></div></div>
+    <figcaption>Before its first stop</figcaption></figure>
+  <figure class="w366"><div class="plan-bar"><div class="confirm-step is-calm" role="group" aria-labelledby="r3">
+    <p id="r3" class="confirm-step-title">Freedom Trail Lite is still on</p><p>Starting Esplanade Sunset Loop ends it. Its 2 photos go to your Boston with it.</p>
+    <div class="confirm-step-actions"><button type="button" class="is-primary">Start this walk instead</button><button type="button">Cancel</button></div></div></div>
+    <figcaption>Before its first stop, with photos</figcaption></figure>
+</div>
+</body>
+</html>

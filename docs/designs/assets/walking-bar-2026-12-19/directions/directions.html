@@ -1,0 +1,328 @@
+<!doctype html>
+<!-- Annotated wireframes for docs/designs/2026-12-19-walking-bar.md, section 4. Illustrative data only.
+     Each board compares materially different directions for one decision. Rendered to directions/*.png. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Walking bar: directions (wireframes, illustrative data)</title>
+<style>
+@font-face { font-family: "Young Serif"; src: url("../../../../../public/fonts/young-serif-400-latin.woff2") format("woff2"); font-weight: 400; }
+:root { --ink: #212320; --muted: #4E524A; --line: #E7E6DF; --line-strong: #BFC3B6; --canvas: #F8F7F2; --sunk: #EFEEE8;
+  --stop: #1B2A4A; --stop-ring: #5B6CF0; --route: #5B6CF0; --accent: #0A7F95; --accent-on-dark: #6FC3D3; --walked: #22A06B; --danger: #B42318; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px; background: #fff; color: var(--ink); font: 15px/1.45 "Avenir Next", Avenir, system-ui, sans-serif; }
+h1, h2 { font-family: "Young Serif", Georgia, serif; font-weight: 400; margin: 0; }
+.board { width: 1360px; padding: 26px 28px 30px; margin-bottom: 40px; border: 1px solid var(--line); border-radius: 20px; background: var(--canvas); }
+.board > header { display: flex; align-items: baseline; gap: 16px; margin-bottom: 20px; }
+.board > header h1 { font-size: 30px; }
+.board > header p { margin: 0; color: var(--muted); max-width: 70ch; }
+.options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.option { display: grid; gap: 12px; align-content: start; }
+.option h2 { font-size: 20px; line-height: 1.15; }
+.option h2 small { display: block; margin-top: 2px; color: var(--muted); font: 600 13px/1.3 "Avenir Next", Avenir, system-ui, sans-serif; }
+.option.is-chosen h2::after { content: "Chosen"; display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: #fff; font: 600 12px/1.5 "Avenir Next", Avenir, system-ui, sans-serif; vertical-align: 3px; }
+.frames { display: flex; gap: 10px; }
+.phone { zoom: .5; position: relative; width: 300px; height: 632px; overflow: hidden; border: 4px solid #2b2e2a; border-radius: 44px; background: #E9EAE4; }
+.phone > .cap { position: absolute; left: 0; right: 0; top: -44px; color: var(--muted); font-size: 24px; font-weight: 600; text-align: center; }
+.frame-wrap { position: relative; padding-top: 20px; }
+.frame-wrap > .cap { position: absolute; top: 0; left: 0; right: 0; color: var(--muted); font-size: 12px; font-weight: 600; text-align: center; }
+.map { position: absolute; inset: 0; background: #E9EAE4; }
+.map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; padding: 20px 20px 16px; border-radius: 28px 28px 0 0; background: #fff; box-shadow: 0 -2px 0 var(--line); }
+.line { height: 14px; margin: 12px 0; border-radius: 8px; background: #D9DAD3; }
+.line.w60 { width: 60%; } .line.w80 { width: 80%; } .line.w40 { width: 40%; }
+.title { height: 24px; width: 70%; margin: 8px 0 16px; border-radius: 8px; background: #9FA39A; }
+.card { height: 92px; margin: 12px 0; border-radius: 16px; background: #EFEFEA; }
+.tabs { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 20px; padding: 12px 24px; border: 2px solid var(--line-strong); border-radius: 24px; background: rgb(255 255 255 / .95); font-size: 18px; font-weight: 600; color: var(--muted); }
+.tabs b { color: var(--ink); }
+.tabs.is-wide { width: 272px; justify-content: space-around; }
+.wbar { position: absolute; left: 12px; right: 12px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 20px; background: var(--stop); color: #fff; font-size: 17px; line-height: 1.2; box-shadow: 0 8px 20px rgb(20 12 60 / .25); }
+.wbar .b { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 0 0 3px var(--stop-ring); font-size: 16px; font-weight: 700; }
+.wbar .t { flex: 1; min-width: 0; }
+.wbar .t strong { display: block; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wbar .t span { display: block; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wbar .r { flex: none; padding: 4px 10px; border-radius: 12px; background: #fff; color: var(--stop); font-weight: 700; }
+.wbar .e { flex: none; padding-left: 10px; border-left: 2px solid rgb(255 255 255 / .25); opacity: .85; font-weight: 600; }
+.banner { position: absolute; left: 12px; right: 12px; top: 16px; height: 100px; border-radius: 20px; background: var(--stop); }
+.banner::before { content: ""; position: absolute; left: 14px; top: 16px; width: 44px; height: 44px; border-radius: 12px; background: rgb(255 255 255 / .16); }
+.banner::after { content: ""; position: absolute; left: 72px; top: 22px; width: 140px; height: 16px; border-radius: 8px; background: rgb(255 255 255 / .7); }
+.planbar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; padding: 14px 16px 20px; background: #fff; box-shadow: 0 -2px 0 var(--line); font-size: 18px; font-weight: 600; }
+.planbar span { display: grid; place-items: center; height: 44px; padding: 0 12px; border: 2px solid var(--line-strong); border-radius: 12px; }
+.planbar .p { flex: 1; border: 0; background: var(--accent); color: #fff; }
+.planbar .end { border-color: transparent; color: var(--muted); }
+.strip { position: absolute; left: 0; right: 0; bottom: 78px; padding: 16px 16px 12px; border-radius: 24px 24px 0 0; background: #fff; box-shadow: 0 -2px 0 var(--line); font-size: 18px; }
+.strip .row { display: flex; align-items: center; gap: 12px; }
+.strip .badge { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--stop); color: #fff; font-size: 16px; font-weight: 700; box-shadow: 0 0 0 3px var(--stop-ring); }
+.strip strong { font-family: "Young Serif", Georgia, serif; font-weight: 400; font-size: 20px; }
+.back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; color: var(--ink); font-size: 17px; font-weight: 600; }
+.help { margin-left: auto; padding: 2px 12px; border-radius: 198px; background: var(--sunk); color: var(--muted); font-size: 16px; font-weight: 600; }
+.grab { width: 44px; height: 6px; margin: 0 auto; border-radius: 4px; background: var(--line-strong); }
+.hl { outline: 4px dashed #C97F00; outline-offset: 4px; }
+.topstrip { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 28px 14px 10px; background: var(--stop); color: #fff; font-size: 17px; }
+.topstrip .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill { position: absolute; right: 16px; top: 20px; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 198px; background: var(--stop); color: #fff; font-size: 17px; font-weight: 600; }
+.pill i { width: 12px; height: 12px; border-radius: 50%; background: var(--accent-on-dark); }
+.feedtop { position: absolute; left: 20px; top: 28px; font-family: "Young Serif", Georgia, serif; font-size: 28px; }
+.toast { position: absolute; left: 16px; right: 16px; top: 20px; padding: 12px 16px; border-radius: 20px; background: var(--ink); color: #fff; font-size: 17px; line-height: 1.4; }
+.confirm { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 18px 20px; background: #fff; box-shadow: 0 -2px 0 var(--line); font-size: 17px; line-height: 1.4; }
+.confirm .box { display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: var(--sunk); }
+.confirm .box b { font-size: 18px; }
+.confirm .acts { display: flex; gap: 8px; }
+.confirm .acts span { padding: 8px 12px; border: 2px solid var(--line-strong); border-radius: 12px; background: #fff; font-weight: 600; }
+.confirm .acts .p { border-color: var(--accent); background: var(--accent); color: #fff; }
+.dialog-scrim { position: absolute; inset: 0; background: rgb(0 0 0 / .35); }
+.dialog { position: absolute; left: 28px; right: 28px; top: 200px; display: grid; gap: 12px; padding: 20px; border-radius: 24px; background: #fff; font-size: 17px; }
+.dialog b { font-size: 20px; }
+.notes { display: grid; gap: 6px; font-size: 13px; line-height: 1.4; }
+.notes p { margin: 0; }
+.notes b { font-weight: 700; }
+.notes .fail { color: var(--danger); }
+.ann { position: absolute; z-index: 5; padding: 4px 10px; border-radius: 10px; background: #FFF5D8; color: #3D2E00; font-size: 24px; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<!-- ============ Decision 1: where the bar lives ============ -->
+<section class="board" id="d1">
+  <header><h1>1. Where the walking bar lives</h1><p>The walk is on and the person is browsing Feed. Every option names the walk and returns them to it; they differ in where it sits and what it costs the street map.</p></header>
+  <div class="options">
+
+    <div class="option is-chosen">
+      <h2>A. Dock above the tabs<small>Mini-player model (Apple Music, SoundCloud, YouTube Music)</small></h2>
+      <div class="frames">
+        <div class="frame-wrap"><div class="cap">Browsing Feed</div><div class="phone">
+          <div class="feedtop">Feed</div>
+          <div style="position:absolute;left:20px;right:20px;top:88px"><div class="card"></div><div class="card"></div><div class="card"></div><div class="card"></div></div>
+          <div class="wbar hl" style="bottom:92px"><span class="b">2</span><span class="t"><strong>Freedom Trail Lite</strong><span>Next: Granary Burying…</span></span><span class="r">Resume</span><span class="e">End</span></div>
+          <div class="tabs is-wide"><span>Map</span><b>Feed</b><span>Profile</span></div>
+        </div></div>
+        <div class="frame-wrap"><div class="cap">The walk</div><div class="phone">
+          <div class="map"><svg viewBox="0 0 150 316"><path d="M20 250 C 50 200, 70 190, 90 150 S 120 80, 130 40" fill="none" stroke="#5B6CF0" stroke-width="3"/></svg></div>
+          <div class="banner"></div>
+          <div class="strip"><div class="row"><span class="back">&larr; All walks</span><span class="grab"></span><span class="help">Help</span></div><div class="row"><span class="badge">2</span><strong>Granary Burying Ground</strong></div></div>
+          <div class="planbar"><span class="end">End</span><span>Next turn</span><span class="p">I’m here</span></div>
+        </div></div>
+      </div>
+      <div class="notes">
+        <p><b>Moment.</b> A pause at a café; thumb finds the bar, one tap back to stop 2.</p>
+        <p><b>Optimises.</b> One-handed reach, one place on every screen and size, right beside the tabs (fixes L6), a convention people know.</p>
+        <p><b>Costs.</b> About 68px more bottom chrome; every scroll area must clear it (L3); on another walk's page it sits over that page's bar.</p>
+        <p class="fail"><b>Fails if</b> clearance is skipped (it covers list rows) or it reads as a toast.</p>
+      </div>
+    </div>
+
+    <div class="option">
+      <h2>B. Strip across the top<small>Call in progress (TextNow, Telegram, WHOOP)</small></h2>
+      <div class="frames">
+        <div class="frame-wrap"><div class="cap">Browsing Feed</div><div class="phone">
+          <div class="topstrip hl"><span class="t">Freedom Trail Lite · Next: Granary…</span><b>Resume</b><span>| End</span></div>
+          <div class="feedtop" style="top:88px">Feed</div>
+          <div style="position:absolute;left:20px;right:20px;top:148px"><div class="card"></div><div class="card"></div><div class="card"></div></div>
+          <div class="tabs is-wide"><span>Map</span><b>Feed</b><span>Profile</span></div>
+        </div></div>
+        <div class="frame-wrap"><div class="cap">The walk</div><div class="phone">
+          <div class="map"><svg viewBox="0 0 150 316"><path d="M20 250 C 50 200, 70 190, 90 150 S 120 80, 130 40" fill="none" stroke="#5B6CF0" stroke-width="3"/></svg></div>
+          <div class="banner"></div>
+          <div class="strip"><div class="row"><span class="badge">2</span><strong>Granary Burying Ground</strong><span class="help">Help</span></div></div>
+          <div class="planbar"><span class="end">End</span><span>Next turn</span><span class="p">I’m here</span></div>
+        </div></div>
+      </div>
+      <div class="notes">
+        <p><b>Moment.</b> Same pause; the eye goes to the top of the screen.</p>
+        <p><b>Optimises.</b> Never touches bottom content or another walk's bar; strongest "something is running" signal.</p>
+        <p><b>Costs.</b> Out of thumb reach; fights the map credit, Map key, page titles and the Profile cover; pushes every page down 44px.</p>
+        <p class="fail"><b>Fails</b> one-handed on the street, and reads like a system alert.</p>
+      </div>
+    </div>
+
+    <div class="option">
+      <h2>C. The walk becomes a tab<small>Trip tab (Waymo "My trip", Slopes "Record")</small></h2>
+      <div class="frames">
+        <div class="frame-wrap"><div class="cap">Browsing Feed</div><div class="phone">
+          <div class="feedtop">Feed</div>
+          <div style="position:absolute;left:20px;right:20px;top:88px"><div class="card"></div><div class="card"></div><div class="card"></div><div class="card"></div></div>
+          <div class="tabs is-wide hl"><span style="color:var(--stop)">Walk ②</span><b>Feed</b><span>Profile</span></div>
+        </div></div>
+        <div class="frame-wrap"><div class="cap">The walk</div><div class="phone">
+          <div class="map"><svg viewBox="0 0 150 316"><path d="M20 250 C 50 200, 70 190, 90 150 S 120 80, 130 40" fill="none" stroke="#5B6CF0" stroke-width="3"/></svg></div>
+          <div class="banner"></div>
+          <div class="strip" style="bottom:156px"><div class="row"><span class="badge">2</span><strong>Granary Burying Ground</strong></div></div>
+          <div class="planbar" style="bottom:78px"><span class="end">End</span><span>Next turn</span><span class="p">I’m here</span></div>
+          <div class="tabs is-wide"><b>Walk ②</b><span>Feed</span><span>Profile</span></div>
+        </div></div>
+      </div>
+      <div class="notes">
+        <p><b>Moment.</b> The tab bar never leaves; the Map tab turns into the walk.</p>
+        <p><b>Optimises.</b> No new chrome off the walk; the walk is a place in the app.</p>
+        <p><b>Costs.</b> The tab bar must stay on the walk screen too: about 80px less map, which is a third of the map at 320×568. Breaks "Map | Feed | Profile".</p>
+        <p class="fail"><b>Fails</b> the decided content: a tab can't name the walk or offer End.</p>
+      </div>
+    </div>
+
+    <div class="option">
+      <h2>D. A pill that opens<small>Collapsed indicator (Dynamic Island, Check, reviewer's O1)</small></h2>
+      <div class="frames">
+        <div class="frame-wrap"><div class="cap">Browsing Feed</div><div class="phone">
+          <div class="feedtop">Feed</div>
+          <div class="pill hl"><i></i>Walking</div>
+          <div style="position:absolute;left:20px;right:20px;top:88px"><div class="card"></div><div class="card"></div><div class="card"></div><div class="card"></div></div>
+          <div class="tabs is-wide"><span>Map</span><b>Feed</b><span>Profile</span></div>
+        </div></div>
+        <div class="frame-wrap"><div class="cap">After a tap</div><div class="phone">
+          <div class="feedtop">Feed</div>
+          <div class="wbar" style="top:16px"><span class="t"><strong>Freedom Trail Lite</strong><span>Next: Granary…</span></span><span class="r">Resume</span><span class="e">End</span></div>
+          <div style="position:absolute;left:20px;right:20px;top:108px"><div class="card"></div><div class="card"></div><div class="card"></div></div>
+          <div class="tabs is-wide"><span>Map</span><b>Feed</b><span>Profile</span></div>
+        </div></div>
+      </div>
+      <div class="notes">
+        <p><b>Moment.</b> A small "Walking" capsule in a corner; tap to see which walk and act.</p>
+        <p><b>Optimises.</b> The smallest footprint; calm.</p>
+        <p><b>Costs.</b> Two taps to resume; End is hidden; it doesn't say which walk on another walk's page (H1).</p>
+        <p class="fail"><b>Fails</b> the glance in sunlight and the "names the walk" decision.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Decision 2: starting another walk ============ -->
+<section class="board" id="d2">
+  <header><h1>2. Starting another walk while one is on</h1><p>Freedom Trail Lite is on (2 stops reached). The person opened Esplanade Sunset Loop from a friend's link and taps Start walk.</p></header>
+  <div class="options">
+
+    <div class="option is-chosen">
+      <h2>A. Ask in place of Start<small>House ConfirmStep, calm (Zocdoc, Redfin, Manus name the thing ended)</small></h2>
+      <div class="frames"><div class="frame-wrap"><div class="cap">Esplanade Sunset Loop's page</div><div class="phone" style="width:440px">
+        <div class="map" style="bottom:300px"><svg viewBox="0 0 220 166"><path d="M20 140 C 60 110, 90 100, 120 70 S 180 30, 200 20" fill="none" stroke="#5B6CF0" stroke-width="3"/></svg></div>
+        <div class="ann" style="left:16px;bottom:330px">the walking bar steps aside while this is open</div>
+        <div class="confirm hl"><div class="box"><b>Freedom Trail Lite is still on</b><span>Starting Esplanade Sunset Loop ends it. Boston Common and Granary Burying Ground go to your Boston.</span><div class="acts"><span class="p">Start this walk instead</span><span>Cancel</span></div></div></div>
+      </div></div></div>
+      <div class="notes">
+        <p><b>Flow.</b> Start turns into the ask, under the thumb; the walking bar steps aside so the walk is named once. Cancel has focus and leaves everything as it was.</p>
+        <p><b>Optimises.</b> Says which walk ends and what is kept, right where the tap happened, on every size; reuses ConfirmStep.</p>
+        <p><b>Costs.</b> One more tap to switch walks.</p>
+        <p class="fail"><b>Fails if</b> the body is skimmed; the button repeats "instead".</p>
+      </div>
+    </div>
+
+    <div class="option">
+      <h2>B. The walking bar asks<small>The running walk speaks up</small></h2>
+      <div class="frames"><div class="frame-wrap"><div class="cap">Esplanade Sunset Loop's page</div><div class="phone" style="width:440px">
+        <div class="map" style="bottom:300px"><svg viewBox="0 0 220 166"><path d="M20 140 C 60 110, 90 100, 120 70 S 180 30, 200 20" fill="none" stroke="#5B6CF0" stroke-width="3"/></svg></div>
+        <div class="wbar hl" style="bottom:92px;display:grid;gap:8px;padding:16px"><b style="font-size:18px">Freedom Trail Lite is still on</b><span>Starting Esplanade Sunset Loop ends it.</span><span style="display:flex;gap:8px"><span class="r">Start it instead</span><span class="e" style="border:0">Cancel</span></span></div>
+        <div class="planbar"><span>Modify</span><span class="p">Start walk</span></div>
+      </div></div></div>
+      <div class="notes">
+        <p><b>Flow.</b> Start → the navy bar grows into the question.</p>
+        <p><b>Optimises.</b> The thing being ended is the thing asking; one pattern for End and replace.</p>
+        <p><b>Costs.</b> On desktop the bar sits bottom-centre and Start sits in the left panel: the ask appears far from the tap (the L6 problem again).</p>
+        <p class="fail"><b>Fails</b> on desktop, and two Start buttons show at once.</p>
+      </div>
+    </div>
+
+    <div class="option">
+      <h2>C. Start now, offer Undo<small>Undo over confirm</small></h2>
+      <div class="frames"><div class="frame-wrap"><div class="cap">Esplanade Sunset Loop, walking</div><div class="phone" style="width:440px">
+        <div class="map"><svg viewBox="0 0 220 316"><path d="M20 260 C 60 210, 90 200, 120 150 S 180 70, 200 40" fill="none" stroke="#5B6CF0" stroke-width="3"/></svg></div>
+        <div class="toast hl">Started Esplanade Sunset Loop. Freedom Trail Lite ended at Granary Burying Ground · <b>Undo</b></div>
+        <div class="strip"><div class="row"><span class="badge">1</span><strong>Longfellow Bridge</strong></div></div>
+        <div class="planbar"><span class="end">End</span><span class="p">I’m here</span></div>
+      </div></div></div>
+      <div class="notes">
+        <p><b>Flow.</b> Start switches at once; a toast offers Undo for 8 seconds.</p>
+        <p><b>Optimises.</b> Speed; no interruption for people who meant it.</p>
+        <p><b>Costs.</b> Undo must rebuild the first walk's route and stop; a missed toast loses it to Resume-only.</p>
+        <p class="fail"><b>Fails</b> the founder's decision ("asks first") and the glance-away walker.</p>
+      </div>
+    </div>
+
+    <div class="option">
+      <h2>D. A dialog<small>Interstitial "End Freedom Trail Lite?" (Nike Training Club, Ultrahuman)</small></h2>
+      <div class="frames"><div class="frame-wrap"><div class="cap">Esplanade Sunset Loop's page</div><div class="phone" style="width:440px">
+        <div class="map" style="bottom:220px"><svg viewBox="0 0 220 206"><path d="M20 180 C 60 140, 90 130, 120 90 S 180 40, 200 20" fill="none" stroke="#5B6CF0" stroke-width="3"/></svg></div>
+        <div class="planbar"><span>Modify</span><span class="p">Start walk</span></div>
+        <div class="dialog-scrim"></div>
+        <div class="dialog hl"><b>End Freedom Trail Lite?</b><span>You can only walk one at a time.</span><div class="acts" style="display:flex;gap:8px"><span class="p" style="padding:8px 12px;border-radius:12px;background:var(--accent);color:#fff;font-weight:600">End and start</span><span style="padding:8px 12px;border:2px solid var(--line-strong);border-radius:12px;font-weight:600">Cancel</span></div></div>
+      </div></div></div>
+      <div class="notes">
+        <p><b>Flow.</b> Start → a centred modal over the page.</p>
+        <p><b>Optimises.</b> Familiar; impossible to miss.</p>
+        <p><b>Costs.</b> A modal for a choice that needs no protected focus; a question heading (DESIGN copy rules); far from the thumb; breaks the in-place house pattern.</p>
+        <p class="fail"><b>Fails</b> DESIGN.md copy and the calm, in-place ask.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Decision 3: leaving the walk on phones ============ -->
+<section class="board" id="d3">
+  <header><h1>3. Leaving the walk to browse (phones)</h1><p>Today the tab bar hides on a walk and Back is refused, so on a phone there is no visible way to browse while walking.</p></header>
+  <div class="options">
+
+    <div class="option is-chosen">
+      <h2>A. "All walks" on the sheet<small>Same place as on the walk's page; Back does the same</small></h2>
+      <div class="frames"><div class="frame-wrap"><div class="cap">Walking to stop 2</div><div class="phone" style="width:440px">
+        <div class="map"><svg viewBox="0 0 220 316"><path d="M20 260 C 60 210, 90 200, 120 150 S 180 70, 200 40" fill="none" stroke="#5B6CF0" stroke-width="3"/></svg></div>
+        <div class="banner"></div>
+        <div class="strip"><div class="row"><span class="back hl">&larr; All walks</span><span class="grab"></span><span class="help">Help</span></div><div class="row"><span class="badge">2</span><strong>Granary Burying Ground</strong></div></div>
+        <div class="planbar"><span class="end">End</span><span>Next turn</span><span class="p">I’m here</span></div>
+      </div></div></div>
+      <div class="notes">
+        <p><b>Optimises.</b> Labelled, findable, consistent with the walk's page; frees the stop name's line by moving Help up.</p>
+        <p><b>Costs.</b> About 20px more sheet at peek.</p>
+        <p class="fail"><b>Fails if</b> "All walks" reads as leaving the walk; the bar appears at once to answer that.</p>
+      </div>
+    </div>
+
+    <div class="option">
+      <h2>B. A floating pill on the map<small>Back chip riding the sheet's edge (Grab, Freenow)</small></h2>
+      <div class="frames"><div class="frame-wrap"><div class="cap">Walking to stop 2</div><div class="phone" style="width:440px">
+        <div class="map"><svg viewBox="0 0 220 316"><path d="M20 260 C 60 210, 90 200, 120 150 S 180 70, 200 40" fill="none" stroke="#5B6CF0" stroke-width="3"/></svg></div>
+        <div class="banner"></div>
+        <span class="ann hl" style="left:16px;bottom:224px;background:#fff;color:var(--ink);border:2px solid var(--line-strong);padding:8px 14px;border-radius:198px">&larr; All walks</span>
+        <div class="strip"><div class="row"><span class="badge">2</span><strong>Granary Burying Ground</strong><span class="help">Help</span></div></div>
+        <div class="planbar"><span class="end">End</span><span>Next turn</span><span class="p">I’m here</span></div>
+      </div></div></div>
+      <div class="notes">
+        <p><b>Optimises.</b> Zero sheet height.</p>
+        <p><b>Costs.</b> Moves with every sheet snap; collides with the location notices that sit above the sheet; covers the map where the walker is drawn 64% down.</p>
+        <p class="fail"><b>Fails</b> when the sheet is fully open (it leaves the screen).</p>
+      </div>
+    </div>
+
+    <div class="option">
+      <h2>C. Keep the tabs on the walk<small>Tabs always visible (Waymo, Slopes)</small></h2>
+      <div class="frames"><div class="frame-wrap"><div class="cap">Walking to stop 2</div><div class="phone" style="width:440px">
+        <div class="map"><svg viewBox="0 0 220 316"><path d="M20 260 C 60 210, 90 200, 120 150 S 180 70, 200 40" fill="none" stroke="#5B6CF0" stroke-width="3"/></svg></div>
+        <div class="banner"></div>
+        <div class="strip" style="bottom:156px"><div class="row"><span class="badge">2</span><strong>Granary Burying Ground</strong><span class="help">Help</span></div></div>
+        <div class="planbar" style="bottom:78px"><span class="end">End</span><span>Next turn</span><span class="p">I’m here</span></div>
+        <div class="tabs is-wide hl"><b>Map</b><span>Feed</span><span>Profile</span></div>
+      </div></div></div>
+      <div class="notes">
+        <p><b>Optimises.</b> Feed and Profile one tap away.</p>
+        <p><b>Costs.</b> Two bottom bars stacked; about 80px less map (a third at 320×568).</p>
+        <p class="fail"><b>Fails</b> the street: the map is the walk's main tool.</p>
+      </div>
+    </div>
+
+    <div class="option">
+      <h2>D. Back gesture only<small>No visible control</small></h2>
+      <div class="frames"><div class="frame-wrap"><div class="cap">Walking to stop 2</div><div class="phone" style="width:440px">
+        <div class="map"><svg viewBox="0 0 220 316"><path d="M20 260 C 60 210, 90 200, 120 150 S 180 70, 200 40" fill="none" stroke="#5B6CF0" stroke-width="3"/></svg></div>
+        <div class="banner"></div>
+        <span class="ann" style="left:8px;top:300px">swipe from the edge</span>
+        <div class="strip"><div class="row"><span class="badge">2</span><strong>Granary Burying Ground</strong><span class="help">Help</span></div></div>
+        <div class="planbar"><span class="end">End</span><span>Next turn</span><span class="p">I’m here</span></div>
+      </div></div></div>
+      <div class="notes">
+        <p><b>Optimises.</b> Nothing new on screen.</p>
+        <p><b>Costs.</b> Invisible; an installed web app on iPhone has no Back button.</p>
+        <p class="fail"><b>Fails</b> "people browse freely" for anyone who doesn't know the gesture.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

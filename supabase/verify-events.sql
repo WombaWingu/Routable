@@ -1,4 +1,4 @@
--- Role checks for events (supabase/migrations/20261207000000_events.sql). Run on a branch, a local stack, or the live
+-- Role checks for events (supabase/migrations/20261206153019_events.sql). Run on a branch, a local stack, or the live
 -- project with the migration pasted in front, all in this one transaction: everything is rolled back at the end.
 -- Each check raises an error on failure; reaching the final notice means every rule held. Through a tool that hides
 -- notices (the Supabase MCP), swap the final notice for a raise exception so a pass is visible.

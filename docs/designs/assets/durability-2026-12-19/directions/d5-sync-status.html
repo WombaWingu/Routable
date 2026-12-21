@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Decision 5: sync and saving status (directions)</title><link rel="stylesheet" href="directions.css"></head>
+<body>
+<h1>Decision 5: saving and sync status</h1>
+<p class="question">When should anyone see whether a walk is saved, and where? Today the finish card can say “Saving to your account…” forever when the account can’t be reached (QA D8, current/finish-account-unreachable-*.png). Illustrative data.</p>
+<div class="row">
+
+<section class="dir is-pick"><span class="verdict">Recommended</span><h2>5A. Quiet unless it matters</h2>
+  <div class="phone"><div class="t">You walked Esplanade Sunset Loop</div><div class="s">✓ Saved to your Boston</div><div class="s">or: ▯ Saved on this phone. It goes to your account when you’re back online.</div><div class="box">Your Boston item: <span class="tag">On this phone only</span></div><div class="s">Profile: 1 walk is only on this phone so far · Try now</div></div>
+  <dl><dt>Moment</dt><dd>Just finished: “is it kept?” Later, only if something is stuck.</dd>
+  <dt>Flow</dt><dd>One line at the finish (the moment of creation). Afterwards nothing, unless an item hasn’t reached the account: a tag on that item and one Profile line.</dd>
+  <dt>Optimises</dt><dd>Calm; honest exactly where it matters; guests told plainly once.</dd>
+  <dt>Costs</dt><dd>No always-on reassurance; people who want proof look at Profile.</dd>
+  <dt>Fails when</dt><dd>A save fails for days: the tag and Profile line stay, with Try now and Download as ways out.</dd></dl>
+  <p class="source">Observed: Wispr Flow shows a sync glyph only while syncing; Google Photos marks items not backed up; Garmin “On its way… after you sync”.</p>
+</section>
+
+<section class="dir"><span class="verdict">Not chosen</span><h2>5B. An always-visible indicator</h2>
+  <div class="phone"><div class="s" style="justify-self:end">☁︎✓</div><div class="map"></div><div class="box">Every screen: a cloud glyph with 4 states (saved, saving, offline, failed)</div></div>
+  <dl><dt>Moment</dt><dd>Any screen, any time.</dd>
+  <dt>Flow</dt><dd>A glyph in the header changes with the outbox.</dd>
+  <dt>Optimises</dt><dd>Constant inspectability.</dd>
+  <dt>Costs</dt><dd>Ambient worry about a rare problem; icons to learn; noise on a street-glance screen.</dd>
+  <dt>Fails when</dt><dd>Flicker on a spotty connection makes saving feel fragile.</dd></dl>
+  <p class="source">Observed: Mesh shows a “SAVING” chip while saving.</p>
+</section>
+
+<section class="dir"><span class="verdict">Not chosen</span><h2>5C. One status place</h2>
+  <div class="phone"><div class="t">Your data</div><div class="box">Saved to your account · last saved 2 min ago</div><div class="box">Waiting to save: 2 changes · Try now</div><div class="b">Download my walks</div></div>
+  <dl><dt>Moment</dt><dd>Only when someone goes looking.</dd>
+  <dt>Flow</dt><dd>Profile section with last-saved time, waiting changes and Try now; the finish card just says “Saved”.</dd>
+  <dt>Optimises</dt><dd>A clear diagnostic home.</dd>
+  <dt>Costs</dt><dd>The finish card has to claim “Saved” without nuance; failures are found late.</dd>
+  <dt>Fails when</dt><dd>Nobody opens it until the walk is already gone.</dd></dl>
+  <p class="source">Observed: Day One “Last Sync”; Craft Diagnostics “Uploading 0 · Synced 17”.</p>
+</section>
+</div>
+</body></html>

@@ -12,7 +12,6 @@ import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { googlePhotosOn } from "../lib/features.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
 import { FIND_RADIUS_M, checkFind, saveFound, shrinkPhoto } from "../lib/finds.mjs";
-import { RouteThumb } from "./profile";
 import { PhotoCredit } from "./photo-credit";
 import { RouteSketch } from "./route-list";
 
@@ -28,7 +27,14 @@ export function markSeenHowItWorks() {
 // walking: opened from the "?" during a walk, so it only explains (no Start walk; closing goes back to the walk).
 export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
   const dialog = useRef(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  // open at the top, on the title: showModal would focus the last button and scroll the steps away
+  // closed by Back the dialog unmounts without close(), so focus goes back to what opened it by hand, as the other sheets do
+  const opener = useRef(null); // a ref, so React's dev double-mount doesn't record the dialog's own title as the opener
+  useEffect(() => {
+    opener.current ??= document.activeElement;
+    if (!dialog.current?.open) dialog.current?.showModal(); dialog.current?.querySelector("h2")?.focus(); if (dialog.current) dialog.current.scrollTop = 0;
+    return () => { if (opener.current?.isConnected) opener.current.focus(); };
+  }, []);
   function start() {
     markSeenHowItWorks();
     onStart();
@@ -36,15 +42,15 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
   const steps = [
     ["Start walk", "Follow the map to the first stop. Turn-by-turn directions show between stops."],
     hasFinds && ["Finds on the way", "Some stretches hide a Boston detail. Tap the finds row for a hint, then photograph it when you spot it."],
-    ["Buzz means look", "With the compass on, phones that support it buzz when it’s time to look: a turn, the stop, or the wrong way. Keep an eye on the screen too."],
+    ["The compass", "Turn it on and the arrow points the way. On Android it also buzzes at a turn, the stop, or the wrong way; iPhones show it on screen."],
     ["I’m here / We’re here", "Tap it when you arrive. The card shows the stop and how far the next one is; drag it down to see the map."],
     ["A photo dare on the way", "Each stretch has one. Take it if you like: the photos develop at the end."],
     ["Pick a favorite", "At the end, pick your favorite stop and send the photos to your group."],
     walking && ["Stops and ending", "Tap Stops to see the whole walk. End stops it; Resume on the walk page picks it back up."],
-    walking && ["Can’t see yourself?", "Allow location for this site in your browser settings. Turn-by-turn between stops still shows."],
+    walking && ["Location off", "Allow location for this site in your browser settings. Turn-by-turn between stops still shows."],
   ].filter(Boolean);
   return <dialog ref={dialog} className="how-it-works" aria-labelledby="how-title" onClose={onClose}>
-    <h2 id="how-title">How a walk works</h2>
+    <h2 id="how-title" tabIndex={-1}>How a walk works</h2>
     <ol>{steps.map(([title, text], index) => <li key={title}>
       <span className="how-step" aria-hidden="true">{index + 1}</span>
       <div><strong>{title}</strong><p>{text}</p></div>
@@ -82,7 +88,7 @@ function StopPhoto({ placeId, className, walk = null }) {
 // would crowd a 390px card, so it's the words alone.
 function StopProgress({ here, total, skipped = [] }) {
   const done = here - skipped.filter(index => index < here).length;
-  const label = `Stop ${here + 1} of ${total}`;
+  const label = here === total - 1 ? "The last stop" : here === 0 ? "The first stop" : `Stop ${here + 1}`; // the dots show the rest: no "of"
   if (total > 8) return <p className="stop-progress-text">{label}</p>;
   return <div className="stop-progress">
     <ol aria-hidden="true">{Array.from({ length: total }, (_, index) => { const skip = skipped.includes(index);
@@ -90,7 +96,7 @@ function StopProgress({ here, total, skipped = [] }) {
         <span>{index < here && !skip ? <Icon name="check" size={12}/> : index + 1}</span>
       </li>; })}
     </ol>
-    <span className="sr-only">{label}, {done} {done === 1 ? "stop" : "stops"} visited{skipped.length ? `, ${skipped.length} skipped` : ""}</span>
+    <span className="sr-only">{label}{done > 0 ? `, ${done} ${done === 1 ? "stop" : "stops"} before this one` : ""}{skipped.length ? `, ${skipped.length} skipped` : ""}</span>
   </div>;
 }
 
@@ -130,7 +136,7 @@ export function SnapButton({ prompt = null, dare = null, taken = 0, roll = [], o
       await onPhoto(file);
     } catch (failure) {
       setError(failure?.name === "QuotaExceededError"
-        ? "Your phone is out of room for Routable’s photos, so this one wasn’t kept."
+        ? "Your phone is out of room for ontheway’s photos, so this one wasn’t kept."
         : "Couldn’t read that photo. Try taking it again.");
     } finally {
       setBusy(false);
@@ -169,25 +175,44 @@ export function ArrivalCard({ stop, walk = null, order, here, skipped = [], tota
   </div>;
 }
 
-// The end of a walk: the walk you just did, then the roll (the photos taken on the way develop here, each with the
-// dare it answered), your favorite stop (its photo once picked, or the stops to pick from), then what it added up to,
-// finds and the route. Sharing and Done are in the bar. Time under 3 minutes means the walk was tapped through, so it's
-// left out rather than shown as "1 min".
-export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [] }) {
+// The end of a walk, in the order the moment wants: closure (you did it, what it added up to), your favorite moment
+// (or Skip), the roll developing, what it left on your map (one quiet line, only when true), then a quieter "From here"
+// zone in `actions`. Unfound finds never show: only what you found counts. Sharing and Done are in the bar. Time under
+// 3 minutes means the walk was tapped through, so it's left out rather than shown as "1 min". No Google call renders
+// here: the route is the app's own drawing.
+// Where the walk was kept, in plain words: never "saved" for a walk that only lives here. "This phone" only on a phone;
+// a computer or a tablet says "in this browser", as a guest's walks do everywhere (durability spec §11).
+const keptHere = () => /iPhone|iPod|Android.*Mobile/.test(globalThis.navigator?.userAgent ?? "") ? "on this phone" : "in this browser";
+const SAVED = {
+  device: "Saved in this browser only. Sign in to keep it on all your devices.", // a guest: as Profile says (X2)
+  saving: "Saving to your account…",
+  synced: "Saved to your Boston",
+  trying: "Still saving to your account…",
+  failed: "Couldn’t reach your account yet.",
+  offline: "It goes to your account when you’re back online.",
+};
+
+export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null, savedWhere = "device", onRetrySave }) {
+  const [skipAsk, setSkipAsk] = useState(false);
   const favorite = walk.stops.find(stop => stop.name === pick) ?? null;
   const seen = walk.stops.filter((_, index) => !skipped.includes(index)); // a skipped stop can't be your favorite
   const foundShots = finds.filter(find => found[find.id]);
   const facts = [
-    skipped.length ? `${seen.length} of ${walk.stops.length} stops` : `${walk.stops.length} stops`,
+    `${(skipped.length ? seen : walk.stops).length} ${(skipped.length ? seen : walk.stops).length === 1 ? "stop" : "stops"}`,
     Number(stats.miles) < 0.1 ? "under 0.1 mi" : `${stats.miles} mi`,
     took >= 3 && minutesLabel(took),
-    finds.length > 0 && `${foundShots.length} of ${finds.length} finds`,
+    foundShots.length > 0 && `${foundShots.length} ${foundShots.length === 1 ? "find" : "finds"}`,
   ].filter(Boolean);
   return <section className="finish" aria-labelledby="walk-title">
     <div className="finish-head">
       <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>
-      <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You did {walk.title}</h2>
+      <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You walked {walk.title}</h2>
       <p className="finish-line">{facts.join(" · ")}</p>
+      {/* where it's kept, first thing after what you did: never below the fold, never "saved" when it's only on this phone */}
+      <p className="finish-saved" role="status" data-saved={savedWhere}>
+        {savedWhere !== "saving" && <Icon name="check" size={14}/>}<span>{["trying", "failed", "offline"].includes(savedWhere) && `Saved ${keptHere()}. `}{SAVED[savedWhere] ?? SAVED.device}</span>
+        {savedWhere === "failed" && onRetrySave && <button type="button" className="inline-link" onClick={onRetrySave}>Try again</button>}
+      </p>
     </div>
     {favorite
       ? <div className="finish-favorite">
@@ -197,12 +222,13 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
             <button type="button" className="inline-link" onClick={() => onPick(null)}>Change</button>
           </div>
         </div>
-      : <div className="finish-ask" role="group" aria-labelledby="finish-ask-title">
+      : !skipAsk && <div className="finish-ask" role="group" aria-labelledby="finish-ask-title">
           <h3 id="finish-ask-title">Your favorite stop</h3>
           {walk.stops.map((stop, index) => !skipped.includes(index) && <button key={stop.id ?? stop.name} type="button" onClick={() => onPick(stop.name)}>
             <span className="finish-ask-number" aria-hidden="true">{index + 1}</span>
             <span><strong>{stop.name}</strong>{stop.note && <small>{stop.note}</small>}</span>
           </button>)}
+          <button type="button" className="inline-link finish-skip" onClick={() => setSkipAsk(true)}>Skip</button>
         </div>}
     {/* the one question first; the roll follows, so picking a favorite never sits below the fold */}
     {shots.length > 0 && <section className="finish-roll" aria-labelledby="roll-title">
@@ -214,6 +240,7 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
         </figure>
       </li>)}</ul>
     </section>}
+    {milestone && <p className="finish-kept"><strong>{milestone}</strong></p>}
     <div className="finish-facts">
       {foundShots.length > 0 && <section className="finish-found" aria-labelledby="found-title">
         <h3 id="found-title">Finds</h3>
@@ -221,7 +248,7 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
           <img src={found[find.id].photo} alt={find.name}/>
         </li>)}</ul>
       </section>}
-      {walk.path?.length > 1 && <div className="finish-route"><RouteThumb path={walk.path}/></div>}
+      {walk.stops.length > 1 && <div className="finish-route" aria-hidden="true"><RouteSketch walk={walk}/></div>}
       {actions}
     </div>
   </section>;
@@ -260,7 +287,7 @@ export function FindsRow({ finds, found, onFound, location }) {
   return <section className="finds" aria-label="Finds on this stretch">
     <button type="button" className="finds-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       <span>Finds on this stretch</span>
-      <b>{count ? `${count} of ${finds.length} found` : `${finds.length} to find`}</b>
+      <b>{count ? `${count} found` : finds.length === 1 ? "One here" : `${finds.length} here`}</b>
       <Icon name={open ? "chevronUp" : "chevronDown"} size={16}/>
     </button>
     {open && <ul className="find-cards">
@@ -291,7 +318,7 @@ function FindCard({ find, entry, onFound, location }) {
       onFound(saveFound(find.id, photo));
     } catch (failure) {
       setError(failure?.name === "QuotaExceededError"
-        ? "Your phone is out of room for Routable’s photos, so this one wasn’t kept."
+        ? "Your phone is out of room for ontheway’s photos, so this one wasn’t kept."
         : "Couldn’t read that photo. Try taking it again.");
     } finally {
       setBusy(false);

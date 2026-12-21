@@ -2,8 +2,8 @@ export const dynamic = "force-static";
 
 export default function manifest() {
   return {
-    name: "Routable Boston",
-    short_name: "Routable",
+    name: "ontheway Boston",
+    short_name: "ontheway",
     start_url: "/",
     display: "standalone",
     background_color: "#f8f7f2",

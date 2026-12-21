@@ -1,4 +1,4 @@
--- Role checks for lobbies (supabase/migrations/20261206000000_lobbies.sql). It creates throwaway users, so run it on a
+-- Role checks for lobbies (supabase/migrations/20261207022444_lobbies.sql). It creates throwaway users, so run it on a
 -- branch or a local stack, or on the live project with the migration pasted in front, all inside this one
 -- transaction: everything is rolled back at the end, and an error aborts it with nothing saved.
 -- Each check raises an error on failure; reaching the final notice means every rule held.

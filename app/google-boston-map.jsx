@@ -5,10 +5,11 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { MetroIcon } from "@hugeicons/core-free-icons";
 import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
 import { HIDE_GOOGLE_PARK_T_NAMES, ICON_PATHS, MAP_STYLES, POPULAR_ROUTE_HALOS, ROUTE_THEME, destinationPin, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
-import { CELL_DEG, LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, autoNewCells, colorFor, isRealPark, minZoomFor, parkAndTNames, parkWeight, placesForView } from "../lib/nearby-places.mjs";
+import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, autoNewCells, colorFor, isRealPark, minZoomFor, parkAndTNames, parkWeight, placesForView } from "../lib/nearby-places.mjs";
 import { CITIES, FEATURES, NEIGHBORHOODS, areaLevel } from "../lib/area-labels.mjs";
 import mbtaLines from "./data/mbta-lines.json";
 import { Icon } from "./icons";
+import { RouteSketch } from "./route-list";
 import { fetchPlaceType } from "../lib/place-profile.mjs";
 import { useResolvedTheme } from "./theme";
 import { useNavigationCamera } from "./use-navigation-camera";
@@ -75,7 +76,11 @@ function fitWalks({ map, maps }, walks) {
 // How much of the map the bottom sheet covers right now (phones: the Explore sheet sits over a full-height map), so
 // framing keeps what matters above it.
 function sheetInset(map) {
-  const sheetTop = document.querySelector(".bottom-sheet")?.getBoundingClientRect().top;
+  // the location / map notice floats above the sheet: keep framed points above it too
+  // this map's own notice (the hidden Log page has another map, with its own)
+  const tops = [document.querySelector(".bottom-sheet"), map.getDiv().parentElement?.querySelector(".map-notice")]
+    .map(el => el?.getBoundingClientRect().top).filter(top => top != null);
+  const sheetTop = tops.length ? Math.min(...tops) : null;
   return sheetTop == null ? 0 : Math.max(0, Math.round(map.getDiv().getBoundingClientRect().bottom - sheetTop));
 }
 
@@ -308,7 +313,7 @@ function drawRoute(maps, map, path, { active, draft, popular, favorite, complete
   return [...halos, under, over];
 }
 
-export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, alwaysShowPlaces = false, navCamera = null }) {
+export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null }) {
   const container = useRef(null);
   const theme = useResolvedTheme();
   const palette = routeTheme(theme);
@@ -320,7 +325,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const [transit, setTransit] = useState(false);
   const [zoom, setZoom] = useState(14);
   const [nearby, setNearby] = useState([]);           // our place markers while exploring
-  const [nearbyFailed, setNearbyFailed] = useState(false); // Nearby Search unavailable: show Google's icons instead
+  // Nearby Search unavailable, or a map that asks for Google's icons (the walk logger: every place tappable, no billed search)
+  const [nearbyFailed, setNearbyFailed] = useState(googlePlaceIcons);
   const [parkNamesFailed, setParkNamesFailed] = useState(false); // park-and-T search unavailable: keep Google's names
   const [mapError, setMapError] = useState("");
   const placeClick = useRef(onPlaceClick);
@@ -449,15 +455,18 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     return [...seen.values()];
   }, [focused, walk.stops.length, walks]);
   const closeUp = zoom >= PHOTO_ZOOM;
-  const showPlaces = !focused && !nearbyFailed && (alwaysShowPlaces || zoom >= PLACES_MIN_ZOOM);
+  const showPlaces = !focused && !nearbyFailed && zoom >= PLACES_MIN_ZOOM;
   // From zoom 15 (where our place data loads) park and T names are ours, on top of everything; Google's are off.
-  const ourTopNames = !nearbyFailed && !parkNamesFailed && zoom >= PLACES_MIN_ZOOM;
+  // Our markers only where this view was searched (a tap on "Search this area"); elsewhere Google's own place icons,
+  // which come with the map at no extra cost and open the same place card when tapped.
+  const ownMarkers = showPlaces && nearby.length > 0;
+  const ourTopNames = ownMarkers && !parkNamesFailed;
   useEffect(() => {
     if (!context) return;
     const styles = MAP_STYLES[theme];
-    const base = focused ? styles.walkOpen : nearbyFailed ? styles.googleIcons : styles.explore;
+    const base = focused ? styles.walkOpen : ownMarkers ? styles.explore : styles.googleIcons;
     context.map.setOptions({ styles: ourTopNames ? [...base, ...HIDE_GOOGLE_PARK_T_NAMES] : base, clickableIcons: !focused });
-  }, [context, focused, nearbyFailed, ourTopNames, theme]);
+  }, [context, focused, ownMarkers, ourTopNames, theme]);
 
   // Places for the area on screen (lib/nearby-places.mjs keeps each searched cell for the page). Searches are billed:
   // once the map has sat still for SETTLE_MS it searches one new cell on its own, none while the camera follows you
@@ -465,7 +474,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   // Also with a walk open: its park and T names come from the same data.
   const [unsearched, setUnsearched] = useState(0);
   const searchView = useRef(null);
-  const navigating = Boolean(navCamera) || cameraOwned;
+  const navigating = Boolean(navCamera) || camera.active; // not cameraOwned: a ref object is always truthy, which turned off place search for good
   const autoCells = autoNewCells({ following, navigating });
   const autoCellsRef = useRef(autoCells);
   autoCellsRef.current = autoCells;
@@ -474,19 +483,15 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     const { map } = context;
     let stale = false, timer = null;
     const load = maxNew => {
-      if (!alwaysShowPlaces && map.getZoom() < PLACES_MIN_ZOOM) { setUnsearched(0); return; }
+      if (map.getZoom() < PLACES_MIN_ZOOM) { setUnsearched(0); return; }
       const bounds = map.getBounds(), center = map.getCenter();
       if (!bounds || !center) return;
-      const visible = bounds.toJSON();
-      // Logger maps keep place icons at every zoom. Search only a few cells around the center so zooming far out
-      // cannot accidentally request thousands of Nearby Search grid cells.
-      const { north, south, east, west } = alwaysShowPlaces ? {
-        north: center.lat() + CELL_DEG * 1.5,
-        south: center.lat() - CELL_DEG * 1.5,
-        east: center.lng() + CELL_DEG * 1.5,
-        west: center.lng() - CELL_DEG * 1.5,
-      } : visible;
-      placesForView({ north, south, east, west }, [center.lat(), center.lng()], { maxNew }).then(({ places, failed, parkNamesFailed: parksDown, unsearched: left }) => {
+      const { north, south: mapSouth, east, west } = bounds.toJSON();
+      // phones: the sheet covers the bottom of the map, so search the part you can see (its center first)
+      // shortcut: wide screens search the whole map, though the side panel covers its left; measure the panel if that matters
+      const div = map.getDiv(), covered = div.clientWidth < 900 && div.clientHeight ? Math.min(.8, sheetInset(map) / div.clientHeight) : 0;
+      const south = mapSouth + (north - mapSouth) * covered;
+      placesForView({ north, south, east, west }, [(north + south) / 2, center.lng()], { maxNew }).then(({ places, failed, parkNamesFailed: parksDown, unsearched: left }) => {
         if (stale) return;
         if (parksDown) setParkNamesFailed(true);
         if (failed && !places.length) setNearbyFailed(true);
@@ -500,7 +505,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     const moving = map.addListener("bounds_changed", () => clearTimeout(timer)); // still moving: wait for it to stop
     settled();
     return () => { stale = true; clearTimeout(timer); idle.remove(); moving.remove(); searchView.current = null; };
-  }, [context, nearbyFailed, alwaysShowPlaces]);
+  }, [context, nearbyFailed]);
 
   // Park and T station names: always shown from zoom 15, on the top layer, in every mode. Other names and icons
   // give way to them. T stations get no marker, just the name with a small T.
@@ -535,9 +540,9 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   // adding and removing only what changed. `nearby` is in prominence order.
   const placeMarkers = useRef(new Map());
   const visiblePlaces = useMemo(() => showPlaces
-    ? nearby.filter(place => place.icon !== "train" && (alwaysShowPlaces || zoom >= minZoomFor(place)) // T stations: names only
+    ? nearby.filter(place => place.icon !== "train" && zoom >= minZoomFor(place) // T stations: names only
       && !(place.icon === "park" && !isRealPark(place)) && !overviewPlaceIds.has(place.placeId))
-    : [], [showPlaces, nearby, zoom, alwaysShowPlaces, overviewPlaceIds]);
+    : [], [showPlaces, nearby, zoom, overviewPlaceIds]);
   useEffect(() => {
     if (!context) return;
     const drawn = placeMarkers.current;
@@ -950,6 +955,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
 
   return <section className={`map google-map ${zoomClasses}`} data-loaded={tilesLoaded || Boolean(mapError)} aria-label="Interactive Boston map">
     <div className="google-map-canvas" ref={container}/>
+    {/* until Google's tiles paint (seconds on a phone connection), the walk's own shape, drawn from data we already have */}
+    {walk?.path?.length > 1 && <div className="map-sketch" aria-hidden="true" data-hidden={tilesLoaded || Boolean(mapError)}><RouteSketch walk={walk}/></div>}
     {onLocate && <button className="locate-toggle transit-toggle catalog-button" type="button" disabled={!context}
       aria-label={following ? "Stop showing my location" : "Show my location"} aria-pressed={following}
       title={following ? "Stop showing my location" : "Show my location"} onClick={onLocate}>
@@ -962,7 +969,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       <HugeiconsIcon icon={MetroIcon} aria-hidden="true" /><span className="map-button-label" aria-hidden="true">T lines</span>
     </button>}
     {/* the rest of the view, on a tap: the map searches only one new area on its own (Nearby Search is billed) */}
-    {unsearched > 0 && !following && !navigating && (alwaysShowPlaces || zoom >= PLACES_MIN_ZOOM) &&
+    {unsearched > 0 && !following && !navigating && zoom >= PLACES_MIN_ZOOM &&
       <button type="button" className="search-area" onClick={() => searchView.current?.()}>
         <Icon name="search" size={18}/>Search this area</button>}
     {camera.active && <div className="nav-camera" role="group" aria-label="Map view">

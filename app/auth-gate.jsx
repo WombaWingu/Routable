@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { WelcomeScene } from "./welcome-scene";
 import { hasStoredProfile } from "../lib/profile-store.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { normalUsername, usernameAvailable } from "../lib/social.mjs";
+import { shareIdFromSearch, walkIdFromSearch } from "../lib/share-link.mjs";
+import { analytics } from "../lib/analytics.mjs";
+import { useAppOpen } from "./usage";
 
 const guestKey = "routable-guest-mode";
+const homeScreen = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
 
 function guestPreference(value) {
   try {
@@ -28,14 +32,41 @@ export function AuthGate({ children }) {
   const [error, setError] = useState("");
   const [welcomeMode, setWelcomeMode] = useState(null); // "signin" when you leave guest mode from a Sign in button
   const [recovering, setRecovering] = useState(false); // opened from a reset-password email: set a new password first
+  // The walk link this page opened with (?walk= or ?share=), read before any planner takes it off the address bar. A
+  // stored session can remount the guest planner as the account's once it resolves (D1), so the link is handed to each
+  // planner until the one for whoever the session answered ("guest" or the account's id) has opened it.
+  const loadLink = useRef(null);
+  const answeredFor = useRef(undefined); // undefined until the session's first answer
+  const usedBy = useRef(new Set());
+  const linkUsed = useRef(planner => {
+    usedBy.current.add(planner);
+    if (planner === answeredFor.current) loadLink.current = null;
+  }).current;
+  // back after 30 minutes away is a new app open (analytics spec §3, review S1): recorded like the page load's below
+  const appOpen = useAppOpen();
+  useEffect(() => {
+    if (appOpen) analytics.trackOnce("app_opened", { first_on_device: false, entry: homeScreen() ? "home_screen" : "direct" });
+  }, [appOpen]);
 
   useEffect(() => {
     let active = true;
     let subscription;
     const choice = guestPreference();
     // A shared walk link (?walk=) goes straight to the walk; signing in can wait until someone wants to save.
-    const sharedWalk = new URLSearchParams(window.location.search).has("walk");
+    const query = new URLSearchParams(window.location.search);
+    const sharedWalk = query.has("walk") || query.has("share");
+    const link = { walk: walkIdFromSearch(window.location.search), share: shareIdFromSearch(window.location.search) };
+    loadLink.current ??= link.walk || link.share ? link : null; // ??=: Strict Mode runs this twice
     setGuestConfirmed(choice === "1" || (choice === null && (hasStoredProfile() || sharedWalk)));
+
+    // Usage data (lib/analytics.mjs), here rather than in the planner, which remounts once the session answers and would
+    // count the app open twice (wiring plan, decision 5): the link's flags, then the app open, then what sends.
+    const firstHere = analytics.installId() === null;
+    analytics.readLinkFlags();
+    analytics.trackOnce("app_opened", { first_on_device: firstHere,
+      // a reload of a walk's page (an entry the app wrote: { routable: true }) isn't a link someone shared
+      entry: query.has("lobby") ? "invite" : sharedWalk && history.state?.routable !== true ? "share_link" : homeScreen() ? "home_screen" : "direct" });
+    analytics.start();
 
     const callbackError = new URLSearchParams(window.location.hash.slice(1)).get("error_description");
     if (callbackError) setError(friendlyAuthError(callbackError));
@@ -60,7 +91,14 @@ export function AuthGate({ children }) {
         clearTimeout(slow);
         setError(old => old.startsWith("Accounts are slow") ? "" : old); // answered after all
         if (event === "PASSWORD_RECOVERY") setRecovering(true);
+        // every session it hears, a guest's and a token refresh included; a session that ends by itself keeps the tester
+        // code: only a sign-out someone asks for clears it (decision 2)
+        if (session?.user) analytics.signedIn(session.user.id, { permanent: !session.user.is_anonymous });
         const account = session?.user && !session.user.is_anonymous ? session.user : null;
+        if (answeredFor.current === undefined) {
+          answeredFor.current = account?.id ?? "guest";
+          if (usedBy.current.has(answeredFor.current)) loadLink.current = null; // the planner that opened it stays
+        }
         if (account) {
           guestPreference(false);
           setGuestConfirmed(false);
@@ -87,8 +125,12 @@ export function AuthGate({ children }) {
   }, []);
 
   async function signOut() {
+    analytics.track("signout_started", { online: navigator.onLine });
+    await analytics.beforeAuthChange(); // what's waiting goes under the session that's still valid, 5 s at most (D5)
     const { error: signOutError } = await client.auth.signOut({ scope: "local" });
     if (signOutError) throw signOutError;
+    analytics.signedOut(); // keeps the switch, the line and an erase still owed; the tester code goes (decision 2)
+    analytics.track("signout_completed");
   }
 
   function enterGuest(name = "") {
@@ -112,7 +154,7 @@ export function AuthGate({ children }) {
 
   if (user || guestConfirmed) {
     return children({ user, client, guestName: user ? null : guestName,
-      onSignOut: user ? signOut : null, onExitGuest: user ? null : exitGuest });
+      onSignOut: user ? signOut : null, onExitGuest: user ? null : exitGuest, link: loadLink.current, onLinkUsed: linkUsed });
   }
 
   return <Welcome client={client} startupError={error} onGuest={enterGuest} initialMode={welcomeMode}/>;
@@ -127,14 +169,21 @@ function Welcome({ client, startupError, onGuest, initialMode = null }) {
   const alert = (error || startupError) && <p className="editor-error" role="alert">{error || startupError}</p>;
 
   const card = useRef(null);
+  // Welcome hands over with the page at the top, so the planner rests its sheet at peek as on any first open; kept,
+  // Welcome's scroll (long at 320 px with 200% text) opened the list hundreds of px down (review D2/C10). Instant.
+  useLayoutEffect(() => () => window.scrollTo(0, 0), []);
   // opened straight on the form (from a guest's Sign in button): start in the email field
   useEffect(() => { if (initialMode) card.current?.querySelector("form input")?.focus(); }, [initialMode]);
   function choose(nextMode) {
     setError("");
     setConfirmation("");
     setMode(nextMode);
-    // the tapped button goes away: put focus on the new form's first field, or back on the title
-    requestAnimationFrame(() => (card.current?.querySelector("form input") ?? card.current?.querySelector("h1"))?.focus());
+    // the tapped button goes away: put focus on the new form's first field, or back on the title, unless a field already
+    // has it (a fast tap, or a password manager filling the form within that frame, would get its text in the wrong field)
+    requestAnimationFrame(() => {
+      if (card.current?.querySelector("form")?.contains(document.activeElement)) return;
+      (card.current?.querySelector("form input") ?? card.current?.querySelector("h1"))?.focus();
+    });
   }
 
   async function resetPassword(event) {
@@ -179,6 +228,7 @@ function Welcome({ client, startupError, onGuest, initialMode = null }) {
     setBusy(true);
     setError("");
     try {
+      await analytics.beforeAuthChange(); // this browser's waiting usage data goes as a visitor's first, never the account's
       if (creating) {
         if (await usernameAvailable(client, username) === false) {
           setError(`@${username} is taken. Try another username.`);
@@ -207,7 +257,7 @@ function Welcome({ client, startupError, onGuest, initialMode = null }) {
   return <main className="welcome">
     <WelcomeScene/>
     <section ref={card} className="welcome-card" aria-labelledby="welcome-title" data-enter>
-      <div className="brand"><span><Icon name="route" size={20}/></span>routable<span className="brand-period">.</span></div>
+      <div className="brand"><span><Icon name="route" size={20}/></span>ontheway<span className="brand-period">.</span></div>
       <h1 id="welcome-title" tabIndex={-1}>{creating ? "Create an account" : mode === "signin" ? "Sign in" : "Boston walks, ready to go"}</h1>
       {!mode && <p className="welcome-pitch">Two to five stops, from cannoli in the North End to bookshops in Harvard Square, with the route between them and the nearest T. No account needed.</p>}
       <>
@@ -282,7 +332,7 @@ function NewPassword({ client, onDone }) {
   return <main className="welcome">
     <WelcomeScene/>
     <section className="welcome-card" aria-labelledby="welcome-title">
-      <div className="brand"><span><Icon name="route" size={20}/></span>routable<span className="brand-period">.</span></div>
+      <div className="brand"><span><Icon name="route" size={20}/></span>ontheway<span className="brand-period">.</span></div>
       <h1 id="welcome-title">New password</h1>
       {error && <p className="editor-error" role="alert">{error}</p>}
       <form onSubmit={submit}><fieldset disabled={busy}>

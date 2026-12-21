@@ -1,0 +1,1915 @@
+# ontheway progress register
+
+The app was called Routable until 20 December 2026 (Op 50). Entries from before then keep the old name.
+
+The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`](docs/plan/2026-12-19-sky-programme.md) (requirement IDs below) and the [Super Plan](docs/plan/Routable_Super_Plan.md). The lead updates it after every substantial operation (`/routable-dev-cycle`, step 10).
+
+**Classes:** Verified (fully implemented and verified) · Unverified (implemented, not proven) · Partial (gap named) · Missing · Deferred (on purpose, reason given). A row marked **claim** repeats an earlier report and has not been re-checked by the team yet.
+**Evidence kinds:** unit · e2e (mock Google) · live Google · production DB (read-only or rolled back) · physical device · real walk · outside tester.
+**Four separate claims:** developed · deployed · observed in the real world · shown to create user value.
+
+## Where things stand (2026-12-20, the app is now ontheway)
+
+| | |
+|---|---|
+| Code | Live: `aa1925b` on `feat/ontheway` (Op 54), with all the P0 fixes (Op 49), the new name and address (Op 50) and the fix for QA's two delete faults (Op 52). `feat/phase1-engagement` is level with it. Sync and analytics are on `feat/p0-sync`. Nothing pushed |
+| Tests | At `aa1925b`: `npm test` 312/312, hook guards 7/7, `npm run e2e` 249/249 and the build pass (QA and lead, mocked, 20 Dec). QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
+| Deployed | **https://ontheway.one**: the build of `aa1925b`, Cloudflare version `e5ff74d4`, 20 Dec, 20:04 UTC (Op 54). Every file checked against the build. Undo: `wrangler rollback 1294b643-27f9-4387-9e63-fbc2d4c0e3c1`. No database change. The old address stays off (decision 26) |
+| Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
+| User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
+
+## Register
+
+| ID | Requirement | Status | Evidence and gap | Checked |
+|---|---|---|---|---|
+| T | Five-agent team, `/routable-dev-cycle`, CLAUDE.md, this register (Part I, VI) | Verified | Op 1 and Op 2: each agent, called by name, reported model `claude-opus-5-5`, its preloaded skills, no Agent tool, only its allowed connectors; the command guard blocked a push for all five; the SQL guard blocked a production `LOCK TABLE` from an agent before it reached the database (probe, Op 2), fails closed and passes 7/7 hook tests. Effort is set in each definition (Opus 5.5 accepts all five levels) but an agent can't report its own effort, so that part rests on configuration | lead, 19 Dec |
+| R1.1 | RPC permissions hardening | Partial | Every `security definer` function pins `search_path`. Keep `username_available` and `walk_share_by_link` (anon by design), the lobby RPCs and `search_people`. `create_profile_for_new_user` revoked on 19 Dec with your yes, as `20261219182153` (Op 7): only its owner can call it, and sign-up still creates profiles (rehearsed with a role that lacks execute). Any session can inflate a route's popularity count via `complete_shared_route` | engineer, reviewer, prod read-only, 19 Dec |
+| R1.2 | Migration-history reconciliation | Verified | Production's `schema_migrations` equals `supabase/migrations`: 19 versions with identical names, the revoke included once applied as `20261219182153` (production DB read after each change, Ops 5 and 7). Nine repo files take production's recorded versions, two restatement files were added, and the seven hand-run November migrations are recorded as applied on production, with your yes (Op 5). PGlite replays all 19 files from empty; `rls-check.sql` as wanted | lead, 19 Dec |
+| R1.3 | Leaked-password protection | Missing | Advisor: disabled. Supabase docs: "available on the Pro Plan and above"; production's organisation is on Free, so it waits on the plan decision (7) | lead (Supabase docs, org plan via MCP), 19 Dec |
+| R1.4 | Controlled test-account creation | Partial | Procedure written (QA baseline §8: two accounts, iPhone Safari + Mac Chrome on the mock dev server, 12 steps, cleanup). Not run: needs your approval | QA, 19 Dec |
+| R1.5 | Deployment-version verification | Verified | See "Deployed" above (curl and local builds) | QA, 19 Dec |
+| R1.6 | Catalogue write permissions | Partial | `places` holds only Google place IDs that stops reference; curated routes can't be changed by clients. Four client paths insert, and any session including guests can insert junk of any length (a 100 kB id was accepted in PGlite). Revoking insert alone breaks Save walk. Proposed: an `ensure_places` function with format, batch and daily limits (drafted and tested in PGlite), then drop the insert policy. Needs approval | engineer, 19 Dec |
+| R1.7 | Concurrency-safe persistence | Partial | Reproduced: the simultaneous-save race (D6, L1) and deterministic merge losses: re-heart or re-plan reverts for signed-in users (D2, L3), a list edited on two phones keeps one edit (D7, L4), the 500-tombstone cap brings items back (L5), clock skew defeats a delete (L6), a guest's older tab drops a finished walk (D1), an overlapping save undoes "Delete my walk history" (D5). OCC, server-side merge and per-item rows compared by the engineer and the researcher. **Decided (Op 3): per-item rows with server-assigned versions.** Spec written (Op 9); SQL built on `feat/p0-sync` (Op 11). **Independent review (Op 13):** the sync core is sound on Postgres 17.5, but the new migration must not reach production as written: a guest who knows a photo's path can read and delete another person's logged-walk photos (F1), and guests can write without limit (F2). **Fixed on `feat/p0-sync` (Op 16):** F1, F2 and F10, each with a test that failed first; 114/114 SQL tests on 17.5 (the lead re-ran them). **Re-review (Op 17):** F1, F2 and F10 met. m1 could be applied after a dry-run check (F36), but it's held until the sync client is ready. Still open: F17 (two sessions at once, untested; decision 20). F37 is fixed (Op 20). **Device side built (Op 29):** five new modules, tests first, with a contract test against the real m1 functions; not wired yet. **Op 42:** re-checked and fit to wire in, and m1's production dry run passed | engineer, QA, researcher, 19 Dec |
+| R1.8 | Two devices, stale devices, tombstones, offline, guest migration, user isolation | Partial | Database isolation verified: RLS 28/28 on production in rolled-back transactions. Device side not met: sign-out leaves history for the next guest (D4); signing up creates a new user, so a guest's server rows are orphaned and logged-walk photos become unreadable (L8); an app opened offline never syncs until reload and the finish card says "saving" forever (D8); walk events are not retried (L10). Test plan T1–T12: QA baseline §7 | QA, engineer, researcher, 19 Dec |
+| R1.9 | Privacy promises (added by the lead from wave 1) | Partial | Guest copy "saved in this browser only" is false: Start and Log a past walk write to the server under an anonymous account (H3). "Delete my walk history" leaves logged walks, their photo rows and uploaded files although the confirmation says photos are removed; export omits activities, and a guest's omits their events. Deleting a draft deletes every activity with the same title. Logged-walk uploads keep EXIF (GPS, time, device) and the original filename; so do avatars, which friends can see (engineer, Op 4). **On `fix/p0-integrity` (merged 20 Dec, Op 40):** deletes go by row id, only among planned rows; logged-walk photos and avatars are redrawn before upload with no EXIF and a random file name (unit tests with fakes, one real-Chromium check). Files already stored keep theirs (decision 8). **Independent review (Op 12):** uploads met (no EXIF, GPS or file name in the bytes on the wire); exact deletion met for the reported defect, but a device-only walk can still delete a same-titled saved walk's row (M1), and a stale save cache can tie two walks to one row (M2). Fixes in progress | reviewer, engineer, photo researcher, lead (code), 19 Dec |
+| R2.1 | Discovery cost ($0.29 → ~$0.02) | Partial | The details lookups request only `photos` (`lib/place-profile.mjs`), which Google bills as the free IDs-only SKU; the cost is photo loads: 2 at rest ($0.014), 12 at e2e depth ($0.084), 50 on a full scroll ($0.35). The "$0.29" priced details at Pro. Recommended: no Google calls on the list. Not built | photo researcher, reviewer, lead (code), 19 Dec |
+| R2.2 | Hybrid visual system | Missing | Researched: own covers (team-walked photos or a commissioned photographer) or a code-drawn route illustration; Google content only when a stop is opened (Places UI Kit trial). Waiting on your decisions | photo researcher, 19 Dec |
+| R2.3 | API cost report per journey, reconciled with billing | Partial | Mock counts at the meter's prices: discover $0.288, open a walk $0.024, start to finish $0.094, repeat visit ≈ $0.17 (every card re-fetched), open a share link $0.024, two-anchor planning $0.085, feed and profile $0. The meter's prices are wrong: details at Pro, URLs counted instead of image loads, no map-load line. Not covered: creating a share link, a third stop, Near me, the Google map itself. No billing reconciliation (needs a capped live session, your approval) | QA, photo researcher, 19 Dec |
+| R2.4 | Production performance | Partial | Mock: 318 kB gz JS for modern browsers on `/` (358 kB counts noModule polyfills they don't download); three.js 151 kB gz, lazy, doesn't delay the map. Simulated slow 4G, cold: welcome 4.9 s, first map tile 6.8–7.8 s; warm 0.7–0.8 s. The hidden Log page mounts a Google map on every load (likely a second billed map load live, unverified). Not measured on a phone or with Google's map | QA, reviewer, 19 Dec |
+| R3 | Recommendation system | Partial | Right now ignores time and day: at 3 am on a Sunday it offers "Good for right now" (corrected by the Mobbin research and checked by the lead: `minutesLeft` counts the minutes to 9 pm today and floors at 60 only from 8 pm to midnight, so after midnight there is no limit at all; 03:00 gives 1080). "Good for right now" goes to the top walk whatever its status, and "Not for me" has no Undo in place (Op 36). Weights .35/.30/.20/.15 not evaluated; no constraint/preference split | reviewer, 19 Dec |
+| R4 | Opening hours and temporal intelligence | Partial | An Open now / Open then filter with counts already exists (54 → 45). "Open now" keeps unknown and closing-soon stops; no stop substitution; "closed at your planned time" missing. The arrival-time status is already computed. The words lack the time ("open until 9"), and a closed stop offers no two ways out (Mobbin, Op 36). **Live defect, fixed on `hotfix/common-hours` (Op 34):** two Boston Common stops carried the visitor centre's hours, so every evening the live site called the Common and the Holiday Tree closed. **Deployed 20 Dec (Op 37):** the live site now serves the new hours. Checked by fetching the data, not by watching anyone use it | reviewer, lead, 19–20 Dec |
+| R5 | Walking With as contextual discovery | Partial | Ranks by company only. "Family" is "Visiting family" in the filters but "An easy one" in the Right now line. Every precedent treats kids, dogs and step-free access as constraints of their own (Mobbin, Op 36) | reviewer, researcher, 19 Dec |
+| R6 | Off-route handling | Missing | 400 m off route shows only "Head toward the next stop · in 0.4 mi" (mock legs). `wrongWay` runs only with the compass on, and only wiggles the banner. Six Mobbin searches found no live off-route screen (Op 36) | reviewer, researcher, 19 Dec |
+| R7 | Partial, interrupted and manual walks | Partial | Ending early saves nothing lasting (C1). History records the planned stops, miles and minutes, not what was walked; the finish-card pick and real duration are never saved (H2). On desktop the Map tab silently discards a walk in progress (H1). Reload resumes but says "Walk ended" (M1); the photo run is lost on resume, so walks' photos mix (M2). Log a past walk fails offline (M4). Finishing twice still makes one entry (verified). **On `fix/p0-integrity` (merged 20 Dec, Op 40):** only End and Finish end a walk; the Map tab, Feed, Profile and other walks bring you back with "Your walk is still on. Tap End to stop it.", and the walk stays resumable after a reload (e2e, mock Google: 3 failed before, 3 pass after). **Independent review (Op 12): partly met.** Starting another walk from a link silently ends the one in progress (H1, needs decision 14); suggested and shared-link walks can't be resumed after a reload (H2, fix in progress) | reviewer, engineer, 19 Dec |
+| R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
+| R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
+| R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). It reaches the archive too: a photo taken while the cameo is up is filed as that colour and counted as caught (`app/plan-detail.jsx:297`, `lib/your-boston.mjs`; checked by the lead, Op 36). Never tried on a street | reviewer, researcher, 19 Dec |
+| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. **Reviewed (Op 33):** fit to switch on after three fixes. **Fixed (Op 35).** **Re-checked (Op 38):** fit to switch on once m2 is applied and the wiring and the iPhone check pass. **Op 42:** m2's production dry run passed. Its screens are designed (Op 45). Switching on waits for the wiring, applying m2 and a real-iPhone check. **Mobbin (Op 36):**
+<br>- the switch and the code row can't live in the Profile footer, which shows only once there's history;
+<br>- the switch has four states;
+<br>- never say "anonymous" | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
+| R12 | Catalogue integrity and sparse areas | Partial | See R1.6. `public/routes.json` stores Google price level and type (198 each) and Places coordinates and Routes lines beyond what the terms allow; the fallback map draws them on non-Google tiles; finished walks also keep Google's route line for good, and it syncs to the account (Op 24); off-map Google photos lack the "Google Maps" attribution (photo researcher's reading of the terms, not legal advice). Sparse-area fallback not tested. **Mobbin (Op 36):**
+<br>- good empty states name the place and its limit;
+<br>- Routable's fallback list uses the popularity label and shows no distance | photo researcher, researcher, lead (counts), 19 Dec |
+| R13 | Design transformation across all journeys | Partial | Mobbin, per the audit (Op 32): walking had 2 calls in phase 0 (22 of 36 screens seen); six journeys had one quick call each; the durability and walking-bar specs 17 each. Decision 21's research (Op 36) then covered R11, R12, the fix branch's UI (R14), R3, R4, R5 and R10. R6 has no precedent on Mobbin. Design Arc and SVG Lab are not installed here | lead, 19 Dec |
+| R14 | Remaining usability defects | Partial | Fixed: overlay stack, Back/Forward, deep links. Open: the floating nav covers search, Filters, Right now, Next up and error messages (H5); 3 axe issue types (M7); focus lost on view changes (M8); 200% text clips primary actions (M9); finish card leads with Share across ~10 action groups (M11); list scroll not restored (L1); photo credits truncate (L2). **Mobbin (Op 36):** Delete at the end of the page and "Walk it again" match precedent. Still missing, all in fix pass 5:
+<br>- which walk a past walk's page shows;
+<br>- what a delete removes;
+<br>- where you land after it | reviewer, researcher, 19 Dec |
+| V | Physical-device and real-world protocol; 10 outside testers | Missing | Two-device procedure written (QA §8); pre-registered metrics and H1–H6 decision rules proposed (researcher §6). Recruitment and the real-walk protocol not written | QA, researcher, 19 Dec |
+
+## Decisions waiting on you
+
+Production (each needs your yes; the team prepares the exact SQL or command, its effect, rollback and cost):
+1. ~~Apply the revoke migration.~~ Done 19 Dec with your yes, as `20261219182153` (Op 7).
+2. Turn on leaked-password protection (needs the Pro plan, see 7).
+3. ~~Reconcile the migration history (R1.2).~~ Done 19 Dec with your yes (Op 5).
+4. Create two test accounts for QA's two-device check, then delete them (R1.4).
+5. ~~Delete the scripted burst.~~ Done 19 Dec with your yes ("Yes, delete them"): 43 anonymous users and everything that cascaded from them (Op 8).
+6. Keep test traffic out from now on: a separate free Supabase project for development and scripts.
+7. Move production to Supabase Pro before the January pilot. Per Supabase's docs, Free projects pause after 7 days of low activity, Free backups can't be restored or downloaded (Pro keeps 7 days of daily backups), and leaked-password protection is Pro-only.
+8. Clean up what's already stored. Uploads made before the fix keep EXIF and their original file names.
+    - Counted on 19 Dec (read-only): exactly 2 files, 1 logged-walk photo (an 8.5 MB JPEG) and 1 avatar (124 KB). The 2 share photos were already redrawn.
+    - Choices: re-encode them or remove them, and optionally narrow the avatar bucket to JPEG (a migration).
+    - New uploads keep 2048 px JPEG copies (avatars 512 px), not originals: the lead's call (Op 12).
+
+15. ~~From the spec review (Op 13).~~ **Decided 19 Dec ("Yes, all five"), as recommended.** The rules are written into `docs/memos/go-no-go-measurement.md` before any data exists. The questions were:
+    - **Accounts for outside testers (D1).** Supabase's built-in email only reaches the team's addresses, so an outside tester most likely can't confirm an account today, and a guest can't become one. Options: custom email sending from a domain you control, or Google sign-in.
+    - **Which definition governs the 31 January gate (D2).** The memo's (a tester *starts* a *different* walk, unprompted) or decision 12's (a *completed* walk, the same route counts).
+    - **Tester codes (D3),** so the gate counts only enrolled testers.
+    - **A final "analytics off" note (D4),** so people who switch analytics off count as not observed rather than as not returning.
+    - **CAPTCHA on guest sign-in (D7).**
+    - **The answers:**
+      - **D1:** custom email sending from a domain you own, through a free email service.
+        - You create that account, and you paste its key into Supabase's SMTP settings, because a key is a credential the team never enters.
+        - The team gives you every other value and then checks it works.
+        - **19 Dec, 21:37 UTC:** the founder connected Supabase to Resend, not Gmail (founder's message). Resend sends only to its own account's address, from `onboarding@resend.dev`, until a domain is verified in Resend, so testers would get nothing without one. Asked whether a domain is verified. Decision 17 keeps testers as guests, so this no longer blocks the pilot. Until it's fixed, only the team can confirm an account by email. The Auth logs show the configuration reloading and the email limit moving off the built-in sender's 2 an hour. The test sign-up is still to come; at 21:39 there had been no sign-up or email since the morning.
+        - **Unsettled:** whether a guest becoming an account by email needs "manual linking" turned on.
+          - Supabase's anonymous sign-in guide says converting a guest needs it.
+          - The engineer reads the identity-linking guide as needing it only for OAuth.
+          - It gets settled by test when the conversion flow is built.
+        - The conversion flow may also need `{{ .Token }}` in the email template (sync spec, F9). That's a later production step.
+        - **19 Dec: there's no domain yet.** The lead recommends buying one before the first outside tester, at Cloudflare, where the app already runs.
+          - The browser keeps a tester's walks, guest session and tester code under the app's address, so moving the app after testers start would strand that data.
+          - Without a domain, Google sign-in shows `<project-id>.supabase.co`, which Supabase warns doesn't inspire trust.
+          - The free stopgap is a dedicated Gmail account as the sender, through an app password (500 a day). Google says app passwords aren't recommended.
+        - **Decided 19 Dec: a Gmail sender for now** ("Gmail sender for now").
+          - **Setup, by the founder:** a dedicated Gmail account with 2-Step Verification and an app password, then Supabase custom SMTP: `smtp.gmail.com`, port 465, the Gmail address as username and sender, sender name "Routable". The app password goes only into Supabase's SMTP field.
+          - **Checked at the same time:**
+            - Site URL and Redirect URLs cover `https://routable.boston-routable.workers.dev`. Every sign-up and reset link from `app/auth-gate.jsx` asks for that address; without it, links fall back to the Site URL.
+            - "Confirm email" is on.
+          - **What the app already does:** its client uses the implicit flow, so a confirmation link works even when opened in another browser, such as a mail app's.
+          - **Test:** sign up on the live app with the sender address itself. That account joins `team_ids`. The lead then checks the Auth logs.
+          - **If a domain is bought later:** move the app to it before outside testers start, or accept that guests' on-device data stays behind on the old address.
+        - **20 Dec: there is a domain, ontheway.one** (Op 50), and no outside tester has started yet. Its Resend key is already in DNS. Once Resend shows the domain as verified, the sender can be an ontheway.one address, with the name ontheway.
+      - **D2:** the memo's gate governs 31 January; decision 12 governs the 30-day north star. Each is reported next to the other.
+      - **D3:** testers are counted by tester codes, each from a personal link opened once.
+      - **D4:** switching analytics off sends one last note, so that person counts as not observed.
+      - **D7:** no CAPTCHA for the pilot. Turn it on before any public launch.
+
+16. ~~From the walking-bar spec (Op 15).~~ **Decided 19 Dec ("Yes, both"), as recommended:** the finish card after ending from the bar, and straight back into the walk on reopening. Both specs are updated. The questions were:
+    - **Ending from the bar on another screen:** show the walk's finish card, the same landing as End on the walk (recommended), or stay put with a short "Walk ended" note.
+    - **Reopening within 12 hours with a walk still on:** go straight back into the walk (recommended), or to the walk list with the bar.
+
+17. ~~From the sync re-review (Op 17, F33).~~ **Decided 19 Dec ("No, keep guests"):** testers stay guests, and Profile gets a place to re-enter the tester code.
+    - A tester whose browser loses the code isn't counted until they re-enter it or reopen their personal link. That can only push the gate toward "no". The memo records this before any data, and re-entries are reported next to the gate.
+    - Before testers start, check on a real iPhone whether an app added to the home screen keeps the code. If it doesn't, the tester instructions say to enter the code in Profile there.
+    - The question was **whether every pilot tester should create an account when they join**:
+    - **Yes (recommended):** a tester's returns then count from any device, after Safari clears its storage, and from the home-screen app. Each tester signs up once and confirms by email, so the email sender has to reach them first.
+    - **No:** testers stay guests, and Profile gets a place to re-enter the code. A tester whose phone loses the code counts as someone new unless they notice.
+
+18. ~~From the sync fixes (Op 20).~~ **Decided 19 Dec ("Yes, all three"), as recommended,** and written into the memo's dated section. The engineer built it in `b9e28bc` (Op 21). The re-check found the final day is 8 February, not 7 (Op 22): a walk dated 31 January can still arrive on 7 February. The memo is corrected. The rules were:
+    - **Activation and social conversion count browsers, not people** (recommended). Counting people split one guest into two, so both read about 0 (F24). A person who uses two browsers counts twice.
+    - **The gate's breakdown counts a tester under every cue that led to a qualifying start** (recommended). The sub-counts can then add up to more than the total. Before, the pick depended on row order (F26).
+    - **Events may arrive up to 7 days late** (recommended; the engineer built 2). A phone that stays offline for a few days then doesn't turn a real return into a "no". A late walk can almost only add a return, so a "yes" on 31 January stands, and a "no" becomes final on 7 February instead of 2 February.
+
+19. ~~From the re-check (Op 22, M5).~~ **Decided 19 Dec ("Every walk"), as recommended,** and written into the memo's dated section. The lead added one cautious limit: walks from before a tester's enrolment day don't count, so a walk from before someone became a tester can't make their enrolment walk look like a return. The memo's decision 17 bullet, which said walks without the code never count, is corrected to match. **Which walks count for a tester?**
+    - **Every walk by someone who has used the code** (recommended, as built). Once a browser or account has carried a tester's code, all its walks count, including walks made after the code was lost, once it's typed back in. Codes become random, so nobody can guess one. This catches real returns that the other rule misses, for example after a tester signs out and back in.
+    - **Only walks made while the code was on the phone.** Simpler and strictly cautious, but it misses those returns.
+20. ~~From the sync engineer (Op 29, F17): a local Postgres 17 for the concurrency tests.~~ **Decided 19 Dec ("Yes, install it"): option 1, with the lead's condition.** The sync engineer installs it after its three follow-ups:
+    - scripts off first, then reads the binary package's install script before running it;
+    - a nested `.gitignore` entry, so no binaries are committed.
+
+    It then writes the two-connection tests, run only by `npm run test:pg17`.
+    - **Why:** PGlite has one connection, so nothing yet tests two sessions at once:
+      - two saves to one account;
+      - a pull while a save is still committing;
+      - a reset during a save;
+      - the analytics lock (P4-9).
+
+      These are R1.7's core risks.
+    - **Option 1 (recommended):** npm package `embedded-postgres@17.12.0-beta.19`.
+      - **What it is:** MIT licence, from github.com/leinelissen/embedded-postgres, with Postgres 17.12, the same version as production. "beta" is the wrapper's own version label.
+      - **Size:** about 119.5 MB to download for this Mac, 309 MB unpacked.
+      - **Install script:** its binary package runs a small one that restores file links.
+      - **The lead's condition:** it goes in a separate test folder with its own package file, so the app's installs and deploys never download it. The tests run only with `npm run test:pg17`, never in `npm test`.
+    - **Option 2:** Homebrew `postgresql@17`. Postgres 17.12, 69 MB compressed with 9 dependencies, installed system-wide and not pinned to the repo.
+    - **Option 3: neither.** Concurrency stays untested until the two-device check against real Supabase.
+21. ~~From the Mobbin audit (Op 32): Mobbin research for the screens that had none.~~ **Decided 19 Dec: yes.** You first answered "Not now", then "sorry i change my mind". Two researcher runs started at once, both read-only:
+    - **The near screens:** R11's analytics switch, its note and the tester-code entry; the fix branch's UI choices (R14); and sparse areas (R12). They write `docs/research/2026-12-19-mobbin-analytics-fix-ui-sparse.md`.
+    - **The later journeys:** R3, R4, R5, R6 and R10. They write `docs/research/2026-12-19-mobbin-later-journeys.md`.
+
+    Both briefs require "n of N seen" for each flow, links only to results that were returned, and every claim labelled [O], [I], [W] or [P].
+
+    **Done (Op 36).** Both runs finished. The lead checked their call counts and links against their transcripts.
+
+22. ~~Put the hours fix live?~~ **Decided 20 Dec: "Yes, deploy it". Deployed (Op 37).**
+    - **What it is:** `hotfix/common-hours` (`7aa9275`) is the live commit `b3b531f` plus the City park hours (06:00–23:30) for two Boston Common stops. Nothing else changes.
+    - **Why:** every evening the live site tells people the Common, and the holiday walk's tree, are closed. The tree walk's season ends 3 Jan.
+    - **How:** `npm run build`, then a manual `npx wrangler deploy` from `../Routable-hotfix`, the same way the live site was deployed.
+    - **Undo:** roll back to the current Cloudflare version, `f961c994`.
+
+Product, privacy and cost (after wave 2's directions and specs):
+9. Sync design: per-item rows, now specified (`docs/designs/2026-12-19-p0-sync-foundation.md` §14, Op 9).
+    - Before the build, decided 19 Dec ("Yes, all six"):
+      - no guest sync in P0, so `SYNC_GUESTS` stays off and Safari guests get the 7-day warning (decision 10);
+      - add PGlite 0.3.16 as a dev dependency, kept only if it reports Postgres 17 like production.
+    - Later, each with its own yes:
+      - applying the migrations and deploying;
+      - stages 2 and 3 of retiring the old backup;
+      - anonymous-user cleanup, held until the re-review's F32 is fixed (Op 17);
+      - removing leftover photo files after 30 days;
+      - Supabase's email limit before a group sign-up event;
+      - stopping `walk_events` once analytics is verified.
+10. ~~Durability and trust, the designer's eight questions (`docs/designs/2026-12-19-durability-experience.md` §12).~~ Decided 19 Dec: all eight as recommended ("Yes, all eight"):
+    - an ended-early walk is kept with a normal finish;
+    - a walk ended before the first stop, with no photo or find, stays out of Your Boston, and End says so first;
+    - sign-out clears the browser after checking nothing unsaved would be lost;
+    - a guest signing into an account with walks sees what would move, and chooses;
+    - delete removes everything (logged walks, uploaded photos, shares) immediately, with no 30-day restore;
+    - an offline phone applies a delete when it reconnects, keeping a walk in progress;
+    - saving status stays quiet unless a walk isn't safely saved;
+    - Safari guests are told about the 7-day rule.
+11. ~~Sign-out, guest walks into an account, deletion versus an offline phone.~~ Folded into 10.
+12. Analytics, now specified (`docs/designs/2026-12-19-p0-analytics-foundation.md` §9, Op 9).
+    - Before the build, decided 19 Dec ("Yes, all six"):
+      - **Consent:** analytics is on, with a one-line notice at first launch and an off switch in Profile. Pilot testers also sign a research consent.
+      - **EU time zones:** a device in a `Europe/*` time zone sends nothing. The research suggests a lawyer check this before a public launch.
+      - **Deletion:** "Delete my walk history" also erases that person's analytics.
+      - **Metric definitions,** fixed now, before any data exists:
+        - a second walk is any completed walk on a later day within 30 days of the first completion, and the same route again counts;
+        - walks the app prompted count, and only the team's own are excluded;
+        - only completed walks count as meaningful.
+      - **Reported alongside, never instead:** a different route only, self-prompted only, and partial walks with 2+ stops.
+    - Later, each with its own yes: retention by hand or with `pg_cron`, adding the team's ids, deploying with analytics on.
+13. Discovery imagery and Google terms: no Google photos on the list, the cover source, replacing stored Google content in `routes.json`, the attribution exception to DESIGN.md, a Places UI Kit trial, a capped live billing check, the daily photo quota.
+14. ~~A walk in progress.~~ **Decided 19 Dec ("Yes, walking bar").** The original question: may people look at another walk while one runs (that needs a "back to your walk" control); where a walk waiting for Resume shows up; whether starting a different walk replaces it (today it does: one at a time).
+    - The review (Op 12) adds evidence. Opening a friend's link mid-walk and tapping Start silently ends the walk in progress (H1). Refusing to leave the walk makes every walk link a dead end.
+    - **Decided:** a persistent walking bar on every screen while a walk is on, "Walking: <walk> · Resume · End".
+      - People browse freely, and the bar always brings them back.
+      - Starting another walk asks first, naming the walk it would end. Still one walk at a time.
+      - This replaces refuse-and-return and fixes H1. It's built after fix pass 2 merges.
+    - **Spec written (Op 15):** `docs/designs/2026-12-19-walking-bar.md`. The lead's calls are at its top: line 2 reads "Walking to {stop}", and the DESIGN.md changes land with the build. Two questions from it are decision 16.
+
+23. ~~Dry-run the two database changes on production?~~ **Decided 20 Dec: "Yes, dry-run them", once the review passes.**
+    - **What:** run m2 (analytics), then m1 (sync), on the live database. Each is one statement that always ends in an error, so everything rolls back and nothing is kept.
+    - **Why:** the tests run with full rights on a stand-in. Only production shows whether its real roles and photo storage accept the changes.
+    - **Done 20 Dec:** the reviewer passed `43c6b47`, then both dry runs passed and nothing was kept (Op 42).
+    - **Risk:** while it runs, sign-ins and photos on the live app may wait. It took about 0.2 s in rehearsal, and it gives up if it can't get a lock within 3 s.
+    - **Not included:** applying them. m2 goes first, then m1 with the sync wiring, each with its own yes.
+
+24. ~~The first-launch notice: short, or with the server logs in it?~~ **Decided 20 Dec: "Short wording".** The server-log sentence sits beside the switch in Profile. The wiring updates the analytics spec to match (§6, and decision 1 in §9).
+    - **Short (chosen):** "Routable sends its team usage data, like which walks you finish. You can turn that off in Profile." The sentence about server logs (time and IP address) sits beside the switch, one tap away.
+    - **Longer:** "Routable sends its team usage data, like which walks you finish, and its server logs the time and your IP address. You can turn the usage data off in Profile." It's four lines on a phone instead of two, and too tall at the largest text size.
+    - **Why it's yours:** the analytics spec you approved says the notice mentions the logs.
+
+25. **Let people delete only their usage data, and keep their walks?** To ask once analytics has shipped. Recommended: yes. The server can already do it, so it's one button in the same row.
+
+26. ~~The old address, routable.boston-routable.workers.dev, is switched off. Turn it back on for a while?~~ **Decided 20 Dec: "Keep it off".** The lead had recommended turning it on. `wrangler.jsonc` already keeps it off.
+    - **Follows from it:** the 11 guests' records on the server, 17 walks among them, can't be opened or deleted any more by the people who made them, because a guest's sign-in lives in their browser on the old address. They belong in the anonymous-user cleanup, which needs its own yes.
+    - **To tidy up, by the founder:** the Google key and Supabase's redirect list can drop the old address.
+    - **What's out of reach while it's off:** walks kept only in a browser there, links people already have, and home-screen icons.
+    - **Who:** at most 8 accounts and 11 guests. Four accounts and one guest were last there on 19 or 20 December.
+    - **How walks move over, with what the app already does:** sign in on the old address, then on ontheway.one. A guest's walks join the account they sign in to (`app/page.jsx:781`). Walk photos and finds stay behind, because they're kept only in the browser.
+    - **If it's ever needed after all:** `"workers_dev": true` in `wrangler.jsonc`, then `wrangler triggers deploy`. It changes only that address.
+    - **Undo:** the same with `false`.
+
+27. ~~The app's name.~~ **Decided 20 Dec: ontheway**, with the domain ontheway.one ("there is a new domain ontheway.one. So the new name is ontheway"). One lowercase word, as you typed it and like the logo (`DESIGN.md` › Copy).
+
+## Next: P0 wave 2
+
+- **In progress:**
+  - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
+  - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC: `aa1925b`, with the P0 fixes, the delete fixes and the new name (Op 54). The old address stays off (decision 26). Nobody has used this version on a real phone yet.
+- **Done:**
+  - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
+  - migration history reconciled (Op 5);
+  - durability and trust directions (Op 6);
+  - revoke applied (Op 7);
+  - scripted burst deleted (Op 8);
+  - sync and analytics specs (Op 9);
+  - independent review of `fix/p0-integrity` (Op 12);
+  - spec review (Op 13), the SQL fixes (Op 16) and their re-review (Op 17);
+  - walking-bar spec (Op 15);
+  - sync and analytics code, reviewed and ready to wire in (`0cb5e28`, Ops 42 and 43).
+- **Walking bar (decision 14):** specified (Op 15). It's built on a branch from `feat/phase1-engagement` once the fix branch merges and analytics is wired in (Op 42). QA turns AC-1–19 into e2e tests, and the designer checks the build. It also closes L2.
+- **Analytics client next (O2):** `lib/analytics.mjs` is built (Op 25) and reviewed (Op 27), and the review's fixes are built (Op 29). m2's production dry run passed (Op 42). Its six additions are built (Op 47). Its wiring into `app/page.jsx` (`docs/plan/2026-12-20-analytics-wiring.md`) goes next, before the walking bar, once fix pass 6 merges. Its screens are designed (Op 45). Switching it on waits for the wiring's review. Then m2 is applied and the app deployed, each with your yes.
+- **Before testers start, on a real iPhone** (no agent can do these):
+  - when a photo is picked, Safari hands over a JPEG, now that HEIC isn't accepted (QA, Op 19);
+  - an app added to the home screen keeps the tester code (decision 17);
+  - a real walk: start, lock the phone, come back to Resume, finish, and see the saving states (QA, Op 26);
+  - after testers' accounts exist: a two-device sync check against real Supabase, which needs your yes (QA, Op 26).
+- **Also before testers start:** a privacy page. The app has none (Op 45). The team drafts it from what the code really does, and you approve the words.
+- **Order of the builds:** analytics ships before the sync client, so the pilot's 32-day observation window isn't spent waiting (review O2, the lead's call).
+- **Merge order:** `f66ac51` merged on 20 Dec (Op 40). Fix passes 5 and 6 merged the same day (Op 49). `feat/p0-sync` then takes both in before its client build, because both touch `app/page.jsx`.
+- **Then:** your before-the-build answers (9 and 12) and the spec review → build the sync foundation, tests first (PGlite for SQL), then the durability experience on top of it, as decided in 10 → independent review and QA → production steps one at a time with your approval.
+
+## Operations log
+
+Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 54 · 2026-12-20 · Deployed: the fixes and the new name are live
+
+**On the user's yes** ("Yes, deploy it"), the lead deployed the build of `aa1925b` from the main checkout at 20:04 UTC. The commits after it change only notes.
+- **Live:** Cloudflare version `e5ff74d4-9ea8-4446-9069-497c6a78ef8c`, at 100%. **Undo:** `wrangler rollback 1294b643-27f9-4387-9e63-fbc2d4c0e3c1`, this morning's version.
+- **Before uploading:** the folder was identical to the build QA's verdict covers: 71 files, with the dev pages set aside. Both dry runs passed, and the addresses showed no change. Wrangler's "Read 93 files" counts the 22 folders too.
+- **Uploaded:** 22 new files; 48 were already on Cloudflare. `_headers` is read as rules, not served.
+- **After:** all 71 files fetched back from ontheway.one match the build byte for byte; the three HTML pages do once Cloudflare's own script is cut out. The title says ontheway, and link previews use https://ontheway.one/share.jpg. Before, they pointed at the old address, which answers 404. A missing page answers 404, http goes to https, and the old address stays off.
+- **No database change.**
+- **Not checked:** the app running in a browser on the live site (that makes billed Google calls), a real phone, the real database in use, and whether the Google key accepts ontheway.one.
+- **Class:** deployed. Not yet observed in the real world: nobody has used this version yet.
+- **Cautions:** the three given before this deploy are lifted. One stays until the next fix pass: don't delete a walk on one device while walking it on another (Op 52).
+
+**Next:** the user opens ontheway.one on a phone. Then the analytics wiring, and the next fix pass.
+
+### Op 53 · 2026-12-20 · QA: the release can go live
+
+**QA,** on `aa1925b`, everything mocked. Filed verbatim: `docs/reviews/2026-12-20-qa-delete-fix.md`.
+- **Verdict: yes, it can go live.** Both delete faults are fixed, and QA found nothing new.
+- **Suites:** `npm test` 312/312, hooks 7/7, `npm run e2e` 249/249, and the build.
+- **Its own checks:** 390 of 391 passed on the production build. The one miss (the message on a phone held sideways, dark mode) came from load: alone it passed twice. A slice run on `e9db15c` failed 14 of 14, so the checks catch both old faults.
+- **Delete matrix, 294 cases:** nothing was lost before the answer came, a failure kept everything everywhere, and a success removed exactly that walk's records, row, photos and share. A walk started meanwhile goes on, and after a reload offers Resume. Reloads and a second tab behaved as decided in Op 51.
+- **Also passed:** the main journeys 10/10, and a profile saved by the live release opens with nothing lost.
+- **Not tested:** a real iPhone or Safari, the real Supabase, live Google (including whether the key accepts ontheway.one), and Cloudflare serving the build.
+
+**Not run:** an independent code review of this last fix. It mostly removes code, and deletes go back to how the live release does them; QA's matrix and the lead's reading cover it.
+
+**Next:** the deploy question.
+
+### Op 52 · 2026-12-20 · Both delete faults fixed, and the release build is ready
+
+**Engineer,** `2591b5b..aa1925b`, now in `feat/ontheway`:
+- `6a6b89d`: a walk goes only once the server has confirmed its delete. The early mark is gone.
+- `3c69397`: a failed delete says so inside its confirm.
+- `aa1925b`: if you were on a saved walk when its delete went through, a reload now offers Resume. Before, it lost the walk.
+- **Tests (the engineer's, mocked):** unit 312/312, hooks 7/7, e2e 249/249, the build. Without the first fix 14 tests fail, without the second 8.
+
+**The lead** read the whole code change and merged it. On `aa1925b`, `npm test` (312/312, hooks 7/7) and the production build pass. The build has the same 71 files as live, the same walk data, its settings and the new share address, and no trace of the old name or address.
+
+**Found, older, also in the live release:** if you're on a saved walk and it's deleted on another device, the walk vanishes at the next sync, and the app crashes if you had tapped "I'm here". It goes to the next fix pass (lead's call), because this deploy doesn't make it worse.
+
+**Not tested on the real Supabase:** deleting a walk again when its photos are already gone.
+
+**Next:** QA's re-test. If it passes, the deploy question.
+
+### Op 51 · 2026-12-20 · QA says not yet: two delete faults
+
+**QA,** on `e9db15c`, the fixes plus the new name. Filed verbatim: `docs/reviews/2026-12-20-qa-merged-and-renamed.md`. Everything mocked.
+- **Passed:** 312/312 unit, 7/7 hooks, 230/230 e2e, the build, the main journeys 10/10, 72 screens with the new name, and a browser profile saved by the live release, which opened unchanged.
+- **Verdict: not yet.** Both faults are new in this version. The live release has neither.
+  1. **High:** signed in, a delete that fails after about 1.5 s loses the walk in the browser and the account, while the app says the delete failed (33 of 33 late failures).
+  2. **Medium:** that message is hidden behind the confirm box (8 of 8).
+
+**The lead confirmed both causes in the code.**
+1. `deleteOnline` in `app/page.jsx` marks the walk as deleted before the server answers, and the account sync sends that mark after 1.5 s. The early mark was the lead's own call (`fa117f6`, for O6, a Low). It was wrong.
+2. The confirm box covers the message (`app/styles.css`).
+
+**Why the suites missed them:** their deletes failed at once, never late, and they checked that the message existed, not that it could be seen. The new tests check both.
+
+**Decided (lead): the early mark comes out again.**
+- **Chosen:** a walk is marked and removed only once the server confirms. A reload before the answer shows it again, and it can be deleted again.
+- **Not chosen:** QA's trial, a separate list that never syncs. It stops the late failures, but a reload right after Delete would leave the row, photos and share on the server without a word (QA, 4 of 4).
+- **Later:** the sync wiring has to keep a delete and retry it. That settles O6 and the reload case.
+
+**Next:** the engineer fixes both on `fix/late-deletes`, tests first. QA tests again. Then the deploy question. QA's smaller items go to the next fix pass.
+
+### Op 50 · 2026-12-20 · The app is now ontheway, at ontheway.one
+
+**The founder's message:** "there is a new domain ontheway.one. So the new name is ontheway".
+
+**The site had moved. It wasn't down,** as Op 49 said. Checked read only:
+- ontheway.one is a custom domain on the same Cloudflare Worker, and serves the same release (`1294b643`).
+- Sign-up and reset emails lead to ontheway.one: Supabase accepts the address. Its Site URL, used as the fallback, is still the old one.
+- `www.ontheway.one` shows an empty Cloudflare page.
+- Cloudflare adds its own bot-check script to every page on the new domain. The check before a deploy has to ignore it, and the privacy page has to mention it.
+- **Not known:** whether the Google key accepts ontheway.one. The key only works on listed websites (`docs/reviews/2026-12-19-readiness.md`). If the new one isn't listed, the map and place search fail there. Finding out takes one live Google load, or a look at the key's settings.
+
+**Who the move touches** (production, read only): 8 accounts, 3 of them with 16 walks between them, and 11 guests, 7 of them with 17. See decision 26.
+
+**Changed on `feat/ontheway`:**
+- `a52019b`: the name in every text people read, the logo, the share texts and the share tags. A new check in `lib/design-rules.test.mjs` fails if the old name comes back; it failed before the change. Storage keys and calendar ids keep the old name, so nobody loses walks.
+- `bcf6e16`: the deploy file names the domain and keeps the old address off. Without it, the next deploy would have switched the old address back on. A dry run now shows no difference from what's live.
+- The picture shared links show, taken again with the new logo.
+- **Wording:** "on ontheway" reads badly, so shares say "with ontheway" or "from ontheway". The two invitations leave the name to the link.
+
+**On `feat/p0-sync`:** usage data counts only ontheway.one (`112c4e8`, 61/61 unit).
+
+**Tests:** `npm test` 312/312, hooks 7/7 (lead). **Not yet:** the whole suite and the build with the new name.
+
+**Also:** two test processes left over from the sync engineer's run on 19 December had used a full core each for almost 17 hours. Stopped.
+
+**The old address:** "Keep it off" (the founder, the same day, decision 26).
+
+**Next:** QA's report, then the deploy question.
+
+### Op 49 · 2026-12-20 · The walk fixes are merged, and the live site is found switched off
+
+**Corrected in Op 50:** the site wasn't down. It had moved to ontheway.one.
+
+**The live site is down.** Found at 13:33 Boston time, while checking it against the new build. Every address answers 404, Cloudflare error 1042.
+- **Cause, confirmed read only:** the Worker's `workers.dev` address is switched off in Cloudflare (`workers_dev: false`, and its preview addresses too). The release from 20 December, 04:28 UTC is still fully deployed, and the database answers.
+- **Not from this session:** its only change in Cloudflare since then was that deploy, and the site answered right after it. So it went off between 11:28 PM on 19 December and 1:33 PM on 20 December, Boston time.
+- **Who did it isn't known.** Cloudflare's audit log shows who and when.
+- **Switching it back on** needs your answer: decision 26.
+
+**Merged:** `fix/p0-integrity` at `8701e56` into `feat/phase1-engagement`, as `5a7f95b`, with no conflicts. On the merged result the lead ran `npm test` (311/311, hooks 7/7) and the production build. The build has its settings and the same walk data as the last one.
+
+**The engineer's last commits,** `561bc97..8701e56`:
+- A logged walk can't be started again (`69d6450`). That also closes a way the review missed: the directions to its first stop.
+- A delete only speaks for its own walk (`687bd89`), and a late one leaves you where you are.
+- A friend's walk you've un-saved isn't called gone (`d84b6f0`).
+- The date tests and X1 (`be21d9e`, `e060beb`). X1 failed 7 of 150 runs before and none of 150 after.
+- **Results, the engineer's, mocked:** the whole suite 230/230 with the page's date on 2 January.
+
+**The lead** read every code change since the review. `687bd89` is bigger than asked and no independent agent had tested it, so QA is testing every kind of delete with its own tests.
+
+**Left as it is:** anyone who already walked a logged walk again has two records sharing one account row and its photos. Deleting either still deletes both. Nobody has checked whether such records exist.
+
+**Next:** your answer on the address, QA's report, then the deploy question.
+
+### Op 48 · 2026-12-20 · The re-check says the fixes can go live
+
+**Critical reviewer,** fresh, on `fix/p0-integrity` `113168a..561bc97`. Filed verbatim: `docs/reviews/2026-12-20-p0-fixes-recheck-pass6.md`.
+- **Verdict: `561bc97` can go live.** B1, B2 and B3 are fixed, and the delete's words match the code and the database.
+- **Its own runs, all mocked:** 311/311 unit, 7/7 hooks, 214/214 e2e, the build passes. With the three fixes undone, 10 of the new tests fail, as they should.
+
+**It found two older ways to delete the wrong walk.** Both are on the live site and need unusual steps. The lead confirmed both causes in the code.
+1. **High:** a logged walk can be walked again through its "How a walk works" link. Both records then share one account row and the photos, so deleting either deletes both.
+2. **Medium:** a delete that fails on a bad connection, after you've opened another walk, shows its error there, with that walk's Delete button ready.
+
+**The lead's call:** both join this deploy, and so does a one-line fix for a false "no longer in Routable" on a friend's walk. The reviewer says not to wait for them. They're small, the reviewer already tried both, and the full test run on the merged result comes after them anyway.
+- The same change stops a delete that finishes late from pulling you off the walk you've opened since.
+- **One known case stays until sync:** as a guest with two tabs open, a delete in one also drops a walk finished in the other (D1).
+
+**For the next fix pass,** both older and low:
+- After cancelling an edit, Undo brings the edits back, but Save stays off.
+- The browser's Back button from directions goes to the list, not to the walk.
+
+**Next:** the engineer's fixes, the merge, QA on the merged result, then the deploy question.
+
+### Op 47 · 2026-12-20 · The analytics client's six additions are built
+
+**Done by the engineer** on `feat/p0-sync`: `0cb5e28..8694b8b`, 4 commits, tests first. The migration and the app are untouched.
+- Nothing is sent, and no account is linked, until the first-launch line has been seen.
+- The screens can now read the switch, the tester code, and whether this browser sends at all.
+- **A failed erase is remembered** and asked again, only ever as the person who asked. Nothing else goes for them first.
+
+**A bug found and fixed:** when a guest's session can't be renewed, the Supabase library sends the public key instead. The server then erases as a visitor and reports success, while the guest's own usage data stays. The client now sends the request itself, with the guest's exact token. It was never live.
+
+**The lead** read all of the code and ran its tests, with the two database contract tests the engineer held back: 96/96.
+
+**Limits accepted, written in the spec:**
+- If the browser's storage is wiped before a failed erase gets through, a guest's usage data stays until the 13-month clean-up. The privacy page has to say so.
+- A late retry can also take what that same person did in between. It never takes anyone else's.
+
+**The lead's answers to the engineer's questions:**
+- The app stops writing `walk_events` in the same deploy, as the spec says. Otherwise "No usage data is sent" would be false.
+- Only a sign-out someone asks for clears the tester code.
+- Both DESIGN.md changes were already approved (Op 45).
+- "Walks deleted, usage data not confirmed yet" needed words. The designer added them the same day: screens spec §3.4, AC-41 to AC-46.
+
+**Two faults in today's delete,** found by the designer and confirmed by the lead in the code. Both are live, and both get fixed with the wiring:
+- If a guest's session can't be read, their old walk log stays on the server and nothing tells them.
+- A guest whose delete fails is told it couldn't be deleted "from your account".
+
+**The wiring plan** is `docs/plan/2026-12-20-analytics-wiring.md`. A fresh engineer builds it, because this one's context is nearly full. It starts once the fixes are merged. It isn't started earlier, so the tests stay reliable and the 5-hour limit isn't reached again (Op 39).
+
+**Test fixes on `fix/p0-integrity`:** `be21d9e` and `e060beb`, in `e2e/` only. The engineer is still running them.
+
+**Next:** the review of the fixes, then the merge.
+
+### Op 46 · 2026-12-20 · Fix pass 6 is in, and the live database has what it needs
+
+**Done by the engineer** on `fix/p0-integrity`: `113168a..561bc97`, 8 commits, tests first.
+- **B1 (`dc04bde`):** opening or saving another walk lets go of the past one, so a delete acts on the walk on screen. There are four ways in, each with a test that failed first.
+- **B2 (`00a5b7a`):** a past walk is called gone only when the walks have loaded and it isn't there. One that's out of season says "Only your record of this walk is here."
+- **B3 (`db318a7`):** the map draws the record's own path, or nothing if none was kept.
+- **Also:** the date above the title (`6935645`), what a delete does to shares and photos (`4b10798`), directions from a past walk (`b0cf357`), and L3's own noon (`c904e84`).
+- **Results, the engineer's, all mocked:** e2e 214/214 on `561bc97`. At `4b10798`: unit 311/311, hooks 7/7, the build passes. Only two e2e files changed after that.
+
+**The lead checked:**
+- **The branch** is clean and merges cleanly. It has no migration, dependency, hook or secret in it.
+- **The live database, read only,** has the same 20 migrations as the merged app, every table and photo store it uses, and all 14 functions with the arguments it sends. So the deploy needs no database change.
+- **The delete message is true:** the database deletes a walk's shares with the walk (`ON DELETE CASCADE`).
+
+**Found:** four tests would fail from noon on Saturday 26 December because of their dates. The app is right; only the tests are wrong. X1 fails about 3 runs in 150, and did before this pass. The engineer is fixing both, and running the whole suite on a later date.
+
+**API cost:** "Get directions" on a past walk now makes the same request as on any other walk, so on the live site it can be billed.
+
+**Started:**
+- **Critical reviewer,** fresh: can `561bc97` go live?
+- **Engineer,** fresh: the analytics client's six additions (Op 45) on `feat/p0-sync`, which the fixes don't touch. It also plans the wiring, which starts after the merge.
+
+**Next:** the review, one merge, QA on the merged result, then the deploy question for you.
+
+### Op 45 · 2026-12-20 · The analytics screens are designed
+
+**Product designer:** `docs/designs/2026-12-20-analytics-screens.md`, with seven picture sheets, 40 acceptance criteria and a reference patch. The lead read it and accepts it. The designer tried most of the criteria on a scratch prototype, in headless Chromium only.
+- **First launch:** one line at the top of the sheet, once per browser, with "See what's sent" and "Close". No usage data is sent until it has been on screen for a second.
+- **Profile:** one closed "Usage data" row under Appearance. The switch, what's sent and the tester code are inside it.
+- **Words:** the delete question gains "It also deletes the usage data sent about you so far." The line for walks that couldn't be added to an account is corrected.
+- **Events:** none new, so m2 stays exactly as it was dry-run.
+
+**The lead's calls:**
+- **The six additions to the analytics client** (§3.5) go into the wiring. Two matter most. A signed-in person's browser ID travels by its own path and must wait for the line too. An erase that fails must be tried again, or the new delete sentence would be false.
+- **Both DESIGN.md changes** (§5) are accepted and land with the build.
+- **The durability spec is updated:** sign-out keeps the usage-data switch and whether the line was seen, and both delete questions have the new sentence.
+- **m2 is applied just before analytics is switched on,** which replaces Op 42's "waits for the design". Until then nothing would use it, and it would only leave a public entry point open. It still needs your yes.
+
+**Decided the same day:** the short notice (decision 24). Decision 25 can wait until analytics has shipped.
+
+**Gap found:** Routable has no privacy page. It needs one before outside testers start, because they'll make accounts, add photos and share their location. It's on the list of things to do first.
+
+**Next:** the wiring starts once fix pass 6 is reviewed and merged.
+
+### Op 44 · 2026-12-20 · Review of fix pass 5: merge yes, go live not yet
+
+**Critical reviewer,** on `fix/p0-integrity` `f66ac51..113168a`. Filed verbatim: `docs/reviews/2026-12-20-p0-fixes-review-pass5.md`.
+- **Verdict:** it can merge. B1, B2 and B3 come before it goes live.
+- **B1, high, and on the live site today:** save a copy of a past walk, or open a suggestion after looking at one, and that page's delete removes the past walk instead. Its record goes, and so do a logged walk's photos and account row. The lead confirmed the cause: `changeRoute` (`app/page.jsx:1278`) changes the walk but keeps the past walk selected.
+- **B2, medium, new:** "This walk is no longer in Routable" also shows while the walks are loading, when they failed to load, and for walks that still exist.
+- **B3, medium, new:** on that same page, the map draws other walks' routes and not yours.
+- **Met:** M1, M3, L1, L3, L6, O1 to O3, the popularity and storage wording, and the message after a delete.
+- **Partly met:** M2 (B2 and B3), the walk's date (hidden on phones), and the confirm (it doesn't say when a share ends).
+
+**The lead's calls:**
+- **Pass 6 covers** B1 to B3 and four small things on the same screens: the date on phones, what the confirm says about shares and photos, "Get directions" on a past walk, and a test that only passes at noon.
+- **Left for the pass after:** late and failed links (with `?share=`), "Most places are closed right now", keyboard focus from the list and after Cancel, the double tap after Remove, and Your Boston's chips.
+- **No separate hotfix for B1.** The live site has few users and no outside testers yet, and the fix goes out with the next deploy. The user is told what to avoid until then.
+- **One merge, after pass 6,** so there's one QA run on the merged result.
+- **Should removing a walk delete the photos taken on it?** Already decided: the durability spec deletes a walk together with its photos. Today's photos aren't linked to a walk, so until that's built the confirm says they stay.
+- **L2 moves out of this deploy.** Freedom Trail Lite's first stop changes together with adding the 21 missing shared routes (Op 41), as one production change with its own yes. Its finishes keep counting until then.
+
+**Started:** a fresh engineer on pass 6, because the previous one's context is nearly full.
+
+### Op 43 · 2026-12-20 · The pass 7 fixes are in
+
+**Sync engineer,** on `feat/p0-sync` `43c6b47..0cb5e28`: five commits, tests first.
+- **P7-1:** a delete now cancels an Add that was tapped before it. The engineer saves the time Add was tapped, because the reviewer's suggestion would also have dropped an Add made after the delete.
+- **P7-2:** stopping sync now ends a cycle that's already running, including the walk log and a pending Add.
+- **Also done:** P7-3 (docs), P7-4 (the missing test), and analytics first in the tests' migration order.
+
+**The lead's checks:** read all the code changes. The worktree is clean, and both migration files, the dependencies and the hooks are unchanged, so the dry runs still hold. `npm test` 599/599 and hooks 7/7, rerun by the lead.
+
+**Known limit, accepted by the lead:** if another device deletes the history in the few seconds between this phone's check and its Add, the added walks stay on the account. It's rare, the person has only just asked for those walks to be added, and closing it means changing m1. It's written down in the sync spec (§7.2).
+
+**For the wiring:** call `sync.stop()` before any session change, wait for it within sign-out's 5 s cap, then change the session and clear. The earlier wiring notes still apply.
+
+**Review:** together with the wiring (Op 42).
+
+### Op 42 · 2026-12-20 · The sync re-check passes, and both dry runs pass on production
+
+**The re-check.** Critical reviewer, on `feat/p0-sync` `26400b7..43c6b47`. Filed verbatim: `docs/reviews/2026-12-20-p0-sync-recheck-pass7.md`.
+- **Verdict:** fit to wire in. Both migrations are fit for the dry run, and m2 is then fit to apply on its own. P6-1 to P6-5 are all met.
+- **New:** nothing critical or high. Two are medium, and both get fixed before the wiring:
+  - **P7-1:** deleting your history doesn't cancel an Add that's still waiting, so the deleted walks come back.
+  - **P7-2:** stopping sync doesn't end a cycle that's already running, so one account's unsent walks can land in the next account.
+- Three are low: P7-3 (docs) and P7-4 (a missing test) get fixed too. P7-5 needs nothing.
+
+**The dry runs on production** (decision 23), run by the lead:
+
+| | m2, analytics (11:14) | m1, sync (11:16) |
+|---|---|---|
+| Checks passed | 8 of 8 | 8 of 8 |
+| Time on the database | 257 ms | 152 ms |
+| Functions, policies and views | identical to the rehearsal | identical to the rehearsal |
+
+- **Nothing was kept.** After each run, the live database matched its state from before: tables, functions, policies, triggers, schemas, row counts and the 20 migrations. None of the new objects exist, and no transaction was left open.
+- **What was sent:** the SQL from `43c6b47` without comments and indentation, identical to the prepared file. A checksum taken on the server didn't match, because the connector adds its own comment lines to the end of every query. The lead compared the sent text with the file instead.
+- **What this shows:** production's roles and photo storage accept both changes, and a visitor can log an event.
+- **What it doesn't show:** that a signed-in person's walks sync. That needs the wiring, its e2e run and the two-device check.
+
+**The lead's calls:**
+- **Applying m2 waits for the analytics screens' design.** Until it's live, a change to the event list is an edit to one file. Afterwards it needs another migration. Applying it needs your yes.
+- **It gets applied as the full file,** comments included, so the repo and production stay the same.
+- **Analytics gets wired in before the walking bar,** which reverses the earlier order. The pilot needs about 32 days of data before 31 January, so analytics should be live by about 30 December. The bar doesn't affect that date. Both change `app/page.jsx`, so they go one after the other.
+- **P7's fixes are reviewed with the wiring,** not in a pass of their own, because nothing reaches people before then.
+
+**Started:** the sync engineer, on P7-1 to P7-4.
+
+### Op 41 · 2026-12-20 · Fix pass 5 done; its review started
+
+**Done by the engineer** on `fix/p0-integrity`: `f66ac51..113168a`, 18 commits, tests first.
+- **Its gates:** `npm test` 307/307, hooks 7/7, e2e 189/189, and the build passes.
+- **Covered:** M1 to M3, L1, L3, L4, L6, O1 to O3, the popularity wording, the deletes and the storage wording. L2 wasn't done; see below.
+- **Map tiles are now answered locally in e2e** (`869f925`). OpenStreetMap was refusing this Mac's requests (HTTP 429), which failed one test 12 times out of 12. The sync branch doesn't have this yet.
+
+**The lead's checks:** the worktree is clean, `f66ac51` is still an ancestor, and the branch merges cleanly. No secrets, and no dependency, migration or hook changes. QA's specs are untouched. The lead didn't re-run the gates; the reviewer does.
+
+**L2, checked against production (read only):**
+- The app matches Freedom Trail Lite to its shared route by name and exact stop list. Repointing its first stop to the park breaks that match until one row in production changes too. The route has 0 finishes so far.
+- The holiday tree's walk has no shared route, so its stop can be repointed freely.
+- **The lead's proposal:** do both at the next deploy, with that one-row update. It's asked for together with the deploy.
+
+**New finding: 21 of the 65 catalogue walks have no shared route in production,** so finishing them is never counted. The 44 that exist all match the catalogue exactly, with 13 finishes on 6 walks. The four unmatched rows the engineer found in the seed file are among the 21. Adding the missing routes is a production change for later, with its own yes.
+
+**The lead's calls, for the next pass:**
+- "Get directions" on a past walk starts the walk. That's a defect: it should open directions, as it does on every other walk.
+- A slow `?share=` link can still take over after you've moved on.
+- The list line "Most places are closed right now" judges by arrival time.
+
+**Review started:** the critical reviewer, asked whether `113168a` can merge and then go live.
+
+**Pace:** 44% of the weekly limit was used at 11:04 on 20 Dec.
+- The lead's estimate for the rest of the foundation (fixes, analytics, sync, walking bar) is about 25% more, or 35% with rework. It's based on what this week's agents cost.
+- The lead checks with the user before going past 80%. The later features mostly wait for the reset on 26 Dec.
+
+### Op 40 · 2026-12-20 · QA passes `f66ac51`, and the P0 fixes merge
+
+**QA's verdict:** `f66ac51` is fit to merge, with nothing blocking. Filed verbatim: `docs/reviews/2026-12-20-qa-p0-fixes-f66ac51.md`.
+- All of its pass-3 items are met. Every result is mocked: Playwright, a fake Supabase and mock Google.
+- **Full runs, 20 Dec:** `npm test` 302/302, hooks 7/7, e2e 167/167, and the build passes. The merged result gives the same.
+- **Other hours** (20:30 and 06:30): 79/81 as committed, 81/81 with time-tolerant tests. Both failures are test times (L6), which fix pass 5 changes.
+- **To watch (N-b):** one e2e test failed once and passed every time after (`saved-walk.spec`, X1: a tap on Delete walk didn't open its confirm). There's no confirmed cause. If it fails again, keep the trace.
+- **Low, for later (N-a):** back online, the finish card can show "Couldn't reach your account yet" for about 0.1 s before it saves.
+
+**The merge:** `f66ac51` into `feat/phase1-engagement` as `11232fd`: 51 commits, 53 files, no conflicts.
+- The lead compared the merged files with the ones QA tested: only `PROGRESS.md` differs.
+- `public/routes.json` is still byte-identical to the live one.
+- Not pushed, and not deployed.
+
+**The lead's calls:**
+- **One deploy, not two:** the live site gets these fixes together with fix pass 5, once that is reviewed and merged. It needs your yes.
+- **The walking bar (decision 14) waits for fix pass 5 to merge,** because both change `app/page.jsx`, `app/plan-detail.jsx` and `app/profile.jsx`.
+- **The dry run is split in two,** analytics then sync, the order they'll go live (decision 23). It waits for the reviewer's verdict.
+- **Pace:** the weekly usage limit was 43% used at 10:56 on 20 Dec and resets on 26 Dec, so work in flight gets finished before anything new opens.
+
+### Op 39 · 2026-12-20 · The team resumed; the P6 fixes; the migrations' dry run rehearsed
+
+**What stopped the team:** the usage limit stopped both engineers at 23:35 on 19 Dec. An app restart stopped QA, whose last step was at 23:36.
+
+**What was left behind:** nothing running and nothing being written.
+- **Sync branch:** P6-1 committed, worktree clean.
+- **Fix branch:** nine commits past `f66ac51` (head `136e0c5`) and one uncommitted e2e test for M3.
+- **The lead's safety look** at both unreviewed ranges and the agents' transcripts found no outside calls, secrets, settings changes or injected instructions. That isn't a code review; each range still gets one.
+
+**Resumed at 10:41:** QA (the last check of `f66ac51`), the fix engineer (from M3) and the sync engineer (from P6-2).
+
+**The sync fixes are done:** `26400b7..43c6b47`, five commits, one per finding, tests first.
+- **The engineer's gates:** `npm test` 590/590 and hooks 7/7, SQL 195/195 in both orders, pg17 9/9, and the build passes.
+- **Beyond the five findings:**
+  - an imported item's first-write time is now 0, so history that was imported and then edited still goes with a delete;
+  - one contract test writes its "before" walk before the delete, as a real phone would. Its assertion is unchanged.
+- **The lead read the diff:** m2 is unchanged, and nothing in it looks like a secret. The lead didn't re-run the gates; the reviewer does.
+
+**The dry run is prepared, not run on production** (decision 23):
+- It's one statement holding both migrations. It always ends by raising an error, so it can't commit, and it gives up if it can't get a lock within 3 s.
+- **Rehearsed in PGlite** on top of the 20 live migrations: 14 of 14 checks pass, nothing is left behind, and it takes about 0.2 s. With one row-security line removed, exactly that check fails.
+- **Order:** m2 can go live on its own, first. m2 alone, m2 then m1, and m1 alone all apply; erasing analytics and deleting history work wherever they exist.
+- **What a rehearsal can't show:** whether production's roles and its real storage tables accept the changes.
+
+**The designer started** on the analytics screens (R11), into `docs/designs/2026-12-20-analytics-screens.md`: the first-launch notice, the usage switch, the tester code row, and the wording of the "couldn't bring your walks over" line. They block the analytics wiring, and the pilot's first gate is 31 January 2027.
+
+**Next:**
+1. QA's verdict on `f66ac51`, then the merge into `feat/phase1-engagement`.
+2. The reviewer's re-check of `26400b7..43c6b47`.
+3. The production dry run (decision 23).
+4. Fix pass 5, then its review.
+5. The analytics screens, with any questions for you.
+
+### Op 38 · 2026-12-20 · Sync re-check, pass 6
+
+**The re-check.** Critical reviewer, on `feat/p0-sync` `c5a2d4c..26400b7`. Filed verbatim: `docs/reviews/2026-12-20-p0-sync-recheck-pass6.md`.
+
+**Verdicts:**
+- **The sync client:** fit to wire.
+- **Analytics for about 10 people:** fit, once m2 is applied and the wiring and the iPhone check pass.
+- **m1 and m2:** both fit for the lead's dry run.
+- **The pg17 tests:** they prove what they claim. All five deliberate lock removals are caught.
+
+**What it found:**
+- All twelve pass-5 findings are met. The new tests fail on the old code.
+- Nothing critical, high or medium.
+- **Low:**
+  - **P6-1:** a redeem whose answer was lost, retried after 24 h, shows a false "couldn't bring your walks" line. In m1, the expiry is checked before "already claimed by you".
+  - **P6-2:** a double-tapped Add leaves the refusal line showing.
+  - **P6-3:** after a delayed redeem, the moved walks wait as "saving".
+  - **P6-4:** a wiring hazard: `redeemPending` without the guest store.
+  - **P6-5:** a past walk logged offline after a delete elsewhere is removed.
+- Production, read only, is unchanged: 20 migrations, no m1 or m2 objects.
+
+**The lead's verification:** P6-1's order is in m1 (lines 295 and 298).
+
+**The lead's calls:**
+- P6-1 goes into m1 now, while it's still unapplied.
+- P6-3 and P6-4 are fixed now, not left for the wiring.
+- **P6-5: yes.** A record this device created is judged by when it was first written, so a walk logged after a delete stays. Legacy imports keep `startedAt`.
+- The time-of-day unit test (`lib/google-mock.test.mjs:117`) fails at night on every branch, the live commit included. The fix-branch engineer pins its clock in fix pass 5.
+
+**Next:**
+1. The sync engineer's P6 fixes, tests first.
+2. The reviewer's P6 probes.
+3. The m1 and m2 dry run on production, which needs your yes.
+
+### Op 37 · 2026-12-20 · The hours hotfix goes live (decision 22)
+
+**What went live:** the deployed folder from 19 Dec, with only `routes.json` replaced by the fix. Two Boston Common stops now use the City park hours, 06:00–23:30.
+- New Cloudflare version: `1294b643-27f9-4387-9e63-fbc2d4c0e3c1`, at 04:27 UTC.
+- Undo point: version `f961c994-72e2-4b3c-9cf7-9d091e2a5c05`. Run `wrangler rollback f961c994-72e2-4b3c-9cf7-9d091e2a5c05`.
+
+**Before deploying:**
+- **Sign-in:** wrangler, already on this machine (4.176.0), is signed in. Nothing was installed.
+- **A hazard caught.** A fresh git worktree has no `.env.local`. The first rebuild therefore lacked the Google key, the database address and three feature switches. Deploying it would have broken maps, accounts and features on the live site.
+- **Rebuilding doesn't reproduce live exactly,** even with the settings file copied in:
+  - two bundles differ by webpack module numbers;
+  - the build adds `/dev` pages (as not-found pages) that the live site doesn't have.
+- **So the lead used the exact live folder instead.**
+  - The main checkout's `out/` matched live file for file: 67 identical. Three `.html` paths redirect to identical pages, and `_headers` is config.
+  - The deploy copy differed from it only in `routes.json`.
+  - The fix doesn't change `welcome-lines.json`.
+- **The deploy script refused to run** unless those checks held.
+
+**The deploy:** Cloudflare uploaded 1 changed file and kept 69.
+
+**After deploying:**
+- The live `routes.json` is byte-identical to the fix, with and without a cache-busting query.
+- `cache-control` is `max-age=0, must-revalidate`, so browsers re-check it.
+- The front page is unchanged.
+- The live build's own hours check, run on the live data:
+  - the holiday tree is open at 07:00, 16:00 and 19:00, closes soon at 22:00, and is closed at 23:45;
+  - Freedom Trail Lite's first stop is open until 23:30.
+
+**Afterwards:**
+- Merged into `feat/phase1-engagement` (`2713f80`).
+- The main checkout's `out/` got the same `routes.json`, so a redeploy of that folder can't undo the fix.
+
+**Rule for future deploys:** build where `.env.local` exists (a worktree needs a copy). Before uploading, compare the build with the live site.
+
+**Status:**
+- **Developed:** yes.
+- **Deployed:** yes.
+- **Observed in the real world:** the live site serves the new data, checked by fetching it. Nobody was watched using it.
+- **Proven valuable to users:** no.
+- **Still open:** tapping either stop still opens the visitor centre's Google listing (L2, fix pass 5).
+
+### Op 36 · 2026-12-19 · Mobbin research for the areas that had none (decision 21)
+
+Two read-only researcher runs. The lead checked each against its transcript.
+
+**The runs:**
+- **Near screens (R11, R14, R12):** 22 Mobbin calls and no other outside tools. All 155 links come from its own results. Doc: `docs/research/2026-12-19-mobbin-analytics-fix-ui-sparse.md`.
+- **Later journeys (R3, R4, R5, R6, R10):** 29 Mobbin calls, plus 2 web searches, 3 web fetches (refused with 403) and 2 PubMed calls. All 184 links come from its own results. Doc: `docs/research/2026-12-19-mobbin-later-journeys.md`.
+
+**Spot checks of their code claims:** both match the code.
+- `minutesLeft` gives 1230 at 00:30, 1080 at 03:00 and 60 at 20:30.
+- A photo taken while the cameo is up is filed as that colour (`plan-detail.jsx:297`).
+
+**What it changed now:** fix pass 5 takes in four things:
+- the date on a past walk's page;
+- naming what a delete removes;
+- where you land after a delete;
+- the popularity wording, which rests on one completion. Your Sky rule says "Do not create false social proof".
+
+**Routed for later; nothing needs an answer now:**
+- **Analytics UI**, to the designer with the wiring:
+  - place it outside the Profile footer;
+  - the switch's four states;
+  - never "anonymous";
+  - the code row's details.
+- **R3**, to the next engineering batch after fix pass 5:
+  - the night bug;
+  - "Good for right now" only for a walk that's good;
+  - Undo on "Not for me".
+- **To the designer:**
+  - R4's time words and the two ways out;
+  - R10's cameo as an invitation, and the archive's honesty.
+- **R6:** replay recorded traces before any design.
+
+**Questions for you, raised when each journey is designed:**
+- What "Right now" shows when nothing fits.
+- What "Family" means.
+- Whether a hard constraint (a dog, a pushchair, step-free) may filter.
+- Whether the app may reorder a curated walk's stops.
+- Undo instead of a confirm for removing a past walk. Decision 10 stands meanwhile.
+- A sparse-area request, which would send a place.
+
+**Questions for testers** are listed in both docs.
+
+**Status:** developed nothing, deployed nothing, observed nothing in the real world, proven nothing valuable to users.
+
+### Op 35 · 2026-12-19 · Sync pass-5 fixes
+
+**The sync engineer's work** (`c5a2d4c..26400b7`, 9 commits):
+- P5-1 to P5-12 are fixed. Each code fix has a test that failed first, and the reviewer's probes were re-run before and after.
+- New real-client tests run supabase-js over a stub fetch for every call the clients make. The test fakes now behave like supabase-js.
+- m1 and m2 changed in place again:
+  - m1 refuses a `visited` or `skipped` that isn't a list;
+  - m2's erasure takes the lock.
+
+**The lead's check** (archive copy of `26400b7`):
+
+| Check | Result |
+|---|---|
+| Worktree | clean |
+| Secrets in the diff | 0 |
+| App files changed | 0 |
+| `npm test` | 584/584, plus hooks 7/7 |
+| SQL tests | 192/192 in both orders |
+| pg17 tests | 9/9, no server left |
+| The erasure's lock | one advisory lock |
+
+**Open from the engineer:**
+- The refused-claim line (`CLAIM_REFUSED`) is a placeholder and needs the designer's words.
+- The wiring must pass the guest store to `redeemPending`, or a claim retries forever. This is on the wiring list.
+
+**Next:**
+1. The reviewer's re-check (running).
+2. The m1 and m2 dry runs, which need your yes.
+
+### Op 34 · 2026-12-19 · Fix branch re-check pass 4; the hours hotfix; fix pass 5
+
+**The re-check.** Critical reviewer, on `5c0fa02..f66ac51`. Filed verbatim: `docs/reviews/2026-12-19-p0-fixes-recheck-pass4.md`.
+- **Verdict:** `f66ac51` can merge.
+- Nothing critical or high. Every pass-3 finding is met, or met with a named residual.
+- **Tests:** 302/302 plus 7/7. e2e passes 167/167 at the pinned time and at Monday noon. At other times, the only failures come from the tests' own clock assumptions.
+- **New findings:**
+  - **M1:** the holiday walk calls its tree closed at every hour.
+  - **M2:** a past walk whose walk is gone can't be opened.
+  - **M3:** Profile is cut off at 320 px with 200% text.
+  - Low: L1–L6. Opinion: O1–O4.
+
+**The lead's verification:**
+- **M1 is live.**
+  - The live site's `routes.json` is byte-identical to the live commit's.
+  - That file gives the tree, and Freedom Trail Lite's Boston Common, the visitor centre's hours: 08:30–16:45.
+  - The live build has the "is closed right now" line.
+- Only one place id in the catalogue carries two sets of hours.
+- The park's own place is already in the catalogue: `city_park`, used by two other Common stops. So L2 needs no live Google.
+- The merge is clean. Only `lib/social.mjs` was touched on both sides, and it merges without conflict.
+
+**The hotfix:** `hotfix/common-hours`, `7aa9275`, in `../Routable-hotfix`, cut from the live commit.
+- **The change:** both stops get the City park rule, 06:00–23:30. Data only.
+- **The live build's own hours check, Saturday:**
+  - **The tree, before:** closed at 07:00, 16:00, 19:00, 22:00 and 23:45.
+  - **The tree, after:** open at all of those except 23:45, and closing soon at 22:00.
+  - **Freedom Trail Lite, after:** its first stop is open until 23:30. The walk still reads closed in the evening, because Granary, the Old State House and Faneuil Hall really are closed then.
+- **Unit tests:** 268/269. The one failure ("a place closing within the hour says so") fails the same way on the untouched live commit.
+- **The build** passes, and `out/routes.json` carries the fix.
+- **Not deployed:** decision 22.
+
+**The lead's calls on the reviewer's four questions:**
+1. **Park hours for every stop on the Common:** yes, following Op 31.
+2. **Repointing the two stops to the park:** no live Google is needed. The engineer checks stored data first.
+3. **Photo cap:** stays per page load, as in Op 31. A per-tab cap goes with decision 13.
+4. **A past walk whose walk is gone:** it opens a simple view, under decision 10.
+
+**The merge** still waits for QA's last check, as Op 31 set. QA has resumed on `f66ac51` from its own archive copy.
+
+**Sent to the engineer, fix pass 5:**
+- M1's merge, plus a test that one place never carries two sets of hours;
+- the popularity wording;
+- the delete wording, and where a delete lands;
+- M2, O1, M3, L1, L3 and O3;
+- the storage wording;
+- L6;
+- O2, with DESIGN.md's exceptions;
+- L2, if it's safe.
+
+**Not in this pass:**
+- L5 and O4;
+- whether "Get directions" starts a walk, which the engineer reports on only;
+- the "Modify" wording, which goes to testers.
+
+### Op 33 · 2026-12-19 · Sync review, pass 5: the sync client, its follow-ups and F17
+
+- **Critical reviewer** (`feat/p0-sync`, `2bc65a3..c5a2d4c`, read-only, from an archive copy). Filed verbatim: `docs/reviews/2026-12-19-p0-sync-review-pass5.md`.
+- **Verdicts:**
+  - **Sync client:** fit to wire after five fixes, each tested first (P5-1, P5-3, P5-5, P5-7, P5-8), plus one decision (P5-4).
+  - **Analytics client:** fit to switch on after P5-6, P5-2 and P5-1.
+  - **m2:** yes, after one added line (P5-2) and the lead's dry run.
+  - **m1:** yes, after the dry run, applied with the wiring (Op 17).
+  - **The pg17 tests:** they prove the per-account ordering and the per-caller lock. Each lock the reviewer removed failed its test.
+  - **The shared pools:** acceptable without a lock for the pilot.
+  - Production was checked read-only: 20 migrations, no m1 or m2 objects, Postgres 17.12.
+- **Pass-4 items:** 11 met, and P4-2 partly met (its remaining parts are P5-1, P5-2 and P5-6). The reviewer confirmed the new tests fail on the old code.
+- **New findings:** none critical.
+  - **High, P5-1:** with the real supabase-js client, a guest with no session who deletes their history gets an exception after the local delete. The analytics erasure never runs. The test fakes hid this.
+  - **Medium:**
+    - P5-2: the erasure doesn't take the `log_events` lock, so a batch in flight survives it;
+    - P5-3: the claim moves walks before the redeem lands, and a 429 strands them with "synced" shown;
+    - P5-4: a walk in progress at a delete on another device, but finished offline before this phone heard about it, is deleted;
+    - P5-5: a malformed set field stalls a device's sync for good and shows "offline".
+  - **Low:**
+    - P5-6: a kept walk's events go out during the pause;
+    - P5-7: a list with the same name is duplicated;
+    - P5-8: a setting is skipped after a reset;
+    - P5-9: the weekly full pull and `unsaved()` aren't built;
+    - P5-10: two spots where the docs have drifted from the code.
+- **The lead's verification:**
+  - **P5-1:** the real client's `rpc()` result has `then` but no `catch`.
+  - **P5-2:** `forget_my_analytics` takes no advisory lock.
+- **The lead's calls:**
+  - **P5-4:** "in progress" means at the time of the delete. This is decision 10, item 6, which you approved as the designer recommended (durability §9.4, step 7). A walk that ended at or after the delete is kept, with its memories and photos.
+  - **P5-2:** the lock goes into m2 before it's applied.
+  - **Pools:** accepted without a lock for the pilot. The 20,000-event alarm stays and goes into the rollout table.
+  - **P5-9:** the weekly full pull comes out of the spec, because the pg17 tests carry the rule. We revisit if the pilot shows drift. `unsaved()` gets built with the wiring.
+  - P5-11 (one retry rule) goes into P5-3's fix.
+- **Sent to the sync engineer:** all of the above, tests first, with real-client tests and fakes that behave like the real client.
+- **Next:**
+  1. The engineer's fixes.
+  2. The reviewer re-runs its saved probes.
+  3. The m2 dry run, which needs your yes, as do m1 and any deploy.
+
+### Op 32 · 2026-12-19 · Mobbin usage audit (your request)
+
+- **Asked:** an audit of actual Mobbin use across the Super Plan operation, journey by journey. It had to separate Mobbin from web research, prior knowledge and inference. The lead built it from the transcripts while the builds went on; nothing was stopped or restarted.
+- **Output:** `docs/reviews/2026-12-19-mobbin-usage-audit.md`.
+- **Findings:**
+  - **57 Mobbin calls in all.**
+    - 8 by the lead in session 1, before the team existed.
+    - 49 by four agent runs in session 2: the researcher twice and the designer twice.
+    - None by the lead in session 2, the engineers, the reviewers or QA.
+  - **Screens seen:** 529 of the 864 screens listed came back as preview images (61%). Nobody opened full-size screens.
+  - **Links:** all 105 Mobbin links in the team's docs match results returned to the agent that wrote the doc.
+  - **What's live:** two Mobbin-informed changes, phase 0's walking framing with the Next turn placement, and Next up. Everything else is specified, or built on unmerged branches.
+  - **No Mobbin research at all:** R3, R4, R5, R6, R10, R11's screens, R12, and the fix branch's UI changes.
+- **Corrections made:**
+  - R13's row in the register.
+  - A dated note in the durability spec §3: its flows were "complete" but were in fact seen in part, 183 of 299 screens.
+  - A dated note in the journey research's Discovery section: the live count and removable chips it proposed were already built.
+  - The Super Plan's four Mobbin links are your research. The team opened one of them.
+- **Proposed:** decision 21.
+
+### Op 31 · 2026-12-19 · Fix pass 4 on `fix/p0-integrity`
+
+- **Engineer** (`5c0fa02..f66ac51`, 19 commits, one per item, tests first). Nothing pushed, mock-only, QA's `e2e/qa-p0-*` files untouched.
+  - **QA's items:**
+    - K1 (`8f91a8e`);
+    - the focus after a keyboard delete (`731166f`);
+    - D6 (`04703d2`);
+    - O6 (`fa117f6`): the deletion marker is written before the server delete;
+    - O7 (`e5b151b`);
+    - O4 (`b7df39d`);
+    - a link's failure line that now stays (`f5aeee2`).
+  - **The reviewer's items:**
+    - P3-1 (`9362d24`): deleting a saved walk keeps the walks you took on it;
+    - P3-2 (`8c26be8`): Boston Common is open 06:00–23:30 every day, from the City of Boston's park rules. Only hours changed;
+    - the evening and early-morning tests (`2e97634`);
+    - P3-3 (`0707adb`): at most 12 list-card photos per page load, in production too. Discover now costs $0.288 at noon, 07:00 and 22:00, and for the whole list;
+    - P3-8 (`f4ff2a7`);
+    - P3-4 (`8fc2cc2`): a past walk gets Modify, Walk it again, and a quiet "Remove from your history";
+    - P3-5 (`b402f84`), P3-7 (`1c80226`), P3-9 (`9ca3203`) and P3-10 (`d8faf36`);
+    - random ids (`b0c1cb9`);
+    - the N2 residual (`f66ac51`).
+  - **Known limits, per the engineer:**
+    - "Charlestown" breaks mid-word at 320 px and 200% text;
+    - deleting a saved walk still drops it from ranking and favourites;
+    - in live mode, the place profile still shows the visitor centre's Google hours;
+    - the photo cap is per page load;
+    - on a past walk, "Get directions" still starts the walk;
+    - two Profile items run 34 px past the edge at 320 px and 200% text.
+- **The lead's verification** on a clean copy of `f66ac51`:
+  - clean tree, secret scan 0, QA's files unchanged;
+  - `npm test` 302/302, plus hooks 7/7;
+  - `public/routes.json` changes 28 values, all of them `hour` or `minute`.
+- **Reported by the engineer only:** the build passes, and `npm run e2e` gives 167/167 in 2.3 min.
+- **The lead's calls on the engineer's questions:**
+  - **Boston Common's hours:** keep the City's rule, the official source. Repointing the stop to the park's own place needs a billed live Google route regeneration. It isn't needed now, and would need your yes.
+  - **Discover cost:** keep the 12-photo cap as a guard under the $0.30 ceiling. Going further is decision 13.
+  - **Deleting a saved walk** keeps the walks taken on it. That was already decided in Op 28, under decision 10.
+  - **Merge:** the lead merges after the re-check and QA's last check. Pushing needs your yes.
+- **Next:** the critical reviewer re-checks `5c0fa02..f66ac51` (running), then QA's last check, then the merge.
+
+### Op 30 · 2026-12-19 · Sync follow-ups, and F17: concurrency tests on a real Postgres 17.12
+
+- **Sync engineer** (`feat/p0-sync`, `a7a1eaf..c5a2d4c`, 4 commits, tests first). Nothing pushed, no production access.
+  - **`64412b2`:** a slow save is never a failure.
+    - A new `slow` state shows "Saved on this phone. Still saving to your account…" from 3 s.
+    - `failed` needs three failed attempts, and time alone never sets it.
+  - **`41fb6fb`:** enrolled codes skip the visitor pool too (m2, edited in place). The cap is the code's own 3,000 a day, else the visitors' 10,000, else the guests' 30,000.
+  - **`b532871`:** the device learns server time from each put (m1, edited in place).
+    - `put_profile_items` returns `server_now` on every row.
+    - The `Date` header still wins when the browser can read it. With no offset learned, the device's clock is used as it is.
+    - Contract test T5c was restructured, and is stricter: an item made before the reset goes, and one made after it lands.
+  - **`c5a2d4c`:** F17 (decision 20).
+    - **Folder:** `supabase/pg17/`, with its own package file and lock:
+      - embedded-postgres 17.12.0-beta.19 and pg 8.23.1;
+      - 24 packages, all from registry.npmjs.org, each with a sha512 hash.
+    - **Root changes:** only the `test:pg17` script, plus a `.gitignore` entry for the nested `node_modules`.
+    - **Install:** with `--ignore-scripts` and a scratch npm cache.
+      - 124.1 MB downloaded, of which the binary is 119.3 MB; 313 MB on disk.
+      - The binary reports 17.12.
+      - The install script only makes links from a list, which is empty on darwin-arm64, so it wasn't run.
+    - **Tests:** 7/7, three runs. Each of six deliberate breaks fails its case. The trigger's lock is a backstop that no case can show on its own.
+  - **Measured:** 8 simultaneous calls with 50 events left in a pool went 350 over. The worst case is (calls − 1) × min(left, 100). m2 and the analytics spec record this as a known limit.
+- **The lead's verification** on a clean copy of `c5a2d4c`:
+  - clean tree, stash 0, no `app/` file changed, no binaries;
+  - the secret scan's two hits are the role name `service_role` in the test harness;
+  - `npm test` 568/568, plus hooks 7/7;
+  - SQL 191/191 in file order and in production order;
+  - `npm run test:pg17` 7/7, with no server left afterwards.
+- **Reported by the engineer only:**
+  - the build passes;
+  - e2e on port 3411 with a fake Supabase: 43 passed, 4 failed.
+    - Three are the time-of-day checks, which the fix branch's evening tests fix.
+    - The fourth, the share-revoked spec, passed 3/3 on its own, so it's a flake.
+- **The lead's calls:**
+  - The question of the pools going over goes to the reviewer first: accept it for a pilot of about 10 people, or lock each pool.
+  - m1 and m2 are still unapplied. Applying them needs your yes, after the review and a dry run.
+- **Next:** the critical reviewer reviews `2bc65a3..c5a2d4c` (running). It's the first review of the sync client.
+
+### Op 29 · 2026-12-19 · Sync client (device side) and the analytics review's fixes
+
+- **Sync engineer** (`feat/p0-sync`, `2bc65a3..a7a1eaf`, 15 commits, tests first).
+  - **The device side of sync (spec §5–§8)**, in five new files:
+    - `lib/items.mjs`: the legacy mapping both ways, the view diff and the merge;
+    - `lib/item-store.mjs`: the per-owner store and outbox;
+    - `lib/sync.mjs`: the cycle, outcomes, state, retries, tabs, a reset heard later, the delete, and the walk-log and file queues;
+    - `lib/legacy-import.mjs`;
+    - `lib/guest-claim.mjs`.
+
+    Nothing in `app/` imports them yet. A contract test runs them against the real m1 functions in PGlite (21 checks, both migration orders). Of 43 deliberate breaks, the tests caught all 43.
+  - **One refinement to the spec:** a reset keeps only the walk in progress that belongs to this device. A walk running on another phone comes back when that phone hears the reset.
+  - **All twelve items from the review (Op 27) are fixed,** each with a test that failed first:
+    - switching off sends only `analytics_off`;
+    - `forgetQueued` clears the queue before an erasure, including a batch in flight;
+    - a refused link is retried;
+    - no guest is made around a sign-in;
+    - codes are exactly 10 letters, with an `unknown_codes` view;
+    - walk ids pass an allow-list;
+    - enrolled testers skip the guest pool, with 3,000 events a day per code and an alarm above 20,000 events in a day;
+    - people per code are guests and accounts, and the dry run opens the link as a visitor. The expected rows were written before the run: per code T1 1, T4 2, T8 2, and the gate's all-traffic people rise from 21 to 26;
+    - a per-caller lock in `log_events`;
+    - "forgeable" where the numbers are read;
+    - the wording for decision 19 and for pseudonymous walk ids.
+- **The lead's verification** on a clean copy of `a7a1eaf`:
+  - clean tree, stash 0, secret scan 0, no `app/` file changed;
+  - `npm test` 565/565, plus hooks 7/7;
+  - SQL 190/190 in file order and in production order.
+  - The engineer reports a passing build and e2e 44/47. The 3 failures depend on the time of day: `next-up`, and two "Good for right now" checks run at 21:25.
+- **A test hazard the engineer found, and its impact.** On `feat/phase1-engagement` and `feat/p0-sync`, Playwright reuses any server already on port 3000. The main checkout's dev server has been running there since 10:30, so a worktree's e2e run could have tested the main checkout's code instead of its own.
+  - **No result we relied on was affected:**
+    - the fix branch already uses its own port (3197) and never reuses a server;
+    - QA and the reviewers ran their own servers on their own ports;
+    - the sync branch serves the same app as the main checkout. `feat/phase1-engagement` has no changes to `app/`, `lib/`, `e2e/` or `public/` since the sync branch's base, nothing is uncommitted, and nothing in `app/` imports the sync branch's new files.
+  - The fix branch's setting reaches both branches with the merge. Until then, agents pass their own port.
+- **The lead's calls on the engineer's questions.**
+  - **Accepted as built:**
+    - `forgetAnalytics` as its own hook, because `onReset` fires after the server call, which is too late;
+    - only this device's walk in progress survives a reset;
+    - on a device that never synced, a reset deletes imported items other than walks, because the reset's scope (the designer's 4A) covers them;
+    - walk-log refusals that can never change are dropped, while 401, 408, 429, server errors and network failures are retried;
+    - the database's tester check stays wider than the device's, since no real device can send another shape;
+    - a placeholder for the too-big refusal until the designer writes it.
+  - **Changed:**
+    - **"Failed" only after 3 failed attempts, never on time alone.** From 3 s, the person sees the calm still-saving line, as validated on the fix branch (N9). A 3-second timer would show a false failure on a slow network, which N1 and N9 removed.
+    - **Enrolled codes also skip the 10,000 visitor pool,** within the same 3,000 events a day per code, because a tester's first link open is a visitor event.
+    - **Server time without the `Date` header.** The lead checked the gateway's reply to a browser origin (no key, a 401). It allows any origin but exposes no headers. A reply from the database API itself wasn't checked, because that needs the key.
+      - **Why it matters:** if browsers can't read `Date`, no device ever learns its offset, so a reset heard later would never delete what an offline phone made before it. That's a failure on every device, not an edge case.
+      - **The change:** learn the offset from server time in each successful save's reply, and use the device clock as it is when no offset is known yet.
+      - The two-device check against real Supabase shows which source is used.
+  - **F17:** decision 20, the engineer's recommended option plus the lead's condition. It waits on you.
+- **Next:**
+  1. The engineer makes the three changes, tests first.
+  2. The critical reviewer reviews `2bc65a3..HEAD`, which covers the sync client and the analytics fixes, before any wiring.
+  3. m2's production dry run follows that review.
+- **Fix pass 4 so far** (`fix/p0-integrity`, 11 commits since `5c0fa02`): K1, the focus after a delete, D6, P3-1, O6, a link's failure line that stays, O7, O4, P3-2, P3-3 and the evening tests. Still to do: P3-4, P3-5, P3-7 to P3-10, the random ids and the N2 residual.
+
+### Op 28 · 2026-12-19 · Re-check of fix pass 3
+
+- **Critical reviewer** (`fix/p0-integrity`, `a52efc4..685e13d` plus QA's `5c0fa02`). Filed verbatim: `docs/reviews/2026-12-19-p0-fixes-recheck-pass3.md`.
+  - **Verdict: merge after one small fix (P3-1).** Every item in the brief is met, or met with a named residual.
+  - **Status of earlier items:**
+    - **Met:**
+      - the reviewer's own N1, N3–N5, N7–N9, N12, X1 and X2;
+      - QA's D1, D3 (QA's case), D4, T3 and O1–O3;
+      - the lead's calls.
+    - **Partly met:** N2 for recorded stats only; N10 (see P3-8).
+    - **Deferred and no worse:** N11, O4 and L3.
+  - **Delete walk at the end of the page:** accepted. Reaching it takes a scroll, but ending a detail page with its destructive action is a familiar pattern.
+  - **The pinned clock hides two real bugs.** Real-clock runs: 125/125 at noon on Saturday and Monday, 116–120 of 125 at 07:00, 17:30 and 22:00.
+    - The flagship Freedom Trail Lite says Boston Common is closed outside 08:30–16:45, because its stop carries the Visitor Information Center's hours (P3-2).
+    - The discover journey costs $0.312 at 07:00 and 22:00, over its $0.30 ceiling (P3-3).
+  - **New findings:**
+    - **P3-1 (High):** deleting a saved walk also erases every walk you took on it from your history. For an account, the loss syncs everywhere. X1 made this reachable.
+    - **P3-4:** a past walk opened from Profile has a red "Delete walk" as its main action and no Start walk. The same words mean something different on the saved walk's page.
+    - **P3-5:** right after Save, the address bar still shows the original walk.
+    - **P3-6 (QA's D6):** your own walk's link on a fresh browser never recovers.
+    - **P3-7:** a friend's link that fails mid-walk shows no message on screen.
+    - **P3-8:** Pick a place walks inherit the previous walk's origin (analytics only).
+    - **P3-9:** the profile picture refusal still lands off-screen at 320.
+    - **P3-10:** on desktop the confirm sits 4 px under the bar.
+    - **Ids built from `Date.now()`** leak the time of day into analytics (F8), and they collide under the pinned clock.
+  - **Scores (0–4):**
+    - reliability 2;
+    - accessibility 3;
+    - visual 3;
+    - decision quality 2;
+    - emotional clarity 2;
+    - privacy, cost and performance 3.
+- **The lead's calls:**
+  - **P3-1:** deleting a saved walk always keeps the walks you took on it. Fix pass 4 does this first, test first. The reviewer framed it as a question for you, but silently losing someone's history is never right.
+  - **P3-2:** the Boston Common stop gets the park's hours, from a public source, not the visitor centre's. The engineer lists any other stop whose hours conflict across plans. Whether Google's hours may be stored at all is still decision 13.
+  - **P3-3:** the discover journey stays within $0.30 at every hour, because it never loads more than 12 cards' details and photos. Decision 13 (no Google photos on the list) would remove most of the cost.
+  - **Evening and early-morning tests:** the flagship walk can be started, and discover stays within budget at its worst hour.
+  - **Also in fix pass 4:**
+    - P3-4: a past walk's main action becomes Walk it again, and its delete says what it deletes;
+    - P3-5, P3-7, P3-8, P3-9 and P3-10;
+    - `crypto.randomUUID()` instead of ids built from `Date.now()`.
+  - **Then:** the reviewer gives fix pass 4 a last check, and the branch merges.
+
+### Op 27 · 2026-12-19 · Review of the analytics client module and the re-check's fixes
+
+- **Critical reviewer** (`feat/p0-sync`, `b9e28bc..2bc65a3`). Filed verbatim: `docs/reviews/2026-12-19-p0-sync-review-pass4.md`.
+  - **Verdict:**
+    - m2 is ready to apply, subject to the lead's production dry run. P4-3 and P4-4 should be folded in first.
+    - The client module is ready to wire after four small changes (P4-2, P4-5, P4-6 and P4-7) and the lead's call on P4-1.
+    - Before testers: P4-1 to P4-4 and P4-7, a realistic dry run, and an e2e of the wiring.
+  - **Earlier findings:**
+    - Met: H1, M1–M4, decision 19, L1–L3, L6, the codes and the cap rename.
+    - Partly met: L4 (P4-5) and L5 (P4-10).
+  - **New findings.** None is critical or high.
+    - **P4-1:** switching off still sends everything queued before the switch.
+    - **P4-2:** the module can't clear its own queue, and erasure needs it to.
+    - **P4-3:** anyone could fill the 30,000 guest pool on purpose. Testers' walks would then be capped, and the size alarm wouldn't trip.
+    - **P4-4:** "people per code" counts the browser that opened the link as a second person, so every tester would look like a forwarded code.
+    - **Low (P4-5 to P4-10):**
+      - the browser link isn't retried after a refusal;
+      - a guest can be created during sign-in;
+      - code entry is too loose;
+      - decision 19's wording;
+      - parallel calls can overshoot the caps;
+      - the forgeable labels are only in the spec.
+    - **Opinion:**
+      - P4-11: walk ids pass a deny-list, not an allow-list.
+      - P4-12: hashed walk ids can be reversed with a list of candidate places.
+  - **Scores (0–4):**
+    - reliability: 3;
+    - decision quality: 3;
+    - emotional clarity and agency: 2;
+    - privacy, cost and performance: 3.
+
+    There's no UI in range, so accessibility and visual design weren't scored.
+- **The lead's calls:**
+  - **P4-1:** switching off drops what's queued and sends only the "analytics off" note, which keeps the switch's promise.
+  - **P4-3:** events carrying an enrolled tester code skip the shared guest pool. Each code gets its own cap of 3,000 a day, so a leaked code can't reopen the volume gap. The daily check also raises an alarm above 20,000 events in a day.
+  - **P4-4:** "people per code" counts guests and accounts only. The dry run's link opens are re-seeded as visitor events, and the expected rows are worked out from the rule before the run.
+  - **P4-7:** code entry accepts exactly 10 letters. A view lists unknown codes, with no names, so typos can be matched.
+  - **P4-8:** the memo's decision 19 bullet said "browser". The rule as decided ("someone who has used the code") and as built counts guests and accounts, and the memo now says so. Signing out clears the code, so a shared browser can't pass it to the next person. This is the cautious reading.
+  - **P4-2, P4-5, P4-6, P4-9, P4-10 and P4-11:** fixed as the reviewer directs. P4-9's lock gets its real test on Postgres with F17.
+  - **P4-12:** privacy wording never implies the team can't tell which places a custom walk visited.
+- **Now:** the sync engineer takes these after the sync client module it's building, tests first. m2 still goes live just before analytics is switched on, after its dry run.
+
+### Op 26 · 2026-12-19 · QA of fix pass 3
+
+- **QA** (`fix/p0-integrity` at `5c0fa02`). Filed verbatim: `docs/reviews/2026-12-19-qa-p0-fixes-pass3.md`. All results are mocked.
+  - **Verdict:**
+    - Internal use: ready.
+    - Closed beta: no QA blockers left. It still needs a real-iPhone pass and a two-device check against real Supabase.
+  - **QA's two assertion changes** follow the lead's N9 and O3 calls (`5c0fa02`); nothing else changed in QA's tests.
+  - **Fixed:**
+    - D1–D5, T1–T3, N9, O1, O3 and O5.
+    - D1: 108 of 108 link loads opened the right walk, up from 40 of 40 failing for `?share`.
+    - T1 and T2: the clock-pinned flows also pass at 20:30 and at 06:30, 54/54 each.
+  - **New:**
+    - **K1 (accessibility, from the new Delete placement):** with a keyboard, Delete walk and its confirm sit under the plan bar at 390 and at 320 with 200% text. Touch is fine.
+    - **D6:** your own walk's link on a fresh browser shows "doesn't match" before the account's walks arrive. This was the engineer's known limit on D3.
+    - **Focus after a keyboard delete** falls to the page body.
+  - **Older:**
+    - **O6:** an instant reload after Delete brings the walk back (1 in 4 tries).
+    - **O7:** at 175% text and above, the list header is wider than a 320 screen and pushes the tab bar out of view.
+    - **O4:** the title still runs under the share and heart buttons at 200%.
+  - **Counts:** `npm test` 300 + 7; build OK; e2e 125/125 twice (18:29 and 20:41).
+- **The lead's calls:**
+  - **Fix pass 4, now, on the same branch,** covering:
+    - K1 and the focus after a delete;
+    - D6 and O6;
+    - O7 and O4. This replaces Op 19's plan to leave O4 for R14: both are small wraps at large text, and O7 hides the tab bar.
+  - **The reviewer's findings** join fix pass 4 when they arrive. Then a last check, and the merge.
+  - **QA's question of whether K1 and O7 block the closed beta** goes away, because both are fixed now.
+  - **The real-iPhone pass and the two-device check against real Supabase** go on the closed-beta list. The Supabase check needs your yes when it comes.
+
+### Op 25 · 2026-12-19 · Sync branch: the analytics client module and the re-check's fixes
+
+- **Engineer** (`feat/p0-sync`, `b9e28bc..2bc65a3`, 10 commits), tests first.
+  - **The analytics client module** (`lib/analytics.mjs`, `553031a`). Nothing in the app uses it yet.
+    - It's off unless `NEXT_PUBLIC_ANALYTICS=on`.
+    - It keeps an install id and reads the tester and internal flags once from the link.
+    - It handles re-entering a code in Profile.
+    - Each event is stamped with its owner. The queue flushes at start, when the phone comes online, when the page is hidden, and every 30 s.
+    - Every server outcome is handled. Events more than 7 days old are dropped, and `analytics_off` is sent last.
+    - A contract test runs every event shape it can build through the real `log_events`.
+  - **Client fixes:**
+    - M3: a walk recorded before a guest session goes to the guest that the walk's start creates, never to an account.
+    - M4: hashed walk ids use letters only. 900 of them sent through the real `log_events` were all inserted.
+    - L4: the browser is linked on any session that isn't a guest's.
+    - L6: resets always pass the install.
+  - **The database (m2, still unapplied):**
+    - H1: the memo's "unprompted", in one view that every metric shares.
+    - Decision 19, with the enrolment-day floor.
+    - M1: no erasure rows for visitors.
+    - M2: 300 events a day per guest session, plus a 30,000 daily pool for all guests.
+    - L1: final from the 8th day, and the gate from 8 February.
+    - L3: code entries, and people and browsers per code.
+    - L5 and L6.
+  - **New dry-run cases:**
+    - the reviewer's C, D and E;
+    - prompts on the same day as the first walk, and on the same day as the start;
+    - a walk before enrolment.
+
+    The tester count of "started a different walk" was 10 and 11 under the old 7-day rule. It's 8 and 9 under the memo's.
+  - **Tester codes** are 10 random lowercase letters, and the database enforces it. `scripts/tester-codes.mjs` makes them.
+  - **The cap's file** is renamed to production's version, byte for byte the same as on `feat/phase1-engagement`. The suites also run in production's order.
+  - **The engineer's counts:**
+    - SQL 165/165 in both orders; client 29/29; `npm test` 464 + 7; build OK.
+    - e2e 46 of 47. The one failure is `next-up.spec`, which depends on the time of day: after 6:30 pm, "today" drops out of the day picker. No app file changed on this branch.
+- **The lead's checks:**
+  - 10 commits on a clean tree, with no stash left and no secrets in the diff.
+  - On a clean copy of `2bc65a3`:
+    - SQL 165/165 in file order;
+    - 165/165 in production's order;
+    - the client's tests 29/29.
+  - The cap file is identical on both branches (blob `117b011`).
+  - Fix pass 3 pins the page clock in `e2e/test.mjs`. All 20 test files use it, `next-up.spec` included, so that failure goes once the branches meet.
+- **The lead's calls:**
+  - **The `walk_events` gap stays open for now.** Guests aren't pooled there, so many guests from one address could still add about 59 MB a day.
+    - It's accepted until the analytics client ships. Then the app stops writing `walk_events`, and inserting into it is switched off, as a production change with its own yes.
+    - The daily size check starts when testers do.
+  - **m2's production dry run happens at apply time,** just before analytics is switched on, because m2 may still change after the review.
+- **Now:** the sync reviewer reviews `b9e28bc..2bc65a3`, including the whole client module.
+- **For you:** check the hourly limit on new guest accounts, in Supabase under Authentication, then Rate Limits. The default is 30 per hour per address.
+
+### Op 24 · 2026-12-19 · Fix pass 3 done; re-check and QA started
+
+- **Engineer** (`fix/p0-integrity`, `b8960ff..685e13d`, 9 commits, one per item or cluster), tests first. This covers the fixes from Ops 18 and 19:
+  - the page clock is pinned in e2e (N6, T1, T2);
+  - saving: a still-saving line, and "Couldn't reach your account yet." only after the tries fail, at about 9.5 s (N1, N9, D2);
+  - links: a first signed-in load keeps `?walk` and `?share`, your own walks reopen, and the walk in progress is never hidden (D1, D3, N5);
+  - a walk kept over a reload keeps its route numbers, heart and origin (N2, N3, N10);
+  - a saved walk can be started: Start walk leads its bar, and Delete walk sits at the end of its page (X1);
+  - large text: the toast, Resume and long names (N4, D5, the re-review's O1, N7);
+  - photos:
+    - the profile picture message names the file (D4, O3);
+    - a refusal comes into view (QA O1);
+    - thumbnails survive a remount (N8);
+  - a guest's finish says "Saved in this browser only" (X2);
+  - small items (N12, O5, T3).
+- **The engineer's counts:**
+  - `npm test` 300 + 7; build OK.
+  - e2e: 122 of 125. The 3 failures are QA tests that still expect the behaviour the lead's N9 and O3 calls replaced.
+  - All six of QA's defect marks are off.
+- **The lead's checks:**
+  - the 9 commits are on a clean tree, with no stash left and no secrets in the diff;
+  - QA's files changed only by the six removed marks.
+- **The lead's answers to the engineer's questions:**
+  - **The Google route line in the 12-hour walk session:** allowed. The photo-and-cost research shows Routes coordinates may be kept for up to 30 days.
+  - **Finished walks keep the route line for good, and it syncs.** That breaks the 30-day limit. It isn't new, and it joins R12 and decision 13 (replacing stored Google content).
+  - **Delete walk at the end of the page (X1):** accepted for now; the re-check judges it.
+  - **QA's two outdated assertions:** QA changes them and says so in its commit message.
+  - **The guest finish wording:** stays until decision 8.
+- **Limits the engineer reported:**
+  - D3 on a fresh browser: a walk that exists only in the account shows "doesn't match" until the profile has loaded.
+  - A past walk opened from history still shows Delete activity, with no Start walk.
+  - QA's O4, the walk title running under the buttons at 200% text, stays with R14.
+  - The engineer made one path-limited `git stash` by mistake and popped it at once. The stash list is empty.
+- **Now:**
+  - The critical reviewer re-checks `a52efc4..685e13d`.
+  - QA updates its two assertions and re-runs everything.
+  - The branch merges into `feat/phase1-engagement` only if both agree.
+
+### Op 23 · 2026-12-19 · The `walk_events` daily cap, live in production (a production change with your yes)
+
+- **Your yes:** "Yes, apply it" (19 Dec), to putting the cap live on its own, before m2.
+- **Before:** production matched what was reviewed.
+  - `walk_events` had 15 rows, at most 1 per person today, and no triggers.
+  - The app's write (`recordWalkEvent` in `lib/profile-sync.mjs`) never sends `created_at` or `on_date`, so stamping the server's time changes nothing for it.
+- **Applied:** `20261219190200_walk_events_daily_cap.sql` from `feat/p0-sync` (`b9e28bc`), without its begin and commit.
+  - Supabase stamped it `20261219232505_walk_events_daily_cap`, so production now has 20 migrations.
+  - The file is on this branch under that name, with the same content; the sync engineer renames theirs to match.
+- **Checked in production:**
+  - The trigger runs before each insert, row by row.
+  - Its function has an empty search path and isn't security definer. Neither guests nor signed-in users can call it directly.
+  - A check that always rolls back: 201 rows in one statement, all backdated to 2020, were refused at row 201. 200 rows passed the cap and failed only on the made-up user's foreign key.
+  - There were still 15 rows afterwards.
+- **Rollback:** `drop trigger walk_events_daily_cap on public.walk_events; drop function private.walk_events_daily_cap();`
+- **Effect:**
+  - A guest can no longer fill the database with one request: each person gets at most 200 walk records per Boston day, which is 100 walks.
+  - People never see a refusal, because the app's write is fire-and-forget.
+- **Not checked:**
+  - Two inserts at the same moment near 200 can each get through.
+  - Production's hourly limit on new guest accounts, which sets how fast many guests together could add rows.
+
+### Op 22 · 2026-12-19 · Re-check of the sync fixes
+
+- **Critical reviewer**, on `feat/p0-sync` `9895657..b9e28bc`. Filed verbatim: `docs/reviews/2026-12-19-p0-sync-recheck.md`.
+  - **Verdict:**
+    - The `walk_events` cap: ready to apply on its own.
+    - m2: not yet. Fix M1 first, and decide M2's number.
+    - Switching analytics on: not yet. It needs:
+      - H1 and M5 settled in the memo, the SQL and the dry run;
+      - M1 fixed;
+      - M3 and M4 fixed in the client;
+      - random tester codes;
+      - the client reviewed;
+      - m2's production dry run;
+      - a check on a real iPhone.
+  - **The four checks:**
+    - A guest still becomes an account with nothing lost: met.
+    - The dry run matches the SQL, but not the memo in two places (H1, M5).
+    - `needs_session` stores nothing: met.
+    - The anon key can grow the erasure table: not met (M1).
+  - **Earlier findings:**
+    - Met: F24–F29, F32 and F36–F39.
+    - Partly met: F30, F31 and F35.
+    - F34: met in the spec, except M3.
+  - **New:**
+    - H1: the database's "unprompted" uses a 7-day window the memo never decided. It can flip the 31 January answer either way.
+    - M1: the publishable key can grow the erasure table without limit.
+    - M2: one guest session can store about 0.76 MB a day.
+    - M3: the client spec contradicts itself on walks recorded before a guest session exists.
+    - M4: about 3% of hashed walk ids are refused, so those walks vanish.
+    - M5: the database counts every walk by anyone who ever carried a code, but the memo's decision 17 bullet says walks without the code don't count. Codes like `pilot01` are also guessable.
+    - L1: windows close, and the gate becomes final, one day early.
+    - L2–L6: spec drift, no view for code entries, an upgrade may not link the browser, forgeable all-traffic and cost lines, and small edge cases.
+  - **The engineer's decision 18 values:** each follows from the rule; the reviewer recomputed them by hand.
+  - **Scores (0–4):**
+    - reliability: 3 for the SQL, 2 for the client spec;
+    - decision quality: 2;
+    - privacy, cost and performance: 2.
+- **The lead's calls:**
+  - **H1:** the database follows the memo as written. Any team prompt after the first walk, by person or by code, makes later starts prompted, and a prompt on the same day counts. The memo doesn't change.
+  - **M1:** no erasure rows for visitors without a session. A visitor is one browser, and it clears its own queue.
+  - **M2:** 300 events a day per guest session, plus a shared daily pool of 30,000 for all guest sessions. A daily size check goes on the pilot's operations list.
+  - **L1:** the gate's answer is final from 8 February, not 7. The memo is corrected; this was arithmetic, not a rule change.
+  - **L5:** the forgeable all-traffic and cost lines are labelled as such. Google's billing page stays the source of truth for spend.
+  - **Tester codes** are random, 10 lowercase letters. People and browsers per code show next to the gate.
+  - **The cap** goes live on its own, first, with your yes. Today any guest can add unlimited rows to `walk_events` in one request, so this gap is open in production now. m2 goes live just before analytics is switched on, because nothing flows before then. Both follow the reviewer's advice, and they replace Op 20's plan to apply the two together.
+  - **Same-day prompts** (with H1): dates carry no time of day, so any contact on the day of the first walk counts as a prompt. The message that sends a tester their link isn't one, and isn't written down. The memo's definition now says so.
+  - **M3 and M4** went to the engineer first, because they land in the code being written.
+- **Waiting on you:** a yes for the cap, and decision 19 (M5).
+
+### Op 21 · 2026-12-19 · The `walk_events` cap and decision 18, built
+
+- **Engineer** (`feat/p0-sync`, `39dfff7..b9e28bc`, 2 commits), tests first.
+  - **The `walk_events` cap** (`04df31b`):
+    - It's a separate migration, `20261219190200_walk_events_daily_cap.sql`.
+    - At most 200 rows per person per Boston day, which is 100 walks. It counts by the server's clock, which it now sets itself.
+    - A guest's bulk insert of 10,000 rows is refused whole, and the app's normal writes still go in.
+    - Rollback is one line for the trigger and one for the function.
+  - **Decision 18** (`b9e28bc`):
+    - Events may arrive up to 7 days late, and windows close 7 days after they end.
+    - Erasure records are kept 14 days.
+    - The gate's breakdown columns are labelled as overlapping, and its reading says it's final from 7 February.
+    - Every expected value that changed was worked out from the rule before the run; the commit message lists them. No O7 count changed.
+  - **The engineer's counts:** SQL 150/150; `npm test` 419 + 7; build OK; e2e 47/47.
+- **The lead's checks:**
+  - The two commits are on a clean tree, with no secrets in the diff.
+  - The SQL suites, re-run on a clean copy of `b9e28bc`: 150/150.
+  - Read the cap migration. It counts a person's rows with their own permissions, so it needs a policy that lets them read those rows. Production has one ("own walk events: read"), and the test inserts as the same role.
+- **Now:**
+  - The reviewer's re-check covers `9895657..b9e28bc`.
+  - The engineer starts the analytics client module (`lib/analytics.mjs`) in new files only. Wiring it into the app waits for the walking bar.
+- **Production:** untouched.
+  - The cap, m2 and later m1 each need your yes.
+  - The cap and m2 can go together after the re-check.
+
+### Op 20 · 2026-12-19 · Fixes for the sync re-review
+
+- **Engineer** (`feat/p0-sync`, `9895657..39dfff7`, 4 commits). Both migrations were edited in place, with no new files.
+  - The reviewer's scenarios became 22 checks. 21 failed first, with the reviewer's own numbers.
+  - **Fixed:**
+    - F24: counted per browser.
+    - F25.
+    - F26: one id per friend's walk, walk ids required, and no dependence on row order.
+    - F27: a new outcome, `needs_session`, which the device keeps.
+    - F28: erasures are recorded in `forget_my_analytics`, so m2 no longer needs m1.
+    - F29: the browser that deleted keeps its own events from that day.
+    - F30: events at most 2 days late, and a population column.
+    - F31: every count has a maximum, and the props metrics read have listed values.
+    - F32: `had_session`.
+    - F35: a visitor cap of 10,000 events a day; guests can't link installs; an account links at most 20.
+    - F37: only live items count.
+    - Decision 17: `tester_code_entered`.
+  - **O7:** the gate's dry run on 13 seeded tester codes matched every row written down before the first run. On the old migrations, the same timelines give 9 "different" walks instead of 7.
+  - **Specs:**
+    - F36's dry-run check.
+    - F38's drift.
+    - The client spec: one walk-id function with a stop-list hash; events held until a session exists; each event's owner stamped when it's recorded; one bad prop drops only itself.
+  - **The engineer's counts:** SQL 141/141; `npm test` 410 + 7; build OK; e2e 47/47.
+- **The lead's checks:**
+  - Four commits on a clean tree, with no secrets in the diff.
+  - The SQL suites re-run on a clean copy of `39dfff7`: 141/141.
+- **The lead's calls:**
+  - The `prompt` values (`next_up`, `finish_suggestion`, `guest_durability`) and the maximums stand. These are the app's own cues, which count. The team's prompts are logged separately, and they don't count.
+  - Guests can't link installs: accepted. The reviewer checks that a guest can still become an account.
+  - Today's `walk_events` table gets a daily cap per person, counted by the server's clock. It's a small separate migration, applied with m2. Once the analytics client ships, the app stops writing to that table.
+  - The wording of the 20,000-row refusal goes to the designer with the sync client.
+  - The anonymous-user cleanup waits until m2 is applied, then gets its own yes.
+- **Waiting on you:** decision 18.
+
+### Op 19 · 2026-12-19 · QA of fix pass 2
+
+- **Quality engineer**, on `fix/p0-integrity` at `a52efc4`. Filed verbatim: `docs/reviews/2026-12-19-qa-p0-fixes.md`.
+  - **All results are mocked:** mock Google, the fake Supabase and headless Chromium.
+  - **Committed:** 43 QA tests (`a911020`, `b8960ff`), only in `e2e/qa-p0-*.spec.mjs`. Six are marked "expected to fail", each pinning a defect.
+  - **Counts:**
+    - `npm test`: 294/294, plus 7/7.
+    - Build: OK.
+    - e2e: 103 of 107 at 17:22. The 4 failures depend on the time of day (T1, T2).
+  - **Pass:**
+    - Resume after a reload: suggested walks, share links, signed in.
+    - Clearing a session that can't come back.
+    - The link-at-load race.
+    - Resume first and on screen.
+    - Saves and deletes by exact row.
+    - Photo refusal at pick, with nothing written; numbered photo labels.
+    - The 3-second finish line.
+    - The copy, and dark danger contrast.
+    - Toasts at 100% text.
+    - The events sheet copy.
+    - axe clean in 24 scans.
+  - **Defects:**
+    - D1: a first signed-in load can drop a `?walk` or `?share` link, because the guest planner strips it before the account's planner mounts. Already on the base branch.
+    - D2: the same as the re-review's N1.
+    - D3: reloading your own walk's page lands on the list, every time. Already on the base branch, and likely the most common form of F11.
+    - D4: the profile picture copy still says "image".
+    - D5: the same as N4.
+    - T1 and T2: tests that depend on the hour (N6).
+    - T3: the fake Supabase inserts a second profile row instead of updating it.
+  - **Readiness:**
+    - Internal use: ready.
+    - Closed beta: not yet. It needs D2, D3, T1 and T2 fixed, and a check on a real iPhone that Safari hands over a JPEG now that HEIC isn't accepted.
+- **The lead's checks:** QA's commits touch only its two spec files, and the worktree is clean.
+- **The lead's calls:**
+  - O3: the profile picture message names the file, like Log a walk.
+  - O2: offline, the finish card keeps no Try again. Try again can't work offline, and the app retries by itself when the phone is back online.
+  - O4 (the title runs under the share and heart buttons at 200%) goes with R14.
+- **Fix pass 3, sent to the engineer:**
+  - Op 18's list, plus D1, D3, D4, T3 and QA's O1 and O3.
+  - QA's expected-to-fail marks come off as each fix lands, with no assertion changed.
+
+### Op 18 · 2026-12-19 · Re-review of fix pass 2
+
+- **Critical reviewer** (fresh context, read-only), on `fix/p0-integrity` `0df2207..a52efc4`. Filed verbatim: `docs/reviews/2026-12-19-p0-fixes-rereview.md`.
+  - **Verdict: merge after one small fix (N1).**
+    - 13 of the 16 claims are met.
+    - Nothing it ran loses data.
+    - With a fixed clock, all 64 tracked e2e tests pass.
+  - **Met:** M1–M5, L1, L4, L5, F6, the events copy (R1.9) and P1–P3.
+  - **Partly met:**
+    - H2: walks restore, but a resumed walk records straight-line stats (N2), and its heart can save nothing (N3).
+    - F3: no longer stuck, but see N1 and N9.
+    - F9: fixed at 100% text, still cut at 150% and 200% (N4).
+  - **New, high:** N1. An account's first finished walk briefly says "Couldn't reach your account. Try again" while the save is succeeding. It's a regression: the 3-second timer isn't re-armed when the first save starts.
+  - **New, medium:**
+    - N2: a resumed walk records a straight-line distance (0.9 mi instead of 1.2 in its run).
+    - N3: the heart on a restored friend's walk saves nothing you can find.
+  - **New, low:**
+    - N4: the toast is still cut at large text.
+    - N5: a failed share link mid-walk hides the walk in progress.
+    - N6: e2e depends on the clock. Four tests fail after 16:45 Boston time.
+    - N7: a long file name overflows at 200% text.
+    - N8: dev only. Strict Mode revokes the photo previews.
+    - N9: "Couldn't reach" shows while the save is still trying, and drops the spec's "yet".
+    - N10: restored walks are logged as catalogue walks.
+    - N11: the avatar refusal sits under the tab bar, another L3 case.
+    - N12: cosmetic.
+  - **Outside the range:**
+    - X1: a saved walk can't be started. It has been that way since the first commit.
+    - X2: guests' finish line says "this phone", not "this browser".
+  - **Scores (0–4):**
+    - reliability 3 (was 2);
+    - accessibility 2;
+    - visual 3 (was 2);
+    - emotional clarity 2;
+    - privacy, cost and performance 3.
+- **The lead's checks:** read the code at `a52efc4` for N1, N3 and X1. Each cause is where the reviewer says it is.
+- **The lead's calls:**
+  - **One fix pass 3, after QA reports.** QA's findings go into the same pass, because editing the worktree now would disturb QA's run.
+  - **Fix pass 3 takes** N1–N10, N12, X1, X2 and O1, tests first.
+  - **N11 and L3 go with the walking bar,** which adds the bar-height variables.
+  - **N9:** past 3 s with the request still in flight, a calm still-trying line with no Try again. "Couldn't reach your account yet." shows only once the attempts fail.
+  - **X1:** Start walk becomes the main action on a saved walk, and Delete stays one tap away.
+  - **O2** (Resume is first in focus order but on the right visually) stays as it is.
+  - **Then** the reviewer re-checks only the fixes, QA re-runs, and the branch merges.
+
+### Op 17 · 2026-12-19 · Re-review of the sync SQL fixes
+
+- **Critical reviewer** (fresh context, read-only), on `feat/p0-sync` `8633480..9895657`. Filed verbatim: `docs/reviews/2026-12-19-p0-sync-rereview.md`.
+  - **Verdict:**
+    - m1 (`profile_items`) could be applied, after one more dry-run check (F36).
+    - m2 (`analytics_events`): not as written. F24–F28 and F30–F32 get fixed in the same file first.
+    - Switching analytics on: not yet. The client spec also needs revising, and the gate needs a dry run on seeded timelines (O7).
+  - **Earlier findings:**
+    - Met, each with a test that fails on `8633480`: F1 (for new rows), F2, F8 and F10.
+    - Partly met: F3, F4, F6, F7, F12, F13, F16 and F23.
+    - Met in the specs: F9, F11, F14, F15 and F19–F22.
+    - Still untested: F17 (two sessions at once).
+  - **New, high:**
+    - F24: activation and social conversion count one guest as two people, so both read about 0.
+    - F25: the gate misses a team prompt when the walk's start doesn't carry the tester code, giving a false "yes".
+    - F26: one friend's walk has two ids, a missing id counts as a different walk, and the first-day pick is random.
+    - F27: a walk started before its guest session exists is dropped. It's a side effect of the F4(a) fix.
+    - F28: until the sync client ships, "Delete my walk history" doesn't stop another device's late events.
+  - **New, medium:**
+    - F29: a reset blanks its whole day.
+    - F30: the north star has no enrolled-tester line, and free guest sessions can forge it.
+    - F31: counts and several props are unchecked.
+    - F32: the guest cleanup hands guests' walks to an account.
+    - F33: tester codes live in storage Safari clears (untested).
+    - F34: the queue isn't flushed before sign-in.
+    - F35: the volume limits still leak.
+  - **New, low:**
+    - F36: m1 checks only new photo rows. Production has 1 row, which passes.
+    - F37: the item cap counts deleted rows.
+    - F38: spec drift, including manual linking stated as settled.
+    - F39: gaps in the client spec.
+  - **Scores (0–4):** reliability 2, decision quality 2, privacy, cost and performance 2. There's no UI in this range, so the UI scores weren't tested.
+- **The lead's checks:** re-ran four of its scenarios (n1, n2, n6–n8, n7). The outputs match the reviewer's, so F24, F25, F27, F28, F29 and F30 reproduce.
+- **The lead's calls:**
+  - m1 stays unapplied until the sync client is ready. F37 changes it anyway, and an unapplied file can be edited without adding a second migration.
+  - m2 waits for these fixes. Analytics switches on only after O7's dry run passes.
+  - F24 is counted per install (the reviewer's O4).
+  - F29 is fixed, not written into the memo as a blind day: the deleting install's own same-day events are kept.
+  - F35: the visitor cap drops to pilot scale (about 10,000 events a day), and installs are capped per user.
+  - The anonymous-user cleanup is held until F32 is fixed.
+- **Sent to the engineer:**
+  - the SQL fixes, tests first;
+  - the spec drift;
+  - the client-spec changes;
+  - then O7's dry run, with the expected rows written down first.
+- **Waiting on you:** decision 17.
+
+### Op 16 · 2026-12-19 · SQL fixes from the spec review; both specs revised
+
+- **Engineer** (`feat/p0-sync`, `8633480..2517734`, 8 commits). Each finding was ported as a failing test first.
+  - **Fixed:**
+    - **F1:** a trigger refuses photo paths outside the caller's own folders. The replayed attack reads 0 photos, deletes 0 and queues 0.
+    - **F2:**
+      - Guests can't write while `SYNC_GUESTS` is off.
+      - A batch over 600 KB is refused.
+      - Each account is capped at 5,000 items and 10 MB (the 10 MB is the engineer's own addition).
+      - `log_events` caps each install at 1,000 events a day and each session at 2,000.
+    - **F3:** a full visitor cap now answers `capped`, not `ignored`. Two calls take 27 ms instead of 1,333 ms (measured once).
+    - **F4(a):** walk events without a session are refused, so invented walkers no longer move the north star.
+    - **F6:** a guest's events stay the guest's. A claim moves only the chosen walks.
+    - **F7:** events sent late after a reset are ignored.
+    - **F8:** a run of 10 or more digits is refused.
+    - **F10:** one bad item or event no longer fails the whole call.
+  - **The decided rules, in SQL:**
+    - F5: the north star's variants, and `walk_id` added to `walk_sessions`.
+    - D4: the analytics-off note, with switching off counted as censored.
+    - D3: tester codes with no names, `pilot_testers`, and `tester_prompts` (F13).
+    - D2: `gate_2027_01_31`, counted per tester code and labelled "existence, not a rate".
+    - F16: an optional `condition` token.
+    - O1: the guard trigger is dropped.
+    - Both specs revised. They now point at the migration files instead of copying SQL, which is how the copies drifted (F23).
+  - **The engineer's test counts:** `npm test` went from 359 + 7 to 383 + 7. The SQL suites pass 114/114. Build OK and e2e 47/47 at `ccd5a0a`.
+- **The lead's checks:**
+  - The SQL suites at `2517734`, in a separate scratch copy: 114/114 on 17.5.
+  - The manual-linking point is disputed between Supabase's two guides (decision 15). It's unsettled until tested.
+- **Not done:** any client code (`lib/analytics.mjs`); F12's erasure tally; the F17 test with two connections at once, which needs a local Supabase stack or a paid branch; pruning.
+- **Addendum** (`1080f9f`, `9895657`):
+  - The walking bar's 10 events are in the allowlist, with a rule for each prop: an enum, or a whole number. The test failed first: 9 valid events were refused, and 4 bad values got through.
+  - The lead accepted three renames against the bar spec's section 14, and edited the spec to match:
+    - `minutes_away` replaces `minutes_since_end`;
+    - `reload` covers a reopen;
+    - a replace end is `reason: replaced`, with no `where`.
+  - Sign-out now sends the queue first, under the session that's still valid (spec text).
+  - The engineer's counts: SQL 115/115, `npm test` 384 + 7.
+  - Follow-up: the older events' count props still accept any token.
+- **Now:** the critical reviewer re-reviews `8633480..9895657`.
+- **Production:** untouched. m1 and m2 are to be applied together, after review, with the user's yes.
+
+### Op 15 · 2026-12-19 · Walking bar spec (decision 14)
+
+- **Designer:** `docs/designs/2026-12-19-walking-bar.md`, with 64 assets (6.9 MB), committed as `1112619`.
+  - **Method:** Design Arc, run by hand. The proposed CSS was injected into the running mock-Google app at 390, 320, 200% text, landscape and 1280, in light and dark. Supabase was blocked, :3000 wasn't used, and there was no device.
+  - **Problems found in today's app:**
+    - W1: no visible way out of the walk on a phone.
+    - W3: a reload comes back as an ended walk.
+    - W4: the End toast names the next stop, not the last one reached.
+    - W9: at 320 with 200% text, the map panel is 374 px wide. That belongs to R14.
+  - **Recommended:**
+    - A navy bar above the tab bar on every screen except the walk, with Resume and End.
+    - A calm ask in place of Start when another walk is on, which closes H1.
+    - "← All walks" at the top of the walk.
+    - Reopening goes back into the walk.
+    - End from the bar grows into the same End ask.
+  - The impeccable critique scored 31/40 in a single context. Its P1 and both P2s were fixed.
+- **The lead's checks:**
+  - Read sections 0, 9 and 11–15 against decision 14 and the review's findings.
+  - Confirmed in the CSS that the bar's buttons carry their own inset. That's recorded as a design-check exception, as is the Harbor canvas colour.
+  - No personal data in the spec.
+- **The lead's calls:**
+  - Line 2 reads "Walking to {stop}", which keeps the founder's word.
+  - DESIGN.md changes 1–5 are accepted, applied in the build branch.
+  - Durability changes 2–4 are accepted. Change 1 follows decision 16.
+  - The section 14 events go into the analytics allowlist now.
+- **Gaps:** no device; the bar is injected markup, not a build; the lobby and Directions paths weren't rendered; two tabs and sign-out mid-walk weren't exercised.
+- **Waiting on you:** decision 16.
+
+### Op 14 · 2026-12-19 · Fix pass 2 done; re-review and QA started
+
+- **Engineer** (`fix/p0-integrity`): 13 commits, `0df2207..a52efc4`, 37 files, +746 / −100. Each fix came with a test that failed first. The engineer's report:
+  - **Fixed:** M1, M2, M3, H2, L1, M4, M5 with L4, L5, F6, F9, F3, the events copy, and P1–P3.
+  - **Test counts:** `npm test` went from 280 + 7 to 294 + 7. `npm run e2e` gives 64 passed, 0 failed, on the suite's own server. `npm run build` succeeds.
+- **The lead's checks:**
+  - `npm test` re-run: 294/294 and 7/7.
+  - The tree is clean, with no tracked screenshot changes.
+  - The diff holds no key and no production address.
+  - `playwright.config.mjs` now starts its own server on :3197 against `https://e2e.supabase.invalid` with a fake key, and never reuses :3000. That closes the hazard of the suite hitting the founder's production-wired server.
+- **Known limits** (from the engineer's report; not yet verified):
+  - **Not done:** L2 (the lead's call); H1 (it comes with the walking bar); L3 (the tab bar covers the events sheet's buttons at 320 px); L6; older uploads.
+  - **Not covered by any test:** the offline wording on the finish card; on a device, whether iOS hands over a JPEG instead of a HEIC.
+  - **Restored walks** are drawn as straight lines between stops (marked `shortcut:` in the code).
+  - **M1 edge case:** an old custom walk can still be deleted by title (marked `shortcut:`).
+  - **F11, observed once:** a signed-in deep link to `/?walk=…` lands on the walk list. **QA found two causes (Op 19):** reloading your own walk's page always lands on the list (D3), and a first signed-in load can drop a `?walk` or `?share` link (D1). Both are in fix pass 3.
+- **Now:** the critical reviewer re-reviews `0df2207..a52efc4` against its own findings, and the quality engineer runs the final verification and the affected journeys. Both are independent and run in parallel.
+
+### Op 13 · 2026-12-19 · Independent review of the sync and analytics specs
+
+- **Review:** `docs/reviews/2026-12-19-p0-specs-review.md`, committed verbatim (`170b27e`).
+  - It covered the specs at `896029b` and the built migrations at `8633480`.
+  - Everything ran on PGlite 0.3.16 (Postgres 17.5). Production saw aggregate SELECTs only.
+- **Verdict:**
+  - The sync core is sound: 48/48, 4/4 and 10/10 on 17.5, and D1–D10 and L1–L6 are closed at the SQL level.
+  - **The profile_items migration must not reach production as written:**
+    - F1: a guest can read and delete another person's logged-walk photos once a path is known.
+    - F2: anonymous sessions can write without limit (53.1 MB in 4 calls), and the Free plan goes read-only at 500 MB.
+  - **Before analytics is switched on:**
+    - F3: the visitor cap can be exhausted.
+    - F4: people can be invented in the metrics.
+    - F5: decision 12's variants and the gate have no views.
+    - F6: shared-browser attribution.
+    - F7: erasure leaves data behind.
+    - F8: time of day hides inside walk ids.
+  - Medium and low: F9–F23.
+  - Scores: reliability 2, relevance 1, privacy, cost and performance 1. UI isn't built, so it wasn't scored.
+- **The lead's checks:**
+  - Re-ran F1 (`attack-storage`) and F2 (`attack-exhaust`) on 17.5; both reproduce.
+  - Supabase docs confirm F9. The built-in email only reaches the organisation's team addresses; converting a guest needs a verified email before a password; turning off "Confirm email" lets anyone claim an address they don't own.
+- **Lead decisions** (each can be overruled):
+  - **O1, adopted:** import the old profile backup once at deploy, revoke legacy writes then, and keep the table read-only for 90 days. No dual-read window.
+  - **D5, from decision 10 ("the next person sees nothing"):** sign-out clears this browser completely, including walks a guest left on it and the saved guest session. The check lists those first. The legacy key is deleted after import.
+  - **D6, from decision 10 ("immediately"):** the deleting device removes the files as soon as the reset succeeds. The queue and the lead's check catch what's left. No Edge Function unless the pilot shows leftovers.
+  - **F11:** when a claimed guest item clashes with the account's, the account's row wins for plans, ranking and settings.
+  - **O2, adopted:** analytics ships before the sync client.
+- **Engineer, now, on `feat/p0-sync`, tests first:**
+  - F1, F2 and F10;
+  - then F3, F4(a), F6, the F7 backstops, the F8 backstop, and F5's variant views;
+  - then both specs are revised.
+- **Waiting on you:** decision 15 (D1, D2, D3, D4, D7).
+- **Not checked:**
+  - two database sessions at once (F17; needs a local Supabase stack or a branch, with your approval);
+  - the gateway's request-size limits;
+  - the SMTP and "Confirm email" settings, which aren't readable through SQL.
+
+### Op 12 · 2026-12-19 · Independent review of `fix/p0-integrity`, and fix pass 2
+
+- **Review:** `docs/reviews/2026-12-19-p0-fixes-review.md`, with its 21 screenshots, committed verbatim (`a8dd8ac`).
+  - The reviewer used the real UI and real supabase-js against an in-memory fake backend; no request left the machine. It also used Playwright with mock Google, and a Chromium harness.
+  - Nothing ran on a device, against live Google or against real Supabase.
+- **Verdict:**
+  - Uploads met: no EXIF, GPS or original file name in the bytes on the wire.
+  - Exact deletion met for the reported defect, with two gaps, M1 and M2. A device-only walk can delete a same-titled saved walk's row; a never-cleared save cache can tie two walks to one row and show "Walk saved." when nothing was saved.
+  - R7 partly met:
+    - H1: Start on a linked walk silently ends the one in progress.
+    - H2: suggested and shared-link walks can't be resumed after a reload.
+  - No regressions against the base.
+  - Medium findings:
+    - M3: photos are checked after the walk row is written.
+    - M4: at 320 px with 200% text, Resume is off-screen while "Start over" shows.
+    - M5: a HEIC is accepted silently when picked.
+  - Low: L1–L6.
+  - Scores 2, 2, 2, n/a, 2, 3, each with evidence.
+- **The lead's checks:** the code matches the stated causes of M1 (`lib/save-outing.mjs` title path), M2 (`savedOuting` never cleared) and H2 (`preview:` walks never stored for Resume). One compressed screenshot was inspected.
+- **Old uploads** (production, read-only): exactly 2 files carry pre-fix names, 1 logged-walk photo (8.5 MB JPEG) and 1 avatar (124 KB) (decision 8).
+- **Lead decisions:**
+  - Keep 2048 px JPEG copies, not originals (avatars 512 px).
+  - No in-browser HEIC converter for now. HEIC is refused when picked, with an actionable message, and the avatar input stops asking for HEIC. Check on a real iPhone before the pilot.
+- **Fix pass 2 (engineer, in progress, `../Routable-p0-fixes`):**
+  - Tests first, in this order: M1 and M2 (these block the merge), M3, H2, L1, M4, M5 with L4, L2, L5.
+  - Then the designer's F3, F6 and F9, and the events copy.
+  - Then e2e safety: stop overwriting tracked screenshots, and never reuse the founder's :3000 server, which points at production.
+- **Waiting on you:** H1 with decision 14. **Later:** L3 (tab bar over content, R14), L6 (desktop notice placement, designer).
+
+### Op 11 · 2026-12-19 · Sync and analytics SQL in the repo, tested on Postgres 17 (`feat/p0-sync`)
+
+- **Agent:** engineer, in `../Routable-sync`. Six commits, `e68c8dc..8633480`, local only.
+- **What changed:**
+  - `supabase/tests/pglite.mjs` holds the Supabase stand-ins, and five `*.test.mjs` suites run under `npm test` on PGlite 0.3.16 (Postgres 17.5).
+  - Two migrations carry provisional names: `20261219190000_profile_items.sql` and `20261219190100_analytics_events.sql`. Production stamps the real versions when they're applied.
+  - Each migration was first committed exactly as specified, so the later fixes show as separate diffs.
+- **Fixes, each with a test that failed first:**
+  - **`interrupted` is dropped** from the walk status check (the lead's decision).
+  - **The database refuses an event id that carries a time of day.** A new check requires the id's first 48 bits to be a whole day in milliseconds. Before the fix, ids at 13:37:12.345 and a random v4 id were both stored. The client must now send day-truncated v7 ids.
+  - **"Delete my walk history" erases the person's analytics** in the same transaction (decision 12).
+- **Postgres 17:**
+  - The one failure on 17 was the test's own date read, which is now portable.
+  - A test fails if PGlite ever stops reporting 17.x.
+  - A sweep found no Postgres 18 or 19 features in either migration.
+- **Results** (the lead re-ran `npm test` in the worktree, exit 0):
+
+  | Run | Before (`881a990`) | After (`8633480`) |
+  |---|---|---|
+  | Main | 269/269 | 359/359 |
+  | Hooks | 7/7 | 7/7 |
+
+  - The 90 new tests: migrations 3, profile items 47, interleavings 4, backfill 10, analytics 26.
+  - The engineer also ran `npm run build` (passes) and `npm run e2e` (47 passed). The e2e run rewrote 18 tracked screenshots, which were restored; the tree is clean.
+- **Production:** untouched. The lead read it at 18:42 UTC:
+  - no users created, no sign-ins and no walk events since the deletion;
+  - one existing account (not anonymous, signed in since 11 Dec) saved its profile at 18:35 UTC;
+  - history is still 19.
+- **Not checked:**
+  - lock contention (PGlite has one connection);
+  - the reset with only the first migration applied (shown by a one-off script, not a test).
+- **For the spec revision:** the engineer listed where both specs now differ from the code. It covers `interrupted`, the reset's analytics step, the new check, the test counts and a wrong line about `uuid_extract_timestamp`.
+- **Later, with your yes:** apply the two migrations in order and rename them to production's stamps.
+
+### Op 10 · 2026-12-19 · Sync build started: worktree, PGlite on Postgres 17, the first finding
+
+- **Approval:** your six build decisions ("Yes, all six"), recorded in decisions 9 and 12 before any analytics data exists.
+- **Worktree:** `../Routable-sync` on branch `feat/p0-sync`, made from `5656919`.
+- **Dependency:** `@electric-sql/pglite` 0.3.16, a dev dependency of about 21 MB, pinned exactly (`881a990`).
+  - It reports PostgreSQL 17.5 (`server_version_num` 170005).
+  - Production runs 17.12, so the SQL tests now run on the same major version. The specs' suites had run on PGlite 0.6.3, which is Postgres 19.
+- **The specs' suites on Postgres 17.5** (copies; the originals are untouched): sync 48/48, interleavings 4/4, backfill 10/10, analytics 23/24.
+- **The failure, and what it exposed:**
+  - The analytics test reads the event id's date with `uuid_extract_timestamp()`. On Postgres 17 that returns null for version-7 UUIDs; it handles them only from 18. `uuidv7()` doesn't exist on 17 either. Both were confirmed on 0.3.16.
+  - The migration doesn't call either function, so the test, not the SQL, is wrong on 17.
+  - It also exposed a gap. The spec says the database refuses time of day, but nothing stops a client from sending an event id whose timestamp carries it. Truncating the id is left to the app.
+  - Both go to the engineer: the test first, then a database check.
+- **Scope of this step:** the migrations and SQL tests in the repo, run by `npm test` on Postgres 17. Client code waits for the independent spec review.
+- **Production:** untouched.
+
+### Op 9 · 2026-12-19 · Sync and analytics foundations specified (engineer, P0 wave 2)
+
+- **Requirements:** R1.7, R7, R11 with H1–H6, and the founder's durability decisions (decision 10).
+- **Specs:**
+  - `docs/designs/2026-12-19-p0-sync-foundation.md` (1,337 lines)
+  - `docs/designs/2026-12-19-p0-analytics-foundation.md` (760 lines)
+- **Sync, in short:**
+  - One `profile_items` table holds a row per thing a person keeps, versioned from one server sequence.
+  - There is one conditional write function, and pulls go by version. A per-account advisory lock keeps one account's versions committing in order, so a pull can't skip a late commit.
+  - Deletion is a row state, and "Delete my walk history" is one server call.
+  - The device's per-item records are the outbox.
+  - A walk becomes a record at Start.
+  - Guests keep their user id through `updateUser()`, or move the walks they choose with a one-time code.
+  - `profile_state` stays read-only for 90 days.
+- **Analytics, in short:**
+  - Events go into an insert-only `analytics_events` table, only through `log_events()`.
+  - The database refuses coordinates, IP, time of day and free text.
+  - Identity is a random install id, with no fingerprinting.
+  - Dev and automated traffic is never sent, and team devices are excluded.
+  - Browse-only visitors log without a session, capped at 1,000 events per install and 100,000 visitor events a day.
+  - Metrics are views, each with a numerator, a denominator and a window.
+  - Raw events are kept for 13 months.
+- **Validation** on PGlite 0.6.3, which is Postgres 19, not production's 17.12. The lead re-ran all four suites:
+
+  | Suite | Result |
+  |---|---|
+  | Sync | 48/48, including the repo's `rls-check.sql` (23 results, all as wanted) |
+  | Interleavings | 4 of 4 scenarios, 90/90 each; a merge that keeps the local value fails 3 of them |
+  | Backfill | 10/10 |
+  | Analytics | 24/24 |
+- **Not checked:**
+  - lock contention (PGlite has one connection);
+  - a production dry run;
+  - whether PGlite's 0.3 line is Postgres 17;
+  - Supabase's email limits.
+- **Lead decision:** drop `interrupted` from the walk status check. The designer's flow never writes it, and a walk left open stays `in_progress` and resumable (decision 10).
+- **The engineer's flags, checked by the lead:**
+  - The event sheet says "Kept on this phone only.", but a signed-in person's own events sync to their account (`lib/profile-sync.mjs:43`). Queued as a copy fix.
+  - Recent searches and `routable.company.v1` are shared between people on one browser. The sync build moves them under their owner.
+- **Independent review:** a fresh critical reviewer checks both specs before any build.
+- **Production:** read-only SELECTs only. **Code:** none changed.
+
+### Op 8 · 2026-12-19 · Scripted test burst deleted, a production change with your yes
+
+- **Approval:** you answered "Yes, delete them".
+- **What:** 43 anonymous users that a development script created between 05:07 and 05:50 UTC on 19 Dec. None has an email, and none signed in after 06:00 UTC. They had no uploaded files, shares or saved profile state.
+- **Guard:** the delete ran only if exactly 43 email-less anonymous users matched that hour; any other count divides by zero, which aborts the delete with nothing changed.
+  - The first rehearsal tripped the guard by mistake. Postgres evaluates `1/0` inside a `CASE` branch when it plans the query, so the guard became `1 / (case … then 1 else 0 end)`.
+  - That attempt was inside `BEGIN` and changed nothing.
+- **Rehearsal (`BEGIN … ROLLBACK`):** every affected table was counted before and after. The real delete matched it exactly.
+- **Before → after:**
+
+  | Table | Before | After |
+  |---|---|---|
+  | auth users | 62 | 19 |
+  | anonymous users | 54 | 11 |
+  | profiles | 62 | 19 |
+  | sessions | 78 | 35 |
+  | refresh tokens | 204 | 160 |
+  | `walk_events` | 59 | 15 |
+  | activities | 34 | 33 |
+  | activity stops | 113 | 109 |
+
+  Unchanged: identities 8, activity photos 1, friendships 5, lobbies 1, lobby members 3, walk shares 5, `profile_state` 1, storage objects 4.
+- **Left:** 15 walk events from two users (14 from one guest, 1 from an account), probably manual testing on 19 Dec.
+- **Rollback:** none. The Free plan's backups can't be restored or downloaded.
+
+### Op 7 · 2026-12-19 · Direct calls to the profile trigger function revoked (R1.1), a production change with your yes
+
+- **Approval:** you answered "Yes, apply it".
+- **Before:**
+  - `public.create_profile_for_new_user()` runs as its owner, `postgres`, and had no explicit grants. That left it callable by PUBLIC, `anon` and `authenticated`, and by `supabase_auth_admin` through PUBLIC.
+  - Security advisor: 0028 showed 3 findings and 0029 showed 14, one each for this function.
+- **Rehearsal (`BEGIN … ROLLBACK`):**
+  - With the revoke in place, a throwaway table whose trigger runs the real function was inserted into by `authenticated`, which no longer had execute. The function ran.
+  - Postgres doesn't check execute when a trigger fires, so the Auth service's sign-up keeps creating profiles.
+  - Everything rolled back; the probe table doesn't exist afterwards.
+- **Change:** `apply_migration` with the repo file's exact SQL. Production stamped it `20261219182153`, and the repo file was renamed to match.
+- **After:**
+  - Execute is false for PUBLIC, `anon`, `authenticated` and `supabase_auth_admin`.
+  - The trigger `create_route_app_profile` is still enabled.
+  - Advisor 0028: 3 → 2; 0029: 14 → 13. The rest are RPCs the app calls on purpose: `username_available` and `walk_share_by_link` for guests; the lobby RPCs and `search_people`.
+  - History 19 = folder 19.
+- **Rollback:** `grant execute on function public.create_profile_for_new_user() to public;` then delete history row `20261219182153`.
+- **Not observed:** a real sign-up after the change. None happened during the check; the rehearsal is the evidence.
+- **Still open in R1.1:** any session can inflate a route's popularity count through `complete_shared_route`.
+
+### Op 6 · 2026-12-19 · Durability and trust directions (designer, P0 wave 2)
+
+- **Requirements:** R7, R1.9, R9, R13; wave-1 C1, H2, H3; QA D4, D8.
+- **Agent:** product designer. Design Arc run by hand (Design Arc and SVG Lab aren't installed); impeccable critique included unedited (29/40, degraded single-context run), fixes applied after it.
+- **Output:** `docs/designs/2026-12-19-durability-experience.md`; `docs/designs/assets/durability-2026-12-19/`: 84 screenshots of today's app, 55 concept renders (390 and 320, light, dark, 200%), 5 direction sheets, HTML mocks. The lead re-encoded the PNGs as palette PNGs: 25.4 MB → 7.7 MB.
+- **Recommended, from 3–4 directions each:**
+  - ended early: 1A, keep it with a real finish;
+  - sign-out: 2A, clear this browser after checking;
+  - guest into an existing account: 3B, show what would move, then choose;
+  - delete: 4A, everything, everywhere, now, with a confirmation that says exactly what;
+  - status: 5A, quiet unless it matters.
+- **Found in today's app (screenshots, mock backend):**
+  - F1 ending early keeps nothing;
+  - F2 planned minutes shown as "Walking";
+  - F3 "Saving to your account…" never resolves offline;
+  - F4 after sign-out the next guest sees the previous walker's walks;
+  - F5 delete overpromises;
+  - F6 dark-mode danger buttons ~2.0:1;
+  - F7 End says nothing about what's kept;
+  - F8 "on this phone" vs "in this browser";
+  - F9 the toast truncates;
+  - F10 the location notice overlaps the route key at 390;
+  - F11 a signed-in `?walk=` link opened the list in 3 of 4 runs. Possibly the `?walk=` defect fixed on `fix/p0-integrity`, possibly the fake backend; for QA.
+- **Production safety:** every browser context blocked Supabase (316 requests aborted, 160 answered by an in-memory fake). No walk reached production.
+- **DESIGN.md (§11), lead's decision on the evidence:**
+  - 1 storage vocabulary, 2 "Time" not "Walking", 3 danger fills use `--on-ink`: accepted (F8, F2, F6). Each is written into DESIGN.md with the code that implements it.
+  - 4 ended-early language: accepted once you decided 10.
+- **Limitations:**
+  - Chromium only: no phone, Safari, VoiceOver, sunlight or one-handed check.
+  - Server behaviour comes from code reading.
+  - Safari's 7-day rule is from WebKit's documentation, not observed.
+  - Mobbin has no merge-preview precedent.
+- **Next:** your answers to §12; align status names with the sync spec.
+
+### Op 5 · 2026-12-19 · Migration history reconciled (R1.2), a production change with your yes
+
+- **Approval:** you answered "Yes, reconcile" to: rename 9 repo files to production's versions, add 2 small files, record the 7 November migrations as applied on production, re-run nothing.
+- **Production change:** 7 rows in `supabase_migrations.schema_migrations`, versions `20261121000000`–`20261122115703`, each marked "Applied by hand before migration tracking… not re-run".
+  - Rehearsed first inside `BEGIN … ROLLBACK`: 18 rows inside, rolled back.
+  - The real insert returned exactly the 7 versions.
+- **Repo (`459e726`):**
+  - 9 renames; events now sorts before lobbies, as production ran them.
+  - `20261219014724_walk_history_grants.sql` copies production's recorded SQL exactly, including a `revoke all` that the audit's draft left out.
+  - `20261219014812_walk_events_boston_day.sql` restates the default and notes production's one-row data fix without repeating it.
+  - References updated in `lib/` (one test reads the lobbies file by path), `supabase/verify-*.sql` and two living docs. Dated reports keep the names they had.
+- **Evidence:**
+  - After: production history equals the folder minus the revoke (18 = 18, names identical).
+  - PGlite replay of the renamed folder: 19/19 files; `rls-check.sql` as wanted, 0 rows left.
+  - `npm test` 269/269 plus hooks 7/7.
+- **Rollback:** delete the 7 rows by version; `git revert 459e726`.
+- **Process:** the dev-cycle skill now says to rehearse every production change inside `BEGIN … ROLLBACK`, and to rename a file to its stamped version when applying through MCP (`a93a372`).
+- **Not changed:** the revoke migration `20261219120000` (decision 1). It now applies on top of a matching history; it was applied later as `20261219182153` (Op 7).
+
+### Op 4 · 2026-12-19 · P0 wave 2a: defects that need no decision (`fix/p0-integrity`)
+
+- **Requirements:** R7 (H1), R1.9.
+- **Agents:** engineer, in worktree `../Routable-p0-fixes`, tests first; lead checks.
+- **Decisions:**
+  - Mid-walk, a switch to another walk is refused with the existing "Your walk is still on. Tap End to stop it.", the same as Back. Showing another walk over a running one would need new UI (decision 14).
+  - A saved walk carries its server row id as `outingId`. It can't be `activityId`, because every completion copies that. Walks saved before this fall back to their title, among planned rows only, behind a `shortcut:` comment.
+  - Photos are redrawn inside the upload function, so its test covers the whole guarantee.
+- **Before → after:**
+  - H1 (e2e, 1280×800, mock Google): 3 failed → 3 pass (Map tab, Feed, a `?walk=` link after a reload).
+  - Delete by id (unit, fakes): 3 failed and 1 passed → 5/5.
+  - Logged-walk photos (unit, fakes): 2 failed → 6/6. Real Chromium: a JPEG with GPS EXIF went in and a 2048×1365 JPEG with no EXIF and no file name came out.
+  - Avatars (unit, fakes): 2 failed → 4/4. Same leak, found by the engineer; friends can see avatars. Now stored as 512 px JPEGs at `<user>/<uuid>.jpg`, keeping the bucket policy's user folder.
+- **Code:** `app/page.jsx`, `lib/save-outing.mjs`, `lib/log-excursion.mjs`, `lib/profile-avatar.mjs`, `lib/social.mjs`, with tests and `e2e/walk.spec.mjs`. Commits `239ba08`, `6c82045`, `4c7bc30`, `34d43b6`, then `16ec9a0` and `0df2207` (with `app/log-page.jsx`).
+- **Tests:**
+  - `npm test` 280/280 plus hooks 7/7 after the follow-ups (lead re-ran).
+  - Engineer, e2e against the branch's own dev server: 50/50 with Supabase configured but every request blocked; 47/50 with no Supabase env. The 3 failures are `share.spec`, identical on the untouched baseline, because share links need Supabase configured.
+  - Engineer: the build passes.
+- **Privacy:** nothing new collected. `outingId` (the user's own row id) now travels in `profile_state`. Photos and avatars already stored keep their EXIF and names (decision 8).
+- **API cost:** none (mock Google, no new calls).
+- **Accessibility:** no layout change. The one new message, the error for a photo the browser can't open, follows DESIGN.md's copy rules.
+- **Independent review:** running on `75816ef..0df2207`.
+- **Limitations:**
+  - Carrying `outingId` from Save walk into the walk has no automated test, because it needs Supabase.
+  - No device or Safari check.
+  - The HEIC error shows at Save, not when the photo is picked.
+- **Found and open:**
+  - Transparent PNGs came out black after the redraw, a regression the branch introduced. Fixed in `16ec9a0`: drawn over white (unit test; real Chromium: a transparent corner now comes out white).
+  - Originals over 5 MB were refused when picked. Fixed in `0df2207`: up to 20 MB picked, the bucket limits apply to the redrawn copy. A 48–60 MP original may still fail to decode on a low-memory phone (not checked on a device).
+  - Signing in mid-walk doesn't offer the guest's walk (R7).
+  - Leaving a lobby mid-walk shows the walk list over the running walk.
+  - A deleted walk's resume snapshot lingers for up to 12 h.
+  - Re-saving the same walk in one session skips the server save (this predates the branch).
+- **Design hook:** 14 findings on the designer's concept mocks while they were being written:
+  - 12 "cream palette": `#F8F7F2`, the documented Harbor canvas.
+  - 2 "cramped padding": the full-bleed decorative map strip.
+  - Suppressed by file scope with reasons in `.impeccable/config.json` (`df0b810`); the re-scan finds 0.
+- **Deployment:** none. Local commits only; not merged into `feat/phase1-engagement`, nothing pushed.
+- **Next:** the independent review (running), then QA with the phase close.
+
+### Op 3 · 2026-12-19 · P0 wave 1: baseline review, QA, research, engineering audit
+
+- **Requirements:** R1.1–R1.8, R2.1–R2.4, R7, R11 (with a full independent baseline across R3–R14).
+- **Agents:** critical reviewer (independent baseline, read-only), quality engineer (suites, build, live version, cost, sync test design), researcher ×2 (persistence and analytics; photography and Google cost), engineer (persistence map, designs, PGlite, catalogue, RPCs, migration map, analytics today).
+- **Research and sources:** `docs/research/2026-12-19-p0-persistence-and-analytics.md` (CloudKit change tags, Postgres `on conflict` atomicity, Supabase anonymous-auth conversion, Garmin/Polarsteps/Strava precedents, HEART, Kaplan–Meier, Wilson intervals, Faulkner 2003); `docs/research/2026-12-19-r2-photography-and-cost.md` (Google Places SKUs and terms, image-in-choice research, Mobbin journeys). Firecrawl used 3 scrapes of the user's credits where WebFetch failed. Two fetched pages carried instructions aimed at AI agents (Supabase docs, Linear); not acted on.
+- **Alternatives and decision:** persistence by (a) version column with conditional update, (b) transactional server-side merge, (c) per-item rows with server versions, or an append-only event log. Both the engineer and the researcher rejected (b): merge rules written twice, in JS and PL/pgSQL. **Lead's decision: (c) per-item rows with server-assigned versions.** Losing argument (engineer): ship (a) now, (c) later with R7; (a) is a one-day change with an in-repo precedent (`edit_lobby`). Set aside because production has one synced profile (no urgent exposure), (a) still orders conflicts by device clocks, and R7 would force a second migration.
+- **Before/after evidence:** baseline only. Reports: `docs/engineering/2026-12-19-p0-audit.md`, `docs/reviews/2026-12-19-qa-baseline.md`; the reviewer's findings are summarised in the register (C1, H1–H5, M1–M12, L1–L6, O1–O3) with screenshots and scripts in the session scratchpad (not kept).
+- **Code changes:** none to the product. Team: SQL guard fails closed; turn caps 300.
+- **Tests and real results:** `npm test` 269/269, hooks 7/7, e2e 47/47 (33 s), build passes. Scratch probes reproduced the merge losses independently three times (engineer 6/6, researcher 5/5, QA's replays). PGlite replays all 17 migrations; RLS 23/23 there; production RLS 28/28 rolled back.
+- **Privacy and security:** QA ran two `BEGIN … ROLLBACK` checks on production before the lead's SELECT-only note reached it; before and after counts matched (62 users, 1 profile, 59 events) and no test rows remained. Everything else on production was plain SELECTs. Findings: R1.9 (false guest promise, incomplete delete and export, delete by title, EXIF on uploads), D4 (sign-out leaves history), L8 (guest rows orphaned on sign-up).
+- **API cost:** no live Google calls. Mock counts in R2.1 and R2.3.
+- **Accessibility:** axe clean on 8 of 11 states; 3 issue types (a broken `aria-controls`, an obscured `.nav-more` target, 22×22 pins); focus loss on view changes; 200% text clips primary actions.
+- **Independent review:** scores (0–4): reliability and control 1, accessibility and legibility 2, visual excellence 2 (judgement only; the impeccable critique wasn't run), relevance 2, emotional clarity and agency 2, privacy, cost and performance 1.
+- **Limitations:** no live Google, no billing report, no physical device, no signed-in journeys, no real walk. The reviewer stopped at its turn cap once and was resumed.
+- **Deployment status:** none.
+- **Next opportunity:** the sync foundation (R1.7, R1.8, R7) and truthful records, with the P0 defect fixes alongside.
+
+### Op 2 · 2026-12-19 · Agent runtime check and SQL guard
+
+- **Requirements:** Part I (verify each agent's model, skills and connections).
+- **Agents:** all five, one configuration check each.
+- **Findings:** the agents became callable in this session at the next turn (not within seconds, as the docs say). Every agent reported `claude-opus-5-5`. Preloaded: the charter for all; impeccable and emil-design-eng for the designer. No agent has the Agent tool. The reviewer has no Write, Edit or NotebookEdit. Researcher and designer can't reach Supabase; the others can't reach `apply_migration`; nobody reaches Gmail, Chrome or PostHog; the designer alone reaches Figma. The command guard blocked `git push` for all five. The user's ponytail plugin also injects its rules into each agent at start.
+- **Gap the agents raised:** production `execute_sql` stayed reachable for the engineer, reviewer and QA with only the written rule keeping it read-only. **Fix:** `.claude/hooks/sql-guard.mjs` (a `PreToolUse` hook on `mcp__.*__execute_sql`) blocks any statement that could write unless it is wrapped in `BEGIN … ROLLBACK` with no `COMMIT`. A bug found before wiring it in (it allowed everything when run through the parent folder's symlink) is fixed and tested. Known limit: a `SELECT` that calls a writing function still passes.
+- **Tests:** `npm test` 269/269; hook tests 6/6.
+- **Then (engineer's wave-1 probe):** the SQL hook did not fire. Its transcript shows 73 Bash hook events and none for `execute_sql`, so the hook was never loaded (as opposed to loaded and failing). **Cause:** agent definitions are read when a turn starts, and wave 1 was launched in the same turn as the hook edit, so wave 1 runs on the old definitions. **Fix and proof:** the guard now fails closed (unreadable input or a missing `query` is blocked; 7/7 hook tests). A probe agent started in a later turn was blocked: `PreToolUse:…execute_sql hook error: … Blocked for team agents`. The two wave-1 agents still running (reviewer, QA) were told to keep production SQL to plain SELECTs. No settings file was changed.
+- **Rule learned:** an agent-file change applies only to agents started in a later turn, so re-probe before relying on it (now in `/routable-dev-cycle`).
+- **Not verified:** effort levels at runtime (not observable from inside an agent).
+- **Deployment:** none.
+
+### Op 1 · 2026-12-19 · Team setup (Part I) and this register
+
+- **Requirements:** Part I; Part VI (register).
+- **Agents:** the lead only. The five agents could not be loaded in this session (below). Claude Code facts came from the docs via the `claude-code-guide` agent.
+- **Sources:** code.claude.com docs for sub-agents, skills and model configuration, read 19 Dec.
+- **Alternatives:**
+  - *Where the agents live.* Only `Routable/.claude/` (versioned, but invisible to sessions started in the parent folder) or only the parent `.claude/` (unversioned, absent from worktrees). Chosen: canonical in `Routable/.claude/`, with `agents`, `hooks` and the two skills symlinked from `/Users/poklacki/bostonhacks/.claude/`.
+  - *Tool access.* An allowlist names MCP servers by an ID that differs per environment and would fail closed silently. Chosen: a denylist (no nested agents, browsers, terminal, mail, calendar, drive, docs or artifacts publishing, PostHog, bulk Firecrawl, or production-changing Supabase tools; researcher and designer get no Supabase at all).
+  - *Shared rules.* Repeating them in five files would drift. Chosen: one preloaded skill, `routable-team-charter`.
+- **Decisions:** model pinned by full ID `claude-opus-5-5` (no alias drift); effort max for researcher, designer and reviewer, xhigh for engineer and QA; the reviewer has no Write or Edit; a `PreToolUse` hook (`.claude/hooks/team-guard.sh`) blocks deploys, pushes, production migration commands and live-Google runs; parallel builds use worktrees made by hand, because the Agent tool's `isolation: worktree` branches from `main`.
+- **Evidence:** all five frontmatters parse (YAML check); hook guard test 2/2, now part of `npm test`; both skills hot-loaded in this session. **Agents not loaded:** the five, and a throwaway probe in `~/.claude/agents/`, all returned "Agent type not found" after 30+ seconds, so this desktop build reads agent definitions at session start only.
+- **Files:** `.claude/agents/routable-{researcher,product-designer,engineer,critical-reviewer,quality-engineer}.md`, `.claude/skills/routable-{dev-cycle,team-charter}/SKILL.md`, `.claude/hooks/team-guard.{sh,test.mjs}`, `CLAUDE.md` (Team and orchestration), `package.json` (`test` also runs the hook test), `docs/plan/` (Super Plan copy and the programme brief), this file.
+- **Tests:** `npm test` 269/269 and 2/2.
+- **Privacy and security:** no production change. Production reads only: migration list, security advisors, `pg_policies` for three tables.
+- **API cost:** none.
+- **Accessibility:** not applicable.
+- **Independent review:** none yet.
+- **Limitations:** runtime model, effort and MCP check pending; whether the parent folder's symlinked `agents` folder is discovered is undocumented (fallback: start sessions in `Routable/`); the hook catches obvious command forms only; Design Arc and SVG Lab are unavailable, so the designer runs their method by hand.
+- **Deployment:** none.
+- **Next:** new session → agent check → P0 wave 1.

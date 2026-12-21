@@ -7,57 +7,173 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { ConfirmStep } from "./confirm-step";
+import { UsageRow } from "./usage";
+import { analytics, usageBuild } from "../lib/analytics.mjs";
 import { walkStats } from "./walks";
 import { sampleActivity } from "../lib/profile-store.mjs";
 import { Inserter } from "../lib/ranking.mjs";
 import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
 import { MAP_STYLES, routeTheme } from "../lib/map-style.mjs";
 import { useResolvedTheme } from "./theme";
-import { DEFAULT_PROFILE_AVATARS, isPresetAvatar, presetAvatarPath, validateProfileAvatar } from "../lib/profile-avatar.mjs";
+import { DEFAULT_PROFILE_AVATARS, avatarRefusal, isPresetAvatar, presetAvatarPath, validateProfileAvatar } from "../lib/profile-avatar.mjs";
 import { TopoArt } from "./topo-art";
 import { HarborWater } from "./harbor-water";
 import Lenis from "lenis";
 import gsap from "gsap";
-import { lineChipColors } from "./route-list";
+import { lineChipColors, RouteSketch } from "./route-list";
 import { FINDS } from "../lib/walk-content.mjs";
 import { loadFound } from "../lib/finds.mjs";
 import { albumWalks, loadWalkPhotos } from "../lib/stop-photos.mjs";
+import { cameoShots, walkedAreas } from "../lib/your-boston.mjs";
+import { tasteDetail } from "../lib/discover.mjs";
+import { earnedBadges } from "../lib/badges.mjs";
+import { friendlyError } from "../lib/friendly-error.mjs";
+
+
+// Your lists: collections you made, each a list of its walks. Never a goal: no sizes, no "x of y".
+function YourLists({ lists = [], walks, onOpenWalk, onListToggle, onDeleteList }) {
+  const [deleting, setDeleting] = useState(null);
+  if (!lists.length) return null;
+  const titleOf = id => walks.find(walk => walk.id === id)?.title ?? null;
+  return <section className="your-lists card-block" aria-labelledby="your-lists-title">
+    <h2 id="your-lists-title">Your lists</h2>
+    {lists.map(list => {
+      const items = list.walkIds.map(id => ({ id, title: titleOf(id) })).filter(item => item.title);
+      return <div key={list.id} className="your-list">
+        <h3>{list.name}</h3>
+        {items.length ? <ul>{items.map(item => <li key={item.id}>
+          <button type="button" className="inline-link" onClick={() => onOpenWalk(item.id)}>{item.title}</button>
+          <button type="button" className="your-list-remove" aria-label={`Take ${item.title} out of ${list.name}`} onClick={() => onListToggle(list.id, item.id)}>
+            <Icon name="close" size={16}/></button>
+        </li>)}</ul> : <p className="your-list-empty">Add walks from a walk’s page with Add to a list.</p>}
+        {deleting === list.id
+          ? <ConfirmStep text={`This deletes the list ${list.name}. Its walks stay where they are.`} action="Delete the list"
+              onCancel={() => setDeleting(null)} onConfirm={() => { setDeleting(null); onDeleteList(list.id); }}/>
+          : <button type="button" className="inline-link your-list-delete is-danger" onClick={() => setDeleting(list.id)}>Delete the list</button>}
+      </div>;
+    })}
+  </section>;
+}
+
+// What Routable has learned: the taste behind "Right now", in words, each part forgettable. Nothing is inferred beyond
+// walks you hearted or did, and nothing here is a profile of you.
+function Learned({ profile, walks, onForgetTaste, onUnhideAll }) {
+  const byId = useMemo(() => new Map(walks.map(walk => [walk.id, walk])), [walks]);
+  const detail = [...tasteDetail(profile, byId)];
+  const hidden = profile.taste?.notFor ?? [];
+  if (!detail.length && !hidden.length) return null;
+  return <section className="learned card-block" aria-labelledby="learned-title">
+    <h2 id="learned-title">What ontheway has learned</h2>
+    <p className="learned-note">From walks you hearted or did. It picks “Right now” walks with it, and nothing else.</p>
+    {detail.length > 0 && <ul className="learned-list">{detail.map(([category, item]) => <li key={category}>
+      <span><strong>{category} walks</strong><small>Because you {item.hearts ? "hearted" : "walked"} {item.example}</small></span>
+      <button type="button" className="inline-link" onClick={() => onForgetTaste(category)}>Forget this</button>
+    </li>)}</ul>}
+    {hidden.length > 0 && <p className="learned-hidden">Some walks are hidden from Right now.
+      <button type="button" className="inline-link" onClick={onUnhideAll}>Show them again</button></p>}
+  </section>;
+}
 
 
 // ---------- small pieces ----------
 
-// "Your Boston": the finds you've photographed on walks, grouped by neighborhood. Photos live on this device.
-function YourBoston() {
+// "Your Boston": the city as you've walked it. The neighborhoods your walks went through (names only, never a total
+// to finish), each opening its walks and photos; the color cameos you caught; your finds; the photos on the way.
+// Photos live on this device.
+const badgeDay = iso => new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
+
+// Badges: only the ones you've earned, each a stamp with its day; tap one for what earned it. No locked ones, no count.
+function Badges({ completions }) {
   const [found, setFound] = useState({});
-  const [walks, setWalks] = useState([]); // your photos on the way, a group per walk, newest walk first
-  useEffect(() => { setFound(loadFound()); setWalks(albumWalks(loadWalkPhotos())); }, []);
+  const [open, setOpen] = useState(null);
+  useEffect(() => setFound(loadFound()), []);
+  const badges = useMemo(() => earnedBadges(completions, found), [completions, found]);
+  if (!badges.length) return null;
+  const chosen = badges.find(badge => badge.id === open);
+  return <section className="badges card-block" aria-labelledby="badges-title">
+    <h2 id="badges-title">Badges</h2>
+    <ul className="badge-grid">
+      {badges.map(badge => <li key={badge.id}>
+        <button type="button" className="badge" aria-expanded={open === badge.id} aria-controls="badge-why"
+          onClick={() => setOpen(open === badge.id ? null : badge.id)}>
+          <span className="badge-stamp"><Icon name={badge.icon} size={22}/></span>
+          <span className="badge-name">{badge.name}</span>
+        </button>
+      </li>)}
+    </ul>
+    <p className="badge-why" id="badge-why" role="status">{chosen ? `${chosen.line}${chosen.title ? `: ${chosen.title}` : ""}, ${badgeDay(chosen.earnedAt)}.` : ""}</p>
+  </section>;
+}
+
+function YourBoston({ completions, walks, onOpenWalk }) {
+  const [found, setFound] = useState({});
+  const [album, setAlbum] = useState({});
+  const [openArea, setOpenArea] = useState(null);
+  useEffect(() => { setFound(loadFound()); setAlbum(loadWalkPhotos()); }, []);
+  const areas = useMemo(() => walkedAreas(completions, walks), [completions, walks]);
+  const cameos = useMemo(() => cameoShots(album), [album]);
+  const photoWalks = useMemo(() => albumWalks(album), [album]);
   const groups = useMemo(() => {
     const byArea = new Map();
     for (const find of FINDS) if (found[find.id] && find.name) byArea.set(find.area, [...(byArea.get(find.area) ?? []), find]);
     return [...byArea];
   }, [found]);
-  if (!groups.length && !walks.length) return null;
+  if (!areas.length && !photoWalks.length && !groups.length) return null;
+  const area = areas.find(item => item.name === openArea) ?? null;
+  const titleOf = id => walks.find(walk => walk.id === id)?.title ?? completions.find(item => item.walkId === id)?.title ?? "A walk";
+  const areaShots = area ? area.walkIds.flatMap(id => album[id]?.shots ?? []).slice(-9) : [];
   return <section className="your-boston card-block" aria-labelledby="your-boston-title">
     <h2 id="your-boston-title">Your Boston</h2>
-    {walks.map(walk => <div key={walk.id} className="your-boston-area">
-      <h3>{walk.title} <span>{walk.shots.length} {walk.shots.length === 1 ? "photo" : "photos"}</span></h3>
-      <ul>{walk.shots.map(shot => <li key={shot.at}>
-        <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
+    {areas.length > 0 && <>
+      <p className="your-boston-lede">Walked in {areas.length === 1 ? "one neighborhood" : `${areas.length} neighborhoods`}</p>
+      <ul className="area-names">{areas.map(item => <li key={item.name}>
+        <button type="button" className="chip chip-tag" aria-pressed={openArea === item.name} aria-controls={area ? "area-panel" : undefined}
+          onClick={() => setOpenArea(openArea === item.name ? null : item.name)}>{item.name}</button>
       </li>)}</ul>
-    </div>)}
-    {groups.map(([area, finds]) => <div key={area} className="your-boston-area">
-      <h3>{area} <span>{finds.length} {finds.length === 1 ? "find" : "finds"}</span></h3>
+      {area && <div id="area-panel" className="area-panel" role="region" aria-label={area.name}>
+        <ul className="area-walks">{area.walkIds.map(id => <li key={id}>
+          <button type="button" className="inline-link" onClick={() => onOpenWalk(id, completions.find(item => item.walkId === id)?.id ?? null)}>{titleOf(id)}</button>
+        </li>)}</ul>
+        {areaShots.length > 0 && <ul className="area-shots">{areaShots.map(shot => <li key={shot.at}>
+          <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
+        </li>)}</ul>}
+      </div>}
+    </>}
+    {cameos.length > 0 && <div className="your-boston-colors">
+      <h3>Colors of your Boston</h3>
+      <ul className="color-strip">{cameos.map(shot => <li key={shot.at}>
+        <img src={shot.photo} alt={shot.prompt ?? `Something ${shot.color}`}/>
+        <span className={`color-dot hunt-${shot.color}`} aria-hidden="true"/>
+      </li>)}</ul>
+    </div>}
+    {groups.map(([name, finds]) => <div key={name} className="your-boston-area">
+      <h3>{name} <span>{finds.length} {finds.length === 1 ? "find" : "finds"}</span></h3>
       <ul>{finds.map(find => <li key={find.id}>
         <img src={found[find.id].photo} alt={find.name}/>
       </li>)}</ul>
     </div>)}
+    {photoWalks.length > 0 && <details className="your-boston-photos">
+      <summary>Photos on the way<Icon name="chevronDown" size={16}/></summary>
+      {photoWalks.map(walk => <div key={walk.id} className="your-boston-area">
+        <h3>{walk.title} <span>{walk.shots.length} {walk.shots.length === 1 ? "photo" : "photos"}</span></h3>
+        <ul>{walk.shots.map(shot => <li key={shot.at}>
+          <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
+        </li>)}</ul>
+      </div>)}
+    </details>}
   </section>;
 }
 export function Avatar({ name, size = 40, src = null, contain = false }) {
   const initials = (name || "You").trim().split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join("") || "Y";
-  return <span className={`avatar${src ? " avatar-image" : ""}${contain ? " contain" : ""}`}
+  const [failed, setFailed] = useState(null); // a picture that won't load (expired, or not shared with you) falls back to initials
+  const img = useRef(null);
+  useEffect(() => { // it can fail before React is listening (prerendered HTML): check once mounted
+    if (img.current?.complete && !img.current.naturalWidth) setFailed(src);
+  }, [src]);
+  const image = src && failed !== src;
+  return <span className={`avatar${image ? " avatar-image" : ""}${image && contain ? " contain" : ""}`}
     style={{ width: size, height: size, fontSize: size * 0.4 }} aria-hidden="true">
-    {src ? <img src={src} alt=""/> : initials}
+    {image ? <img ref={img} src={src} alt="" onError={() => setFailed(src)}/> : initials}
   </span>;
 }
 
@@ -65,6 +181,7 @@ export function Avatar({ name, size = 40, src = null, contain = false }) {
 export function RouteThumb({ path }) {
   const mapElement = useRef(null);
   const theme = useResolvedTheme();
+  const [failed, setFailed] = useState(false); // no map (offline, quota, no key): the free SVG sketch instead of a grey slab
 
   useEffect(() => {
     if (!mapElement.current || !path?.length) return;
@@ -110,7 +227,7 @@ export function RouteThumb({ path }) {
         else map.fitBounds(bounds, 24);
         mapElement.current.dataset.loaded = "true";
       } catch {
-        if (!disposed && mapElement.current) mapElement.current.dataset.error = "true";
+        if (!disposed) setFailed(true);
       }
     };
 
@@ -130,6 +247,7 @@ export function RouteThumb({ path }) {
   }, [path, theme]);
 
   if (!path?.length) return <div className="route-thumb empty"/>;
+  if (failed) return <div className="route-thumb is-sketch" aria-hidden="true"><RouteSketch walk={{ path, stops: [] }}/></div>;
   return <div ref={mapElement} className="route-thumb" aria-hidden="true"/>;
 }
 
@@ -182,6 +300,11 @@ function dayLabel(iso) {
   if (days < 7) return d.toLocaleDateString("en-US", { weekday: "long" });
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
+// "Dec 12" (with the year when it isn't this year): which time you walked it, on its page and in its confirm
+export function walkedOn(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
+}
 const timeLabel = min => min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
 const round1 = n => Math.round(n * 10) / 10;
 
@@ -228,31 +351,52 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
 }
 
 // ---------- page ----------
-export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
-  nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onSample, onReset, onLogPast, sharedKeys = null, theme = "system", onTheme = null }) {
+export function ProfilePage({ usageOpen = false, profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
+  nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onSample, onLogPast, sharedKeys = null, theme = "system", onTheme = null,
+  onDownload = null, onDeleteHistory = null, savedToAccount = false, deleteScope = "browser", notice = null, onListToggle = null, onDeleteList = null, onForgetTaste = null, onUnhideAll = null }) {
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.name);
   const [draftAvatarPath, setDraftAvatarPath] = useState(avatarPath);
   const [clearing, setClearing] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const clearButton = useRef(null);
   const [draftAvatarFile, setDraftAvatarFile] = useState(null);
   const [savingName, setSavingName] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [accountError, setAccountError] = useState("");
+  // a refusal shows under the edit form, which can run past the tab bar at 320: bring it into view, as Log a walk does (P3-9)
+  const accountAlert = useRef(null);
+  useEffect(() => { if (accountError) accountAlert.current?.scrollIntoView({ block: "nearest" }); }, [accountError]);
   const close = useRef(null);
-  const { completions, ranking } = profile;
+  const noticeLine = useRef(null);
+  const { ranking } = profile;
+  // live completions and logged past walks in one list, by the day they happened
+  const completions = useMemo(() => [...profile.completions].sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt))), [profile.completions]);
+  const canDelete = completions.length > 0 || profile.customWalks?.length > 0 || profile.favorites?.length > 0; // "Delete my walk history" is there
 
   useEffect(() => () => {
     if (draftAvatarFile?.preview) URL.revokeObjectURL(draftAvatarFile.preview);
   }, [draftAvatarFile]);
 
+  // a history delete's line appears while Profile is open, and the button that had focus is gone: focus it, so it's read.
+  // A sentence joining it later is read by its status, and focus stays where it is.
+  useEffect(() => { if (notice?.key) noticeLine.current?.focus(); }, [notice?.key]);
   useEffect(() => {
     const opener = document.activeElement; // focus goes back here when Profile closes
-    close.current?.focus();
+    const row = usageOpen ? page.current?.querySelector(".usage") : null;
+    if (row) { // opened from the first-launch line: the row at the top, its state sentence clear of the tabs, focus on it
+      row.querySelector(":scope > summary").focus({ preventScroll: true });
+      row.scrollIntoView({ block: "start" });
+      row.querySelector(".usage-state")?.scrollIntoView({ block: "nearest" });
+    } else (noticeLine.current ?? close.current)?.focus(); // back from a delete: on the line that says what went
     const onKey = event => { if (event.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
     document.documentElement.classList.add("profile-open");
-    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); opener?.focus?.(); };
+    return () => {
+      document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open");
+      // the button that opened Profile can be gone (the first-launch line's): then the screen's heading
+      (opener?.isConnected && opener !== document.body ? opener : document.querySelector("#walk-title, #what-now-title"))?.focus?.({ preventScroll: true });
+    };
   }, [onClose]);
 
   const months = useMemo(() => {
@@ -277,7 +421,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
       setDraftAvatarFile(null);
       setEditing(false);
     } catch (error) {
-      setAccountError(error?.message || "Couldn’t save your profile.");
+      setAccountError(friendlyError(error, "Couldn’t save your profile."));
     } finally {
       setSavingName(false);
     }
@@ -303,12 +447,20 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
     if (!file) return;
     try {
       validateProfileAvatar(file);
-      setDraftAvatarFile({ file, preview: URL.createObjectURL(file) });
+      setDraftAvatarFile({ file, preview: URL.createObjectURL(file), before: draftAvatarPath });
       setDraftAvatarPath(null);
       setAccountError("");
     } catch (error) {
       setAccountError(error.message);
     }
+  }
+
+  // the preview couldn't be drawn (a HEIC outside Safari, a broken file): refuse it now, back to the picture chosen before
+  function refuseUpload() {
+    URL.revokeObjectURL(draftAvatarFile.preview);
+    setAccountError(avatarRefusal(draftAvatarFile.file));
+    setDraftAvatarPath(draftAvatarFile.before);
+    setDraftAvatarFile(null);
   }
 
   function cancelEditing() {
@@ -323,7 +475,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
     try {
       await onSignOut();
     } catch (error) {
-      setAccountError(error?.message || "Couldn’t sign out. Try again.");
+      setAccountError(friendlyError(error, "Couldn’t sign out. Try again."));
     } finally {
       setSigningOut(false);
     }
@@ -369,10 +521,11 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                     </button>;
                   })}
                   <label className={`profile-avatar-option profile-avatar-upload${draftAvatarFile || (draftAvatarPath && !isPresetAvatar(draftAvatarPath)) ? " selected" : ""}`}>
-                    <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={chooseUpload}
+                    {/* no HEIC: Chrome and Firefox can't open it; iOS is expected to hand over a JPEG when HEIC isn't asked for (not yet checked on a device) */}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseUpload}
                       disabled={!canUploadAvatar}/>
                     {draftAvatarFile?.preview || (draftAvatarPath && !isPresetAvatar(draftAvatarPath) ? avatarUrl : null)
-                      ? <img src={draftAvatarFile?.preview ?? avatarUrl} alt="Custom profile preview"/>
+                      ? <img src={draftAvatarFile?.preview ?? avatarUrl} alt="Custom profile preview" onError={draftAvatarFile ? refuseUpload : undefined}/>
                       : <span><strong>+</strong><small>{canUploadAvatar ? "Your photo" : "Sign in to upload"}</small></span>}
                   </label>
                 </div>
@@ -388,7 +541,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                 onClick={beginEditing} aria-label="Edit profile"><Icon name="pencil" size={15}/></button>
             </div>}
         {nameLoading && <p role="status">Loading your display name…</p>}
-        {(accountError || nameError) && <p className="editor-error" role="alert">{accountError || nameError}</p>}
+        {(accountError || nameError) && <p ref={accountAlert} className="editor-error" role="alert">{accountError || nameError}</p>}
         <p className="profile-where">Boston, MA</p>
         <div className="profile-account-actions">
           {onSignOut
@@ -405,20 +558,28 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
               <button key={value} type="button" aria-pressed={theme === value} onClick={() => onTheme(value)}>{label}</button>)}
           </div>
         </fieldset>}
+        <UsageRow openAtStart={usageOpen} signedIn={Boolean(onSignOut)} hasHistory={Boolean(onDeleteHistory) && canDelete}/>
       </section>
 
-      <YourBoston/>
+      {/* one grid cell for what you've kept: Your Boston, your lists, and what Routable has learned (each hides when empty) */}
+      <div className="profile-kept">
+        <YourBoston completions={completions} walks={walks} onOpenWalk={onOpenWalk}/>
+        <Badges completions={completions}/>
+        {onListToggle && <YourLists lists={profile.lists} walks={walks} onOpenWalk={onOpenWalk} onListToggle={onListToggle} onDeleteList={onDeleteList}/>}
+        {onForgetTaste && <Learned profile={profile} walks={walks} onForgetTaste={onForgetTaste} onUnhideAll={onUnhideAll}/>}
+      </div>
 
       <section className="profile-month card-block" aria-labelledby="month-title">
         <h2 id="month-title">This month</h2>
         <div className="month-stats">
           <div><span>Distance</span><strong>{thisMonth.miles} mi</strong></div>
-          <div><span>Time</span><strong>{timeLabel(thisMonth.minutes)}</strong></div>
+          <div><span>Walking</span><strong>{timeLabel(thisMonth.minutes)}</strong></div>
           <div><span>Walks</span><strong>{thisMonth.plans}</strong></div>
         </div>
-        <div className="month-chart" role="img" aria-label={`Miles walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
-          {months.map((m, i) => <div key={m.label} className="month-bar">
-            <span className={i === months.length - 1 ? "now" : ""} style={{ height: `${Math.max(4, (m.miles / maxMiles) * 100)}%` }} title={`${m.miles} mi`}/>
+        {/* focusable, so the arrow keys can scroll it when large text makes it wider than the card */}
+        <div className="month-chart" role="img" tabIndex={0} aria-label={`Miles walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
+          {[...months].reverse().map((m, i) => <div key={m.label} className="month-bar">
+            <span className={i === 0 ? "now" : ""} style={{ height: `${Math.max(4, (m.miles / maxMiles) * 100)}%` }} title={`${m.miles} mi`}/>
             <small>{m.label}</small>
           </div>)}
         </div>
@@ -429,6 +590,10 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
           <h2 id="feed-title">Activity</h2>
           {onLogPast && <button type="button" className="plan-secondary feed-log" onClick={onLogPast}><Icon name="plus" size={16}/>Log a past walk</button>}
         </div>
+        {/* after a delete from a walk you opened here: back here, and one quiet line says what went (research R14) */}
+        {/* after "Delete my walk history" too; with a second sentence (the usage data's erase not confirmed) nothing is all done, so no check */}
+        {notice && <p ref={noticeLine} tabIndex={-1} className={`plan-notice ${notice.failed ? "is-failed" : notice.owed ? "is-owed" : ""}`} role={notice.failed ? "alert" : "status"}>
+          {!notice.failed && !notice.owed && <Icon name="check" size={16}/>}{notice.owed ? `${notice.text} ${notice.owed}` : notice.text}</p>}
         {completions.length === 0
           ? <div className="feed-empty">
               <Icon name="route" size={28}/>
@@ -459,7 +624,7 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                   <div className="activity-stats">
                     <div><span>Distance</span><strong>{c.miles} mi</strong></div>
                     <div><span>Stops</span><strong>{c.stops}</strong></div>
-                    <div><span>Time</span><strong>{timeLabel(c.minutes)}</strong></div>
+                    <div><span>Walking</span><strong>{timeLabel(c.minutes)}</strong></div>
                   </div>
                   {tStation && <span className="t-chip" style={lineChipColors(tLine)}>
                     <Icon name="train" size={14}/>{tStation}
@@ -478,13 +643,26 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
             </ol>}
       </section>
 
-      {completions.length > 0 && (clearing
-        ? <ConfirmStep text="This removes your activity and ranking from this browser. Your saved walks stay." action="Clear activity"
-            home={clearButton} onCancel={() => setClearing(false)} onConfirm={() => { setClearing(false); onReset(); }}/>
-        : <p className="profile-footer">
-            Saved in this browser only.{" "}
-            <button ref={clearButton} type="button" onClick={() => setClearing(true)}>Clear activity</button>
-          </p>)}
+      {canDelete && (clearing
+        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll).${usageBuild ? " It also deletes the usage data sent about you so far." : ""} It can’t be undone.`}
+            action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
+            onConfirm={async () => {
+              setClearing(false);
+              setHistoryError("");
+              try { await onDeleteHistory(); } catch (error) { setHistoryError(friendlyError(error, "Couldn’t delete your history. Try again.")); }
+            }}/>
+        : <div className="profile-footer">
+            <p>{savedToAccount ? "Saved to your account, so your walks are on every phone you sign in on." : "Saved in this browser only."}</p>
+            <div className="profile-footer-actions">
+              {onDownload && <button type="button" onClick={() => onDownload().catch(error => setHistoryError(friendlyError(error, "Couldn’t make the download. Try again.")))}>
+                <Icon name="download" size={16}/>Download my walks</button>}
+              {onDeleteHistory && <button ref={clearButton} type="button" className="is-danger" onClick={() => {
+                analytics.track("history_delete_opened", { scope: deleteScope });
+                setClearing(true);
+              }}>Delete my walk history</button>}
+            </div>
+            {historyError && <p className="editor-error" role="alert">{historyError}</p>}
+          </div>)}
     </div>
   </div>;
 }

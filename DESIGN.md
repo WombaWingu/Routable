@@ -1,6 +1,6 @@
-# Routable design rules
+# ontheway design rules
 
-Rules the founder has set for Routable's UI. Each one has its reason and the source. `lib/design-rules.test.mjs` enforces the ones that can be checked in code.
+Rules the founder has set for ontheway's UI. Each one has its reason and the source. `lib/design-rules.test.mjs` enforces the ones that can be checked in code.
 
 ## Color
 
@@ -57,9 +57,19 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
 
 - **Bottom nav is Map | Feed | Profile. Starting a walk is Map's (Near me, Pick a place); logging a past walk is in Profile's Activity ("Log a past walk").**
   Why: one canonical start; the old center Log button asked people to choose between two starts before they knew which fit.
-- **Who's coming is one control, "Walking with" (Solo / Date / Friends / Family), asked before Near me / Pick a place. It ranks the walk list and the suggestions; it is never also a filter.**
+- **Who's coming is one control, "Walking with" (Solo / Date / Friends / Family): a single picker chip on the "Find a walk" heading's line, before Near me / Pick a place. It ranks the walk list and the suggestions; it is never also a filter.**
+- **The day is one "Today" picker chip beside Open now in the walk list's header, not a row of day chips. Another day's start time and hours note sit right under it. Above the first walk card: the heading, Near me / Pick a place, search with Filters, and the list header; nothing else, with two exceptions: on the day you picked for a walk, one "Today" row above the heading; and "Right now", one swipeable row of at most three walks under Near me / Pick a place, each with its label and the reason it's there (from a real signal: company, what you've liked, hours), never shown when nothing fits. And, first in the sheet, one line at a time about what just happened (a deleted walk, a link that didn't open) or, once per browser, the usage data line. What just happened goes first.**
 - **Opening hours are said in words: Good now, Closes soon, A stop is closed, Hours unknown. Missing hours are never shown as closed. "Open now" is an opt-in filter, and map, list and counts use the same set.**
 - **The color cameo is optional and rare: once a walk, on one calm stretch, never near a turn, no score or streak.**
+- **Progress has no denominators: no points, streaks, levels, leaderboards, percentages or "x of y". Say what you have ("Walked in 4 neighborhoods", "3 finds"), never what you're missing. A milestone is named once on the finish card and never chased.**
+  Why: a city isn't a checklist you can fail (research report, P2/P3); `lib/design-rules.test.mjs` checks the new screens.
+- **A walk's finish ends with "From here": up to two nearby walks and "Pick a day", never a feed or a score.**
+- **Lists are yours to make ("Add to a list" on a walk's page) and never a goal: no sizes, no "x of y", nothing to finish.**
+- **Taste is said in words and can be undone: "Because you liked …" only from walks you hearted or did; Profile's "What ontheway has learned" lets you forget each part, and "Not for me" hides a Right now walk for good.**
+- **Never say "people" for a count that isn't people: transitions between stops come from curated walks, so they read "Next on an ontheway walk". Catalogue hours say when they were checked.**
+- **No false social proof: never "popular", "lots of people" or "walks people like most". The glow on a walk's line means one thing, someone has finished it (any account, one is enough), and the key says exactly that; lists it feeds have neutral headings ("Or one of these walks", "Walks to try instead").**
+  Why: the founder's rule; `completedUsers > 0` (lib/popular.mjs) counts one finish by anyone, test traffic included. Checked by `lib/design-rules.test.mjs`.
+- **A walk shared by link shows its title, named stops in order, area and duration: never who sent it, the day, a photo or anything private. Stopping sharing kills the link at once.**
 - **iPhone browsers can't buzz; the app never promises a buzz. Pocket navigation hands each leg to Apple Maps or Google Maps.**
 - **On a walking leg the map follows you, overhead (tilt 0), the walker centered across and 64% down the map the banner and sheet leave clear, never past zoom 17. Heading up only with a vector map ID (`NEXT_PUBLIC_GOOGLE_MAP_ID`), north up otherwise. A pan, pinch, wheel or arrow key hands the map to you until Recenter; the camera never moves a step on or marks a stop. `NEXT_PUBLIC_NAV_CAMERA=off` turns it off.**
   Why: glance and know where you are and which way to go, without fighting the map (New features/Routable_Navigation_Camera_Design_and_Build_Report.docx).
@@ -67,10 +77,18 @@ Rules the founder has set for Routable's UI. Each one has its reason and the sou
 
 ## Copy
 
-- **Headings and form labels name a thing; they're never questions ("Date", "Walking with", "Your favorite stop"), and nothing ends in an exclamation mark. Buttons are a verb and what you get ("Sign in", "Find a next stop").**
+- **The app is called "ontheway": one word, all lowercase, also at the start of a sentence. The logo adds the teal dot ("ontheway."). Say "with ontheway" or "from ontheway", never "on ontheway".**
+  Why: the founder renamed the app, with the domain ontheway.one. "Routable" stays only in names nobody reads: folders, branches, the Cloudflare Worker, class names, storage keys and calendar ids. Renaming the storage keys would lose people's walks. Checked by `lib/design-rules.test.mjs`.
+  <!-- 2026-12-20: "there is a new domain ontheway.one. So the new name is ontheway" -->
+- **Headings and form labels name a thing; they're never questions ("Date", "Walking with", "Your favorite stop"), and nothing ends in an exclamation mark. One exception: a confirm before something is deleted may ask, because there the answer is the point ("Remove your Dec 12 walk from your history?"). Buttons are a verb and what you get ("Sign in", "Find a next stop").**
   Why: /design-taste-frontend copy rules: a label says what goes in, a question makes you stop and answer.
+- **What the app sends its team is called "usage data". Say who gets it and where it's turned off, and never call it anonymous. Say "saved", never "correct" or "verified", for something the app can't check.**
+  Why: a walk you made can be traced to its stops, so "anonymous" would be false (docs/designs/2026-12-20-analytics-screens.md §5, approved in docs/plan/2026-12-20-analytics-wiring.md).
 - **No caption or label on a picture.** What a photo shows goes in its alt text; Google's author credit is the one exception (Google requires it).
 
-- **User-visible text calls it a "walk", never a plan, excursion or outing. The primary action is "Start walk". Internal ids, variable names and stored category values may keep their old names.**
+- **Where a walk is kept: a guest's walks are "in this browser"; a signed-in walk still waiting for its account is "on this phone", or "in this browser" on anything that isn't a phone. Never "this device".**
+  Why: clearing the browser's data is what removes a guest's walks, so that's the true scope (durability spec §11). Checked by `lib/design-rules.test.mjs` and `e2e/finish.spec.mjs`.
+
+- **User-visible text calls it a "walk", never a plan, excursion or outing. The primary action is "Start walk"; on a walk you've taken, opened from your history, it's "Walk it again". Internal ids, variable names and stored category values may keep their old names.**
   Why: one name for one thing, so people never wonder whether a "plan" and a "walk" are different.
   <!-- 2026-11-29: design review, "the app says 'walk' everywhere instead of 'plan', 'excursion' or 'outing'"; "write all and apply all of them" -->

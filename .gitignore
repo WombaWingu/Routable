@@ -1,4 +1,5 @@
 /node_modules/
+/supabase/pg17/node_modules/
 /.next/
 /out/
 
@@ -17,3 +18,11 @@
 
 # graphify knowledge graph (generated, local)
 graphify-out/
+test-results/
+playwright-report/
+.next-live/
+.next-prod/
+.next-review/
+.next-design/
+.next-e2e/
+.next-e2e-usage/

@@ -33,7 +33,7 @@ function playCue(el, name) {
   if (frames) el.animate(reduce ? BLINK : frames, { ...options, easing });
 }
 
-export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz, here = null, lost = false }) {
+export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz, here = null, lost = false, nextBelow = false }) {
   const status = entry?.status ?? "loading";
   const current = steps[index];
   const next = steps[index + 1];
@@ -52,8 +52,8 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
 
   // Glance first: the turn and how far. "Then", the step arrows and Buzz wait behind the chevron.
   const [open, setOpen] = useState(false);
-  // no location: the banner can't follow you, so the step arrows come out instead of hiding behind the chevron
-  useEffect(() => { if (lost) setOpen(true); }, [lost]);
+  // no location: the banner can't follow you, so a next-turn arrow joins the glance row (the rest stays behind the chevron,
+  // so the map keeps most of the screen)
   const cueTarget = useRef(null);
   useEffect(() => { if (cue) playCue(cueTarget.current, cue.name); }, [cue]);
 
@@ -67,7 +67,7 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
         {here ? <>
           {/* close to the stop on a good fix: ask, never move on by itself */}
           <strong key="here" className="nav-here" aria-live="polite">You’re here: {here.name}</strong>
-          <button type="button" className="nav-here-button" onClick={here.onArrive}>{here.label ?? "Here"}</button>
+          <button type="button" className="nav-here-button" onClick={here.onArrive}>{here.label ?? "I’m here"}</button>
         </> : ready ? <>
           {/* only the instruction is live: a screen reader hears each new turn, not every few metres */}
           <strong aria-live="polite">{upcoming.instruction}</strong>
@@ -95,7 +95,9 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
       </span>
     </div>
 
-    {lost && status === "ready" && <p className="nav-lost" role="status">Location is off, so the turns won’t follow you. Use the arrows to step through them.</p>}
+    {lost && status === "ready" && <p className="nav-lost" role="status">
+      <span>{nextBelow ? "Location is off. Tap Next turn below." : "Location is off, so step through the turns yourself."}</span>
+      {!open && !nextBelow && index < steps.length - 1 && <button type="button" className="nav-lost-next" onClick={() => onIndex(index + 1)}>Next turn<Icon name="arrow" size={15}/></button>}</p>}
     {status === "ready" && steps.length > 0 && open && <div className="nav-bottom" id="nav-details">
       <span className="nav-then">
         {then ? <>Then <Icon name={maneuverIcon(then)} size={15}/><span>{then.instruction}</span></> : <span>{VERB[mode] ?? "Walking"} to {leg.to.name}</span>}
@@ -103,8 +105,6 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
       <span className="nav-controls">
         {buzz != null && <button type="button" className="nav-buzz" aria-pressed={buzz} onClick={onBuzz}>Buzz</button>}
         <button type="button" aria-label="Previous step" disabled={index === 0} onClick={() => onIndex(index - 1)}><Icon name="arrowLeft" size={16}/></button>
-        {/* compass mode names the turn ahead, so a count of steps would disagree with it: the arrows alone */}
-        {!live && <span>{index + 1}/{steps.length}</span>}
         <button type="button" aria-label="Next step" disabled={index >= steps.length - 1} onClick={() => onIndex(index + 1)}><Icon name="arrow" size={16}/></button>
       </span>
     </div>}

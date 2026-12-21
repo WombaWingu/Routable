@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Decision 2: sign-out on a shared browser (directions)</title><link rel="stylesheet" href="directions.css"></head>
+<body>
+<h1>Decision 2: signing out on a shared browser</h1>
+<p class="question">Sam signs out on a family iPad or a hotel computer. What happens to Sam’s walks in this browser, and what does the next person see? Today the next guest sees Sam’s walks (current/next-guest-*.png). Illustrative data.</p>
+<div class="row">
+
+<section class="dir is-pick"><span class="verdict">Recommended</span><h2>2A. Clear this browser, check first</h2>
+  <div class="phone"><div class="b">Sign out</div><div class="box">1 walk hasn’t reached your account yet, so signing out now would remove it from this browser.</div><div class="b risk">Sign out and remove it</div><div class="b">Stay signed in</div><div class="sheet"><div class="s">Next person: the welcome, nothing of Sam’s</div></div></div>
+  <dl><dt>Moment</dt><dd>Done on someone else’s device; wants to leave no trace.</dd>
+  <dt>Flow</dt><dd>Everything saved → one tap, signed out, browser cleared. Something unsaved (or photos kept only here) → an in-place step names it first.</dd>
+  <dt>Optimises</dt><dd>Privacy on shared devices with no question in the common case.</dd>
+  <dt>Costs</dt><dd>Signing back in re-downloads walks. Photos kept only in the browser need saving first (until photos sync).</dd>
+  <dt>Fails when</dt><dd>Offline sign-out with unsaved walks: the step says so and keeps them unless the person chooses otherwise.</dd></dl>
+  <p class="source">Observed: Perplexity “clear… from this device. Synced queries are available upon signing back in”; SmartThings scopes device vs account.</p>
+</section>
+
+<section class="dir"><span class="verdict">Not chosen</span><h2>2B. Keep it, locked to its owner</h2>
+  <div class="phone"><div class="b">Sign out</div><div class="s">Signed out. Your walks stay here for next time.</div><div class="sheet"><div class="s">Next person: an empty guest space. Sam’s walks are still stored in this browser, hidden.</div></div></div>
+  <dl><dt>Moment</dt><dd>Signs out of their own phone and wants fast sign-in later.</dd>
+  <dt>Flow</dt><dd>Sign out → data stays under Sam’s key → next guest gets a separate space → Sam signs in and everything is instant, photos included.</dd>
+  <dt>Optimises</dt><dd>No loss of browser-only photos, no friction.</dd>
+  <dt>Costs</dt><dd>Sam’s walks and photos sit readable in a shared browser’s storage. Shares one ~5 MB quota. “Signed out but still here” is hard to explain.</dd>
+  <dt>Fails when</dt><dd>On a library or hotel computer, the data is left behind.</dd></dl>
+  <p class="source">Observed: WhatsApp web asks “Stay logged in on this browser” at sign-in, which is a related decision moved earlier.</p>
+</section>
+
+<section class="dir"><span class="verdict">Not chosen</span><h2>2C. Ask every time</h2>
+  <div class="phone"><div class="b">Sign out</div><div class="box">Keep your walks on this browser?</div><div class="b">Keep them here</div><div class="b risk">Remove them</div></div>
+  <dl><dt>Moment</dt><dd>Leaving; now asked a question about storage.</dd>
+  <dt>Flow</dt><dd>Sign out → choose Keep or Remove → signed out.</dd>
+  <dt>Optimises</dt><dd>The person decides.</dd>
+  <dt>Costs</dt><dd>A question most people can’t answer well (is this browser shared?), on every sign-out. A heading that’s a question breaks DESIGN.md.</dd>
+  <dt>Fails when</dt><dd>People pick Keep on shared devices out of fear of loss.</dd></dl>
+  <p class="source">Observed: Me+ “Logging out will remove your existing data from this device. Are you sure?” asks, but without a choice.</p>
+</section>
+
+<section class="dir"><span class="verdict">Rejected</span><h2>2D. Offer it to the next account</h2>
+  <div class="phone"><div class="s">Next person signs in…</div><div class="t">Walks from this browser</div><div class="box">Esplanade Sunset Loop · Sam’s</div><div class="b fill">Add to my account</div></div>
+  <dl><dt>Moment</dt><dd>Someone else signs in on the same browser.</dd>
+  <dt>Flow</dt><dd>Sam’s leftovers are offered to whoever comes next.</dd>
+  <dt>Optimises</dt><dd>Nothing is deleted.</dd>
+  <dt>Costs</dt><dd>Shows Sam’s walks, places and photos to another person, and can move them into that person’s account.</dd>
+  <dt>Fails when</dt><dd>Always, on any shared device. A privacy breach, not a trade-off.</dd></dl>
+  <p class="source">This is close to today’s behaviour for the next guest (QA D4).</p>
+</section>
+</div>
+</body></html>

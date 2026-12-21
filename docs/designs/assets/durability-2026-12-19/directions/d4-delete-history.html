@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Decision 4: delete my walk history (directions)</title><link rel="stylesheet" href="directions.css"></head>
+<body>
+<h1>Decision 4: “Delete my walk history”</h1>
+<p class="question">What does it delete, what does the confirmation promise, and what does another phone that was offline see later? Today the copy promises photo removal but logged walks and their uploaded photos stay (audit §1.4). Illustrative data.</p>
+<div class="row">
+
+<section class="dir is-pick"><span class="verdict">Recommended</span><h2>4A. Everything walked and saved, now, said precisely</h2>
+  <div class="phone"><div class="box">This deletes, from your account and every phone you’re signed in on: every walk (finished, ended early, logged) with its photos; favorites, rankings, saved walks, planned days, lists; walks you shared. Your account, name and friends stay. A phone that’s offline deletes them when it next connects. This can’t be undone.</div><div class="s">Download my walks first</div><div class="two"><div class="b risk">Delete my walk history</div><div class="b">Cancel</div></div></div>
+  <dl><dt>Moment</dt><dd>A deliberate fresh start, or a privacy clean-up.</dd>
+  <dt>Flow</dt><dd>Delete my walk history → in-place step (Cancel focused) → deleted everywhere it can reach now; others on reconnect.</dd>
+  <dt>Optimises</dt><dd>A promise that is literally true; one decision.</dd>
+  <dt>Costs</dt><dd>No recovery from a mistake beyond the download link and the two-step confirm.</dd>
+  <dt>Fails when</dt><dd>The account can’t be reached: nothing is deleted and it says so.</dd></dl>
+  <p class="source">Observed: Brave says what happens on other devices; SmartThings separates phone data from account data.</p>
+</section>
+
+<section class="dir"><span class="verdict">Not chosen</span><h2>4B. Choose what to delete</h2>
+  <div class="phone"><div class="t">Delete history</div><div class="s">☑ Walks and their photos</div><div class="s">☐ Favorites and saved walks</div><div class="s">☐ Planned days and lists</div><div class="s">☐ What you’ve hidden</div><div class="b risk">Delete selected</div></div>
+  <dl><dt>Moment</dt><dd>Wants to remove some kinds of data only.</dd>
+  <dt>Flow</dt><dd>A form of categories, then confirm.</dd>
+  <dt>Optimises</dt><dd>Precision.</dd>
+  <dt>Costs</dt><dd>More to read, more half-states to sync and test; per-walk delete already covers “just this one”.</dd>
+  <dt>Fails when</dt><dd>Someone unticks photos and thinks they’re gone.</dd></dl>
+  <p class="source">Observed: Opera “Clearing browser data” uses categories and a time range.</p>
+</section>
+
+<section class="dir"><span class="verdict">Not chosen</span><h2>4C. Delete with 30 days to restore</h2>
+  <div class="phone"><div class="box">Your walk history is hidden now and deleted for good on Jan 18. You can restore it until then.</div><div class="b">Restore my walk history</div></div>
+  <dl><dt>Moment</dt><dd>Deletes, then regrets it.</dd>
+  <dt>Flow</dt><dd>Delete → hidden everywhere → hard delete after 30 days; Restore until then.</dd>
+  <dt>Optimises</dt><dd>Forgiveness for mistakes and for someone else deleting on a shared device.</dd>
+  <dt>Costs</dt><dd>“Deleted” data is kept 30 more days, and the copy has to say so. A scheduled job and a restore path to build.</dd>
+  <dt>Fails when</dt><dd>Someone deletes for privacy and learns it’s still stored.</dd></dl>
+  <p class="source">Observed: Day One keeps entry versions you can restore (a different object, same instinct).</p>
+</section>
+</div>
+</body></html>

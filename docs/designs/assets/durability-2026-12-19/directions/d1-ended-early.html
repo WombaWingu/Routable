@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Decision 1: a walk ended early (directions)</title><link rel="stylesheet" href="directions.css"></head>
+<body>
+<h1>Decision 1: a walk that ends early</h1>
+<p class="question">Someone reached 2 of the 4 stops on a walk, then stopped. Or they stopped before the first stop. What is kept, how does it read, and can they come back to it? Wireframes are low-fidelity and use illustrative data.</p>
+<div class="row">
+
+<section class="dir is-pick"><span class="verdict">Recommended</span><h2>1A. Keep it and finish it</h2>
+  <div class="phone"><div class="map"></div><div class="t">You walked to Charles River Esplanade</div><div class="s">2 stops · 1 hr 10 min · From Esplanade Sunset Loop</div><div class="s">✓ Saved to your Boston</div><div class="box">Your favorite stop (the 2 reached)</div><div class="box">Your roll · 3</div><div class="b">Resume walk</div><div class="s">Delete this walk</div></div>
+  <dl><dt>Moment</dt><dd>Tired, cold or out of time; wants it to count without explaining.</dd>
+  <dt>Flow</dt><dd>End → the panel says what goes to Your Boston → End walk → the normal finish card, built from what really happened.</dd>
+  <dt>Optimises</dt><dd>No loss, no extra decision, an emotional close. Matches “an incomplete itinerary is not an incomplete experience”.</dd>
+  <dt>Costs</dt><dd>Short walks enter history; deleting is the person’s job (one quiet link).</dd>
+  <dt>Fails when</dt><dd>Ended by accident: Resume stays for 12 hours. Zero stops and nothing made: not kept, and the panel says so first.</dd></dl>
+  <p class="source">Observed: Strava keeps a 10-second run; Komoot keeps a 24-second, 0.37 mi hike, private by default; Apple Fitness shows real figures, even zeros.</p>
+</section>
+
+<section class="dir"><span class="verdict">Not chosen</span><h2>1B. Ask at the end</h2>
+  <div class="phone"><div class="map"></div><div class="sheet"><div class="t">Finished with this walk?</div><div class="s">2 stops · 1 hr 10 min</div><div class="b fill">Keep this walk</div><div class="b">Resume</div><div class="b risk">Don’t keep it</div></div></div>
+  <dl><dt>Moment</dt><dd>The same tired moment, now with a three-way choice.</dd>
+  <dt>Flow</dt><dd>End → sheet → Keep, Resume or Don’t keep → finish card or nothing.</dd>
+  <dt>Optimises</dt><dd>Explicit control; no unwanted entries.</dd>
+  <dt>Costs</dt><dd>A decision every time, and loss one tap away. A killed tab still needs a default.</dd>
+  <dt>Fails when</dt><dd>A fast tap on the wrong button destroys photos; the sheet trains people to dismiss it.</dd></dl>
+  <p class="source">Observed: AllTrails “Finished with your activity?” with Resume; Garmin (researcher’s citation, not seen on Mobbin) Save, Resume or Discard.</p>
+</section>
+
+<section class="dir"><span class="verdict">Not chosen</span><h2>1C. Pause instead of end</h2>
+  <div class="phone"><div class="map"></div><div class="t">Paused at Charles River Esplanade</div><div class="s">Pick up where you left off, any day this week</div><div class="b fill">Resume walk</div><div class="box">Your Boston: “Paused · Resume” at the top</div><div class="s">Closes itself after 7 days</div></div>
+  <dl><dt>Moment</dt><dd>Wants to finish the walk another day.</dd>
+  <dt>Flow</dt><dd>End → walk parks as Paused → Resume from Your Boston for 7 days → then it closes as walked.</dd>
+  <dt>Optimises</dt><dd>The Return loop: an open walk invites a second visit.</dd>
+  <dt>Costs</dt><dd>An open loop reads as an unfinished task (a denominator by another name). Time and stats spread over days. More states to build.</dd>
+  <dt>Fails when</dt><dd>Most people never come back, and Your Boston fills with stale pauses.</dd></dl>
+  <p class="source">Observed: Polarsteps keeps a trip “Now traveling” until its end date; AllTrails treats paused as a durable state.</p>
+</section>
+
+<section class="dir"><span class="verdict">Rejected</span><h2>1D. Only finished walks count (today)</h2>
+  <div class="phone"><div class="map"></div><div class="s">Toast: Walk ended at Charles River Esplanade · Resume</div><div class="box">Profile: 0 walks this month</div><div class="s">Home shows the first-run welcome again</div></div>
+  <dl><dt>Moment</dt><dd>Walked an hour; the app says nothing happened.</dd>
+  <dt>Flow</dt><dd>End → a 12-hour snapshot → gone.</dd>
+  <dt>Optimises</dt><dd>Nothing for the person; less to build.</dd>
+  <dt>Costs</dt><dd>Lost memories and photos. Breaks the founder’s rule.</dd>
+  <dt>Fails when</dt><dd>Every time someone stops early.</dd></dl>
+  <p class="source">Observed in this app today: current/walk-ended-*.png, current/profile-after-ended-*.png.</p>
+</section>
+</div>
+</body></html>

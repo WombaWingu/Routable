@@ -17,15 +17,16 @@ export function unproject([x, y], zoom) {
   return [Math.atan(Math.sinh(Math.PI * (1 - 2 * y / size))) * 180 / Math.PI, x / size * 360 - 180];
 }
 
-export function fitRoute(path, { width, height }) {
+// margin: total px kept clear across (x) and down (y); the defaults suit a whole-screen fit.
+export function fitRoute(path, { width, height }, { x: marginX = 120, y: marginY = 185 } = {}) {
   const points = path.map(point => project(point, 0));
   const xs = points.map(([x]) => x);
   const ys = points.map(([, y]) => y);
   const xMin = Math.min(...xs), xMax = Math.max(...xs);
   const yMin = Math.min(...ys), yMax = Math.max(...ys);
   const zoom = clamp(Math.log2(Math.min(
-    Math.max(100, width - 120) / (xMax - xMin),
-    Math.max(100, height - 185) / (yMax - yMin),
+    Math.max(100, width - marginX) / (xMax - xMin),
+    Math.max(100, height - marginY) / (yMax - yMin),
   )), MIN_ZOOM, 17);
   return { center: unproject([(xMin + xMax) / 2, (yMin + yMax) / 2], 0), zoom };
 }
