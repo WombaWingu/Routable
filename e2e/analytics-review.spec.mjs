@@ -292,9 +292,9 @@ test("M2: Next up is recorded a second after it's on screen; Right now and the w
   await expect.poll(shown).toEqual(["prompt_shown"]);
   await page.waitForTimeout(1500);
   expect(await shown()).toEqual(["prompt_shown"]);                        // the walk cards are further down still (S-2)
-  await page.mouse.move(200, 400);
-  for (let i = 0; i < 2; i++) await page.mouse.wheel(0, 200);           // as a finger scrolls the sheet
-  await expect(page.locator(".right-now-list")).toBeInViewport({ ratio: 0.5 });
+  // the first pick just above the tabs, the walk cards still under them: wheel steps end wherever the snap leaves them, some
+  // with a third of the first walk card showing, which is browsing
+  await above(page, ".right-now-list > li", 1);
   await expect.poll(shown).toEqual(["prompt_shown", "suggestions_shown"]);
   await seeWalks(page);
   await expect.poll(shown).toEqual(["prompt_shown", "suggestions_shown", "walks_browsed"]);
