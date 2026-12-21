@@ -268,7 +268,7 @@ Template for each entry: requirements · agents · research and sources · alter
 
 ### Op 66 · 2026-12-20 · The engineer fixes both reports' findings
 
-**The engineer** fixed all ten items on `feat/p0-sync` in `Routable-sync`: 11 commits, `9abafb6..a809d3b`, 17 files. Nothing is pushed, and m2 is still unapplied: it was edited in place under the same filename.
+**The engineer** fixed all ten items on `feat/p0-sync` in `Routable-sync`: 12 commits, `9abafb6..3719864`. The lead scanned them and pushed them; and m2 is still unapplied: it was edited in place under the same filename.
 - **Its results (not yet checked independently):**
   - `npm test` 682/682 and hook guards 7/7.
   - `npm run e2e` 368/368.
@@ -290,10 +290,10 @@ Template for each entry: requirements · agents · research and sources · alter
   - **Not in the list:** Welcome's delayed focus no longer moves a field already chosen. Under load a password could land in Email; QA's J8 failed 1 in 30 runs before the fix and passed 60 of 60 after.
 - **C7 didn't reproduce:** a guest who came by link and walked already skips Welcome, through the stored profile. A guard test keeps it that way.
 - **Edits to QA's files:** only the defect markers on the six tests whose defects are fixed.
-- **The engineer's question, decided by the lead:** "Walk this" on a Feed post goes through the editor, so the fixes had made it start as `made`. That would take the Feed's own call to action out of H4 and the gate's social row. The lead keeps `feed`: decision 28.3 is about an editor walk never inheriting the walk opened before it, and "Walk this" sets its own cue, as it did before. *Losing argument:* read literally, "a walk built in the editor counts as your own" covers it too. The user can overrule. The engineer is making the change with a test.
+- **The engineer's question, decided by the lead:** "Walk this" on a Feed post goes through the editor, so the fixes had made it start as `made`. That would take the Feed's own call to action out of H4 and the gate's social row. The lead keeps `feed`: decision 28.3 is about an editor walk never inheriting the walk opened before it, and "Walk this" sets its own cue, as it did before. *Losing argument:* read literally, "a walk built in the editor counts as your own" covers it too. The user can overrule. **Done in `3719864`:** a Walk this save starts as `feed`; every other way into the editor gives `made`, and a new test failed first with `made`. After this commit the engineer reports `npm test` 682/682, e2e 370/370 and the build passing. *Known limit:* restoring a cancelled Walk this draft starts as `made`. *Seen once:* `supabase/tests/sync-contract.test.mjs` T5c and T5d failed near midnight UTC, then passed in five reruns; QA is checking for a day-boundary cause.
 - **Class:** developed. Not independently reviewed, not deployed.
 
-**Next:** the critical reviewer and QA check the fixes. Then comes the production dry run of the edited m2, and then the user decides on m2 and an analytics-on deploy.
+**Now:** the critical reviewer and QA check `13dfba2..3719864` independently, in parallel. Then comes the production dry run of the edited m2, and then the user decides on m2 and an analytics-on deploy.
 
 ### Op 65 · 2026-12-20 · QA of the analytics wiring; the engineer starts on both reports
 
