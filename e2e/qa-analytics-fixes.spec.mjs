@@ -131,6 +131,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }
       expect(names.filter(name => ["walks_browsed", "suggestions_shown", "prompt_shown"].includes(name)), returning ? "returning" : "new").toEqual([]);
       // back on the list, it is seen once its walk cards are (review S-2, W-2): recorded then, once
       await page.getByRole("button", { name: "All walks" }).click();
+      // snap off, as a held finger: at 390×844 the sheet's snap takes seeWalks's 120 px wheel steps back to its rest
+      await page.evaluate(() => { document.documentElement.style.scrollSnapType = "none"; });
       await seeWalks(page);
       await expect.poll(async () => (await recorded(page, server)).filter(event => event.name === "walks_browsed").length, { timeout: 5000 }).toBe(1);
       await context.close();

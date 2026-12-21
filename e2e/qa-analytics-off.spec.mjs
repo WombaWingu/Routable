@@ -35,6 +35,7 @@ test("F1 analytics-off build: a share link, the Profile row and a tester code, D
   await expect(row.locator("> summary .usage-value")).toHaveText("Not sent");
   await row.locator("> summary").click();
   await expect(row.locator(".usage-state")).toHaveText("No usage data is sent from this browser, whatever you choose here.");
+  await expect(row.locator(".usage-body")).not.toContainText("usage data sent about you");   // W-5: none was sent, so none to delete
   await row.getByRole("group", { name: "Usage data" }).getByRole("button", { name: "Off", exact: true }).click();
   await expect(row.locator("> summary .usage-value")).toHaveText("Off");
   await row.locator(".usage-code > summary").click();
@@ -89,8 +90,9 @@ for (const [status, label] of [[200, "answers"], [503, "fails"]]) {
     await confirm.getByRole("button", { name: "Delete my walk history" }).click();
     const line = page.locator(".profile-feed > .plan-notice");
     await expect(line).toContainText("Your walk history is deleted from your account and this browser.");
-    test.info().annotations.push({ type: "the line", description: await line.textContent() });
     expect(erases).toHaveLength(1);
+    await page.waitForTimeout(1200);   // the erase has answered: on this build nothing about usage data joins the line (N3, decided)
+    await expect(line).toHaveText("Your walk history is deleted from your account and this browser.");
     expect(erases[0].body).toEqual({ p_install: null });
     expect(erases[0].auth).not.toMatch(/e2e-fake-publishable-key$/);                // the account's own token
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
