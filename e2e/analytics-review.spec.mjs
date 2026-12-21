@@ -411,3 +411,27 @@ test.describe("320×568", () => {
     await expect.poll(() => shown("walks_browsed")).toEqual([{ surface: "list", result_count: await page.locator(".route-cards > li").count(), filters_on: false }]);
   });
 });
+
+test.describe("390×844", () => {
+  test.use({ viewport: { width: 390, height: 844 } });                    // Right now is above the tabs at rest
+  test("S-3: the Log a past walk page covers the list: nothing under it is recorded, Tab never reaches it, and a second after it closes it is", async ({ page }) => {
+    const { server } = await usageServer(page);
+    await alreadyTold(page);
+    await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+    await page.goto("/");
+    await nav(page).getByRole("button", { name: "Profile" }).click();     // within the list's first second
+    await page.getByRole("button", { name: "Log a past walk" }).click();
+    await expect(page.locator(".app")).toHaveAttribute("data-page", "log");
+    await page.waitForTimeout(2500);
+    expect(named(await recorded(page, server), "suggestions_shown")).toEqual([]);
+    const reached = [];
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press("Tab");
+      reached.push(await page.evaluate(() => { const el = document.activeElement;
+        return el?.closest("#sheet, .map-panel") ? `${el.tagName} ${el.getAttribute("aria-label") ?? el.textContent.trim().slice(0, 30)}` : null; }));
+    }
+    expect(reached.filter(Boolean)).toEqual([]);
+    await nav(page).getByRole("button", { name: "Map" }).click();
+    await expect.poll(async () => named(await recorded(page, server), "suggestions_shown").map(props => props.surface)).toEqual(["right_now"]);
+  });
+});

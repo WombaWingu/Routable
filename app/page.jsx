@@ -2120,11 +2120,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (!shown) setDoneNote({ text: done, owed: erased ? null : owed, profile: true, key });
     else if (!erased) setDoneNote(note => note?.key === key ? { ...note, owed } : note); // gone already (Profile closed): stays gone
   }
-  const overlay = showProfile || showFeed || undefined;
+  // a page over the map and the sheet (Profile, the Feed, Log a past walk): what it covers is inert, for the keyboard,
+  // screen readers and the on-screen rule alike (review S-3)
+  const overlay = showProfile || showFeed || showLog || undefined;
   // the first-launch line's screen (screens spec §3.1): the list with no other status line up (what just happened goes
   // first), or a walk's page; never over Profile, Feed or Log, in Edit or directions, or while a walk is on or just done
   const listLineUp = linkWaiting || (walksStatus && walksStatus !== LOADING_WALKS) || (doneNote && !doneNote.profile);
-  const usageScreen = overlay || showLog || walkPhase ? null : view === "detail" && walk ? `walk:${walk.id}` : view === "list" && !listLineUp ? "list" : null;
+  const usageScreen = overlay || walkPhase ? null : view === "detail" && walk ? `walk:${walk.id}` : view === "list" && !listLineUp ? "list" : null;
   const peeking = sheetPeek && (walkPhase === "walking" || walkPhase === "arrived");
   // The browser's Back steps out one layer (a page like Profile, then the editor, then the walk) instead of leaving the
   // site, and an open walk is in the URL (?walk=id), so it can be bookmarked or reopened. Each layer opened pushes one
@@ -2200,7 +2202,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   return <main className="app" data-walk={walkPhase ?? undefined} data-sheet={peeking ? "peek" : undefined} data-page={showLog ? "log" : showProfile ? "profile" : showFeed ? "feed" : undefined}>
     {/* keyboard: the first Tab stop jumps past the map's controls to the walks */}
     <a className="skip-link" href="#sheet">Skip to the walks</a>
-    {/* inert under Profile (a modal page): screen readers and taps skip what it covers */}
+    {/* inert under Profile, the Feed or Log (a page over it): screen readers and taps skip what it covers */}
     <div className="map-panel" inert={overlay}>
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
       <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : null}
