@@ -638,7 +638,7 @@ test("AC-17: reduced motion: only opacity changes on the line, and the chevron t
   await expect(sentenceBox(page)).toBeVisible();
   expect(await page.locator(".usage-notice").evaluate(element => getComputedStyle(element).transitionProperty)).toBe("opacity");
   await notice(page).getByRole("button", { name: "See what’s sent" }).click();
-  expect(await page.locator("details.usage > summary svg").evaluate(element => getComputedStyle(element).transitionDuration)).toBe("0s");
+  expect(await page.locator("details.usage > summary svg:last-child").evaluate(element => getComputedStyle(element).transitionDuration)).toBe("0s");
 });
 
 for (const [w, h] of [[1280, 800], [844, 390]]) {
