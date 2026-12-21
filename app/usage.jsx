@@ -179,7 +179,7 @@ export function UsageRow({ openAtStart = false, signedIn, hasHistory }) {
       const body = row.current.querySelector(".usage-body");
       if (!body.contains(document.activeElement)) body.querySelector(".usage-state").scrollIntoView({ block: "nearest" });
     }}>
-    <summary><span>Usage data</span><span className="usage-value">{usage.state !== "on" ? "Off" : usage.sends ? "On" : "Not sent"}</span><Icon name="chevronDown" size={16}/></summary>
+    <summary><Icon name="send" size={20}/><span>Usage data</span><span className="usage-value">{usage.state !== "on" ? "Off" : usage.sends ? "On" : "Not sent"}</span><Icon name="chevronDown" size={16}/></summary>
     <UsageBody usage={usage} signedIn={signedIn} hasHistory={hasHistory}/>
   </details>;
 }
