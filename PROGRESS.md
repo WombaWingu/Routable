@@ -44,7 +44,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). It reaches the archive too: a photo taken while the cameo is up is filed as that colour and counted as caught (`app/plan-detail.jsx:297`, `lib/your-boston.mjs`; checked by the lead, Op 36). Never tried on a street | reviewer, researcher, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Developed; second review: m2 fit to apply, analytics-on after one more fix (Op 67) | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. **Reviewed (Op 33):** fit to switch on after three fixes. **Fixed (Op 35).** **Re-checked (Op 38):** fit to switch on once m2 is applied and the wiring and the iPhone check pass. **Op 42:** m2's production dry run passed. Its screens are designed (Op 45). Switching on waits for the wiring, applying m2 and a real-iPhone check. **Wiring finished (Op 60):** `feat/p0-sync`, `a9f9b73..fcb3de6`. **Wiring reviewed (Op 64): not ready to switch on.** Prompted starts count as self-prompted (M1), recommendation acceptance mixes surfaces (M2), returns after 30 minutes record no app open (S1), an analytics-off delete can show a false failure (S2), and a walk made in the editor inherits an origin (S3). **QA (Op 65):** privacy held everywhere it tested. It found five counting defects (D1–D5), two of them new: `api_usage` misses calls made while the session is read (D3), and reloading a walk records it as a link (D4). The engineer is fixing both reports' findings with decision 28. **Mobbin (Op 36):**
+| R11 | Analytics and H1–H6 framework | Developed; reviewed and QA'd twice: m2 fit to apply, analytics-on after one more pass (Op 67–68) | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. **Reviewed (Op 33):** fit to switch on after three fixes. **Fixed (Op 35).** **Re-checked (Op 38):** fit to switch on once m2 is applied and the wiring and the iPhone check pass. **Op 42:** m2's production dry run passed. Its screens are designed (Op 45). Switching on waits for the wiring, applying m2 and a real-iPhone check. **Wiring finished (Op 60):** `feat/p0-sync`, `a9f9b73..fcb3de6`. **Wiring reviewed (Op 64): not ready to switch on.** Prompted starts count as self-prompted (M1), recommendation acceptance mixes surfaces (M2), returns after 30 minutes record no app open (S1), an analytics-off delete can show a false failure (S2), and a walk made in the editor inherits an origin (S3). **QA (Op 65):** privacy held everywhere it tested. It found five counting defects (D1–D5), two of them new: `api_usage` misses calls made while the session is read (D3), and reloading a walk records it as a link (D4). The engineer is fixing both reports' findings with decision 28. **Mobbin (Op 36):**
 <br>- the switch and the code row can't live in the Profile footer, which shows only once there's history;
 <br>- the switch has four states;
 <br>- never say "anonymous" | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
@@ -265,6 +265,54 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 68 · 2026-12-21 · QA's second pass: ready for an internal analytics-on deploy once m2 is applied
+
+**The quality engineer** re-tested the fixes (`13dfba2..3719864`), mocked throughout.
+- **Committed:** `ea07172` on `feat/p0-sync`: the report `docs/reviews/2026-12-20-qa-analytics-fixes.md`, and new tests in `qa-analytics-fixes` (28), `qa-analytics-views` (2) and `qa-analytics-off` (F2). The lead scanned the commit and pushed it.
+- **Verdict:**
+  - Internal deploy with analytics on: ready once m2 is applied, with a select-only check afterwards that `log_events` accepts this client's events, and an iPhone pass in the first week.
+  - Closed beta and public: not yet.
+- **Confirmed fixed with QA's own tests:** D1–D5, and the review's M1, M2, S1, S2 and S3.
+  - Acceptance on PGlite counts exactly 4 accepted over 14 shown on QA's rows.
+  - Nothing is recorded during a walk link's flash, under Profile or in a hidden tab.
+  - Decisions 1–5 hold, and an old-format `history_deleted` with counts is refused.
+- **Acceptance criteria:** AC-1, AC-10, AC-22 and AC-39 went from partial to verified.
+- **No regressions:** Welcome's focus, and the sheet's first-load rest and snapping.
+- **Data per journey fell.** For example, a walk link with two reloads went from 11 events to 5, because the list's flash no longer counts. First-load JS grew 0.8 KB (+0.2%).
+- **Results:**
+  - e2e: 402/402 as expected.
+  - Build passes.
+  - 4 of 4 production-build checks pass.
+  - `npm test`: 682/682 in 3 of 5 runs. The other 2 failed T5c and §8.2.
+- **The sync flake (N1), cause found:** a write and the reset in the same millisecond, not the day boundary. `applyReset` keeps an item when `t >= T`. With a 25 ms coarse clock it failed 10 of 12 runs. Fix the test (a few ms between the write and the delete, P7-1 too), not the product: a tie that keeps the item never loses a memory.
+- **New findings:**
+  - **N2:** the same aria fault as the review's W-8.
+  - **N3:** on the off build, a failed erase still mentions usage data.
+  - **N4:** a Walk this edit that's cancelled and then brought back saves as `made`.
+- **Decided by the lead:**
+  - N3: no usage-data sentence on the off build, following decision 28.1.
+  - N4: a restored Walk this draft keeps `feed`. It is the same edit brought back, not another way into the editor.
+  - N1 and N2: fix them.
+- **The next engineer pass** (queued until the five-hour usage window resets at 01:30 UTC; it was at 92%):
+  - M-1: "Start with 2 stops" starts as `made`, with no suggestion open recorded, plus an F13 row.
+  - S-2: `walks_browsed` observes the walk cards.
+  - S-3: the Log page covers the list (`overlay`, inert), and the spec says "under any page".
+  - W-1: the last observer entry wins, a fresh second after a covering page closes, and the tab bar is re-measured on resize.
+  - W-2: shown means at least half of a surface's first card has been in view for a second.
+  - W-3: `made` (and any new origin) goes into `lib/walk-session.mjs`.
+  - W-4: one scope source for the delete funnel.
+  - W-5 with N3: the off build's Usage row and failed-erase line drop the usage-data sentence, and AC-36 is updated.
+  - W-6: spec housekeeping.
+  - W-7: a per-install secret in the hash of suggested walks' ids. It's never sent and is replaced when usage data is deleted.
+  - W-8/N2: `aria-controls` only when the panel exists.
+  - N4: a restored Walk this draft keeps `feed`.
+  - N1: the test-timing fix.
+  - Waiting on the user (asked 20 Dec): S-1, where the recommendation is `feed_pick` for the Feed's curated picks, counted as recommendations (with `suggestions_shown {surface: feed}`) and not social, with m2's list and the view updated; and S-4, where the recommendation is that a reload within 30 minutes continues the app open (the session kept in sessionStorage).
+- **Ports:** another checkout, `Routable-replay` (`feat/journey-replay`, not started by this session), holds :3299, and earlier held :3297 and :3298. Agents check that a port is free before using it.
+- **Class:** developed; reviewed twice and QA'd twice. Not deployed.
+
+**Then:** a check of that pass (QA, plus a focused review). Then the production dry run of m2, with select-only checks that none of it exists yet. Then the user's yes on m2, the tester lists and an internal analytics-on deploy.
 
 ### Op 67 · 2026-12-20 · The second review: m2 fit to apply; one fix before analytics goes on
 
