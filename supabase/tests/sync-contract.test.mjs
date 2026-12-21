@@ -409,7 +409,7 @@ async function waitingAdd(redeem, { before } = {}) {
   const laptop = device(s), phone = device(s, { storage, flushers: [() => redeemPending({ client: phone.client, store: phone.store, guest })] });
   phone.store.write("fav:seen", { value: {} });
   await phone.sync.syncOnce();
-  await before?.(laptop);
+  if (before) { await before(laptop); await apart(); }   // the delete before the Add, by the clock too (V-5)
   const real = phone.client.rpc;
   phone.client.rpc = (name, args) => (name !== "redeem_guest_claim" ? real(name, args) : { then: (res, rej) => (async () => {
     if (redeem === "lost") await real(name, args);
