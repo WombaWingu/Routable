@@ -294,7 +294,7 @@ Template for each entry: requirements · agents · research and sources · alter
   - N3: no usage-data sentence on the off build, following decision 28.1.
   - N4: a restored Walk this draft keeps `feed`. It is the same edit brought back, not another way into the editor.
   - N1 and N2: fix them.
-- **The next engineer pass** (queued until the five-hour usage window resets at 01:30 UTC; it was at 92%):
+- **The next engineer pass** (started at 01:31 UTC, after the five-hour usage window reset; weekly usage 65%):
   - M-1: "Start with 2 stops" starts as `made`, with no suggestion open recorded, plus an F13 row.
   - S-2: `walks_browsed` observes the walk cards.
   - S-3: the Log page covers the list (`overlay`, inert), and the spec says "under any page".
