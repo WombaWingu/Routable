@@ -28,7 +28,7 @@ async function walkAll(page) {
 async function toLogDetails(page) {
   await page.goto("/");
   await page.getByRole("button", { name: "See the walks" }).click();
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
   await page.getByRole("button", { name: "Log a past walk" }).click();
   await page.getByRole("textbox", { name: "Name your walk" }).fill("Harbor loop");
   await page.getByRole("textbox", { name: "1. Starting place" }).fill("Boston Common");
@@ -88,7 +88,7 @@ const surfaces = {
   "profile picture refused": async page => {
     await signIn(page);
     await page.goto("/");
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
     await page.getByRole("button", { name: "Edit profile" }).click();
     await page.locator(".profile-avatar-upload input[type=file]").setInputFiles(heic);
     await expect(page.getByRole("alert").filter({ hasText: /HEIC/ })).toBeVisible();

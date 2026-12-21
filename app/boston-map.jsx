@@ -39,7 +39,7 @@ function PopularPin({ stop, number = null, x, y, selected = false, done = false,
   </button>;
 }
 
-export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null }) {
+export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null, marked = null, justMade = null }) {
   const element = useRef(null);
   const theme = useResolvedTheme();
   const ROUTE_THEME = routeTheme(theme); // day or night route colors
@@ -234,13 +234,14 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
             strokeWidth={casingWeight + extraWeight} strokeLinejoin="round" strokeLinecap="round"/>)}
           <polyline points={points} fill="none" stroke={ROUTE_THEME.casing} strokeOpacity={opacity}
             strokeWidth={casingWeight} strokeLinejoin="round" strokeLinecap="round"/>
-          <polyline points={points} fill="none" stroke={ROUTE_THEME.line} strokeOpacity={opacity}
+          <polyline className={justMade?.id === id ? "route-made" : undefined} pathLength="1" points={points} fill="none" stroke={ROUTE_THEME.line} strokeOpacity={opacity}
             strokeWidth={ROUTE_THEME.lineWeight + boost} strokeLinejoin="round" strokeLinecap="round"/>
           <polyline className="route-hit" data-map-ui points={points} fill="none" stroke="transparent" strokeWidth="24"
             onClick={() => onOpenWalk?.(id)}/>
         </g>;
       })}
     </svg>
+    {marked && <span key={marked.join()} className="place-halo" aria-hidden="true" style={{ left: screen(marked)[0], top: screen(marked)[1] }}><i/></span>}
     {gps && <span className="gps" style={{ left: gps[0], top: gps[1] }} title="Your location" />}
     {places.map(place => {
       const [x, y] = screen(place.point);

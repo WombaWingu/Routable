@@ -19,7 +19,7 @@ test("a finished walk replays from the finish card, pauses, skips to the end and
   const google = [];
   page.on("request", request => { if (/googleapis|maps\.google|gstatic/.test(request.url())) google.push(request.url()); });
   await walkAll(page);
-  await page.getByRole("button", { name: "Replay the walk" }).click();
+  await page.getByRole("button", { name: "Replay your journey" }).click();
   await expect(replay(page)).toBeVisible();
   await expect(replay(page)).toContainText("Esplanade Sunset Loop");
 
@@ -44,13 +44,13 @@ test("a finished walk replays from the finish card, pauses, skips to the end and
 
   await page.goBack();
   await expect(replay(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Replay the walk" })).toBeVisible(); // back on the finish card, not further
+  await expect(page.getByRole("button", { name: "Replay your journey" })).toBeVisible(); // back on the finish card, not further
   expect(google).toEqual([]);
 });
 
 test("rapid opening and closing leaves one replay at most and the page usable", async ({ page }) => {
   await walkAll(page);
-  const open = page.getByRole("button", { name: "Replay the walk" });
+  const open = page.getByRole("button", { name: "Replay your journey" });
   for (let i = 0; i < 3; i++) {
     await open.click();
     await expect(replay(page)).toBeVisible();
@@ -67,7 +67,7 @@ test("rapid opening and closing leaves one replay at most and the page usable", 
 test("with reduced motion the replay holds a still frame and still reaches every control", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
   await walkAll(page);
-  await page.getByRole("button", { name: "Replay the walk" }).click();
+  await page.getByRole("button", { name: "Replay your journey" }).click();
   await expect(replay(page)).toHaveAttribute("data-still", "true");
   const camera = () => page.locator(".replay-camera").getAttribute("transform");
   const first = await camera();
@@ -84,8 +84,8 @@ test("with reduced motion the replay holds a still frame and still reaches every
 test("Escape closes the replay and leaves Profile open under it", async ({ page }) => {
   await walkAll(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Profile" }).click();
-  const replayIt = page.getByRole("button", { name: "Replay the walk" });
+  await page.getByRole("button", { name: "Me", exact: true }).click();
+  const replayIt = page.getByRole("button", { name: "Replay your journey" });
   await expect(replayIt).toHaveAccessibleDescription("Esplanade Sunset Loop");
   await replayIt.click();
   await expect(replay(page)).toBeVisible();
@@ -111,7 +111,7 @@ test("a skipped stop is never named or counted in the replay", async ({ page }) 
     if (await finish.isVisible()) { await finish.click(); break; }
     await page.getByRole("button", { name: /^Walk to / }).click();
   }
-  await page.getByRole("button", { name: "Replay the walk" }).click();
+  await page.getByRole("button", { name: "Replay your journey" }).click();
   await expect(page.locator(".replay-stop")).toHaveCount(3);
   await page.getByRole("slider", { name: "Replay position" }).focus();
   for (let i = 0; i < 12; i++) { // every chapter: the skipped stop's name never comes up
@@ -125,16 +125,16 @@ test("a skipped stop is never named or counted in the replay", async ({ page }) 
 test("if the replay's code can't load, the page stays and says so", async ({ page }) => {
   await page.route(/journey-replay/, route => route.abort()); // offline, or a tab older than the last deploy
   await walkAll(page);
-  await page.getByRole("button", { name: "Replay the walk" }).click();
+  await page.getByRole("button", { name: "Replay your journey" }).click();
   const failed = page.getByText("The replay didn’t load. Check your connection and try again.");
   await expect(failed).toBeVisible();
-  await expect(page.getByRole("button", { name: "Replay the walk" })).toBeVisible(); // the finish card is still there
+  await expect(page.getByRole("button", { name: "Replay your journey" })).toBeVisible(); // the finish card is still there
   await expect(failed).toHaveCount(0, { timeout: 6000 });
   await page.unroute(/journey-replay/);
   // the next tap tries again: it opens, or (dev's chunk loader remembers a failed chunk) says so again; never a broken page
-  await page.getByRole("button", { name: "Replay the walk" }).click();
+  await page.getByRole("button", { name: "Replay your journey" }).click();
   await expect(replay(page).or(failed)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Replay the walk" })).toBeAttached();
+  await expect(page.getByRole("button", { name: "Replay your journey" })).toBeAttached();
 });
 
 // The social journey: finish a walk signed in, share it with friends, and a friend replays it from their Feed. What goes
@@ -196,7 +196,9 @@ test("a walk shared with friends replays in a friend's Feed from the share alone
   await friend.goto("/");
   await friend.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: /^Feed/ }).click();
   const card = friend.locator(".share-card").filter({ hasText: "Esplanade Sunset Loop" });
-  await card.getByRole("button", { name: "Replay the walk" }).click();
+  await card.getByRole("button", { name: "Open Esplanade Sunset Loop" }).click(); // the card grows into the walk's page
+  const walk = friend.getByRole("dialog", { name: "Esplanade Sunset Loop", exact: true });
+  await walk.getByRole("button", { name: "Replay the walk" }).click();
   const dialog = friend.getByRole("dialog", { name: "Replay of Esplanade Sunset Loop" });
   await expect(dialog).toBeVisible();
   await friend.getByRole("slider", { name: "Replay position" }).focus();
@@ -209,13 +211,15 @@ test("a walk shared with friends replays in a friend's Feed from the share alone
   expect(leaks).toEqual([]);
   await friend.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(friend.getByRole("heading", { name: "Feed" })).toBeVisible(); // the Feed is still there under it
+  await expect(walk).toBeVisible(); // still there under it, and the Feed under that
+  await friend.keyboard.press("Escape");
+  await expect(friend.getByRole("heading", { name: "Feed" })).toBeVisible();
   await context.close();
 });
 
 test("at the ending, a tap on the walk and Space on the notes or the date box never restart the replay", async ({ page }) => {
   await walkAll(page);
-  await page.getByRole("button", { name: "Replay the walk" }).click();
+  await page.getByRole("button", { name: "Replay your journey" }).click();
   await page.getByRole("slider", { name: "Replay position" }).focus();
   await page.keyboard.press("End");
   const again = page.getByRole("button", { name: "Watch again" });

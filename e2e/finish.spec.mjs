@@ -17,7 +17,7 @@ async function walkAll(page) {
 // "this phone" is for an account's walk waiting to get online (durability spec, section 11).
 test("a guest finishes a walk with no photo and is told it lives in this browser", async ({ page }) => {
   await walkAll(page);
-  await expect(page.locator(".finish-saved")).toHaveText("Saved in this browser only. Sign in to keep it on all your devices.");
+  await expect(page.locator(".finish-saved")).toHaveText("Saved, and only this browser can open it. Sign in to keep it on all your devices.");
   await expect(page.locator(".finish-saved")).not.toContainText("Saved to your Boston"); // never claims a sync that didn't happen
 });
 
@@ -34,9 +34,9 @@ test("the finished walk is in history once, and survives a reload", async ({ pag
   await page.reload();
   await expect.poll(count).toBe(1);
   await page.goto("/"); // the walk's own page hides the tab bar
-  await page.getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Me", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "You" }).getByRole("button", { name: "Esplanade Sunset Loop" })).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "You" })).toContainText("saved in this browser only");
+  await expect(page.getByRole("dialog", { name: "You" })).toContainText("only this browser can open your walks");
 });
 
 test("a reload mid-walk comes back to the same stop, still walking", async ({ page }) => {
@@ -50,10 +50,10 @@ test("a reload mid-walk comes back to the same stop, still walking", async ({ pa
   await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
 });
 
-test("a finished walk can be deleted from Profile and stays deleted after a reload", async ({ page }) => {
+test("a finished walk can be deleted from Me and stays deleted after a reload", async ({ page }) => {
   await walkAll(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Me", exact: true }).click();
   await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: "Esplanade Sunset Loop" }).click();
   page.on("dialog", dialog => dialog.accept());
   for (let i = 0; i < 2; i++) { // a two-tap confirm, or one tap and a browser confirm
@@ -68,8 +68,8 @@ test("a finished walk can be deleted from Profile and stays deleted after a relo
 test("Download my walks gives readable JSON with the walk; Delete my walk history empties it", async ({ page }) => {
   await walkAll(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Profile" }).click();
-  const you = page.getByRole("dialog", { name: "You" });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const you = page.getByRole("dialog", { name: "Settings" });
   const [download] = await Promise.all([page.waitForEvent("download"), you.getByRole("button", { name: "Download my walks" }).click()]);
   const json = JSON.parse(await (await download.createReadStream()).toArray().then(parts => Buffer.concat(parts).toString()));
   expect(json.profile.completions.map(item => item.walkId)).toContain("esplanade-sunset-loop");
@@ -83,8 +83,8 @@ test("Download my walks gives readable JSON with the walk; Delete my walk histor
 
 test("where the walk is kept is said above the fold on a phone", async ({ page }) => {
   await walkAll(page);
-  const box = await page.locator(".finish-saved").boundingBox();
-  expect(box.y + box.height).toBeLessThan(page.viewportSize().height - 80); // above the Done / Share bar
+  // where it comes to rest: the finish rises into place first
+  await expect.poll(async () => { const box = await page.locator(".finish-saved").boundingBox(); return box.y + box.height; }).toBeLessThan(page.viewportSize().height - 80); // above the Done / Share bar
 });
 
 // F3 and N9 (durability spec §9.5, 2026-12-19): signed in, but the account can't be reached. "Saving to your

@@ -7,20 +7,26 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = Number(process.env.E2E_PORT ?? 3197);
 const SUPABASE_URL = process.env.E2E_SUPABASE_URL ?? "https://e2e.supabase.invalid"; // the same default as e2e/test.mjs
 
+const server = (port, dist, flags = {}) => ({
+  command: `npx next dev -p ${port}`,
+  url: `http://localhost:${port}`,
+  reuseExistingServer: false,
+  timeout: 120_000,
+  env: { NEXT_DIST_DIR: dist, NEXT_PUBLIC_GOOGLE_MODE: "mock", NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "e2e-fake-publishable-key", ...flags },
+});
+
+const LIVE = { NEXT_PUBLIC_LOBBIES: "on", NEXT_PUBLIC_SHARE_PHOTOS: "on", NEXT_PUBLIC_EVENTS: "on" };
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
   use: { baseURL: `http://localhost:${PORT}`, ...devices["iPhone 13"], browserName: "chromium", trace: "retain-on-failure" },
-  webServer: {
-    command: `npx next dev -p ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-    env: {
-      NEXT_DIST_DIR: ".next-e2e",
-      NEXT_PUBLIC_GOOGLE_MODE: "mock",
-      NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL,
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "e2e-fake-publishable-key",
-    },
-  },
+  // Two builds of the app: the one everything else is tested on has the switches production has today (friends' walks,
+  // photos on shares, events; checked 20 Dec 2026), and "social" (its own port and build folder) has the social features on
+  // as well, over the real migrations (e2e/social-db.mjs).
+  projects: [
+    { name: "app", testIgnore: /social\.spec/ },
+    { name: "social", testMatch: /social\.spec/, use: { baseURL: `http://localhost:${PORT + 1}` } },
+  ],
+  webServer: [server(PORT, ".next-e2e", LIVE), server(PORT + 1, ".next-e2e-social", { ...LIVE, NEXT_PUBLIC_SOCIAL: "on" })],
 });

@@ -6,13 +6,13 @@
 // GPS fixes and the eased camera live in refs; React only hears about coarse state (mode, status).
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { reducedMotion } from "./motion";
 import {
   cameraHeading, easeCamera, followZoom, lookAheadCenter, markerAngle, nextQuality, settled, walkerCourse, FOLLOW_ZOOMS,
 } from "../lib/nav-camera.mjs";
 
 const ORIENTATION_KEY = "routable.navOrientation.v1";
 const WRITE_EVERY_MS = 33;
-const reducedMotion = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
 function walkerGlyph() {
   const span = document.createElement("span");

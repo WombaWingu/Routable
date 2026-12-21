@@ -17,6 +17,9 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   Why: the light theme stays unchanged; the dark one keeps the harbor identity and holds the same contrast targets (New features/Routable_Dark_Mode_Colour_Strategy.docx).
 - **The map has its own dark palette (`DARK_MONO_STYLE`, `ROUTE_THEMES.dark` in `lib/map-style.mjs`), never `invert()` or an overlay: that would flip the route, photos and T colors.**
 
+- **Illustrations have their own palette, `--art-*` (mint, amber, rose, ultramarine and lagoon over cream and night), used only inside drawings (`app/boston-art.jsx`).** They are original, flat, cut-paper scenes of Boston; dark mode is the same city at dusk with its windows lit. Controls, text and states never use an `--art-*` colour. A drawing also stands in for a Google photo that hasn't loaded, was refused or is over the cost ceiling, so a card is never a black or grey box.
+  Why: lagoon stays the brand; the drawings bring the warmth without giving four more colours a meaning in the interface.
+
 ## Tokens
 
 - **Colors and font sizes come from the tokens on `:root` in `app/styles.css`. No raw hex colors or font sizes anywhere else in the stylesheet.**
@@ -35,6 +38,16 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   Why: /design-taste-frontend's type floor; 12px chips and spaced capitals were hard to read outdoors.
   <!-- 2026-12-02: "using /design-taste-frontend rules critique the whole app … implement ALL" -->
 - **Grey text (`--muted`) is at least 7:1 on white and on the cream.** Why: grey carries whole sentences in this app.
+
+## Logo and opening (`lib/brand.mjs`, `app/logo.jsx`)
+
+- **The logo is City Thread: "ow" written as one continuous line, with "ontheway" under it or beside it.** The line is one path in `lib/brand.mjs`, and every other file is made from it with `node scripts/brand.mjs`: `public/brand/` (logo, wide logo, symbol and wordmark, each for light, for dark, in black and in white) and the app icons. Never redraw, close, split, outline or recolour the line.
+  Why: every journey is part of a larger story, and the mark says it in one stroke.
+  <!-- 2026-12-21: "every journey is part of a larger story"; "Do not redesign the approved logo without justification" -->
+- **On light the line is Lagoon (`--accent`), on dark `--accent-on-dark`; the word is `--ink`. App icons are the cream line on a Lagoon tile.** `--logo` carries the switch. Black and white versions are for one-colour printing only.
+- **The app opens with the line drawing itself, then the name: 1.8 s in all, and it never holds the app back.** It's plain CSS in the page's first HTML, so it runs while the app loads. The moment the app is ready the opening lets taps through and fades over `--dur-base`, wherever the line had got to. On the welcome screen the logo carries on from that point.
+  Why: a loading screen people wait for anyway may as well say who this is. One that makes them wait is a cost.
+- **The same stroke belongs to a walk only when a walk is made, finished or retold:** the line of a walk you've just made draws once on the map, the finish card draws the walk, and at the end of a replay the line becomes the logo's. All use `thread-draw` and `--ease-thread` (on Google's map, the nearest curve in code). Nothing people see many times a day draws itself. With less motion every line is simply there.
 
 ## Motion
 
@@ -55,6 +68,16 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
 - **Lists people scroll many times a day (walks, places, stops) never stagger in. Content that arrives once after a wait may: shared walks in the Feed rise 8px over `--dur-moderate`, the first five `--stagger` apart, then all at once; a reduced-motion fade only. Nothing waits on it to be tapped.**
   Why: motion on something seen tens of times a day makes the app feel slower; an arrival after "Loading…" is seen once and reads as the content landing.
 
+- **Things keep their place when you act on them.** One pattern per relationship, all interruptible, none of them delaying the action:
+  - A list row joins, leaves or moves by sliding from where it was (`app/flip-list.jsx`, `--dur-moderate`); while a stop is dragged its neighbours make room. A stop that has just joined glows once.
+  - Opening a walk carries the card's own title to the page's title; Back returns to the same scroll position, with focus on the same card.
+  - A marker you opened keeps its halo after the place card closes, so the map still shows where you were.
+  - A photo opens from its thumbnail and goes back to it (`app/photo-viewer.jsx`); a swipe down, Escape and Back close it, and nothing under it.
+  - Active walking gets none of this: only the instruction changes.
+  Why: the eye follows the object, so nobody has to work out where they are.
+- **A finish is saved before anything moves.** The walk is written first, in the same tap; the card, the drawing and the shared-route count come after. A second tap finds nothing left to finish.
+- **On phones the map runs under the sheet's rounded corners (`--sheet-tuck`), never up to its edge.** Why: a corner with nothing behind it shows the page's own colour as a dark notch.
+
 ### Journey Replay (`app/journey-replay.jsx`, `lib/replay.mjs`)
 
 - **Every frame is a pure function of time: `lib/replay.mjs` turns a finished walk into a timeline of beats (opening, depart, leg, stop, photo, reflect, city) and gives the camera, the drawn length and the featured photo for any moment. The component runs one rAF loop that writes transforms and opacity straight to the DOM; React renders only when the beat changes.**
@@ -67,18 +90,19 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
 - **The story is AllTrails-quiet and Lapse-warm: the title and "Saturday afternoon · Dec 19" over dimmed Boston; the line draws at street level with a soft light at its head; each stop gets a card for a beat; each photo arrives as a print that develops (blur and grey to sharp) and then pins small to its place; the camera pulls back to the whole walk, then to every walk this person has done, in green. Facts wait for the end. The light wash follows the time of day the walk finished.**
   Why: the Mobbin study (AllTrails recap, Lapse, Retro, Apple Fitness): stats up front make a memory a report; photos feel like memories when they arrive as objects.
 - **Controls never hide: play/pause and close at the top (44px), a scrubber with a tick per chapter, Space/K, ←/→ by chapter, Home/End; Escape and Back close the replay and nothing under it. Focus moves to Watch again at the end and back to the button that opened it on close. The end panel scrolls rather than covering Close (big text, a phone on its side). The end offers Watch again, Share with friends (signed in, social ready; it opens the existing share sheet, so the walk's own privacy rules apply) and Make a postcard (below).**
-- **A friend's shared walk replays from the Feed ("Replay the walk" on a share card) from the share alone (`storyFromShare`): its title, area, named stops in order, the day it was shared and its one shared photo, if any, in the roll (a shared photo has no location, so it's never pinned). The line is drawn stop to stop. Nothing else of theirs is looked up, nothing of yours is mixed in (no Your Boston, no city beat), and there is no postcard: it ends on Watch again and Walk this. A share itself carries only the stops reached, never a skipped one.**
+- **A friend's shared walk replays from the Feed ("Replay the walk" on a shared walk's page) from the share alone (`storyFromShare`): its title, area, named stops in order, the day it was shared and its one shared photo, if any, in the roll (a shared photo has no location, so it's never pinned). The line is drawn stop to stop. Nothing else of theirs is looked up, nothing of yours is mixed in (no Your Boston, no city beat), and there is no postcard: it ends on Watch again and Walk this. A share itself carries only the stops reached, never a skipped one.**
 - **The postcard is previewed before it goes anywhere: "Make a postcard" opens the picture as it will be, with "Show the date" off by default (the date only, never the part of the day) and Share (or Save image where the phone can't share files) and Back. Two compositions at 1080×1350: with photos, the walk whole across the top and a row of up to three of your prints under it, never over it; without, the walk large with its first and last stops named. Both: the city's other walks faint behind, rings for planned stops, the area (or the date) over the title, the facts under it, "ontheway." at the top.**
 - **The ending is the walk: as the end panel arrives, the camera eases (340 ms; at once under reduced motion) the whole walk, or the walk among your others, into the space between the top buttons and the panel's words, measured again when the phone turns or the notes open; the pinned prints fade, since the roll below has them; the title moves from where the reflection left it into the panel instead of blinking. A tap on the walk at the end does nothing; Space on a control is that control's.**
 - **Under reduced motion the replay is a still frame: the whole walk, every stop, photos fading in at their pins, captions changing without movement. The scrubber and keys still move through the chapters.**
-- **Entry: a "Replay the walk" button with the walk's sketch, on the finish card, on a past walk, on a walked plan and on Profile's activity cards. Its sketch is the shared element of a view transition into the replay where the browser supports it. The button preloads the replay chunk (18 KB, 7 KB gzipped, in the production build) and the page renders it without a Suspense round once it's here, so the transition sees the replay's first frame. If the chunk can't load, an error boundary says "The replay didn’t load…" for 4 s and closes, and the page under it stays; the next tap asks for the chunk again (checked against the production export). No Google call anywhere: the backdrop is the app's own city lines, T lines and area names.**
+- **Entry: "Replay your journey" on your own walks; "Replay the walk" stays on a friend's share. On the finish card it is the opening picture (`.replay-hero`): the walk draws itself once, beside the button's words. It never plays the replay by itself. On a past walk, on a walked plan and on Me's activity cards it is a button with the walk's sketch. Its sketch is the shared element of a view transition into the replay where the browser supports it. The button preloads the replay chunk (18 KB, 7 KB gzipped, in the production build) and the page renders it without a Suspense round once it's here, so the transition sees the replay's first frame. If the chunk can't load, an error boundary says "The replay didn’t load…" for 4 s and closes, and the page under it stays; the next tap asks for the chunk again (checked against the production export). No Google call anywhere: the backdrop is the app's own city lines, T lines and area names.**
 
-- **Motion libraries have one job each: GSAP for a rare authored moment (the color cameo's entrance, the sign-in's walk drawing) and for driving Lenis; Lenis only for desktop wheel scroll inside Profile; Vanta WAVES on three.js only on the Profile cover, loaded when Profile opens; plain three.js only for the sign-in background (`app/welcome-scene.jsx`: every walk on the dark harbor, one drawn at a time in route-glow). None of them run on the map sheet (its page-scroll snapping is native); under reduced motion they show one still frame or nothing.**
+- **Motion libraries have one job each: GSAP for a rare authored moment (the color cameo's entrance, the sign-in's walk drawing); plain three.js only for the sign-in background (`app/welcome-scene.jsx`: every walk on the dark harbor, one drawn at a time in route-glow). Neither runs on the map sheet (its page-scroll snapping is native); under reduced motion they show one still frame or nothing.** Lenis and Vanta left with the old Profile cover (2026-12-20); everything else is CSS or Web Animations.
+- **Less motion can be chosen in Settings, whatever the phone says (`lib/motion-choice.mjs`): it switches the same `prefers-reduced-motion` rules on. So a new movement needs no second variant, and JavaScript asks `reducedMotion()` (`app/motion.js`), never `matchMedia`.**
   Why: the research arc (2026-12-03) keeps the phone a companion, not the activity; heavy effects stay where nobody is navigating.
 
 ## Walking
 
-- **Bottom nav is Map | Feed | Profile. Starting a walk is Map's (Near me, Pick a place); logging a past walk is in Profile's Activity ("Log a past walk").**
+- **Bottom nav is Map | Feed | Me | Settings, and each is one page over the map; they never stack. Starting a walk is Map's (Near me, Pick a place); logging a past walk is in Me, beside Journeys ("Log a past walk").**
   Why: one canonical start; the old center Log button asked people to choose between two starts before they knew which fit.
 - **Who's coming is one control, "Walking with" (Solo / Date / Friends / Family): a single picker chip on the "Find a walk" heading's line, before Near me / Pick a place. It ranks the walk list and the suggestions; it is never also a filter.**
 - **The day is one "Today" picker chip beside Open now in the walk list's header, not a row of day chips. Another day's start time and hours note sit right under it. Above the first walk card: the heading, Near me / Pick a place, search with Filters, and the list header; nothing else, with two exceptions: on the day you picked for a walk, one "Today" row above the heading; and "Right now", one swipeable row of at most three walks under Near me / Pick a place, each with its label and the reason it's there (from a real signal: company, what you've liked, hours), never shown when nothing fits.**
@@ -88,7 +112,7 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   Why: a city isn't a checklist you can fail (research report, P2/P3); `lib/design-rules.test.mjs` checks the new screens.
 - **A walk's finish ends with "From here": up to two nearby walks and "Pick a day", never a feed or a score.**
 - **Lists are yours to make ("Add to a list" on a walk's page) and never a goal: no sizes, no "x of y", nothing to finish.**
-- **Taste is said in words and can be undone: "Because you liked …" only from walks you hearted or did; Profile's "What ontheway has learned" lets you forget each part, and "Not for me" hides a Right now walk for good.**
+- **Taste is said in words and can be undone: "Because you liked …" only from walks you hearted or did; "What ontheway has learned" in Settings lets you forget each part, and "Not for me" hides a Right now walk for good.**
 - **Never say "people" for a count that isn't people: transitions between stops come from curated walks, so they read "Next on an ontheway walk". Catalogue hours say when they were checked.**
 - **No false social proof: never "popular", "lots of people" or "walks people like most". The glow on a walk's line means one thing, someone has finished it (any account, one is enough), and the key says exactly that; lists it feeds have neutral headings ("Or one of these walks", "Walks to try instead").**
   Why: the founder's rule; `completedUsers > 0` (lib/popular.mjs) counts one finish by anyone, test traffic included. Checked by `lib/design-rules.test.mjs`.
@@ -98,9 +122,32 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   Why: glance and know where you are and which way to go, without fighting the map (New features/Routable_Navigation_Camera_Design_and_Build_Report.docx).
 - **Orange and Silver T badges keep near-black text: white fails contrast on those exact colors.**
 
+## Me, Your Boston and Settings (`app/profile.jsx`, `app/your-boston.jsx`, `app/settings.jsx`)
+- **Me is a journal of the city, not an account page. The drawn city map comes first (`app/your-map.jsx`), then neighborhoods, photographs, journeys, what's next. Anything about the account, data or appearance is in Settings.**
+  Why: the page has to be worth opening when nothing needs managing (experience brief, 2026-12-20).
+- **The map shows only what was walked: a neighborhood's picture appears once a stop reached there is on record, a skipped stop's doesn't, and planned walks sit under "Saved and next". Blank paper is just the city: never a gap, a count left, a lock or a grey silhouette.**
+- **A picture may step aside for its neighbors, but stays on its own side of town, with a line back to its place (`settle` in `lib/your-map.mjs`). Past nine, the names move to the row under the map.**
+- **The coast, river, parks and streets are hand-drawn from real coordinates (`lib/boston-shape.mjs`). Check a change against map tiles before keeping it. It's a drawing: no Google call, no tiles, and never used to find the way.**
+- **Me is private. What someone else sees of a person is built from their shares alone, never from this page.**
+- **A page over a page is a `PageSheet`, or `useLayer` for anything else: one Back closes one layer, and focus returns to what opened it.**
+- **Settings holds controls and plain facts. If something can't be changed, say what's true in a sentence; never show a dead switch, and never a contact, policy or promise that doesn't exist.**
+
+## Feed, people and planning together (`app/feed.jsx`, `app/shared-walk.jsx`, `app/person-page.jsx`, `app/walk-talk.jsx`)
+- **Friends and Community are two different pages of one Feed. A friend's card opens with the person (face, name, day); a Community card opens with the place (picture, neighborhood, length) and names the person small, after it.**
+  Why: from a friend you want to know who; from the city you want to know where (experience brief, 2026-12-20).
+- **A card holds one picture, a title, the person's own words, one line telling the walk from its first stop to its last, and three quiet actions. Walking it, replaying it, its places and its comments are on the page it opens into.**
+- **A walk without a photo gets its route drawn on the paper city, at the same size as a photo. Never a grey box, never a stand-in photograph.**
+- **The card's picture grows into the page's, and the page's photo into full screen. Back closes one thing at a time and leaves the Feed where it was, also after a trip to the map.**
+- **The one reaction is "I'd walk this": it says something about the walk, not the person. Counts are shown plain and never compared, ranked or announced.**
+- **An empty Feed says it's empty and names the one thing to do. Never sample walks passed off as people's.**
+- **Someone else's page is made from what they've shared with you. When you can't see it, it's "This page isn't available", whatever the reason, so a block can't be read from it.**
+- **Who can see a walk is always written in words where it's shared and on the walk itself. Private is the starting choice; Everyone is never preselected.**
+- **In a walk's conversation the stops stay in sight above the messages. A suggested place has a dashed edge and says who suggested it; once added it has a solid edge, a check and its stop number. The two never look alike.**
+- **What you send shows at once and says what became of it: "Sending…", then "sent" on your latest, or why it didn't go with "Send again" beside it. Something refused offers no second try.**
+
 ## Copy
 
-- **The app is called "ontheway": one word, all lowercase, also at the start of a sentence. The logo adds the teal dot ("ontheway."). Say "with ontheway" or "from ontheway", never "on ontheway".**
+- **The app is called "ontheway": one word, all lowercase, also at the start of a sentence. Say "with ontheway" or "from ontheway", never "on ontheway".**
   Why: the founder renamed the app, with the domain ontheway.one. "Routable" stays only in names nobody reads: folders, branches, the Cloudflare Worker, class names, storage keys and calendar ids. Renaming the storage keys would lose people's walks. Checked by `lib/design-rules.test.mjs`.
   <!-- 2026-12-20: "there is a new domain ontheway.one. So the new name is ontheway" -->
 - **Headings and form labels name a thing; they're never questions ("Date", "Walking with", "Your favorite stop"), and nothing ends in an exclamation mark. One exception: a confirm before something is deleted may ask, because there the answer is the point ("Remove your Dec 12 walk from your history?"). Buttons are a verb and what you get ("Sign in", "Find a next stop").**

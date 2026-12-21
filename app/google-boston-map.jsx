@@ -14,6 +14,12 @@ import { fetchPlaceType } from "../lib/place-profile.mjs";
 import { useResolvedTheme } from "./theme";
 import { useNavigationCamera } from "./use-navigation-camera";
 import { navMapId } from "../lib/features.mjs";
+import { partOfPath } from "../lib/part-of-path.mjs";
+import { reducedMotion } from "./motion";
+
+// Google's logo and "Map data" line, drawn by its SDK on the map's bottom edge. app/page.jsx keeps them above the sheet.
+export const GOOGLE_CREDITS = '.gm-style .gm-style-cc, .gm-style a[href*="maps.google.com/maps"]';
+export const MAP_DRAWN = "routable-map-drawn";
 
 // Most places and park names on screen at once, at zoom 15 / 16 / 17+, whatever the screen size (a phone's screen
 // size usually allows fewer: about 10 / 15 / 24 places and 4 / 5 / 9 park names).
@@ -313,7 +319,9 @@ function drawRoute(maps, map, path, { active, draft, popular, favorite, complete
   return [...halos, under, over];
 }
 
-export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null }) {
+const DRAW_MS = 1100; // as the finish card's drawing (app/styles.css › .walk-drawing)
+
+export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, marked = null, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null, justMade = null }) {
   const container = useRef(null);
   const theme = useResolvedTheme();
   const palette = routeTheme(theme);
@@ -394,7 +402,14 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
         if (event.latLng) mapClick.current?.([event.latLng.lat(), event.latLng.lng()]);
       });
       zoomListener = map.addListener("zoom_changed", () => setZoom(map.getZoom()));
-      maps.event.addListenerOnce(map, "tilesloaded", () => { if (!disposed) setTilesLoaded(true); });
+      maps.event.addListenerOnce(map, "tilesloaded", () => {
+        if (disposed) return;
+        setTilesLoaded(true);
+        // the map runs under the sheet's corners and lifts these to stay visible; if Google changed its markup, don't
+        const panel = map.getDiv().closest(".map-panel");
+        if (panel && !panel.querySelector(GOOGLE_CREDITS)) panel.dataset.credits = "unknown";
+        window.dispatchEvent(new Event(MAP_DRAWN));
+      });
       setContext({ map, maps, HtmlMarker: htmlMarkerClass(maps) });
     }).catch(() => {
       if (!disposed) fail("the script didn’t load (connection or API settings)");
@@ -788,8 +803,21 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
         clickable: true, cursor: "pointer", zIndex: active ? 24 : 8,
       });
       const clickListener = hit.addListener("click", () => walkClick.current?.(item.id));
-      return [{ drawn: drawRoute(maps, map, path, { active: active || draft, draft, popular: popularIds?.has(item.id), favorite: favoriteIds?.has(item.id), completed: completedIds?.has(item.id) }, palette), hit, clickListener }];
+      return [{ id: item.id, path: piece, drawn: drawRoute(maps, map, path, { active: active || draft, draft, popular: popularIds?.has(item.id), favorite: favoriteIds?.has(item.id), completed: completedIds?.has(item.id) }, palette), hit, clickListener }];
     }));
+    // the walk you just made: its line draws itself once over its own pale casing, first stop to last. The time it was
+    // made decides how far it is, so anything redrawing the map meanwhile carries on instead of starting over.
+    let frame = 0;
+    const made = justMade && !reducedMotion() && lines.find(item => item.id === justMade.id);
+    if (made) {
+      const over = made.drawn.at(-1);
+      const step = () => {
+        const k = Math.min(1, Math.max(0, (performance.now() - justMade.at) / DRAW_MS));
+        over.setPath(partOfPath(made.path, k * k * (3 - 2 * k)).map(mapPoint));
+        if (k < 1) frame = requestAnimationFrame(step);
+      };
+      step();
+    }
     const popular = popularIds?.has(walk.id);
     const stopLabels = walk.stops.map(stop => textLabel(context, {
       point: stop.point, text: stop.name, className: "stop-label", transform: "translate(18px,-50%)",
@@ -813,6 +841,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     }
     previousActiveWalk.current = activeWalkId;
     return () => {
+      cancelAnimationFrame(frame);
       for (const line of lines) {
         for (const polyline of line.drawn) polyline.setMap(null);
         line.hit?.setMap(null);
@@ -822,7 +851,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       for (const label of stopLabels) label.setMap(null);
       stops.current = [];
     };
-  }, [context, walk, walks, onSelect, activeWalkId, popularIds, favoriteIds, completedIds, palette, theme]);
+  }, [context, walk, walks, onSelect, activeWalkId, popularIds, favoriteIds, completedIds, palette, theme]); // eslint-disable-line react-hooks/exhaustive-deps -- justMade arrives with its walk
 
   // The part of the open walk you've already walked, in green, from the first stop to the last one you reached.
   // shortcut: follows `walk.path` only; a walk drawn from several `paths` (T or bike legs) shows no green yet.
@@ -893,6 +922,16 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     const pin = placePin(context, { point: highlight.point, name: highlight.name, placeId: highlight.placeId, primaryType: highlight.primaryType });
     return () => pin.setMap(null);
   }, [context, highlight]);
+
+  // The place whose card is open or just closed: a ring around it, so the map and the card are about the same spot.
+  useEffect(() => {
+    if (!context || !marked) return;
+    const halo = document.createElement("span");
+    halo.className = "place-halo";
+    halo.append(document.createElement("i"));
+    const marker = addHtmlMarker(context, { point: marked, content: halo, transform: "none", zIndex: 1 });
+    return () => marker.setMap(null);
+  }, [context, marked]);
 
   // Legs of the open walk that you ride or bike.
   useEffect(() => {

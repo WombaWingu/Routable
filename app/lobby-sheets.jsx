@@ -26,7 +26,7 @@ function Sheet({ title, children, onClose }) {
 }
 
 /** friends: [{ id, name }] (accepted friends). people: who's already in it. */
-export function InviteSheet({ client, lobby, people, friends, isOwner, onClose }) {
+export function InviteSheet({ client, lobby, people, friends, isOwner, onClose, onEditing = null }) {
   const [invited, setInvited] = useState(() => new Set());
   const [busy, setBusy] = useState(null);
   const [link, setLink] = useState(null);
@@ -54,6 +54,10 @@ export function InviteSheet({ client, lobby, people, friends, isOwner, onClose }
     const result = await shareWalk({ title: lobby.title, url, text: `Help me pick the stops for ${lobby.title}` });
     setStatus(result === "copied" ? "Link copied" : result === "failed" ? { copy: url } : "");
   });
+  // who may change the walk, and who talks and suggests; the switch shows what you chose until the list comes back
+  const [rights, setRights] = useState({});
+  const others = people.filter(person => person.user_id !== lobby.owner && person.status === "joined");
+  const allow = (person, allowed) => run(person.user_id, async () => { await onEditing(person, allowed); setRights(old => ({ ...old, [person.user_id]: allowed })); });
   const turnOff = () => run("link", async () => { await setLobbyLink(client, lobby.id, false); setLink(null); setStatus(""); });
 
   return <Sheet title="Invite people" onClose={onClose}>
@@ -64,6 +68,13 @@ export function InviteSheet({ client, lobby, people, friends, isOwner, onClose }
           {invited.has(friend.id) ? <span className="lobby-invited"><Icon name="check" size={16}/>Invited</span>
             : <button type="button" className="chip lobby-invite" disabled={busy === friend.id} onClick={() => invite(friend)}>Invite</button>}
         </li>)}</ul>}
+    {isOwner && onEditing && others.length > 0 && <section className="lobby-rights" aria-label="Who can change the walk">
+      <h3>Who can change the walk</h3>
+      <ul className="lobby-invite-list">{others.map(person => { const name = person.display_name?.trim() || person.username || "Guest", can = rights[person.user_id] ?? person.can_edit; return <li key={person.user_id}>
+        <span>{name}</span>
+        <span className="theme-segments" role="group" aria-label={name}>{[[true, "Can change it"], [false, "Can suggest"]].map(([value, label]) =>
+          <button key={label} type="button" aria-pressed={can === value} disabled={busy === person.user_id} onClick={() => { if (can !== value) void allow(person, value); }}>{label}</button>)}</span></li>; })}</ul>
+    </section>}
     {isOwner && <section className="lobby-link" aria-label="Invite by link">
       <p className="share-what">Anyone with this link can join and change the walk.</p>
       {link ? <>

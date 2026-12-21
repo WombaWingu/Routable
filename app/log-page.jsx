@@ -575,7 +575,7 @@ function PreviousExcursionForm({ onBack, onFinish, initialDraft }) {
   const canFinish = Boolean(name.trim() && locations.every(location => location.point) && route.status === "ready");
 
   return <section className="log-form-page" aria-labelledby="previous-excursion-title">
-    <button ref={backButton} type="button" className="log-form-back" aria-label="Back to Profile"
+    <button ref={backButton} type="button" className="log-form-back" aria-label="Back to Me"
       onClick={() => hasWork ? setDiscarding(true) : onBack()}>← Back</button>
     {discarding && <ConfirmStep text="This walk isn’t saved yet. Going back throws away its name and stops." action="Discard walk"
       home={backButton} onConfirm={onBack} onCancel={() => setDiscarding(false)}/>}
@@ -807,8 +807,8 @@ export function LogPage({ onLog, visible, sharedRoutes = [], onClose }) {
   if (page === "saved") return <section className="log-page" aria-labelledby="logged-title">
     <div className="log-page-content log-saved">
       <h1 id="logged-title">Walk logged</h1>
-      <p>It’s in your Profile activity, marked as logged by hand.</p>
-      <button type="button" className="log-page-action log-page-action-primary" onClick={() => { setPage("previous"); onClose?.(); }}>See it in Profile</button>
+      <p>It’s with your journeys in Me, marked as logged by hand.</p>
+      <button type="button" className="log-page-action log-page-action-primary" onClick={() => { setPage("previous"); onClose?.(); }}>See it in Me</button>
       <button type="button" className="log-page-action" onClick={() => setPage("previous")}>Log another walk</button>
     </div>
   </section>;

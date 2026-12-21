@@ -5,6 +5,7 @@
 import { Icon } from "./icons";
 import { useEffect, useRef, useState } from "react";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
+import { PlaceArt } from "./boston-art";
 import { CARD_PHOTOS_MAX } from "../lib/api-budget.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
@@ -106,9 +107,9 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
     {picks.length > 0 && onOpenPick && <div className="right-now">
       <p className="right-now-title" id="right-now-title">Right now</p>
       <ul className="right-now-list" aria-labelledby="right-now-title">{picks.map(pick => <li key={pick.walk.id}>
-        <button type="button" onClick={() => onOpenPick(pick.walk.id)}>
+        <button type="button" data-walk={pick.walk.id} onClick={() => onOpenPick(pick.walk.id)}>
           <CardPhoto walk={pick.walk}/>{/* the same first-stop photo as the walk's card below: cached, not a second call */}
-          <small>{pick.label}</small><strong>{pick.walk.title}</strong><span>{pick.reason}</span>
+          <small>{pick.label}</small><strong data-walk-title="">{pick.walk.title}</strong><span>{pick.reason}</span>
         </button>
         {onHidePick && <button type="button" className="right-now-hide" aria-label={`Not for me: hide ${pick.walk.title}`} onClick={() => onHidePick(pick.walk.id)}>
           <Icon name="close" size={16}/></button>}
@@ -131,11 +132,9 @@ export function OpenNowChip({ on, later = false, onToggle }) {
     <Icon name="clock" size={16}/>{later ? "Open then" : "Open now"}</button>;
 }
 
-// One stop's square: the route drawing's grey. (No Google photo here: each one is billed, and these cards come in
-// numbers as you scroll; the place's photos are one tap away.)
-function StopThumb() {
-  return <span className="keep-going-thumb"/>;
-}
+// One stop's square: a drawing of that kind of place. No Google photo: these change with every start you try, and each
+// would be a billed call.
+const StopThumb = ({ stop }) => <span className="keep-going-thumb"><PlaceArt place={stop}/></span>;
 
 export const routeKey = route => route.stops.map(stop => stop.placeId).join();
 
@@ -211,7 +210,7 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
                   : <><Icon name="walk" size={14}/>{start.placeId ? route.walkMin : Math.max(1, route.walkMin - (route.stops[0]?.walkMin ?? 0))} min</>}</span>
               </span>
               <span className="keep-going-photos">{route.stops.map((stop, index) => <span key={stop.placeId} className="keep-going-stop">
-                <StopThumb/>
+                <StopThumb stop={stop}/>
                 <small><b>{index + (start.placeId ? 2 : 1)}</b>{stop.name}</small>
               </span>)}</span>
               {busy && <span className="sr-only" role="status">{slow ? "Still building your walk" : "Building your walk"}</span>}
@@ -301,10 +300,10 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     <ul className="route-cards">
       {walks.map(walk => {
         return <li key={walk.id}>
-          <button type="button" className="route-card" aria-pressed={walk.id === selectedId} onClick={() => onOpen(walk.id)}>
+          <button type="button" className="route-card" data-walk={walk.id} aria-pressed={walk.id === selectedId} onClick={() => onOpen(walk.id)}>
             <CardPhoto walk={walk} favorite={favoriteIds.has(walk.id)}/>
             <span className="route-card-body">
-            <span className="route-card-title">{walk.title}
+            <span className="route-card-title"><span data-walk-title="">{walk.title}</span>
               {favoriteIds.has(walk.id) && <svg className="route-card-heart" width="15" height="15" viewBox="0 0 24 24" aria-label="Favorite">
                 <path d="M12 20.5s-7.5-4.6-7.5-10.6A4.4 4.4 0 0 1 12 7.1a4.4 4.4 0 0 1 7.5 2.8c0 6-7.5 10.6-7.5 10.6z" fill="currentColor"/></svg>}
             </span>
@@ -371,6 +370,12 @@ export function RouteSketch({ walk, favorite }) {
 // loaded only when the card nears the screen (each one is billed). Until it loads, or when there's no photo, the card
 // shows the route drawing.
 const cardCovers = new Set(); // the places whose photo a card has asked for, this page load (CARD_PHOTOS_MAX)
+/** Whether a card may ask Google for this place's photo: yes if one already has (cached), or the allowance isn't spent. */
+function claimCover(placeId) {
+  if (!cardCovers.has(placeId) && cardCovers.size >= CARD_PHOTOS_MAX) return false;
+  cardCovers.add(placeId);
+  return true;
+}
 function CardPhoto({ walk, favorite }) {
   const box = useRef(null);
   const [photo, setPhoto] = useState(null);
@@ -387,8 +392,7 @@ function CardPhoto({ walk, favorite }) {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
       if (!userExcursion) {
-        if (!cardCovers.has(coverId) && cardCovers.size >= CARD_PHOTOS_MAX) return; // past the cap: its sketch stays
-        cardCovers.add(coverId);
+        if (!claimCover(coverId)) return; // past the cap: its sketch stays
         fetchPlacePhoto(coverId).then(found => { if (active && found) setPhoto(found); }).catch(() => {});
         return;
       }

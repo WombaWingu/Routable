@@ -47,6 +47,17 @@ const paths = {
   play: <path d="M8 5.5v13a.6.6 0 0 0 .9.5l10.2-6.5a.6.6 0 0 0 0-1L8.9 5a.6.6 0 0 0-.9.5Z"/>,
   pause: <path d="M8.5 5.5v13M15.5 5.5v13"/>,
   replay: <><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/></>,
+  lock: <><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></>,
+  devices: <><rect x="3" y="5" width="13" height="9.5" rx="1.5"/><path d="M6 19h6"/><rect x="15.5" y="10" width="5.5" height="10" rx="1.5"/></>,
+  logout: <path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10M9.5 12H20m-4-4 4 4-4 4"/>,
+  person: <><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1-3.5 3.6-5 7-5s6 1.5 7 5"/></>,
+  block: <><circle cx="12" cy="12" r="8"/><path d="m6.5 6.5 11 11"/></>,
+  mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/></>,
+  talk: <path d="M12 5c5 0 8.5 2.9 8.5 6.6S17 18.2 12 18.2c-1 0-2-.1-2.9-.4L4.5 19.8l1.3-3.5c-1.5-1.2-2.3-2.8-2.3-4.7C3.5 7.9 7 5 12 5Z"/>,
+  send: <path d="M12 19.5V5m-6 6 6-6 6 6"/>,
+  people: <><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19c.8-3.3 3-4.7 6-4.7s5.2 1.4 6 4.7M15.5 5.7a3.2 3.2 0 0 1 0 5.6M17.5 14.7c1.9.6 3.1 2 3.6 4.3"/></>,
+  document: <path d="M7 3.5h7l4 4v13H7zM14 3.5v4h4M9.5 12h5m-5 4h5"/>,
+  info: <><circle cx="12" cy="12" r="8"/><path d="M12 11.5V16M12 8.2v.1"/></>,
   train: <><rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4"/><circle cx="9.5" cy="14" r=".6"/><circle cx="14.5" cy="14" r=".6"/></>,
 };
 

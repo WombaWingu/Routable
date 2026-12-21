@@ -84,7 +84,7 @@ for (const who of ["a guest", "an account"]) {
     expect(after.customWalks).toEqual([]);
     expect(after.completions.map(item => item.id)).toEqual([walked.id]); // the walk you took stays
     expect(after.removed ?? []).not.toContain(walked.id);
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
     await expect(page.getByRole("dialog", { name: who === "an account" ? "Pat" : "You" }).getByRole("button", { name: /Esplanade Sunset Loop, your version/ }).first()).toBeVisible();
     if (who === "an account") await expect.poll(() => { // and the account's copy keeps it too
       const data = sb.db.profile_state[0]?.data ?? {};
@@ -281,7 +281,7 @@ async function load(page, sb, url = "/") {
   await expect.poll(() => sb.log.some(entry => entry.method === "GET" && entry.path === "/rest/v1/profile_state")).toBe(true);
 }
 async function openPastWalk(page, title) {
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
   await page.locator(".profile-page .feed-list").getByRole("button", { name: title }).click();
   await expect(page.locator("#walk-title")).toHaveText(title);
 }
@@ -378,8 +378,8 @@ for (const [what, { row, audience = null, photos = false, gone = false }, says] 
   sb.db.walk_shares = audience ? [{ id: "share-1", owner: "acct-1", source_key: done.id, activity_id: done.activityId, audience }] : [];
   if (photos) await page.addInitScript(album => localStorage.setItem("routable.walkPhotos.v1", album), JSON.stringify(shotOn(done.walkId)));
   await load(page, sb);
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
-  await expect(page.locator(".profile-page .activity header small")).toContainText(audience ? "Shared with friends" : "Only me"); // your shares have loaded
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
+  await expect(page.locator(".profile-page .activity header small")).toContainText(audience ? audience === "link" ? "Shared by link" : "Shared with friends" : "Only me"); // your shares have loaded
   await page.locator(".profile-page .feed-list").getByRole("button", { name: done.title }).click();
   await page.getByRole("button", { name: "Remove from your history" }).click();
   await expect(page.getByRole("alertdialog")).toHaveAccessibleName(`Remove your Dec 12 walk from your history? ${says}`);
@@ -489,7 +489,7 @@ for (const [what, [one, other, walks, label]] of Object.entries(oneAndOther)) {
     await openPastWalk(page, one.title);
     await page.locator("#sheet").getByRole("button", { name: label }).click();
     await expect(page.getByRole("alertdialog")).toBeVisible();
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
     await page.locator(".profile-page .feed-list").getByRole("button", { name: other.title }).click();
     await expect(page.locator("#sheet").getByRole("button", { name: label })).toBeVisible();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -543,7 +543,7 @@ for (const fail of [true, false]) test(`a delete that ${fail ? "fails" : "goes t
   await load(page, sb);
   await openPastWalk(page, stroll.title);
   await startDelete(page, "Delete walk", "Deleting…");
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
   answer();
   const profile = page.getByRole("dialog", PROFILE);
   await expect(profile.getByRole(fail ? "alert" : "status").filter({ hasText: fail ? "Couldn’t delete Harbor stroll. Try again." : "Deleted Harbor stroll." })).toBeVisible();

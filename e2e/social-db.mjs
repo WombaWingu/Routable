@@ -1,0 +1,147 @@
+// The social features against the real migrations: one Postgres in this process (PGlite, supabase/tests/pglite.mjs),
+// answered to each page as that page's own account, the way PostgREST would. So what a stranger, a friend or a removed
+// person gets on screen is what row level security gives them, not what a mock was told to say. Live changes
+// (websockets) aren't modelled: pages fall back to asking again.
+import { readFileSync } from "node:fs";
+import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { SUPABASE } from "./test.mjs";
+import { actor, boot } from "../supabase/tests/pglite.mjs";
+
+const embeds = { // the joined selects the app makes, by table
+  friendships: ", (select to_jsonb(p) from public.profiles p where p.id = t.requester) as requester_profile, (select to_jsonb(p) from public.profiles p where p.id = t.addressee) as addressee_profile",
+  lobby_members: ", (select to_jsonb(l) from public.lobbies l where l.id = t.lobby_id) as lobby",
+};
+const OPS = { eq: "=", lt: "<", gt: ">" };
+const NOT_FILTERS = ["select", "order", "limit", "on_conflict", "columns"];
+const ident = name => { if (!/^[a-z_]+$/.test(name)) throw new Error(`column ${name}`); return `"${name}"`; };
+
+function where(params, args) {
+  const parts = [];
+  const add = value => { args.push(value); return `$${args.length}`; };
+  for (const [key, value] of params) {
+    if (NOT_FILTERS.includes(key)) continue;
+    if (key === "or") { // or=(and(requester.eq.x,addressee.eq.y),and(…))
+      const either = [...value.matchAll(/and\(([^)]*)\)/g)].map(([, inner]) => inner.split(",").map(part => {
+        const [column, , wanted] = part.split(".");
+        return `t.${ident(column)}::text = ${add(wanted)}`;
+      }).join(" and "));
+      parts.push(`(${either.map(part => `(${part})`).join(" or ")})`);
+      continue;
+    }
+    const [, op, wanted] = /^(eq|lt|gt|in)\.(.*)$/s.exec(value) ?? [];
+    if (!op) throw new Error(`filter ${key}=${value}`);
+    if (op === "in") parts.push(`t.${ident(key)}::text = any(${add(wanted.replace(/^\(|\)$/g, "").split(",").map(item => item.replace(/^"|"$/g, "")))}::text[])`);
+    else parts.push(`t.${ident(key)}${op === "eq" ? "::text" : ""} ${OPS[op]} ${add(wanted)}`);
+  }
+  return parts.length ? ` where ${parts.join(" and ")}` : "";
+}
+
+const PHOTO = readFileSync(new URL("../public/profile-avatars/swan-boats.png", import.meta.url)); // any picture: what's tested is who gets it
+
+export async function socialDb({ community = true } = {}) {
+  const db = await boot(), as = actor(db);
+  if (community) await db.query("update private.app_switches set is_on = true where name = 'community'");
+  const columns = await db.query("select table_name || '.' || column_name as key, udt_name from information_schema.columns where table_schema = 'public'");
+  const types = new Map(columns.rows.map(row => [row.key, row.udt_name]));
+  const cast = (table, column, n) => `$${n}::${types.get(`${table}.${column}`) ?? "text"}`;
+  const plain = value => value !== null && typeof value === "object" ? JSON.stringify(value) : value;
+
+  async function person(id, name, username) {
+    await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [id, `${username}@example.invalid`, JSON.stringify({ username, display_name: name })]);
+    return id;
+  }
+  const friends = (a, b) => db.query("insert into public.friendships (requester, addressee, status) values ($1, $2, 'accepted')", [a, b]);
+  const share = async (who, { title, area, stops, audience = "friends", caption = null, minutes = 45 }) => (await as(who,
+    "insert into public.walk_shares (source_key, title, area, stops, minutes, audience, caption) values ($1, $2, $3, $4, $5, $6, $7) returning id",
+    [crypto.randomUUID(), title, area, JSON.stringify(stops), minutes, audience, caption])).rows[0].id;
+
+  /** Puts one photo on a share, as setSharePhoto does. */
+  async function photograph(who, shareId) {
+    const name = `${who}/${shareId}/${crypto.randomUUID()}.jpg`;
+    await db.query("insert into storage.objects (bucket_id, name) values ('share-photos', $1)", [name]);
+    await as(who, "update public.walk_shares set photo_path = $1 where id = $2", [name, shareId]);
+  }
+
+  async function rpc(id, name, body) {
+    const given = Object.entries(body ?? {});
+    const known = (await db.query("select proretset from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace", [name])).rows[0];
+    if (!known) return [404, { code: "PGRST202", message: `Could not find the function public.${name} in the schema cache` }];
+    const params = given.map(([key], i) => `${ident(key)} => $${i + 1}`).join(", ");
+    const { rows } = await as(id, `select to_jsonb(r) as r from public.${ident(name)}(${params}) r`, given.map(([, value]) => plain(value)));
+    return [200, known.proretset ? rows.map(row => row.r) : rows[0]?.r ?? null];
+  }
+
+  async function rest(id, name, { method, params, body, single, prefer }) {
+    const table = `public.${ident(name)}`, args = [];
+    const back = prefer.includes("return=representation") ? " returning *" : "";
+    if (method === "GET") {
+      const [by, way] = params.get("order")?.split(".") ?? [];
+      const order = by ? ` order by t.${ident(by)} ${way === "desc" ? "desc" : "asc"}` : "";
+      const { rows } = await as(id, `select to_jsonb(q) as row from (select t.*${embeds[name] ?? ""} from ${table} t${where(params, args)}${order} limit ${Number(params.get("limit")) || 1000}) q`, args);
+      if (!single) return [200, rows.map(item => item.row)];
+      return rows[0] ? [200, rows[0].row] : [406, { code: "PGRST116", message: "0 rows" }];
+    }
+    if (method === "POST") {
+      const made = [], conflict = params.get("on_conflict");
+      for (const row of [body].flat()) {
+        const keys = Object.keys(row);
+        const merge = prefer.includes("resolution=merge") ? `do update set ${keys.map(key => `${ident(key)} = excluded.${ident(key)}`)}` : "do nothing";
+        const upsert = conflict && prefer.includes("resolution=") ? ` on conflict (${conflict.split(",").map(ident)}) ${merge}` : "";
+        const { rows } = await as(id, `insert into ${table} (${keys.map(ident)}) values (${keys.map((key, i) => cast(name, key, i + 1))})${upsert}${back}`, keys.map(key => plain(row[key])));
+        made.push(...rows);
+      }
+      return [201, back ? (single ? made[0] : made) : undefined];
+    }
+    if (method === "PATCH") {
+      const sets = Object.entries(body).map(([key, value]) => { args.push(plain(value)); return `${ident(key)} = ${cast(name, key, args.length)}`; });
+      const { rows } = await as(id, `update ${table} t set ${sets}${where(params, args)}${back}`, args);
+      return [200, back ? (single ? rows[0] : rows) : []];
+    }
+    if (method === "DELETE") {
+      const filter = where(params, args);
+      if (!filter) return [400, { code: "21000", message: "DELETE requires a WHERE clause" }]; // as Supabase answers it
+      const { rows } = await as(id, `delete from ${table} t${filter}${back}`, args);
+      return [back ? 200 : 204, back ? rows : undefined];
+    }
+    return [405, null];
+  }
+
+  /** Answer this page's requests as `id`. flags.offline: every request drops, as with no signal. flags.failWrites: only changes do. */
+  async function open(page, id) {
+    const log = [], flags = { offline: false, slow: 0, failWrites: false };
+    await page.addInitScript(([key, session]) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem(key, session);
+    }, [authKey, JSON.stringify(sessionFor(fakeUser(id)))]);
+    await page.routeWebSocket(SUPABASE, ws => ws.close());
+    await page.route(SUPABASE, async route => {
+      const request = route.request(), url = new URL(request.url()), path = url.pathname, method = request.method();
+      const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: body === undefined ? "" : JSON.stringify(body) });
+      if (flags.offline || (flags.failWrites && method !== "GET" && path.startsWith("/rest/"))) return route.abort("internetdisconnected");
+      if (flags.slow) await new Promise(done => setTimeout(done, flags.slow));
+      if (path === "/auth/v1/user") return json(200, fakeUser(id));
+      if (path === "/auth/v1/token") return json(200, sessionFor(fakeUser(id)));
+      if (path.startsWith("/auth/v1/")) return json(204);
+      if (path.startsWith("/storage/v1/object/sign/") && method === "GET") return route.fulfill({ contentType: "image/png", body: PHOTO });
+      if (path.startsWith("/storage/v1/object/sign/") && method === "POST") { // a link only for the files this account may read
+        const bucket = path.split("/").at(-1), { paths } = JSON.parse(request.postData());
+        const { rows } = await as(id, "select name from storage.objects where bucket_id = $1 and name = any($2)", [bucket, paths]);
+        const may = new Set(rows.map(row => row.name));
+        return json(200, paths.map(name => may.has(name) ? { path: name, signedURL: `/object/sign/${bucket}/${name}?token=t`, error: null } : { path: name, signedURL: null, error: "Either the object does not exist or you do not have access to it" }));
+      }
+      if (path.startsWith("/storage/v1/")) return json(200, []);
+      const body = JSON.parse(request.postData() || "null"), name = path.replace(/^\/rest\/v1\/(rpc\/)?/, "");
+      log.push({ method, path, body });
+      try {
+        const single = (request.headers().accept ?? "").includes("vnd.pgrst.object"), prefer = request.headers().prefer ?? "";
+        const [status, answer] = path.startsWith("/rest/v1/rpc/") ? await rpc(id, name, body) : await rest(id, name, { method, params: url.searchParams, body, single, prefer });
+        return json(status, answer);
+      } catch (error) {
+        return json({ 42501: 403, 23505: 409 }[error.code] ?? 400, { code: error.code, message: error.message });
+      }
+    });
+    return { log, flags };
+  }
+  return { db, as, person, friends, share, photograph, open };
+}

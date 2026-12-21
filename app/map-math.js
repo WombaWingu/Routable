@@ -9,7 +9,8 @@ export function clamp(value, min, max) {
 export function project([lat, lng], zoom) {
   const size = TILE * 2 ** zoom;
   const sine = Math.sin(clamp(lat, -85.05112878, 85.05112878) * Math.PI / 180);
-  return [(lng + 180) / 360 * size, (0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)) * size];
+  return [(clamp(lng, -36_000, 36_000) + 180) / 360 * size, // many times round is fine; a nonsense number isn't: tileLayout would never end
+    (0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)) * size];
 }
 
 export function unproject([x, y], zoom) {

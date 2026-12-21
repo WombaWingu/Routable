@@ -91,7 +91,7 @@ test("feed and Profile: free", async ({ page }) => {
   await page.getByRole("button", { name: "Feed" }).click();
   await page.mouse.wheel(0, 3000);
   await page.waitForTimeout(1500);
-  await page.getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Me", exact: true }).click();
   await page.waitForTimeout(1500);
   record("feed + Profile", diff(await calls(page), before), 0);
 });

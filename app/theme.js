@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { MOTION_KEY, applyMotion, readMotion } from "../lib/motion-choice.mjs";
 import { THEME_KEY, applyTheme, readChoice, resolveTheme } from "../lib/theme.mjs";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -43,4 +44,15 @@ export function useThemeChoice() {
     try { localStorage.setItem(THEME_KEY, next); } catch {} // unsaved, it still applies for this visit
   }, []);
   return [choice ?? "system", setChoice];
+}
+
+/** "System" or "Less" from Settings, and a setter. Mount once (Planner). */
+export function useMotionChoice() {
+  const [choice, setChoice] = useState("system");
+  useEffect(() => { const saved = readMotion(); setChoice(saved); applyMotion(saved); }, []);
+  return [choice, useCallback(next => {
+    setChoice(next);
+    applyMotion(next);
+    try { localStorage.setItem(MOTION_KEY, next); } catch {} // unsaved, it still applies for this visit
+  }, [])];
 }

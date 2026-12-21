@@ -6,7 +6,9 @@
 
 import { Component, useEffect, useId, useRef } from "react";
 import { flushSync } from "react-dom";
+import { Icon } from "./icons";
 import { RouteSketch } from "./route-list";
+import { sketchRoute } from "../lib/route-sketch.mjs";
 import { viewTransition } from "./motion";
 
 // The replay's code, fetched once. Once it's here the page renders the replay straight away (no Suspense round), so the
@@ -16,6 +18,16 @@ export const loadReplay = () => loading ??= import("./journey-replay")
   .then(module => (replay = module.default))
   .catch(error => { loading = null; throw error; });
 export const loadedReplay = () => replay;
+
+/** A finished walk's line, drawn once from its first stop to its last (CSS; still under reduced motion). */
+export function WalkDrawing({ walk }) {
+  const sketch = sketchRoute(walk.path, walk.stops ?? [], 200, 22);
+  if (!sketch) return null;
+  return <svg className="walk-drawing" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMid meet">
+    <path d={sketch.d} pathLength="1"/>
+    {sketch.stops.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="5.5" style={{ "--at": i / Math.max(1, sketch.stops.length - 1) }}/>)}
+  </svg>;
+}
 
 /** Around the replay: if its code can't load (offline, or a tab older than the last deploy), say so and close it. */
 export class ReplayBoundary extends Component {
@@ -30,7 +42,9 @@ export class ReplayBoundary extends Component {
   }
 }
 
-export function ReplayButton({ walk, onReplay, label = "Replay the walk", name = null }) {
+// `hero`: the finish card's way in. The walk draws itself once across the dark harbor, its stops lighting as the line
+// reaches them, and the whole picture opens the replay.
+export function ReplayButton({ walk, onReplay, label = "Replay your journey", name = null, hero = false }) {
   const art = useRef(null), described = useId();
   useEffect(() => { loadReplay().catch(() => {}); }, []);
   function open() {
@@ -43,6 +57,10 @@ export function ReplayButton({ walk, onReplay, label = "Replay the walk", name =
   }
   // name: which walk, where several buttons share a screen (Profile), as the button's description: in its name it would
   // make the walk's own title link ambiguous to voice control and to anything that finds a button by its words
+  if (hero) return <button type="button" className="replay-hero" onClick={open}>
+    <span ref={art} className="replay-hero-art" aria-hidden="true"><WalkDrawing walk={walk}/></span>
+    <span className="replay-hero-label"><Icon name="play" size={18}/>{label}</span>
+  </button>;
   return <button type="button" className="replay-open" onClick={open} aria-describedby={name ? described : undefined}>
     {name && <span id={described} hidden>{name}</span>}
     <span ref={art} className="replay-open-art" aria-hidden="true"><RouteSketch walk={walk}/></span>

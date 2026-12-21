@@ -133,7 +133,7 @@ const meanwhile = {
       await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
       await expect(page.getByText("Your walk is still on")).toHaveCount(0);
     } },
-  "opened Profile": { go: page => page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click(),
+  "opened Profile": { go: page => page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click(),
     still: page => expect(page.getByRole("dialog", { name: "Pat" })).toBeVisible() },
   "started a search": { go: page => page.getByRole("searchbox").first().fill("harbor"),
     still: page => expect(page.getByRole("searchbox").first()).toHaveValue("harbor") },

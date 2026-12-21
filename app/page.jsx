@@ -2,10 +2,11 @@
 
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { MapIcon, UserGroupIcon, UserIcon } from "@hugeicons/core-free-icons";
+import { MapIcon, Settings02Icon, UserGroupIcon, UserIcon } from "@hugeicons/core-free-icons";
 import { AuthGate } from "./auth-gate";
 import { BostonMap } from "./boston-map";
-import { GoogleBostonMap } from "./google-boston-map";
+import { useLayers } from "./layers";
+import { GOOGLE_CREDITS, GoogleBostonMap, MAP_DRAWN } from "./google-boston-map";
 import { ApiMonitor } from "./api-monitor";
 import { Icon } from "./icons";
 import { FavoritesChip, OpenNowChip, RouteList, StartHere, WhatNow, routeKey } from "./route-list";
@@ -18,16 +19,19 @@ import { PlanEditor } from "./plan-editor";
 import { DayPicker, DayPlan } from "./day-row";
 import { EventsSection } from "./events-section";
 import { afterWord, eventEnd, eventsOnDay, lateNight, walkWhen } from "../lib/my-events.mjs";
-import { ProfilePage, RankPrompt, walkedOn } from "./profile";
+import { MePage, RankPrompt, walkedOn } from "./profile";
+import { SettingsPage } from "./settings";
 import { LogPage } from "./log-page";
-import { FeedPage, ShareSheet, useSocial } from "./feed";
-import { loadFeed, loadLinkShare, otherSide, savedCopy, savedId, shareFromWalk, sharedDay, sharerName, shareToWalk } from "../lib/social.mjs";
+import { FeedPage, useSocial } from "./feed";
+import { ShareSheet } from "./share-sheet";
+import { addComment, loadFeed, loadLinkShare, otherSide, savedCopy, savedId, shareFromWalk, sharedDay, sharerName, shareToWalk, sharedWith } from "../lib/social.mjs";
+import { deleteAccount } from "../lib/account.mjs";
 import { completeSharedRoute, deleteLoggedExcursion } from "../lib/log-excursion.mjs";
 import { walks as fallbackWalks, walkStats } from "./walks";
 import { buildWalkingRoute, googleMapRenders, googleMapsConfigured } from "../lib/google-maps.mjs";
 import { followSteps, legFresh, legKey, legMinutes, legsOf, navSteps, splitPathAtStops, travelTotal } from "../lib/legs.mjs";
 import { NavBanner } from "./nav-banner";
-import { useThemeChoice } from "./theme";
+import { useMotionChoice, useThemeChoice } from "./theme";
 import { compassTarget, takeCue, turnCue, wrongWay, nearStop } from "../lib/heading.mjs";
 import { distanceM, walkMinutes } from "../lib/suggest.mjs";
 import { buzz, canBuzz } from "./haptics";
@@ -57,10 +61,13 @@ import { completionFor, emptyProfile, withCompletion, guestDisplayName, loadProf
 import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "../lib/profile-avatar.mjs";
 import { nearestArea, withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
 import { loadWalkSession, restoredWalk, saveWalkSession, sessionWalk, walkSessionKey } from "../lib/walk-session.mjs";
-import { eventsOn, feedOn, lobbiesOn, navCameraOn } from "../lib/features.mjs";
-import { acceptInvite, createLobby, leaveLobby, loadLobby, loadMyLobbies, loadPeople, lobbyError, lobbyKey, lobbyStops, placesFromLobby, remoteChange, removePerson, saveLobby, saveOutcome, subscribeLobby, walkedLobby } from "../lib/lobby.mjs";
+import { eventsOn, feedOn, lobbiesOn, navCameraOn, socialOn } from "../lib/features.mjs";
+import { acceptInvite, createLobby, isRefused, leaveLobby, loadLobby, loadMyLobbies, loadPeople, lobbyError, lobbyKey, lobbyStops, mergeWalk, placesFromLobby, remoteChange, removePerson, saveLate, saveLobby, saveOutcome, subscribeLobby, walkedLobby } from "../lib/lobby.mjs";
 import { LobbyBar, WithFriends } from "./lobby-bar";
 import { InviteSheet, JoinSheet } from "./lobby-sheets";
+import { TalkButton, useTalk, WalkTalk } from "./walk-talk";
+import { sendMessage, setEditing, suggestion, unreadTalk } from "../lib/talk.mjs";
+import { keep, kept, keptOf, sendWords } from "../lib/unsent.mjs";
 import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
 import { excursionSession } from "../lib/log-excursion.mjs";
 import { deleteHistory, exportHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, recordWalkEvent, remoteShape, sameProfile, walkSource, withRetries, withTombstone } from "../lib/profile-sync.mjs";
@@ -70,6 +77,7 @@ import { canReplay } from "../lib/replay.mjs";
 // Journey Replay: its own chunk, fetched when a "Replay the walk" button shows (app/replay-button.jsx)
 import { loadReplay, loadedReplay, ReplayBoundary } from "./replay-button";
 import { DUR, EASE, reducedMotion } from "./motion";
+const RIDES_SHEET = `.transit-toggle, ${GOOGLE_CREDITS}`; // what stays above the sheet as it moves
 import { discoverPicks, tasteDetail, tasteOf } from "../lib/discover.mjs";
 import { addList, listsWith, removeList, toggleInList } from "../lib/lists.mjs";
 import { ListSheet } from "./list-sheet";
@@ -143,7 +151,8 @@ export default function Home() {
 
 const LOADING_WALKS = "Loading premade walks…";
 function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null, onLinkUsed = () => {} }) {
-  const [themeChoice, setThemeChoice] = useThemeChoice(); // System / Light / Dark, set in Profile
+  const [themeChoice, setThemeChoice] = useThemeChoice(); // System / Light / Dark, set in Settings
+  const [motionChoice, setMotionChoice] = useMotionChoice(); // System / Less, set in Settings
   const userId = user?.id;
   const [mapFailed, setMapFailed] = useState(false); // Google Maps broke: show the built-in map
   const [routeCatalog, setWalks] = useState(fallbackWalks);
@@ -174,9 +183,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [finishMilestone, setFinishMilestone] = useState(null);
   const [daySheetFor, setDaySheetFor] = useState(null); // walk id: "Pick a day" is open for it
   const [listSheetFor, setListSheetFor] = useState(null); // walk id: "Add to a list" is open for it
-  const [savingCompletion, setSavingCompletion] = useState(false);
   const walkRun = useRef(null);
-  const completing = useRef(false);
   const [profile, setProfile] = useState(emptyProfile); // name, finished plans, ranking, saved plans (this browser)
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [accountName, setAccountName] = useState(null);
@@ -187,6 +194,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const signupName = user?.user_metadata?.display_name;
   const displayName = userId ? accountName || (typeof signupName === "string" && signupName.trim()) || "You" : guestDisplayName(profile.name);
   const [showProfile, setShowProfile] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [showLog, setShowLog] = useState(false);
   // Friends: a signed-in account only (guests and anonymous sessions have no one to share with)
   const signedIn = supabaseReady && Boolean(userId);
@@ -221,6 +229,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [placeProfile, setPlaceProfile] = useState(null); // { placeId, fallback } for the place card   // shown on the plan right after saving it
   const savedOuting = useRef(null);
   const [building, setBuilding] = useState(false);
+  const [justMade, setJustMade] = useState(null); // { id, at }: the walk just built, whose line draws itself on the map
   const [routeError, setRouteError] = useState("");
   const [view, setView] = useState("list"); // sheet shows: "list" of walks, one plan's "detail", or the plan "edit"or
   const [forkOf, setForkOf] = useState(null);    // { heading } for the editor
@@ -455,7 +464,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     : routesForMap(previewWalk?.id === selectedWalkId ? [...availableWalks, previewWalk] : availableWalks, view === "detail" ? selectedWalkId : null)
       .map(item => item.id === walkForMap?.id ? walkForMap : item),
   [draftWalk, availableWalks, previewWalk, view, selectedWalkId, walkForMap, selectedCompletion]);
+  /** Show one full page over the map (profile, feed, settings, log), or none: they never stack. */
+  const showPage = useCallback(page => {
+    setShowProfile(page === "profile"); setShowFeed(page === "feed"); setShowSettings(page === "settings"); setShowLog(page === "log");
+  }, []);
   const closeProfile = useCallback(() => setShowProfile(false), []);
+  const closeSettings = useCallback(() => setShowSettings(false), []);
   const closeFeed = useCallback(() => setShowFeed(false), []);
   const mapWalkRef = useRef(mapWalk);
   mapWalkRef.current = mapWalk;
@@ -611,7 +625,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setAfterEvent(null);
     setStartError("");
     setLocationOff(false);
-    setStart(place); // the search stays: back from a suggestion, you're where you were
+    setStart(place);
+    setFilters(old => old.query ? { ...old, query: "" } : old); // the search has done its job; while it's on, it hides the walks from here
     setView("list");
     scrollSheetTo(sheetTop());
   }
@@ -677,6 +692,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const point = placeProfile.fallback?.point;
     return point ? { placeId: placeProfile.placeId, name: placeProfile.fallback?.name ?? "", point } : null;
   }, [view, placeProfile, searchedPlace]);
+  const [markedPlace, setMarkedPlace] = useState(null); // outlives the card: closing it leaves you at the place you looked at
+  useEffect(() => { if (view !== "list") setMarkedPlace(null); else if (selectedPlace) setMarkedPlace(selectedPlace); }, [view, selectedPlace]);
   function closePlace() {
     setPlaceProfile(null);
     setSearchedPlace(null);
@@ -1059,7 +1076,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (view === "list" && window.scrollY < 2) scrollSheetTo(peekY(), true);
     if (view === "directions") scrollSheetTo(peekY());
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The map's bottom buttons ride up with the sheet, so they're never under it (direct transform writes, no re-render).
+  // The map's bottom buttons and Google's credits ride up with the sheet, so they're never under it (direct transform
+  // writes, no re-render). The map already runs --sheet-tuck under the sheet's corners; CSS has lifted them that far.
   useEffect(() => {
     if (view !== "list" && view !== "directions") return;
     let frame = 0;
@@ -1069,8 +1087,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       const top = sheet.current?.getBoundingClientRect().top;
       if (!panel || top == null) return;
       const box = panel.getBoundingClientRect();
-      const covered = Math.max(0, box.bottom - top);
-      for (const el of panel.querySelectorAll(".transit-toggle")) el.style.transform = covered ? `translateY(${-covered}px)` : "";
+      const covered = Math.max(0, box.bottom - top - (parseFloat(getComputedStyle(panel).getPropertyValue("--sheet-tuck")) || 0));
+      for (const el of panel.querySelectorAll(RIDES_SHEET)) el.style.transform = covered ? `translateY(${-covered}px)` : "";
       // past ~2/3 of the map the buttons would sit under the Map key or off the top: step aside until it drops
       if (covered > box.height - 240) panel.dataset.controls = "hidden"; else delete panel.dataset.controls;
     };
@@ -1078,11 +1096,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     lift();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
+    window.addEventListener(MAP_DRAWN, onScroll); // Google adds its credits after the first tiles
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
-      for (const el of document.querySelectorAll(".map-panel .transit-toggle")) el.style.transform = "";
+      window.removeEventListener(MAP_DRAWN, onScroll);
+      for (const el of document.querySelectorAll(`.map-panel :is(${RIDES_SHEET})`)) el.style.transform = "";
       const panel = document.querySelector(".map-panel");
       if (panel) delete panel.dataset.controls;
     };
@@ -1178,12 +1198,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       const before = sheetTopBefore.current ?? sheetTopLast.current;
       sheetTopBefore.current = null;
       sheetTopLast.current = top;
-      app.style.setProperty("--sheet-h", `${Math.round(el.offsetHeight)}px`); // the map ends where the sheet starts
+      const fitMap = () => app.style.setProperty("--sheet-h", `${Math.round(el.offsetHeight)}px`); // the map ends where the sheet starts
       const delta = before == null ? 0 : before - top;
-      if (Math.abs(delta) < 2) return;
+      if (Math.abs(delta) < 2) { fitMap(); return; }
       const reduce = reducedMotion();
-      el.animate(reduce ? [{ opacity: 0.6 }, { opacity: 1 }] : [{ transform: `translateY(${delta}px)` }, { transform: "none" }],
+      const move = el.animate(reduce ? [{ opacity: 0.6 }, { opacity: 1 }] : [{ transform: `translateY(${delta}px)` }, { transform: "none" }],
         { duration: delta > 0 ? DUR.large : DUR.base, easing: EASE.drawer });
+      // rising, the map waits for the sheet to land: shortened first, it left bare ground above the sheet on its way up
+      if (delta > 0 && !reduce) move.finished.then(fitMap, fitMap); else fitMap();
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -1297,9 +1319,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Feed or the map) brings you back to it and says so, as Back does.
   function keepWalkOn() {
     if (step == null) return false;
-    setShowProfile(false);
-    setShowFeed(false);
-    setShowLog(false);
+    showPage(null);
     setView("detail");
     setLocationStatus(WALK_STILL_ON);
     collapseSheet();
@@ -1319,9 +1339,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
 
   function openMapScreen() {
     if (!changeRoute(null)) return;
-    setShowProfile(false);
-    setShowFeed(false);
-    setShowLog(false);
+    showPage(null);
     setView("list");
     collapseSheet();
   }
@@ -1441,7 +1459,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }
 
   function openWalk(id, expand = false, completionId = null, origin = "catalogue") {
-    if (view === "list") rememberSearch();
+    setJustMade(null); // drawn once, when it was made
+    if (view === "list") {
+      rememberSearch();
+      listPlace.current = { id, y: window.scrollY, top: sheet.current?.scrollTop ?? 0 };
+      titleFrom.current = shownTitle(id);
+    }
     // M2: a walk you took on a walk that's gone opens from its own record
     const pastOnly = !allWalks.some(item => item.id === id) && profile.completions.some(item => item.id === completionId);
     if (!pastOnly && !allWalks.some(item => item.id === id)) return false;
@@ -1459,6 +1482,37 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       }));
     } else requestAnimationFrame(() => requestAnimationFrame(collapseSheet)); // after the walk page lays out, so peek is the walk's own
     return true;
+  }
+
+  // Opening a walk from the list and going back is one place seen closer, then from where you were: its title travels from
+  // the card to the head of its page, and Back finds the list where you left it, on the same card.
+  const listPlace = useRef(null); // { id, y, top }
+  const titleFrom = useRef(null);
+  function shownTitle(id) {
+    return [...document.querySelectorAll(`[data-walk="${CSS.escape(id)}"] [data-walk-title]`)]
+      .map(el => ({ box: el.getBoundingClientRect(), size: parseFloat(getComputedStyle(el).fontSize) }))
+      .find(({ box }) => box.width && box.bottom > 0 && box.top < window.innerHeight) ?? null;
+  }
+  useLayoutEffect(() => {
+    const from = titleFrom.current, title = document.querySelector("#walk-title");
+    titleFrom.current = null;
+    if (view !== "detail" || !from || !title) return;
+    const page = title.closest(".plan-detail"), to = title.getBoundingClientRect(), scale = from.size / parseFloat(getComputedStyle(title).fontSize);
+    for (const part of page?.children ?? []) if (!part.contains(title)) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.quick, delay: DUR.quick, fill: "backwards", easing: EASE.out }); // once the title has passed over
+    if (!reducedMotion()) title.animate([{ transformOrigin: "0 0", transform: `translate(${from.box.left - to.left}px, ${from.box.top - to.top}px) scale(${scale})` },
+      { transformOrigin: "0 0", transform: "none" }], { duration: DUR.moderate, easing: EASE.drawer });
+  }, [view, selectedWalkId]);
+  function backToList() {
+    const place = listPlace.current;
+    changeRoute(null);
+    setView("list");
+    listPlace.current = null;
+    if (!place) return collapseSheet();
+    requestAnimationFrame(() => {
+      scrollSheetTo(place.y, true);
+      sheet.current?.scrollTo({ top: place.top });
+      document.querySelector(`.route-card[data-walk="${CSS.escape(place.id)}"]`)?.focus({ preventScroll: true });
+    });
   }
 
   // Deletes what this page is about. The walk is marked deleted and goes only once the server has confirmed: a mark made
@@ -1550,8 +1604,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     return { change, walkId: walk.id, text: `Deleted ${walk.title}.` };
   }
 
-  async function advance() {
-    if (completing.current || (step === null && loggedWalk)) return; // a logged walk walked again would share its account row and photos
+  function advance() {
+    if (step === null && loggedWalk) return; // a logged walk walked again would share its account row and photos
     setSkipToast(null); // moving on: a skip can't be undone from here any more
     markSheet();
     if (step !== null && !arrived) {
@@ -1564,34 +1618,23 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       const completion = completionFor(walk, stats, new Date(), run.activityId); // the session's id: finishing twice is one entry
       // the stops actually visited (a skipped one never counts), kept with the finish so its replay stays true if the walk changes
       completion.walked = walk.stops.filter((_, index) => !skipped.includes(index)).map(({ name, note, point, placeId }) => ({ name, note: note ?? "", point, ...(placeId && { placeId }) }));
-      if (walk.popularRouteId && run) {
-        completing.current = true;
-        setSavingCompletion(true);
-        try {
-          await completeSharedRoute({ ...run, popularRouteId: walk.popularRouteId });
-          completion.activityId = run.activityId;
-          void refreshSharedRoutes();
-        } catch {
-          // The walk is yours either way: it's kept in your history below; only the walk's public "finished" count
-          // misses this one. shortcut: no retry of the count, add a queue if those counts start to matter.
-        } finally {
-          completing.current = false;
-          setSavingCompletion(false);
-        }
-      }
       // one quiet line for the finish card, only when true: a first, fifth or tenth walk, or a new neighborhood
       setFinishMilestone(milestoneFor({ count: profile.completions.length + 1, added: newAreas(completion, profile.completions, allWalks) }));
       // done: a day planned for this walk (today or before) has happened, so Home stops showing it
       updateProfile(old => ({ completions: withCompletion(old.completions, completion),
         plans: (old.plans ?? []).filter(item => !(item.walkId === walk.id && item.day && item.day <= bostonDayKey(new Date()))) }));
       logWalk(walk, "finished", run.activityId);
-      if (walkRun.current === run) {
-        walkRun.current = null;
-        setStep(null);
-        setArrived(false);
-        setSelected(null);
-        setComplete(true);
-      }
+      walkRun.current = null;
+      setStep(null);
+      setArrived(false);
+      setSelected(null);
+      setComplete(true);
+      // Saved above, before anything moves or asks the network: the walk's public "finished" count follows on its own.
+      // A count that fails leaves your walk as it is. shortcut: no retry of the count, add a queue if those counts start to matter.
+      if (walk.popularRouteId) completeSharedRoute({ ...run, popularRouteId: walk.popularRouteId }).then(() => {
+        updateProfile(old => ({ completions: old.completions.map(item => item.id === completion.id ? { ...item, activityId: run.activityId } : item) }));
+        void refreshSharedRoutes();
+      }).catch(() => {});
       return;
     }
     if (step === null) {
@@ -1647,6 +1690,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   function addPlace(place) {
     if (building || savingOuting) return;
     if (view !== "edit") return startEditing([place], "My walk", "New walk");
+    if (lobby && !canEditLobby) { // you can talk and suggest here: a place you pick becomes a suggestion
+      const suggested = suggestion(place);
+      if (suggested) { talk.say({ place: suggested }); setTalkOpen(true); }
+      return;
+    }
     if (draftPlaces.length >= maxStops || draftPlaces.some(item => item.osm_id === place.osm_id)) return;
     if (lobby && !place.placeId) { setRouteError("Only named places can go in a shared walk."); return; }
     // where it adds the least walking, not blindly at the end (stop 1 stays: it's where you meet)
@@ -1750,6 +1798,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [lobby, setLobby] = useState(null);           // the lobby row being edited, or null
   const [lobbyPeople, setLobbyPeople] = useState([]);
   const [lobbyNotice, setLobbyNotice] = useState("");
+  const [lobbyRetry, setLobbyRetry] = useState(0); // your last change didn't save: counts the tries, 0 when it's saved
   const [myLobbies, setMyLobbies] = useState({ joined: [], invited: [] });
   const [friendsNotice, setFriendsNotice] = useState("");
   const [friendsUndo, setFriendsUndo] = useState(null); // { text, id }: "Marked … as walked · Undo"
@@ -1757,19 +1806,30 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const walkedLobbyIds = useMemo(() => new Set(profile.completions.filter(item => String(item.walkId).startsWith("lobby:"))
     .map(item => item.walkId.slice(6))), [profile.completions]);
   const [lobbyBusy, setLobbyBusy] = useState(null);
+  const [lobbyUnread, setLobbyUnread] = useState({}); // new messages per walk, for the With friends list
+  const [talkOpen, setTalkOpen] = useState(false);
+  const talk = useTalk(socialOn ? client : null, lobby?.id ?? null, lobbyMe, () => askAgain.current?.());
+  const askAgain = useRef(null); // the walk and who's in it, for when live changes don't arrive
+  // until the list of people is here, and on a database without can_edit, everyone who joined can change the walk
+  const canEditLobby = lobbyPeople.find(person => person.user_id === lobbyMe)?.can_edit !== false;
+  useEffect(() => { if (!lobby) setTalkOpen(false); }, [lobby]);
   const lobbyRef = useRef(null);
   lobbyRef.current = lobby;
   const putLobby = row => { lobbyRef.current = row; setLobby(row); }; // the ref at once, so a save straight after sends the new version
   const peopleRef = useRef([]);
   peopleRef.current = lobbyPeople;
+  const draftRef = useRef(null);  // the walk as you have it on screen
+  draftRef.current = { title: draftTitle, stops: lobbyStops(draftPlaces).stops };
   const syncedKey = useRef("");   // what the group has, as far as you know
   const savingKey = useRef(null); // what's being saved right now, if anything
   const inFlight = useRef(Promise.resolve());
+  const sendingLate = useRef(Promise.resolve()); // changes on their way after their walk was closed
   const lobbyReady = lobbiesOn && Boolean(client && lobbyMe);
 
   const refreshLobbies = useCallback(() => {
     if (!lobbyReady) return;
     loadMyLobbies(client, lobbyMe).then(setMyLobbies).catch(() => {}); // the list just stays as it was
+    if (socialOn) unreadTalk(client, lobbyMe).then(setLobbyUnread).catch(() => {});
   }, [lobbyReady, client, lobbyMe]);
   useEffect(() => { refreshLobbies(); }, [refreshLobbies, view]);
 
@@ -1779,17 +1839,31 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setDraftPlaces(placesFromLobby(row));
     setDraftTitle(row.title);
     setEditHistory([]);
+    setLobbyRetry(0);
+  }
+  // Someone else's version arrived: theirs, with whatever you'd changed and not yet saved done to it too (the save effect
+  // then sends that). Returns the words for it, or "" when you had nothing waiting.
+  function takeIn(row, base = lobbyRef.current, mine = draftRef.current) {
+    const waiting = base && lobbyKey(mine.title, mine.stops) !== lobbyKey(base.title, base.stops);
+    showLobby(row);
+    if (!waiting) return "";
+    const both = mergeWalk(base, mine, row);
+    setDraftPlaces(placesFromLobby(both));
+    setDraftTitle(both.title);
+    return both.left.length ? `The walk is full, so ${both.left.map(stop => stop.name).join(" and ")} didn’t fit.` : "Your change is in it too.";
   }
   function openLobby(row) {
     startEditing(placesFromLobby(row), row.title, "With friends");
-    showLobby(row);
+    const unsaved = kept("walk", row.id, lobbyMe); // a change from last time that never got through
+    if (unsaved) takeIn(row, unsaved.base, unsaved); else showLobby(row);
     setLobbyNotice("");
     setLobbyPeople([]);
   }
   async function openFresh(row) {
-    try { openLobby(await loadLobby(client, row.id)); } catch (error) { setFriendsNotice(lobbyError(error)); }
+    try { await sendingLate.current; openLobby(await loadLobby(client, row.id)); } catch (error) { setFriendsNotice(lobbyError(error)); }
   }
   function closeLobby(message = "") {
+    if (message && lobbyRef.current) keep("walk", lobbyRef.current.id, lobbyMe, null); // it ended: nothing left to save to
     putLobby(null);
     setLobbyPeople([]);
     setDraftPlaces([]);
@@ -1813,7 +1887,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (await createWalk()) { putLobby(null); setLobbyPeople([]); }
   }
   async function leaveThisLobby() {
-    try { await leaveLobby(client, lobby.id); closeLobby(); } catch (error) { setLobbyNotice(lobbyError(error)); }
+    try { await leaveLobby(client, lobby.id); keep("walk", lobby.id, lobbyMe, null); closeLobby(); } catch (error) { setLobbyNotice(lobbyError(error)); }
   }
   async function removeFromThisLobby(person) {
     try { await removePerson(client, lobby.id, person.user_id); } catch (error) { setLobbyNotice(lobbyError(error)); }
@@ -1861,14 +1935,16 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   useEffect(() => {
     if (!lobby?.id) return;
     reloadPeople();
-    return subscribeLobby(client, lobby.id, {
-      onLobby: row => {
-        const change = remoteChange(row, lobbyRef.current, savingKey.current);
-        if (change === "ignore") return;
-        if (change === "echo") { syncedKey.current = lobbyKey(row.title, row.stops); putLobby(row); return; }
-        showLobby(row);
-        setLobbyNotice("");
-      },
+    const id = lobby.id;
+    const onLobby = row => {
+      const change = remoteChange(row, lobbyRef.current, savingKey.current);
+      if (change === "ignore") return;
+      if (change === "echo") { syncedKey.current = lobbyKey(row.title, row.stops); putLobby(row); return; }
+      setLobbyNotice(takeIn(row));
+    };
+    askAgain.current = () => { reloadPeople(); loadLobby(client, id).then(row => { if (lobbyRef.current?.id === id) onLobby(row); }).catch(() => {}); };
+    return subscribeLobby(client, id, {
+      onLobby,
       onPeople: reloadPeople,
       onGone: () => closeLobby("That walk was ended."),
     });
@@ -1892,33 +1968,79 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
           syncedKey.current = lobbyKey(result.lobby.title, result.lobby.stops);
           putLobby(result.lobby); // re-runs the save effect, which sends any change made meanwhile
           setLobbyNotice("");
-        } else if (outcome === "conflict") { // someone changed it first: show theirs, never overwrite it
+          setLobbyRetry(0);
+        } else if (outcome === "conflict") { // someone changed it first: theirs, with yours done to it, never instead of it
           const who = peopleRef.current.find(person => person.user_id === result.lobby.updated_by);
-          showLobby(result.lobby);
-          setLobbyNotice(`${who?.display_name?.trim() || who?.username || "Someone"} just changed this walk.`);
+          setLobbyNotice([`${who?.display_name?.trim() || who?.username || "Someone"} just changed this walk.`, takeIn(result.lobby)].filter(Boolean).join(" "));
+        } else if (result.applied) { // you'd left by then: anything after this change builds on it
+          const unsaved = kept("walk", sent.id, lobbyMe);
+          if (unsaved) keep("walk", sent.id, lobbyMe, { ...unsaved, base: result.lobby });
         }
       } catch (error) {
-        if (lobbyRef.current?.id === sent.id) setLobbyNotice(lobbyError(error));
+        if (lobbyRef.current?.id !== sent.id) return;
+        if (isRefused(error)) { setLobbyNotice(lobbyError(error)); askAgain.current?.(); } // taken off it, or it ended
+        else { setLobbyNotice("Your last change isn’t saved yet."); setLobbyRetry(n => n + 1); }
       } finally { savingKey.current = null; }
     })();
     return inFlight.current;
   }
   // save each change for the group a moment after it's made (typing a name waits until you pause)
   useEffect(() => {
-    if (!lobby || view !== "edit" || !draftTitle.trim()) return;
+    if (!lobby || !canEditLobby || view !== "edit" || !draftTitle.trim()) return;
     const { stops } = lobbyStops(draftPlaces);
-    if (lobbyKey(draftTitle, stops) === syncedKey.current) return;
-    const timer = setTimeout(() => saveDraft(draftTitle, stops), 600);
-    return () => clearTimeout(timer);
-  }, [lobby, view, draftPlaces, draftTitle, client]);
-  // Close: the last change goes out first, so "every change is saved" holds
-  async function closeLobbyEditor() {
-    const { stops } = lobbyStops(draftPlaces);
-    if (draftTitle.trim() && lobbyKey(draftTitle, stops) !== syncedKey.current) {
+    const saved = lobbyKey(draftTitle, stops) === syncedKey.current;
+    // written down before it's sent, so closing the editor, the tab or the phone loses nothing
+    keep("walk", lobby.id, lobbyMe, saved ? null : { base: lobby, title: draftTitle, stops });
+    if (saved) return;
+    const timer = setTimeout(() => saveDraft(draftTitle, stops), lobbyRetry ? 10_000 : 600);
+    const now = () => void saveDraft(draftTitle, stops);
+    window.addEventListener("online", now);
+    return () => { clearTimeout(timer); window.removeEventListener("online", now); };
+  }, [lobby, canEditLobby, view, draftPlaces, draftTitle, client, lobbyRetry]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // What was changed or written on a walk that's no longer open goes out from here: when you leave it, when the app
+  // opens, and when the signal comes back.
+  const sendLate = useCallback(() => {
+    if (!lobbyReady) return;
+    sendingLate.current = sendingLate.current.then(async () => { // one round at a time
       await inFlight.current;
-      if (lobbyKey(draftTitle, stops) !== syncedKey.current) await saveDraft(draftTitle, stops);
-    }
-    closeLobby();
+      for (const [id, unsaved] of keptOf("walk", lobbyMe)) {
+        if (id === lobbyRef.current?.id) continue;
+        try {
+          await saveLate(client, unsaved.base, unsaved);
+          keep("walk", id, lobbyMe, null);
+          setFriendsNotice("");
+          refreshLobbies();
+        } catch (error) {
+          if (isRefused(error)) { keep("walk", id, lobbyMe, null); setFriendsNotice(`Your last change to “${unsaved.base.title}” couldn’t be saved: ${lobbyError(error)}`); }
+          else setFriendsNotice(`Your last change to “${unsaved.base.title}” isn’t saved yet. It goes out when you’re back online.`);
+        }
+      }
+      if (!socialOn) return;
+      await sendWords("talk", lobbyMe, { except: lobbyRef.current?.id, send: (id, item) => sendMessage(client, id, item), refused: isRefused });
+      await sendWords("share", lobbyMe, { send: (id, item) => addComment(client, id, item.id, item.body), refused: isRefused });
+    }).catch(() => {}); // it stays written down
+  }, [lobbyReady, client, lobbyMe, refreshLobbies]);
+  useEffect(() => {
+    if (!lobby?.id) sendLate();
+    window.addEventListener("online", sendLate);
+    return () => window.removeEventListener("online", sendLate);
+  }, [lobby?.id, sendLate]);
+  // your own last change goes out first, before you decide on someone's suggestion
+  async function flushLobby() {
+    const { stops } = lobbyStops(draftPlaces);
+    if (!canEditLobby || !draftTitle.trim() || lobbyKey(draftTitle, stops) === syncedKey.current) return;
+    await inFlight.current;
+    if (lobbyKey(draftTitle, stops) !== syncedKey.current) await saveDraft(draftTitle, stops);
+  }
+  // a place to suggest, from the catalogue or a search result: only Google's needs a look-up for where it is
+  async function placeToSuggest(found) {
+    const known = suggestion(found);
+    if (known) return known;
+    const { point } = await fetchPlaceProfile(found.placeId);
+    const place = suggestion({ ...found, point });
+    if (!place) throw new Error("no point");
+    return place;
   }
 
   // Modify: copy this plan's stops into the editor.
@@ -1992,6 +2114,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       };
       updateProfile(old => ({ customWalks: [...old.customWalks, saved] }));
       changeRoute(saved.id);
+      setJustMade({ id: saved.id, at: performance.now() + 200 }); // once the sheet is down
       setView("detail");
       setDraftPlaces([]);
       setEditHistory([]);
@@ -2025,7 +2148,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     return deleteNote({
       logged: item.category === "Logged excursion", // a gone one too, known only by its record
       taken: !selectedCompletion && profile.completions.some(done => done.walkId === walkId),
-      shared: shareId ? (social.myLinks.has(shareId) ? "link" : "friends") : ["loading", "error"].includes(social.status) ? "unknown" : null,
+      shared: shareId ? (social.myAudiences.get(shareId) ?? "friends") : ["loading", "error"].includes(social.status) ? "unknown" : null,
       goes: Boolean(selectedCompletion?.activityId),
       photos: shotsFor(loadWalkPhotos(), walkId).length > 0,
     });
@@ -2042,21 +2165,22 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const onReplay = replayCompletion && canReplay(replayCompletion, replayWalk) ? () => setReplayFor(replayCompletion.id) : null;
   const shareButton = shareCompletion && <button type="button" className="plan-secondary share-open"
     onClick={() => setShareFor({ walk, completion: shareCompletion })}>
-    {social.myShares.has(shareCompletion.id) ? <><Icon name="check" size={16}/>Shared with friends</> : "Share with friends"}</button>;
+    {social.myShares.has(shareCompletion.id) ? <><Icon name="check" size={16}/>{sharedWith(social.myAudiences.get(social.myShares.get(shareCompletion.id)))}</> : "Share with friends"}</button>;
   // the turn banner already says location is off (with Next turn): one notice, not a second one over the map
   // (only the location messages: the same notice also carries others, like "Your walk is still on")
   const manualTurns = Boolean(navLeg && !navHidden && locationLost && !location && navEntry?.status === "ready");
   const bannerSaysLost = manualTurns && [{ code: 1 }, { code: 3 }, {}].some(error => locationErrorMessage(error) === locationStatus);
   // stepping turns by hand on a walk: Next turn sits in the bar under your thumb, not at the top of the screen
   const nextTurn = manualTurns && walkLeg && navFollow.index < navList.length - 1 ? () => setNavIndex(navFollow.index + 1) : null;
-  const overlay = showProfile || showFeed || undefined;
+  const overlay = showProfile || showFeed || showSettings || undefined;
   const peeking = sheetPeek && (walkPhase === "walking" || walkPhase === "arrived");
   // The browser's Back steps out one layer (a page like Profile, then the editor, then the walk) instead of leaving the
   // site, and an open walk is in the URL (?walk=id), so it can be bookmarked or reopened. Each layer opened pushes one
   // entry; closing a layer in the app pops ours, so Back never has stale entries to wade through. Mid-walk, Back keeps
   // the walk: it's ended with End, never by a stray gesture.
   const sheetOpen = Boolean(daySheetFor || listSheetFor || shareFor || showHowTo); // a sheet or the help is a layer of its own
-  const layers = (view !== "list" ? 1 : 0) + (view === "edit" ? 1 : 0) + (showProfile || showFeed || showLog ? 1 : 0) + (sheetOpen ? 1 : 0) + (replayFor ? 1 : 0);
+  const above = useLayers(); // photos, neighborhoods, settings pages… open over the page, the last one on top (app/layers.js)
+  const layers = (view !== "list" ? 1 : 0) + (view === "edit" ? 1 : 0) + (showProfile || showFeed || showLog || showSettings ? 1 : 0) + (sheetOpen ? 1 : 0) + (replayFor ? 1 : 0) + above.length;
   // L1: opened or started something else while a link waited for the account: the link is dropped, so it never takes over.
   const movedOn = layers > 0 || Boolean(placeProfile || picking || build || filters.query.trim());
   useEffect(() => {
@@ -2066,6 +2190,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     dropParam("walk");
     onLinkUsed(userId ?? "guest");
   }, [linkWaiting, movedOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const replayOver = useRef(0); // how many of those layers the replay opened on top of: they wait until it closes
+  if (!replayFor) replayOver.current = above.length;
   const pushedLayers = useRef(0);
   const ignorePop = useRef(false);
   const closeTopLayer = useRef(null);
@@ -2073,16 +2199,17 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const openWalkRef = useRef(null);
   openWalkRef.current = id => openWalk(id, false, null, "catalogue");
   closeTopLayer.current = () => {
+    if (above.length && !(replayFor && above.length <= replayOver.current)) { above.at(-1).close(); return; }
     if (replayFor) { setReplayFor(null); return; } // the replay is on top of whatever opened it
     if (sheetOpen) { setDaySheetFor(null); setListSheetFor(null); setShareFor(null); setShowHowTo(false); return; }
-    if (showProfile || showFeed || showLog) { setShowLog(false); setShowProfile(false); setShowFeed(false); return; }
-    if (view === "edit") { cancelEditing(); return; }
+    if (showProfile || showFeed || showLog || showSettings) { showPage(null); return; }
+    if (view === "edit") { if (lobby) closeLobby(); else cancelEditing(); return; } // a shared walk is already saved, or on its way (sendLate)
     if (step != null) { // say why nothing closed: the walk is ended with End, never by Back
       window.history.pushState({ routable: true }, "", layerHref.current); pushedLayers.current += 1;
       setLocationStatus(WALK_STILL_ON);
       return;
     }
-    changeRoute(null); setView("list"); collapseSheet();
+    backToList();
   };
   useEffect(() => {
     const onPop = () => {
@@ -2121,7 +2248,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     }
   }, [layers, view, selectedWalkId]);
 
-  return <main className="app" data-walk={walkPhase ?? undefined} data-sheet={peeking ? "peek" : undefined} data-page={showLog ? "log" : showProfile ? "profile" : showFeed ? "feed" : undefined}>
+  return <main className="app" data-walk={walkPhase ?? undefined} data-sheet={peeking ? "peek" : undefined} data-page={showLog ? "log" : showProfile ? "profile" : showFeed ? "feed" : showSettings ? "settings" : undefined}>
     {/* keyboard: the first Tab stop jumps past the map's controls to the walks */}
     <a className="skip-link" href="#sheet">Skip to the walks</a>
     {/* inert under Profile (a modal page): screen readers and taps skip what it covers */}
@@ -2131,9 +2258,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         onLocate={() => setFollowing(value => !value)}
         activeWalkId={view === "detail" ? selectedWalkId : view === "edit" ? draftWalk?.id ?? null : view === "past" ? selectedCompletion?.walkId ?? null : null} onOpenWalk={openWalk} /* editing keeps a walk open, so the map frames the draft instead of jumping back to all of Boston */
         legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : view === "past" ? selectedCompletion?.path ?? null /* M2: where you walked */ : walkFrame)}
-        highlight={selectedPlace}
+        highlight={selectedPlace} marked={markedPlace?.point ?? null}
         doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
-        onPlaceClick={openPlace} directions={directionsMap}
+        onPlaceClick={openPlace} directions={directionsMap} justMade={view === "detail" ? justMade : null}
         following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" || bannerSaysLost ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
@@ -2172,17 +2299,19 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         : view === "edit"
         ? <PlanEditor signedIn={signedIn} heading={forkOf?.heading ?? "New walk"} title={draftTitle} onTitle={setDraftTitle}
             places={draftPlaces} maxStops={maxStops} onMove={moveStop} onRemove={removeStop}
-            lastChange={editHistory.at(-1)?.message ?? null} onUndo={undoEdit} onCancel={lobby ? closeLobbyEditor : cancelEditing} onSave={lobby ? walkLobby : savePlan}
+            lastChange={editHistory.at(-1)?.message ?? null} onUndo={undoEdit} onCancel={lobby ? () => closeLobby() : cancelEditing} onSave={lobby ? walkLobby : savePlan}
             nearby={draftNearby} catalogPlaces={suggestData.places} canSearchGoogle={googleMapsConfigured}
             onAddPlace={addPlace} onAddSearch={addFromSearch} onPickOnMap={() => { setMapPicking(true); collapseSheet(); }}
             unchanged={forkOf?.heading?.startsWith("Modifying") && draftPlaces.map(place => place.osm_id).join("|") === editStart?.ids && draftTitle === editStart?.title}
             lobbyMode={Boolean(lobby)} knownLegs={knownLegs}
-            lobbySlot={lobby && <LobbyBar lobby={lobby} people={lobbyPeople} me={lobbyMe} now={clock} notice={lobbyNotice}
-              onInvite={userId ? () => setInviteOpen(true) : null} onLeave={leaveThisLobby} onRemove={removeFromThisLobby}/>}
+            lobbySlot={lobby && <LobbyBar lobby={lobby} people={lobbyPeople} me={lobbyMe} now={clock} notice={lobbyNotice} onRetry={lobbyRetry ? () => void saveDraft(draftTitle, lobbyStops(draftPlaces).stops) : null}
+              onInvite={userId ? () => setInviteOpen(true) : null} onLeave={leaveThisLobby} onRemove={removeFromThisLobby}
+              talkSlot={socialOn && <TalkButton talk={talk} people={lobbyPeople} me={lobbyMe} onOpen={() => setTalkOpen(true)}/>}/>}
+            onSuggest={socialOn && lobby && !canEditLobby ? () => setTalkOpen(true) : null}
             building={building} error={routeError}
             savingOuting={savingOuting} saveFeedback={saveFeedback}/>
         : view === "past" && selectedCompletion
-        ? <PastWalk completion={selectedCompletion} gone={walkIsGone(selectedCompletion.walkId, catalogIds)} onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }} onRemove={() => runDelete(deleteSelectedActivity)} deleteConfirm={deleteConfirm} replayWalk={replayWalk} onReplay={onReplay}/>
+        ? <PastWalk completion={selectedCompletion} gone={walkIsGone(selectedCompletion.walkId, catalogIds)} onBack={backToList} onRemove={() => runDelete(deleteSelectedActivity)} deleteConfirm={deleteConfirm} replayWalk={replayWalk} onReplay={onReplay}/>
         : view === "detail" && walk
         ? <PlanDetail walk={walk} runId={step != null ? walkRun.current?.activityId ?? null : null} when={walkWhen(walk, when)} planDay={planDay} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
             complete={complete} selected={selected}
@@ -2195,9 +2324,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
               removed: withTombstone(old.removed, `fav:${walk.id}`, (old.favorites ?? []).includes(walk.id)) }))}
             onDirections={openDirections}
             onWithFriends={lobbyReady && userId && walk.stops.some(stop => stop.placeId) ? startLobby : null}
-            onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }}
+            onBack={backToList}
             onSelectStop={index => { selectStop(index); collapseSheet(); }}
-            onAdvance={advance} savingCompletion={savingCompletion}
+            onAdvance={advance}
             onEndWalk={endWalk} onFork={fork} company={company} firstWalk={firstWalk} resume={endedHere ? { stop: endedHere.step + 1, onResume: resumeWalk } : null} skipped={skipped} onGoBack={goBackTo} skipNote={skipToast && walkPhase === "walking" ? { at: skipToast.at, name: walk.stops[skipToast.at].name } : null} onSkip={step != null && step < walk.stops.length - 1 ? skipStop : null}
             onShare={sharedWalk(catalogWalks, walk.id) ? () => shareWalk({ title: walk.title, url: walkLink(window.location.origin, walk.id) })
               // your own and suggested walks have no public link: share the stops as text
@@ -2224,7 +2353,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
                 <Icon name="walk" size={16}/><span><strong>Get directions</strong><small>to {walk.stops[0].name}</small></span>
               </button>}
             shareSlot={complete && shareButton} onReplay={onReplay}
-            milestone={complete ? finishMilestone : null}
+            milestone={complete ? finishMilestone : null} onSeeBoston={() => showPage("profile")}
             fromHere={complete ? walksFromHere(walk.stops.at(-1)?.point, catalogWalks, { exclude: walk.id, done: completedIds }) : []}
             onOpenWalk={id => openWalk(id, false, null, "from_here")}
             onAddToList={walk.id.startsWith("draft:") || walk.id.startsWith("preview:") ? null : () => setListSheetFor(walk.id)}
@@ -2268,7 +2397,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             planDay={planDay}
             friendsSlot={lobbyReady && !friendsScope && <WithFriends joined={myLobbies.joined.filter(row => !walkedLobbyIds.has(row.id))} invited={myLobbies.invited} notice={friendsNotice}
               onOpen={openFresh} onAccept={row => answerInvite(row, true)} onDecline={row => answerInvite(row, false)} busyId={lobbyBusy}
-              me={lobbyMe} onDelete={deleteLobbyFromList} onWalked={markLobbyWalked}
+              me={lobbyMe} unread={lobbyUnread} onDelete={deleteLobbyFromList} onWalked={markLobbyWalked}
               undo={friendsUndo && { text: friendsUndo.text, onUndo: undoLobbyWalked }}/>}
             daySlot={!friendsScope && <>
               <DayPlan planDay={planDay} minutes={planMinutes} onMinutes={setPlanMinutes} note={hoursNote(planDay, clock)}/>
@@ -2283,18 +2412,18 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
               <OpenNowChip on={openNow} later={Boolean(planDay)} onToggle={() => setOpenNow(on => !on)}/>
             </div>}/>}
     </section>
-    {showHowTo && walk && <HowItWorks hasFinds={findsForWalk(FINDS, walk).length > 0} walking={step != null}
+    {showHowTo && (showSettings || walk) && <HowItWorks hasFinds={showSettings || findsForWalk(FINDS, walk).length > 0} walking={step != null} canStart={!showSettings}
       onStart={() => { setShowHowTo(false); advance(); }} onClose={() => setShowHowTo(false)}/>}
     {placeProfile && <PlaceProfile key={placeProfile.placeId} placeId={placeProfile.placeId} fallback={placeProfile.fallback} onWalk={placeProfile.onWalk}
-      onClose={closePlace} addLabel={addLabelFor(placeProfile.placeId)} onStart={view === "list" ? startFromPlace : undefined}
-      editing={view === "edit"} onOpenWalk={id => openWalk(id)}
+      onClose={closePlace} addLabel={addLabelFor(placeProfile.placeId)} onStart={view === "list" ? place => { setShowFeed(false); startFromPlace(place); } : undefined}
+      editing={view === "edit"} onOpenWalk={id => { setShowFeed(false); openWalk(id); }}
       onWalks={catalogWalks.filter(item => item.stops.some(stop => stop.placeId === placeProfile.placeId)).map(item => ({ id: item.id, title: item.title }))}
-      onDirections={place => openDirections({ name: place.name, point: place.point, placeId: placeProfile.placeId })}
-      onAdd={placeProfile.onWalk ? undefined : place => addPlace({
+      onDirections={place => { setShowFeed(false); setTalkOpen(false); openDirections({ name: place.name, point: place.point, placeId: placeProfile.placeId }); }}
+      onAdd={placeProfile.onWalk ? undefined : place => { setShowFeed(false); addPlace({
         osm_id: `google:${placeProfile.placeId}`, placeId: placeProfile.placeId, name: place.name,
         latitude: place.point?.[0], longitude: place.point?.[1], address: place.address ?? "",
         tags: { description: place.summary ?? "" },
-      })}/>}
+      }); }}/>}
     {listSheetFor && allWalks.some(item => item.id === listSheetFor) && <ListSheet walk={allWalks.find(item => item.id === listSheetFor)}
       lists={profile.lists ?? []} onClose={() => setListSheetFor(null)}
       onToggle={listId => updateProfile(old => ({ lists: toggleInList(old.lists, listId, listSheetFor) }))}
@@ -2309,17 +2438,21 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onSave={plan => updateProfile(old => ({ plans: withPlan(upcoming(old.plans), plan), removed: withTombstone(old.removed, `plan:${plan.walkId}`, false) }))}
       onRemove={walkId => updateProfile(old => ({ plans: withoutPlan(old.plans, walkId), removed: withTombstone(old.removed, `plan:${walkId}`, true) }))}
       onClose={() => setDaySheetFor(null)}/>}
-    {showProfile && <ProfilePage profile={{ ...profile, name: displayName }} walks={allWalks} onClose={closeProfile}
-      theme={themeChoice} onTheme={setThemeChoice}
+    {showProfile && <MePage profile={{ ...profile, name: displayName }} walks={allWalks} onClose={closeProfile}
       avatarPath={userId ? accountAvatarPath : profile.avatarPath ?? null}
       avatarUrl={userId ? accountAvatarUrl : presetAvatarSource(profile.avatarPath)} canUploadAvatar={Boolean(userId)}
       onSaveProfile={saveProfileSettings} nameLoading={nameLoading} nameError={nameError}
-      onSignOut={onSignOut} onExitGuest={onExitGuest} savingOuting={savingOuting}
+      signedIn={Boolean(onSignOut)} onExitGuest={onExitGuest} savingOuting={savingOuting}
       onOpenWalk={(id, completionId) => { const opened = openWalk(id, false, completionId, "saved"); if (opened) returnTo.current = "profile"; return opened; }}
       notice={doneNote?.profile ? doneNote : null} onSample={data => updateProfile(data)} onReplay={setReplayFor}
-      savedToAccount={historySynced}
       onListToggle={(listId, walkId) => updateProfile(old => ({ lists: toggleInList(old.lists, listId, walkId) }))}
       onDeleteList={listId => updateProfile(old => ({ lists: removeList(old.lists, listId), removed: withTombstone(old.removed, listId, true) }))}
+      onLogPast={() => showPage("log")} sharedAs={social.status === "ready" ? id => social.myShares.has(id) ? social.myAudiences.get(social.myShares.get(id)) ?? "friends" : null : null}/>}
+    {showSettings && <SettingsPage client={client} email={user?.email} signedIn={Boolean(onSignOut)} profile={profile} walks={allWalks} onClose={closeSettings}
+      theme={themeChoice} onTheme={setThemeChoice} motion={motionChoice} onMotion={setMotionChoice}
+      onSignOut={onSignOut} onExitGuest={onExitGuest} savingOuting={savingOuting}
+      sharedCount={social.status === "ready" ? social.myShares.size : null} onOpenFeed={() => showPage("feed")} onChangedPeople={social.reload}
+      savedToAccount={historySynced} onHowItWorks={() => setShowHowTo(true)} buzzOn={buzzOn} onBuzz={toggleBuzz}
       onForgetTaste={category => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, off: [...new Set([...(old.taste?.off ?? []), category])] },
         removed: withTombstone(old.removed, `taste:${category}`, false) }))}
       onUnhideAll={() => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, notFor: [] },
@@ -2330,31 +2463,44 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 4000);
       }}
+      onDeleteAccount={socialOn && signedIn ? async () => {
+        await deleteAccount(client, userId);
+        await deleteHistory(null, null); // this browser's photos, then its copy of the walks
+        setProfile(emptyProfile()); saveProfile(emptyProfile());
+        await onSignOut();
+      } : null}
       onDeleteHistory={async () => {
         // a guest's walk log sits under the anonymous session, when there is one
         const guestId = !signedIn && supabaseReady ? (await client?.auth.getSession())?.data?.session?.user?.id ?? null : null;
         const resetAt = await deleteHistory(signedIn || guestId ? client : null, userId ?? guestId, { account: signedIn });
         setProfile(old => ({ ...emptyProfile(), name: old.name, owner: old.owner, avatarPath: old.avatarPath, resetAt }));
-      }}
-      onLogPast={() => { setShowProfile(false); setShowLog(true); }} sharedKeys={social.status === "ready" ? social.myShares : null}/>}
+        if (signedIn) social.reload();
+      }}/>}
     {showFeed && <FeedPage client={client} me={userId} social={social} guest={!signedIn} onClose={closeFeed}
       onSignIn={onExitGuest ?? null} onWalkThis={walkThis} savedIds={savedIds} onSave={saveForLater}
       picks={routablePicks(catalogWalks, { done: completedIds })} onOpenWalk={id => openWalk(id, false, null, "feed")}
+      onPlace={stop => setPlaceProfile({ placeId: stop.placeId, fallback: { name: stop.name, point: stop.point, address: "" } })}
       onReplay={(share, photo) => setReplayFor({ share, photo })}/>}
     {inviteOpen && lobby && <InviteSheet client={client} lobby={lobby} people={lobbyPeople} friends={friendList}
-      isOwner={lobby.owner === lobbyMe} onClose={() => setInviteOpen(false)}/>}
+      isOwner={lobby.owner === lobbyMe} onClose={() => setInviteOpen(false)}
+      onEditing={socialOn ? async (person, allowed) => { await setEditing(client, lobby.id, person.user_id, allowed); reloadPeople(); } : null}/>}
+    {talkOpen && lobby && <WalkTalk client={client} talk={talk} lobby={lobby} stops={draftPlaces} people={lobbyPeople} me={lobbyMe} canEdit={canEditLobby}
+      search={{ nearby: draftNearby, places: suggestData.places, canSearchGoogle: googleMapsConfigured, resolve: placeToSuggest }}
+      beforeDecide={flushLobby} onDecide={row => { if (Number(row?.version) > Number(lobbyRef.current?.version)) takeIn(row); }}
+      onPlace={place => setPlaceProfile({ placeId: place.placeId, fallback: { name: place.name, point: place.point, address: "" } })} onClose={() => setTalkOpen(false)}/>}
     {joinToken && <JoinSheet client={client} token={joinToken} session={lobbySession} onClose={() => setJoinToken(null)}
       onJoined={row => { setJoinToken(null); openLobby(row); }}/>}
     {shareFor && (() => {
       const sharedId = social.myShares.get(shareFor.completion.id) ?? null;
       return <ShareSheet client={client} me={userId} walk={shareFor.walk} completion={shareFor.completion}
-        sharedId={sharedId} sharedPhoto={sharedId ? social.myPhotos.get(sharedId) ?? null : null} sharedByLink={social.myLinks?.has(sharedId)}
+        sharedId={sharedId} sharedPhoto={sharedId ? social.myPhotos.get(sharedId) ?? null : null} sharedAs={social.myAudiences.get(sharedId) ?? null}
+        sharedCaption={social.myCaptions.get(sharedId) ?? null} community={social.community} username={social.username}
         onClose={() => setShareFor(null)}
-        onShared={(id, photoPath, audience) => social.setState(old => {
-          const myShares = new Map(old.myShares), myPhotos = new Map(old.myPhotos), myLinks = new Set(old.myLinks);
-          if (id) { myShares.set(shareFor.completion.id, id); myPhotos.set(id, photoPath ?? null); audience === "link" ? myLinks.add(id) : myLinks.delete(id); }
-          else { const gone = myShares.get(shareFor.completion.id); myPhotos.delete(gone); myLinks.delete(gone); myShares.delete(shareFor.completion.id); }
-          return { ...old, myShares, myPhotos, myLinks };
+        onShared={(id, photoPath, audience, caption) => social.setState(old => {
+          const myShares = new Map(old.myShares), myPhotos = new Map(old.myPhotos), myAudiences = new Map(old.myAudiences), myCaptions = new Map(old.myCaptions);
+          if (id) { myShares.set(shareFor.completion.id, id); myPhotos.set(id, photoPath ?? null); myAudiences.set(id, audience); myCaptions.set(id, caption?.trim() || null); }
+          else { const gone = myShares.get(shareFor.completion.id); for (const map of [myPhotos, myAudiences, myCaptions]) map.delete(gone); myShares.delete(shareFor.completion.id); }
+          return { ...old, myShares, myPhotos, myAudiences, myCaptions };
         })}/>;
     })()}
     {replayFor?.share && (() => {
@@ -2376,22 +2522,26 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         onShare={social.status === "ready" && replayOf ? () => { setReplayFor(null); setShareFor({ walk: replayOf, completion }); } : null}/></Suspense></ReplayBoundary>;
     })()}
     <div hidden={!showLog}><LogPage visible={showLog} sharedRoutes={sharedRoutes} onLog={logPreviousExcursion}
-      onClose={() => { setShowLog(false); setShowProfile(true); }}/></div>
+      onClose={() => showPage("profile")}/></div>
     <nav className="bottom-nav" aria-label="Primary navigation">
-      <button type="button" className="bottom-nav-button" aria-current={!showProfile && !showLog && !showFeed ? "page" : undefined}
+      <button type="button" className="bottom-nav-button" aria-current={!showProfile && !showLog && !showFeed && !showSettings ? "page" : undefined}
         onClick={openMapScreen}>
         <HugeiconsIcon icon={MapIcon} size={22}/><span className="bottom-nav-label">Map</span>
       </button>
-      {/* Map | Feed | Profile. Starting a walk lives on Map; logging a past one lives in Profile's Activity. */}
+      {/* Map | Feed | Me | Settings. Starting a walk lives on Map; logging a past one lives in Me, beside your journeys. */}
       {feedOn && <button type="button" className="bottom-nav-button" aria-current={showFeed ? "page" : undefined}
           aria-label={friendRequests > 0 ? `Feed, ${friendRequests} friend ${friendRequests === 1 ? "request" : "requests"} waiting` : undefined}
-          onClick={() => { setShowLog(false); setShowProfile(false); setShowFeed(true); }}>
+          onClick={() => showPage("feed")}>
           <HugeiconsIcon icon={UserGroupIcon} size={22}/><span className="bottom-nav-label">Feed</span>
           {friendRequests > 0 && <span className="nav-count" aria-hidden="true">{friendRequests > 9 ? "9+" : friendRequests}</span>}
         </button>}
       <button type="button" className="bottom-nav-button" aria-current={showProfile || showLog ? "page" : undefined}
-        onClick={() => { setShowLog(false); setShowFeed(false); setShowProfile(true); }}>
-        <HugeiconsIcon icon={UserIcon} size={22}/><span className="bottom-nav-label">Profile</span>
+        onClick={() => showPage("profile")}>
+        <HugeiconsIcon icon={UserIcon} size={22}/><span className="bottom-nav-label">Me</span>
+      </button>
+      <button type="button" className="bottom-nav-button" aria-current={showSettings ? "page" : undefined}
+        onClick={() => showPage("settings")}>
+        <HugeiconsIcon icon={Settings02Icon} size={22}/><span className="bottom-nav-label">Settings</span>
       </button>
     </nav>
     {process.env.NODE_ENV !== "production" && <ApiMonitor/>}

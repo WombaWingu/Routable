@@ -129,7 +129,7 @@ for (const [what, { done, customWalks }] of Object.entries(past)) {
       localStorage.setItem("routable-profile", JSON.stringify({ completions: [done], customWalks, ranking: [done.walkId] }));
     }, [done, customWalks]);
     await page.goto("/");
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
     await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: done.title }).first().click();
     const bar = page.locator("#sheet .plan-bar");
     await expect(bar.locator(".plan-primary")).toHaveText("Walk it again");
@@ -160,7 +160,7 @@ for (const [what, { done, customWalks }] of Object.entries(past)) {
       localStorage.setItem("routable-profile", JSON.stringify({ completions: [done], customWalks, ranking: [done.walkId] }));
     }, [done, customWalks]);
     await page.goto("/");
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
     await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: done.title }).first().click();
     await page.getByRole("button", { name: "Remove from your history" }).click();
     await page.getByRole("button", { name: /^Remove$/ }).click();
@@ -201,7 +201,7 @@ const seed = (page, profile) => page.addInitScript(profile => {
   localStorage.setItem("routable-profile", JSON.stringify(profile));
 }, profile);
 const openFromProfile = async (page, title, nth = 0) => {
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
   await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: title }).nth(nth).click();
 };
 const twice = [
@@ -428,7 +428,7 @@ for (const [what, walk, done] of [
   await seed(page, { completions: [done], customWalks: walk ? [{ id: done.walkId, title: done.title, area: "Waterfront", category: walk, symbol: "route",
     description: "x", stops, path: stops.map(stop => stop.point), activityId: null, photoPaths: [] }] : [] });
   await page.goto("/");
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).focus();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).focus();
   await page.keyboard.press("Enter");
   const card = page.getByRole("dialog", { name: "You" }).getByRole("button", { name: done.title });
   await card.focus();

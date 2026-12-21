@@ -1,0 +1,118 @@
+"use client";
+
+// Your Boston, the heart of Me: the city as you've walked it. An illustrated map that fills with the neighborhoods you've
+// been through, each one a page of its walks and photos; then the photographs, and what you've saved for next.
+// Everything here comes from finished walks and photos you kept. Nothing says what's missing.
+
+import { useMemo, useState } from "react";
+import { Icon } from "./icons";
+import { AreaArt } from "./boston-art";
+import { PageSheet } from "./page-sheet";
+import { PhotoSet } from "./photo-viewer";
+import { RoutePicture, YourMap } from "./your-map";
+import { walkStats } from "./walks";
+import { nearestArea } from "../lib/excursion-card-meta.mjs";
+import { nextUp } from "../lib/walk-days.mjs";
+import { areasOf, walkedAreas } from "../lib/your-boston.mjs";
+import { cityLine } from "../lib/your-map.mjs";
+
+const day = iso => new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", day: "numeric",
+  ...(new Date(iso).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
+const colorDot = color => color && <span className={`color-dot hunt-${color}`}/>;
+const asPhoto = photo => ({ src: photo.src, alt: photo.alt, badge: colorDot(photo.color) });
+
+function WalkRow({ title, note, path, stops, onOpen }) {
+  return <li><button type="button" className="walk-row" onClick={onOpen}>
+    <span className="walk-row-picture"><RoutePicture path={path} stops={stops} w={104} h={104}/></span>
+    <span><strong>{title}</strong><small>{note}</small></span>
+    <Icon name="arrow" size={18}/>
+  </button></li>;
+}
+
+/** One neighborhood's page: when you first walked it, the walks that went through, the photos from there, and a few more. */
+function NeighborhoodPage({ area, from, completions, walks, photos, onOpenWalk, onClose }) {
+  const byId = useMemo(() => new Map(walks.map(walk => [walk.id, walk])), [walks]);
+  const mine = area.walkIds.map(id => completions.find(item => item.walkId === id)).filter(Boolean);
+  const here = photos.filter(photo => photo.area === area.name || (!photo.area && area.walkIds.includes(photo.walkId)));
+  const more = useMemo(() => {
+    const done = new Set(completions.map(item => item.walkId));
+    return walks.filter(walk => !done.has(walk.id) && !String(walk.id).includes(":") && areasOf({ walkId: walk.id }, byId).includes(area.name)).slice(0, 3);
+  }, [area.name, completions, walks, byId]);
+  return <PageSheet title={area.name} hero={<AreaArt area={area.name}/>} from={from} onClose={onClose} className="neighborhood-page">
+    <p className="page-sheet-lede">First walked {day(area.firstOn)}</p>
+    <section aria-labelledby="hood-walks"><h3 id="hood-walks">Your walks here</h3>
+      <ul className="walk-rows">{mine.map(item => <WalkRow key={item.id} title={item.title} note={day(item.completedAt)}
+        path={item.path} stops={byId.get(item.walkId)?.stops} onOpen={() => onOpenWalk(item.walkId, item.id)}/>)}</ul>
+    </section>
+    {here.length > 0 && <section aria-labelledby="hood-photos"><h3 id="hood-photos">Your photographs</h3>
+      <PhotoSet className="roll" photos={here.map(asPhoto)}/></section>}
+    {more.length > 0 && <section aria-labelledby="hood-more"><h3 id="hood-more">More walks through {area.name}</h3>
+      <ul className="walk-rows">{more.map(walk => <WalkRow key={walk.id} title={walk.title} note={`About ${walkStats(walk).minutes} min`}
+        path={walk.path} stops={walk.stops} onOpen={() => onOpenWalk(walk.id, null)}/>)}</ul>
+    </section>}
+  </PageSheet>;
+}
+
+/** The map, and the neighborhoods as a row of pictures (the same pages, for anyone who'd rather read than find). */
+export function YourBoston({ completions, walks, photos, onOpenWalk, onFind }) {
+  const [open, setOpen] = useState(null); // { name, from }
+  const areas = useMemo(() => walkedAreas(completions, walks), [completions, walks]);
+  const routes = useMemo(() => {
+    const seen = new Set(); // the same walk twice is one line
+    return completions.filter(item => item.path?.length > 1 && !seen.has(item.walkId) && seen.add(item.walkId)).map(item => item.path);
+  }, [completions]);
+  const area = areas.find(item => item.name === open?.name);
+  const openArea = (name, from) => setOpen({ name, from });
+  return <section className="your-boston" aria-labelledby="your-boston-title">
+    <div className="your-boston-head">
+      <h2 id="your-boston-title">Your Boston</h2>
+      <p>{cityLine(completions, areas) || "The places you walk through appear here, with your photographs and the way you went."}</p>
+      {!completions.length && <button type="button" className="plan-primary" onClick={onFind}>Find a walk</button>}
+    </div>
+    <YourMap areas={areas} routes={routes} onOpen={openArea}/>
+    {areas.length > 0 && <div className="hoods">
+      <h3 id="hoods-title">Neighborhoods</h3>
+      <ul aria-labelledby="hoods-title" tabIndex={areas.length > 2 ? 0 : undefined}>{areas.map(item => <li key={item.name}>
+        <button type="button" className="hood" onClick={event => openArea(item.name, event.currentTarget.querySelector("svg"))}>
+          <span className="hood-art"><AreaArt area={item.name}/></span><strong>{item.name}</strong><small>Since {day(item.firstOn)}</small>
+        </button></li>)}</ul>
+    </div>}
+    {area && <NeighborhoodPage area={area} from={open.from} completions={completions} walks={walks} photos={photos} onOpenWalk={onOpenWalk} onClose={() => setOpen(null)}/>}
+  </section>;
+}
+
+const ON_PAGE = 6;
+/** The photographs: the newest few as a page of a scrapbook, the rest behind one button. */
+export function Photographs({ photos }) {
+  const [all, setAll] = useState(false);
+  if (!photos.length) return null;
+  return <section className="photographs" aria-labelledby="photographs-title">
+    <div className="me-head-row"><h2 id="photographs-title">Photographs</h2>
+      {photos.length > ON_PAGE && <button type="button" className="inline-link" onClick={() => setAll(true)}>All photographs</button>}</div>
+    <PhotoSet className={`roll is-page count-${Math.min(photos.length, ON_PAGE)}`} photos={photos.slice(0, ON_PAGE).map(asPhoto)}/>
+    {all && <PageSheet title="Photographs" onClose={() => setAll(false)}>
+      <p className="page-sheet-lede">Kept in this browser. A photograph leaves it only when you share it.</p>
+      <PhotoSet className="roll" photos={photos.map(asPhoto)}/>
+    </PageSheet>}
+  </section>;
+}
+
+/** What's ahead: walks with a day, then the ones you hearted and haven't done. */
+export function ComingUp({ profile, walks, onOpenWalk }) {
+  const cards = useMemo(() => {
+    const byId = new Map(walks.map(walk => [walk.id, walk])), done = new Set(profile.completions.map(item => item.walkId));
+    const planned = nextUp(profile.plans ?? [], new Date(), 6).map(plan => ({ walk: byId.get(plan.walkId), note: plan.label }));
+    const has = new Set(planned.map(item => item.walk?.id));
+    const saved = (profile.favorites ?? []).filter(id => !has.has(id) && !done.has(id)).map(id => ({ walk: byId.get(id), note: "Saved" }));
+    return [...planned, ...saved].filter(item => item.walk).slice(0, 10);
+  }, [profile.plans, profile.favorites, profile.completions, walks]);
+  if (!cards.length) return null;
+  return <section className="coming-up" aria-labelledby="coming-up-title">
+    <h2 id="coming-up-title">Saved and next</h2>
+    <ul tabIndex={cards.length > 1 ? 0 : undefined} aria-labelledby="coming-up-title">{cards.map(({ walk, note }) => <li key={walk.id}>
+      <button type="button" className="ahead" onClick={() => onOpenWalk(walk.id, null)}>
+        <span className="ahead-art"><AreaArt area={walk.stops?.[0]?.point ? nearestArea(walk.stops[0].point) : walk.area}/></span>
+        <small>{note}</small><strong>{walk.title}</strong>
+      </button></li>)}</ul>
+  </section>;
+}

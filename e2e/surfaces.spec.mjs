@@ -16,6 +16,6 @@ for (const scheme of ["light", "dark"]) test(`surfaces, ${scheme}`, async ({ pag
     await page.getByRole("button", { name: /^Walk to / }).click();
   }
   await page.waitForTimeout(900); await shot("finish");
-  await page.goto("/"); await page.getByRole("button", { name: "Profile" }).click(); await page.waitForTimeout(600); await shot("profile");
+  await page.goto("/"); await page.getByRole("button", { name: "Me", exact: true }).click(); await page.waitForTimeout(600); await shot("profile");
   await page.getByRole("button", { name: /^Feed/ }).click(); await page.waitForTimeout(600); await shot("feed");
 });

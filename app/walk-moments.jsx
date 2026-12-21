@@ -8,11 +8,13 @@ import gsap from "gsap";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
+import { reducedMotion } from "./motion";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { googlePhotosOn } from "../lib/features.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
 import { FIND_RADIUS_M, checkFind, saveFound, shrinkPhoto } from "../lib/finds.mjs";
 import { PhotoCredit } from "./photo-credit";
+import { PhotoSet } from "./photo-viewer";
 import { RouteSketch } from "./route-list";
 import { ReplayButton } from "./replay-button";
 
@@ -26,7 +28,7 @@ export function markSeenHowItWorks() {
   try { localStorage.setItem(HOW_KEY, "1"); } catch {}
 }
 // walking: opened from the "?" during a walk, so it only explains (no Start walk; closing goes back to the walk).
-export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
+export function HowItWorks({ hasFinds, onStart, onClose, walking = false, canStart = true }) {
   const dialog = useRef(null);
   // open at the top, on the title: showModal would focus the last button and scroll the steps away
   // closed by Back the dialog unmounts without close(), so focus goes back to what opened it by hand, as the other sheets do
@@ -56,8 +58,8 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
       <span className="how-step" aria-hidden="true">{index + 1}</span>
       <div><strong>{title}</strong><p>{text}</p></div>
     </li>)}</ol>
-    {walking
-      ? <button type="button" className="plan-primary" onClick={() => dialog.current?.close()}>Back to the walk</button>
+    {walking || !canStart
+      ? <button type="button" className="plan-primary" onClick={() => dialog.current?.close()}>{canStart ? "Back to the walk" : "Done"}</button>
       : <>
           <button type="button" className="plan-primary" onClick={start}>Start walk</button>
           <button type="button" className="welcome-link" onClick={() => dialog.current?.close()}>Not yet</button>
@@ -108,7 +110,7 @@ function StopProgress({ here, total, skipped = [] }) {
 export function ColorCameo({ color, onDismiss }) {
   const card = useRef(null);
   useLayoutEffect(() => {
-    const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const reduce = reducedMotion();
     const ctx = gsap.context(() => {
       if (reduce) { gsap.from(card.current, { opacity: 0, duration: 0.2 }); return; }
       gsap.timeline({ defaults: { ease: "expo.out" } })
@@ -185,7 +187,7 @@ export function ArrivalCard({ stop, walk = null, order, here, skipped = [], tota
 // a computer or a tablet says "in this browser", as a guest's walks do everywhere (durability spec §11).
 const keptHere = () => /iPhone|iPod|Android.*Mobile/.test(globalThis.navigator?.userAgent ?? "") ? "on this phone" : "in this browser";
 const SAVED = {
-  device: "Saved in this browser only. Sign in to keep it on all your devices.", // a guest: as Profile says (X2)
+  device: "Saved, and only this browser can open it. Sign in to keep it on all your devices.", // a guest: as Me and Settings say
   saving: "Saving to your account…",
   synced: "Saved to your Boston",
   trying: "Still saving to your account…",
@@ -193,7 +195,7 @@ const SAVED = {
   offline: "It goes to your account when you’re back online.",
 };
 
-export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null, savedWhere = "device", onRetrySave }) {
+export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null, onSeeBoston = null, savedWhere = "device", onRetrySave }) {
   const [skipAsk, setSkipAsk] = useState(false);
   const favorite = walk.stops.find(stop => stop.name === pick) ?? null;
   const seen = walk.stops.filter((_, index) => !skipped.includes(index)); // a skipped stop can't be your favorite
@@ -205,8 +207,9 @@ export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, p
     foundShots.length > 0 && `${foundShots.length} ${foundShots.length === 1 ? "find" : "finds"}`,
   ].filter(Boolean);
   return <section className="finish" aria-labelledby="walk-title">
+    {onReplay && <ReplayButton hero walk={walk} onReplay={onReplay}/>}
     <div className="finish-head">
-      <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>
+      {!onReplay && <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>}
       <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You walked {walk.title}</h2>
       <p className="finish-line">{facts.join(" · ")}</p>
       {/* where it's kept, first thing after what you did: never below the fold, never "saved" when it's only on this phone */}
@@ -214,8 +217,6 @@ export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, p
         {savedWhere !== "saving" && <Icon name="check" size={14}/>}<span>{["trying", "failed", "offline"].includes(savedWhere) && `Saved ${keptHere()}. `}{SAVED[savedWhere] ?? SAVED.device}</span>
         {savedWhere === "failed" && onRetrySave && <button type="button" className="inline-link" onClick={onRetrySave}>Try again</button>}
       </p>
-      {/* the walk, told back: right after what it added up to, before the favorite question */}
-      {onReplay && <ReplayButton walk={walk} onReplay={onReplay}/>}
     </div>
     {favorite
       ? <div className="finish-favorite">
@@ -236,14 +237,11 @@ export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, p
     {/* the one question first; the roll follows, so picking a favorite never sits below the fold */}
     {shots.length > 0 && <section className="finish-roll" aria-labelledby="roll-title">
       <h3 id="roll-title">Your roll <span>{shots.length}</span></h3>
-      <ul>{shots.map((shot, index) => <li key={shot.at} style={{ "--i": Math.min(index, 8) }}>
-        <figure>
-          {/* the dare stays with the photo for screen readers; no caption under the picture */}
-          <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
-        </figure>
-      </li>)}</ul>
+      {/* the dare stays with the photo for screen readers; no caption under the picture */}
+      <PhotoSet photos={shots.map(shot => ({ src: shot.photo, alt: shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way") }))}/>
     </section>}
-    {milestone && <p className="finish-kept"><strong>{milestone}</strong></p>}
+    {(milestone || onSeeBoston) && <div className="finish-kept">{milestone && <strong>{milestone}</strong>}
+      {onSeeBoston && <button type="button" className="inline-link" onClick={onSeeBoston}>See your Boston</button>}</div>}
     <div className="finish-facts">
       {foundShots.length > 0 && <section className="finish-found" aria-labelledby="found-title">
         <h3 id="found-title">Finds</h3>
@@ -251,7 +249,7 @@ export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, p
           <img src={found[find.id].photo} alt={find.name}/>
         </li>)}</ul>
       </section>}
-      {walk.stops.length > 1 && <div className="finish-route" aria-hidden="true"><RouteSketch walk={walk}/></div>}
+      {!onReplay && walk.stops.length > 1 && <div className="finish-route" aria-hidden="true"><RouteSketch walk={walk}/></div>}
       {actions}
     </div>
   </section>;
