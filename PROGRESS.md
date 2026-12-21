@@ -14,7 +14,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 |---|---|
 | Code | Live: `ca3b7c6` on `feat/ontheway` (Op 63), with the sheet's shade, no bounce and Google's spot icons from zoom 16 (Op 62), all the P0 fixes (Op 49), the new name and address (Op 50), the fix for QA's two delete faults (Op 52), the theme-color tag (Op 56) and the strip that colours the iPhone's status bar (Op 59). `feat/phase1-engagement` is level with `feat/ontheway`. Sync and analytics are on `feat/p0-sync`, which has the live release merged in (Op 55). Pushed to GitHub on 20 Dec, all but `main` (Op 58) |
 | Tests | At `ca3b7c6` (Op 62): `npm test` 313/313, hook guards 7/7, `npm run e2e` 256/256 and the build pass (lead, mocked, 20 Dec). At `13aaffa` (the status-bar strip): `npm test` 312/312, hook guards 7/7, `npm run e2e` 256/256 and the build pass (lead, mocked, 20 Dec, Op 59). At `09517cb` (the theme-color tag): `npm test` 312/312, hook guards 7/7, `npm run e2e` 252/252 and the build pass (lead, mocked, 20 Dec, Op 56). At `aa1925b`, the live release: the same suites (249/249 e2e), QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
-| Deployed | **https://ontheway.one**: the build of `ca3b7c6`, Cloudflare version `08ac63e6`, 20 Dec, 22:14 UTC (Op 63). Every file checked against the build. Undo: `wrangler rollback 8baad1d9-afe1-4c99-b4ba-3fb0d96f509a`. No database change. The old address stays off (decision 26) |
+| Deployed | **https://ontheway.one**: the build of `747f9bf` (Journey Replay merged), Cloudflare version `013251e6`, 21 Dec (Op 71). Every file checked against the build. Undo: `wrangler rollback 08ac63e6-00e2-4099-9c87-3d5d292ba4ed`. No database change. The old address stays off (decision 26) |
 | Real world | The user opened ontheway.one on their phone after the deploy, and Google's map showed, with its logo (20 Dec, Op 55). No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
@@ -266,7 +266,23 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
 
-### Op 70 · 2026-12-21 · Journey Replay finalization: honest history, friends' replays, postcards (`feat/journey-replay`, not pushed, not deployed)
+### Op 71 · 2026-12-21 · Deployed: Journey Replay, friends' replays and postcards
+
+**Asked:** "merge it and deploy".
+- **Merged** `feat/journey-replay` into `feat/ontheway` (`747f9bf`). The only conflict was this file: the branch's Op 65 and 66 became Op 69 and 70 here. Since the live build (`ca3b7c6`) the branch's only other changes were docs, so nothing else shipped.
+- **Checked before upload, in the main checkout** (with `.env.local`): `npm test` 330/330 plus hook guards 7/7; `next build --webpack` passed. The dev pages were set aside as before.
+  - 74 files: the live 71 plus 3 chunks, the 18 KB replay chunk among them.
+  - The same Supabase address, Google key and flags are baked in as live.
+  - `wrangler triggers deploy --dry-run --show-diff`: no address changes.
+- **Live:** Cloudflare version `013251e6-226a-4f0d-ad7f-ccf0c2a87ac9`, 25 files uploaded. Every file fetched back from ontheway.one matches the build (HTML with Cloudflare's script cut out). **Undo:** `wrangler rollback 08ac63e6-00e2-4099-9c87-3d5d292ba4ed`, the version from Op 63.
+- **Not done:** no push (the repo is public); no database, Auth or Google change.
+  - `completion.walked` rides in the existing profile row, so it needs no schema change.
+  - The live page wasn't opened, to avoid billed Google calls, and no phone or signed-in check was made.
+  - Op 70's "Not verified, needs you" list still stands.
+
+**Status:** deployed. Not observed in use, not proven valuable.
+
+### Op 70 · 2026-12-21 · Journey Replay finalization: honest history, friends' replays, postcards (`feat/journey-replay`, merged and deployed in Op 71)
 
 **Asked:** the user's finalization brief: historical accuracy, an audit of the motion brief against the code, the social journey end to end, a postcard preview with optional date, recordings of realistic scenarios, one targeted independent review, validation (performance, interruption, offline, reduced motion, accessibility, browsers, the production retry), regression tests and these docs. One lead, one reviewer; no new research; no deploy.
 
@@ -353,7 +369,7 @@ Template for each entry: requirements · agents · research and sources · alter
 4. Is "Stop 2" (no "of 4") right? It follows the "no x of y" rule.
 5. Motion outside the replay: tokens and the Feed only on this branch. Should a separate motion pass follow?
 
-**Status:** developed and committed on `feat/journey-replay`. Not pushed, not deployed, not observed in use.
+**Status:** developed, merged into `feat/ontheway` and deployed (Op 71). Not pushed, not observed in use.
 
 ### Op 69 · 2026-12-20 · Motion tokens and Journey Replay (`feat/journey-replay`, committed as `4df0a69`, not deployed)
 
