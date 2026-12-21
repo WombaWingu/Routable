@@ -24,6 +24,8 @@ import { lineChipColors, RouteSketch } from "./route-list";
 import { FINDS } from "../lib/walk-content.mjs";
 import { loadFound } from "../lib/finds.mjs";
 import { albumWalks, loadWalkPhotos } from "../lib/stop-photos.mjs";
+import { canReplay } from "../lib/replay.mjs";
+import { ReplayButton } from "./replay-button";
 import { cameoShots, walkedAreas } from "../lib/your-boston.mjs";
 import { tasteDetail } from "../lib/discover.mjs";
 import { earnedBadges } from "../lib/badges.mjs";
@@ -255,6 +257,22 @@ function mapsCleanup(map) {
   if (map && window.google?.maps?.event) window.google.maps.event.clearInstanceListeners(map);
 }
 
+// A logged walk's uploaded photos, as short-lived signed links (also the replay's, app/journey-replay.jsx).
+export async function loadActivityPhotoUrls(paths, activityId) {
+  const { supabase } = await import("../lib/supabase.mjs");
+  let photoPaths = paths ?? [];
+  if (!photoPaths.length && activityId) {
+    const { data: photos, error: lookupError } = await supabase.from("activity_photos")
+      .select("storage_path").eq("activity_id", activityId);
+    if (lookupError) throw lookupError;
+    photoPaths = (photos ?? []).map(photo => photo.storage_path).filter(Boolean);
+  }
+  if (!photoPaths.length) return [];
+  const { data, error } = await supabase.storage.from("activity-photos").createSignedUrls(photoPaths, 60 * 60);
+  if (error) throw error;
+  return (data ?? []).map(item => item.signedUrl).filter(Boolean);
+}
+
 export function ActivityPhotos({ paths, activityId, title }) {
   const [state, setState] = useState({ loading: Boolean(paths?.length || activityId), urls: [], error: "" });
 
@@ -264,23 +282,9 @@ export function ActivityPhotos({ paths, activityId, title }) {
       return;
     }
     let stale = false;
-    import("../lib/supabase.mjs").then(async ({ supabase }) => {
-      let photoPaths = paths ?? [];
-      if (!photoPaths.length && activityId) {
-        const { data: photos, error: lookupError } = await supabase.from("activity_photos")
-          .select("storage_path").eq("activity_id", activityId);
-        if (lookupError) throw lookupError;
-        photoPaths = (photos ?? []).map(photo => photo.storage_path).filter(Boolean);
-      }
-      if (!photoPaths.length) {
-        if (!stale) setState({ loading: false, urls: [], error: "" });
-        return;
-      }
-      const { data, error } = await supabase.storage.from("activity-photos").createSignedUrls(photoPaths, 60 * 60);
-      if (stale) return;
-      if (error) setState({ loading: false, urls: [], error: "Photos couldn’t be loaded." });
-      else setState({ loading: false, urls: (data ?? []).map(item => item.signedUrl).filter(Boolean), error: "" });
-    }).catch(() => { if (!stale) setState({ loading: false, urls: [], error: "Photos couldn’t be loaded." }); });
+    loadActivityPhotoUrls(paths, activityId)
+      .then(urls => { if (!stale) setState({ loading: false, urls, error: "" }); })
+      .catch(() => { if (!stale) setState({ loading: false, urls: [], error: "Photos couldn’t be loaded." }); });
     return () => { stale = true; };
   }, [paths, activityId]);
 
@@ -352,7 +356,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
 
 // ---------- page ----------
 export function ProfilePage({ usageOpen = false, profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
-  nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onSample, onLogPast, sharedKeys = null, theme = "system", onTheme = null,
+  nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onReplay = null, onSample, onLogPast, sharedKeys = null, theme = "system", onTheme = null,
   onDownload = null, onDeleteHistory = null, savedToAccount = false, deleteScope = "browser", notice = null, onListToggle = null, onDeleteList = null, onForgetTaste = null, onUnhideAll = null }) {
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.name);
@@ -622,9 +626,9 @@ export function ProfilePage({ usageOpen = false, profile, walks, avatarPath, ava
                     {ranking.includes(c.walkId) && <span className="rank-badge">#{ranking.indexOf(c.walkId) + 1}</span>}
                   </header>
                   <div className="activity-stats">
-                    <div><span>Distance</span><strong>{c.miles} mi</strong></div>
-                    <div><span>Stops</span><strong>{c.stops}</strong></div>
-                    <div><span>Walking</span><strong>{timeLabel(c.minutes)}</strong></div>
+                    <div><span>Route</span><strong>{c.miles} mi</strong></div>
+                    <div><span>Stops</span><strong>{c.walked?.length ?? c.stops}</strong></div>{/* the stops reached, when the finish kept them */}
+                    <div><span>Est. time</span><strong>{timeLabel(c.minutes)}</strong></div>{/* the route’s estimate, never timed */}
                   </div>
                   {tStation && <span className="t-chip" style={lineChipColors(tLine)}>
                     <Icon name="train" size={14}/>{tStation}
@@ -638,6 +642,9 @@ export function ProfilePage({ usageOpen = false, profile, walks, avatarPath, ava
                   <div className="activity-map">
                     <RouteThumb path={c.path}/>
                   </div>
+                  {onReplay && canReplay(c, linkedWalk) && <div className="activity-replay">
+                    <ReplayButton walk={{ path: c.path, stops: linkedWalk?.stops ?? [] }} name={c.title} onReplay={() => onReplay(c.id)}/>
+                  </div>}
                 </article>
               </li>})}
             </ol>}

@@ -9,13 +9,12 @@ import { flushSync } from "react-dom";
 import { analytics, usageBuild } from "../lib/analytics.mjs";
 import { SEEN_MS, watchOnScreen } from "../lib/on-screen.mjs";
 import { Icon } from "./icons";
+import { DUR } from "./motion";
 
 const subscribe = changed => analytics.subscribe(changed);
 const snapshot = () => analytics.snapshot();
 /** What the client says now, or null while the page is drawn on the server (the static export has no storage). */
 export const useUsage = () => JSON.parse(useSyncExternalStore(subscribe, snapshot, () => "null"));
-
-const FADE_MS = 150;
 
 /**
  * The bars fixed at the bottom of the window (the tabs, a walk's bottom bar) that lie over `element`'s column: how much of
@@ -98,7 +97,7 @@ export function UsageNotice({ screen, onDetails }) {
     document.querySelector("#what-now-title, #walk-title")?.focus({ preventScroll: true });
   };
   // from the keyboard (detail 0) it goes at once; a tap fades it first
-  const close = event => { analytics.markTold(); if (event.detail === 0) remove(); else { setLeaving(true); setTimeout(remove, FADE_MS); } };
+  const close = event => { analytics.markTold(); if (event.detail === 0) remove(); else { setLeaving(true); setTimeout(remove, DUR.exit); } };
 
   return <div ref={box} {...visible && { className: `usage-notice${leaving ? " is-leaving" : ""}`, role: "region", "aria-label": "Usage data" }}>
     <div role="status" className="usage-notice-status">{visible && <p ref={line}>ontheway sends its team usage data, like which walks you finish. You can turn that off in Profile.</p>}</div>

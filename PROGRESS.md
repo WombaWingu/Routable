@@ -12,10 +12,10 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Live: `aa1925b` on `feat/ontheway` (Op 54), with all the P0 fixes (Op 49), the new name and address (Op 50) and the fix for QA's two delete faults (Op 52). `feat/phase1-engagement` is level with it. Sync and analytics are on `feat/p0-sync`. Nothing pushed |
-| Tests | At `aa1925b`: `npm test` 312/312, hook guards 7/7, `npm run e2e` 249/249 and the build pass (QA and lead, mocked, 20 Dec). QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
-| Deployed | **https://ontheway.one**: the build of `aa1925b`, Cloudflare version `e5ff74d4`, 20 Dec, 20:04 UTC (Op 54). Every file checked against the build. Undo: `wrangler rollback 1294b643-27f9-4387-9e63-fbc2d4c0e3c1`. No database change. The old address stays off (decision 26) |
-| Real world | No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
+| Code | Live: `ca3b7c6` on `feat/ontheway` (Op 63), with the sheet's shade, no bounce and Google's spot icons from zoom 16 (Op 62), all the P0 fixes (Op 49), the new name and address (Op 50), the fix for QA's two delete faults (Op 52), the theme-color tag (Op 56) and the strip that colours the iPhone's status bar (Op 59). `feat/phase1-engagement` is level with `feat/ontheway`. Sync and analytics are on `feat/p0-sync`, which has the live release merged in (Op 55). Pushed to GitHub on 20 Dec, all but `main` (Op 58) |
+| Tests | At `ca3b7c6` (Op 62): `npm test` 313/313, hook guards 7/7, `npm run e2e` 256/256 and the build pass (lead, mocked, 20 Dec). At `13aaffa` (the status-bar strip): `npm test` 312/312, hook guards 7/7, `npm run e2e` 256/256 and the build pass (lead, mocked, 20 Dec, Op 59). At `09517cb` (the theme-color tag): `npm test` 312/312, hook guards 7/7, `npm run e2e` 252/252 and the build pass (lead, mocked, 20 Dec, Op 56). At `aa1925b`, the live release: the same suites (249/249 e2e), QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
+| Deployed | **https://ontheway.one**: the build of `747f9bf` (Journey Replay merged), Cloudflare version `013251e6`, 21 Dec (Op 71). Every file checked against the build. Undo: `wrangler rollback 08ac63e6-00e2-4099-9c87-3d5d292ba4ed`. No database change. The old address stays off (decision 26) |
+| Real world | The user opened ontheway.one on their phone after the deploy, and Google's map showed, with its logo (20 Dec, Op 55). No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
 ## Register
@@ -44,7 +44,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | R8 | Feed as a next-walk engine | Partial | Guest view only tested; signed-in feeds need accounts | reviewer, 19 Dec |
 | R9 | Your Boston and return | Partial | Present, but its numbers are untrue (H2); Next up sits under the nav at peek (H5); Appearance comes before Your Boston, badges after one walk and a chart of empty months (O1); delete and export incomplete (R1.9) | reviewer, 19 Dec |
 | R10 | Colour cameos and noticing | Partial | Fires once on a calm leg after 60 s, but is 0×0 at the default peek; "Something blue turned up on this stretch" claims what the app never saw (the colour is seeded per walk) (M10). It reaches the archive too: a photo taken while the cameo is up is filed as that colour and counted as caught (`app/plan-detail.jsx:297`, `lib/your-boston.mjs`; checked by the lead, Op 36). Never tried on a street | reviewer, researcher, 19 Dec |
-| R11 | Analytics and H1–H6 framework | Missing | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. **Reviewed (Op 33):** fit to switch on after three fixes. **Fixed (Op 35).** **Re-checked (Op 38):** fit to switch on once m2 is applied and the wiring and the iPhone check pass. **Op 42:** m2's production dry run passed. Its screens are designed (Op 45). Switching on waits for the wiring, applying m2 and a real-iPhone check. **Mobbin (Op 36):**
+| R11 | Analytics and H1–H6 framework | Developed; reviewed and QA'd three times: fit for an internal deploy after a last small pass and m2 (Op 67–71) | Only `walk_events`; a guest gets an id only at their first save or start, so browsing is invisible; no install id; the id changes on sign-up; `created_at` keeps exact time, contradicting the measurement memo; nothing excludes test traffic, and all of today's production data comes from development (H4). First-party design researched. Spec written (Op 9); SQL built (Op 11). **Independent review (Op 13): not ready to switch on.** Anyone can invent people in the metrics (F4); the variants of decision 12 and the January gate have no views (F5); time of day leaks through walk ids (F8); and attribution and erasure have gaps on shared browsers (F6, F7). **Fixed in SQL (Op 16):** F2–F8 and F10, plus the decided rules (D2 gate view, D3 tester codes, D4 censoring, F5 variants). No client code yet. **Re-review (Op 17): not ready to switch on.** The 31 January gate can report a false yes or miss real returns (F25–F27, F33). Activation and social conversion read about 0 for guests (F24). Until the sync client ships, deleting walk history doesn't stop another device's late events (F28). **Fixed (Op 20):** F24–F32, F35, F37 and decision 17, each with a test that failed first. The gate's dry run on 13 seeded testers matched the rows written down before it ran (O7). The lead re-ran the SQL suites: 141/141. Re-check pending. Decision 18 is decided and built (Op 21). **Re-check (Op 22):** the cap went live on 19 Dec (Op 23). **Built (Op 25):** the client module and the re-check's fixes, with 165/165 SQL and 29/29 client tests. Reviewed (Op 27): m2 can be applied once its dry run passes, and the module can be wired once four small changes are made. **Built (Op 29):** all twelve review items, tests first; their review is next. **Reviewed (Op 33):** fit to switch on after three fixes. **Fixed (Op 35).** **Re-checked (Op 38):** fit to switch on once m2 is applied and the wiring and the iPhone check pass. **Op 42:** m2's production dry run passed. Its screens are designed (Op 45). Switching on waits for the wiring, applying m2 and a real-iPhone check. **Wiring finished (Op 60):** `feat/p0-sync`, `a9f9b73..fcb3de6`. **Wiring reviewed (Op 64): not ready to switch on.** Prompted starts count as self-prompted (M1), recommendation acceptance mixes surfaces (M2), returns after 30 minutes record no app open (S1), an analytics-off delete can show a false failure (S2), and a walk made in the editor inherits an origin (S3). **QA (Op 65):** privacy held everywhere it tested. It found five counting defects (D1–D5), two of them new: `api_usage` misses calls made while the session is read (D3), and reloading a walk records it as a link (D4). The engineer is fixing both reports' findings with decision 28. **Mobbin (Op 36):**
 <br>- the switch and the code row can't live in the Profile footer, which shows only once there's history;
 <br>- the switch has four states;
 <br>- never say "anonymous" | engineer, reviewer, researcher, lead (prod read-only), 19 Dec |
@@ -226,11 +226,19 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 27. ~~The app's name.~~ **Decided 20 Dec: ontheway**, with the domain ontheway.one ("there is a new domain ontheway.one. So the new name is ontheway"). One lowercase word, as you typed it and like the logo (`DESIGN.md` › Copy).
 
+28. ~~The analytics review's five questions (Op 64).~~ **Decided 20 Dec ("Yes, go with them"), as recommended:**
+    1. Deleting walk history always asks the server to erase usage data too. A missing erase function counts as nothing to erase, so there's no false failure and no retry. The confirm mentions usage data only when the build sends it.
+    2. Right now picks count as recommendations: acceptance counts `suggestion` and `discover` opens. Near me and Pick a place record what they show, once it's on screen.
+    3. A walk made in the editor gets its own origin, `made`, never that of the walk opened before it.
+    4. A guest who came by link and walked skips Welcome next time, through a note in the browser instead of an anonymous session.
+    5. The deletion record drops the walk and photo counts.
+
 ## Next: P0 wave 2
 
 - **In progress:**
   - **Resumed on 20 Dec, 10:41,** after the usage limit stopped both engineers and an app restart stopped QA (Op 39).
-  - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC: `aa1925b`, with the P0 fixes, the delete fixes and the new name (Op 54). The old address stays off (decision 26). Nobody has used this version on a real phone yet.
+  - **ontheway is live** at ontheway.one since 20 Dec, 20:04 UTC, with the P0 fixes, the delete fixes and the new name (Op 54). Live since 20:59 UTC: `09517cb`, which adds the status-bar fix (Op 57). The old address stays off (decision 26). You opened it on your phone, and Google's map showed (Op 55).
+  - **Status bar colour** (Ops 56, 57, 59): the theme-color tag went live (Op 57), but the user's iPhone still showed a light bar. iOS 26 takes the colour from the page's top edge, where Google's grey map sat. The fix is a theme-coloured strip along the top on phones (Op 59): checked on a simulated iPhone and deployed (Op 61). On the user's iPhone it now follows the appearance (Op 61, observed). The user then asked for the Find a walk sheet's shade, and for the sheet to stop showing an empty page when pulled far; both are built with fewer spot icons zoomed out (Op 62) and deployed (Op 63). The user checked all three on their iPhone: "Looks right".
 - **Done:**
   - P0 defects that need no decision, on `fix/p0-integrity` in `../Routable-p0-fixes` (Op 4);
   - migration history reconciled (Op 5);
@@ -257,6 +265,555 @@ Product, privacy and cost (after wave 2's directions and specs):
 ## Operations log
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
+
+### Op 71 · 2026-12-21 · Deployed: Journey Replay, friends' replays and postcards
+
+**Asked:** "merge it and deploy".
+- **Merged** `feat/journey-replay` into `feat/ontheway` (`747f9bf`). The only conflict was this file: the branch's Op 65 and 66 became Op 69 and 70 here. Since the live build (`ca3b7c6`) the branch's only other changes were docs, so nothing else shipped.
+- **Checked before upload, in the main checkout** (with `.env.local`): `npm test` 330/330 plus hook guards 7/7; `next build --webpack` passed. The dev pages were set aside as before.
+  - 74 files: the live 71 plus 3 chunks, the 18 KB replay chunk among them.
+  - The same Supabase address, Google key and flags are baked in as live.
+  - `wrangler triggers deploy --dry-run --show-diff`: no address changes.
+- **Live:** Cloudflare version `013251e6-226a-4f0d-ad7f-ccf0c2a87ac9`, 25 files uploaded. Every file fetched back from ontheway.one matches the build (HTML with Cloudflare's script cut out). **Undo:** `wrangler rollback 08ac63e6-00e2-4099-9c87-3d5d292ba4ed`, the version from Op 63.
+- **Not done:** no push (the repo is public); no database, Auth or Google change.
+  - `completion.walked` rides in the existing profile row, so it needs no schema change.
+  - The live page wasn't opened, to avoid billed Google calls, and no phone or signed-in check was made.
+  - Op 70's "Not verified, needs you" list still stands.
+
+**Status:** deployed. Not observed in use, not proven valuable.
+
+### Op 70 · 2026-12-21 · Journey Replay finalization: honest history, friends' replays, postcards (`feat/journey-replay`, merged and deployed in Op 71)
+
+**Asked:** the user's finalization brief: historical accuracy, an audit of the motion brief against the code, the social journey end to end, a postcard preview with optional date, recordings of realistic scenarios, one targeted independent review, validation (performance, interruption, offline, reduced motion, accessibility, browsers, the production retry), regression tests and these docs. One lead, one reviewer; no new research; no deploy.
+
+**Built** (commits `93b8d9d` and the review-fix commit after it, on top of the checkpoint `4df0a69`):
+- **Honest history.** A replay says what kind each thing is:
+  - Stops reached ("4 stops"), or planned ("4 stops planned", drawn as rings, "Stop 2 · on the plan"). Planned covers an older finish that kept only a count and a walk with friends that was marked walked; the notes give the right reason for each.
+  - A walk logged by hand counts as reached, without the log's filler notes.
+  - Distance is "planned route" (a logged walk: "route"; a stops-only line: "about … stop to stop").
+  - Each photo says "Taken here" or "Somewhere on the way to …".
+  - The rest is in "How this replay was drawn" under the end's buttons.
+  - Profile and past-walk cards now show the stops reached and "Est. time" (it was "Walking", a plan estimate shown as if measured).
+  - Your Boston counts only the neighborhoods of stops reached.
+- **The social journey.** "Replay the walk" on a friend's Feed card replays the share alone (`storyFromShare`): its stops in order, the day it was shared and its one photo, if any. No Supabase or Google call, nothing of the viewer's mixed in, no postcard; it ends on Watch again and Walk this. A share now carries only the stops reached (before, a skipped stop went out to friends as part of the walk).
+- **Postcards.** "Make a postcard" opens a preview, with "Show the date" off by default (the date only, never the part of the day), then Share or Save image, or Back. Two compositions: photos in a row under the whole walk, or the walk large with its first and last stops named. The city's other walks show faintly behind.
+- **The ending:**
+  - The camera eases the walk into the space above the end panel, and re-measures it on rotation and when the notes open.
+  - The pins fade into the roll, and the title moves into the panel instead of blinking.
+  - A tap on the walk, or Space or an arrow key on a control, no longer restarts the replay.
+- **Motion elsewhere.** Audit against the original brief:
+  - Discovery: shimmer loaders, photo arrivals and the place card's in/out already existed. Lists stay still on purpose (they are seen many times a day).
+  - Saving: heart pop. Active walking: nav banner, arrival toast and photo. Completion: finish rise, roll develop. Photography: snap-in. Microinteractions: press scale.
+  - All of these were already done and are only tokenised here.
+  - New in this op: the Feed's shared walks arrive with a short capped stagger.
+  - The reviewer's view stands: outside the replay and the Feed this branch adds tokens, not new motion.
+- **Small fixes:**
+  - A failed fetch of the city lines is no longer remembered for the session.
+  - The replay clips rather than scrolls.
+  - Captions wrap at 320 px with 200% text, and map names leave the caption band and the top controls.
+  - The postcard covers the map.
+
+**Recordings (lead, mocked, Chromium):**
+- Five scenarios were filmed with a frame at every beat: photo-rich at sunset, no photos, an older finish, a logged walk, and reduced motion.
+- What they showed and what was done:
+  - The ending lost the walk behind the panel: fixed.
+  - Three lines of notes outweighed the ending: folded into one disclosure.
+  - Prints covered the walk on the ending and on the postcard: fixed.
+  - The opening, the stop cards, photo development and the photo-free postcard held up.
+- Not filmed: a walk of more than 8 stops (unit-tested pacing only) and a signed-in Share from the replay.
+
+**Independent review** (`routable-critical-reviewer`, read-only, mock Google, 17 Playwright scenarios, range `d9b072c..93b8d9d`):
+- 2 blockers:
+  - Your Boston counted the neighborhood of a skipped stop.
+  - A walk logged by hand showed as "planned" and gave a false reason.
+- 9 should-fix: card stats contradicting the replay; a tap at the end restarting it; Space on the notes or the date box restarting it; the end not re-framed on rotation; prints over the walk at the end; the title blinking; captions overflowing at 320 px; the photo postcard hiding the walk; "route" read as walked.
+- 8 nits.
+- Fixed: both blockers, all 9 should-fix (S9 by wording: "planned route", with the note in the disclosure), and nits N1, N2, N3, N5, N6 and the docs drift (N8), each blocker and input fault with a test.
+- Left open:
+  - N4: system Back with the postcard open closes the whole replay.
+  - N7: a stop label can touch the line on the photo-free postcard.
+  - Landscape: no room above the panel, so the walk stays behind it.
+  - The Feed card's extra "Replay the walk" row (opinion O2).
+- What held up:
+  - Privacy: a friend's replay made no Supabase calls.
+  - Performance: 16–18 ms frames at 6× CPU slowdown; tap to paint 72 ms.
+  - Control: 40 rapid key presses clean; focus return and Escape layering correct.
+  - Accessibility: axe clean at 320×568 with 200% text across the opening, a stop, a photo, the end, the notes and the postcard.
+  - Cost: zero Google requests.
+- Scores before the fixes: reliability 2, accessibility 2, visual 2, relevance 2, emotional 2, privacy/cost/performance 3. Not re-scored.
+
+**Tests and checks (lead, mocked, 20 Dec):**
+- `npm test` 330/330 plus hook guards 7/7. New: legacy, logged and marked stops; shared stories; reached-only shares; Your Boston and skipped stops.
+- `e2e/replay.spec.mjs` 8/8. New:
+  - A walk finished signed in, with a stop skipped, is shared with friends: the stored share has only the projection's fields and the stops reached. A second phone as the friend opens it from the Feed and replays it, and their phone fetches none of the owner's photos, history or other walks.
+  - At the ending, a tap and Space on the notes or date box never restart the replay; Escape leaves the postcard first.
+- Full `npm run e2e` 264/264 after the review fixes, and `next build --webpack` passes.
+- **Failed-load retry in production:** the static export of `next build --webpack`, served locally. The replay chunk was blocked, the message showed and the page stayed; then, back online, the next tap requested the chunk again and the replay opened. The bug this checked for does not occur in production.
+- Replay chunk in production: 18 KB, 7 KB gzipped, loaded only when a Replay button mounts.
+
+**Privacy:**
+- `completion.walked` adds the stops reached (name, point, placeId) to each finish, in the owner-only profile row. The existing RLS is assumed and was not re-tested.
+- Shares send fewer stops than before, never more.
+- The postcard is made on the phone. It carries the date only if asked, never the time of day.
+
+**Not verified, needs you:**
+- On a physical iPhone and Android phone: smoothness, Safari's view transition and `<dialog>`, the postcard's share sheet with a file, Android Back, landscape.
+- Signed in, against the real Supabase: Share from a replay, a friend's Feed card and its replay between two real accounts, logged-walk photos, `walked` syncing between devices.
+- VoiceOver and TalkBack: the live caption and the slider's value.
+- WebKit and Firefox: only Chromium is installed here, and downloading the others needs your yes.
+
+**Decisions for you** (each set to the recommended default for now):
+1. Do stops logged by hand count as reached? Set to yes.
+2. Distance wording: "2.2 mi planned route" with "not a GPS track" in the disclosure. The alternative is to show that note without opening anything.
+3. On the photo postcard, the walk leads and the photos sit under it.
+4. Is "Stop 2" (no "of 4") right? It follows the "no x of y" rule.
+5. Motion outside the replay: tokens and the Feed only on this branch. Should a separate motion pass follow?
+
+**Status:** developed, merged into `feat/ontheway` and deployed (Op 71). Not pushed, not observed in use.
+
+### Op 69 · 2026-12-20 · Motion tokens and Journey Replay (`feat/journey-replay`, committed as `4df0a69`, not deployed)
+
+**What:** the motion design brief. Developed in the worktree `../Routable-replay` on `feat/journey-replay`, cut from `feat/ontheway` at `d9b072c`. Nothing is committed, pushed or deployed; no database, Auth or Google change.
+
+- **Motion system.** Duration tokens on `:root` (`--dur-instant`/`--dur-exit` 150, `--dur-quick` 160, `--dur-base` 200, `--dur-moderate` 280, `--dur-large` 340, `--stagger` 50) and `--ease-in-out`, with `app/motion.js` as the JavaScript copy (`DUR`, `EASE`, `reducedMotion()`, `viewTransition()`). 96 exact-value swaps in `app/styles.css` (no value changed; the reviewer re-checked by script) and the sheet's Web Animations in `app/page.jsx`. A design-rules test fails if CSS and JS drift.
+- **Journey Replay** (`lib/replay.mjs`, `app/journey-replay.jsx`, `app/replay-button.jsx`): a finished walk retold in five parts (opening, departure, exploration, discovery, reflection) and kept (Watch again, Share with friends through the existing share sheet, Save as a postcard). Reached from the finish card, a past walk, a walked plan and Profile's activity cards. Every frame is a pure function of time, so pause, scrub, chapters, replay and reduced motion share one path. Drawn from the app's own lines: no tiles, no Google calls. DESIGN.md › Motion › Journey Replay has the rules.
+- **Honesty:** the line is the planned route and says so ("not a GPS track"; "drawn stop to stop" for friends' walks). No duration, pace or steps. New finishes keep the stops they visited (`completion.walked`, a new field in the profile JSON, merged by id like the rest). Photos now carry the walk session's id, so a finish gets exactly its own. A logged walk or a friends' walk shows the day, not an invented time of day.
+
+**Independent review** (`routable-critical-reviewer`, read-only, mock Google). Found 2 blockers and 11 more:
+- Blockers: Watch again stopped dead (a null scrubber ref at the end), and a failed chunk load replaced the page with an error.
+- Honesty: skipped stops were named and counted; logged and friends' walks got an invented time of day; photos were dropped after a resume, or borrowed from an attempt ended earlier.
+- Navigation and access: Escape closed Profile too; the end panel covered Close at 200% text and in landscape; focus fell to the page; reduced motion still moved two captions.
+- Visual: print frames were sized from the viewport; map names sat between the ending's words; the first open missed its view transition; postcard taps could repeat.
+
+All of these are fixed, each blocker and honesty fault with a regression test. The two left open: whether the postcard should carry the day (your call), and screen-reader verbosity (untested, see below).
+
+**Tests (lead, mocked, 20 Dec):** `npm test` 326/326 plus hook guards 7/7, including 12 replay tests. `e2e/replay.spec.mjs` 6/6: Watch again plays; pause holds; End, Back and Escape; rapid open and close; reduced motion holds a still frame and passes axe in light; a skipped stop is never named; a failed chunk leaves the page and says so. Full `npm run e2e` 262/262 (the first full run after the fixes failed 22: the Replay button's spoken name contained the walk's title, so anything finding the walk by its title found two buttons; the title is now the button's description) and `next build --webpack` pass. Checked by eye at 390×664, 320×568, 320×568 at 200% text, 844×390 and 1024×768. No Google request in a full walk plus replay (reviewer).
+
+**Performance:** the replay is a ≈13 KB lazy chunk fetched when a Replay button mounts. One rAF loop while playing and visible; React renders once per beat. Median frame 16 ms at 6× CPU slowdown in headless Chromium (reviewer). Not measured on a phone.
+
+**Not verified:**
+- Physical iPhone and Android: frame cost, Safari's view transition, the postcard share sheet, Android Back.
+- Screen readers: the live caption and the slider's value may both speak each beat.
+- Signed-in Share from the replay, and logged-walk photos from Supabase (blocked offline).
+- Retrying after a failed load: Turbopack dev remembers the failed chunk; webpack production should retry it, but that is untested.
+- Old finishes: they recorded only a stop count. One that skipped a stop still shows all the walk's stops, as Profile already does.
+
+**Status:** developed and committed on `feat/journey-replay` (`4df0a69`, the checkpoint the user asked for), not pushed, not deployed, not observed in use. Superseded in parts by Op 70.
+
+### Op 71 · 2026-12-21 · QA's third pass: ready for an internal analytics-on deploy once m2 is applied
+
+**The quality engineer** re-tested `ea07172..bd9f2be`, mocked throughout and without reading the reviewer's report.
+- **Committed:** `09cf6ef` and `e7b2638` on `feat/p0-sync`, pushed after the lead's scan. They hold the report `docs/reviews/2026-12-21-qa-analytics-round3.md`, a new spec `qa-analytics-round3` (28 tests) and small edits to two of QA's own specs. No product code.
+- **Verdict:**
+  - Internal, analytics on: ready once the user approves m2.
+  - Closed beta: not yet. It needs an iPhone pass, N5 fixed, the open decisions, and about a week of internal data.
+  - Public: no.
+- **Earlier findings:** all fixed, apart from W-1's desktop part (N8, the review's V-4). The sync flake is gone: `npm test` was clean 6 of 6 times, and the sync suite 30 of 30 on the real clock and 12 of 12 on a coarse one.
+- **New findings:**
+  - **N5 (medium, live today):** signed in, before the account's history has loaded, the delete confirm says "from this browser", but the delete also removes the account's copy, for good. The lead checked the live build (`ca3b7c6`): the delete goes by `signedIn`, the confirm's words by `historySynced`.
+  - **N6 (low-medium, in the live code too):** a Modify edit brought back from "Edits discarded" can't be saved until something else changes.
+  - **N7 (low-medium, in the live code too):** the Log page's place fields put `aria-expanded` on a plain text box.
+  - **C1:** someone who scrolls past the first walk card within a second and reads the cards below isn't counted as browsing.
+  - **Test helper:** `seeWalks` can't lift the sheet from rest at 390×844, because the snap takes the steps back.
+- **Results:** `npm test` 689/689 and 7/7; e2e 437/437 as expected, 4 of them pins for N5–N8; build passes. Events per journey are unchanged, and first-load JS grew 0.4 KB gzip.
+- **Outside requests:** three of QA's scratch probes loaded real OpenStreetMap tiles. No personal data was in them and nothing was billed.
+- **The lead's calls:**
+  - C1: the walk list counts as browsed once a third of any of its cards has been on screen for a second. Suggestion lists keep the first-card rule.
+  - N5: the confirm uses the same source as the delete. N6 and N7: fix.
+  - N5–N7 ship with the next release, not as a hotfix: N5 needs someone to confirm a delete in the moment before their history loads.
+  - The spec stops carrying test counts and line numbers, which have gone stale in every round.
+- **The engineer's fourth pass started** on V-1 to V-5, N5 to N8, C1 and `seeWalks`. **Not in it:** S-1 and S-4, until the user confirms them. m2 isn't applied before S-1 is settled.
+- **Usage:** 70% weekly at the start. The lead checks with the user before 80%.
+- **Class:** developed; reviewed and QA'd three times. Not deployed.
+
+**Next:** a check of that pass on what changed. Then select-only checks and a fresh production dry run of m2 (its rules change in this pass), the user's yes, and an internal analytics-on deploy.
+
+### Op 70 · 2026-12-21 · The third review: no blocker and no must-fix
+
+**The critical reviewer** reviewed `ea07172..bd9f2be` independently and read-only, on its own mocked server. No script that listed refused hosts had any.
+- **Filed:** `docs/reviews/2026-12-20-analytics-round3-review.md` on `feat/p0-sync` (`b671315`, pushed), verbatim except that the home folder is written as `~`.
+- **Verdicts:**
+  - **(a) m2 is fit to apply** once `walk_opened.source` has its list of values (V-2) and a check shows production has no part of m2 yet.
+  - **(b) The branch is fit for an internal analytics-on deploy** once m2 is applied. V-3 should go in first, and must before anyone outside the team uses it.
+- **Earlier findings:** all fixed, apart from the desktop part of W-1 (now V-4) and three stale numbers from W-6 (V-5).
+- **New findings:**
+  - **V-1 (should fix):** whether picks count as shown depends on the layout. On small phones, and on every phone when there's a plan, they rest less than a third visible. People who only look add nothing to the denominator, while people who tap add the full count, so acceptance reads highest where the layout hides the picks.
+  - **V-2 (before m2):** `walk_opened.source` has no list of allowed values, though the acceptance view reads it.
+  - **V-3 (should fix, privacy):** with usage data off, or in Europe, opening a suggested walk still writes the random key to the browser. Nothing is sent, but the screens spec promises that nothing is kept.
+  - **V-4 and V-5 (can wait):** the desktop tab cut, a sibling of the flaky sync test, stale spec numbers, and two small gaps in the shown rule.
+- **The lead checked** V-2 and V-3 in the code. Both lists only cap `rank`, and `trackWalk` works out the id, which writes the key, before `track` checks the switch.
+- **The lead's calls for the next pass:**
+  - V-1: add `via` (`view` or `tap`) to `suggestions_shown`, in m2 and on the device, and write the layout bias into the metric's definition. The shown rule stays, so both readings are available.
+  - V-2: list the values in both places.
+  - V-3: make the key only when an event will be recorded, and extend the AC-14 test to check that no new `rt2:` key is written.
+  - V-4 and V-5: fix.
+- **S-1 and S-4:** the user answered "Yes, go with them", then stopped that turn before anything was done. Nothing was started, and the lead asked again. If S-1 goes ahead, its new value goes into V-2's list before m2 is applied.
+- **Class:** developed and reviewed three times. Not deployed.
+
+**Next:** QA's third report on the same range. Then one engineer pass on V-1 to V-5, QA's findings, and S-1 and S-4 if the user confirms them.
+
+### Op 69 · 2026-12-21 · The engineer's third pass: all 13 findings fixed
+
+**The engineer** fixed every finding from the second review and QA's second report: `62863b0..bd9f2be` on `feat/p0-sync`, 13 commits, pushed after the lead's scan. Each fix has a test that failed before it.
+- **M-1:** "Start with 2 stops" opens and starts as `made`, and no suggestion open is recorded.
+- **S-2:** `walks_browsed` watches the walk cards, not the whole section.
+- **S-3:** the Log a past walk page makes the map and the list inert, like Profile and the Feed.
+- **W-1:** the on-screen rule moved to `lib/on-screen.mjs`. The last observer entry wins, a page closing starts a fresh second, and the tab bar is re-measured on resize.
+- **W-2:** a surface counts as shown once a third of its first card has been on screen for a second; a tap counts at once. *The lead changed it from half:* at 390×664 the Pick a place and Near me cards rest 38–47% visible, which is clearly seen, and a third still leaves out the review's slivers.
+- **W-3, W-4, W-5 with N3, W-6, W-8 with N2, N4:** as briefed. The off build no longer mentions usage data, and a restored Walk this draft keeps `feed`.
+- **W-7:** suggested walks' ids are hashed with a per-install secret (`rt2:analytics:secret`). It's never sent and is replaced when usage data is erased.
+- **N1:** the sync tests leave 30 ms between the write and the reset; `>=` stays in the product. Before: 3 of 20 runs failed. After: 0 of 20, and 0 of 12 on a coarse clock.
+- **QA's tests, edited with the lead's yes:**
+  - Six tests scroll the walk cards into view before expecting `walks_browsed`: M2-4 at three sizes, M2-5, M2-6 and J1.
+  - O9 now expects `feed`, and N2's known-defect pin is removed.
+  - No expectation was dropped.
+- **What changes in the numbers:** on phones, `walks_browsed` now needs a scroll, because the first card rests 1.5 to 3 card heights below the tabs. At 390×844, Right now under a Next up is 27% visible, so it counts only after a scroll.
+- **Results:**
+  - The engineer: `npm test` 689/689 three runs in a row, hooks 7/7, e2e 409/409, build passes.
+  - The lead: the tree is clean, the scan found nothing, M-1, S-3 and W-7 are in the code, and `npm test` gives 689/689 and 7/7.
+- **Known limit:** a card taller than three times the space above the tabs could never count (a `shortcut:` note in `lib/on-screen.mjs`). Today's cards are 118–250 px and the space is at least 480 px.
+- **Lead's call:** the spec's "decision 1/3/5, 20 Dec" become "decision 28.1/28.3/28.5" in the next pass.
+- **Not built:** S-1 and S-4, which wait for the user.
+- **Class:** developed. Not deployed.
+
+**Next:** the critical reviewer and QA re-check `ea07172..bd9f2be` in parallel.
+
+### Op 68 · 2026-12-21 · QA's second pass: ready for an internal analytics-on deploy once m2 is applied
+
+**The quality engineer** re-tested the fixes (`13dfba2..3719864`), mocked throughout.
+- **Committed:** `ea07172` on `feat/p0-sync`: the report `docs/reviews/2026-12-20-qa-analytics-fixes.md`, and new tests in `qa-analytics-fixes` (28), `qa-analytics-views` (2) and `qa-analytics-off` (F2). The lead scanned the commit and pushed it.
+- **Verdict:**
+  - Internal deploy with analytics on: ready once m2 is applied, with a select-only check afterwards that `log_events` accepts this client's events, and an iPhone pass in the first week.
+  - Closed beta and public: not yet.
+- **Confirmed fixed with QA's own tests:** D1–D5, and the review's M1, M2, S1, S2 and S3.
+  - Acceptance on PGlite counts exactly 4 accepted over 14 shown on QA's rows.
+  - Nothing is recorded during a walk link's flash, under Profile or in a hidden tab.
+  - Decisions 1–5 hold, and an old-format `history_deleted` with counts is refused.
+- **Acceptance criteria:** AC-1, AC-10, AC-22 and AC-39 went from partial to verified.
+- **No regressions:** Welcome's focus, and the sheet's first-load rest and snapping.
+- **Data per journey fell.** For example, a walk link with two reloads went from 11 events to 5, because the list's flash no longer counts. First-load JS grew 0.8 KB (+0.2%).
+- **Results:**
+  - e2e: 402/402 as expected.
+  - Build passes.
+  - 4 of 4 production-build checks pass.
+  - `npm test`: 682/682 in 3 of 5 runs. The other 2 failed T5c and §8.2.
+- **The sync flake (N1), cause found:** a write and the reset in the same millisecond, not the day boundary. `applyReset` keeps an item when `t >= T`. With a 25 ms coarse clock it failed 10 of 12 runs. Fix the test (a few ms between the write and the delete, P7-1 too), not the product: a tie that keeps the item never loses a memory.
+- **New findings:**
+  - **N2:** the same aria fault as the review's W-8.
+  - **N3:** on the off build, a failed erase still mentions usage data.
+  - **N4:** a Walk this edit that's cancelled and then brought back saves as `made`.
+- **Decided by the lead:**
+  - N3: no usage-data sentence on the off build, following decision 28.1.
+  - N4: a restored Walk this draft keeps `feed`. It is the same edit brought back, not another way into the editor.
+  - N1 and N2: fix them.
+- **The next engineer pass** (started at 01:31 UTC, after the five-hour usage window reset; weekly usage 65%):
+  - M-1: "Start with 2 stops" starts as `made`, with no suggestion open recorded, plus an F13 row.
+  - S-2: `walks_browsed` observes the walk cards.
+  - S-3: the Log page covers the list (`overlay`, inert), and the spec says "under any page".
+  - W-1: the last observer entry wins, a fresh second after a covering page closes, and the tab bar is re-measured on resize.
+  - W-2: shown means at least half of a surface's first card has been in view for a second.
+  - W-3: `made` (and any new origin) goes into `lib/walk-session.mjs`.
+  - W-4: one scope source for the delete funnel.
+  - W-5 with N3: the off build's Usage row and failed-erase line drop the usage-data sentence, and AC-36 is updated.
+  - W-6: spec housekeeping.
+  - W-7: a per-install secret in the hash of suggested walks' ids. It's never sent and is replaced when usage data is deleted.
+  - W-8/N2: `aria-controls` only when the panel exists.
+  - N4: a restored Walk this draft keeps `feed`.
+  - N1: the test-timing fix.
+  - Waiting on the user (asked 20 Dec): S-1, where the recommendation is `feed_pick` for the Feed's curated picks, counted as recommendations (with `suggestions_shown {surface: feed}`) and not social, with m2's list and the view updated; and S-4, where the recommendation is that a reload within 30 minutes continues the app open (the session kept in sessionStorage).
+- **Ports:** another checkout, `Routable-replay` (`feat/journey-replay`, not started by this session), holds :3299, and earlier held :3297 and :3298. Agents check that a port is free before using it.
+- **Class:** developed; reviewed twice and QA'd twice. Not deployed.
+
+**Then:** a check of that pass (QA, plus a focused review). Then the production dry run of m2, with select-only checks that none of it exists yet. Then the user's yes on m2, the tester lists and an internal analytics-on deploy.
+
+### Op 67 · 2026-12-20 · The second review: m2 fit to apply; one fix before analytics goes on
+
+**The critical reviewer** reviewed the fixes (`13dfba2..3719864`) independently and read-only. It used its own mocked server, and its list of refused hosts stayed empty, so nothing left the machine.
+- **Filed verbatim:** `docs/reviews/2026-12-20-analytics-fixes-review.md` on `feat/p0-sync` (`c77c8f8`, pushed).
+- **Verdicts:**
+  - **(a) The edited m2 is fit to apply to production as it stands.** The exception: if the Feed's curated picks get an origin of their own, that value goes in first. Before applying, check with select-only queries that no part of m2 exists there yet.
+  - **(b) The branch is fit for an internal analytics-on deploy once m2 is applied, after M-1 is fixed.**
+- **Fixed and confirmed:** M1/D1, the on-screen rule, S1/D5, S2 (PGRST202 and the off build), S3/D4 through reload and Back/Forward (the origin never leaves `history.state`), C2, D2/C10, D3 and the Welcome focus. No regression in the sheet's snapping. C7's guard test probably passes without the fix: the behaviour was already there.
+- **New findings:**
+  - **M-1 (must fix):** "Start with 2 stops" counts as an accepted recommendation, though the person chose both stops and turned the suggestions down.
+  - **S-1:** the Feed's curated "Walks we picked" count as a social cue, merging H4's two arms.
+  - **S-2:** `walks_browsed` is recorded with no walk card on screen.
+  - **S-3:** the Log a past walk page doesn't cover the list, for the on-screen rule or the keyboard.
+  - **S-4:** a reload between opening and starting splits the session, so acceptance loses the pair.
+  - **Can wait:** W-1 to W-8: `useOnScreen` edge cases, slivers counting as shown, `made` missing from the saved-walk origins, the delete funnel's two scope sources, off-build copy, spec housekeeping, a privacy gap (W-7) and an aria fault on Profile.
+- **The lead checked** M-1, S-1, S-3 and W-7 in the code:
+  - "Start with 2 stops" opens through `openSuggestion` as `suggestion`.
+  - The curated picks open as `feed`.
+  - `overlay` lacks `showLog`.
+  - Suggested walks' ids hash their stops' place ids in order, and `north_star_30d_different_route` compares ids across walks.
+- **The lead's calls:**
+  - M-1: the walk starts as `made`, with no suggestion open recorded.
+  - S-2: observe the walk cards.
+  - S-3: the Log page counts as a covering page.
+  - W-1, W-3, W-4, W-5, W-6 and W-8: small fixes.
+  - W-2: "shown" means at least half of a surface's first card has been in view for a second.
+  - **W-7:** a suggested walk's id is hashed with a secret kept on the phone. The secret is never sent and is replaced when usage data is deleted. So no one can work out the start place, the person's location, from it, and the same walk on the same phone still matches, as the different-route north star needs. *Losing argument:* leaving the start stop out of the hash (the reviewer's suggestion) doesn't work, because the suggested stops follow from the start.
+- **For the user:**
+  - S-1. Recommended: curated picks get their own origin, `feed_pick`, count as the app's recommendations, and are not a social cue. A friend's walk from the Feed stays `feed`.
+  - S-4. Recommended: a reload within 30 minutes continues the same app open.
+- **Housekeeping:** the macOS home path that appears in this review was already in 14 files of the public repository (the team's skills, `PROGRESS.md`, earlier reviews), so the push revealed nothing new.
+- **Class:** developed and reviewed twice. Not deployed.
+
+**Next:** when QA's second report arrives, one engineer pass on these findings, QA's and the user's answers. Then a check of that pass, the production dry run of m2, and the user's yes on m2 and an internal analytics-on deploy.
+
+### Op 66 · 2026-12-20 · The engineer fixes both reports' findings
+
+**The engineer** fixed all ten items on `feat/p0-sync` in `Routable-sync`: 12 commits, `9abafb6..3719864`. The lead scanned them and pushed them; and m2 is still unapplied: it was edited in place under the same filename.
+- **Its results (not yet checked independently):**
+  - `npm test` 682/682 and hook guards 7/7.
+  - `npm run e2e` 368/368.
+  - QA's three analytics files with `QA_SHOW_DEFECTS=1`: 34/34.
+  - The build passes.
+  - Each fix has a test that failed first, except C7.
+- **What changed:**
+  - **D3:** `api_usage` takes its baseline before any wait.
+  - **S2:** a missing erase function (`PGRST202`) counts as nothing to erase, and the confirm mentions usage data only on an analytics-on build.
+  - **C2:** `history_deleted` carries only its scope.
+  - **Origins (M1, S3, D4):**
+    - `walk_started.prompt` follows from the origin (`today` gives `next_up`, `from_here` gives `finish_suggestion`).
+    - A walk made in the editor starts as `made`.
+    - Each history entry keeps its origin, so a reload or Forward reopens a walk the way it was first opened.
+  - **M2:** `recommendation_acceptance_weekly` counts `suggestion` and `discover` opens, each walk once per app open. Near me, Pick a place, after an event and Build from here record what they show. Shown counts only once a surface has been on screen for a second.
+  - **S1:** a return after 30 minutes records `app_opened` again.
+  - **D2:** Welcome hands the list over at its top.
+  - **C1:** a spec line.
+  - **Not in the list:** Welcome's delayed focus no longer moves a field already chosen. Under load a password could land in Email; QA's J8 failed 1 in 30 runs before the fix and passed 60 of 60 after.
+- **C7 didn't reproduce:** a guest who came by link and walked already skips Welcome, through the stored profile. A guard test keeps it that way.
+- **Edits to QA's files:** only the defect markers on the six tests whose defects are fixed.
+- **The engineer's question, decided by the lead:** "Walk this" on a Feed post goes through the editor, so the fixes had made it start as `made`. That would take the Feed's own call to action out of H4 and the gate's social row. The lead keeps `feed`: decision 28.3 is about an editor walk never inheriting the walk opened before it, and "Walk this" sets its own cue, as it did before. *Losing argument:* read literally, "a walk built in the editor counts as your own" covers it too. The user can overrule. **Done in `3719864`:** a Walk this save starts as `feed`; every other way into the editor gives `made`, and a new test failed first with `made`. After this commit the engineer reports `npm test` 682/682, e2e 370/370 and the build passing. *Known limit:* restoring a cancelled Walk this draft starts as `made`. *Seen once:* `supabase/tests/sync-contract.test.mjs` T5c and T5d failed near midnight UTC, then passed in five reruns; QA is checking for a day-boundary cause.
+- **Class:** developed. Not independently reviewed, not deployed.
+
+**Now:** the critical reviewer and QA check `13dfba2..3719864` independently, in parallel. Then comes the production dry run of the edited m2, and then the user decides on m2 and an analytics-on deploy.
+
+### Op 65 · 2026-12-20 · QA of the analytics wiring; the engineer starts on both reports
+
+**The quality engineer** tested the wiring (`a9f9b73..fcb3de6`) independently, mocked throughout: Playwright with mock Google and a fake Supabase. Nothing touched live Google, production, a phone or a person.
+- **Committed:** `13dfba2` on `feat/p0-sync`: the report `docs/reviews/2026-12-20-qa-analytics.md` and three browser test files. The lead scanned the commit (only a made-up `example.test` address) and pushed it.
+- **Verdict:**
+  - Internal deploy with analytics on: yes, on three conditions: m1 and m2 applied first, D1 fixed, and pagehide and the 30-minute return checked on an iPhone.
+  - Closed beta and public release: no.
+  - The critical review (Op 64) is stricter: not ready until M2 is fixed too.
+- **Privacy held everywhere it tested:**
+  - Every request body is exactly `{events}`, with only allowed fields, the right token and no cookie.
+  - Recognisable made-up names typed into the app appeared in no request.
+  - Switched off, and on an analytics-off build, nothing is sent or stored.
+- **Defects** (each with a test that passes while the defect is there and fails once it's fixed):
+  - **D1:** prompted starts carry no `prompt` (the review's M1).
+  - **D2:** at 320×568 with 200% text, a newcomer from Welcome lands 823 px down the list, with the line out of sight (the review's C10).
+  - **D3 (new):** `api_usage` misses Google calls made while the client reads the session. In 2 of 2 runs a slow session refresh left `{details:1, photos:1}` unreported, so cost per journey reads low.
+  - **D4 (new):** reloading a walk opened from the list records `origin: link`, a false social cue.
+  - **D5:** a return after 30 minutes records no `app_opened` (the review's S1).
+- **Its results:**
+  - `npm test` 676/676; hook guards 7/7.
+  - `npx playwright test` 343/343 as expected (337 passes and its 6 defect tests failing as designed).
+  - The build passes.
+  - A one-off analytics-on production build passed 9 of 9 checks.
+  - First-load JS grew 10.9 KB gzip (+3.1%).
+- **Acceptance criteria:** 40 of 46 verified, 4 partial (AC-1, AC-10, AC-22, AC-39), 2 by unit test only.
+- **Not tested:** the review's M2, Safari, iOS pagehide, VoiceOver and Dynamic Type, and production.
+- **The lead checked** D3 and D4 in the code:
+  - `reported ??= calls()` runs after `await session()` in `start()`.
+  - The link effect checks `ownAddressAtLoad` before `share_link_opened`, but opens the walk as `link` either way.
+- **Decided by the lead:** D2. The list starts at its top after Welcome. This fixes a layout bug and is consent-safe either way.
+- **QA's second question** (should an analytics-off build skip the erase?) is answered by decision 28.1: no. The erase still goes, quietly.
+- **The engineer started** on both reports in `Routable-sync`: M1/D1, M2, S1/D5, S2, S3 with D4, D3, C2, C7 and D2, plus a spec line for C1, each with a test that fails first. It may only remove the defect markers in QA's files for what it fixes, and it doesn't push.
+- **Class:** developed; QA'd with defects. Not deployed.
+
+**Next:** review and QA of the fixes, then the production dry run of the edited m2. Then the user decides on m2, the tester lists and an analytics-on deploy, with m2 before any deploy of this branch.
+
+### Op 64 · 2026-12-20 · The analytics wiring's review: not ready to switch on
+
+**The critical reviewer** reviewed the wiring (`feat/p0-sync`, `a9f9b73..fcb3de6`) independently and read-only. It ran its checks against its own mocked server, and nothing left the machine.
+- **Filed verbatim:** `docs/reviews/2026-12-20-analytics-wiring-review.md` on `feat/p0-sync` (`3df89ba`, pushed).
+- **Verdict:** not ready for an internal deploy with analytics on. The mechanics hold up: the consent line, the queue, the erase and retry, and only allowed fields leaving. But two decision metrics would be wrong from the first day, and wrongly recorded data can't be corrected later.
+  - **M1:** a walk started from Next up or From here never carries `prompt`, so it counts as self-prompted and inflates the north star.
+  - **M2:** recommendation acceptance divides opens from Near me and Pick a place by suggestions shown on Right now only. Right now's own opens (`discover`) aren't counted, and a walk link records Right now as shown during its first 2 frames.
+  - **S1:** a return after 30 minutes starts a new session but records no app open.
+  - **S2:** with analytics off, a history delete still asks the server to erase. Without m2 in production, that shows a false "couldn't delete your usage data" and keeps retrying. **Rule until fixed: m2 before any deploy of this branch, on or off.**
+  - **S3:** a walk made in the editor starts with the origin of the walk opened before it, so it can count as social.
+  - **Can wait:** C1–C10, including the deletion record's counts (C2) and guests who came by link seeing Welcome again (C7).
+- **The lead checked** each must-fix and should-fix in the code (read, not run):
+  - `walk_started` is built without `prompt` (`app/page.jsx:1634–1637`).
+  - `suggestions_shown` is recorded only at `app/route-list.jsx:82`, `discover` is set only for Right now (`app/page.jsx:2298`), and the view's numerator counts only `suggestion`.
+  - A 30-minute return resets the session (`lib/analytics.mjs`), but `app_opened` is recorded only in AuthGate's first effect.
+  - `forget()` doesn't check `enabled()`.
+  - `createWalk` opens the saved walk with `changeRoute` and never sets the origin.
+  - No view reads `history_deleted`'s walk and photo counts or `history_delete_opened`. The migration's `photos` cost line belongs to `api_usage`.
+- **The reviewer's five decisions,** as the lead proposed them. **The user decided all five as recommended** ("Yes, go with them", decision 28):
+  1. A history delete always asks the server to erase, because data may have been sent earlier or from another device. A missing erase function counts as nothing to erase, so there's no false failure and no retry. The confirm mentions usage data only when the build sends it. *Losing argument:* an off build would stay entirely silent, but data sent earlier would be kept.
+  2. Right now picks count as recommendations. The spec already counts them as shown (foundation spec line 409), so the view counts `suggestion` and `discover` opens. Near me and Pick a place record what they show, and only once it's on screen. *Losing argument:* leaving Right now out of both sides would also be consistent, but would drop the main contextual surface H1 is about.
+  3. A walk made in the editor gets a new origin, `made`, following P3-8. The value goes into the allowlist and m2 before m2 is applied. *Losing argument:* the origin of the walk it came from would credit the link that inspired it, which P3-8 rules out.
+  4. A guest who came by link and walked skips Welcome next time, as before, through a note in the browser instead of an anonymous session.
+  5. The deletion record drops the walk and photo counts, because no view or decision uses them.
+- **No cost, no production change.**
+- **Class:** developed and reviewed: not ready. Not deployed.
+
+**Next:** when QA reports, one engineer pass on both reports' material findings (M1, M2, S1, S2, S3, C2, C7), with the per-surface browser checks the spec's F13 requires, then review and QA again on what changed. After that, the user decides on m2 and an analytics-on deploy.
+
+### Op 63 · 2026-12-20 · Deployed: the sheet's shade, no bounce, fewer spot icons
+
+**On the user's yes** ("Yes, deploy it"), the lead deployed the build of `ca3b7c6` from the main checkout at 22:14 UTC. The commit after it changes only notes.
+- **Live:** Cloudflare version `08ac63e6-00e2-4099-9c87-3d5d292ba4ed`, at 100%. **Undo:** `wrangler rollback 8baad1d9-afe1-4c99-b4ba-3fb0d96f509a`, the version from Op 61.
+- **Before uploading:**
+  - The folder: 71 files, with the dev pages set aside, and no old address.
+  - Against the live build (Op 61's copy, still live), 49 files were identical. The stylesheet differed only by the strip's colour and the no-bounce rule. The two changed scripts differed only by the bar colours and the zoom-16 rule, once the minifier's renamed variables were folded. Pages and payloads differed only by the bar colours in the theme script and the new file names, and the manifest only by its theme colour.
+  - Both dry runs passed, and the addresses showed no change.
+- **Uploaded:** 14 new files; 56 were already on Cloudflare.
+- **After:**
+  - All 70 served files fetched back from ontheway.one match the build: 67 byte for byte, and the 3 HTML pages once Cloudflare's own script is cut out.
+  - Pages revalidate on every load, the stylesheet stays cached, and a missing page returns 404.
+- **No database change, and no change in Google calls.**
+- **Observed (the user's iPhone, 20 Dec):** "Looks right": the bar matches the sheet, the sheet stops at its ends, and the zoomed-out map is calmer, on the real Google map.
+- **Class:** deployed and observed in the real world.
+
+### Op 62 · 2026-12-20 · The bar takes the sheet's shade, the sheet stops at its ends, fewer spot icons zoomed out
+
+**The user, after Op 61:** "Yes, it matches, but it's not same shade as the find a walk pull page". Then: "if you pull the same page far enough, you can see emptyness", and "lower the render distance of icons for spots, when I just look at the map from zoomed out, I see too many things going on on the screen".
+- **Causes (lead):**
+  1. The strip and the theme colour used the canvas (`#F8F7F2`, dark `#101820`). The Find a walk sheet is the surface (`#FFFFFF`, dark `#19242D`).
+  2. The sheet is the page's own scroll. Pulled past either end, iOS bounced the whole page and showed the blank page behind the sheet. On a test page on the simulated iPhone, a pull past the end bounced 170 px.
+  3. Wherever nobody has tapped "Search this area" (most of the map), the map showed Google's own place icons at every zoom. Our own markers already start at zoom 15 and are capped per screen.
+- **Changes (lead; contained, so no full cycle):**
+  1. On phones the strip is `--surface`. `THEME_COLOR` is `#FFFFFF` / `#19242D`, and the manifest's theme colour `#ffffff`. The sign-in screen keeps its dark harbor.
+  2. `overscroll-behavior-y: none` on the page while the map screen shows, on phones: the sheet stops at its ends.
+  3. Google's own place icons show only from zoom 16 (`GOOGLE_ICONS_ZOOM` and `styleMode` in `lib/map-style.mjs`). Farther out the map shows area names, parks, T stations and the walks. Our own markers keep their rules.
+- **Cost:** no change in Google calls: styles are free and the map loads once as before.
+- **Tests (lead, mocked):** new e2e checks that the bar is the sheet's colour in both themes and after a switch, and that the page doesn't bounce; a new unit test for `styleMode`. They failed before the change (2 e2e, 1 unit) and pass after. Full suites at `ca3b7c6`: `npm test` 313/313, hook guards 7/7, `npm run e2e` 256/256 (3.4 min), and the build passes.
+- **Simulated iPhone** (iPhone 18 Pro, iOS 26, dev server, mock data):
+  - Light: status bar and sheet both `rgb(255, 255, 255)`. Dark: both `rgb(25, 36, 45)`.
+  - Test page: with the default, a pull past the end bounced 170 px; with `overscroll-behavior-y: none`, 0. iOS reports nothing at the top end, so that end wasn't measured.
+- **Not checked:** Google's icons against real Google (the dev server draws the app's own map; that needs live Google), and the user's phone.
+- **Analytics review and QA:** the first runs (Op 60) were cut off when the previous session ended. QA left an uncommitted `e2e/qa-analytics-journeys.spec.mjs` (343 lines), and the review left nothing. Both restarted in `Routable-sync` with fresh briefs.
+- **Class:** developed. Not deployed.
+
+### Op 61 · 2026-12-20 · Deployed: the status-bar strip
+
+**On the user's yes** ("Yes, deploy it"), the lead deployed the build of `13aaffa` from the main checkout at 21:50 UTC. The commits after it change only notes.
+- **Live:** Cloudflare version `8baad1d9-afe1-4c99-b4ba-3fb0d96f509a`, at 100%. **Undo:** `wrangler rollback d53eab4c-ae69-474b-bfd2-674f5bca7741`, the version from Op 57.
+- **Before uploading:**
+  - The folder was the build checked in Op 59: 71 files, with the dev pages set aside, and no old address.
+  - Against the live build, scripts and walk data were identical, and the stylesheet and build id were new. The 16 pages and payloads differed only by the strip, checked character by character.
+  - Both dry runs passed, and the addresses showed no change.
+- **Uploaded:** 13 new files; 57 were already on Cloudflare.
+- **After:**
+  - All 70 served files fetched back from ontheway.one match the build byte for byte, the three HTML pages once Cloudflare's own script is cut out. `_headers` isn't served.
+  - The live home page carries the strip, and a missing page returns 404.
+  - Pages revalidate on every load (`max-age=0`), and the stylesheet stays cached (`immutable`).
+- **No database change.**
+- **Observed (the user's iPhone, 20 Dec):** "Yes, it matches": the bar follows the appearance. The user added that it isn't the Find a walk sheet's shade (Op 62).
+- **Class:** deployed and observed in the real world.
+
+### Op 60 · 2026-12-20 · Analytics wiring finished; review and QA started
+
+**The engineer** finished wiring commits 2–10 on `feat/p0-sync` in `Routable-sync`: `a9f9b73..fcb3de6`, 10 commits, 24 files. It stopped once at its turn limit and the lead resumed it.
+- **Its results (not yet checked independently):** `npm test` 676/676, hook guards 7/7, `npm run e2e` 309/309, and the build passes. It checked that the two new browser tests can fail.
+- **Acceptance criteria:** it reports 45 of 46 met. AC-1 is partly met: at 320×568 with 200% text, a new guest coming from Welcome keeps Welcome's scroll position, so the first-launch line starts out of view. Nothing is sent meanwhile.
+- **Open points it raised:**
+  - `history_delete_opened` is recorded just before the delete, which erases the queue, so it never reaches the server.
+  - `lib/sync.mjs:216` still writes `walk_events`, to stop when sync is wired.
+  - With analytics off, a guest's walk no longer creates an anonymous session at the start.
+- **Pushed:** `feat/p0-sync` to `fcb3de6`, after a scan found no key-shaped strings, addresses or env files in the new commits.
+- **Now:** the critical reviewer and the quality engineer work independently, in parallel, in `Routable-sync`. Only once their findings are dealt with does the user decide on m2 and an analytics-on deploy.
+- **Class:** developed. Not reviewed, not deployed.
+
+### Op 59 · 2026-12-20 · The iPhone's status bar takes its colour from a strip at the top
+
+**Why:** after Op 57 the user looked on their iPhone and replied "Still light".
+- **Cause (lead):** iOS 26 doesn't colour the status bar from the theme-color tag, nor from the manifest. WebKit checks one point, 4px inside the top edge at its centre. It takes the first full-width fixed or sticky box there that is over 10px deep, and uses its background colour; without one, it samples pixels. Over the planner that box was the fixed map panel. The only background colour on the way up was Google's map background, grey `rgb(229, 227, 223)`: the exact colour of the bar in the user's screenshot, whatever the theme.
+- **Ruled out:** the phone keeping the old version. There is no service worker, and pages revalidate on every load.
+- **Sources:**
+  - WebKit's `LocalFrameView::fixedContainerEdges` and its commits (296175@main, 296428@main).
+  - The joe-bell/skills note on theme-color and the status bar, which reports checks on iOS 26.5 and 27.0.
+  - Google's documented map background, `#E5E3DF`.
+  - Other projects that fixed the same thing with a full-width fixed strip at the top.
+- **Change (`13aaffa`):**
+  - On phones (under 900px), every page now starts with a fixed strip, 12px plus the safe area deep, in the theme's canvas colour. It follows Appearance, including a switch.
+  - It sits above the map and below the sheet, the pages and the dialogs; iOS reads those instead when they cover it.
+  - The sign-in screen is the dark harbor in either theme, so there the strip is harbor-night (`#06222B`) and the bar carries on the picture.
+  - The fallback map's OpenStreetMap credit moves down below the strip.
+  - The theme-color tag stays, for Chrome and older iOS.
+- **Rejected:**
+  - Google's `backgroundColor` map option: it is set once, when the map is made, so a theme switch wouldn't reach it.
+  - A transparent map background: it depends on Google's internals and can't be tested without live Google.
+  - `black-translucent`: white status text on the light theme.
+- **Tests:** they apply WebKit's rule inside the page: above the map with a Google-grey layer added, after a theme switch, and on the sign-in screen in both themes. They failed before the change (Google's grey, and a cream bar over the dark sign-in screen on a light phone) and pass after.
+- **Results (lead, mocked):** `npm test` 312/312, hook guards 7/7, `npm run e2e` 256/256, and the build passes. The build differs from live only in the pages, the stylesheet and the build id; scripts and walk data are unchanged.
+- **Seen (mocked, browser):** at phone size the strip is the top element at the point iOS checks, in both themes. Before and after pictures of the sign-in screen on a light phone: the cream band is gone.
+- **Seen on a simulated iPhone** (iPhone 18 Pro in the iOS Simulator, the local app with mock data, no Google calls; colours read from the screenshots):
+  - **A test page** copied the map's top edge, with Google's grey underneath. Without the strip, in dark mode, the bar was Google's grey (`rgb(229, 227, 223)`), both in Safari and as a Home Screen app: the bar the user saw.
+  - **With the strip**, the bar was `#101820` in dark and `#F8F7F2` in light, and it followed a theme switch without a reload.
+  - **The real app in Safari:** the bar was the cream canvas over the map in light mode, `#101820` in dark mode, and the dark harbor on the sign-in screen.
+  - **Layout:** in Safari and in the Home Screen app alike, the page starts below the status bar (top inset 0), so the strip is 12px and the Map key sits just below it.
+  - **Cleanup:** the test page and its Home Screen icon were removed afterwards.
+- **Not checked:**
+  - The user's own iPhone. The simulator runs the same WebKit; the user's phone is the final check.
+  - iPads and wide windows (900px and up) get no strip.
+- **Privacy, cost, data:** no change. No Google calls, no database change.
+- **Review:** a contained fix by the lead; no independent review.
+- **Class:** developed, tested and checked on a simulated iPhone. Not deployed.
+
+**Next:** with the user's yes, deploy. Then the user looks at the bar on the map, the feed and the sign-in screen.
+
+### Op 58 · 2026-12-20 · Pushed to GitHub
+
+**On the user's request** ("can you also push everything you made"), the lead pushed the local branches to GitHub (`WombaWingu/Routable`, a **public** repository), without force.
+- **Pushed:** `feat/ontheway` (new: the live release and its notes) and `feat/phase1-engagement` (183 commits ahead, now level). `feat/p0-sync` (new) holds the analytics engineer's work in progress. `fix/late-deletes`, `fix/p0-integrity` and `hotfix/common-hours` are new and all inside `feat/ontheway`. Three older branches that were ahead went too: `feat/lobbies` (3 commits), `feat/plan-ahead` (1) and `compass` (new).
+- **Not pushed:**
+  - `main`: GitHub's `main` has 5 commits this checkout hadn't fetched (up to the merge of PR #8, 19 Dec), so the push was refused. The 2 local commits on `main` (9 Dec) are already inside `feat/ontheway`.
+  - `fix/walk-survives-reload`: it has no commits of its own.
+  - Uncommitted files stay where they are: in `Routable-compass` (`package.json`, `package-lock.json`) and in `Routable-sync` (the engineer's work in progress).
+- **Checked before pushing:**
+  - No key-shaped strings in the unpushed commits.
+  - The user's address appears only in commit author lines, as in 231 commits already on GitHub. The other addresses are test placeholders and Resend's public test sender.
+  - `main`'s 2 commits don't touch what the daily events workflow runs.
+- **Pre-push scan:** gstack's privacy hook flagged 490 possible items and didn't block. 460 were phone-shaped numbers; the rest were shaped like emails, hostnames, card numbers or IP addresses. The lead read them: the scratch folder's number (102 times), timestamps, test values, the column name `internal`, a browser user-agent and Resend's test address. None is personal data.
+- **Cloudflare:** after the push, production is still `d53eab4c` and no new version appeared. Commit `aa249ef` on `main` says Cloudflare's GitHub builds make previews only and production changes only on a manual `wrangler deploy`. The lead didn't open the Cloudflare dashboard.
+- **Class:** pushed. No production change.
+
+### Op 57 · 2026-12-20 · Deployed: the status bar follows Appearance
+
+**On the user's yes** ("Yes, deploy it"), the lead deployed the build of `09517cb` from the main checkout at 20:59 UTC. The commit after it changes only notes.
+- **Live:** Cloudflare version `d53eab4c-ae69-474b-bfd2-674f5bca7741`, at 100%. **Undo:** `wrangler rollback e5ff74d4-9ea8-4446-9069-497c6a78ef8c`, the version from Op 54.
+- **Before uploading:** the folder was the build the tests ran on (Op 56): 71 files, with the dev pages set aside, the same keys as live, no old name or address. It differs from the live build in 22 files: the pages that carry the first-paint script, one script file and the build id. Walk data and images are identical. Both dry runs passed, and the addresses showed no change.
+- **Uploaded:** 14 new files; 56 were already on Cloudflare. `_headers` is read as rules, not served.
+- **After:** all 70 served files fetched back from ontheway.one match the build byte for byte, the three HTML pages once Cloudflare's own script is cut out. The live home page has no theme-color tag in its HTML and carries the new script line. A missing page returns 404. Pages revalidate on every load (`max-age=0`), and built scripts stay cached (`immutable`).
+- **No database change.**
+- **Not checked:** a real iPhone. The status bar can only be seen on a phone.
+- **Class:** deployed. Not yet observed in the real world.
+
+**Next:** the user opens ontheway from the Home Screen and looks at the bar.
+
+**Observed (20 Dec, the user's iPhone):** still light. iOS 26 doesn't use the theme-color tag for the bar (Op 59).
+
+### Op 56 · 2026-12-20 · The phone's status bar follows Appearance
+
+**Reported by the user,** with a screenshot from their phone: the strip at the top of the screen was light above the app in dark mode.
+- **Measured in the screenshot:** the strip is the status bar, 62 pt tall, solid `#E5E3DF`: the light canvas `#F8F7F2`, 8% darker. The dark canvas is `#101820`. The map starts below the strip, so the page doesn't draw there: iOS paints it from the page's theme colour. OpenPWA measured the same layout on iOS 18.6.2: the page's `theme-color` meta, or the manifest's when there's none (openpwa.net, status-bar colour source).
+- **Cause, in two parts,** both shown by a new test before the fix:
+  1. The first-paint script set the theme but not the theme colour. On a phone set to Light, the page loaded with Next's light colour in force, whatever Appearance said.
+  2. On start, the app applied System for a moment before reading the saved choice. Dark on a light phone went dark → light → dark, a flash, and the colour went with it.
+- **Fix** (`3250ff1`, `09517cb`: `lib/theme.mjs`, `app/theme.js`, `app/layout.jsx`): the first-paint script writes the page's only theme colour, from the choice; the layout no longer renders Next's light/dark pair. The app applies nothing until it has read the choice.
+- **Test** (`e2e/theme.spec.mjs`): Dark on a light phone, Light on a dark phone, System on a dark phone. Each keeps one theme and one colour from the first frame, with no hydration error. The original code fails 2 of 3. Each half of the fix alone failed 2 of 3 too, measured while the pair was still rendered. The pair went because, under load, the test caught a frame with its light colour in force before the script ran. The final test passes 30 of 30, ten repeats run four at a time.
+- **Checked** (lead, mocked): `npm test` 312/312, hooks 7/7, `npm run e2e` 252/252, and the build. The build differs from the live one in 22 of 71 files: the pages that carry the script, one script file and the build id. Walk data and images are identical. In the browser pane, the colour was dark from the start, and switching Appearance in Profile changed it at once.
+- **Not checked:** an iPhone. The iOS Simulator needs Xcode, which isn't installed. Unknown: whether iOS repaints the bar as soon as Appearance changes, or only when the app is reopened.
+- **No independent review:** a 10-line change, with a test that fails on the cause and passes on the fix.
+- **Class:** developed. Not deployed.
+
+**Next:** the user's yes to deploy, then a look at the bar on their phone.
+
+### Op 55 · 2026-12-20 · The sync branch takes in the live release; the analytics wiring starts
+
+**Observed by the user,** on their phone after the deploy: "Map shows". **But:** when Google refuses the key, the app switches to its own map (`mapFailed` in `app/page.jsx`), so this alone doesn't show that Google accepts ontheway.one. The user was asked whether the map has Google's logo. **It has,** so Google accepts the key on ontheway.one.
+- **Merge `a9f9b73`:** `feat/ontheway` into `feat/p0-sync`, without conflicts. It is commit 1 of the wiring plan. There, `npm test` 664/664 and hooks 7/7 (lead).
+- **Analytics wiring started:** a fresh engineer on `feat/p0-sync`, plan commits 2 to 10, mock only, tests first. Then an independent review (the client included) and QA. The production steps each need the user's yes: m2, the team and tester lists, and a deploy with `NEXT_PUBLIC_ANALYTICS=on`.
+- **Usage at the start:** 5-hour limit 81% (resets 20:30 UTC), weekly 51%.
+
+**Next:** the engineer's report.
 
 ### Op 54 · 2026-12-20 · Deployed: the fixes and the new name are live
 
@@ -825,7 +1382,7 @@ Two read-only researcher runs. The lead checked each against its transcript.
 - **Critical reviewer** (`feat/p0-sync`, `2bc65a3..c5a2d4c`, read-only, from an archive copy). Filed verbatim: `docs/reviews/2026-12-19-p0-sync-review-pass5.md`.
 - **Verdicts:**
   - **Sync client:** fit to wire after five fixes, each tested first (P5-1, P5-3, P5-5, P5-7, P5-8), plus one decision (P5-4).
-  - **Analytics client:** fit to switch on after P5-6, P5-2 and P5-1.
+  - **Analytics wiring** (R11, part B): an engineer is on plan commits 2 to 10, on `feat/p0-sync` (Op 55). Then review, QA, and the production steps, each with your yes.
   - **m2:** yes, after one added line (P5-2) and the lead's dry run.
   - **m1:** yes, after the dry run, applied with the wiring (Op 17).
   - **The pg17 tests:** they prove the per-account ordering and the per-caller lock. Each lock the reviewer removed failed its test.

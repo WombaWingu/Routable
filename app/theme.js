@@ -25,9 +25,12 @@ export function useResolvedTheme() {
  * the phone switching between light and dark; an explicit choice ignores the system.
  */
 export function useThemeChoice() {
-  const [choice, setChoiceState] = useState("system");
+  // null until the saved choice is read: applying "system" first flashed the other theme on start, and the phone
+  // took its status bar colour from that flash (the first-paint script has already put the right one on the page)
+  const [choice, setChoiceState] = useState(null);
   useEffect(() => { setChoiceState(readChoice()); }, []);
   useEffect(() => {
+    if (!choice) return;
     applyTheme(resolveTheme(choice, systemDark()));
     if (choice !== "system") return;
     const query = globalThis.matchMedia?.(DARK_QUERY);
@@ -39,5 +42,5 @@ export function useThemeChoice() {
     setChoiceState(next);
     try { localStorage.setItem(THEME_KEY, next); } catch {} // unsaved, it still applies for this visit
   }, []);
-  return [choice, setChoice];
+  return [choice ?? "system", setChoice];
 }

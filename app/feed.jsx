@@ -3,6 +3,7 @@
 // Feed: walks your friends chose to share, and Find friends. Plus the share sheet (Only me / Friends) that a finished
 // walk opens. Nothing is shared unless you pick Friends; row level security decides who sees what, not this file.
 
+import { ReplayButton } from "./replay-button";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { ConfirmStep } from "./confirm-step";
@@ -87,7 +88,7 @@ function RoutablePicks({ picks, onOpen }) {
   </section>;
 }
 
-export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkThis, savedIds, onSave, picks = [], onOpenWalk = null }) {
+export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkThis, savedIds, onSave, picks = [], onOpenWalk = null, onReplay = null }) {
   const close = useRef(null);
   const search = useRef(null);
   const [feed, setFeed] = useState({ status: "loading", items: [], more: false });
@@ -193,9 +194,10 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
                     <p>Search for a friend’s username above. Once they accept, the walks they share show up here.</p>
                     <div><button type="button" className="plan-primary" onClick={openFriends}>Find friends</button></div></div>)}
               {feed.items.length > 0 && <ol className="feed-list">
-                {feed.items.map(share => <li key={share.id}>
+                {feed.items.map((share, i) => <li key={share.id} style={{ "--i": i % 20 }}>
                   <ShareCard share={share} mine={share.owner === me} avatar={avatarOf(avatars, share.owner_profile?.avatar_path)} onWalkThis={() => onWalkThis(share)}
                     photo={share.photo_path ? photos[share.photo_path] : null}
+                    onReplay={onReplay ? () => onReplay(share, share.photo_path ? photos[share.photo_path] ?? null : null) : null}
                     saved={savedIds?.has(savedId(share))} onSave={onSave && share.owner !== me ? () => onSave(share) : null}
                     onUnshare={() => act(() => unshare(client, share.id, share.photo_path))}
                     onReport={reason => reportShare(client, { userId: share.owner, shareId: share.id, reason })}
@@ -343,7 +345,7 @@ function UsernameRow({ client, me, social }) {
 
 // ---------- a shared walk ----------
 
-export function ShareCard({ share, mine, avatar = null, photo, saved, onSave, onWalkThis, onUnshare, onReport, onBlock, onUnfriend }) {
+export function ShareCard({ share, mine, avatar = null, photo, saved, onSave, onWalkThis, onReplay = null, onUnshare, onReport, onBlock, onUnfriend }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const name = mine ? "You" : sharerName(share);
   const [reporting, setReporting] = useState(false);
@@ -397,6 +399,7 @@ export function ShareCard({ share, mine, avatar = null, photo, saved, onSave, on
           </>
         : <RouteThumb path={share.stops.map(stop => stop.point)}/>}
     </div>
+    {onReplay && share.stops.length > 1 && <ReplayButton walk={{ path: [], stops: share.stops }} onReplay={onReplay} name={share.title}/>}
     <div className="share-actions">
       <button type="button" className="plan-primary" onClick={onWalkThis}><Icon name="walk" size={16}/>Walk this</button>
       {onSave && <button type="button" className="plan-secondary share-save" aria-pressed={saved} disabled={busy}
@@ -420,7 +423,7 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const projection = shareProjection({ walk, completion, title });
-  const dropped = (walk.stops?.length ?? 0) - (projection?.stops.length ?? 0);
+  const dropped = ((Array.isArray(completion?.walked) ? completion.walked : walk.stops)?.length ?? 0) - (projection?.stops.length ?? 0); // a skipped stop isn't "left out": it wasn't visited
   const box = useRef(null);
   useEffect(() => {
     const opener = document.activeElement;

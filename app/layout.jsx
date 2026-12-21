@@ -1,5 +1,5 @@
 import "./styles.css";
-import { THEME_COLOR, THEME_SCRIPT } from "../lib/theme.mjs";
+import { THEME_SCRIPT } from "../lib/theme.mjs";
 import { googleEarlyScript, googleMapRenders } from "../lib/google-maps.mjs";
 
 export const metadata = {
@@ -17,13 +17,8 @@ export const metadata = {
   icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };
 
-export const viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
-    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
-  ],
-  viewportFit: "cover",
-};
+// No themeColor here: THEME_SCRIPT writes the page's one theme-color, from the person's choice (lib/theme.mjs)
+export const viewport = { viewportFit: "cover" };
 
 export default function Layout({ children }) {
   // The theme script sets data-theme before first paint, so React sees an attribute the server didn't render.
@@ -36,6 +31,6 @@ export default function Layout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: googleEarlyScript() }}/>
       </>}
     </head>
-    <body>{children}</body>
+    <body><div className="status-edge" aria-hidden="true"/>{children}</body>
   </html>;
 }
