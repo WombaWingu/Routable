@@ -15,6 +15,10 @@ import { useResolvedTheme } from "./theme";
 import { useNavigationCamera } from "./use-navigation-camera";
 import { navMapId } from "../lib/features.mjs";
 
+// Google's logo and "Map data" line, drawn by its SDK on the map's bottom edge. app/page.jsx keeps them above the sheet.
+export const GOOGLE_CREDITS = '.gm-style .gm-style-cc, .gm-style a[href*="maps.google.com/maps"]';
+export const MAP_DRAWN = "routable-map-drawn";
+
 // Most places and park names on screen at once, at zoom 15 / 16 / 17+, whatever the screen size (a phone's screen
 // size usually allows fewer: about 10 / 15 / 24 places and 4 / 5 / 9 park names).
 const MAX_PLACES = [15, 25, 40];
@@ -313,7 +317,7 @@ function drawRoute(maps, map, path, { active, draft, popular, favorite, complete
   return [...halos, under, over];
 }
 
-export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null }) {
+export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, marked = null, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null }) {
   const container = useRef(null);
   const theme = useResolvedTheme();
   const palette = routeTheme(theme);
@@ -394,7 +398,14 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
         if (event.latLng) mapClick.current?.([event.latLng.lat(), event.latLng.lng()]);
       });
       zoomListener = map.addListener("zoom_changed", () => setZoom(map.getZoom()));
-      maps.event.addListenerOnce(map, "tilesloaded", () => { if (!disposed) setTilesLoaded(true); });
+      maps.event.addListenerOnce(map, "tilesloaded", () => {
+        if (disposed) return;
+        setTilesLoaded(true);
+        // the map runs under the sheet's corners and lifts these to stay visible; if Google changed its markup, don't
+        const panel = map.getDiv().closest(".map-panel");
+        if (panel && !panel.querySelector(GOOGLE_CREDITS)) panel.dataset.credits = "unknown";
+        window.dispatchEvent(new Event(MAP_DRAWN));
+      });
       setContext({ map, maps, HtmlMarker: htmlMarkerClass(maps) });
     }).catch(() => {
       if (!disposed) fail("the script didn’t load (connection or API settings)");
@@ -893,6 +904,16 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     const pin = placePin(context, { point: highlight.point, name: highlight.name, placeId: highlight.placeId, primaryType: highlight.primaryType });
     return () => pin.setMap(null);
   }, [context, highlight]);
+
+  // The place whose card is open or just closed: a ring around it, so the map and the card are about the same spot.
+  useEffect(() => {
+    if (!context || !marked) return;
+    const halo = document.createElement("span");
+    halo.className = "place-halo";
+    halo.append(document.createElement("i"));
+    const marker = addHtmlMarker(context, { point: marked, content: halo, transform: "none", zIndex: 1 });
+    return () => marker.setMap(null);
+  }, [context, marked]);
 
   // Legs of the open walk that you ride or bike.
   useEffect(() => {

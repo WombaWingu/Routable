@@ -39,7 +39,7 @@ function PopularPin({ stop, number = null, x, y, selected = false, done = false,
   </button>;
 }
 
-export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null }) {
+export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null, marked = null }) {
   const element = useRef(null);
   const theme = useResolvedTheme();
   const ROUTE_THEME = routeTheme(theme); // day or night route colors
@@ -241,6 +241,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
         </g>;
       })}
     </svg>
+    {marked && <span key={marked.join()} className="place-halo" aria-hidden="true" style={{ left: screen(marked)[0], top: screen(marked)[1] }}><i/></span>}
     {gps && <span className="gps" style={{ left: gps[0], top: gps[1] }} title="Your location" />}
     {places.map(place => {
       const [x, y] = screen(place.point);

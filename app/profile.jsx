@@ -24,6 +24,7 @@ import { loadFound } from "../lib/finds.mjs";
 import { albumWalks, loadWalkPhotos } from "../lib/stop-photos.mjs";
 import { canReplay } from "../lib/replay.mjs";
 import { ReplayButton } from "./replay-button";
+import { PhotoSet } from "./photo-viewer";
 import { cameoShots, walkedAreas } from "../lib/your-boston.mjs";
 import { tasteDetail } from "../lib/discover.mjs";
 import { earnedBadges } from "../lib/badges.mjs";
@@ -288,9 +289,8 @@ export function ActivityPhotos({ paths, activityId, title }) {
   if (state.loading) return <p className="activity-photo-status" role="status">Loading photos…</p>;
   if (state.error) return <p className="activity-photo-status error">{state.error}</p>;
   if (!state.urls.length) return null;
-  return <div className={`activity-photos count-${Math.min(state.urls.length, 3)}`}>
-    {state.urls.map((url, index) => <img key={url} src={url} alt={`${title} photo ${index + 1}`}/>)}
-  </div>;
+  return <PhotoSet className={`activity-photos count-${Math.min(state.urls.length, 3)}`}
+    photos={state.urls.map((src, index) => ({ src, alt: `${title} photo ${index + 1}` }))}/>;
 }
 
 function dayLabel(iso) {

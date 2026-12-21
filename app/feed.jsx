@@ -398,7 +398,7 @@ export function ShareCard({ share, mine, avatar = null, photo, saved, onSave, on
           </>
         : <RouteThumb path={share.stops.map(stop => stop.point)}/>}
     </div>
-    {onReplay && share.stops.length > 1 && <ReplayButton walk={{ path: [], stops: share.stops }} onReplay={onReplay} name={share.title}/>}
+    {onReplay && share.stops.length > 1 && <ReplayButton walk={{ path: [], stops: share.stops }} onReplay={onReplay} label="Replay the walk" name={share.title}/>}
     <div className="share-actions">
       <button type="button" className="plan-primary" onClick={onWalkThis}><Icon name="walk" size={16}/>Walk this</button>
       {onSave && <button type="button" className="plan-secondary share-save" aria-pressed={saved} disabled={busy}

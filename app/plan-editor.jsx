@@ -4,7 +4,9 @@
 // or by tapping the map), undo any change, then save. The map above shows the draft as you edit.
 
 import { useEffect, useRef, useState } from "react";
+import { FlipList } from "./flip-list";
 import { Icon } from "./icons";
+import { DUR } from "./motion";
 import { trackPlanBar } from "./plan-detail";
 import { walkMinutes } from "../lib/suggest.mjs";
 import { MIN_GOOGLE_CHARS, googlePlaceSuggestions, localPlaceMatches, mergePlaceResults } from "../lib/place-search.mjs";
@@ -17,13 +19,16 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
   onAddPlace, onAddSearch, onPickOnMap, unchanged = false, lobbyMode = false, lobbySlot = null, knownLegs = null, signedIn = false }) {
   const [adding, setAdding] = useState(false);
   const list = useRef(null);
-  // Drag a stop by its number to reorder: the row follows the finger 1:1 and lands on the nearest slot on release.
+  // Drag a stop by its number to reorder: the row follows the finger 1:1, its neighbours make room as it passes them, and
+  // on release it settles into the space (FlipList carries every row from where it is).
   // The up/down buttons stay for keyboards and screen readers.
   function startDrag(event, index) {
     if (busy || places.length < 2 || !event.isPrimary || !list.current) return;
     const handle = event.currentTarget, rows = [...list.current.children], row = rows[index], startY = event.clientY;
-    const mids = rows.map(el => { const box = el.getBoundingClientRect(); return box.top + box.height / 2; });
+    const boxes = rows.map(el => el.getBoundingClientRect()), mids = boxes.map(box => box.top + box.height / 2);
+    const ol = list.current;
     let target = index;
+    ol.classList.add("is-sorting");
     handle.setPointerCapture(event.pointerId);
     row.classList.add("is-dragging");
     const move = e => {
@@ -31,12 +36,16 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
       row.style.transform = `translateY(${dy}px)`;
       const y = mids[index] + dy;
       target = mids.reduce((best, mid, i) => Math.abs(mid - y) < Math.abs(mids[best] - y) ? i : best, index);
+      rows.forEach((el, i) => {
+        if (i !== index) el.style.transform = i > index && i <= target ? `translateY(${-boxes[index].height}px)` : i < index && i >= target ? `translateY(${boxes[index].height}px)` : "";
+      });
     };
     const end = cancel => () => {
       handle.removeEventListener("pointermove", move);
-      row.style.transform = "";
       row.classList.remove("is-dragging");
-      if (!cancel && target !== index) onMove(index, target - index);
+      if (!cancel && target !== index) return onMove(index, target - index);
+      for (const el of rows) el.style.transform = ""; // back where it was: the same transition carries them home
+      setTimeout(() => ol.classList.remove("is-sorting"), DUR.base);
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", end(false), { once: true });
@@ -59,10 +68,10 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
     <p className="plan-meta">{places.length} {places.length === 1 ? "stop" : "stops"}{places.length > 1 && ` · about ${totalWalk} min walking · drag a number to reorder`}</p>
     {lobbySlot}
 
-    <ol className="editor-stops" ref={list}>
-      {places.map((place, index) => <li key={place.osm_id}>
+    <FlipList className="editor-stops" listRef={list} order={places.map(place => place.osm_id).join()}>
+      {places.map((place, index) => <li key={place.osm_id} data-key={place.osm_id}>
         {index > 0 && <div className="editor-leg"><Icon name="route" size={13}/>{legs[index - 1]} min walk</div>}
-        <div className="editor-stop">
+        <div className="editor-stop" data-joins="">
           <span className="stop-badge editor-grip" title="Drag to reorder" onPointerDown={event => startDrag(event, index)}>{index + 1}</span>
           <span className="editor-stop-text">
             <strong>{place.name}</strong>
@@ -76,7 +85,7 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
           </span>
         </div>
       </li>)}
-    </ol>
+    </FlipList>
 
     {full ? <div className="editor-add full">
       <span className="editor-add-icon"><Icon name="check" size={18}/></span>

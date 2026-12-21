@@ -13,6 +13,7 @@ import { googlePhotosOn } from "../lib/features.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
 import { FIND_RADIUS_M, checkFind, saveFound, shrinkPhoto } from "../lib/finds.mjs";
 import { PhotoCredit } from "./photo-credit";
+import { PhotoSet } from "./photo-viewer";
 import { RouteSketch } from "./route-list";
 import { ReplayButton } from "./replay-button";
 
@@ -205,8 +206,9 @@ export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, p
     foundShots.length > 0 && `${foundShots.length} ${foundShots.length === 1 ? "find" : "finds"}`,
   ].filter(Boolean);
   return <section className="finish" aria-labelledby="walk-title">
+    {onReplay && <ReplayButton hero walk={walk} onReplay={onReplay}/>}
     <div className="finish-head">
-      <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>
+      {!onReplay && <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>}
       <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You walked {walk.title}</h2>
       <p className="finish-line">{facts.join(" · ")}</p>
       {/* where it's kept, first thing after what you did: never below the fold, never "saved" when it's only on this phone */}
@@ -214,8 +216,6 @@ export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, p
         {savedWhere !== "saving" && <Icon name="check" size={14}/>}<span>{["trying", "failed", "offline"].includes(savedWhere) && `Saved ${keptHere()}. `}{SAVED[savedWhere] ?? SAVED.device}</span>
         {savedWhere === "failed" && onRetrySave && <button type="button" className="inline-link" onClick={onRetrySave}>Try again</button>}
       </p>
-      {/* the walk, told back: right after what it added up to, before the favorite question */}
-      {onReplay && <ReplayButton walk={walk} onReplay={onReplay}/>}
     </div>
     {favorite
       ? <div className="finish-favorite">
@@ -236,12 +236,8 @@ export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, p
     {/* the one question first; the roll follows, so picking a favorite never sits below the fold */}
     {shots.length > 0 && <section className="finish-roll" aria-labelledby="roll-title">
       <h3 id="roll-title">Your roll <span>{shots.length}</span></h3>
-      <ul>{shots.map((shot, index) => <li key={shot.at} style={{ "--i": Math.min(index, 8) }}>
-        <figure>
-          {/* the dare stays with the photo for screen readers; no caption under the picture */}
-          <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
-        </figure>
-      </li>)}</ul>
+      {/* the dare stays with the photo for screen readers; no caption under the picture */}
+      <PhotoSet photos={shots.map(shot => ({ src: shot.photo, alt: shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way") }))}/>
     </section>}
     {milestone && <p className="finish-kept"><strong>{milestone}</strong></p>}
     <div className="finish-facts">
@@ -251,7 +247,7 @@ export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, p
           <img src={found[find.id].photo} alt={find.name}/>
         </li>)}</ul>
       </section>}
-      {walk.stops.length > 1 && <div className="finish-route" aria-hidden="true"><RouteSketch walk={walk}/></div>}
+      {!onReplay && walk.stops.length > 1 && <div className="finish-route" aria-hidden="true"><RouteSketch walk={walk}/></div>}
       {actions}
     </div>
   </section>;

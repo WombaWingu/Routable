@@ -113,6 +113,14 @@
   --replay-light-afternoon: rgb(233 201 143 / .2);
   --replay-light-evening: rgb(227 154 95 / .24);
   --replay-light-night: rgb(59 95 138 / .26);
+
+  /* Illustrations only (app/boston-art.jsx, app/your-map.jsx): mint, amber, rose and ultramarine around the lagoon.
+     Never text, controls or anything a person has to read. */
+  --art-sky-mint: #CFEBDD; --art-sky-amber: #FBE3B0; --art-sky-rose: #F8D2CC; --art-sky-ultra: #D3D9FB; --art-sky-lagoon: #C3E5EA;
+  --art-cream: #FFF8EA; --art-shade: #D8D2C4; --art-sand: #F0D9AE; --art-window: #FFEFC2; --art-night: #1B2A4A;
+  --art-mint: #7CC8A4; --art-mint-deep: #2F7F62; --art-amber: #F0B440; --art-amber-deep: #C97F22; --art-trolley: #1E7B52;
+  --art-rose: #E58F92; --art-brick: #B5525B; --art-brick-deep: #8E3B47; --art-ultra: #6475EE; --art-ultra-deep: #2E3A93;
+  --art-lagoon: #0A7F95; --art-lagoon-deep: #0A4B5A; --art-lagoon-soft: #8CCAD6;
   color-scheme: light;
 }
 
@@ -158,6 +166,12 @@
   --label-land: #82949E;
   --gps: #9ACBFF;
   --gps-ring: #0C151D;
+
+  --art-sky-mint: #17413A; --art-sky-amber: #4A3524; --art-sky-rose: #47293A; --art-sky-ultra: #232C62; --art-sky-lagoon: #0E3E4D;
+  --art-cream: #CFC8B6; --art-shade: #8E8E8A; --art-sand: #A08A63; --art-window: #FFD98A; --art-night: #0B1422;
+  --art-mint: #4F9A7C; --art-mint-deep: #1F5A48; --art-amber: #E0A845; --art-amber-deep: #A5681F; --art-trolley: #1B6444;
+  --art-rose: #B8686F; --art-brick: #87404B; --art-brick-deep: #652C38; --art-ultra: #5A69D6; --art-ultra-deep: #1A2256;
+  --art-lagoon: #176F82; --art-lagoon-deep: #082F3A; --art-lagoon-soft: #4F93A2;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
@@ -432,6 +446,16 @@ h2 { margin: 6px 0 12px; font-size: clamp(var(--text-xl), 3.1vw, var(--text-2xl)
 .app { --peek: min(440px, 56svh); min-height: 100svh; } /* collapsed sheet: title, tabs, search + Filters, Start here and the first walk card show above the floating nav */
 html:has(.app) { scroll-snap-type: y proximity; }
 .map-panel { position: fixed; top: 0; left: 0; right: 0; bottom: var(--sheet-low, var(--peek)); z-index: 0; }
+/* Phones: the map runs on under the sheet by the sheet's corner radius, so its rounded corners sit on the map and never
+   on the empty page (which showed as black wedges in dark). Everything pinned to the map's bottom edge, Google's logo
+   and credits included, moves up by the same amount, so nothing ends up under the sheet. */
+@media (max-width: 899px) {
+  .app { --sheet-tuck: 22px; background: var(--map-land); } /* the ground behind a sheet that's mid-move */
+  .app:has(.map-panel[data-credits="unknown"]) { --sheet-tuck: 0px; } /* Google's credits weren't found to lift: never cover them */
+  .map-panel { bottom: calc(var(--sheet-low, var(--peek)) - var(--sheet-tuck)); }
+  .map-panel :is(.map-key, .map-notice, .nav-camera, .transit-toggle) { margin-bottom: var(--sheet-tuck); }
+  .map-panel .gm-style :is(.gm-style-cc, a[href*="maps.google.com/maps"]) { translate: 0 calc(-1 * var(--sheet-tuck)); }
+}
 /* iOS 26 colours the status bar from the full-width fixed box 4px inside the top edge, by its background colour, not
    from theme-color (WebKit's fixedContainerEdges). Over the map that was Google's grey: this strip is the box it finds,
    in the Find a walk sheet's surface, so the sheet pulled up runs into the bar (THEME_COLOR in lib/theme.mjs matches). */
@@ -1160,7 +1184,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .activity-details { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
 .activity-details span { padding: 4px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-dark); font-size: var(--text-xs); font-weight: 600; }
 .activity-comments { margin: 2px 0 12px; color: var(--ink); font-size: var(--text-sm); line-height: 1.45; white-space: pre-wrap; }
-.activity-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 10px; overflow: hidden; border-radius: 12px; }
+.activity-photos { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 10px; overflow: hidden; border-radius: 12px; }
 .activity-photos.count-1 { grid-template-columns: 1fr; }
 .activity-photos.count-2 { grid-template-columns: repeat(2, 1fr); }
 .activity-photos img { width: 100%; height: 116px; object-fit: cover; background: var(--line); }
@@ -1622,7 +1646,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
     overflow-y: auto; overscroll-behavior: contain; padding-top: 18px; padding-bottom: 0; scroll-snap-align: none; }
   .app[data-walk="arrived"] .bottom-sheet { max-height: 72svh; padding-top: 0; } /* the map keeps at least a quarter */
   .app[data-walk="finished"] .bottom-sheet { max-height: calc(100svh - 48px); padding-top: 0; }
-  .app[data-walk] .map-panel { bottom: var(--sheet-h, 236px); }
+  .app[data-walk] .map-panel { bottom: calc(var(--sheet-h, 236px) - var(--sheet-tuck)); }
   /* Walking and at a stop: a grabber you can drag or tap (page.jsx), between the card and a slim strip over the map */
   .app[data-walk="walking"] .bottom-sheet { padding-top: 24px; }
   /* 44px to grab (the bar it draws stays 5px), the middle half only, so the ? button beside it stays its own */
@@ -1767,7 +1791,24 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 /* finish card: the peak of the walk. First what you did (a check, "You did …", the numbers), then your favorite
    stop (its photo, or the stops to pick from), then finds and the route; Done and Share own the bar. */
 .finish { margin: 0 -18px; }
-.finish-head { display: grid; justify-items: start; gap: 14px; padding: 26px 18px 18px; animation: finish-rise 500ms var(--ease-out) 140ms both; }
+.finish-head { display: grid; justify-items: start; gap: 14px; padding: 22px 18px 18px; animation: finish-rise 500ms var(--ease-out) 140ms both; }
+/* the walk you just did, drawing itself across the dark harbor: the one authored moment here, and the way into its replay */
+.replay-hero { position: relative; display: block; width: 100%; height: clamp(140px, 24svh, 210px); padding: 0; border: 0; border-radius: 22px 22px 0 0; overflow: hidden; background: var(--harbor-night); color: var(--replay-ink); cursor: pointer; }
+.replay-hero-art { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(90% 120% at 50% 100%, var(--harbor-deep), var(--harbor-night) 75%); }
+.walk-drawing { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 12px 0 46%; box-sizing: border-box; } /* clear of the label */
+.walk-drawing path { fill: none; stroke: var(--route-glow); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: walk-draw 1100ms var(--ease-in-out) 220ms both; }
+.walk-drawing circle { fill: var(--replay-ink); stroke: var(--harbor-night); stroke-width: 2.5; transform-box: fill-box; transform-origin: center;
+  animation: walk-stop var(--dur-moderate) var(--ease-out) calc(300ms + var(--at) * 820ms) both; }
+@keyframes walk-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes walk-stop { from { opacity: 0; transform: scale(.5); } }
+.replay-hero-label { position: absolute; left: 18px; bottom: 16px; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 20px 0 16px; border-radius: 999px;
+  background: var(--replay-ink); color: var(--harbor-night); font: 600 var(--text-md) var(--font-body); transition: transform var(--dur-quick) var(--ease-out); }
+.replay-hero:active .replay-hero-label { transform: scale(.97); }
+.replay-hero:focus-visible { outline: 3px solid var(--route-glow); outline-offset: -5px; }
+@media (prefers-reduced-motion: reduce) {
+  .walk-drawing path { animation: none; } .walk-drawing circle { animation: walk-fade var(--dur-base) both; }
+  .replay-hero:active .replay-hero-label { transform: none; }
+}
 .finish-check { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--success); color: var(--on-ink); } /* on-ink flips: white on the day green, dusk navy on the night mint (white was 1.6:1) */
 /* the finish card covers the map: a half-hidden "location is off" line behind it only reads as something failing */
 .app:has(.finish) .map-panel .map-notice { display: none; }
@@ -1797,7 +1838,6 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .finish-roll ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .finish-roll ul:has(> li:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } /* a long roll stays a page, not a scroll */
 .finish-roll ul:has(> li:nth-child(5)) img { aspect-ratio: 1; }
-.finish-roll figure { margin: 0; }
 .finish-roll img { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 14px; object-fit: cover; background: var(--sunk);
   animation: roll-develop 900ms var(--ease-out) calc(360ms + var(--i, 0) * 90ms) both; }
 @keyframes roll-develop { from { opacity: .4; filter: blur(14px) saturate(.2) brightness(1.2); transform: scale(.97); } }
@@ -1979,7 +2019,9 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .keep-going-time .spinner { width: 14px; height: 14px; border-width: 2px; }
 .keep-going-photos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .keep-going-stop { display: grid; gap: 4px; min-width: 0; }
-.keep-going-thumb { display: block; overflow: hidden; aspect-ratio: 1; border-radius: 12px; background: var(--sunk); }
+.keep-going-thumb { position: relative; display: block; overflow: hidden; aspect-ratio: 1; border-radius: 12px; background: var(--map-land); }
+.keep-going-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity var(--dur-base) var(--ease-out); }
+@starting-style { .keep-going-thumb img { opacity: 0; } }
 .keep-going .keep-going-stop small { display: flex; gap: 4px; min-width: 0; color: var(--ink); font-size: var(--text-xs); font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
 .keep-going-stop small b { flex: none; color: var(--accent-dark); }
 
@@ -2515,9 +2557,45 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 /* deleting never looks like keeping: red (both still ask first) */
 .profile-footer-actions .is-danger, .your-list-delete.is-danger { color: var(--danger); }
 /* drag a stop by its number: a grab cursor, no page scroll under the finger, and the lifted row above the others */
-.editor-grip { touch-action: none; cursor: grab; }
+.editor-grip { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+/* picked up, a stop lifts off the list; the others slide aside to show where it will land */
 .editor-stops > li.is-dragging { position: relative; z-index: 2; cursor: grabbing; }
-.editor-stops > li.is-dragging .editor-stop { box-shadow: 0 10px 24px rgb(16 24 32 / .18); }
+.editor-stop { transition: transform var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) ease; }
+.editor-stops > li.is-dragging .editor-stop { transform: scale(1.02); box-shadow: 0 10px 24px rgb(16 24 32 / .18); }
+.editor-stops > li.is-dragging .editor-leg { opacity: 0; }
+.editor-leg { transition: opacity var(--dur-quick) ease; }
+.editor-stops.is-sorting > li:not(.is-dragging) { transition: transform var(--dur-base) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .editor-stops.is-sorting > li:not(.is-dragging) { transition: none; }
+  .editor-stops > li.is-dragging .editor-stop { transform: none; }
+}
+.editor-add-list button { transition: transform var(--dur-quick) var(--ease-out); }
+.editor-add-list button:active:not(:disabled) { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .editor-add-list button:active:not(:disabled) { transform: none; } }
+
+/* the place whose card is open, or just closed: a ring around its spot on the map */
+.place-halo { position: absolute; width: 0; height: 0; pointer-events: none; }
+.place-halo i { position: absolute; inset: -24px; border: 3px solid var(--accent); border-radius: 50%; background: rgb(10 127 149 / .16);
+  box-shadow: 0 0 0 2px var(--surface); transition: transform var(--dur-moderate) var(--ease-out), opacity var(--dur-base) ease; }
+@starting-style { .place-halo i { opacity: 0; transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) { .place-halo i { transition-property: opacity; } @starting-style { .place-halo i { transform: none; } } }
+
+/* a photo, full screen (app/photo-viewer.jsx) */
+.photo-open { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 14px; background: none; cursor: zoom-in; }
+.photo-open:focus-visible { outline-offset: 2px; }
+.photo-viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--replay-ink); overflow: hidden; }
+.photo-viewer::backdrop { background: var(--harbor-night); opacity: .97; transition: opacity var(--dur-base) ease; }
+.photo-viewer.is-leaving::backdrop { opacity: 0; transition-duration: var(--dur-exit); }
+@starting-style { .photo-viewer[open]::backdrop { opacity: 0; } }
+.photo-viewer-stage { display: grid; place-items: center; width: 100%; height: 100%; padding: calc(64px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom)); }
+/* --ratio is the photo's own (width over height): as big as the screen allows, with no empty box around it to grow from */
+.photo-viewer-stage img { display: block; width: min(100vw, calc((100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--ratio, 1))); aspect-ratio: var(--ratio, 1); touch-action: none; user-select: none; -webkit-user-drag: none; will-change: transform; }
+.photo-viewer-bar { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; display: flex; gap: 8px; transition: opacity var(--dur-exit) ease; }
+.photo-viewer.is-leaving .photo-viewer-bar { opacity: 0; }
+.photo-viewer-bar button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--harbor-deep); color: var(--replay-ink); transition: transform var(--dur-quick) var(--ease-out); }
+.photo-viewer-bar button:active { transform: scale(.97); }
+.photo-viewer-bar button:disabled { opacity: .4; }
+@media (prefers-reduced-motion: reduce) { .photo-viewer-bar button:active { transform: none; } }
 /* the parts the browser draws carry the harbor too: selection, caret, native checks and scrollbars; numbers that sit in
    columns (times, distances) don't jitter as they change */
 :root { caret-color: var(--accent-dark); accent-color: var(--accent); scrollbar-color: var(--line-strong) transparent; }
@@ -2733,3 +2811,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
   padding: 12px 16px; border-radius: 14px; background: var(--harbor-night); color: var(--replay-ink); font-size: var(--text-sm);
   box-shadow: 0 8px 24px rgb(0 0 0 / .3); animation: walk-fade var(--dur-base) var(--ease-out) both;
 } /* above the card's stretched title link */
+
+/* ---------- illustrations (app/boston-art.jsx) ---------- */
+.boston-art { display: block; width: 100%; height: 100%; }
+.activity-photos .photo-open { border-radius: 0; }
+.activity-photos .photo-open img { display: block; }

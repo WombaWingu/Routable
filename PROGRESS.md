@@ -266,6 +266,22 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
 
+### Op 72 · 2026-12-20 · Experience checkpoint A: craft and reliability (`feat/experience`, not merged, not deployed)
+
+**Asked:** the brief "From an application to an experience", implemented in three checkpoints (A craft and reliability, B personal identity, C social). One lead, one independent reviewer at the end. This is A.
+
+- **Two visual defects, fixed at the cause:**
+  - *Start here pictures with black areas.* The card's picture was only a Google photo over a dark ground, so a photo that was slow, refused or over the page's 12-photo ceiling left the dark ground showing. Each card now has an original drawing under the photo (`app/boston-art.jsx`, 28 scenes, chosen by neighborhood or kind of place). The ceiling, author credit and memory-only photo addresses are unchanged.
+  - *Dark notches behind the Find a walk sheet's corners.* The map stopped at the sheet's top edge, so the page's ground showed through the rounded corners. The map now runs 22px under the sheet at every resting place, and Google's logo and credits are lifted clear of it.
+- **Motion:** list rows slide when a stop is added, moved, removed or undone, and neighbours make room during a drag; a walk's title travels from its card; Back returns to the same scroll position and card; the opened marker keeps a halo; photos open from and return to their thumbnail. Reduced motion keeps the state changes without movement. No new dependency.
+- **Finishing a walk:** saved first, in the same tap, before anything moves; the shared-route count runs afterwards in the background. The finish card opens with the walk drawing itself and "Replay your journey"; the replay never plays by itself.
+- **Found and fixed on the way:** after finding a place by search, Start here left the search on, so its suggestions stayed hidden and nothing seemed to happen. Choosing a start now ends the search.
+- **Evidence (lead, mocked):** `npm test` 334/334, hook guards 7/7, `npm run e2e` 271/271 with 7 new tests (`e2e/craft.spec.mjs`). Google cost per journey unchanged (discover $0.288, open a walk $0.024, start to finish $0.094). Frames of each movement were captured and looked at, light and dark.
+- **Not verified:** a real phone's frame rate and swipe feel; Google's own logo and credits over the tucked map (the tests use the mock map).
+- **Privacy, database, deployment:** nothing changed in any of them.
+
+**Status:** developed. Not deployed, not observed in use, not proven valuable.
+
 ### Op 71 · 2026-12-21 · Deployed: Journey Replay, friends' replays and postcards
 
 **Asked:** "merge it and deploy".

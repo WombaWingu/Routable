@@ -276,7 +276,7 @@ function ShareButton({ onShare, title, url }) {
 
 export function PlanDetail({ walk, when = undefined, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
-  favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null, savingCompletion = false,
+  favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null,
   milestone = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, runId = null }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
@@ -506,14 +506,14 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
       {nextStop && <NextLeg stop={nextStop} minutes={legs[step]?.minutes ?? null}/>}
       <div className="arrival-actions">
         {/* at the last stop, End and Finish would mean the same thing: Finish alone */}
-        {nextStop && <EndButton key={`end:${step}:arrived`} disabled={savingCompletion} onEnd={onEndWalk}/>}
+        {nextStop && <EndButton key={`end:${step}:arrived`} onEnd={onEndWalk}/>}
         {nextStop
           // a long name would cut off mid-word; the Next line above already names it
           ? <button type="button" className="plan-primary" aria-label={`Walk to ${nextStop.name}`} onClick={onAdvance}>
               {nextStop.name.length > 18 ? "Walk to next stop" : `Walk to ${nextStop.name}`}</button>
           // the one tap that saves the walk: its own words and mark, never the same button as every Here
-          : <button type="button" className="plan-primary is-finish" disabled={savingCompletion} onClick={onAdvance}>
-              {savingCompletion ? "Saving…" : <><Icon name="check" size={18}/>Finish the walk</>}</button>}
+          : <button type="button" className="plan-primary is-finish" onClick={onAdvance}>
+              <Icon name="check" size={18}/>Finish the walk</button>}
       </div>
     </div>}
     {complete && !walking && <div ref={trackPlanBar} className="plan-bar">
@@ -526,7 +526,7 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
           comes first (read and focused first, on top when large text stacks the bar); CSS keeps it on the right otherwise */}
       {!walking && resume && <button type="button" className="plan-primary" onClick={resume.onResume}>Resume walk</button>}
       {walking
-        ? <><EndButton key={`end:${step}`} disabled={savingCompletion} onEnd={onEndWalk}/>
+        ? <><EndButton key={`end:${step}`} onEnd={onEndWalk}/>
             {onNextTurn && !arrived && <button type="button" className="plan-secondary next-turn" onClick={onNextTurn}>
               Next turn<Icon name="arrow" size={16}/></button>}</>
         : resume ? <button type="button" className="plan-secondary" onClick={onAdvance}>Start over</button>
@@ -536,9 +536,9 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
         ? null
         // the first stop is shut right now: planning a day leads, and starting is still one tap away
         : closedFirst
-        ? <><button type="button" className="plan-secondary" disabled={savingCompletion} onClick={onAdvance}>Start now</button>
+        ? <><button type="button" className="plan-secondary" onClick={onAdvance}>Start now</button>
             <button type="button" className="plan-primary" onClick={onPickDay}>Pick a day</button></>
-        : <button type="button" className="plan-primary" disabled={savingCompletion} onClick={onAdvance}>
+        : <button type="button" className="plan-primary" onClick={onAdvance}>
             {walking ? hereLabel(company) : onDeleteActivity ? "Walk it again" : "Start walk"}
           </button>}
     </div>}
