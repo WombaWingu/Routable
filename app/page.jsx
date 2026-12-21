@@ -2403,7 +2403,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onSignOut={onSignOut} onExitGuest={onExitGuest} savingOuting={savingOuting}
       onOpenWalk={(id, completionId) => { const opened = openWalk(id, false, completionId, "saved"); if (opened) returnTo.current = "profile"; return opened; }}
       notice={doneNote?.profile ? doneNote : null} onSample={data => updateProfile(data)}
-      savedToAccount={historySynced}
+      savedToAccount={historySynced} deleteScope={signedIn ? "account" : "browser"}
       onListToggle={(listId, walkId) => updateProfile(old => ({ lists: toggleInList(old.lists, listId, walkId) }))}
       onDeleteList={listId => updateProfile(old => ({ lists: removeList(old.lists, listId), removed: withTombstone(old.removed, listId, true) }))}
       onForgetTaste={category => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, off: [...new Set([...(old.taste?.off ?? []), category])] },
@@ -2417,7 +2417,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         setTimeout(() => URL.revokeObjectURL(link.href), 4000);
       }}
       onDeleteHistory={async () => {
-        const scope = signedIn ? "account" : "browser";
+        const scope = signedIn ? "account" : "browser";   // as deleteScope, which history_delete_opened takes (review W-4)
         try { await deleteAll(); analytics.track("history_deleted", { scope }); } catch (error) {   // no counts (decision 5)
           analytics.track("history_delete_failed", { scope, kind: navigator.onLine === false ? "offline" : "failed" });
           throw error;

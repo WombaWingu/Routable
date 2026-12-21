@@ -355,7 +355,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
 // ---------- page ----------
 export function ProfilePage({ usageOpen = false, profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
   nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onSample, onLogPast, sharedKeys = null, theme = "system", onTheme = null,
-  onDownload = null, onDeleteHistory = null, savedToAccount = false, notice = null, onListToggle = null, onDeleteList = null, onForgetTaste = null, onUnhideAll = null }) {
+  onDownload = null, onDeleteHistory = null, savedToAccount = false, deleteScope = "browser", notice = null, onListToggle = null, onDeleteList = null, onForgetTaste = null, onUnhideAll = null }) {
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.name);
   const [draftAvatarPath, setDraftAvatarPath] = useState(avatarPath);
@@ -659,7 +659,7 @@ export function ProfilePage({ usageOpen = false, profile, walks, avatarPath, ava
               {onDownload && <button type="button" onClick={() => onDownload().catch(error => setHistoryError(friendlyError(error, "Couldn’t make the download. Try again.")))}>
                 <Icon name="download" size={16}/>Download my walks</button>}
               {onDeleteHistory && <button ref={clearButton} type="button" className="is-danger" onClick={() => {
-                analytics.track("history_delete_opened", { scope: savedToAccount ? "account" : "browser" });
+                analytics.track("history_delete_opened", { scope: deleteScope });
                 setClearing(true);
               }}>Delete my walk history</button>}
             </div>

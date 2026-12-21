@@ -447,4 +447,19 @@ test.describe("390×844", () => {
     await nav(page).getByRole("button", { name: "Map" }).click();
     await expect.poll(async () => named(await recorded(page, server), "suggestions_shown").map(props => props.surface)).toEqual(["right_now"]);
   });
+
+  test("W-4: the delete funnel's scope comes from one source: signed in, before the account's history has loaded, it opens as account", async ({ page }) => {
+    const me = fakeUser("acct-w4");
+    const { server } = await usageServer(page, { account: me });
+    await page.route(/\/rest\/v1\/profile_state/, route => { if (route.request().method() !== "GET") return route.fallback(); });   // its history never loads
+    await withHistory(page, me);
+    await page.goto("/");
+    await nav(page).getByRole("button", { name: "Profile" }).click();
+    await page.locator(".profile-footer").getByRole("button", { name: "Delete my walk history" }).click();
+    await expect(page.locator(".profile-footer")).toHaveCount(0);           // the question is up, not yet answered
+    // read before the delete, which erases its own history_delete_opened (review C1)
+    expect(named(await recorded(page, server), "history_delete_opened")).toEqual([{ scope: "account" }]);
+    await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();
+    await expect.poll(async () => named(await recorded(page, server), "history_deleted")).toEqual([{ scope: "account" }]);
+  });
 });
