@@ -30,8 +30,9 @@ export const useAppOpen = () => useSyncExternalStore(subscribe, () => analytics.
 /**
  * record() once `box` has been at least partly on screen, clear of the bars at the bottom, in a tab that's in front and
  * not under Profile or the Feed (inert), for SEEN_MS: a list a walk link shows for two frames isn't seen (review M2). It
- * runs again in each new app open (S1); record() is a trackOnce, so it counts once per app open. Returns record, for a
- * tap on what it shows: acting on something is seeing it, however quick.
+ * runs again in each new app open (S1) and whenever `on` changes to another truthy value (a new start's walks); record()
+ * is a trackOnce, so it counts once per app open. Returns record, for a tap on what it shows: acting on something is
+ * seeing it, however quick.
  */
 export function useOnScreen(box, record, on = true) {
   const latest = useRef(record), open = useAppOpen();

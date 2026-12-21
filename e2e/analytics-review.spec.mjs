@@ -282,6 +282,24 @@ for (const [surface, reach] of [
   });
 }
 
+test("M2: picking another place while the first one's walks show records the new place's suggestions too", async ({ page }) => {
+  const { server } = await usageServer(page);
+  await alreadyTold(page);
+  await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+  await page.goto("/");
+  const pick = async (query, name) => {
+    await page.getByRole("button", { name: "Pick a place" }).click();
+    await page.getByRole("searchbox", { name: "Where are you now?" }).fill(query);
+    await page.getByRole("button", { name }).first().click();
+    await expect(page.locator("#start-here-title")).toContainText(query);
+  };
+  await pick("Boston Common", /^Boston Common On 2 walks/);
+  await expect.poll(async () => named(await recorded(page, server), "suggestions_shown").filter(props => props.surface === "pick_a_place").length).toBe(1);
+  await expect(page.getByRole("button", { name: "Pick a place" })).toBeVisible();
+  await pick("Public Garden", /^Public Garden On \d+ walks?/);
+  await expect.poll(async () => named(await recorded(page, server), "suggestions_shown").filter(props => props.surface === "pick_a_place").length).toBe(2);
+});
+
 // ---- S1 / D5: a return after 30 minutes hidden is a new app open -----------------------------------------------------------
 test("S1: back after 31 minutes hidden: a new app open with its own app_opened, and the list, Right now and Next up on screen again", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });               // all three on screen at the sheet's rest

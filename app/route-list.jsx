@@ -182,8 +182,9 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
   // usage data: the walks offered from this start (Near me, Pick a place), whichever list shows, once per start and app
   // open; every one of them opens as a suggestion (review M2)
   const box = useRef(null), offered = next ? thirds.length : routes.length || popular.length;
-  const shown = useOnScreen(box, () => analytics.trackOnce("suggestions_shown", { surface, count: Math.min(offered, 50) },
-    `suggestions_shown:${surface}:${start?.placeId ?? start?.point}:${next?.placeId ?? ""}`), Boolean(start) && offered > 0);
+  const shownKey = `suggestions_shown:${surface}:${start?.placeId ?? start?.point}:${next?.placeId ?? ""}`;
+  const shown = useOnScreen(box, () => analytics.trackOnce("suggestions_shown", { surface, count: Math.min(offered, 50) }, shownKey),
+    Boolean(start) && offered > 0 && shownKey);
   useEffect(() => {
     setSlow(false);
     if (!building) return;
