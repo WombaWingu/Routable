@@ -10,7 +10,7 @@ Quality engineer, 21 Dec 2026 (runs from 02:17 UTC). This re-tests the third rou
 
 | Step | Ready? | Gating items |
 |---|---|---|
-| Internal deploy, analytics on | **Yes** | 1. Settle S-1 before m2 is applied, if the answer could give the Feed's picks an origin of their own: that changes m2's list. 2. The user's yes to apply m2 as at `bd9f2be` (only its comments changed in this range), then a select-only check. 3. The critical reviewer's verdict on this range. In the first week: the iPhone pass. |
+| Internal deploy, analytics on | **Yes** | 1. Settle S-1 before m2 is applied, if the answer could give the Feed's picks an origin of their own: that changes m2's list. 2. The user's yes to apply m2 as at `bd9f2be` (only its comments changed in this range), then a select-only check. 3. The critical reviewer's verdict on this range (filed at `b671315`; I haven't read it, so this judgement is independent of it). In the first week: the iPhone pass. |
 | Closed beta | **Not yet; close** | 1. The iPhone pass (VoiceOver, Safari's `pagehide` and keepalive, a real 30-minute return, Dynamic Type, real flings). 2. **N5 fixed**: an outside tester could wipe their account after a confirm that says "from this browser". 3. S-1 and S-4 decided, and C1 (below) before H1 is read. 4. About a week of internal data read through the views. |
 | Public release | **No** | All of the above, plus: 1. a week of `api_usage` reconciled with Google's billing console; 2. first-time users reading the line (human); 3. N6 and N7 fixed. |
 
@@ -32,7 +32,7 @@ Every finding is fixed except one part of W-1, the desktop cut, which this range
 | W-3 origin after a reload | **Fixed** | R3-W3: started, reloaded mid-walk, resumed, ended and started over: `made` both times, with the same `walk_id`. |
 | W-4 delete scope | **Fixed** | R3-W4: signed in with the history unreadable, the delete opens and completes as `account`. Its confirm still uses the old source: N5. |
 | W-5 off-build copy | **Fixed** | F1, extended: the Usage row doesn't mention deleting usage data. |
-| W-6 housekeeping | **Fixed** [read] | The device test counts (71 and 6) match, three line references land where they say, no "decision 2" is left, and m2's diff is comments only. |
+| W-6 housekeeping | **Fixed** [read] | The device test counts (71 and 6) match, three line references land where they say (I didn't recount the 97 SQL tests), no "decision 2" is left, and m2's diff is comments only. |
 | W-7 suggested-walk ids | **Fixed** | R3-W7: the id is the hash keyed with this install's secret, not the plain hash of the stops; the same at open and start; the secret is in no request; the erase replaces it. |
 
 ### The engineer's edits to my tests
@@ -44,7 +44,7 @@ Every edit keeps the test's intent, and none loosens it beyond the new rule.
 | J1 | Same three events, still nothing before the line's second. The list's event now needs a scroll. |
 | M2-4 (three sizes) | Kept. Its helper, `seeWalks`, can't lift the sheet from its rest at 390×844: 120 px wheel steps snap back. It failed 4 of 4 on the production export, though it passed on dev. I turned snap off in that test: 12 of 12 on the export. |
 | M2-5 | Stricter: the walk cards are in view when Profile opens. |
-| M2-6 | Kept. With the sheet scrolled, Right now is out of view, so the hidden-tab check covers the list only. The unit test covers the hidden tab in general. |
+| M2-6 | Kept. After its scroll at 390×664 both Right now (48 to 239 px) and the first walk card (404 to 522) are whole above the tabs (582), so the hidden-tab check still covers both. Measured 3 of 3. |
 | O9 | Follows the lead's decision. |
 | Axe helper, N2 | Stricter: the chips are no longer left out, and both states are checked. |
 
@@ -144,7 +144,8 @@ J1's test now scrolls to the cards. On an iPhone-sized screen, a first launch wi
 | `npm run e2e`, final, with my tests | **437 tests in 31 files, 437 as expected** (my 4 pins count as expected), 0 failed, 0 flaky, 6.4 min, exit 0 |
 | `npm run build` on `git archive bd9f2be`, default env | **exit 0**, 8 s, six static routes |
 | My journeys, round-3 and fixes specs on the production export | 59 passed, 1 failed (M2-4 at 390×844, the helper above). Fixed: M2-4 12 of 12 |
-| Offered walks from a start (R3-S2b) on the export | 4 of 4 |
+| The final round-3 spec on the production export | 28 of 28 as expected (4 pins), 2.4 min |
+| R3-W1b on an export with the resize listener removed (control) | fails, as it should |
 
 ## 6. Privacy, sync and billing
 
