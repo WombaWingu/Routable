@@ -24,6 +24,7 @@ import { cameoFor, dareFor, hereLabel, promptFor, voiceOf } from "../lib/prompts
 import { availabilityLabel, walkAvailability, hoursCheckedNote, stopStatus } from "../lib/availability.mjs";
 import { dayWord, planDays } from "../lib/plan-day.mjs";
 import { ArrivalCard, ColorCameo, FindsRow, FinishCard, NextLeg, SnapButton } from "./walk-moments";
+import { analytics } from "../lib/analytics.mjs";
 import { resultShareText, shareWalk, walkLink } from "../lib/share-link.mjs";
 import { CopyFallback } from "./copy-fallback";
 import { PhotoCredit } from "./photo-credit";
@@ -275,7 +276,7 @@ function ShareButton({ onShare, title, url }) {
   </span>;
 }
 
-export function PlanDetail({ walk, when = undefined, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
+export function PlanDetail({ walkSession = null, walk, when = undefined, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
   favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null,
   milestone = null, onSeeBoston = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, runId = null }) {
@@ -344,7 +345,12 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
     const shot = makeShot(photo, { from: stretch.from, to: stretch.to, point: location, run, prompt, cameo: hunt });
     setAlbum(saveWalkPhotos(withShot(loadWalkPhotos(), walk, shot)));
     keepOriginal(run, file);
+    analytics.track("memory_created", { kind: "photo", phase: "walking", ...(walkSession && { walk_session: walkSession }) });
   }
+  // usage data: the finish's From here walks are a prompt, once per finish
+  const FINISH_SUGGESTION = { prompt: "finish_suggestion", where: "finish" };
+  const suggests = Boolean(complete && fromHere.length > 0 && onOpenWalk);
+  useEffect(() => { if (suggests) analytics.track("prompt_shown", FINISH_SUGGESTION); }, [suggests, run]); // eslint-disable-line react-hooks/exhaustive-deps
   const legFinds = walking && step > 0 ? findsForLeg(FINDS, walk.stops[step - 1], walk.stops[step]) : [];
   const walkFinds = useMemo(() => findsForWalk(FINDS, walk), [walk]);
   const here = walking ? walk.stops[step] : null;
@@ -404,7 +410,10 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
         : navHidden && <button type="button" className="inline-link" onClick={onShowNav}><Icon name="straight" size={14}/>Show turn-by-turn</button>}
       {/* one moment per stretch, so a walker glances once: this stretch's finds, else the photo dare */}
       {legFinds.length > 0
-        ? <FindsRow finds={legFinds} found={found} onFound={setFound} location={location}/>
+        ? <FindsRow finds={legFinds} found={found} location={location} onFound={value => {
+            setFound(value);
+            analytics.track("memory_created", { kind: "find", phase: "walking", ...(walkSession && { walk_session: walkSession }) });
+          }}/>
         : <div className="walk-strip-actions">
             {hunt && <ColorCameo color={hunt} onDismiss={() => setCameoState("done")}/>}
             <SnapButton prompt={prompt} dare={hunt ? null : dareFor(company)} taken={walkShots.filter(shot => shot.to === here.name).length}
@@ -423,7 +432,7 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
           <h3 id="from-here-title">From here</h3>
           {fromHere.length > 0 && onOpenWalk && <ul className="from-here-walks">
             {fromHere.map(({ walk: next, meters }) => <li key={next.id}>
-              <button type="button" onClick={() => onOpenWalk(next.id)}>
+              <button type="button" onClick={() => { analytics.track("prompt_acted", FINISH_SUGGESTION); onOpenWalk(next.id); }}>
                 <span className="from-here-sketch" aria-hidden="true"><RouteSketch walk={next}/></span>
                 <span>
                   <strong>{next.title}</strong>

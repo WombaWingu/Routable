@@ -1,6 +1,6 @@
 # P0 sync foundation: per-item rows, server versions and a device outbox
 
-*Implementation spec, wave 2, 19 December 2026. Author: engineer. Status: draft for the lead. Nothing here has been applied, committed or deployed.*
+*Implementation spec, wave 2, 19 December 2026. Author: engineer. Status: revised after the independent review (`docs/reviews/2026-12-19-p0-specs-review.md`: F1–F23, O1–O3) and the decisions of 19 Dec (the lead's O1, O2, D5, D6 and F11; the founder's D1–D4 and D7), and again after the re-review (`docs/reviews/2026-12-19-p0-sync-rereview.md`: F29, F32, F35–F38 here; the rest in the companion) and decision 17. The SQL is built and tested on `feat/p0-sync` (`supabase/migrations/20261219190000_profile_items.sql`). Nothing is applied or deployed.*
 
 **Inputs:**
 - `docs/engineering/2026-12-19-p0-audit.md` (the audit)
@@ -39,20 +39,24 @@
 - **Guests:**
   - A new account keeps the guest's user id through `updateUser()`.
   - Signing in to an existing account shows what would move; the walks the person chooses move through a one-time hand-over code.
-- **`profile_state` becomes a read-only backup** for 90 days.
+- **`profile_state` is imported once and made read-only at the deploy** (O1, decided 19 Dec), then kept 90 days as a backup. There is no dual-read window.
 
 **What it fixes:**
 - D1–D10, D12 and D13. D11 is test hygiene and is fixed by the test plan.
-- L1–L11, except L7 (Safari's 7-day deletion of guest storage), which stays an open decision (§7.4, §14).
+- L1–L11, except L7 (Safari's 7-day deletion of guest storage). Decided: no guest sync in P0, and Safari guests are told about the 7-day rule (§7.4).
 - What the founder decided on 19 Dec from the durability spec (§1.4, §7.3).
 
 The full mapping is in §10.
 
-**Validation [PGlite]:**
-- 48/48 server checks
-- 4 merge scenarios, each 90/90 interleavings (a naive merge fails 3 of the 4)
-- 10/10 backfill checks
-- 24/24 analytics checks
+**Validation [PGlite 0.3.16, Postgres 17.5]: `node --test supabase/tests/` passes 150/150:**
+- `profile-items.test.mjs` 46
+- `attacks-profile-items.test.mjs` 7: the review's attacks on this migration, each failing before its fix
+- `interleave.test.mjs`: 4 merge scenarios, each 90/90 interleavings (a naive merge fails 3 of the 4)
+- `backfill.test.mjs` 10
+- `migrations.test.mjs` 3
+- `rereview.test.mjs` 22: the re-review's scenarios, 3 of them this migration's (F37)
+- `walk-events-cap.test.mjs` 4: today's `walk_events` capped at 200 rows a day per person (re-review F35)
+- the companion's `analytics.test.mjs` 27, `attacks-analytics.test.mjs` 8, `metrics.test.mjs` 10, `gate-dry-run.test.mjs` 4, `decision-18.test.mjs` 5
 
 The results are quoted in §12.
 
@@ -67,12 +71,12 @@ The results are quoted in §12.
 - **A write lands only if its base version still matches.** It goes through a small `security invoker` function, so RLS applies.
 - **Deletion is a row state.** No tombstone list, no 500 cap.
 - **Client UUIDs are the idempotency keys.** A device outbox replays offline writes, and pulls are incremental by a server cursor.
-- **`profile_state` stays as a read-only backup for 90 days.**
+- **`profile_state` is imported once at the deploy, made read-only then, and kept 90 days as a backup** (O1, decided 19 Dec: no dual-read window, no guard trigger, no re-import).
 - **Rejected:** a server-side merge, and an append-only event log.
 - **PGlite is a devDependency** for SQL, RLS and RPC tests. Its limits:
   - no lock contention
   - no Auth, Storage or PostgREST
-  - a newer Postgres than production's 17.12
+  - Postgres 17.5, against production's 17.12 (the same major version; `migrations.test.mjs` fails if that changes)
 
   So the SQL uses nothing newer than PG17 (audited in §12.4), and every migration gets a production `BEGIN … ROLLBACK` dry run before it is applied (§11, step 3).
 
@@ -84,7 +88,7 @@ The results are quoted in §12.
 - One conflict protocol, one RLS set, one cursor, one backfill, one erasure statement and one test matrix.
 - A typed design needs a put function, RLS policies and tests for each table, and a pull that unions them; that is about three times the surface that can be wrong.
 - What typed tables would add (columns the database checks) is covered by per-kind CHECKs:
-  - a walk's `status` must be one of five values
+  - a walk's `status` must be one of four values
   - a memory's `walk` must be a `walk:` key
   - a deleted row has no content
   - a 128 KB cap per item
@@ -99,7 +103,7 @@ The results are quoted in §12.
   - A tab that changes an item compares the item's stored revision with the revision its view was built from. If another tab changed the item in between, it runs the same three-way merge the sync uses (§4.3) before writing.
   - `storage` events refresh the other tabs' views within the same second.
   - Writes are synchronous, so a tab closed right after a tap can't lose the tap.
-  - Only one tab runs the sync cycle at a time (`navigator.locks`, `ifAvailable`).
+  - Only one tab runs the sync cycle at a time (`navigator.locks`, `ifAvailable`). A tab that misses the lock waits for it once and then runs, so a change made while another tab flushes doesn't wait for the next trigger (review F20).
 - *Why not a lock around every write:* `navigator.locks` is asynchronous, so a lock there would open exactly the window in which a closing tab loses its last write.
 - *Rejected alternatives:*
   - Whole-document saves plus a `storage` listener: still a read-modify-write race on one key.
@@ -110,7 +114,7 @@ The results are quoted in §12.
 - *How it works:*
   - Every change marks its item dirty, so ten edits to one walk before a send are one entry.
   - Each entry keeps the base version and base value the change was made on, which is what the three-way merge needs.
-  - Entries go out in the order they first became dirty, in batches of at most 100 items and 512 KB.
+  - Entries go out in the order they first became dirty, in batches of at most 100 items and 512 KB. The database refuses a batch over 100 items or 600 KB (review F2).
   - Each cycle pulls before it pushes. A cycle allows at most 3 conflict rounds, then waits for the next trigger.
 - *Rejected:*
   - An operation log: it needs replay rules, compaction and per-operation ids, and per-item state already makes a resend idempotent.
@@ -134,11 +138,11 @@ The founder adopted all eight of the designer's recommendations on 19 Dec, so th
 |---|---|---|
 | Per-item walk records born at Start, with an `ended_early` status | §2.2 | None |
 | A `kept` flag (0 stops and nothing made: not kept, purged when the resume window ends) | §2.2: `kept: false`, deleted by the owning device after 12 h | None |
-| A walk left open more than 12 h closes as `ended_early` at its last reached stop | §2.2: `status: ended_early`, `endReason: "timeout"` | The lead's list also had `interrupted`. The CHECK still accepts it, but the client never writes it. Other devices *display* a stale `in_progress` walk the same way until its owner closes it. **The lead may drop `interrupted` from the CHECK** (§14) |
+| A walk left open more than 12 h closes as `ended_early` at its last reached stop | §2.2: `status: ended_early`, `endReason: "timeout"` | `interrupted` is dropped from the CHECK (the lead's decision, Op 11). Other devices *display* a stale `in_progress` walk the same way until its owner closes it |
 | An outbox with bounded retries and a terminal `rejected` state | §4.1, §5.2, §5.5: attempts at 1, 4 and 10 s, then `failed` while retries continue in the background; an `invalid` outcome is `rejected` | This spec adds `full` (device storage refused the write), which the designer's table lacks; it needs words |
 | An idempotent guest claim that can move a chosen subset, plus upgrade in place for new accounts | §7: redeeming twice is a no-op, and a chosen subset moves only those walks [PGlite] | The claim begins after sign-in, once the person has chosen, because the device keeps the guest's session (§7.2) |
-| A history-reset marker on server time, which offline phones apply to items started before it, sparing walks in progress | §8.2: the marker carries a server version and server `updated_at`; the reset rule in §8.2 | "Started before" for an item the server never saw needs a time. It uses the device clock **corrected by the last known server offset**, so a constant skew (T5d) cancels out; §8.2 |
-| A server-side delete covering logged walks, shares and storage files | §8: one call (`reset_walk_history`) deletes the rows atomically and queues the file paths | Files are removed by the person's own devices through the Storage API right after the call (SQL can't delete them), not by a server job; stragglers get a lead check (§11, step 13) |
+| A history-reset marker on server time, which offline phones apply to items started before it, sparing walks in progress | §8.2: the marker carries a server version and server `updated_at`; the reset rule in §8.2 | "Made before" for an item the server never saw needs a time (its first write here, §8.2). It uses the device clock **corrected by the last known server offset**, so a constant skew (T5d) cancels out; §8.2 |
+| A server-side delete covering logged walks, shares and storage files | §8: one call (`reset_walk_history`) deletes the rows atomically and queues the file paths | The deleting device removes the files through the Storage API as soon as the call succeeds (SQL can't delete them). The queue is the fallback for the person's other devices, and the lead's monthly check catches the rest (§11). No Edge Function unless the pilot shows leftovers (D6, decided 19 Dec) |
 | An export that includes logged walks | §8.3, §9 | None |
 | Storage-event sign-out across tabs (AC-13) | §9, `app/auth-gate.jsx` | None |
 
@@ -180,7 +184,7 @@ A key is `<kind>:<id>`. The id is the app's own id (a UUID, or a catalogue walk 
 
 ```json
 {
-  "status": "in_progress | completed | ended_early | logged (interrupted: accepted, not written; §1.4)",
+  "status": "in_progress | completed | ended_early | logged",
   "kept": true, "endReason": "user | timeout", "endStop": "the last stop reached, or null",
   "walkId": "esplanade", "title": "…", "area": "Back Bay", "category": "…",
   "source": "premade | custom | lobby | shared_copy | logged | preview",
@@ -230,343 +234,52 @@ A key is `<kind>:<id>`. The id is the app's own id (a UUID, or a catalogue walk 
 
 ---
 
-## 3. Server SQL (migration draft, validated in PGlite)
+## 3. Server SQL (built: `supabase/migrations/20261219190000_profile_items.sql`)
 
-Target: production Postgres 17.12. File name on apply: `supabase/migrations/<stamp>_profile_items.sql`, stamped per the audit §6 process rule. Grants and `search_path` were reviewed function by function:
+The migration in the repo is the source of truth. This section says what it does and why, without copying it: the copy drifted (review F23).
+- **Target:** production Postgres 17.12. It uses nothing newer than 17 (§12.4).
+- **Version:** the file's version is provisional; it is renamed to production's when applied (§11).
 
-| Function | Runs as | Who may call it | Why |
+**Grants and `search_path`, reviewed function by function:**
+
+| Object | Runs as | Who may call it | Why |
 |---|---|---|---|
-| `put_profile_items` | invoker | `authenticated` only (revoked from `public` and `anon`) | RLS applies to every row it touches |
-| `reset_walk_history` | definer, `search_path ''` | `authenticated` | It must delete rows across tables (items, the walk log, logged walks, shares), queue files and write the marker that clients can't |
-| `confirm_file_deletions` | definer, `search_path ''` | `authenticated` | Clears the caller's queue entries whose files are gone; it reads `storage.objects` |
-| `begin_guest_claim`, `redeem_guest_claim` | definer, `search_path ''` | `authenticated` | They move rows between two users. They never take a user id as input: the caller is `auth.uid()` and the other side is the secret's owner (see §7.2) |
-| `profile_items_stamp`, `profile_state_guard` | trigger functions, definer, `search_path ''` | revoked from everyone | Callable only as triggers |
+| `put_profile_items(items, seen_reset)` | invoker | `authenticated` only (revoked from `public` and `anon`). Anonymous sessions are refused inside while `SYNC_GUESTS` is off | RLS applies to every row it touches |
+| `reset_walk_history(p_install)` | definer, `search_path ''` | `authenticated` | It deletes across tables, queues files, and writes the marker clients can't. It also erases the person's analytics (`forget_my_analytics(p_install)`, decision 12) once that migration is applied; `p_install` is the asking browser, which keeps the rest of that day's analytics (re-review F29) |
+| `confirm_file_deletions()` | definer, `search_path ''` | `authenticated` | Clears the caller's queue entries whose files are gone; it reads `storage.objects` |
+| `begin_guest_claim`, `redeem_guest_claim` | definer, `search_path ''` | `authenticated` | They move rows between two users and never take a user id (§7.2) |
+| `private.profile_items_stamp`, `private.activity_photo_path` | trigger functions, `search_path ''` | revoked from everyone | Callable only as triggers |
 
-```sql
--- DRAFT (spec validation, not in the repo): per-item profile rows with server-assigned versions.
--- Target: production Postgres 17.12. Uses nothing newer than 17.
-begin;
+**What the migration contains, in order:**
+1. **The table and its versions:**
+   - one sequence, `private.profile_item_version`
+   - `public.profile_items`, with RLS on own rows. Select, insert and update are granted for the invoker function only; there is no delete grant
+   - the pull index `(user_id, version)`
+   - the stamp trigger. It draws the version under a per-account advisory lock, sets `updated_at` from the server clock, and refuses any client write that didn't come through the functions
+2. **`put_profile_items`.**
+   - **Per call:**
+     - It refuses an anonymous session while `SYNC_GUESTS` is off (`is_anonymous` in the JWT, error 42501; review F2). Turning guest sync on means replacing that line, after reviewing the limits below for free sessions.
+     - It refuses a batch over 100 items or 600 KB, whole (22023).
+     - It refuses the whole batch with `reset` if `seen_reset` is behind the account's marker.
+   - **Per item, inside its own exception block,** so one malformed field is that item's `invalid` and the rest land (review F10). It:
+     - converts `key`, `value`, `deleted` and `base`
+     - applies the kind rules (CHECKs on the table): a walk's status is `in_progress`, `completed`, `ended_early` or `logged`; a memory's `walk` is a `walk:` key; a deleted row has no content; 128 KB per value
+     - refuses a memory under a deleted walk (`parent_deleted`)
+   - **Per account** (review F2: 5,000 items of 128 KB would be 640 MB, past the Free plan's 500 MB):
+     - a create when the account already holds 5,000 live items is `invalid`; deleted items don't count, but bringing one back does (re-review F37)
+     - a create when the account holds 20,000 rows in all, deleted ones included, is `invalid` with "Deleting your walk history clears them", so create-and-delete can't grow the table without end. *shortcut: only a full reset clears deleted rows; fine while accounts hold hundreds, revisit with pruning of deleted rows every device has seen.*
+     - so is any write that would take the account's values past 10 MB
+     - each message says what the person can do ("Delete some to save more")
+     - *shortcut: an edit counts its whole new value against the 10 MB, not the difference; fine at pilot sizes.*
+3. **The delete:** `reset_walk_history(p_install)`, `public.file_deletions`, the "Read queued files" and "Delete queued files" Storage policies, and `confirm_file_deletions()` (§8).
+4. **The guest claim:** `private.guest_claims`, `begin_guest_claim` and `redeem_guest_claim` (§7.2). The redeem moves the analytics events of the chosen walks only, or all of the guest's when every walk is chosen (`p_walks` null; review F6).
+5. **Photos:**
+   - **The path trigger** (`private.activity_photo_path` on `activity_photos`; review F1). For a client (`anon` or `authenticated`), the first two folders of `storage_path` must be the caller's id and the row's `activity_id`.
+     - Without it, a guest could insert a row naming another person's file, then read, delete or queue it through the claimed-photo policies. The attack is kept as a test.
+     - It matches the app's uploads: `lib/log-excursion.mjs` builds `<uid>/<activity id>/<uuid>-<name>`.
+   - **The "Read claimed activity photos" and "Delete claimed activity photos" policies.** Photos of claimed walks stay in the guest's folder, so reading and deleting them follow the ownership of their `activity_photos` row.
 
--- 1. Versions come from one server sequence. A per-account advisory lock is taken before a version is drawn and held
---    until commit, so for one account versions commit in increasing order and "version > cursor" never skips a row.
-create sequence if not exists private.profile_item_version as bigint;
-revoke all on sequence private.profile_item_version from public, anon, authenticated;
-
-create table if not exists public.profile_items (
-  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  key text not null,
-  kind text not null,
-  value jsonb,
-  deleted boolean not null default false,
-  version bigint not null default 0,          -- always set by the trigger below; a client value is ignored
-  updated_at timestamptz not null default now(), -- server clock, for support and display only; never for ordering
-  primary key (user_id, key),
-  constraint profile_items_key check (char_length(key) <= 300 and key ~ '^[a-z]+:[^[:cntrl:]]+$'),
-  constraint profile_items_kind check (kind = split_part(key, ':', 1)
-    and kind in ('walk', 'memory', 'custom', 'fav', 'plan', 'list', 'member', 'taste', 'notfor', 'event', 'ranking', 'setting', 'reset')),
-  constraint profile_items_deleted_has_no_content check (deleted = (value is null)),
-  constraint profile_items_value check (value is null or (jsonb_typeof(value) = 'object' and pg_column_size(value) <= 131072)),
-  constraint profile_items_walk_status check (kind <> 'walk' or deleted
-    or value ->> 'status' in ('in_progress', 'completed', 'ended_early', 'interrupted', 'logged')),
-  constraint profile_items_memory_walk check (kind <> 'memory' or deleted or value ->> 'walk' is null or value ->> 'walk' like 'walk:%')
-);
-create index if not exists profile_items_pull on public.profile_items (user_id, version);
-
-create or replace function private.profile_items_stamp()
-returns trigger language plpgsql security definer set search_path = '' as $$
-begin
-  -- every client write goes through put_profile_items(), so "a write lands only if its base matches" has no side door
-  -- (a direct PostgREST upsert would be a blind last-writer-wins write). Migrations and the SQL editor carry no JWT.
-  if current_setting('routable.write_path', true) is distinct from 'rpc' and (select auth.role()) in ('anon', 'authenticated') then
-    raise exception 'Save through put_profile_items().' using errcode = '42501';
-  end if;
-  perform pg_advisory_xact_lock(7301, hashtext(new.user_id::text));
-  new.version := nextval('private.profile_item_version');
-  new.updated_at := now();
-  if new.deleted then new.value := null; end if; -- a deletion keeps the key only, never the content
-  return new;
-end $$;
-revoke all on function private.profile_items_stamp() from public, anon, authenticated;
-drop trigger if exists profile_items_stamp on public.profile_items;
-create trigger profile_items_stamp before insert or update on public.profile_items
-  for each row execute function private.profile_items_stamp();
-
-revoke all on public.profile_items from anon, authenticated;
-grant select, insert, update on public.profile_items to authenticated; -- insert/update for the invoker function only
--- no DELETE: a deletion is a row state the cursor can see; only reset_walk_history() removes rows, and leaves a marker
-alter table public.profile_items enable row level security;
-drop policy if exists "own items: read" on public.profile_items;
-drop policy if exists "own items: create" on public.profile_items;
-drop policy if exists "own items: change" on public.profile_items;
-drop policy if exists "own items: delete" on public.profile_items;
-create policy "own items: read" on public.profile_items for select to authenticated
-  using (user_id = (select auth.uid()));
--- the history-reset marker is written only by reset_walk_history()
-create policy "own items: create" on public.profile_items for insert to authenticated
-  with check (user_id = (select auth.uid()) and kind <> 'reset');
-create policy "own items: change" on public.profile_items for update to authenticated
-  using (user_id = (select auth.uid()) and kind <> 'reset') with check (user_id = (select auth.uid()) and kind <> 'reset');
-
--- 2. The one write path. Each item: { key, value, deleted, base }. base null = "create"; base n = "I last saw version n".
---    Lands only if base still matches; otherwise returns the server's row so the device can merge and resend.
-create or replace function public.put_profile_items(items jsonb, seen_reset bigint default 0)
-returns table (item_key text, outcome text, item_version bigint, item_deleted boolean, item_value jsonb)
-language plpgsql security invoker set search_path = '' as $$
-declare
-  me uuid := (select auth.uid());
-  it jsonb;
-  k text;
-  del boolean;
-  val jsonb;
-  reset_at bigint;
-  r public.profile_items;
-begin
-  if me is null then raise exception 'Sign in to save to your account.' using errcode = '42501'; end if;
-  if jsonb_typeof(items) is distinct from 'array' or jsonb_array_length(items) not between 1 and 100 then
-    raise exception 'Send between 1 and 100 items.' using errcode = '22023';
-  end if;
-  perform set_config('routable.write_path', 'rpc', true);
-  perform pg_advisory_xact_lock(7301, hashtext(me::text)); -- resets and writes for this account take turns
-  select p.version into reset_at from public.profile_items p where p.user_id = me and p.key = 'reset:all';
-  if coalesce(reset_at, 0) > coalesce(seen_reset, 0) then
-    -- this device hasn't seen the latest "Delete my walk history": nothing it sends lands until it has
-    return query select 'reset:all'::text, 'reset'::text, reset_at, true, null::jsonb;
-    return;
-  end if;
-  for it in select e from jsonb_array_elements(items) e loop
-    k := it ->> 'key';
-    del := coalesce((it ->> 'deleted')::boolean, false);
-    val := case when del then null else it -> 'value' end;
-    item_key := k; item_value := null;
-    begin
-      if k is null or split_part(k, ':', 1) = 'reset' then
-        raise exception 'Not a profile item.' using errcode = '22023';
-      end if;
-      if split_part(k, ':', 1) = 'memory' and not del and exists (select 1 from public.profile_items p
-          where p.user_id = me and p.key = val ->> 'walk' and p.deleted) then
-        outcome := 'parent_deleted'; item_version := null; item_deleted := null;
-        return next; continue;
-      end if;
-      if jsonb_typeof(it -> 'base') = 'number' then
-        update public.profile_items p set value = val, deleted = del
-          where p.user_id = me and p.key = k and p.version = (it ->> 'base')::bigint
-          returning p.* into r;
-      else
-        insert into public.profile_items as p (user_id, key, kind, value, deleted)
-          values (me, k, split_part(k, ':', 1), val, del)
-          on conflict (user_id, key) do nothing
-          returning p.* into r;
-      end if;
-      if found then
-        outcome := 'applied'; item_version := r.version; item_deleted := r.deleted;
-      else
-        select p.* into r from public.profile_items p where p.user_id = me and p.key = k;
-        if not found then
-          outcome := 'missing'; item_version := null; item_deleted := null;
-        else
-          outcome := 'conflict'; item_version := r.version; item_deleted := r.deleted; item_value := r.value;
-        end if;
-      end if;
-    exception when data_exception or integrity_constraint_violation then
-      outcome := 'invalid'; item_version := null; item_deleted := null; item_value := to_jsonb(sqlerrm);
-    end;
-    return next;
-  end loop;
-end $$;
-revoke all on function public.put_profile_items(jsonb, bigint) from public, anon;
-grant execute on function public.put_profile_items(jsonb, bigint) to authenticated;
-
--- 3. "Delete my walk history" (the designer's 4A scope): every item but settings, the walk log, logged walks with their
---    stops and photo rows, walks shared with friends, and the legacy row, in one transaction. One marker remains, so a
---    device that hasn't heard can't write the old history back. Photo files can't be deleted from SQL
---    (storage.protect_objects_delete), so their paths are queued for the person's own devices to remove (section 7).
-create table if not exists public.file_deletions (
-  user_id uuid not null references auth.users(id) on delete cascade,
-  bucket text not null,
-  path text not null,
-  queued_on date not null default ((now() at time zone 'America/New_York')::date),
-  primary key (user_id, bucket, path)
-);
-revoke all on public.file_deletions from anon, authenticated;
-grant select on public.file_deletions to authenticated;
-alter table public.file_deletions enable row level security;
-drop policy if exists "see own queued files" on public.file_deletions;
-create policy "see own queued files" on public.file_deletions for select to authenticated
-  using (user_id = (select auth.uid()));
-
-create or replace function public.reset_walk_history()
-returns bigint language plpgsql security definer set search_path = '' as $$
-declare me uuid := (select auth.uid()); marker bigint;
-begin
-  if me is null then raise exception 'Sign in to delete your account''s history.' using errcode = '42501'; end if;
-  perform set_config('routable.write_path', 'rpc', true);
-  perform pg_advisory_xact_lock(7301, hashtext(me::text));
-  -- files first (while the rows that locate them still exist): logged-walk photos wherever they sit (a claimed walk's
-  -- photos stay in the guest's folder), anything left in the person's own folders, and share photos
-  insert into public.file_deletions (user_id, bucket, path)
-    select me, 'activity-photos', p.storage_path from public.activity_photos p
-      join public.activities a on a.id = p.activity_id where a.user_id = me
-    union select me, o.bucket_id, o.name from storage.objects o
-      where o.bucket_id in ('activity-photos', 'share-photos') and (storage.foldername(o.name))[1] = me::text
-    on conflict do nothing;
-  delete from public.walk_shares s where s.owner = me;      -- shared walks leave friends' feeds
-  delete from public.activities a where a.user_id = me;     -- logged walks; stops and photo rows cascade
-  delete from public.walk_events w where w.user_id = me;
-  delete from public.profile_state s where s.user_id = me;
-  -- everything the history holds goes; settings (the avatar path) stay, as they do today
-  delete from public.profile_items p where p.user_id = me and p.kind not in ('reset', 'setting');
-  insert into public.profile_items as p (user_id, key, kind, value) values (me, 'reset:all', 'reset', '{}')
-    on conflict (user_id, key) do update set value = '{}'::jsonb
-    returning p.version into marker;
-  return marker;
-end $$;
-revoke all on function public.reset_walk_history() from public, anon;
-grant execute on function public.reset_walk_history() to authenticated;
-
--- A queued file may be seen and deleted by the person it was queued for, even in a guest's folder (a DELETE must also
--- pass a SELECT policy, and the claimed-photo one went with its row); then the device confirms.
-drop policy if exists "Read queued files" on storage.objects;
-drop policy if exists "Delete queued files" on storage.objects;
-create policy "Read queued files" on storage.objects for select to authenticated
-  using (exists (select 1 from public.file_deletions d
-    where d.user_id = (select auth.uid()) and d.bucket = storage.objects.bucket_id and d.path = storage.objects.name));
-create policy "Delete queued files" on storage.objects for delete to authenticated
-  using (exists (select 1 from public.file_deletions d
-    where d.user_id = (select auth.uid()) and d.bucket = storage.objects.bucket_id and d.path = storage.objects.name));
-
-create or replace function public.confirm_file_deletions()
-returns integer language plpgsql security definer set search_path = '' as $$
-declare me uuid := (select auth.uid()); n integer;
-begin
-  delete from public.file_deletions d where d.user_id = me
-    and not exists (select 1 from storage.objects o where o.bucket_id = d.bucket and o.name = d.path);
-  select count(*) into n from public.file_deletions d where d.user_id = me;
-  return n; -- files still waiting; the device tries again on its next sync
-end $$;
-revoke all on function public.confirm_file_deletions() from public, anon;
-grant execute on function public.confirm_file_deletions() to authenticated;
-
--- 4. Legacy row during the migration window: server clock on every write; refused once the account has been reset in
---    the new store (an old tab must not write deleted history back into the backup).
-create or replace function private.profile_state_guard()
-returns trigger language plpgsql security definer set search_path = '' as $$
-begin
-  if exists (select 1 from public.profile_items p where p.user_id = new.user_id and p.key = 'reset:all') then
-    raise exception 'Reload Routable to keep saving your walks.' using errcode = '55000';
-  end if;
-  new.updated_at := now();
-  return new;
-end $$;
-revoke all on function private.profile_state_guard() from public, anon, authenticated;
-drop trigger if exists profile_state_guard on public.profile_state;
-create trigger profile_state_guard before insert or update on public.profile_state
-  for each row execute function private.profile_state_guard();
-
--- 5. Guest -> existing account. While still a guest, the device registers a secret it made; after signing in it
---    redeems the secret. Only the guest session can register a claim on its own rows, and only the holder of the
---    secret can redeem it, once, within 24 hours (the secret sits beside the guest's refresh token, which already
---    grants more than this; 24 h lets the outbox retry a redeem that failed offline).
-create table if not exists private.guest_claims (
-  token_hash bytea primary key,
-  guest_id uuid not null references auth.users(id) on delete cascade,
-  expires_at timestamptz not null,
-  claimed_by uuid references auth.users(id) on delete cascade
-);
-revoke all on private.guest_claims from public, anon, authenticated;
-
-create or replace function public.begin_guest_claim(p_token text)
-returns void language plpgsql security definer set search_path = '' as $$
-declare me uuid := (select auth.uid());
-begin
-  if me is null or not coalesce((select u.is_anonymous from auth.users u where u.id = me), false) then
-    raise exception 'Only a guest can hand over their walks.' using errcode = '42501';
-  end if;
-  if p_token is null or p_token !~ '^[0-9a-f]{64}$' then raise exception 'Bad hand-over code.' using errcode = '22023'; end if;
-  delete from private.guest_claims c where c.guest_id = me;
-  insert into private.guest_claims (token_hash, guest_id, expires_at)
-    values (sha256(convert_to(p_token, 'UTF8')), me, now() + interval '24 hours');
-end $$;
-revoke all on function public.begin_guest_claim(text) from public, anon;
-grant execute on function public.begin_guest_claim(text) to authenticated;
-
--- p_walks: the walk session ids the person chose to bring (null = all); p_saved: favourites, plans, lists, saved outings
--- and the rest (true = bring them). What isn't chosen stays with the guest, so a later claim can still bring it.
-drop function if exists public.redeem_guest_claim(text);
-create or replace function public.redeem_guest_claim(p_token text, p_walks uuid[] default null, p_saved boolean default true)
-returns jsonb language plpgsql security definer set search_path = '' as $$
-declare
-  me uuid := (select auth.uid());
-  claim private.guest_claims;
-  n_events int := 0; n_activities int := 0; n_items int := 0;
-  walk_keys text[] := (select array_agg('walk:' || w) from unnest(p_walks) w);
-  chosen text[];
-begin
-  if me is null or coalesce((select u.is_anonymous from auth.users u where u.id = me), true) then
-    raise exception 'Sign in to your account first.' using errcode = '42501';
-  end if;
-  select * into claim from private.guest_claims c where c.token_hash = sha256(convert_to(coalesce(p_token, ''), 'UTF8')) for update;
-  if claim.guest_id is null or claim.expires_at < now() or (claim.claimed_by is not null and claim.claimed_by <> me) then
-    raise exception 'That hand-over has expired. Your walks are still on this phone.' using errcode = '22023';
-  end if;
-  if claim.claimed_by = me then return jsonb_build_object('already', true); end if; -- a retried or double-tapped redeem
-  if claim.guest_id = me or not coalesce((select u.is_anonymous from auth.users u where u.id = claim.guest_id), false) then
-    raise exception 'That hand-over isn''t from a guest.' using errcode = '22023';
-  end if;
-  update private.guest_claims c set claimed_by = me where c.token_hash = claim.token_hash;
-
-  update public.walk_events w set user_id = me
-    where w.user_id = claim.guest_id and (p_walks is null or w.session_id = any(p_walks));
-  get diagnostics n_events = row_count;
-  -- planned names are unique per person (completed ones aren't): a clashing guest draft gets a suffix
-  update public.activities a set name = left(btrim(a.name), 80) || ' (guest ' || left(a.id::text, 4) || ')'
-    where a.user_id = claim.guest_id and a.status <> 'completed' and p_saved
-      and exists (select 1 from public.activities b where b.user_id = me and b.status <> 'completed'
-                  and lower(btrim(b.name)) = lower(btrim(a.name)));
-  -- logged walks are chosen by id (a logged walk's record is walk:<activity id>); saved outings come with p_saved.
-  -- Stops and photo rows follow by FK.
-  update public.activities a set user_id = me
-    where a.user_id = claim.guest_id
-      and case when a.status = 'completed' then p_walks is null or a.id = any(p_walks) else p_saved end;
-  get diagnostics n_activities = row_count;
-  -- items (only if guests sync items): chosen keys the account lacks move; a chosen key the account has stays the
-  -- account's (the guest copy goes); unchosen keys stay with the guest
-  perform set_config('routable.write_path', 'rpc', true);
-  perform pg_advisory_xact_lock(7301, hashtext(claim.guest_id::text));
-  perform pg_advisory_xact_lock(7301, hashtext(me::text));
-  chosen := array(select p.key from public.profile_items p
-    where p.user_id = claim.guest_id and p.kind <> 'reset'
-      and case p.kind when 'walk' then p_walks is null or p.key = any(walk_keys)
-                      when 'memory' then p_walks is null or p.value ->> 'walk' = any(walk_keys)
-                      else p_saved end);
-  update public.profile_items p set user_id = me
-    where p.user_id = claim.guest_id and p.key = any(chosen)
-      and not exists (select 1 from public.profile_items q where q.user_id = me and q.key = p.key);
-  get diagnostics n_items = row_count;
-  delete from public.profile_items p where p.user_id = claim.guest_id and p.key = any(chosen);
-  if to_regclass('public.analytics_events') is not null then -- the same person, whatever they chose to bring
-    execute 'update public.analytics_events set user_id = $1 where user_id = $2' using me, claim.guest_id;
-  end if;
-  return jsonb_build_object('walk_events', n_events, 'activities', n_activities, 'items', n_items);
-end $$;
-revoke all on function public.redeem_guest_claim(text, uuid[], boolean) from public, anon;
-grant execute on function public.redeem_guest_claim(text, uuid[], boolean) to authenticated;
-
--- 6. Photos of claimed walks stay in the guest's folder (Storage can't rename across owners from SQL), so reading and
---    deleting also follow ownership of the activity_photos row. Uploads stay own-folder only.
-create index if not exists activity_photos_storage_path_idx on public.activity_photos (storage_path);
-drop policy if exists "Read claimed activity photos" on storage.objects;
-drop policy if exists "Delete claimed activity photos" on storage.objects;
-create policy "Read claimed activity photos" on storage.objects for select to authenticated
-  using (bucket_id = 'activity-photos' and exists (select 1 from public.activity_photos p
-    join public.activities a on a.id = p.activity_id
-    where p.storage_path = storage.objects.name and a.user_id = (select auth.uid())));
-create policy "Delete claimed activity photos" on storage.objects for delete to authenticated
-  using (bucket_id = 'activity-photos' and exists (select 1 from public.activity_photos p
-    join public.activities a on a.id = p.activity_id
-    where p.storage_path = storage.objects.name and a.user_id = (select auth.uid())));
-
-commit;
-```
+**No longer in it:** the `profile_state` guard trigger. Under O1 the legacy table becomes read-only at the deploy instead (§6.3).
 
 **Notes on choices in the SQL:**
 - **No side door.** A client could otherwise `upsert` straight into `profile_items` through PostgREST, which would be a blind last-writer-wins write: exactly the bug class this removes.
@@ -580,8 +293,10 @@ commit;
   - Contention itself can't be tested in PGlite (one connection); see §13.
 - **The global sequence** leaks a rough count of all writes to a client that watches its own version numbers. That is acceptable for this product. A per-account counter would cost a row lock per write.
 - **Reset scope is the designer's 4A.** It deletes every walk record, memory, favourite, ranking, saved walk, planned day, list, event and taste, plus the walk log, logged walks (stops and photo rows cascade) and walks shared with friends. It keeps settings (the avatar path), the account, name, friends and memberships, as today's reset keeps `avatarPath`. Deleting shares and logged walks is the founder's question 5 in the designer's spec; if the answer is no, remove those two statements.
-- **Photo files are queued, not deleted, in SQL.** `storage.protect_objects_delete` blocks direct deletes [prod-read]. The reset inserts every path into `public.file_deletions` in the same transaction, then the person's devices remove them through the Storage API (§8.1). A DELETE must also pass a SELECT policy, and a claimed walk's photo loses its read policy when its row goes, so there is a matching "Read queued files" policy [PGlite: the first version without it removed 2 of 3 files].
-- **The legacy guard** fires only after an account has a reset marker. Until then old clients are unaffected, except that `updated_at` now comes from the server's clock (needed for the import's change detection, §6.3).
+- **Photo files are queued, not deleted, in SQL.** `storage.protect_objects_delete` blocks direct deletes [prod-read].
+  - The reset inserts every path into `public.file_deletions` in the same transaction.
+  - The deleting device then removes them through the Storage API (§8.1).
+  - A DELETE must also pass a SELECT policy, and a claimed walk's photo loses its read policy when its row goes. So there is a matching "Read queued files" policy [PGlite: the first version without it removed 2 of 3 files].
 - **Photos of claimed walks stay in the guest's Storage folder.** Storage paths can't be moved from SQL, and direct deletes are blocked by `storage.protect_objects_delete` [prod-read]. So reading and deleting a photo also follow ownership of its `activity_photos` row. Uploads stay limited to the person's own folder.
 
 ---
@@ -594,7 +309,7 @@ Each call is `rpc('put_profile_items', { items, seen_reset })`. Each item is `{ 
 - `base: null` means "create".
 - `base: n` means "I last saw version n".
 
-The function returns one row per item: `(item_key, outcome, item_version, item_deleted, item_value)`.
+The function returns one row per item: `(item_key, outcome, item_version, item_deleted, item_value, server_now)`. `server_now` is the server's clock for the call (§5.2).
 
 | Outcome | Meaning | The device then |
 |---|---|---|
@@ -602,7 +317,7 @@ The function returns one row per item: `(item_key, outcome, item_version, item_d
 | `conflict` | The base was stale, or a create found the key taken. The server's current row comes back | Merges once (§4.3) with base = the stored base value, local = the device's value, server = the returned row; sends again if the result differs from the server's |
 | `missing` | An update whose row no longer exists (after a reset, or a claim moved it) | Resends as a create (base null) |
 | `parent_deleted` | A memory whose walk is deleted | Deletes the memory locally (delete wins), with its bytes |
-| `invalid` | The item broke a check (message in `item_value`) | Marks the item `rejected`, keeps it on the device, stops resending it, shows `rejected` with "Download it" (§5.5). The rest of the batch is unaffected |
+| `invalid` | The item broke a check (message in `item_value`), including a `visited` or `skipped` that isn't a list (pass 5, P5-5) | Marks the item `rejected`, keeps it on the device, stops resending it, shows `rejected` with "Download it" (§5.5). The rest of the batch is unaffected |
 | `reset` (one row, `reset:all`) | This device hasn't seen the latest history reset. Nothing in the batch landed | Pulls, applies the reset (§8.2), then pushes again |
 
 ### 4.2 Pull
@@ -618,6 +333,7 @@ const { data, error } = await client.from("profile_items")
 
 **Applying each pulled row, in version order:**
 - `reset:all` with a version above `seenReset`: apply the reset (§8.2).
+- Any other row at or below `seenReset` is skipped: the reset already removed it, and this is a late answer. Settings are the exception, as they survive a reset (pass 5, P5-8).
 - The local record is clean or absent: replace it with the server row.
 - The local record is dirty and the row is newer than its base: merge (§4.3), and rebase on the row.
 - After the batch: `cursor` = the last version.
@@ -648,6 +364,7 @@ export function merge3(kind, base, local, server) {
 
 **Two rules beyond the code:**
 - **Legacy imports never merge.** An imported item that meets a conflict always takes the server row, because an import means "create if missing", not "this is what I want" [PGlite: re-import never resurrects a user's deletion].
+- **Claimed creates resolve by kind, never by `merge3` with no base** (review F11). With no base, `merge3` keeps every local field, so the guest's plan and ranking would replace the account's. The rules are in §7.2, step 3.
 - **`restore`** is an explicit "undo delete" on a record (for example the Undo toast after marking a lobby walk as walked). It sends the record with `restore: true` and base = the deleted row's version. Without it, delete wins.
 
 ### 4.4 Every case
@@ -665,10 +382,10 @@ export function merge3(kind, base, local, server) {
 | **Same walk on two tabs or devices** (T3b) | Two sessions are two keys. The same session replayed is one row | [PGlite] visited union 90/90 |
 | **Offline replay** (T5, T5b, D8) | Dirty records wait. The `online` and `visibilitychange` events, focus and the backoff timer start a cycle; there is no first-pull gate | e2e (§10) |
 | **Retry after a lost acknowledgement** (T10) | A create replayed finds its own row: `conflict` with an equal value, so the device marks it clean. An update replayed is either `applied` again (same value, new version) or `conflict`; both converge | [PGlite] "a retried create (ack lost) is a conflict carrying the server row" |
-| **Reset race** (T5c, D5, L2) | Writes with `seen_reset` below the marker are refused whole. An old cached client can't write the old history into the backup either | [PGlite] "D5/L2…", "an old cached client can't…" |
+| **Reset race** (T5c, D5, L2) | Writes with `seen_reset` below the marker are refused whole. After the deploy, old cached clients can't write the backup at all (O1, §6.3) | [PGlite] "D5/L2…"; the deploy-time revoke test |
 | **Clock skew** (T5d, D9, L6) | No device time decides a conflict. The one place a time is compared (§8.2, for items the server never saw) uses the device clock corrected by the last known server offset, so a phone 2 h slow still keeps a walk it started after the reset | unit (§10) |
 | **Two tabs** (T11, D1) | §1.2 and §5.3 | e2e (§10) |
-| **Invalid or oversize item** (T12, D13, L11) | Refused alone with a reason; the rest of the batch lands; the item stays on the device and the person is told. Limits: 128 KB per item, 100 items and 512 KB per batch | [PGlite] "invalid items are refused one by one" |
+| **Invalid or oversize item** (T12, D13, L11) | Refused alone with a reason; the rest of the batch lands; the item stays on the device and the person is told. One malformed field makes only that item invalid (review F10). Limits, all enforced by the database: 128 KB per item; 100 items and 600 KB per batch (the device sends at most 512 KB); 5,000 items and 10 MB per account | [PGlite] "invalid items are refused one by one"; `attacks-profile-items` F2 and F10 |
 | **Device storage full** | The local write fails: state `full`, which is loud (§5.5). Nothing is claimed as saved | unit (§10) |
 
 ---
@@ -680,7 +397,7 @@ export function merge3(kind, base, local, server) {
 | Key | Holds |
 |---|---|
 | `rt2:<owner>:i:<item key>` | `{ v, d, b, bv, dirty, seq, rev, src, bad }`: value, deleted, base version, base value (only while dirty), dirty, first-dirty order, revision, `legacy` if imported, failure message |
-| `rt2:<owner>:meta` | `{ cursor, seenReset, seq, legacyImportedAt, legacyRemoved, claim }` |
+| `rt2:<owner>:meta` | `{ cursor, seenReset, seq, legacyImported, claim }` |
 | `rt2:<owner>:photos`, `rt2:<owner>:finds` | today's `routable.walkPhotos.v1` and `routable.finds.v1`, unchanged in shape, now per owner |
 | `rt2:<owner>:recent`, `rt2:<owner>:company`, `routable.walkSession.v1.<owner>` | today's recent searches, company and walk session, per owner |
 | `rt2:install` | the install id (random UUID): device ownership of walks and memories, and analytics |
@@ -700,7 +417,7 @@ So people on one browser never see each other's data (D4, T8b), and sign-out cle
 ```
 syncOnce(owner):
   if owner is guest and not SYNC_GUESTS: flush the walk_events and analytics queues; state = "device"; return
-  lock = navigator.locks?.request("rt2:sync:" + owner, { ifAvailable: true })   // another tab syncing: return
+  lock = navigator.locks?.request("rt2:sync:" + owner, { ifAvailable: true })   // another tab syncing: wait for it once, then run (F20)
   pull until < 500 rows (§4.2)
   for round in 1..3:
     batch = dirty, not rejected, ordered by seq; at most 100 items and 512 KB
@@ -709,6 +426,7 @@ syncOnce(owner):
     if a result is "reset": pull, apply the reset, continue
     apply each result (§4.1), re-reading each record and comparing rev before writing it
   then flush the walk_events queue, the analytics queue, and the file-deletion queue (§8.1)
+  if anything is still dirty (a big push, or walks a pending claim just brought): the next cycle in 1.5 s (pass 6, P6-3)
   state per §5.5
 ```
 
@@ -722,9 +440,13 @@ syncOnce(owner):
 
 **On a network or server error:** retry at 1, 4 and 10 s (the designer's three attempts), then every 30 s and then 60 s, with ±20% jitter. Reset on success. `online` and `visibilitychange` skip the wait.
 
+**Stop (pass 7, P7-2):** `stop()` comes before any change of session (sign-out, another account). It ends a running cycle, the first one included: no further push round, queue, retry or timer, and an answer still on its way writes nothing here. A request sent after the change would carry the next person's session, so wait for `stop()` (it resolves once the cycle is over) inside sign-out's 5 s cap, then change the session. What wasn't sent stays dirty. `start()` runs it again.
+
 **On an expired session (401):** state `signed_out` ("Sign in again"). Records stay dirty.
 
-**Server time:** a wrapper around the Supabase client's `fetch` (`createClient(…, { global: { fetch } })`) reads each response's `Date` header and keeps `serverOffset = server − device` in `meta`. Every local record also stores `t`, the device time of its first write plus the offset at that moment. Only the reset rule for items the server never saw reads it (§8.2); nothing else compares times.
+**Right after a guest becomes an account** (§7.1), the device calls `refreshSession()` before its first cycle. Until the token refreshes it still carries `is_anonymous: true`, and `put_profile_items` refuses guests (§3). Supabase's docs say the same ("Refresh the session after linking").
+
+**Server time:** a wrapper around the Supabase client's `fetch` (`createClient(…, { global: { fetch } })`) reads each response's `Date` header and keeps `serverOffset = server − device` in `meta`. A browser may never see that header: the gateway's CORS reply lists no `Access-Control-Expose-Headers` (the lead's check, 19 Dec). So each successful `put_profile_items` also teaches the offset from its `server_now`, taken as the moment halfway between sending and the answer; the `Date` header wins when the browser can read it. With no offset learned yet, the offset is 0: the device clock as it is. Every local record also stores `t`, the device time of its first write plus the offset at that moment (0 for a legacy import, §8.2). Only the reset rule for items the server never saw reads it (§8.2); nothing else compares times.
 
 **When `navigator.locks` is missing** (Safari before 15.4), the cycle runs without the lock. *shortcut: two tabs may then sync at once, which is wasteful but safe, because the server's compare-and-set and the revision check decide.*
 
@@ -752,15 +474,18 @@ The finish card's `savedWhere` and the Profile footer read one state:
 | State | When | Bounded? |
 |---|---|---|
 | `device` | guest without sync (the designer's three guest lines: Safari, other browser, home-screen app) | — |
-| `saving` | a request in flight, at most 3 s after the finish | yes: after 3 s it becomes one of the states below |
+| `saving` | a request in flight, at most 3 s after the finish | yes: after 3 s it becomes `slow` or one of the states below |
+| `slow` | still saving 3 s after the finish, online, fewer than 3 failed attempts: "Saved on this phone. Still saving to your account…", no buttons (the fix branch's finish card, N9) | until it lands, or 3 attempts fail; a slow network never reads as a failure (the lead's call, 19 Dec, Op 29) |
 | `synced` | the server confirmed | — |
-| `offline` | `navigator.onLine` is false, or the fetch failed at the network | retries on `online` |
-| `failed` | online, but 3 attempts (1, 4, 10 s) failed; "Try again" runs a cycle | background retries continue |
+| `offline` | `navigator.onLine` is false, or the fetch failed at the network (supabase-js answers that with status 0). Any other error, a bug included, is a failed attempt toward `failed`, never `offline` (P5-5); and a set field that isn't a list merges as an empty one | retries on `online` |
+| `failed` | online, but 3 attempts (1, 4, 10 s) failed, never on time alone: "Couldn't reach your account yet." with "Try again", which runs a cycle | background retries continue |
 | `rejected` | the server refused the item permanently (`invalid`) | terminal; "Download it" |
 | `signed_out` | 401, the session expired ("Sign in again") | until the person signs in |
 | `full` | localStorage refused the write: this change may not be kept (not in the designer's table; needs words) | — |
 
-**Per walk:** the finish card shows the state of that walk's record (dirty or clean), not the whole store. A signed-in walk still dirty 2 s after finishing gets the designer's "On this phone only" tag, and the Profile footer counts such walks. The words are the designer's. Today's `SAVED` map in `app/walk-moments.jsx` gains `offline`, `rejected`, `signed_out` and `full`.
+supabase-js retries a pull (a GET) that got no answer, 503 or 520 up to 3 times, after 1, 2 and 4 s (postgrest-js 2.119), so such a cycle takes about 7 s to fail, and `failed` comes later than the 1, 4 and 10 s backoff suggests. The words never promise a time (pass 5, P5-12).
+
+**Per walk:** the finish card shows the state of that walk's record (dirty or clean), not the whole store. A signed-in walk still dirty 2 s after finishing gets the designer's "On this phone only" tag, and the Profile footer counts such walks. The words are the designer's. Today's `SAVED` map in `app/walk-moments.jsx` gains `slow`, `offline`, `rejected`, `signed_out` and `full`.
 
 ---
 
@@ -788,12 +513,16 @@ The finish card's `savedWhere` and the Profile footer read one state:
 
 **On the device, in the new build, through the same write path.** There is no server-side backfill. With one production row, the person's own device is the safest migrator: it has the local copy too, and every write goes through the same checks.
 
-**On first open of the new build** (no `rt2:<owner>:meta`):
-1. Explode the local `routable-profile`, if its `owner` matches.
-2. For accounts, also explode `profile_state.data`, which stays readable.
+**The import** (O1: once for the server row; the local key whenever it exists):
+1. Explode the local `routable-profile`, if it exists and its `owner` matches.
+2. For accounts on first open (no `legacyImported` in `rt2:<owner>:meta`), also explode `profile_state.data`. It stays readable; nobody can write it after the deploy.
 3. Union the two, and write the items with `src: legacy`, `base: null`.
 4. Sync. An import that meets a conflict takes the server row (§4.3).
-5. Record `legacyImportedAt` = `profile_state.updated_at`, and `legacyRemoved` = its `removed` set.
+5. Once the sync confirms the items:
+   - record `legacyImported: true`
+   - **delete the local `routable-profile` key** (review F15, D5). The account's old history must not stay on a shared device; the server row stays as the backup.
+
+**If the local key comes back,** an old tab on this device wrote it after the import. The next open imports it again by the same steps, so a walk finished in an old tab isn't lost. Its creates meet the server's rows and take them, so nothing is resurrected.
 
 **Production shape [prod-read]:**
 - 1 row, 27,116 bytes
@@ -803,21 +532,20 @@ The finish card's `savedWhere` and the Profile footer read one state:
 
 The production-shaped fixture explodes to 30 items: walk 12, custom 11, fav 2, ranking 1, setting 1, notfor 3 [PGlite].
 
-### 6.3 Dual-read window and old cached clients
+### 6.3 Old cached clients (O1, decided 19 Dec: no dual-read window)
 
-There is no service worker [code], so "old clients" are open tabs and home-screen apps still holding the old bundle in memory. Until they reload, they read and write `profile_state` as today.
+There is no service worker [code], so "old clients" are open tabs and home-screen apps still holding the old bundle in memory.
 
-**What new clients do:**
-- On each open (and on foreground), read `profile_state.updated_at`. It is now the server's clock (guard trigger).
-- If it is newer than `legacyImportedAt`, an old client wrote, so import again:
-  - Items the server lacks are created.
-  - Ids newly in `removed` since `legacyRemoved` become deletes of live items.
-- New clients never write `profile_state`.
-
-**What old clients can and can't do:**
-- An old tab's additions are picked up within one open.
-- An old tab's re-add after a delete stays broken inside that tab (D2) until it reloads.
-- After a history reset in the new build, old clients can't write the backup at all (guard trigger, [PGlite]). They see the existing error path with "Reload Routable to keep saving your walks."
+- **At the deploy,** legacy writes are revoked in the same step as the client deploy (§11, step 6): `revoke insert, update on public.profile_state from authenticated;`.
+  - SELECT stays, so the new build can import the row once.
+  - The reset, a definer function, can still delete it.
+- **An old tab after the revoke:**
+  - Its `pushProfile` upsert fails with "permission denied".
+  - The app's existing handling shows its failed-sync state and retries on `online` [code: `app/page.jsx`, `lib/profile-sync.mjs`].
+  - Today's build has no "Reload Routable" message. The review quoted one, but it was the removed guard trigger's text.
+  - Its local copy stays on that device, and the next open of the new build imports it (§6.2).
+- **New clients never write `profile_state`.** There is no re-import of the server row, no guard trigger, and no `legacyImportedAt` or `legacyRemoved`.
+- **Tested [PGlite]** (`profile-items.test.mjs`, account L): after the revoke, the old tab's write is refused, the row stays readable for the import, and a reset still deletes it.
 
 ### 6.4 Zero-loss checks (read-only SQL, run on production after the person has opened the new build)
 
@@ -863,45 +591,65 @@ where not exists (select 1 from public.profile_items i where i.user_id = l.user_
 - On the production-shaped fixture, counts match 12/11/2/3 and containment returns `[]`.
 - The negative control (one item removed) is reported.
 
-### 6.5 Stages and rollback
+### 6.5 Steps and rollback (O1)
 
-| Stage | Gate to enter | What changes | Rollback |
+| Step | Gate to enter | What changes | Rollback |
 |---|---|---|---|
-| 0. Schema | user approval | `m1` applied: new table, functions, two triggers on existing tables (`profile_state` guard, Storage policies) | Before any client uses it: `drop` statements in §11, step 4. Nothing is lost, because nothing has written |
-| 1. New client | step 0 verified | New clients read and write items and import the legacy row. Old tabs write the legacy row until reload | Redeploy the previous build. It reads `profile_state`, which still holds everything up to stage 1 plus old-tab writes. Walks recorded in between live in `profile_items` and come back on roll-forward. Nothing is deleted |
-| 2. Legacy read-only | ≥14 days with no `profile_state` writes (`select max(updated_at) from public.profile_state`, server clock) | `revoke insert, update on public.profile_state from authenticated;` (select stays for the import, delete for the reset) | `grant insert, update on public.profile_state to authenticated;` |
-| 3. Drop | 90 days after stage 1, and ≥30 days with no legacy writes | Export, then drop the table, the guard and the client import code | From the export only. Destructive: needs its own approval |
+| 0. Schema | user approval | m1 applied when the sync client is ready (the lead's call, 19 Dec; §11 step 4): new tables and functions, one trigger on an existing table (`activity_photos`, F1) and Storage policies. m2 (analytics) may already be live | Before any client uses it: the drop list in §11, step 4. Nothing is lost, because nothing has written |
+| 1. Deploy and revoke | step 0 verified, and the sync client passes its gates | The new client ships. In the same step: `revoke insert, update on public.profile_state from authenticated;`. New clients import once; old tabs can't write the backup | Redeploy the previous build **and** `grant insert, update on public.profile_state to authenticated;`. The old build reads `profile_state`, which holds everything up to the deploy. Walks recorded since live in `profile_items` and come back on roll-forward. Nothing is deleted |
+| 2. Drop the backup | 90 days after step 1 | Export `profile_state` to a file the founder keeps, then `drop table public.profile_state;` and remove the import code | From the export only. Destructive: needs its own approval |
 
-**Two rollback rules:**
-- **Rolling back the client keeps the guard trigger.** For an account that reset in the new build, the old build then can't write. That is a handful of people at most, they get a clear error, and the alternative (old history written back into the backup and re-imported) breaks the deletion promise.
-- **Dropping `profile_items` after stage 1 destroys data.** It needs an export first and its own approval.
+**Two rollback notes:**
+- *shortcut: after a rollback grant, a person who reset in the new build and still has an un-reloaded old device could write old history back into the backup; there is no guard any more. That needs a rollback and such a device at once, and a rollback is an incident anyway.*
+- **Dropping `profile_items` after step 1 destroys data.** It needs an export first and its own approval.
 
 ---
 
 ## 7. Guest → account
 
-### 7.1 A new account: keep the user id (`updateUser`)
+### 7.1 A new account: keep the user id, through "check your email" (`updateUser`; review F9, D1)
 
-This applies when a guest with an anonymous session creates an account. It is the Supabase convert flow, fetched 19 Dec:
-1. `updateUser({ email })` sends a confirmation link. The user stays anonymous until the link is clicked.
-2. After confirmation, `updateUser({ password })`.
-3. Refresh the session.
+This applies when a guest with an anonymous session creates an account. It follows Supabase's convert flow ("Convert an anonymous user", fetched 19 Dec). With "Confirm email" on, the user stays anonymous until they confirm, and a password can be set only after that.
 
-**Why:** the user id never changes, so every server row stays theirs: `walk_events`, `activities` with stops and photo rows, Storage paths under `<uid>/…`, and items if guests sync. This fixes D12 and L8 for new accounts with no data movement at all.
+1. **Ask.** The guest enters an email, and `updateUser({ email })` sends Supabase's "Change email address" message.
+   - The screen says to check their email, and that they can keep using Routable meanwhile: their walks stay on this device, and nothing is lost if they never confirm.
+   - The device keeps `rt2:guest:pending = { email, sentOn }`. No password is ever stored.
+2. **Meanwhile.** The guest stays a guest in every respect: walks on the device, `SYNC_GUESTS` off.
+   - Profile shows that the account is waiting for the email to be confirmed, with "Resend" and "Use a different email". The words are the designer's.
+   - "Resend" calls `updateUser({ email })` again. Supabase rate-limits it, so the button waits 60 s between sends.
+3. **Confirm,** in one of two ways:
+   - **The link.** Opened in this browser, the app loads with the session in the URL (the client uses the implicit flow) and asks for a password: `updateUser({ password })`.
+     - Opened in another browser (a mail app's), that browser signs in as the same user and asks for the password there.
+     - This browser finds out at its next `refreshSession()` (on focus and on visibility). It sees `is_anonymous: false`, says the account is ready, and asks for a password if none was set.
+   - **The 6-digit code** from the same email, typed into this browser: `verifyOtp({ email, token, type: 'email_change' })`.
+     - It needs `{{ .Token }}` in the template (§11, step 9).
+     - It is the dependable path when a mail app opens links in its own browser.
+4. **Then:**
+   - `refreshSession()` before the first sync. Until the token refreshes it still carries `is_anonymous: true`, and `put_profile_items` refuses guests (§3).
+   - The guest's local items move into the account's namespace as creates (a new account keeps everything: decided), and sync.
 
-**`signUp()` stays only for a visitor with no anonymous session** (who has no server rows). Their local guest items move into the new account automatically: a new account keeps everything (decided).
+**Why this path:** the user id never changes, so every server row stays theirs: `walk_events`, `activities` with stops and photo rows, Storage paths under `<uid>/…`, and analytics. This fixes D12 and L8 for new accounts with no data movement at all.
+
+**Delivery (D1, decided 19 Dec): custom SMTP through a dedicated Gmail sender,** set up by the founder.
+- The founder pastes the app password into Supabase's SMTP field. The team never handles it.
+- Supabase's built-in sender reaches only the organisation's team addresses, so without custom SMTP an outside tester never gets the email (review F9).
+
+**Manual linking: unsettled until tested** (re-review F38; PROGRESS says the same). Supabase's docs make it a prerequisite only for `linkIdentity` (OAuth, such as Google): "Linking an email or phone identity doesn't need it." That is the docs' claim, not a result: nobody has yet turned a real guest into an account through `updateUser()` with manual linking off. §11 step 9 tests it with the sender address before the sync client ships; if the call is refused, manual linking goes on as part of that step (an Auth setting, the user's approval).
+
+**`signUp()` stays only for a visitor with no anonymous session** (who has no server rows). Their local guest items move into the new account automatically.
 
 **Errors:**
-- An `email_exists` (422) means "you already have an account". It routes to the sign-in path (§7.2) with the email filled in.
-- The confirmation email uses the project's "Change email address" template, which must read sensibly for a guest. Template text is an Auth setting: approval in §11.
+- **`email_exists` (422):** "you already have an account". It routes to the sign-in path (§7.2) with the email filled in.
+- **An expired or reused link:** the screen offers "Resend".
+- **The email never arrives:** "Use a different email". The guest loses nothing.
 
 ### 7.2 An existing account: see what would move, then choose (decided: 3B)
 
 This applies when a guest signs in to an account that already has walks.
 
-**Keeping the guest's identity on this browser.** Before signing in to the account, the device copies the guest's Supabase session (its refresh token) into `rt2:guest:session`. After signing out, `setSession` restores it. So:
-- the browser's guest stays one guest, with one anonymous user
-- a guest whose walks were left on this browser can still bring them at a later sign-in (the designer's "the step returns at the next sign-in")
+**Keeping the guest's identity on this browser.** Before signing in to the account, the device copies the guest's Supabase session (its refresh token) into `rt2:guest:session`. Sign-out discards it, together with the guest's walks, after the sign-out check has listed them first (D5, decided 19 Dec: "the next person sees nothing"). So:
+- while the account stays signed in, the browser's guest stays one guest, with one anonymous user
+- a guest whose walks were left (Leave) can still bring them at a later sign-in on this browser, until a sign-out
 - the claim can begin *after* sign-in, once the person has chosen
 
 The flow:
@@ -918,10 +666,21 @@ The flow:
       - their logged walks (`activities` by id; stops and photo rows follow by foreign key)
       - their walk records and memories
 
-      If `saved`, it also moves the other items and the saved outings; a planned name that clashes gets ` (guest xxxx)` instead of failing. It moves the guest's `analytics_events`, because it is the same person. What wasn't chosen stays with the guest.
-   3. Move the chosen local items from `rt2:guest` into the account's namespace as creates. On a clash, the account's value wins for plans, ranking and settings, and flags union. Then push.
-4. **Leave:** nothing moves. The walks stay with this browser's guest, hidden while signed in, and the step returns at the next sign-in.
-5. **Retries and double taps:** the redeem is an outbox entry. Redeeming a token again is a no-op that returns `{"already": true}`; another account is refused. The local move writes creates, so repeating it changes nothing.
+      If `saved`, it also moves the other items and the saved outings; a planned name that clashes gets ` (guest xxxx)` instead of failing.
+
+      It moves the analytics events of the chosen walks, or all of the guest's when every walk is chosen. The events of walks left with the guest stay the guest's, so erasing the guest's data later erases them too (review F6). What wasn't chosen stays with the guest.
+   3. Move the chosen local items from `rt2:guest` into the account's namespace as **claimed creates** (`src: claim`). A claimed create that meets a conflict is resolved by kind, never by `merge3` with no base, which would keep the guest's fields (review F11; decided 19 Dec):
+      - **`plan`, `ranking`, `setting`:** take the account's row, as an import does (§4.3). The account's family plan for 24 Dec stays; the guest's solo plan doesn't replace it.
+      - **Flags** (`fav`, `member`, `taste`, `notfor`): union. The flag is on if either side has it on.
+      - **`list`:** a guest list whose name matches an account list (trimmed, case-insensitive) merges into it, as the designer specified: its `member:` items are re-keyed to the account's list id, and the guest's list item isn't written. Otherwise the list is created. A claim made before this browser pulled the account's lists is caught at the pull: the account's list row takes in the claimed list of its name, which was never sent (pass 5, P5-7; each cycle pulls every page before it pushes). *Known limit:* if another device creates a list of that name between this browser's pull and its push, both lists land and the person sees two of one name; rare, and nothing is lost.
+      - **Walk records, memories, custom walks and events** have UUID keys, so they don't clash.
+
+      This step runs only once the redeem has landed (pass 5, P5-3), so a claim never lands half: until then the walks stay in the guest namespace, and the redeem waits in the outbox. It retries on no answer, 401, 408, 429 and 5xx, the walk log's rule (one `retryable()` for both, P5-11). Refused for good (expired, not a guest's): nothing moves here either, `meta.claimNotice` holds a line for the person (placeholder until the designer's), and the claim step comes back, as the guest still has walks and no claim is pending.
+
+      Then push.
+4. **Leave:** nothing moves now. The walks stay with this browser's guest, hidden while signed in. The step comes back at the next sign-in on this browser, and sign-out lists them first among what would be lost (D5).
+5. **Retries and double taps:** the redeem is an outbox entry. Redeeming a token again is a no-op that returns `{"already": true}`, even after the 24 h expiry, so a retry whose first answer was lost still hears it landed (pass 6, P6-1); another account is refused. The local move writes creates, so repeating it changes nothing. Two taps on Add make two codes, and the second replaces the first on the server: the first's refusal clears only its own claim and shows nothing while the second is pending, and a redeem that lands clears the notice (pass 6, P6-2).
+6. **A delete cancels an Add still waiting** (pass 7, P7-1): the claim keeps the moment Add was tapped (`at`, the device clock, corrected by the offset when compared). A reset heard later with T after it, or a delete on this phone, drops the claim, even with the redeem's answer on its way. The walks stay the guest's, and the claim step offers them again. An Add tapped after the delete still lands, even if this phone hears of that delete only later (P6-5's rule: a guest's walk counts from the Add). *Known limit:* if another device's delete lands in the seconds between this phone's pull and the redeem at the end of the same cycle, the redeem still lands and the walks come back. Closing that needs `redeem_guest_claim` itself to refuse a code begun before the account's last reset.
 
 **[PGlite] results:**
 - Moving everything moved `{"items":1,"activities":2,"walk_events":1}`.
@@ -935,7 +694,7 @@ The flow:
 
 The secret is random hex, not a UUID: RFC 9562 §8 says UUIDs must not be used as security capabilities. It lives only in memory and the outbox, next to the guest's refresh token, which already grants more than the claim does.
 
-*shortcut: if the guest's saved refresh token has expired (Supabase time-boxes sessions only if configured), the server-side rows can't be claimed; the local walks still move. Upgrade path: a support-side claim by the lead.*
+*shortcut: if the guest's saved refresh token has expired (Supabase time-boxes sessions only if configured), `begin` fails and nothing moves; the walks stay with this browser's guest. Upgrade path: a support-side claim by the lead.*
 
 ### 7.3 The settled experience decisions, and what the code does
 
@@ -945,7 +704,7 @@ The founder adopted the designer's eight recommendations on 19 Dec. These are re
 |---|---|
 | **A walk that ends early is kept, with a normal finish** | `ended_early` with what was actually walked: `visited` (stops reached), `minutes` (real time), `endStop` (the last stop reached), `endReason` (§2.2) |
 | **A walk ended before the first stop, with nothing made, isn't kept in Your Boston; the End step says so first** | **Written, then discarded.** The record exists from Start, and for accounts it reaches the server then. End writes `ended_early`, `kept: false`. The owning device deletes the record (a row state with no content) when the 12 h resume window ends, so Resume works until then. A walk with a photo, find or note is always `kept: true` |
-| **Sign-out clears this browser, only after checking nothing unsaved would be lost** | A cycle runs first (5 s cap). The store then lists what is still unsaved: dirty walk records by title and stop, other dirty items by count, and memories whose bytes exist only on this device. The confirm step names them. Clearing deletes `rt2:<uid>:*` and the owner's photos, finds, recent searches, company and walk session. The supabase-js `SIGNED_OUT` event, plus `storage` events, clear other tabs within 2 s (AC-13). The next person sees only `guest` (D4, T8b) |
+| **Sign-out clears this browser, only after checking nothing unsaved would be lost** (with D5, decided 19 Dec) | A cycle runs first (5 s cap). The check then lists, **first**, what a guest left on this browser: walks in `rt2:guest:*`, which go with the saved guest session. Then it lists what is still unsaved for the account: dirty walk records by title and stop, other dirty items by count, and memories whose bytes exist only on this device. The confirm step names them. **Clearing deletes:** `rt2:<uid>:*`, `rt2:guest:*`, `rt2:guest:session` (discarded, not restored), `rt2:guest:pending`, `rt2:tester`, the legacy `routable-profile` key, the analytics events that couldn't be sent (the cycle first flushes the queue under the session that is still valid, so the last walk's `walk_ended` isn't lost; what's left would otherwise go under the next session), and every owner's photos, finds, recent searches, company and walk session. **It keeps** `rt2:install` (a random id, not personal), `rt2:internal` (a team device), and analytics' `rt2:analytics`, `rt2:analytics:told` and `rt2:analytics:forget` (the switch, the line seen, and an erase still owed; companion §3). The supabase-js `SIGNED_OUT` event, plus `storage` events, clear other tabs within 2 s (AC-13). The next person starts as a new guest (D4, T8b) |
 | **A guest signing in to an existing account sees what would move, and chooses** | §7.2: idempotent, and able to move a chosen subset. A new account upgrades in place (§7.1) |
 | **"Delete my walk history" removes everything, immediately and for good** | §8. No restore window: rows go in one transaction, and files are removed right after |
 | **A phone offline during a delete applies it on reconnect: walks started before it go, a walk in progress stays** | §8.2, with a marker on server time |
@@ -954,11 +713,11 @@ The founder adopted the designer's eight recommendations on 19 Dec. These are re
 
 ### 7.4 What a guest has, and where it is (wave-1 H3)
 
-`SYNC_GUESTS` stays off. Anonymous users have the `authenticated` role, so the whole protocol would work for them [PGlite: guests G and H], but:
+`SYNC_GUESTS` stays off (decision 9), and the database enforces it: `put_profile_items` refuses anonymous sessions (§3; review F2). Anonymous users have the `authenticated` role, so the whole protocol would work for them, but:
 - Supabase rate-limits anonymous sign-ins to 30 per hour per IP, which a kickoff on one Wi-Fi network can hit.
 - Anonymous users are not cleaned up automatically [Supabase docs].
 
-Turning it on is the only fix for Safari's 7-day deletion (L7). It stays an open decision (§14).
+Turning it on is the only fix for Safari's 7-day deletion (L7). Decided 19 Dec: not in P0; Safari guests get the 7-day warning (decision 10).
 
 | Guest data | Where | When it reaches the server |
 |---|---|---|
@@ -979,44 +738,56 @@ So Safari's 7-day rule takes everything in the first two rows. The server rows s
 ### 8.1 On the device that deletes
 
 **Signed in, or a guest with an anonymous session:**
-1. `rpc('reset_walk_history')`. In one transaction it:
+1. `rpc('reset_walk_history', { p_install: install })`. In one transaction it:
    - deletes every item except settings
    - deletes the walk log
    - deletes logged walks with their stops and photo rows, including claimed ones
    - deletes the walks shared with friends
    - deletes the legacy row
    - queues every photo file path (activity photos wherever they sit, and share photos) in `public.file_deletions`
+   - erases the person's analytics (`forget_my_analytics(p_install)`, decision 12). The database records the erasure, and keeps the rest of that day's events from this browser only (re-review F29)
    - writes the marker and returns its version R
 
-   [PGlite] Afterwards the account holds only `reset:all` and `setting:avatarPath`. 3 files are queued: own, claimed (in the guest's folder) and a share photo. Nobody else's are.
-2. Locally: delete every item except settings, set `seenReset = R`, and delete the owner's photo and find stores.
-3. Remove the queued files through the Storage API (`storage.from(bucket).remove(paths)`), then `rpc('confirm_file_deletions')`. It returns how many are still waiting, and the sync loop retries until it returns 0. The policies let the person remove exactly the files queued for them, even in a former guest's folder, and nobody else's [PGlite: removed 3, others 0, waiting 0].
+   [PGlite] Afterwards the account holds only `reset:all` and `setting:avatarPath`. 3 files are queued: own, claimed (in the guest's folder) and a share photo. With the path trigger (§3, review F1), a person can only hold rows naming files in their own folders, so a reset can't queue anyone else's file; the review's attack is now a test.
+2. **Locally:**
+   - delete every item except settings
+   - set `seenReset = R`
+   - delete the owner's photo and find stores
+   - clear the analytics queue (review F7), except the events of a walk kept in progress (decision 10). This one runs first, before the server call, so a batch already in flight lands before the erasure rather than after it (pass 4, P4-2; `forgetAnalytics` hook = `analytics.forgetQueued`, resumed once the server answers, even if it fails). Then the device records that walk's `walk_started` again, because the erasure removed the one already sent (companion §3). The database ignores events dated before the reset day, and that day's events from any other browser.
+3. **Remove the files at once, on this device** (D6, decided 19 Dec):
+   - `storage.from(bucket).remove(paths)` for the queued paths, then `rpc('confirm_file_deletions')`, which returns how many are still waiting.
+   - The policies let the person remove exactly the files queued for them, even in a former guest's folder, and nobody else's [PGlite: removed 3, others 0, waiting 0].
+   - `file_deletions` is the fallback: any of the person's devices retries at its next sync until it returns 0, and the lead's monthly check (§11, step 13) catches files no device came back for.
+   - No Edge Function unless the pilot shows leftovers.
 
-**Guest without a session:** delete the guest namespace only.
+**Guest without a session:** delete the guest namespace, then run `analytics.forget()` (the `eraseAnalytics` hook), so their usage data goes too (review F7) and is asked for again if the server doesn't answer (companion §3).
 
 **On failure of step 1:** nothing is deleted, locally or on the server. The existing message ("nothing was deleted") stays true.
 
-*Unreachable at once:* after step 1 no row points at the files, and friends' read policy for share photos requires the share row. The files themselves are gone within seconds on the deleting device, or at the next sync of any of the person's devices. Stragglers (no device ever returns) get a monthly read-only check by the lead (§11, step 13).
+*Unreachable at once:* after step 1 no row points at the files, and friends' read policy for share photos requires the share row. The files themselves are gone within seconds on the deleting device. If that device fails before step 3, they go at the next sync of any of the person's devices, or at the lead's monthly check (§11, step 13).
 
 ### 8.2 On a device that hears about it later (decided: before the delete goes, in progress stays)
 
 When a pull returns `reset:all` with version R and server time T (`updated_at`) above `seenReset`:
 - **Every item the server had before the reset goes** (base version below R), including legacy imports.
-- **Every item the server never saw goes if it was started before T:**
-  - walk records by `startedAt`, other items by their first write `t`
-  - both on the device clock **corrected by the last known server offset** (§5.2)
+- **Every item the server never saw goes if it dates from before T:**
+  - made on this device, walk records included: by its first write `t` (the lead's call, pass 6, P6-5). A guest's walk added to the account counts from the Add
+  - a legacy import: an imported walk by its `startedAt`; anything else imported goes. An import's `t` is 0, and stays 0 when the person edits it before its first sync
+  - a walk this device only pulled, waiting to be sent again as a create: by its `startedAt`
+  - all on the device clock **corrected by the last known server offset** (§5.2)
 - **Kept:**
-  - a walk with `status: in_progress`, whatever its time
-  - items started after T, re-based as creates
+  - this device's walk that was in progress at the time of the delete (decision 10, item 6; durability §9.4 step 7; the lead's call, pass 5, P5-4): still `in_progress`, whatever its time, or ended at or after T (`completedAt`, or `endedAt` when ended early, plus the offset, ≥ T), so a walk finished offline before this phone heard stays, with its memories and photos. Another phone's walk comes back when that phone hears (Op 29)
+  - items first written here at or after T, sent as creates: a past walk logged after the delete stays, whatever date it carries, like a favourite made at the same moment (pass 6, P6-5)
   - settings
 - **Memories and photo bytes follow their walk.**
+- **The analytics queue:** events dated on or before T's Boston day are dropped (review F7). The database ignores them anyway. *Known limit (re-review F29):* a walk kept in progress here, on a device other than the one that reset, isn't counted if it ends on the reset's day; from the next day its events count. The lead's call: drop the other browsers' same day rather than let late events through.
 - Then `seenReset = R`, the push resumes, and Profile shows the one-time line with T's Boston day.
 
 **Why the clock here does not reopen D9:**
 - Conflict order never uses time.
-- This one rule needs "started before" for items the server never saw. A constant skew cancels, because the offset is measured from the server's `Date` header at every sync. So a phone 2 h slow still keeps a walk started after the reset (T5d).
-- A device that has never synced has no offset. It treats its items as started after T, so they are kept.
-- The residual error is clock drift since the last sync (seconds) and the `Date` header's 1 s resolution.
+- This one rule needs "made before" for items the server never saw. A constant skew cancels, because the offset is measured at every sync: from the server's `Date` header when the browser can read it, otherwise from each successful put's `server_now` less half the round trip (Op 29). So a phone 2 h slow still keeps a walk started after the reset (T5d), once one put has taught it the offset.
+- A device that has learned no offset yet (it has never put anything, and can't read `Date`) uses its own clock as it is, offset 0 (the lead's call, Op 29). What it made before T goes and what it made after stays, as long as its clock is right; a phone whose clock is wrong and has never put anything can misjudge items near T by that error. Before Op 29 such a device kept everything, which let a reset heard later spare everything an offline phone made before it.
+- The residual error is clock drift since the last sync (seconds), plus the `Date` header's 1 s resolution or, from a put, an asymmetric round trip (at most half of it).
 
 ### 8.3 Also
 
@@ -1026,6 +797,10 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
 ---
 
 ## 9. Client changes, file by file
+
+**Order (O2, decided 19 Dec): analytics ships first.**
+- `lib/analytics.mjs` and its emit points (companion §3) need nothing from this list. It makes the install id itself and flushes its own queue.
+- The sync client follows. When it lands, `syncOnce` calls the same flush (§5.2), and "Delete my walk history" moves to `reset_walk_history`.
 
 **New:**
 - **`lib/items.mjs`:**
@@ -1039,14 +814,19 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
   - synchronous `writeItems` with the revision check
   - `loadItems`, `onItemsChanged` (`storage` events)
   - quota errors surfaced as `full`
-  - `moveNamespace(from, to, { walks, saved })` for the claim step (§7.2)
-  - `unsaved(owner)`: dirty records with titles and stops, other dirty items by count, and memories whose bytes are only here (for the sign-out check, §7.3)
+  - `moveNamespace(from, to, { walks, saved })` for the claim step. It writes claimed creates and resolves clashes by kind (§7.2, step 3: the account's plan, ranking and settings win; flags union; same-name lists merge)
+  - `unsaved(owner)`: what the guest left on this browser first, then dirty records with titles and stops, other dirty items by count, and memories whose bytes are only here (for the sign-out check, §7.3). Not built yet: it comes with the wiring (below)
 - **`lib/sync.mjs`:**
-  - `createSync({ client, owner, uid, store })`: the cycle (§5.2), triggers, backoff, the Web Lock, the server-time offset from the `Date` header, and reset application (§8.2)
+  - `createSync({ client, owner, uid, store })`: the cycle (§5.2), triggers, backoff, the Web Lock (wait once on a miss, F20), the server-time offset (the `Date` header, else a put's `server_now`), and reset application (§8.2)
   - a state emitter
   - queues for `walk_events` (`upsert(…, { onConflict: "session_id,kind", ignoreDuplicates: true })`, which fixes L10), analytics, and file deletions (§8.1)
-- **`lib/legacy-import.mjs`:** reads `profile_state` and the local `routable-profile`; runs the import and re-import (§6.2–6.3).
+- **`lib/legacy-import.mjs`:** reads `profile_state` once and the local `routable-profile` whenever it exists; imports, then deletes the local key (§6.2–6.3).
 - **`lib/guest-claim.mjs`:** keeps and restores the guest session (`rt2:guest:session`); generates the token (`crypto.getRandomValues`); `begin` on a second client with the guest session; `redeem(walks, saved)`; the pending redeem in `meta.claim`; the preview from the guest namespace.
+
+**Built with the wiring, not before** (pass 5, the lead's calls and the reviewer's musts):
+- `unsaved(owner)` in `lib/item-store.mjs`, which the sign-out check (D5) needs
+- moving the photo and finds stores along with the items on a claim (§7.2) and an upgrade (§7.1)
+- a device e2e against a mock Supabase, on its own port
 
 **Changed:**
 - **`lib/profile-store.mjs`:**
@@ -1055,7 +835,7 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
   - `completionFor` builds a walk record and stops copying the route path for catalogue walks (D13).
 - **`lib/profile-sync.mjs`:**
   - `mergeProfiles`, `pushProfile`, `pullProfile`, `withTombstone` and `remoteShape` retire. The legacy read moves to `legacy-import.mjs`.
-  - `deleteHistory` calls `reset_walk_history`, then removes the queued files (§8.1).
+  - `deleteHistory` clears the analytics queue but a kept walk's events (waiting for a batch in flight), calls `reset_walk_history` with the install id, then removes the queued files at once (§8.1).
   - `recordWalkEvent` enqueues instead of swallowing errors.
   - `exportHistory` reads items, `walk_events`, and logged walks with stops and the photo list (AC-20).
 - **`lib/walk-session.mjs`:**
@@ -1081,9 +861,9 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
   - `onDeleteHistory` (2118) runs §8.
   - `routable.company.v1` moves per owner.
 - **`app/auth-gate.jsx`:**
-  - Sign-up with an anonymous session uses `updateUser`. `email_exists` routes to sign-in.
+  - Sign-up with an anonymous session is the "check your email" flow (§7.1): `updateUser({ email })`, the pending state with Resend and a different email, the link or the 6-digit code, then `refreshSession()` and the password. `email_exists` routes to sign-in.
   - Before a guest signs in, save the guest session. After sign-in, show the claim step when the guest namespace holds walks; Add runs begin → redeem → local move (§7.2).
-  - Sign-out: cycle, then the unsaved check, then clear, then restore the guest session (§7.3). `onAuthStateChange('SIGNED_OUT')` clears other tabs (AC-13).
+  - Sign-out: cycle, then the check (the guest's leftovers first), then clear everything in §7.3, including the guest namespace and session (D5). `onAuthStateChange('SIGNED_OUT')` clears other tabs (AC-13).
 - **`app/plan-detail.jsx`:** `run` (256–300) becomes the walk session id passed down from `page.jsx`. The pick and the time taken persist into the record (today they live in memory only).
 - **`app/walk-moments.jsx`:** the `SAVED` states gain `offline`, `rejected`, `signed_out` and `full`. Copy is the designer's.
 - **`app/profile.jsx`:**
@@ -1108,29 +888,24 @@ When a pull returns `reset:all` with version R and server time T (`updated_at`) 
 
 **The fake backend** is an in-memory JS port of `put_profile_items`, the pull, `reset_walk_history` and the claim. It is served through `context.route('**/*.supabase.co/**')` with state shared across contexts. A parity test (P) runs one operation script against the real SQL in PGlite and against the fake, and requires identical outcomes and version order, so the fake can't drift from the SQL.
 
-**Runtime today [PGlite]:**
-- `test-sync` 0.70 s
-- `test-interleave` 1.68 s
-- `test-backfill` 0.63 s
-- `test-analytics` 0.85 s
-
-Each figure includes booting PGlite and replaying the 19 migrations.
+**Runtime:** `node --test supabase/tests/` runs the 12 suites (150 tests) in 7–7.5 s on the build machine (two runs on 19 Dec, suites in parallel), each booting PGlite and replaying the 19 migrations plus the three new ones. The harness is `supabase/tests/pglite.mjs`.
 
 | Test (file) | Layer, runner | Asserts | Covers |
 |---|---|---|---|
-| `supabase/tests/profile-items.test.mjs` (scratch `test-sync`, 48 checks) | P, `npm test` | §12.1 | T1, T2, T4, T4b, T5c, T6c, T8, T10; D2, D3, D5, D6, D7, D9, D10, D12, D13; L1–L6, L8, L11; AC-16 and AC-17 (rows and the file queue) |
+| `supabase/tests/profile-items.test.mjs` (46) | P, `npm test` | §12.1 | T1, T2, T4, T4b, T5c, T6c, T8, T10; D2, D3, D5, D6, D7, D9, D10, D12, D13; L1–L6, L8, L11; AC-16 and AC-17 (rows and the file queue); the O1 revoke |
+| `supabase/tests/attacks-profile-items.test.mjs` (7) | P, `npm test` | §12.1: the review's F1, F2 and F10, each failing before its fix | R1.8, T12 |
 | `supabase/tests/interleave.test.mjs` (4 × 90) | P, `npm test` | every pull/push order of three devices converges with nothing lost | T1, T3, T3b, T4; D6, D7; L1, L4 |
 | `supabase/tests/backfill.test.mjs` (10) | P, `npm test` | §6 mapping, counts, containment, no resurrection | migration zero-loss; D13 |
-| `supabase/tests/rls-check.test.mjs` | P, `npm test` | the repo's `rls-check.sql` (23 results) plus profile_items, claim and analytics isolation | T8, R1.8 |
+| `supabase/tests/migrations.test.mjs` (3) | P, `npm test` | PGlite is Postgres 17; every migration replays from empty; the repo's `rls-check.sql` gives 23 results, all as wanted (isolation of the new tables is in the suites above) | T8, R1.8 |
 | `supabase/tests/fake-parity.test.mjs` | P, `npm test` | the JS fake matches the SQL outcome for outcome | keeps every E test honest |
 | `lib/items.test.mjs` | U, `npm test` | `merge3` per kind; round trip `explodeLegacy(buildView(x)) = x`; random view edits diff and apply exactly; seeded random operations on three simulated devices converge with no lost id | T3, T4, T4b, T4c, T4d; D2, D3, D7, D10; L3–L5 |
-| `lib/item-store.test.mjs` | U, `npm test` | per-owner isolation; revision check merges a stale tab's write; quota gives `full`; `moveNamespace` for all, a subset, and Leave; `unsaved()` names dirty walks and device-only photos | D1, D4 (unit), T6, T8b (unit), T12; AC-10, AC-15 |
-| `lib/sync.test.mjs` | U, `npm test` | the cycle against the fake: offline at open then online syncs with no reload; `saving` ≤3 s; attempts at 1, 4 and 10 s then `failed`; `rejected` is terminal; `signed_out` on 401; every outcome of §4.1; reset on reconnect removes items started before T (one never synced), keeps one started after and a walk in progress, also with a 2 h slow clock; pending redeem and file-deletion retries | T5, T5b, T5c, T5d; D5, D8, D9; L2, L6, L10; AC-19, AC-21 |
+| `lib/item-store.test.mjs` | U, `npm test` | per-owner isolation; revision check merges a stale tab's write; quota gives `full`; `moveNamespace` for all, a subset, and Leave; `unsaved()` names dirty walks and device-only photos (with the wiring) | D1, D4 (unit), T6, T8b (unit), T12; AC-10, AC-15 |
+| `lib/sync.test.mjs` | U, `npm test` | the cycle against the fake: offline at open then online syncs with no reload; `saving` ≤3 s, then `slow` for a save that is slow but lands (never `failed`); `failed` only after 3 failed attempts; `rejected` is terminal; `signed_out` on 401; every outcome of §4.1; reset on reconnect removes items made before T (one never synced), keeps one made after (a past walk logged after T too) and a walk in progress, also with a 2 h slow clock; pending redeem and file-deletion retries | T5, T5b, T5c, T5d; D5, D8, D9; L2, L6, L10; AC-19, AC-21 |
 | `lib/walk-session.test.mjs` (extend) | U, `npm test` | record lifecycle: start, arrival, end early (`visited`, `minutes`, `endStop`), resume on the same record, closed as `ended_early` after 12 h by the owning device only; zero stops and nothing made is `kept: false` and purged after the window; with a photo it is kept | T9; L9; AC-4, AC-5, AC-6, AC-7 |
-| `lib/legacy-import.test.mjs` | U, `npm test` | re-import after an old-tab write; newly removed ids become deletes; an import never merges | dual-read window |
+| `lib/legacy-import.test.mjs` | U, `npm test` | the server row is imported once; the local key is imported whenever it exists and then deleted; an import never merges | O1, F15 |
 | `e2e/sync.spec.mjs` | E, `npm run e2e` | two contexts: T1 (both save, both see both), T2 (foreground shows the other's heart within 3 s), T4/T4b, T5/T5b (route fails at load, then recovers; finish card honest meanwhile), T5c, T7 | D2, D5, D6, D8 |
 | `e2e/tabs.spec.mjs` | E | one context, two pages: finish in A, change B while stale, reload: the walk is kept | T11, D1 |
-| `e2e/guest-account.spec.mjs` | E | a guest with 2 walks signs in to an account with 1, sees the claim step, chooses Add: 3 on both devices (T6, AC-15); Leave keeps them under the guest and the step returns; a double-tapped Add moves once (AC-16); a new account keeps its user id and walks (AC-14); A signs out (unsaved walk named first, AC-10), a guest walks, B signs in: the guest sees none of A's, and A's never reach B (T6b, T8b, AC-9); a second tab clears within 2 s (AC-13) | D4, D12; L8 |
+| `e2e/guest-account.spec.mjs` | E | a guest with 2 walks signs in to an account with 1, sees the claim step, chooses Add: 3 on both devices (T6, AC-15); the account's plan and ranking survive a clash, hearts union, a same-name list merges (F11); Leave keeps them under the guest and the step returns; a double-tapped Add moves once (AC-16); a new account through "check your email": the guest keeps walking while unconfirmed, then confirms by code, keeps its user id and walks (AC-14, F9); A signs out (the guest's leftovers listed first, then the unsaved walk, AC-10): nothing of A's or the guest's remains; a new guest walks, B signs in: the guest sees none of A's, and A's never reach B (T6b, T8b, AC-9); a second tab clears within 2 s (AC-13) | D4, D5, D12; L8 |
 | `e2e/walk.spec.mjs` (extend) | E | double-tap Finish is one record and 2 `walk_events` (T10); end early then reload within and after 12 h with `page.clock` (T9) | T9, T10; L9 |
 | `e2e/finish.spec.mjs` (extend) | E | the finish card's state follows the walk's record: `saving` → `synced` within 3 s; `offline`; `failed`; `rejected`; `signed_out`; the "On this phone only" tag after 2 s and its removal on sync | D8; AC-21, AC-22 |
 | `e2e/delete-history.spec.mjs` | E | against the fake: delete removes rows and files and empties Activity (AC-17); a failure changes nothing (AC-18); the export includes logged walks (AC-20) | D5; AC-17, AC-18, AC-20 |
@@ -1157,18 +932,19 @@ Every step needs the user's approval through the lead unless it is marked read-o
 |---|---|---|---|---|---|
 | 1 | Reconcile the migration history (audit §6, option 1) | **Done by the lead on 19 Dec, with the founder's approval.** The repo files now carry production's versions (19 files), and a PGlite replay of the renamed folder passes, as does `rls-check.sql` (here too: §12.1) | — | — | done |
 | 1b | Verify, read-only | `select version from supabase_migrations.schema_migrations order by 1;` must equal `ls supabase/migrations`. The lead reports they now match exactly (19 files; the revoke migration was applied and stamped `20261219182153`) | — | — | none |
-| 2 | Add to the repo | `supabase/migrations/<stamp>_profile_items.sql` (§3) and `<stamp>_analytics_events.sql` (companion), each stamped later than `20261219182153` (the latest production version), the `supabase/tests/` suites, and `@electric-sql/pglite` as a devDependency pinned to 0.3.x (the PG17 line; confirm with `select version()` after install, otherwise keep 0.6.x and the PG17 audit in §12.4) | `npm test` runs the SQL | revert the commit | user (package download; commit) |
-| 3 | Production dry run | `begin;` + the migration body without its own `begin;`/`commit;` + the checks below + `rollback;` then `select to_regclass('public.profile_items') is null as left_nothing;` | Proves it applies on the real 17.12 schema and grants. Takes brief locks: `profile_state` (trigger), `storage.objects` (policies), `activity_photos` (index), each for milliseconds | rollback is built in | lead (allowed: `BEGIN … ROLLBACK` leaving nothing) |
-| 4 | Apply | MCP `apply_migration` for `profile_items`, then `analytics_events`; rename the repo files to the stamped versions in the same commit | Stage 0 | Before any client writes: `drop function public.put_profile_items(jsonb,bigint), public.reset_walk_history(), public.confirm_file_deletions(), public.begin_guest_claim(text), public.redeem_guest_claim(text,uuid[],boolean), private.profile_items_stamp(), private.profile_state_guard() cascade; drop policy "Read claimed activity photos" on storage.objects; drop policy "Delete claimed activity photos" on storage.objects; drop policy "Read queued files" on storage.objects; drop policy "Delete queued files" on storage.objects; drop table public.profile_items, public.file_deletions, private.guest_claims; drop sequence private.profile_item_version; drop index public.activity_photos_storage_path_idx;` | user |
+| 2 | Add to the repo | **Done on `feat/p0-sync`** (Op 11 and the review fixes): `20261219190000_profile_items.sql`, `20261219190100_analytics_events.sql`, the `supabase/tests/` suites, `@electric-sql/pglite` 0.3.16 (Postgres 17.5) | `npm test` runs the SQL | revert the commits | done (decision 9) |
+| 3 | Production dry run, run again right before step 4 | `begin;` + the migration body without its own `begin;`/`commit;` + the checks below + `rollback;` then `select to_regclass('public.profile_items') is null as left_nothing;` | Proves it applies on the real 17.12 schema and grants, and that no photo row planted before it would keep cross-account access (re-review F36: the trigger checks new rows only). Takes brief locks: `storage.objects` (policies), `activity_photos` (trigger and index), each for milliseconds | rollback is built in | lead (allowed: `BEGIN … ROLLBACK` leaving nothing) |
+| 4 | Apply: `analytics_events` once its re-review fixes are reviewed (analytics is switched on only after O7 passes); `profile_items` when the sync client is ready (the lead's calls, 19 Dec) | MCP `apply_migration` for each; rename each repo file to its stamped version in the same commit. They no longer depend on each other: `log_events` reads nothing from `profile_items` (re-review F28), and `reset_walk_history` and `redeem_guest_claim` check for the analytics objects before using them. `walk_events_daily_cap` goes with the analytics migration or on its own (rollback: `drop trigger walk_events_daily_cap on public.walk_events; drop function private.walk_events_daily_cap();`) | §6.5 step 0 | Before any client writes: `drop function public.put_profile_items(jsonb,bigint), public.reset_walk_history(uuid), public.confirm_file_deletions(), public.begin_guest_claim(text), public.redeem_guest_claim(text,uuid[],boolean), private.profile_items_stamp(), private.activity_photo_path() cascade; drop policy "Read claimed activity photos" on storage.objects; drop policy "Delete claimed activity photos" on storage.objects; drop policy "Read queued files" on storage.objects; drop policy "Delete queued files" on storage.objects; drop table public.profile_items, public.file_deletions, private.guest_claims; drop sequence private.profile_item_version; drop index public.activity_photos_storage_path_idx;` | user |
 | 5 | Verify, read-only | `rls-check.sql` (it rolls back by itself) + `get_advisors(security)` + `select has_function_privilege('anon','public.put_profile_items(jsonb,bigint)','execute');` (false) + `select relrowsecurity from pg_class where oid = 'public.profile_items'::regclass;` (true) | — | — | none |
-| 6 | Deploy the client | `npm test && npm run e2e && npm run build`, then the lead's usual `wrangler` deploy | Stage 1. The one existing account imports on its next open | redeploy the previous build (§6.5) | user (deploy) |
+| 6 | Deploy the sync client, and revoke legacy writes in the same step (O1) | `npm test && npm run e2e && npm run build`, then the lead's usual `wrangler` deploy, then `revoke insert, update on public.profile_state from authenticated;` | §6.5 step 1. The one existing account imports on its next open; old tabs show their failed-save state | redeploy the previous build and `grant insert, update on public.profile_state to authenticated;` | user (deploy and SQL) |
 | 7 | Import check, read-only | the two §6.4 queries | 0 missing ids; counts ≥ legacy | — | none |
 | 8 | Two-device check | the founder's phone and laptop: T7 (a walk appears within 3 s of foreground), T4b, T5b in airplane mode, T11 | — | — | the founder runs it |
-| 9 | Auth email check | Dashboard → Auth → Email templates → "Change email address": read it as a guest converting. Supabase's built-in sender has a low hourly limit; check it before a group event | — | — | user (Auth setting, if changed) |
-| 10 | Stage 2 | `revoke insert, update on public.profile_state from authenticated;` | Old clients can no longer write the backup | `grant insert, update on public.profile_state to authenticated;` | user |
-| 11 | Stage 3 | export `select user_id, data, updated_at from public.profile_state` to a file the founder keeps, then `drop trigger profile_state_guard on public.profile_state; drop function private.profile_state_guard(); drop table public.profile_state;` | Ends the window | from the export only | user (destructive) |
-| 12 | Optional: anonymous-user cleanup | `delete from auth.users u where u.is_anonymous and u.created_at < now() - interval '90 days' and not exists (select 1 from public.walk_events w where w.user_id = u.id and w.on_date > current_date - 90) and not exists (select 1 from public.activities a where a.user_id = u.id) and u.id not in (select guest_id from private.guest_claims where claimed_by is null);` (Supabase's documented pattern, narrowed: a browser's guest now persists across sign-ins (§7.2), so only guests idle for 90 days with no logged walks go). Today: 54 anonymous users, 0 older than 30 days [prod-read] | Removes abandoned guests and their walk logs | none (destructive) | user |
+| 9 | Auth email, before the sync client ships (D1) | **The founder:** custom SMTP through the dedicated Gmail sender (`smtp.gmail.com`, port 465, the Gmail address as username and sender, sender name "Routable"; the app password goes only into Supabase's SMTP field). **The lead checks:** "Confirm email" is on; Site URL and Redirect URLs cover `https://routable.boston-routable.workers.dev`; the "Change email address" template reads sensibly for a guest finishing an account and includes `{{ .Token }}` (the 6-digit code, §7.1); a test sign-up with the sender address reaches it (Auth logs). Manual linking stays off: the email path doesn't need it; only a later Google sign-in for guests would | Outside testers can confirm an account | revert the template; switch SMTP off | user (Auth settings) |
+| 10 | Pre-launch, not the pilot (D7) | Turn on CAPTCHA (Turnstile or hCaptcha) for anonymous sign-ins, and review the anonymous sign-in rate limit (30 per hour per IP), before any public launch. No CAPTCHA for the pilot (decided 19 Dec) | Abuse protection for anonymous sign-ins | switch it off | user |
+| 11 | Drop the backup, 90 days after step 6 | export `select user_id, data, updated_at from public.profile_state` to a file the founder keeps, then `drop table public.profile_state;` | Ends the backup | from the export only | user (destructive) |
+| 12 | Optional: anonymous-user cleanup | `delete from auth.users u where u.is_anonymous and u.created_at < now() - interval '90 days' and not exists (select 1 from public.walk_events w where w.user_id = u.id and w.on_date > current_date - 90) and not exists (select 1 from public.activities a where a.user_id = u.id) and u.id not in (select guest_id from private.guest_claims where claimed_by is null);` (Supabase's documented pattern, narrowed: a browser's guest now persists across sign-ins (§7.2), so only guests idle for 90 days with no logged walks go). Today: 11 anonymous users (the re-review's read-only count, 19 Dec) [prod-read]. Held by the lead until re-review F32 was fixed: `had_session` now keeps a deleted guest's analytics from being credited to an account on the same browser | Removes abandoned guests and their walk logs | none (destructive) | user |
 | 13 | Monthly, read-only | `select count(*), min(queued_on) from public.file_deletions;`. Files still queued after 30 days belong to people whose devices never returned; the lead removes them with the service role (Storage API) after approval | — | — | none (the removal: user) |
+| 14 | Daily, read-only (re-check M2) | the size check in the analytics spec §6: database size, today's analytics events and today's `walk_events` rows. Above 250 MB, or 25 MB in a day, the lead tells the founder; the analytics stop (`revoke execute on function public.log_events(jsonb) from anon, authenticated;`) needs their yes | — | `grant` it back | none (the stop: user) |
 
 **Checks inside the step 3 dry run (before `rollback`):**
 
@@ -1178,16 +954,22 @@ select to_regclass('public.profile_items') is not null as table_ok,
   not has_function_privilege('anon', 'public.put_profile_items(jsonb, bigint)', 'execute') as anon_denied,
   not has_table_privilege('authenticated', 'public.profile_items', 'delete') as no_delete,
   (select count(*) from pg_policies where schemaname = 'public' and tablename = 'profile_items') = 3 as policies_ok,
-  (select count(*) from pg_trigger where tgname in ('profile_items_stamp', 'profile_state_guard')) = 2 as triggers_ok,
+  (select count(*) from pg_trigger where tgname in ('profile_items_stamp', 'activity_photo_path')) = 2 as triggers_ok,
   (select count(*) from pg_policies where schemaname = 'storage' and policyname in
-    ('Read claimed activity photos', 'Delete claimed activity photos', 'Read queued files', 'Delete queued files')) = 4 as storage_ok;
+    ('Read claimed activity photos', 'Delete claimed activity photos', 'Read queued files', 'Delete queued files')) = 4 as storage_ok,
+  -- re-review F36: the trigger checks new rows only, so no existing photo row may sit outside its walk's owner/activity folders
+  (select count(*) from public.activity_photos p join public.activities a on a.id = p.activity_id
+    where (storage.foldername(p.storage_path))[1] is distinct from a.user_id::text
+       or (storage.foldername(p.storage_path))[2] is distinct from a.id::text) = 0 as photo_rows_ok;
 ```
+
+Every column must be true; `photo_rows_ok` is the one that can change between runs, so the dry run is repeated right before step 4. On 19 Dec production had 1 photo row and 0 failing the rule (the re-review's read-only query). If it is ever false, the rows it lists are reviewed with the user before applying. It is a pre-apply check only: once m1 is live, a claimed walk's photos stay in the guest's folder (§3), and this query would list them too. [PGlite, without m1: one row planted in another account's folder is the one it lists.]
 
 ---
 
 ## 12. Validation results
 
-### 12.1 `test-sync` [PGlite]: 48/48
+### 12.1 `profile-items.test.mjs` [PGlite]: 46/46, and the review's attacks: 7/7
 
 Every check passed:
 - the 19 repo migrations, renamed to production's versions (`20261121000000_create_route_schema.sql` … `20261219182153_revoke_trigger_function_rpc.sql`), replay from empty (565 ms including boot); m1 applies, and applies again unchanged (idempotent)
@@ -1222,10 +1004,10 @@ Every check passed:
   - it deletes every walk-history row, the walk log and the legacy row; one marker remains ("9 rows -> 1; walk_events 0; profile_state 0")
   - **D5/L2:** a device that hasn't seen the reset writes nothing and is told `reset` with the marker version
   - after acknowledging, its kept walk lands
-  - an old cached client can't write deleted history back into the legacy row ("Reload Routable to keep saving your walks.")
   - a second reset gets a newer marker
-  - legacy `updated_at` is the server's clock
-- **Claim:**
+  - **O1:** after the deploy-time revoke, an old tab's write to the legacy row is refused ("permission denied"), the row stays readable for the import, and a reset still deletes it
+  - *removed with the guard trigger (O1):* the two checks that an old client can't write deleted history back, and that legacy `updated_at` is the server's clock
+- **Claim** (the guest's items are seeded directly, since guests can no longer write items: F2):
   - before the claim, the account can't read the guest's photo
   - only a guest can register a hand-over; a guest can't redeem; a wrong code moves nothing
   - the claim moved `{"items":1,"activities":2,"walk_events":1}`
@@ -1237,9 +1019,21 @@ Every check passed:
   - another guest still can't read the moved photo
 - **The full delete (4A):**
   - reset also deletes logged walks (including claimed ones), their photo rows, shares and the walk log; settings and the marker stay (`{"acts":0,"photo_rows":0,"shares":0,"events":0,"items":"reset:all,setting:avatarPath"}`)
-  - it queues every photo file: own, claimed (in the guest's folder) and share photos, and nobody else's
+  - it queues every photo file: own, claimed (in the guest's folder) and share photos, and nobody else's (true since the path trigger, F1; at `8633480` a guest could make it queue another person's file)
   - the person removes exactly their queued files, even in the guest's folder; others can't; confirming empties the queue ("others 0; removed 3; waiting 0")
-- **Regression:** `supabase/tests/rls-check.sql` after m1 gives 23 results, all as wanted (18 counted lines plus 5 allow/deny lines)
+- **Regression:** `supabase/tests/rls-check.sql` after m1 and m2 gives 23 results, all as wanted (18 counted lines plus 5 allow/deny lines; `migrations.test.mjs`)
+
+**The review's attacks, ported as tests (`attacks-profile-items.test.mjs`).** Each failed at `8633480` and passes after its fix:
+
+| Finding | Before the fix (`8633480`) | After |
+|---|---|---|
+| F1, photo rows | a guest inserted rows naming another person's files, then read 2 of their photos, deleted 2, and queued their paths | the row is refused ("A photo must sit in your own folder for this walk."). Replayed: 0 read, 0 deleted, 0 queued, both files remain. The person's own row in their own folder still lands |
+| F2, guest writes | a guest's put was allowed | refused (42501) |
+| F2, batch size | a 12.7 MB call was allowed and the table grew 13,312,000 bytes; a 660 KB batch landed | both refused whole; the table's size is unchanged; a batch under 600 KB lands |
+| F2, items per account | the 5,001st item applied | refused alone with "5,000"; edits still land |
+| re-review F37, deleted items in the cap (`rereview.test.mjs`) | at 5,000 rows, 100 deleted, a new walk still refused | it lands; a brought-back item counts again; 20,000 rows in all stay bounded |
+| F2, bytes per account | no limit | a write past 10 MB is refused alone; a small one lands |
+| F10, one bad field | "whole call failed: invalid input syntax for type boolean" | only that item is `invalid`; the rest land |
 
 ### 12.2 `test-interleave` [PGlite]: 4/4 scenarios, 90/90 interleavings each
 
@@ -1273,10 +1067,10 @@ Three devices, every order of pull and push, real SQL, the prototype merge:
 - extensions: `pgcrypto` 1.3, `uuid-ossp`, `pg_stat_statements`, `supabase_vault`; **no `pg_cron`**, no server `uuidv7()`
 - Storage triggers: `protect_objects_delete`, `update_objects_updated_at`
 - none of the new objects exist yet
-- 54 anonymous users, 0 older than 30 days
+- 54 anonymous users, 0 older than 30 days (my count on the morning of 19 Dec; the re-review's read-only count later that day was 11 anonymous and 8 permanent users, 14 MB, re-review F38)
 - last `profile_state` write: 2026-12-19
 
-**PG17 audit:** the scratch PGlite is 0.6.3, which reports PostgreSQL 19. The SQL uses only features available in 17 or earlier:
+**PG17 audit:** the repo's PGlite is 0.3.16, which reports PostgreSQL 17.5, and `migrations.test.mjs` fails on any other major version. So every suite passing is itself the check that nothing newer than 17 is used. The SQL uses:
 - `sha256()` (11)
 - `gen_random_uuid()` (13)
 - advisory locks
@@ -1286,7 +1080,7 @@ Three devices, every order of pull and push, real SQL, the prototype merge:
 - `set_config`
 - policies, partial indexes
 
-The analytics test reads the event id with `uuid_extract_timestamp`, also 17.
+**Not used: `uuid_extract_timestamp`.** On Postgres 17 it reads only version-1 UUIDs and returns null for a v7 id (checked on 17.5; v7 support arrived in 18). The day-only id CHECK and the analytics test read the first 48 bits instead (review F23).
 
 ---
 
@@ -1300,38 +1094,59 @@ The analytics test reads the event id with `uuid_extract_timestamp`, also 17.
 | `items`, `item-store`, adapter and the property tests | 3 |
 | `sync` loop, states and queues | 2 |
 | Walk record (R7) wiring and memories | 1.5 |
-| Guest flows (`updateUser`, the claim step with a chosen subset, the sign-out check) | 2 |
+| Guest flows ("check your email", the claim step with a chosen subset and its conflict rules, the sign-out check) | 2.5 |
 | The full delete (files queue, export with logged walks) | 0.5 |
-| Legacy import and re-import | 1 |
+| Legacy import (the server row once, the local key whenever it exists) | 0.5 |
 | Fake backend, parity test and e2e specs | 2 |
 | Rollout steps with the lead | 0.5 |
 
 **Risks:**
 1. **The adapter misses a field.** A field missing from `explodeLegacy` or `buildView` silently doesn't sync. *Mitigation:* the round-trip and random-edit property tests (§10), and an `unknown key → setting:` fallback so nothing is dropped.
-2. **Lock behaviour under real concurrency is untested.** PGlite has one connection, and the production dry run is one transaction. The design needs only per-account ordering, and per-account traffic is a person's own devices, so contention is low. *Mitigation:* the cursor invariant also has a client-side safety net. A full pull from cursor 0 runs once a week; it is one request and repairs anything a skipped row could have missed.
+2. **Lock behaviour under real concurrency** (review F17): now tested on a real Postgres 17.12, opt-in, `npm run test:pg17` (embedded-postgres in `supabase/pg17/`, the founder's yes, decision 20). Two puts on one account take turns and another account's doesn't wait; a pull during an uncommitted put never skips the version that commits late; two creates of one key give `applied` and `conflict`; a reset and a put on one account wait for each other in either order, and a put that hasn't heard the reset lands nothing. The design needs only per-account ordering, and per-account traffic is a person's own devices, so contention is low. *Mitigation:* the locks carry the cursor rule, and the pg17 tests show it, each deliberate break caught. There is no client-side full pull from cursor 0 (dropped, the lead's call, pass 5, P5-9); if the pilot shows drift, revisit.
 3. **localStorage limits:** about 5 MB, with photos first in line. Safari also deletes a guest's storage after 7 days without a visit (L7). *Mitigation:* the `full` state is loud; `SYNC_GUESTS` and IndexedDB for photo bytes are follow-ups and decisions.
-4. **Old in-memory clients** (home-screen apps on iOS) may live for days. *Mitigation:* the dual-read window, the guard trigger, and stage 2 waits for 14 quiet days.
-5. **Email limits on conversion.** Supabase's built-in sender is rate-limited; a group sign-up event could hit it. *Mitigation:* check before the event (§11, step 9). Custom SMTP is a separate decision.
+4. **Old in-memory clients** (home-screen apps on iOS) may live for days. *Mitigation (O1):* after the revoke they show their existing failed-save state, and their local copy is imported at the next open of the new build (§6.2–6.3).
+5. **Email delivery on conversion.** Decided (D1): custom SMTP through a Gmail sender, which Google limits to 500 messages a day. *Mitigation:* §11, step 9 checks delivery before the sync client ships; the 6-digit code covers mail apps that open links in their own browser.
 6. **PGlite version drift** (§12.4). *Mitigation:* pin 0.3.x, plus the production dry run.
-7. **Two triggers on existing tables** (`profile_state`) and policies on `storage.objects` are the only changes that touch today's app. *Mitigation:* the guard fires only for accounts with a reset marker, and the Storage policies only widen reading and deleting to files whose rows the person owns, or that were queued for them.
-8. **File removal depends on the person's devices.** If every device is lost right after a delete, files stay in Storage (unreachable through the app) until the lead's monthly check (§11, step 13).
-9. **The saved guest session** (§7.2) keeps a second refresh token in the browser while someone is signed in. It is the browser guest's own token, it is cleared with the guest namespace, and it grants nothing over the account.
+7. **One trigger on an existing table** (`activity_photos`, F1) and policies on `storage.objects` are the only changes that touch today's app. *Mitigation:* the trigger matches the app's upload paths and ignores the service role and migrations. The Storage policies only widen reading and deleting to files whose rows the person owns, or that were queued for them.
+8. **File removal depends on the person's devices** (D6). The deleting device removes them at once; if it fails first, files stay in Storage (unreachable through the app) until another of the person's devices syncs or the lead's monthly check (§11, step 13).
+9. **The saved guest session** (§7.2) keeps a second refresh token in the browser while someone is signed in. It is the browser guest's own token, sign-out discards it (D5), and it grants nothing over the account.
+10. **No CAPTCHA in the pilot** (D7). Anonymous sessions can't write items (F2). With free guest sessions, limited only by the anonymous sign-in limit (30 an hour per IP by Supabase's default; production's isn't checked), someone can still add:
+    - `auth.users` rows;
+    - analytics events: 300 per guest session a day, and 30,000 a day for all guest sessions together (re-check M2, the lead's call; was 2,000 per session with no pool, about 549 MB a day from one IP);
+    - `walk_events` rows: 200 per person a day, counted by the server's insert time (`20261219232505_walk_events_daily_cap.sql`, live since 19 Dec; before it, one statement took 10,000). There is no pool across guests here: at 720 guests a day from one IP, about 59 MB a day. The app stops writing `walk_events` once the analytics client ships (§14).
+
+    Visitors without a session add up to 10,000 analytics events a day together (about 3 MB). Guests can't link installs, and an account links at most 20.
+    *Mitigation:* the exposure is the Free plan's 500 MB (14 MB used on 19 Dec). The lead runs a daily read-only size check (§11, step 14; analytics spec §6) until decision 7's move to Pro, and CAPTCHA comes before any public launch (§11, step 10).
 
 ---
 
-## 14. Decisions for the user
+## 14. Decisions
 
-The founder's eight experience decisions (the designer's §0 and §12, adopted 19 Dec) are settled and built into §2.2, §5.5, §7 and §8, so they are not listed here. What remains, one line each:
+**Decided 19 Dec, and built into this spec:**
+- **The founder's eight experience decisions** (decision 10): §2.2, §5.5, §7 and §8.
+- **Decision 9** ("Yes, all six"): `SYNC_GUESTS` off for P0, now enforced in SQL; PGlite 0.3.16 as a dev dependency.
+- **The lead's:**
+  - `interrupted` dropped from the walk status (Op 11)
+  - O1: import once, revoke at the deploy, keep the backup 90 days (§6)
+  - O2: analytics before the sync client (§9, §11)
+  - `walk_events`: capped at 200 rows a day per person until the app stops writing it, when the analytics client ships (§11, risk 10)
+  - D5: sign-out clears the browser completely, the guest's leftovers listed first (§7.3)
+  - D6: the deleting device removes the files at once (§8.1)
+  - F11: claim conflicts resolved by kind (§7.2)
+- **The founder's decision 15** ("Yes, all five"):
+  - D1: a Gmail SMTP sender, and "check your email" (§7.1, §11 step 9)
+  - D7: no CAPTCHA for the pilot; on before any public launch (§11, step 10)
+  - D2–D4 are in the companion spec.
+- **The founder's decision 18** ("Yes, all three"): activation and social conversion count browsers; the gate counts a tester under every cue; events may arrive up to 7 days late (companion §4, §7.2). Nothing in this spec's sync changes; the analytics queue's "too old to send" is 7 days.
 
-1. **`SYNC_GUESTS`:** sync guests' items under their anonymous user, so Safari's 7-day deletion can't take them, at the cost of anonymous sessions for more visitors? (Recommended: not for P0; revisit with the pilot's guest numbers.)
-2. **`walk_events`:** stop writing it once analytics is verified? Walk records and analytics supersede it, and guests would no longer need an anonymous session at walk start.
-3. **`interrupted` (lead):** drop it from the walk status CHECK, since the designer's flow never writes it (§1.4)? Keeping it costs nothing.
-4. **PGlite:** approve adding it as a devDependency (a package download), pinned to 0.3.x.
-5. **Apply and deploy:** approve applying the two migrations (§11, step 4), the deploy (step 6), and the sign-up change to `updateUser` with a check of its email template (step 9).
-6. **The legacy backup:** approve stage 2 (revoke legacy writes, after 14 quiet days) and later stage 3 (export and drop).
-7. **Anonymous-user cleanup** (§11, step 12): now, later or never.
-8. **Leftover photo files** (§11, step 13): approve the lead removing queued files older than 30 days with the service role.
-9. **Email before group events:** check Supabase's built-in sender limit, or approve custom SMTP, before a sign-up event.
-10. **Follow-up, not P0:** IndexedDB for photo bytes.
+**Still needing the user, one line each:**
+1. Apply the analytics migration once the re-review fixes are reviewed, and `profile_items` with the sync client (§11, step 4; the lead's calls).
+2. Deploy the sync client and revoke legacy writes in the same step (step 6), after analytics is live.
+3. The Auth email steps (step 9): Gmail SMTP set up by the founder, the template with `{{ .Token }}`, the Site URL check.
+4. Drop the backup after 90 days (step 11). Destructive.
+5. Anonymous-user cleanup (step 12): no longer blocked by F32; it waits until the analytics migration is applied, then needs its own yes from the founder (the lead, Op 20).
+6. Leftover photo files (step 13): the lead removes queued files older than 30 days with the service role.
+7. The two-connection concurrency tests (review F17) run on a local Postgres 17.12 only when asked (`npm run test:pg17`, after `npm --prefix supabase/pg17 ci --ignore-scripts`); `npm test` doesn't run them, and the app's installs never download it.
+8. Follow-up, not P0: IndexedDB for photo bytes.
 
 The analytics decisions are listed in the companion spec, §9.

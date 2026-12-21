@@ -6,6 +6,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { SheetHead } from "./sheet-head";
+import { analytics } from "../lib/analytics.mjs";
 import { sharePhotosOn, socialOn } from "../lib/features.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
 import { shareLinkUrl, shareWalk } from "../lib/share-link.mjs";
@@ -69,6 +70,7 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
     try {
       if (shared) {
         const share = await publishShare(client, projection, audience, caption);
+        if (!sharedId) analytics.track("share_created", { kind: audience }); // a new share, not a change to one
         let photoPath = share.photo_path ?? null;
         onShared(share.id, photoPath, audience, caption);
         if (audience === "link") {

@@ -160,10 +160,11 @@ test("N2: a suggested walk resumed after a reload records its route's distance, 
   expect(done.path).toEqual(kept.path);
 });
 
-test("N2, N3, N10: a friend's link walk resumed after a reload keeps its length, its heart saves it, and it's still counted as a link walk", async ({ page }) => {
-  const origins = [];
+// N10 (still counted as a link walk) is walk_started.origin now, in e2e/usage.spec.mjs: the walk log isn't written (wiring commit 9).
+test("N2, N3: a friend's link walk resumed after a reload keeps its length and its heart saves it; no walk log is written", async ({ page }) => {
+  const writes = [];
   await fakeSupabase(page, { rpcs: { walk_share_by_link: ({ share_id }) => share_id === SHARE ? [share] : [] } });
-  await page.route(/\/rest\/v1\/walk_events/, route => { origins.push(JSON.parse(route.request().postData() || "{}").origin); return route.fulfill({ status: 201, body: "" }); });
+  await page.route(/\/rest\/v1\/walk_events/, route => { writes.push(route.request().method()); return route.fulfill({ status: 201, body: "" }); });
   await page.goto(`/?share=${SHARE}`);
   await expect(page.getByText(/25 min with stops/).first()).toBeVisible();
   await walkToStop2(page);
@@ -173,16 +174,14 @@ test("N2, N3, N10: a friend's link walk resumed after a reload keeps its length,
   await expect.poll(() => profileOf(page).then(profile => (profile.customWalks ?? []).map(walk => walk.id))).toEqual([`saved:${SHARE}`]); // N3
   await page.getByRole("button", { name: "Resume walk" }).click();
   await finishWalk(page);
-  await expect.poll(() => origins.length).toBeGreaterThan(1);
-  expect(new Set(origins)).toEqual(new Set(["link"])); // N10: never "catalogue"
+  expect(writes).toEqual([]);                                   // the start, long before, wrote one until wiring commit 9
 });
 
 // P3-8 (re-check of pass 3): a Pick a place walk set no origin of its own, so it took the previous walk's ("link"
-// here, "catalogue" by default). It's a suggestion, in the walk log and in its kept session.
+// here, "catalogue" by default). It's a suggestion in its kept session; in the usage data, walk_started.origin
+// (e2e/usage.spec.mjs), since the walk log isn't written (wiring commit 9).
 test("P3-8: a Pick a place walk opened after a link walk is counted as a suggestion", async ({ page }) => {
-  const events = [];
   await fakeSupabase(page);
-  await page.route(/\/rest\/v1\/walk_events/, route => { events.push(JSON.parse(route.request().postData() || "{}")); return route.fulfill({ status: 201, body: "" }); });
   await page.goto("/?walk=esplanade-sunset-loop"); // a link walk first
   await expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop");
   await page.getByRole("button", { name: "All walks" }).click();
@@ -192,6 +191,4 @@ test("P3-8: a Pick a place walk opened after a link walk is counted as a suggest
   await page.getByRole("button", { name: /^To / }).first().click();
   await walkToStop2(page);
   expect((await session(page)).origin).toBe("suggestion");
-  await expect.poll(() => events.map(event => event.origin)).toContain("suggestion");
-  expect(events.map(event => event.origin)).not.toContain("link");
 });

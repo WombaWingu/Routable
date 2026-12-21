@@ -8,6 +8,8 @@ import { ConfirmStep } from "./confirm-step";
 import { Icon } from "./icons";
 import { PageSheet } from "./page-sheet";
 import { usePageDialog } from "./profile";
+import { UsageRow } from "./usage";
+import { analytics, usageBuild } from "../lib/analytics.mjs";
 import { tasteDetail } from "../lib/discover.mjs";
 import { legalOn, socialOn, supportEmail } from "../lib/features.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
@@ -117,15 +119,23 @@ const Credits = ({ onClose }) => <PageSheet title="Credits" onClose={onClose}>
 </PageSheet>;
 
 export function SettingsPage({ client, email, signedIn, profile, walks, onClose, theme, onTheme, motion, onMotion, onSignOut, onExitGuest, savingOuting, sharedCount = null,
-  onOpenFeed, onDownload, onDeleteHistory, savedToAccount, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, onDeleteAccount = null, buzzOn = null, onBuzz }) {
-  const heading = useRef(null), clearButton = useRef(null);
+  onOpenFeed, onDownload, onDeleteHistory, savedToAccount, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, onDeleteAccount = null, buzzOn = null, onBuzz, usageOpen = false, notice = null }) {
+  const page = useRef(null), heading = useRef(null), clearButton = useRef(null), noticeLine = useRef(null);
   const [open, setOpen] = useState(null); // password | blocked | learned | location | credits
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState({}); // { account | data: text }
   const [clearing, setClearing] = useState(false), [leaving, setLeaving] = useState(false);
   const leaveButton = useRef(null);
   const [note, setNote] = useState("");
-  usePageDialog({ first: () => heading.current, onClose });
+  usePageDialog({ first: () => (usageOpen && page.current?.querySelector(".usage > summary")) || heading.current, onClose });
+  useEffect(() => { // opened from the first-launch line: the row at the top, its state sentence clear of the tabs
+    const row = usageOpen ? page.current?.querySelector(".usage") : null;
+    row?.scrollIntoView({ block: "start" });
+    row?.querySelector(".usage-state")?.scrollIntoView({ block: "nearest" });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // a history delete's line appears where its button was, and that button had the focus: focus the line, so it's read.
+  // A sentence joining it later is read by its status, and focus stays where it is.
+  useEffect(() => { if (notice?.key) noticeLine.current?.focus(); }, [notice?.key]);
   const close = () => setOpen(null);
   const hasHistory = profile.completions.length > 0 || profile.customWalks?.length > 0 || profile.favorites?.length > 0;
 
@@ -134,7 +144,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
     try { await task(); return true; } catch (failure) { setError({ [part]: friendlyError(failure, fallback) }); return false; } finally { setBusy(null); }
   }
 
-  return <div className="profile-page settings-page" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  return <div ref={page} className="profile-page settings-page" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div className="settings">
       <h1 id="settings-title" ref={heading} tabIndex={-1}>Settings</h1>
       <Group title="Account and security">
@@ -145,7 +155,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
             onClick={async () => { if (await run("others", "account", async () => { const { error } = await client.auth.signOut({ scope: "others" }); if (error) throw error; }, "Couldn’t sign out your other devices. Try again.")) setNote("Done. Only this browser is signed in."); }}/>
           <Row icon="logout" label={busy === "out" ? "Signing out…" : "Sign out"} disabled={Boolean(busy) || savingOuting} onClick={() => run("out", "account", onSignOut, "Couldn’t sign out. Try again.")}/>
         </> : <>
-          <p className="settings-fact">You’re a guest, so only this browser can open your walks, and clearing this site’s data loses them. When you save, start, finish or log a walk, a record of it without your name also goes to our server.</p>
+          <p className="settings-fact">You’re a guest, so only this browser can open your walks, and clearing this site’s data loses them. When you save, finish or log a walk, a record of it without your name also goes to our server.</p>
           {onExitGuest && <Row icon="person" label="Sign in or create an account" note="Keeps your walks on every phone you use" disabled={savingOuting} onClick={onExitGuest}/>}
         </>}
         {error.account && <p className="editor-error" role="alert">{error.account}</p>}
@@ -161,6 +171,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
         {sharedCount != null && onOpenFeed && <Row icon="share" label="Walks you’ve shared" note={sharedCount ? `${sharedCount} shared` : "None shared"} onClick={onOpenFeed}/>}
         <Row icon="arrive" label="Your location" note="When it’s used, and what’s kept" onClick={() => setOpen("location")}/>
         <Row icon="sliders" label="What ontheway has learned" note="And how to make it forget" onClick={() => setOpen("learned")}/>
+        <UsageRow openAtStart={usageOpen} signedIn={signedIn} hasHistory={hasHistory}/>
       </Group>
 
       <Group title="Notifications">
@@ -179,17 +190,22 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
         <Row icon="download" label="Download my walks" note="Your history, lists and plans as a file, without photos" disabled={Boolean(busy)}
           onClick={() => run("download", "data", onDownload, "Couldn’t make the download. Try again.")}/>
         {hasHistory && (clearing
-          ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). ${signedIn ? "Walks you shared stop showing for everyone. " : ""}It can’t be undone.`}
+          ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). ${signedIn ? "Walks you shared stop showing for everyone. " : ""}${usageBuild ? "It also deletes the usage data sent about you so far. " : ""}It can’t be undone.`}
               action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
-              onConfirm={async () => { setClearing(false); if (await run("history", "data", onDeleteHistory, "Couldn’t delete your history. Try again.")) setNote("Your walk history is deleted."); }}/>
-          : <span ref={node => { clearButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="trash" label="Delete my walk history" disabled={Boolean(busy)} onClick={() => setClearing(true)}/></span>)}
+              onConfirm={() => { setClearing(false); run("history", "data", onDeleteHistory, "Couldn’t delete your history. Try again."); }}/>
+          : <span ref={node => { clearButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="trash" label="Delete my walk history" disabled={Boolean(busy)} onClick={() => {
+              analytics.track("history_delete_opened", { scope: signedIn ? "account" : "browser" });
+              setClearing(true);
+            }}/></span>)}
         {onDeleteAccount && (leaving
           ? <ConfirmStep text="Your account goes, with every walk, photo, comment, message and friendship in it, and anything you shared stops showing for everyone. Walks you started with friends end for them too. This browser’s copy goes as well. It can’t be undone. Download your walks first if you want them, and save any photos you want to keep: the download doesn’t have them."
               action={busy === "account" ? "Deleting…" : "Delete my account"} busy={busy === "account"} home={leaveButton} onCancel={() => setLeaving(false)}
               onConfirm={() => run("account", "data", onDeleteAccount, "Couldn’t delete your account. Try again.")}/>
           : <span ref={node => { leaveButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="person" label="Delete my account" disabled={Boolean(busy)} onClick={() => setLeaving(true)}/></span>)}
         {error.data && <p className="editor-error" role="alert">{error.data}</p>}
-        <p className="settings-note" role="status">{note.startsWith("Your walk") ? note : ""}</p>
+        {/* with a second sentence (the usage data's erase not confirmed) nothing is all done, so no check */}
+        {notice && <p ref={noticeLine} tabIndex={-1} className={`plan-notice ${notice.owed ? "is-owed" : ""}`} role="status">
+          {!notice.owed && <Icon name="check" size={16}/>}{notice.owed ? `${notice.text} ${notice.owed}` : notice.text}</p>}
       </Group>
 
       <Group title="Help">

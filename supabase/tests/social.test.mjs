@@ -377,5 +377,6 @@ test("every new table has row level security, and signed-out visitors can call o
   const open = (await sql(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`)).rows;
   assert.deepEqual(open, []);
   const callable = (await sql(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute') and p.prorettype <> 'trigger'::regtype order by 1`)).rows.map(row => row.proname);
-  assert.deepEqual(callable, ["username_available", "walk_share_by_link"]);
+  // the two usage-data ones take a visitor's events before any session (supabase/tests/attacks-analytics.test.mjs)
+  assert.deepEqual(callable, ["forget_my_analytics", "log_events", "username_available", "walk_share_by_link"]);
 });

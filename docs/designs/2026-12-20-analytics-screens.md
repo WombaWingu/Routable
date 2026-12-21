@@ -55,7 +55,7 @@ Below that, the same in every state:
 >
 > Supabase, which runs Routable’s database, logs the time and IP address of every request the app makes to it, with this on or off.
 >
-> “Delete my walk history”, at the end of this page, deletes the usage data sent about you too. *(only while that button is there)*
+> “Delete my walk history”, at the end of this page, deletes the usage data sent about you too. *(only while that button is there, and only on a build that sends usage data: the user's decision, 20 Dec; review W-5)*
 
 **The "Tester code" row, inside it**
 
@@ -80,7 +80,7 @@ Below that, the same in every state:
 | | A guest | Signed in, today's delete |
 |---|---|---|
 | The walks are deleted | Your walk history is deleted from this browser. | Your walk history is deleted from your account and this browser. |
-| The server hasn't confirmed deleting the usage data: add | Your usage data couldn’t be deleted just now, so Routable tries again whenever it’s open here. | Your usage data couldn’t be deleted just now, so Routable tries again whenever you’re signed in here. |
+| The server hasn't confirmed deleting the usage data: add (only on a build that sends usage data; on one that doesn't, the erase is still asked and retried, without a word: QA N3) | Your usage data couldn’t be deleted just now, so Routable tries again whenever it’s open here. | Your usage data couldn’t be deleted just now, so Routable tries again whenever you’re signed in here. |
 
 In the durability version the first sentence is the done line in §9.4, and only a guest can need the second one: an account's walks and usage data are deleted together, or not at all.
 
@@ -177,7 +177,7 @@ For the code: **inside the usage row** (chosen), because it only says whose usag
 **It shows when all of this is true:**
 1. This browser sends usage data: the production build and address, a person's browser, a time zone outside Europe, and storage that can be written.
 2. The switch is on, and the line hasn't been seen in this browser.
-3. The walk list or a walk's own page is on screen (`view` is "list" or "detail"), and Profile and Feed are closed. So not on Welcome, in Edit, in directions, or on a past walk whose walk is gone.
+3. The walk list or a walk's own page is on screen (`view` is "list" or "detail"), and no page is over it (Profile, the Feed, Log a past walk). So not on Welcome, in Edit, in directions, or on a past walk whose walk is gone.
 4. No walk is in progress or just finished (`walkPhase` is null). Once the walking bar ships, the line also waits while that bar is up, on any screen.
 5. On the list, no other status line is up ("Deleted …", "Opening your walk link…", a link or the walks that couldn't load). What just happened goes first. While the walks are still loading, the line does show.
 
@@ -363,7 +363,7 @@ The refusal line is words only. It stays where the sync work puts it.
 
 | # | Criterion | Tried |
 |---|---|---|
-| AC-36 | The delete question has the new sentence for a guest and for an account | yes |
+| AC-36 | On a build that sends usage data, the delete question has the new sentence for a guest and for an account, and the Usage row says the delete takes usage data too. On a build that sends none, neither mentions usage data, and a failed erase adds no line to the done note (the user's decision, 20 Dec: usage data is mentioned only when the build sends it; review W-5, QA N3) | yes: `e2e/analytics.spec.mjs` "W-5" and "N3" (a build that sends none), `e2e/analytics-review.spec.mjs` "W-5" (one that sends it) |
 | AC-37 | A guest's walks are deleted and `forget_my_analytics` fails: it's asked again at the next `online` or start, before any usage data goes, and nothing from before the delete is ever sent | no, it needs the build |
 | AC-38 | `CLAIM_REFUSED` and the line in `addGuestWalks` match section 1, and neither says "phone" | no |
 | AC-39 | axe finds nothing in any state above, in light and dark. No sideways scroll at 320px with 200% text, every target at least 44px, no type under 13px | yes |

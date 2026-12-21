@@ -16,8 +16,8 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'is_anonymous', false)::text, true);
   insert into public.walk_events (session_id, walk_id, kind, source) values (gen_random_uuid(), 'rls-test', 'finished', 'premade');
   insert into public.profile_state (data) values ('{"secret":1}');
-  insert into public.walk_shares (source_key, title, area, stops, minutes, audience) values ('rls:f', 't', 'x', '[{"name":"s"}]', 10, 'friends') returning id into share_f;
-  insert into public.walk_shares (source_key, title, area, stops, minutes, audience) values ('rls:l', 't', 'x', '[{"name":"s"}]', 10, 'link') returning id into share_l;
+  insert into public.walk_shares (source_key, title, area, stops, minutes, audience) values ('rls:f', 't', 'x', '[{"name":"s","placeId":"p","point":[42.36,-71.06]}]', 10, 'friends') returning id into share_f;
+  insert into public.walk_shares (source_key, title, area, stops, minutes, audience) values ('rls:l', 't', 'x', '[{"name":"s","placeId":"p","point":[42.36,-71.06]}]', 10, 'link') returning id into share_l;
   insert into public.friendships (requester, addressee) values (a, b);
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated', 'is_anonymous', false)::text, true);
   select count(*) into n from public.walk_shares where owner = a; r := r || ('pending B reads A shares (want 0): ' || n);

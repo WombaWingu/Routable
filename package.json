@@ -7,7 +7,8 @@
     "dev:live": "NEXT_PUBLIC_GOOGLE_MODE=live next dev",
     "build": "node scripts/welcome-lines.mjs && next build --webpack",
     "test": "node --test && node --test .claude/hooks/",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "test:pg17": "npm --prefix supabase/pg17 test"
   },
   "dependencies": {
     "@hugeicons/core-free-icons": "^4.4.0",

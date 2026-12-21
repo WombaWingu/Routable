@@ -6,6 +6,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { ConfirmStep } from "./confirm-step";
+import { UsageRow } from "./usage";
+import { analytics, usageBuild } from "../lib/analytics.mjs";
 import { walkStats } from "./walks";
 import { sampleActivity } from "../lib/profile-store.mjs";
 import { Inserter } from "../lib/ranking.mjs";
@@ -22,6 +24,7 @@ import { PhotoSet } from "./photo-viewer";
 import { worthRemembering, yourPhotos } from "../lib/your-boston.mjs";
 import { earnedBadges } from "../lib/badges.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
+
 
 // Your lists: collections you made, each a list of its walks. Never a goal: no sizes, no "x of y".
 function YourLists({ lists = [], walks, onOpenWalk, onListToggle, onDeleteList }) {
@@ -390,6 +393,9 @@ export function usePageDialog({ first, onClose }) {
     const onKey = event => { if (event.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
     document.documentElement.classList.add("profile-open");
-    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); opener?.focus?.(); };
+    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open");
+      // the button that opened the page can be gone (the first-launch line's): then the screen's heading
+      (opener?.isConnected && opener !== document.body ? opener : document.querySelector("#walk-title, #what-now-title"))?.focus?.({ preventScroll: true });
+    };
   }, [onClose]); // eslint-disable-line react-hooks/exhaustive-deps
 }

@@ -50,7 +50,7 @@ export async function fakeSupabase(page, { account = null, rpcs = {} } = {}) {
     if (path === "/auth/v1/user") return me ? json(200, me) : json(401, { msg: "no user" });
     if (path === "/auth/v1/token") return me ? json(200, sessionFor(me)) : json(400, { error: "invalid_grant" });
     if (path.startsWith("/auth/v1/")) return json(204);
-    if (path.startsWith("/storage/v1/")) return json(200, method === "POST" ? { Key: path } : []);
+    if (path.startsWith("/storage/v1/")) return json(200, method === "POST" && !path.includes("/object/list/") ? { Key: path } : []);
     if (flags.failRest && path.startsWith("/rest/v1/") && method !== "GET") return route.abort("internetdisconnected");
     if (path.startsWith("/rest/v1/rpc/")) {
       const name = path.slice("/rest/v1/rpc/".length);
