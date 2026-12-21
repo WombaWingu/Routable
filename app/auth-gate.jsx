@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Icon } from "./icons";
+import { Logo, Opening, openingDrawn } from "./logo";
 import { WelcomeScene } from "./welcome-scene";
 import { hasStoredProfile } from "../lib/profile-store.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
@@ -124,20 +124,21 @@ export function AuthGate({ children }) {
     setGuestName(null);
   }
 
-  if (recovering && client) return <NewPassword client={client} onDone={() => setRecovering(false)}/>;
   // A returning guest goes straight in; the session check settles behind the walks.
-  if (!ready && !guestConfirmed) return <main className="welcome" aria-busy="true"><div className="welcome-scene" aria-hidden="true"/><p className="welcome-wait" role="status">Checking your session…</p></main>;
-
-  if (user || guestConfirmed) {
-    return children({ user, client, guestName: user ? null : guestName,
-      onSignOut: user ? signOut : null, onExitGuest: user ? null : exitGuest, link: loadLink.current, onLinkUsed: linkUsed });
-  }
-
-  return <Welcome client={client} startupError={error} onGuest={enterGuest} initialMode={welcomeMode}/>;
+  const waiting = !ready && !guestConfirmed && !(recovering && client);
+  return <>
+    {recovering && client ? <NewPassword client={client} onDone={() => setRecovering(false)}/>
+      : waiting ? null
+      : user || guestConfirmed ? children({ user, client, guestName: user ? null : guestName,
+          onSignOut: user ? signOut : null, onExitGuest: user ? null : exitGuest, link: loadLink.current, onLinkUsed: linkUsed })
+      : <Welcome client={client} startupError={error} onGuest={enterGuest} initialMode={welcomeMode}/>}
+    <Opening done={!waiting}/>
+  </>;
 }
 
 function Welcome({ client, startupError, onGuest, initialMode = null }) {
   const [mode, setMode] = useState(initialMode);
+  const [drawn] = useState(openingDrawn); // the opening was cut short: this logo finishes the line
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -225,7 +226,7 @@ function Welcome({ client, startupError, onGuest, initialMode = null }) {
   return <main className="welcome">
     <WelcomeScene/>
     <section ref={card} className="welcome-card" aria-labelledby="welcome-title" data-enter>
-      <div className="brand"><span><Icon name="route" size={20}/></span>ontheway<span className="brand-period">.</span></div>
+      <Logo kind="wide" className="brand" draw={drawn}/>
       <h1 id="welcome-title" tabIndex={-1}>{creating ? "Create an account" : mode === "signin" ? "Sign in" : "Boston walks, ready to go"}</h1>
       {!mode && <p className="welcome-pitch">Two to five stops, from cannoli in the North End to bookshops in Harvard Square, with the route between them and the nearest T. No account needed.</p>}
       <>
@@ -300,7 +301,7 @@ function NewPassword({ client, onDone }) {
   return <main className="welcome">
     <WelcomeScene/>
     <section className="welcome-card" aria-labelledby="welcome-title">
-      <div className="brand"><span><Icon name="route" size={20}/></span>ontheway<span className="brand-period">.</span></div>
+      <Logo kind="wide" className="brand"/>
       <h1 id="welcome-title">New password</h1>
       {error && <p className="editor-error" role="alert">{error}</p>}
       <form onSubmit={submit}><fieldset disabled={busy}>

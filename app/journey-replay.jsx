@@ -12,9 +12,11 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { Logo } from "./logo";
 import { DUR, reducedMotion } from "./motion";
 import { loadActivityPhotoUrls } from "./profile";
 import { loadWalkPhotos } from "../lib/stop-photos.mjs";
+import { MARK, MARK_WIDTH, WORD } from "../lib/brand.mjs";
 import { FEATURES, NEIGHBORHOODS } from "../lib/area-labels.mjs";
 import { beatAt, buildStory, cameraAt, chapters, drawnAt, projector, shotsForCompletion, storyFromShare, timeline } from "../lib/replay.mjs";
 
@@ -398,6 +400,7 @@ export default function JourneyReplay({ completion = null, walk = null, completi
 
     {ended && !card && <div className="replay-end">
       {reflection}
+      <Logo kind="mark" className="replay-mark" draw={0} aria-hidden="true"/>{/* the line you've just followed becomes the logo's */}
       {roll.length > 0 && <ul className="replay-roll">{roll.map((item, i) => <li key={item.src} style={{ "--i": i, "--tilt": `${item.tilt ?? 0}deg` }}>
         <img src={item.src} alt={item.alt}/></li>)}</ul>}
       <div className="replay-actions">
@@ -540,8 +543,11 @@ async function drawPostcard(story, { day = false, city = [] } = {}) {
   titleLines.forEach((line, i) => g.fillText(line, M, firstTitleY + i * 80));
   g.font = "32px system-ui, sans-serif"; g.fillStyle = v("--replay-muted");
   g.fillText(story.facts.join(" · "), M, factsY, W - M * 2);
-  g.fillStyle = v("--accent-on-dark"); g.font = "600 30px system-ui, sans-serif";
-  g.fillText("ontheway.", M, 100);
+  g.save(); // the logo, line and name side by side (lib/brand.mjs)
+  g.translate(M, 58); g.scale(.42, .42); g.translate(-2, -12);
+  g.strokeStyle = v("--accent-on-dark"); g.lineWidth = MARK_WIDTH; g.lineCap = g.lineJoin = "round"; g.stroke(new Path2D(MARK));
+  g.translate(272, 25); g.scale(1.1, 1.1); g.fillStyle = v("--replay-ink"); g.fill(new Path2D(WORD));
+  g.restore();
   const blob = await new Promise(done => canvas.toBlob(done, "image/png"));
   if (!blob) throw new Error("postcard");
   return new File([blob], `ontheway-${story.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.png`, { type: "image/png" });

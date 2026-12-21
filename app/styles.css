@@ -84,6 +84,7 @@
   --pin-dest: #E52B37;
   --star: #C97F00;
   --nav-deep: #121D35;
+  --logo: var(--accent);  /* the logo's line; --ink is its word */
   --accent-on-dark: #6FC3D3; /* lagoon text on the navy banner (7:1); --accent-line was 4.35:1 there */
   --hunt-red: #D64541;     /* color hunt swatches: the color itself, nothing else */
   --hunt-yellow: #F2C230;
@@ -96,6 +97,7 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* strong ease-out for presses and entrances */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); /* iOS-like sheet */
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); /* something moving across the screen, start to stop */
+  --ease-thread: cubic-bezier(0.35, 0.08, 0.24, 1); /* a line drawing itself, in one stroke: the logo, a walk's route */
   /* durations (DESIGN.md › Motion; app/motion.js mirrors them for code): exits are quicker than entrances */
   --dur-instant: 150ms;   /* color and hover changes */
   --dur-exit: 150ms;      /* something leaving */
@@ -103,6 +105,7 @@
   --dur-base: 200ms;      /* routine entrances: cards, toasts, menus */
   --dur-moderate: 280ms;  /* larger moves: panels, swapped views */
   --dur-large: 340ms;     /* sheets and full-screen layers */
+  --dur-thread: 1500ms;   /* the logo's line, drawn in full (the approved opening is 1.8 s with its name) */
   --stagger: 50ms;        /* between siblings that arrive together */
   /* the replay is always lit at night on the harbor, whatever the theme (app/journey-replay.jsx) */
   --replay-ink: #F2F3EE;
@@ -142,6 +145,7 @@
 
   --route: #7889FF;        /* night route: 3.4:1 on the dark roads (the day ultramarine is 2.4:1) */
   --route-casing: #0C151D;
+  --logo: var(--accent-on-dark);
   --accent-dark: #78CDD8;  /* lighter lagoon for links, focus and selected edges (7.3:1) */
   --accent-press: #086A7C;
   --accent-soft: #173B43;
@@ -204,8 +208,24 @@ button:focus-visible, a:focus-visible, .map:focus-visible { outline: 3px solid v
 }
 .welcome-scene canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 900ms var(--ease-out); }
 .welcome-scene[data-ready] canvas { opacity: 1; }
-.welcome[aria-busy="true"] { place-items: end center; padding-bottom: 32px; grid-template-rows: auto; }
-.welcome-wait { margin: 0; padding: 10px 16px; border-radius: 12px; background: var(--paper); color: var(--ink); font-weight: 600; }
+
+/* the logo (lib/brand.mjs), and its line drawing itself; --drawn: how much of it was already seen, as a negative delay */
+.logo { display: block; overflow: visible; }
+.logo-line { fill: none; stroke: var(--logo); stroke-width: 23; stroke-linecap: round; stroke-linejoin: round; }
+.logo-word { fill: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .logo[data-draw] .logo-line { stroke-dasharray: 1; animation: thread-draw var(--dur-thread) var(--ease-thread) var(--drawn, 0ms) both; }
+  :root:not([data-motion="reduce"]) .logo[data-draw] .logo-word { animation: thread-word 460ms var(--ease-thread) calc(1340ms + var(--drawn, 0ms)) both; }
+}
+@keyframes thread-draw { 0% { stroke-dashoffset: 1; opacity: 0; } 6% { opacity: 1; } 100% { stroke-dashoffset: 0; } } /* unseen for a moment: a round-ended line of no length is still a dot */
+@keyframes thread-word { from { opacity: 0; transform: translateY(7px); } }
+
+/* the opening (app/logo.jsx): over everything while the app loads, never in its way once it's here */
+.opening { position: fixed; inset: 0; z-index: 200; display: grid; place-content: center; justify-items: center; background: var(--canvas); transition: opacity var(--dur-base) var(--ease-out), visibility 0s var(--dur-base); }
+.opening[data-done] { opacity: 0; visibility: hidden; pointer-events: none; }
+.opening .logo { width: min(58vw, 236px); }
+.opening-wait { position: absolute; inset: auto 24px max(40px, env(safe-area-inset-bottom)); margin: 0; color: var(--muted); font-size: var(--text-sm); text-align: center; animation: welcome-fade 300ms ease 2400ms both; } /* only when it's slow */
+
 .welcome-card {
   position: relative;
   display: grid;
@@ -266,9 +286,7 @@ button:focus-visible, a:focus-visible, .map:focus-visible { outline: 3px solid v
 
 .shell { max-width: 1296px; margin: 0 auto; padding: env(safe-area-inset-top) 40px max(32px, env(safe-area-inset-bottom)); }
 .header { height: 81px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
-.brand { display: flex; align-items: center; gap: 8px; font-size: var(--text-xl); font-weight: 600; letter-spacing: -.02em; }
-.brand > span:first-child { display: grid; place-items: center; width: 37px; height: 37px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); }
-.brand > .brand-period { color: var(--accent-dark); margin-left: -8px; }
+.brand { width: auto; height: 30px; justify-self: start; }
 .city, .map-label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .city { font-size: var(--text-xs); color: var(--label-hood); }
 .city > span, .map-label-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); border: 1px solid var(--ink); }
@@ -351,9 +369,7 @@ h2 { margin: 6px 0 12px; font-size: clamp(var(--text-xl), 3.1vw, var(--text-2xl)
 @media (max-width: 800px) {
   .shell { padding-inline: 16px; max-width: 630px; }
   .header { height: 56px; }
-  .brand { font-size: var(--text-lg); }
-  .brand > span:first-child { height: 29px; width: 29px; border-radius: 9px; }
-  .brand svg { width: 18px; }
+  .brand { height: 27px; }
   .intro { align-items: start; flex-direction: column; padding: 16px 0 12px; gap: 12px; }
   .routes button { padding: 8px 12px; }
   .experience { display: block; }
@@ -459,6 +475,8 @@ html:has(.app) { scroll-snap-type: y proximity; }
 @media (max-width: 899px) {
   .status-edge { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 1; height: var(--status-edge); background: var(--surface); pointer-events: none; }
   body:has(.welcome) .status-edge { background: var(--harbor-night); } /* sign-in is the dark harbor in either theme */
+  body:has(.opening) .status-edge { z-index: 201; } /* over the opening, so the bar is already the app's as that fades */
+  body:has(.opening:not([data-done])) .status-edge { background: var(--canvas); }
   /* the sheet is the page's scroll: pulled past either end, the page bounced and showed the empty page behind it */
   html:has(.app) { overscroll-behavior-y: none; }
 }
@@ -1756,10 +1774,12 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .replay-hero { position: relative; display: block; width: 100%; height: clamp(140px, 24svh, 210px); padding: 0; border: 0; border-radius: 22px 22px 0 0; overflow: hidden; background: var(--harbor-night); color: var(--replay-ink); cursor: pointer; }
 .replay-hero-art { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(90% 120% at 50% 100%, var(--harbor-deep), var(--harbor-night) 75%); }
 .walk-drawing { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 12px 0 max(46%, 232px); box-sizing: border-box; } /* clear of the label, on a phone too */
-.walk-drawing path { fill: none; stroke: var(--route-glow); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: walk-draw 1100ms var(--ease-in-out) 220ms both; }
+.walk-drawing path { fill: none; stroke: var(--route-glow); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: thread-draw 1100ms var(--ease-thread) 220ms both; }
 .walk-drawing circle { fill: var(--replay-ink); stroke: var(--harbor-night); stroke-width: 2.5; transform-box: fill-box; transform-origin: center;
   animation: walk-stop var(--dur-moderate) var(--ease-out) calc(300ms + var(--at) * 820ms) both; }
 @keyframes walk-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.route-made { stroke-dasharray: 1; animation: thread-draw 1100ms var(--ease-thread) both; } /* the walk you just made, on the app's own map */
+@media (prefers-reduced-motion: reduce) { .route-made { stroke-dasharray: none; animation: none; } }
 @keyframes walk-stop { from { opacity: 0; transform: scale(.5); } }
 .replay-hero-label { position: absolute; left: 18px; bottom: 16px; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 20px 0 16px; border-radius: 999px;
   background: var(--replay-ink); color: var(--harbor-night); font: 600 var(--text-md) var(--font-body); transition: transform var(--dur-quick) var(--ease-out); }
@@ -2663,6 +2683,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .replay-end > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
 .replay-end > :nth-child(n + 4) { animation-delay: calc(var(--stagger) * 3); } /* nothing below arrives before the buttons */
 .replay-end.replay-postcard { max-height: none; top: 0; padding-top: calc(72px + env(safe-area-inset-top)); background: var(--harbor-night); } /* the card alone, no sliver of map */
+.replay-mark { width: 64px; --logo: var(--accent-on-dark); margin: 2px 0; }
 .replay-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .replay-actions button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 999px;

@@ -267,6 +267,21 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
 
+### Op 76 · 2026-12-21 · Brand identity and opening: City Thread (`feat/experience`, not merged, not deployed)
+
+**Asked:** turn the approved logo, "Option 5, City Thread", into a production identity and build its opening from the 1.8 s prototype, without holding the app back; carry the same drawn line, lightly, into the replay, making a route and finishing a walk.
+
+- **Files:** one path and one outlined word in `lib/brand.mjs`; `node scripts/brand.mjs` makes everything else from them. In `public/brand/`: logo, wide logo, symbol and wordmark, each for light, for dark, in black and in white. App icons: tab (SVG and ICO), iPhone, 192, 512, maskable and one-colour.
+- **Path:** taken from the prototype as it is, silhouette, thickness and round ends unchanged. The word is outlined from Liberation Sans Bold (SIL Open Font License), so it looks the same on every phone.
+- **One difference from the prototype:** on dark the line is the app's own light Lagoon `#6FC3D3`, not `#52B7C6`, so there is one Lagoon for dark and not two. The old mark and its teal dot are gone.
+- **Opening** (`app/logo.jsx`): CSS in the page's first HTML, no library. The line takes 1.5 s, the name is in at 1.8 s. When the app is ready it lets taps through at once and fades in 200 ms, wherever the line had got to; the welcome screen's logo carries on from that point. With less motion (the phone's setting or ours) the logo is there whole from the first paint.
+- **The same line elsewhere:** a walk you've just made draws once on the map; the finish card's drawing uses the same curve; at the end of a replay the line becomes the logo's; the postcard and the picture shared links show carry the new logo.
+- **Evidence (lead, mocked):** `npm test` 379/379 and hook guards 7/7; browser suite 283 of 286, social suite 18/18. The 3 failures were real: the opening covered the strip an iPhone colors its status bar from. Fixed, and the theme and logo tests pass (15/15); the other tests weren't run again after that two-line style change. Production build passes. On that build over a simulated slow connection (1.6 Mbit/s, 150 ms), the logo shows at 0.7 s and the opening steps aside in the same frame the app is ready, 2.5 s, for a new visitor and a returning one. Frames looked at in light and dark, phone and desktop.
+- **Not verified:** a new walk drawing itself on Google's own map (the tests use the app's map; the length sum has a unit test); how the icons look on a real iPhone and Android home screen; the opening on a real phone. Phones keep an old home-screen icon until the app is added again.
+- **Privacy, database, cost, deployment:** nothing changed in any of them.
+
+**Status:** developed. Not deployed, not observed in use, not proven valuable.
+
 ### Op 75 · 2026-12-21 · The independent review of checkpoints A, B and C, and its fixes (`feat/experience`, not merged, not deployed)
 
 **Asked:** the brief's section 14: one independent reviewer inspects the finished work, the findings are fixed, the tests run again.

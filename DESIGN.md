@@ -39,6 +39,16 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   <!-- 2026-12-02: "using /design-taste-frontend rules critique the whole app … implement ALL" -->
 - **Grey text (`--muted`) is at least 7:1 on white and on the cream.** Why: grey carries whole sentences in this app.
 
+## Logo and opening (`lib/brand.mjs`, `app/logo.jsx`)
+
+- **The logo is City Thread: "ow" written as one continuous line, with "ontheway" under it or beside it.** The line is one path in `lib/brand.mjs`, and every other file is made from it with `node scripts/brand.mjs`: `public/brand/` (logo, wide logo, symbol and wordmark, each for light, for dark, in black and in white) and the app icons. Never redraw, close, split, outline or recolour the line.
+  Why: every journey is part of a larger story, and the mark says it in one stroke.
+  <!-- 2026-12-21: "every journey is part of a larger story"; "Do not redesign the approved logo without justification" -->
+- **On light the line is Lagoon (`--accent`), on dark `--accent-on-dark`; the word is `--ink`. App icons are the cream line on a Lagoon tile.** `--logo` carries the switch. Black and white versions are for one-colour printing only.
+- **The app opens with the line drawing itself, then the name: 1.8 s in all, and it never holds the app back.** It's plain CSS in the page's first HTML, so it runs while the app loads. The moment the app is ready the opening lets taps through and fades over `--dur-base`, wherever the line had got to. On the welcome screen the logo carries on from that point.
+  Why: a loading screen people wait for anyway may as well say who this is. One that makes them wait is a cost.
+- **The same stroke belongs to a walk only when a walk is made, finished or retold:** the line of a walk you've just made draws once on the map, the finish card draws the walk, and at the end of a replay the line becomes the logo's. All use `thread-draw` and `--ease-thread` (on Google's map, the nearest curve in code). Nothing people see many times a day draws itself. With less motion every line is simply there.
+
 ## Motion
 
 - **Presses scale to `0.97` over `160ms var(--ease-out)`. Entrances use `var(--ease-out)`, and bottom sheets use `var(--ease-drawer)`. Never use the built-in `ease`, `ease-in` or `ease-in-out` keywords on `transform`.**
@@ -137,7 +147,7 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
 
 ## Copy
 
-- **The app is called "ontheway": one word, all lowercase, also at the start of a sentence. The logo adds the teal dot ("ontheway."). Say "with ontheway" or "from ontheway", never "on ontheway".**
+- **The app is called "ontheway": one word, all lowercase, also at the start of a sentence. Say "with ontheway" or "from ontheway", never "on ontheway".**
   Why: the founder renamed the app, with the domain ontheway.one. "Routable" stays only in names nobody reads: folders, branches, the Cloudflare Worker, class names, storage keys and calendar ids. Renaming the storage keys would lose people's walks. Checked by `lib/design-rules.test.mjs`.
   <!-- 2026-12-20: "there is a new domain ontheway.one. So the new name is ontheway" -->
 - **Headings and form labels name a thing; they're never questions ("Date", "Walking with", "Your favorite stop"), and nothing ends in an exclamation mark. One exception: a confirm before something is deleted may ask, because there the answer is the point ("Remove your Dec 12 walk from your history?"). Buttons are a verb and what you get ("Sign in", "Find a next stop").**

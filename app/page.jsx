@@ -229,6 +229,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [placeProfile, setPlaceProfile] = useState(null); // { placeId, fallback } for the place card   // shown on the plan right after saving it
   const savedOuting = useRef(null);
   const [building, setBuilding] = useState(false);
+  const [justMade, setJustMade] = useState(null); // { id, at }: the walk just built, whose line draws itself on the map
   const [routeError, setRouteError] = useState("");
   const [view, setView] = useState("list"); // sheet shows: "list" of walks, one plan's "detail", or the plan "edit"or
   const [forkOf, setForkOf] = useState(null);    // { heading } for the editor
@@ -1458,6 +1459,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }
 
   function openWalk(id, expand = false, completionId = null, origin = "catalogue") {
+    setJustMade(null); // drawn once, when it was made
     if (view === "list") {
       rememberSearch();
       listPlace.current = { id, y: window.scrollY, top: sheet.current?.scrollTop ?? 0 };
@@ -2112,6 +2114,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       };
       updateProfile(old => ({ customWalks: [...old.customWalks, saved] }));
       changeRoute(saved.id);
+      setJustMade({ id: saved.id, at: performance.now() + 200 }); // once the sheet is down
       setView("detail");
       setDraftPlaces([]);
       setEditHistory([]);
@@ -2257,7 +2260,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : view === "past" ? selectedCompletion?.path ?? null /* M2: where you walked */ : walkFrame)}
         highlight={selectedPlace} marked={markedPlace?.point ?? null}
         doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
-        onPlaceClick={openPlace} directions={directionsMap}
+        onPlaceClick={openPlace} directions={directionsMap} justMade={view === "detail" ? justMade : null}
         following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" || bannerSaysLost ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}

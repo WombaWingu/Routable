@@ -1,4 +1,5 @@
 import "./styles.css";
+import { MOTION_SCRIPT } from "../lib/motion-choice.mjs";
 import { THEME_SCRIPT } from "../lib/theme.mjs";
 import { googleEarlyScript, googleMapRenders } from "../lib/google-maps.mjs";
 
@@ -14,7 +15,7 @@ export const metadata = {
   },
   twitter: { card: "summary_large_image", images: ["/share.jpg"] },
   appleWebApp: { capable: true, title: "ontheway", statusBarStyle: "default" },
-  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
+  icons: { icon: [{ url: "/favicon.ico", sizes: "32x32" }, { url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/apple-touch-icon.png" }, // scripts/brand.mjs
 };
 
 // No themeColor here: THEME_SCRIPT writes the page's one theme-color, from the person's choice (lib/theme.mjs)
@@ -24,7 +25,7 @@ export default function Layout({ children }) {
   // The theme script sets data-theme before first paint, so React sees an attribute the server didn't render.
   return <html lang="en" suppressHydrationWarning>
     <head>
-      <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }}/>
+      <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${MOTION_SCRIPT}` }}/>
       {/* live Google: the SDK starts with the page, not after the app's JS (lib/google-maps.mjs › googleEarlyScript) */}
       {googleMapRenders && <>
         <link rel="preconnect" href="https://maps.gstatic.com" crossOrigin=""/>
