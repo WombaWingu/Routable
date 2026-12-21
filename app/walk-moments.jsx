@@ -14,6 +14,7 @@ import { minutesLabel } from "../lib/directions.mjs";
 import { FIND_RADIUS_M, checkFind, saveFound, shrinkPhoto } from "../lib/finds.mjs";
 import { PhotoCredit } from "./photo-credit";
 import { RouteSketch } from "./route-list";
+import { ReplayButton } from "./replay-button";
 
 // "How a walk works": opened from the walk page's link or the ? while walking, never in the way of Start walk.
 // The first walk on a device explains itself in place instead (a hint line at the first stretch and first stop).
@@ -192,7 +193,7 @@ const SAVED = {
   offline: "It goes to your account when you’re back online.",
 };
 
-export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null, savedWhere = "device", onRetrySave }) {
+export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null, savedWhere = "device", onRetrySave }) {
   const [skipAsk, setSkipAsk] = useState(false);
   const favorite = walk.stops.find(stop => stop.name === pick) ?? null;
   const seen = walk.stops.filter((_, index) => !skipped.includes(index)); // a skipped stop can't be your favorite
@@ -213,6 +214,8 @@ export function FinishCard({ walk, skipped = [], stats, took, pick, onPick, find
         {savedWhere !== "saving" && <Icon name="check" size={14}/>}<span>{["trying", "failed", "offline"].includes(savedWhere) && `Saved ${keptHere()}. `}{SAVED[savedWhere] ?? SAVED.device}</span>
         {savedWhere === "failed" && onRetrySave && <button type="button" className="inline-link" onClick={onRetrySave}>Try again</button>}
       </p>
+      {/* the walk, told back: right after what it added up to, before the favorite question */}
+      {onReplay && <ReplayButton walk={walk} onReplay={onReplay}/>}
     </div>
     {favorite
       ? <div className="finish-favorite">

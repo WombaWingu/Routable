@@ -43,7 +43,7 @@ export default function FeedCardsDev() {
       {cards.map(share => <li key={share.id}>
         <ShareCard share={share} mine={false} avatar={avatars[share.id]} photo={photos[share.photo_path] ?? null} saved={saved.has(share.id)}
           onSave={async () => setSaved(old => { const next = new Set(old); next.has(share.id) ? next.delete(share.id) : next.add(share.id); return next; })}
-          onWalkThis={() => {}} onUnshare={noop} onReport={noop} onBlock={noop} onUnfriend={noop}/>
+          onWalkThis={() => {}} onReplay={() => {}} onUnshare={noop} onReport={noop} onBlock={noop} onUnfriend={noop}/>
       </li>)}
     </ol>
   </main>;

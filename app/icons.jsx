@@ -24,6 +24,7 @@ const paths = {
   chevronUp: <path d="m6 15 6-6 6 6"/>,
   chevronRight: <path d="m9 6 6 6-6 6"/>,
   calendar: <><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4m7-4v4"/></>,
+  share: <path d="M12 15V4m-4.5 4.5L12 4l4.5 4.5M6 12v6.5a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5V12"/>,
   download: <path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>,
   bike: <><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5 3-7.5M8 6h3m4 0h2l-2 3"/></>,
   straight: <path d="M12 20V5M6 11l6-6 6 6"/>,
@@ -43,6 +44,9 @@ const paths = {
   snow: <path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>,
   bridge: <path d="M2 17h20M4 17v-4a8 8 0 0 1 16 0v4M8 17v-5.5M12 17v-7M16 17v-5.5"/>,
   star: <path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6-4.5-4.2 6.1-.7L12 3Z"/>,
+  play: <path d="M8 5.5v13a.6.6 0 0 0 .9.5l10.2-6.5a.6.6 0 0 0 0-1L8.9 5a.6.6 0 0 0-.9.5Z"/>,
+  pause: <path d="M8.5 5.5v13M15.5 5.5v13"/>,
+  replay: <><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/></>,
   train: <><rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4"/><circle cx="9.5" cy="14" r=".6"/><circle cx="14.5" cy="14" r=".6"/></>,
 };
 

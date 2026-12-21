@@ -266,6 +266,124 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
 
+### Op 70 · 2026-12-21 · Journey Replay finalization: honest history, friends' replays, postcards (`feat/journey-replay`, not pushed, not deployed)
+
+**Asked:** the user's finalization brief: historical accuracy, an audit of the motion brief against the code, the social journey end to end, a postcard preview with optional date, recordings of realistic scenarios, one targeted independent review, validation (performance, interruption, offline, reduced motion, accessibility, browsers, the production retry), regression tests and these docs. One lead, one reviewer; no new research; no deploy.
+
+**Built** (commits `93b8d9d` and the review-fix commit after it, on top of the checkpoint `4df0a69`):
+- **Honest history.** A replay says what kind each thing is:
+  - Stops reached ("4 stops"), or planned ("4 stops planned", drawn as rings, "Stop 2 · on the plan"). Planned covers an older finish that kept only a count and a walk with friends that was marked walked; the notes give the right reason for each.
+  - A walk logged by hand counts as reached, without the log's filler notes.
+  - Distance is "planned route" (a logged walk: "route"; a stops-only line: "about … stop to stop").
+  - Each photo says "Taken here" or "Somewhere on the way to …".
+  - The rest is in "How this replay was drawn" under the end's buttons.
+  - Profile and past-walk cards now show the stops reached and "Est. time" (it was "Walking", a plan estimate shown as if measured).
+  - Your Boston counts only the neighborhoods of stops reached.
+- **The social journey.** "Replay the walk" on a friend's Feed card replays the share alone (`storyFromShare`): its stops in order, the day it was shared and its one photo, if any. No Supabase or Google call, nothing of the viewer's mixed in, no postcard; it ends on Watch again and Walk this. A share now carries only the stops reached (before, a skipped stop went out to friends as part of the walk).
+- **Postcards.** "Make a postcard" opens a preview, with "Show the date" off by default (the date only, never the part of the day), then Share or Save image, or Back. Two compositions: photos in a row under the whole walk, or the walk large with its first and last stops named. The city's other walks show faintly behind.
+- **The ending:**
+  - The camera eases the walk into the space above the end panel, and re-measures it on rotation and when the notes open.
+  - The pins fade into the roll, and the title moves into the panel instead of blinking.
+  - A tap on the walk, or Space or an arrow key on a control, no longer restarts the replay.
+- **Motion elsewhere.** Audit against the original brief:
+  - Discovery: shimmer loaders, photo arrivals and the place card's in/out already existed. Lists stay still on purpose (they are seen many times a day).
+  - Saving: heart pop. Active walking: nav banner, arrival toast and photo. Completion: finish rise, roll develop. Photography: snap-in. Microinteractions: press scale.
+  - All of these were already done and are only tokenised here.
+  - New in this op: the Feed's shared walks arrive with a short capped stagger.
+  - The reviewer's view stands: outside the replay and the Feed this branch adds tokens, not new motion.
+- **Small fixes:**
+  - A failed fetch of the city lines is no longer remembered for the session.
+  - The replay clips rather than scrolls.
+  - Captions wrap at 320 px with 200% text, and map names leave the caption band and the top controls.
+  - The postcard covers the map.
+
+**Recordings (lead, mocked, Chromium):**
+- Five scenarios were filmed with a frame at every beat: photo-rich at sunset, no photos, an older finish, a logged walk, and reduced motion.
+- What they showed and what was done:
+  - The ending lost the walk behind the panel: fixed.
+  - Three lines of notes outweighed the ending: folded into one disclosure.
+  - Prints covered the walk on the ending and on the postcard: fixed.
+  - The opening, the stop cards, photo development and the photo-free postcard held up.
+- Not filmed: a walk of more than 8 stops (unit-tested pacing only) and a signed-in Share from the replay.
+
+**Independent review** (`routable-critical-reviewer`, read-only, mock Google, 17 Playwright scenarios, range `d9b072c..93b8d9d`):
+- 2 blockers:
+  - Your Boston counted the neighborhood of a skipped stop.
+  - A walk logged by hand showed as "planned" and gave a false reason.
+- 9 should-fix: card stats contradicting the replay; a tap at the end restarting it; Space on the notes or the date box restarting it; the end not re-framed on rotation; prints over the walk at the end; the title blinking; captions overflowing at 320 px; the photo postcard hiding the walk; "route" read as walked.
+- 8 nits.
+- Fixed: both blockers, all 9 should-fix (S9 by wording: "planned route", with the note in the disclosure), and nits N1, N2, N3, N5, N6 and the docs drift (N8), each blocker and input fault with a test.
+- Left open:
+  - N4: system Back with the postcard open closes the whole replay.
+  - N7: a stop label can touch the line on the photo-free postcard.
+  - Landscape: no room above the panel, so the walk stays behind it.
+  - The Feed card's extra "Replay the walk" row (opinion O2).
+- What held up:
+  - Privacy: a friend's replay made no Supabase calls.
+  - Performance: 16–18 ms frames at 6× CPU slowdown; tap to paint 72 ms.
+  - Control: 40 rapid key presses clean; focus return and Escape layering correct.
+  - Accessibility: axe clean at 320×568 with 200% text across the opening, a stop, a photo, the end, the notes and the postcard.
+  - Cost: zero Google requests.
+- Scores before the fixes: reliability 2, accessibility 2, visual 2, relevance 2, emotional 2, privacy/cost/performance 3. Not re-scored.
+
+**Tests and checks (lead, mocked, 20 Dec):**
+- `npm test` 330/330 plus hook guards 7/7. New: legacy, logged and marked stops; shared stories; reached-only shares; Your Boston and skipped stops.
+- `e2e/replay.spec.mjs` 8/8. New:
+  - A walk finished signed in, with a stop skipped, is shared with friends: the stored share has only the projection's fields and the stops reached. A second phone as the friend opens it from the Feed and replays it, and their phone fetches none of the owner's photos, history or other walks.
+  - At the ending, a tap and Space on the notes or date box never restart the replay; Escape leaves the postcard first.
+- Full `npm run e2e` 264/264 after the review fixes, and `next build --webpack` passes.
+- **Failed-load retry in production:** the static export of `next build --webpack`, served locally. The replay chunk was blocked, the message showed and the page stayed; then, back online, the next tap requested the chunk again and the replay opened. The bug this checked for does not occur in production.
+- Replay chunk in production: 18 KB, 7 KB gzipped, loaded only when a Replay button mounts.
+
+**Privacy:**
+- `completion.walked` adds the stops reached (name, point, placeId) to each finish, in the owner-only profile row. The existing RLS is assumed and was not re-tested.
+- Shares send fewer stops than before, never more.
+- The postcard is made on the phone. It carries the date only if asked, never the time of day.
+
+**Not verified, needs you:**
+- On a physical iPhone and Android phone: smoothness, Safari's view transition and `<dialog>`, the postcard's share sheet with a file, Android Back, landscape.
+- Signed in, against the real Supabase: Share from a replay, a friend's Feed card and its replay between two real accounts, logged-walk photos, `walked` syncing between devices.
+- VoiceOver and TalkBack: the live caption and the slider's value.
+- WebKit and Firefox: only Chromium is installed here, and downloading the others needs your yes.
+
+**Decisions for you** (each set to the recommended default for now):
+1. Do stops logged by hand count as reached? Set to yes.
+2. Distance wording: "2.2 mi planned route" with "not a GPS track" in the disclosure. The alternative is to show that note without opening anything.
+3. On the photo postcard, the walk leads and the photos sit under it.
+4. Is "Stop 2" (no "of 4") right? It follows the "no x of y" rule.
+5. Motion outside the replay: tokens and the Feed only on this branch. Should a separate motion pass follow?
+
+**Status:** developed and committed on `feat/journey-replay`. Not pushed, not deployed, not observed in use.
+
+### Op 69 · 2026-12-20 · Motion tokens and Journey Replay (`feat/journey-replay`, committed as `4df0a69`, not deployed)
+
+**What:** the motion design brief. Developed in the worktree `../Routable-replay` on `feat/journey-replay`, cut from `feat/ontheway` at `d9b072c`. Nothing is committed, pushed or deployed; no database, Auth or Google change.
+
+- **Motion system.** Duration tokens on `:root` (`--dur-instant`/`--dur-exit` 150, `--dur-quick` 160, `--dur-base` 200, `--dur-moderate` 280, `--dur-large` 340, `--stagger` 50) and `--ease-in-out`, with `app/motion.js` as the JavaScript copy (`DUR`, `EASE`, `reducedMotion()`, `viewTransition()`). 96 exact-value swaps in `app/styles.css` (no value changed; the reviewer re-checked by script) and the sheet's Web Animations in `app/page.jsx`. A design-rules test fails if CSS and JS drift.
+- **Journey Replay** (`lib/replay.mjs`, `app/journey-replay.jsx`, `app/replay-button.jsx`): a finished walk retold in five parts (opening, departure, exploration, discovery, reflection) and kept (Watch again, Share with friends through the existing share sheet, Save as a postcard). Reached from the finish card, a past walk, a walked plan and Profile's activity cards. Every frame is a pure function of time, so pause, scrub, chapters, replay and reduced motion share one path. Drawn from the app's own lines: no tiles, no Google calls. DESIGN.md › Motion › Journey Replay has the rules.
+- **Honesty:** the line is the planned route and says so ("not a GPS track"; "drawn stop to stop" for friends' walks). No duration, pace or steps. New finishes keep the stops they visited (`completion.walked`, a new field in the profile JSON, merged by id like the rest). Photos now carry the walk session's id, so a finish gets exactly its own. A logged walk or a friends' walk shows the day, not an invented time of day.
+
+**Independent review** (`routable-critical-reviewer`, read-only, mock Google). Found 2 blockers and 11 more:
+- Blockers: Watch again stopped dead (a null scrubber ref at the end), and a failed chunk load replaced the page with an error.
+- Honesty: skipped stops were named and counted; logged and friends' walks got an invented time of day; photos were dropped after a resume, or borrowed from an attempt ended earlier.
+- Navigation and access: Escape closed Profile too; the end panel covered Close at 200% text and in landscape; focus fell to the page; reduced motion still moved two captions.
+- Visual: print frames were sized from the viewport; map names sat between the ending's words; the first open missed its view transition; postcard taps could repeat.
+
+All of these are fixed, each blocker and honesty fault with a regression test. The two left open: whether the postcard should carry the day (your call), and screen-reader verbosity (untested, see below).
+
+**Tests (lead, mocked, 20 Dec):** `npm test` 326/326 plus hook guards 7/7, including 12 replay tests. `e2e/replay.spec.mjs` 6/6: Watch again plays; pause holds; End, Back and Escape; rapid open and close; reduced motion holds a still frame and passes axe in light; a skipped stop is never named; a failed chunk leaves the page and says so. Full `npm run e2e` 262/262 (the first full run after the fixes failed 22: the Replay button's spoken name contained the walk's title, so anything finding the walk by its title found two buttons; the title is now the button's description) and `next build --webpack` pass. Checked by eye at 390×664, 320×568, 320×568 at 200% text, 844×390 and 1024×768. No Google request in a full walk plus replay (reviewer).
+
+**Performance:** the replay is a ≈13 KB lazy chunk fetched when a Replay button mounts. One rAF loop while playing and visible; React renders once per beat. Median frame 16 ms at 6× CPU slowdown in headless Chromium (reviewer). Not measured on a phone.
+
+**Not verified:**
+- Physical iPhone and Android: frame cost, Safari's view transition, the postcard share sheet, Android Back.
+- Screen readers: the live caption and the slider's value may both speak each beat.
+- Signed-in Share from the replay, and logged-walk photos from Supabase (blocked offline).
+- Retrying after a failed load: Turbopack dev remembers the failed chunk; webpack production should retry it, but that is untested.
+- Old finishes: they recorded only a stop count. One that skipped a stop still shows all the walk's stops, as Profile already does.
+
+**Status:** developed and committed on `feat/journey-replay` (`4df0a69`, the checkpoint the user asked for), not pushed, not deployed, not observed in use. Superseded in parts by Op 70.
+
 ### Op 68 · 2026-12-21 · QA's second pass: ready for an internal analytics-on deploy once m2 is applied
 
 **The quality engineer** re-tested the fixes (`13dfba2..3719864`), mocked throughout.
