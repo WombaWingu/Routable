@@ -84,6 +84,7 @@ test("a card opens into its walk; Back returns to the same place in the Feed", a
   await walk.getByRole("button", { name: "Open Old North Church" }).click(); // one place, over the walk
   await expect(page.locator("dialog[open]").last()).toContainText("Old North Church");
   await page.goBack();
+  await expect(page.locator("dialog[open]")).toHaveCount(1); // the place has gone: the walk was there under it all along
   await expect(walk).toBeVisible();
   await page.goBack();
   await expect(walk).toHaveCount(0);

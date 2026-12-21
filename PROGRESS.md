@@ -15,7 +15,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | Code | Live: `747f9bf` on `feat/ontheway` (Op 71, Journey Replay): Journey Replay, friends' replays and postcards, on top of `ca3b7c6` (Op 63), which has the sheet's shade, no bounce and Google's spot icons from zoom 16 (Op 62), all the P0 fixes (Op 49), the new name and address (Op 50), the fix for QA's two delete faults (Op 52), the theme-color tag (Op 56) and the strip that colours the iPhone's status bar (Op 59). `feat/phase1-engagement` is level with `feat/ontheway`. Sync and analytics are on `feat/p0-sync`, which has the live release merged in, Journey Replay included (Op 72). Pushed to GitHub, all but `main` (Op 58; Journey Replay's commits by mistake, Op 72) |
 | On a branch, not live | `feat/experience`: craft, Your Boston, Me, Settings, the social layer (off) and the new logo with its opening (Ops 73 to 77). Not merged, pushed or deployed |
 | Tests | On `feat/p0-sync` with Journey Replay merged in (`01dc341`, Op 72): `npm test` 712/712, hook guards 7/7, `npm run e2e` 462/462 and the build pass (lead, mocked, 21 Dec). At the live `747f9bf`: `npm test` 330/330 and 7/7, `npm run e2e` 264/264 and the build pass (Op 70 and 71, Journey Replay). At `ca3b7c6` (Op 62): `npm test` 313/313, hook guards 7/7, `npm run e2e` 256/256 and the build pass (lead, mocked, 20 Dec). At `13aaffa` (the status-bar strip): `npm test` 312/312, hook guards 7/7, `npm run e2e` 256/256 and the build pass (lead, mocked, 20 Dec, Op 59). At `09517cb` (the theme-color tag): `npm test` 312/312, hook guards 7/7, `npm run e2e` 252/252 and the build pass (lead, mocked, 20 Dec, Op 56). At `aa1925b`, the live release: the same suites (249/249 e2e), QA's delete matrix (294 cases) and its own checks (390 of 391; the one miss passed alone) pass too (Op 53) |
-| Deployed | **https://ontheway.one**: the build of `747f9bf` (Journey Replay merged), Cloudflare version `013251e6`, 21 Dec (Op 71, Journey Replay). Every file checked against the build. Undo: `wrangler rollback 08ac63e6-00e2-4099-9c87-3d5d292ba4ed`. No database change. The old address stays off (decision 26) |
+| Deployed | **https://ontheway.one**: `d59b99b` (`main`, sync and analytics with both switched off or not connected), Cloudflare version `2bd49433`, 21 Dec 03:53 UTC, published by Cloudflare itself when pull request 11 was merged (Op 78). It lacks Journey Replay and the iPhone status-bar strip, which version `013251e6` (Op 71) had. No database change. The old address stays off (decision 26) |
 | Real world | The user opened ontheway.one on their phone after the deploy, and Google's map showed, with its logo (20 Dec, Op 55). No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
@@ -268,6 +268,20 @@ Product, privacy and cost (after wave 2's directions and specs):
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
 
 **Numbering:** two sessions wrote here at once on 20–21 December, so Op 69, 70 and 71 were each used twice: once for Journey Replay and once for analytics. The titles say which. The five entries of the experience branch were written as Op 72 to 76 and became 73 to 77 when it was merged.
+
+### Op 78 · 2026-12-21 · Experience branch merged; the deploy stopped before upload
+
+**Asked:** "Yes, deploy it": merge `feat/experience` and deploy it with the social features off.
+
+- **Merged** into `feat/ontheway` (`e4a9f40`). Only this file clashed. Built in the main checkout with production's settings: the same Supabase address, Google key and switches as before, social and legal pages off, the developer pages taken out, no change of addresses. Opened locally with every outside request refused: no page errors.
+- **Not uploaded.** `wrangler deployments list` named a version this file didn't know. Merging pull request 11 into `main` made Cloudflare build and publish `main`. So:
+  - Journey Replay, the postcards and the iPhone status-bar strip have been off the live site since 21 Dec 03:53 UTC;
+  - starts and finishes of walks aren't recorded: `main` replaced `walk_events` with usage data, which is off in that build and whose tables aren't in production's database;
+  - uploading this build would take `main`'s changes off the site, and the next merge to `main` would take this build off again.
+- **Production's database:** unchanged, 20 migrations (read-only check). None of the six waiting ones is applied.
+- **Evidence (lead, mocked, on the merged code):** `npm test` as in Op 77; main browser suite 286/286; social suite 17 of 18: one test pressed Back twice before the first layer had closed. It passed 8 of 8 repeats, and now waits. Two Backs within milliseconds still close only one layer.
+
+**Next:** the owner chooses: join `main` and this branch, test, then deploy; or deploy this branch as it is.
 
 ### Op 77 · 2026-12-21 · Brand identity and opening: City Thread (`feat/experience`, not merged, not deployed)
 
