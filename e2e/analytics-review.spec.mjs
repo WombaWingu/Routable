@@ -383,9 +383,8 @@ test.describe("320×568 with 200% text", () => {
     const { server } = await usageServer(page);
     await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; }));
     await page.goto("/");
-    await page.mouse.move(160, 300);
-    for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 300);              // Welcome is longer than the window at 200%
-    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    // Welcome is longer than the window at 200%. Not by wheel: its steps land a frame or more later, some of them on the next page
+    await expect.poll(() => page.evaluate(() => { scrollTo({ top: 1200, behavior: "instant" }); return scrollY; })).toBeGreaterThan(100);
     await page.getByRole("button", { name: "See the walks" }).click();
     await expect(page.locator("#what-now-title")).toBeAttached();
     await page.waitForTimeout(800);                                         // the sheet has come to rest
