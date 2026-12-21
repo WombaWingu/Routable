@@ -29,9 +29,9 @@ async function started(page, server, count = 1) {
 const guest = page => page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
 const planToday = (page, day = DAY) => page.addInitScript(today => { if (!localStorage.getItem("routable-profile"))
   localStorage.setItem("routable-profile", JSON.stringify({ plans: [{ walkId: "esplanade-sunset-loop", day: today, startMin: 900 }] })); }, day);
-// Profile's area chips are left out: their aria-controls names a panel that exists only once one is open (N2, pinned below)
+// Profile's area chips are checked too: their aria-controls is there only while #area-panel is (N2, fixed)
 const axe = async page => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-  .exclude(".leaflet-tile-pane").exclude(".map-tiles").exclude('[aria-controls="area-panel"]').analyze()).violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")}`);
+  .exclude(".leaflet-tile-pane").exclude(".map-tiles").analyze()).violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")}`);
 /** recommendation_acceptance_weekly's join: an open from a recommendation, then a start of the same walk_id later in the same app open. */
 const accepted = events => events.filter(o => o.name === "walk_opened" && ["suggestion", "discover"].includes(o.props.source)
   && events.some(s => s.name === "walk_started" && s.session_id === o.session_id && s.props.walk_id === o.props.walk_id && s.seq > o.seq));
@@ -529,9 +529,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }
 }
 
 // ---- new: not in this range, found by AC-39's axe run ---------------------------------------------------------------------
-const defect = why => test.fail(process.env.QA_SHOW_DEFECTS !== "1", why);
 test("N2 Profile's area chips: aria-controls names #area-panel, which is only in the page once an area is open (axe aria-valid-attr-value)", async ({ page }) => {
-  defect("N2: the closed area chips point aria-controls at an element that doesn't exist (pre-existing, 0485d50)");
   await usageServer(page);
   await alreadyTold(page);
   await page.addInitScript(() => { localStorage.setItem("routable-guest-mode", "1"); if (!localStorage.getItem("routable-profile")) localStorage.setItem("routable-profile",
@@ -539,7 +537,12 @@ test("N2 Profile's area chips: aria-controls names #area-panel, which is only in
       miles: 1.2, minutes: 30, stops: 3, path: [] }] })); });
   await page.goto("/");
   await nav(page).getByRole("button", { name: "Profile" }).click();
-  await expect(page.locator('[aria-controls="area-panel"]').first()).toBeVisible();
-  const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).include('[aria-controls="area-panel"]').analyze()).violations.map(v => v.id);
-  expect(found).toEqual([]);
+  const chips = page.locator(".area-names button");
+  await expect(chips.first()).toBeVisible();
+  const check = async () => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).include(".area-names").analyze()).violations.map(v => v.id);
+  expect(await check()).toEqual([]);                                                   // closed: no panel, so no aria-controls
+  await chips.first().click();
+  await expect(page.locator("#area-panel")).toBeVisible();
+  await expect(chips.first()).toHaveAttribute("aria-controls", "area-panel");          // open: it names the panel that's there
+  expect(await check()).toEqual([]);
 });

@@ -127,7 +127,7 @@ function YourBoston({ completions, walks, onOpenWalk }) {
     {areas.length > 0 && <>
       <p className="your-boston-lede">Walked in {areas.length === 1 ? "one neighborhood" : `${areas.length} neighborhoods`}</p>
       <ul className="area-names">{areas.map(item => <li key={item.name}>
-        <button type="button" className="chip chip-tag" aria-pressed={openArea === item.name} aria-controls="area-panel"
+        <button type="button" className="chip chip-tag" aria-pressed={openArea === item.name} aria-controls={area ? "area-panel" : undefined}
           onClick={() => setOpenArea(openArea === item.name ? null : item.name)}>{item.name}</button>
       </li>)}</ul>
       {area && <div id="area-panel" className="area-panel" role="region" aria-label={area.name}>
