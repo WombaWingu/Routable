@@ -603,13 +603,28 @@ test("AC-13: a walk link that can't open: its status line shows, the usage line 
   expect(logged(server)).toBe(0);
 });
 
-test("AC-14: switched off, or storage that refuses writes: no line, nothing queued or sent", async ({ page }) => {
+/** Every key usage data keeps in this browser. */
+const usageKeys = page => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("rt2:")).sort());
+/** Pick a place, open its first walk and start it: the walk whose id is keyed (review W-7). */
+async function startSuggested(page) {
+  await page.getByRole("button", { name: "Pick a place" }).click();
+  await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.locator(".start-here").getByRole("button", { name: /^To / }).first().click();
+  await page.locator("#sheet .plan-bar").getByRole("button", { name: "Start walk" }).click();
+  await expect(page.getByRole("button", { name: /^I’m here$/ })).toBeVisible();
+  await page.waitForTimeout(500);                                          // the start's walk_id is worked out after the tap
+}
+
+test("AC-14: switched off, or storage that refuses writes: no line, nothing queued or sent, and a suggested walk keeps no new key (review V-3)", async ({ page }) => {
   const { server } = await usageServer(page);
   await page.addInitScript(() => localStorage.setItem("rt2:analytics", "off"));
   await newGuest(page);
   await page.waitForTimeout(1500);
   await expect(notice(page)).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("rt2:analytics:q"))).toBeNull();
+  await startSuggested(page);
+  expect(await usageKeys(page)).toEqual(["rt2:analytics"]);
   expect(logged(server)).toBe(0);
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem("routable-guest-mode", "1"); });
   await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });
@@ -627,8 +642,26 @@ test.describe("AC-14 in Europe", () => {
     await page.waitForTimeout(1500);
     await expect(notice(page)).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem("rt2:analytics:q"))).toBeNull();
+    await startSuggested(page);
+    expect(await usageKeys(page)).toEqual([]);                             // not the key to a suggested walk's id either (review V-3)
     expect(logged(server)).toBe(0);
   });
+});
+
+test("AC-14 before the first-launch line was seen: a suggested walk opened and started keeps no new key and sends nothing; its open and start share an id (review V-3)", async ({ page }) => {
+  const { server } = await usageServer(page);
+  // the line never gets its second: this browser doesn't keep that it was seen
+  await page.addInitScript(() => { const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) { if (key === "rt2:analytics:told") throw new DOMException("full", "QuotaExceededError"); return set.call(this, key, value); }; });
+  await newGuest(page);
+  const before = await usageKeys(page);
+  expect(before).toEqual(["rt2:analytics:q", "rt2:install"]);               // what waits for the line: the app open
+  await startSuggested(page);
+  expect(await usageKeys(page)).toEqual(before);
+  const waiting = await page.evaluate(() => JSON.parse(localStorage.getItem("rt2:analytics:q")).map(entry => entry.e).filter(event => /^walk_(opened|started)$/.test(event.name)));
+  expect(waiting.map(event => event.name)).toEqual(["walk_opened", "walk_started"]);
+  expect(waiting[1].props.walk_id).toBe(waiting[0].props.walk_id);
+  expect(logged(server)).toBe(0);
 });
 
 test("AC-17: reduced motion: only opacity changes on the line, and the chevron turns without a transition", async ({ page }) => {
@@ -797,7 +830,7 @@ test("other events: the list is browsed once with its suggestions, the Feed open
   await expect.poll(async () => named(await recorded(page, server), "memory_viewed").length).toBe(1);
   const events = await recorded(page, server);
   expect(named(events, "walks_browsed")).toEqual([{ surface: "list", result_count: expect.any(Number), filters_on: false }]);
-  expect(named(events, "suggestions_shown")).toEqual(expect.arrayContaining([{ surface: "right_now", count: expect.any(Number) }]));
+  expect(named(events, "suggestions_shown")).toEqual(expect.arrayContaining([{ surface: "right_now", count: expect.any(Number), via: "view" }]));
   expect(named(events, "feed_opened")).toEqual([{}]);
   expect(named(events, "saved")).toEqual([{ what: "favorite", where: "walk", walk_id: "esplanade-sunset-loop" }]);
   expect(named(events, "plan_saved")).toEqual([{ days_ahead: 1, walk_id: "esplanade-sunset-loop" }]);
