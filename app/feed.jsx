@@ -9,7 +9,8 @@ import { Icon } from "./icons";
 import { ConfirmStep } from "./confirm-step";
 import { sharePhotosOn } from "../lib/features.mjs";
 import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
-import { Avatar, RouteThumb } from "./profile";
+import { Avatar } from "./profile";
+import { RoutePicture } from "./your-map";
 import { RouteSketch, duration } from "./route-list";
 import { shareLinkUrl, shareWalk } from "../lib/share-link.mjs";
 import { isPresetAvatar, profileAvatarUrls } from "../lib/profile-avatar.mjs";
@@ -396,7 +397,7 @@ export function ShareCard({ share, mine, avatar = null, photo, saved, onSave, on
               ref={image => { if (image?.complete && !image.naturalWidth) setPhotoFailed(true); }}/> {/* failed before React was listening */}
             <span className="share-media-route" aria-hidden="true"><RouteSketch walk={{ path: [], stops: share.stops }}/></span>
           </>
-        : <RouteThumb path={share.stops.map(stop => stop.point)}/>}
+        : <RoutePicture path={share.stops.map(stop => stop.point)}/>}
     </div>
     {onReplay && share.stops.length > 1 && <ReplayButton walk={{ path: [], stops: share.stops }} onReplay={onReplay} label="Replay the walk" name={share.title}/>}
     <div className="share-actions">

@@ -237,7 +237,7 @@ test.describe("save and delete, signed in", () => {
 
 test.describe("photos", () => {
   async function toLogDetails(page) {
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
     await page.getByRole("button", { name: "Log a past walk" }).click();
     await page.getByRole("textbox", { name: "Name your walk" }).fill("Harbor loop");
     await page.getByRole("textbox", { name: "1. Starting place" }).fill("Boston Common");
@@ -292,7 +292,7 @@ test.describe("photos", () => {
   test("profile picture: a broken JPEG is refused when picked, Save uploads nothing and keeps the picture you had", async ({ page }) => {
     const sb = await signIn(page);
     await page.goto("/");
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
     await page.getByRole("button", { name: "Edit profile" }).click();
     await page.locator(".profile-avatar-upload input[type=file]").setInputFiles(broken);
     // the lead's O3 call (Op 19): the message names the file, as Log a walk does
@@ -305,7 +305,7 @@ test.describe("photos", () => {
   test("profile picture: a good photo saves as one JPEG upload under the account's folder", async ({ page }) => {
     const sb = await signIn(page);
     await page.goto("/");
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
     await page.getByRole("button", { name: "Edit profile" }).click();
     await page.locator(".profile-avatar-upload input[type=file]").setInputFiles({ name: "me at the pier.png", mimeType: "image/png", buffer: png });
     await expect(page.getByRole("img", { name: "Custom profile preview" })).toBeVisible();
@@ -318,7 +318,7 @@ test.describe("photos", () => {
   test("profile picture: a file that isn't a photo is refused in the words the app uses (photo, not image)", async ({ page }) => {
     await signIn(page);
     await page.goto("/");
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
     await page.getByRole("button", { name: "Edit profile" }).click();
     await page.locator(".profile-avatar-upload input[type=file]").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
     const alert = page.getByRole("alert").filter({ hasText: /\S/ });
@@ -415,7 +415,7 @@ test.describe("copy", () => {
     await page.getByRole("button", { name: "Modify" }).click();
     await read("edit");
     await page.goto("/");
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
     await read("profile");
     await page.getByRole("button", { name: "Edit profile" }).click();
     await read("profile edit");

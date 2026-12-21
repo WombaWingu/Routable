@@ -1,0 +1,24 @@
+"use client";
+
+// The full-screen things open on top of the page (a photo, a neighborhood, someone's profile, a settings page), in the
+// order they opened. Each registers how to close itself, so Back always closes the top one and nothing under it
+// (app/page.jsx counts them as history layers).
+
+import { useEffect, useRef, useSyncExternalStore } from "react";
+
+let stack = [];
+const none = [];
+const watchers = new Set();
+const set = next => { stack = next; for (const watch of watchers) watch(); };
+export const useLayers = () => useSyncExternalStore(watch => { watchers.add(watch); return () => watchers.delete(watch); }, () => stack, () => none);
+
+/** This component is a layer while it's mounted. `close` is what Back does to it. */
+export function useLayer(close) {
+  const latest = useRef(close);
+  latest.current = close;
+  useEffect(() => {
+    const layer = { close: () => latest.current() };
+    set([...stack, layer]);
+    return () => set(stack.filter(item => item !== layer));
+  }, []);
+}

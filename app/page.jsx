@@ -2,10 +2,10 @@
 
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { MapIcon, UserGroupIcon, UserIcon } from "@hugeicons/core-free-icons";
+import { MapIcon, Settings02Icon, UserGroupIcon, UserIcon } from "@hugeicons/core-free-icons";
 import { AuthGate } from "./auth-gate";
 import { BostonMap } from "./boston-map";
-import { usePhotoViewer } from "./photo-viewer";
+import { useLayers } from "./layers";
 import { GOOGLE_CREDITS, GoogleBostonMap, MAP_DRAWN } from "./google-boston-map";
 import { ApiMonitor } from "./api-monitor";
 import { Icon } from "./icons";
@@ -19,7 +19,8 @@ import { PlanEditor } from "./plan-editor";
 import { DayPicker, DayPlan } from "./day-row";
 import { EventsSection } from "./events-section";
 import { afterWord, eventEnd, eventsOnDay, lateNight, walkWhen } from "../lib/my-events.mjs";
-import { ProfilePage, RankPrompt, walkedOn } from "./profile";
+import { MePage, RankPrompt, walkedOn } from "./profile";
+import { SettingsPage } from "./settings";
 import { LogPage } from "./log-page";
 import { FeedPage, ShareSheet, useSocial } from "./feed";
 import { loadFeed, loadLinkShare, otherSide, savedCopy, savedId, shareFromWalk, sharedDay, sharerName, shareToWalk } from "../lib/social.mjs";
@@ -28,7 +29,7 @@ import { walks as fallbackWalks, walkStats } from "./walks";
 import { buildWalkingRoute, googleMapRenders, googleMapsConfigured } from "../lib/google-maps.mjs";
 import { followSteps, legFresh, legKey, legMinutes, legsOf, navSteps, splitPathAtStops, travelTotal } from "../lib/legs.mjs";
 import { NavBanner } from "./nav-banner";
-import { useThemeChoice } from "./theme";
+import { useMotionChoice, useThemeChoice } from "./theme";
 import { compassTarget, takeCue, turnCue, wrongWay, nearStop } from "../lib/heading.mjs";
 import { distanceM, walkMinutes } from "../lib/suggest.mjs";
 import { buzz, canBuzz } from "./haptics";
@@ -145,7 +146,8 @@ export default function Home() {
 
 const LOADING_WALKS = "Loading premade walks…";
 function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null, onLinkUsed = () => {} }) {
-  const [themeChoice, setThemeChoice] = useThemeChoice(); // System / Light / Dark, set in Profile
+  const [themeChoice, setThemeChoice] = useThemeChoice(); // System / Light / Dark, set in Settings
+  const [motionChoice, setMotionChoice] = useMotionChoice(); // System / Less, set in Settings
   const userId = user?.id;
   const [mapFailed, setMapFailed] = useState(false); // Google Maps broke: show the built-in map
   const [routeCatalog, setWalks] = useState(fallbackWalks);
@@ -187,6 +189,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const signupName = user?.user_metadata?.display_name;
   const displayName = userId ? accountName || (typeof signupName === "string" && signupName.trim()) || "You" : guestDisplayName(profile.name);
   const [showProfile, setShowProfile] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [showLog, setShowLog] = useState(false);
   // Friends: a signed-in account only (guests and anonymous sessions have no one to share with)
   const signedIn = supabaseReady && Boolean(userId);
@@ -455,7 +458,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     : routesForMap(previewWalk?.id === selectedWalkId ? [...availableWalks, previewWalk] : availableWalks, view === "detail" ? selectedWalkId : null)
       .map(item => item.id === walkForMap?.id ? walkForMap : item),
   [draftWalk, availableWalks, previewWalk, view, selectedWalkId, walkForMap, selectedCompletion]);
+  /** Show one full page over the map (profile, feed, settings, log), or none: they never stack. */
+  const showPage = useCallback(page => {
+    setShowProfile(page === "profile"); setShowFeed(page === "feed"); setShowSettings(page === "settings"); setShowLog(page === "log");
+  }, []);
   const closeProfile = useCallback(() => setShowProfile(false), []);
+  const closeSettings = useCallback(() => setShowSettings(false), []);
   const closeFeed = useCallback(() => setShowFeed(false), []);
   const mapWalkRef = useRef(mapWalk);
   mapWalkRef.current = mapWalk;
@@ -1305,9 +1313,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Feed or the map) brings you back to it and says so, as Back does.
   function keepWalkOn() {
     if (step == null) return false;
-    setShowProfile(false);
-    setShowFeed(false);
-    setShowLog(false);
+    showPage(null);
     setView("detail");
     setLocationStatus(WALK_STILL_ON);
     collapseSheet();
@@ -1327,9 +1333,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
 
   function openMapScreen() {
     if (!changeRoute(null)) return;
-    setShowProfile(false);
-    setShowFeed(false);
-    setShowLog(false);
+    showPage(null);
     setView("list");
     collapseSheet();
   }
@@ -2081,15 +2085,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const bannerSaysLost = manualTurns && [{ code: 1 }, { code: 3 }, {}].some(error => locationErrorMessage(error) === locationStatus);
   // stepping turns by hand on a walk: Next turn sits in the bar under your thumb, not at the top of the screen
   const nextTurn = manualTurns && walkLeg && navFollow.index < navList.length - 1 ? () => setNavIndex(navFollow.index + 1) : null;
-  const overlay = showProfile || showFeed || undefined;
+  const overlay = showProfile || showFeed || showSettings || undefined;
   const peeking = sheetPeek && (walkPhase === "walking" || walkPhase === "arrived");
   // The browser's Back steps out one layer (a page like Profile, then the editor, then the walk) instead of leaving the
   // site, and an open walk is in the URL (?walk=id), so it can be bookmarked or reopened. Each layer opened pushes one
   // entry; closing a layer in the app pops ours, so Back never has stale entries to wade through. Mid-walk, Back keeps
   // the walk: it's ended with End, never by a stray gesture.
   const sheetOpen = Boolean(daySheetFor || listSheetFor || shareFor || showHowTo); // a sheet or the help is a layer of its own
-  const closePhoto = usePhotoViewer(); // a photo open full screen (app/photo-viewer.jsx): the top layer
-  const layers = (view !== "list" ? 1 : 0) + (view === "edit" ? 1 : 0) + (showProfile || showFeed || showLog ? 1 : 0) + (sheetOpen ? 1 : 0) + (replayFor ? 1 : 0) + (closePhoto ? 1 : 0);
+  const above = useLayers(); // photos, neighborhoods, settings pages… open over the page, the last one on top (app/layers.js)
+  const layers = (view !== "list" ? 1 : 0) + (view === "edit" ? 1 : 0) + (showProfile || showFeed || showLog || showSettings ? 1 : 0) + (sheetOpen ? 1 : 0) + (replayFor ? 1 : 0) + above.length;
   // L1: opened or started something else while a link waited for the account: the link is dropped, so it never takes over.
   const movedOn = layers > 0 || Boolean(placeProfile || picking || build || filters.query.trim());
   useEffect(() => {
@@ -2099,6 +2103,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     dropParam("walk");
     onLinkUsed(userId ?? "guest");
   }, [linkWaiting, movedOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const replayOver = useRef(0); // how many of those layers the replay opened on top of: they wait until it closes
+  if (!replayFor) replayOver.current = above.length;
   const pushedLayers = useRef(0);
   const ignorePop = useRef(false);
   const closeTopLayer = useRef(null);
@@ -2106,10 +2112,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const openWalkRef = useRef(null);
   openWalkRef.current = id => openWalk(id, false, null, "catalogue");
   closeTopLayer.current = () => {
-    if (closePhoto) { closePhoto(); return; }
+    if (above.length && !(replayFor && above.length <= replayOver.current)) { above.at(-1).close(); return; }
     if (replayFor) { setReplayFor(null); return; } // the replay is on top of whatever opened it
     if (sheetOpen) { setDaySheetFor(null); setListSheetFor(null); setShareFor(null); setShowHowTo(false); return; }
-    if (showProfile || showFeed || showLog) { setShowLog(false); setShowProfile(false); setShowFeed(false); return; }
+    if (showProfile || showFeed || showLog || showSettings) { showPage(null); return; }
     if (view === "edit") { cancelEditing(); return; }
     if (step != null) { // say why nothing closed: the walk is ended with End, never by Back
       window.history.pushState({ routable: true }, "", layerHref.current); pushedLayers.current += 1;
@@ -2155,7 +2161,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     }
   }, [layers, view, selectedWalkId]);
 
-  return <main className="app" data-walk={walkPhase ?? undefined} data-sheet={peeking ? "peek" : undefined} data-page={showLog ? "log" : showProfile ? "profile" : showFeed ? "feed" : undefined}>
+  return <main className="app" data-walk={walkPhase ?? undefined} data-sheet={peeking ? "peek" : undefined} data-page={showLog ? "log" : showProfile ? "profile" : showFeed ? "feed" : showSettings ? "settings" : undefined}>
     {/* keyboard: the first Tab stop jumps past the map's controls to the walks */}
     <a className="skip-link" href="#sheet">Skip to the walks</a>
     {/* inert under Profile (a modal page): screen readers and taps skip what it covers */}
@@ -2317,7 +2323,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
               <OpenNowChip on={openNow} later={Boolean(planDay)} onToggle={() => setOpenNow(on => !on)}/>
             </div>}/>}
     </section>
-    {showHowTo && walk && <HowItWorks hasFinds={findsForWalk(FINDS, walk).length > 0} walking={step != null}
+    {showHowTo && (showSettings || walk) && <HowItWorks hasFinds={showSettings || findsForWalk(FINDS, walk).length > 0} walking={step != null} canStart={!showSettings}
       onStart={() => { setShowHowTo(false); advance(); }} onClose={() => setShowHowTo(false)}/>}
     {placeProfile && <PlaceProfile key={placeProfile.placeId} placeId={placeProfile.placeId} fallback={placeProfile.fallback} onWalk={placeProfile.onWalk}
       onClose={closePlace} addLabel={addLabelFor(placeProfile.placeId)} onStart={view === "list" ? startFromPlace : undefined}
@@ -2343,17 +2349,21 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onSave={plan => updateProfile(old => ({ plans: withPlan(upcoming(old.plans), plan), removed: withTombstone(old.removed, `plan:${plan.walkId}`, false) }))}
       onRemove={walkId => updateProfile(old => ({ plans: withoutPlan(old.plans, walkId), removed: withTombstone(old.removed, `plan:${walkId}`, true) }))}
       onClose={() => setDaySheetFor(null)}/>}
-    {showProfile && <ProfilePage profile={{ ...profile, name: displayName }} walks={allWalks} onClose={closeProfile}
-      theme={themeChoice} onTheme={setThemeChoice}
+    {showProfile && <MePage profile={{ ...profile, name: displayName }} walks={allWalks} onClose={closeProfile}
       avatarPath={userId ? accountAvatarPath : profile.avatarPath ?? null}
       avatarUrl={userId ? accountAvatarUrl : presetAvatarSource(profile.avatarPath)} canUploadAvatar={Boolean(userId)}
       onSaveProfile={saveProfileSettings} nameLoading={nameLoading} nameError={nameError}
-      onSignOut={onSignOut} onExitGuest={onExitGuest} savingOuting={savingOuting}
+      signedIn={Boolean(onSignOut)} onExitGuest={onExitGuest} savingOuting={savingOuting}
       onOpenWalk={(id, completionId) => { const opened = openWalk(id, false, completionId, "saved"); if (opened) returnTo.current = "profile"; return opened; }}
       notice={doneNote?.profile ? doneNote : null} onSample={data => updateProfile(data)} onReplay={setReplayFor}
-      savedToAccount={historySynced}
       onListToggle={(listId, walkId) => updateProfile(old => ({ lists: toggleInList(old.lists, listId, walkId) }))}
       onDeleteList={listId => updateProfile(old => ({ lists: removeList(old.lists, listId), removed: withTombstone(old.removed, listId, true) }))}
+      onLogPast={() => showPage("log")} sharedKeys={social.status === "ready" ? social.myShares : null}/>}
+    {showSettings && <SettingsPage client={client} email={user?.email} signedIn={Boolean(onSignOut)} profile={profile} walks={allWalks} onClose={closeSettings}
+      theme={themeChoice} onTheme={setThemeChoice} motion={motionChoice} onMotion={setMotionChoice}
+      onSignOut={onSignOut} onExitGuest={onExitGuest} savingOuting={savingOuting}
+      sharedCount={social.status === "ready" ? social.myShares.size : null} onOpenFeed={() => showPage("feed")} onChangedPeople={social.reload}
+      savedToAccount={historySynced} onHowItWorks={() => setShowHowTo(true)} buzzOn={buzzOn} onBuzz={toggleBuzz}
       onForgetTaste={category => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, off: [...new Set([...(old.taste?.off ?? []), category])] },
         removed: withTombstone(old.removed, `taste:${category}`, false) }))}
       onUnhideAll={() => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, notFor: [] },
@@ -2369,8 +2379,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         const guestId = !signedIn && supabaseReady ? (await client?.auth.getSession())?.data?.session?.user?.id ?? null : null;
         const resetAt = await deleteHistory(signedIn || guestId ? client : null, userId ?? guestId, { account: signedIn });
         setProfile(old => ({ ...emptyProfile(), name: old.name, owner: old.owner, avatarPath: old.avatarPath, resetAt }));
-      }}
-      onLogPast={() => { setShowProfile(false); setShowLog(true); }} sharedKeys={social.status === "ready" ? social.myShares : null}/>}
+      }}/>}
     {showFeed && <FeedPage client={client} me={userId} social={social} guest={!signedIn} onClose={closeFeed}
       onSignIn={onExitGuest ?? null} onWalkThis={walkThis} savedIds={savedIds} onSave={saveForLater}
       picks={routablePicks(catalogWalks, { done: completedIds })} onOpenWalk={id => openWalk(id, false, null, "feed")}
@@ -2410,22 +2419,26 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         onShare={social.status === "ready" && replayOf ? () => { setReplayFor(null); setShareFor({ walk: replayOf, completion }); } : null}/></Suspense></ReplayBoundary>;
     })()}
     <div hidden={!showLog}><LogPage visible={showLog} sharedRoutes={sharedRoutes} onLog={logPreviousExcursion}
-      onClose={() => { setShowLog(false); setShowProfile(true); }}/></div>
+      onClose={() => showPage("profile")}/></div>
     <nav className="bottom-nav" aria-label="Primary navigation">
-      <button type="button" className="bottom-nav-button" aria-current={!showProfile && !showLog && !showFeed ? "page" : undefined}
+      <button type="button" className="bottom-nav-button" aria-current={!showProfile && !showLog && !showFeed && !showSettings ? "page" : undefined}
         onClick={openMapScreen}>
         <HugeiconsIcon icon={MapIcon} size={22}/><span className="bottom-nav-label">Map</span>
       </button>
-      {/* Map | Feed | Profile. Starting a walk lives on Map; logging a past one lives in Profile's Activity. */}
+      {/* Map | Feed | Me | Settings. Starting a walk lives on Map; logging a past one lives in Me, beside your journeys. */}
       {feedOn && <button type="button" className="bottom-nav-button" aria-current={showFeed ? "page" : undefined}
           aria-label={friendRequests > 0 ? `Feed, ${friendRequests} friend ${friendRequests === 1 ? "request" : "requests"} waiting` : undefined}
-          onClick={() => { setShowLog(false); setShowProfile(false); setShowFeed(true); }}>
+          onClick={() => showPage("feed")}>
           <HugeiconsIcon icon={UserGroupIcon} size={22}/><span className="bottom-nav-label">Feed</span>
           {friendRequests > 0 && <span className="nav-count" aria-hidden="true">{friendRequests > 9 ? "9+" : friendRequests}</span>}
         </button>}
       <button type="button" className="bottom-nav-button" aria-current={showProfile || showLog ? "page" : undefined}
-        onClick={() => { setShowLog(false); setShowFeed(false); setShowProfile(true); }}>
-        <HugeiconsIcon icon={UserIcon} size={22}/><span className="bottom-nav-label">Profile</span>
+        onClick={() => showPage("profile")}>
+        <HugeiconsIcon icon={UserIcon} size={22}/><span className="bottom-nav-label">Me</span>
+      </button>
+      <button type="button" className="bottom-nav-button" aria-current={showSettings ? "page" : undefined}
+        onClick={() => showPage("settings")}>
+        <HugeiconsIcon icon={Settings02Icon} size={22}/><span className="bottom-nav-label">Settings</span>
       </button>
     </nav>
     {process.env.NODE_ENV !== "production" && <ApiMonitor/>}

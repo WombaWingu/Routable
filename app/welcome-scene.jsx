@@ -6,6 +6,7 @@
 // frame; without WebGL the harbor gradient stays, so there is never an empty band.
 
 import { useEffect, useRef } from "react";
+import { reducedMotion } from "./motion";
 
 const SCALE = 150;          // scene units per degree of latitude: the city spans about 18 units
 const MAX_DPR = 2;
@@ -14,7 +15,7 @@ export function WelcomeScene() {
   const box = useRef(null);
   useEffect(() => {
     if (navigator.connection?.saveData) return;
-    const still = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const still = reducedMotion();
     let teardown = () => {}, cancelled = false;
     Promise.all([
       import("three"), import("three/examples/jsm/lines/Line2.js"), import("three/examples/jsm/lines/LineMaterial.js"),

@@ -8,7 +8,9 @@ export const EASE = {
 };
 export const DUR = { instant: 150, exit: 150, quick: 160, base: 200, moderate: 280, large: 340, stagger: 50 };
 
-export const reducedMotion = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+/** Whether to hold movement back: the phone's own setting, or "Less motion" in Settings (lib/motion-choice.mjs). */
+export const reducedMotion = () => globalThis.document?.documentElement.dataset.motion === "reduce"
+  || Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
 /** Run a DOM update as a view transition where the browser has them and motion is on; otherwise just run it. */
 export function viewTransition(update) {

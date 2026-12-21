@@ -266,6 +266,20 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
 
+### Op 73 · 2026-12-20 · Experience checkpoint B: Your Boston, Me and Settings (`feat/experience`, not merged, not deployed)
+
+**Asked:** checkpoint B of the brief in Op 72: a personal, growing journal of the city, Profile renamed to Me, and a dedicated Settings.
+
+- **Your Boston:** a hand-drawn map of the city (harbor, Charles, parks, bridges, main streets, from real coordinates checked against map tiles). A neighborhood's picture appears once you've reached a stop there. Routes walked are drawn between them. Each neighborhood opens its own page: when you first walked it, your walks there, your photographs, a few more to try. Looked at with 0, 1, 3, 6, 12 and 50 walks.
+- **Me:** name and picture, the map, neighborhoods, photographs as a scrapbook page, journeys with a drawn route and their replay, what's saved or planned, lists, badges, months. Route pictures here, on walk pages and in the Feed are now drawn. Before, each card loaded its own real Google map, which is billed.
+- **Settings** (nav is now Map, Feed, Me, Settings): password, sign out here or everywhere else, color, less motion, what's private, location facts, what ontheway has learned, buzz at turns, blocked people with a way to unblock, download, delete history, how a walk works, credits. Contact appears only with `NEXT_PUBLIC_SUPPORT_EMAIL`, legal pages only with `NEXT_PUBLIC_LEGAL=on`.
+- **Less code to ship:** the old Profile cover and its two libraries (`lenis`, `vanta`) are gone.
+- **Evidence (lead, mocked):** `npm test` 338/338, hook guards 7/7, `npm run e2e` 278/278 with 7 new tests (`e2e/me.spec.mjs`: only walked neighborhoods appear, a skipped stop doesn't count, one Back per layer, less motion survives a reload, axe in light and dark, 320px).
+- **Not verified:** changing a password and signing out other devices against a real account; the look of real photographs; a real phone.
+- **Database, deployment:** nothing changed. The blocked list shows names only once checkpoint C's migration is applied; until then it shows when each person was blocked, and unblocking works.
+
+**Status:** developed. Not deployed, not observed in use, not proven valuable.
+
 ### Op 72 · 2026-12-20 · Experience checkpoint A: craft and reliability (`feat/experience`, not merged, not deployed)
 
 **Asked:** the brief "From an application to an experience", implemented in three checkpoints (A craft and reliability, B personal identity, C social). One lead, one independent reviewer at the end. This is A.

@@ -1,0 +1,206 @@
+"use client";
+
+// Settings: the account, how the app looks and moves, what's private, and what happens to your data. Everything a person
+// can change is a control here; everything they can't is said in a plain sentence, never a dead switch.
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ConfirmStep } from "./confirm-step";
+import { Icon } from "./icons";
+import { PageSheet } from "./page-sheet";
+import { usePageDialog } from "./profile";
+import { tasteDetail } from "../lib/discover.mjs";
+import { legalOn, supportEmail } from "../lib/features.mjs";
+import { friendlyError } from "../lib/friendly-error.mjs";
+import { friendlyAuthError } from "../lib/auth-errors.mjs";
+import { blockedPeople, unblockPerson } from "../lib/social.mjs";
+
+function Group({ title, children }) {
+  const id = `settings-${title.toLowerCase().replace(/\W+/g, "-")}`;
+  return <section className="settings-group" aria-labelledby={id}><h2 id={id}>{title}</h2><div className="settings-rows">{children}</div></section>;
+}
+/** A row that opens something. `note` is its current state, in words. */
+const Row = ({ icon, label, note, onClick, href, danger = false, disabled = false }) => {
+  const inner = <><Icon name={icon} size={20}/><span><strong>{label}</strong>{note && <small>{note}</small>}</span>{!danger && <Icon name="chevronRight" size={18}/>}</>;
+  return href ? <a className="settings-row" href={href}>{inner}</a>
+    : <button type="button" className={`settings-row ${danger ? "is-danger" : ""}`} disabled={disabled} onClick={onClick}>{inner}</button>;
+};
+/** One choice of a few, side by side. */
+function Choice({ legend, note, value, options, onChange }) {
+  return <fieldset className="settings-choice"><legend>{legend}</legend>{note && <small>{note}</small>}
+    <div className="theme-segments">{options.map(([id, label]) =>
+      <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{label}</button>)}</div>
+  </fieldset>;
+}
+
+function Password({ client, onClose }) {
+  const [state, setState] = useState({ busy: false, error: "", done: false });
+  async function save(event) {
+    event.preventDefault();
+    setState({ busy: true, error: "", done: false });
+    const { error } = await client.auth.updateUser({ password: new FormData(event.currentTarget).get("password") }).catch(error => ({ error }));
+    setState({ busy: false, error: error ? friendlyAuthError(error) : "", done: !error });
+  }
+  return <PageSheet title="Password" onClose={onClose}>
+    {state.done ? <p className="page-sheet-lede" role="status">Your new password is saved.</p>
+      : <form className="settings-form" onSubmit={save}>
+        <label>New password<input name="password" type="password" autoComplete="new-password" minLength={6} required aria-describedby="new-password-hint"/></label>
+        <small id="new-password-hint">At least 6 characters.</small>
+        {state.error && <p className="editor-error" role="alert">{state.error}</p>}
+        <button type="submit" className="plan-primary" disabled={state.busy}>{state.busy ? "Saving…" : "Save password"}</button>
+      </form>}
+  </PageSheet>;
+}
+
+/** The people you've blocked, each with a way back. */
+function Blocked({ client, onChanged, onClose }) {
+  const [people, setPeople] = useState(null), [error, setError] = useState("");
+  useEffect(() => {
+    let live = true;
+    blockedPeople(client).then(rows => live && setPeople(rows)).catch(() => live && setError("Couldn’t load your blocked list. Try again."));
+    return () => { live = false; };
+  }, [client]);
+  async function unblock(id) {
+    setError("");
+    try { await unblockPerson(client, id); setPeople(rows => rows.filter(row => row.id !== id)); onChanged?.(); }
+    catch (failure) { setError(friendlyError(failure, "Couldn’t unblock them. Try again.")); }
+  }
+  return <PageSheet title="Blocked people" onClose={onClose}>
+    <p className="page-sheet-lede">Someone you block can’t find you, send you a request, or see anything you share. They aren’t told.</p>
+    {error && <p className="editor-error" role="alert">{error}</p>}
+    {!people && !error && <p role="status">Loading…</p>}
+    {people && !people.length && <p>You haven’t blocked anyone. You can block someone from a walk they shared.</p>}
+    {people?.length > 0 && <ul className="settings-people">{people.map(person => <li key={person.id}>
+      <span>{person.name}</span><button type="button" className="plan-secondary" aria-label={`Unblock ${person.name}`} onClick={() => unblock(person.id)}>Unblock</button></li>)}</ul>}
+  </PageSheet>;
+}
+
+// What Routable has learned: the taste behind "Right now", in words, each part forgettable. Nothing is inferred beyond
+// walks you hearted or did, and nothing here is a profile of you.
+function Learned({ profile, walks, onForgetTaste, onUnhideAll, onClose }) {
+  const detail = useMemo(() => [...tasteDetail(profile, new Map(walks.map(walk => [walk.id, walk])))], [profile, walks]);
+  const hidden = profile.taste?.notFor ?? [];
+  return <PageSheet title="What ontheway has learned" onClose={onClose}>
+    <p className="page-sheet-lede">From walks you hearted or did. It picks “Right now” walks with it, and nothing else.</p>
+    {detail.length > 0 ? <ul className="learned-list">{detail.map(([category, item]) => <li key={category}>
+      <span><strong>{category} walks</strong><small>Because you {item.hearts ? "hearted" : "walked"} {item.example}</small></span>
+      <button type="button" className="inline-link" onClick={() => onForgetTaste(category)}>Forget this</button>
+    </li>)}</ul> : <p>Nothing yet.</p>}
+    {hidden.length > 0 && <p className="learned-hidden">Some walks are hidden from Right now.
+      <button type="button" className="inline-link" onClick={onUnhideAll}>Show them again</button></p>}
+  </PageSheet>;
+}
+
+const LocationPage = ({ onClose }) => <PageSheet title="Your location" onClose={onClose}>
+  <p className="page-sheet-lede">Your browser asks before ontheway can see where you are. You can say no and still use every walk.</p>
+  <ul className="settings-facts">
+    <li>While a page that needs it is open, it draws you on the map, moves the directions along, and finds walks and places near you.</li>
+    <li>To give you directions from where you are, or places near you, that point goes to Google.</li>
+    <li>No trace of where you went is recorded. A finished walk keeps its planned route and the stops you reached.</li>
+    <li>A photo you take on the way keeps the spot it was taken, in this browser only.</li>
+    <li>Nobody else can see where you are, friends included.</li>
+  </ul>
+  <p>To change your answer, use your browser’s settings for this site.</p>
+</PageSheet>;
+
+const CREDITS = [
+  ["Places, photos, opening hours, directions and the map", "Google Maps. Each photo names its photographer.", "https://maps.google.com/help/terms_maps/"],
+  ["The map without Google", "© OpenStreetMap contributors, © CARTO", "https://www.openstreetmap.org/copyright"],
+  ["T lines and stations", "Massachusetts Bay Transportation Authority schedule data", "https://www.mbta.com/developers"],
+  ["Titles", "Young Serif, SIL Open Font License", "https://openfontlicense.org"],
+  ["Icons", "Hugeicons, MIT License", "https://hugeicons.com"],
+  ["Accounts and sync", "Supabase", "https://supabase.com"],
+  ["Built with", "React, Next.js and three.js (MIT License), GSAP (Standard License)", "https://gsap.com/standard-license"],
+];
+const Credits = ({ onClose }) => <PageSheet title="Credits" onClose={onClose}>
+  <p className="page-sheet-lede">The drawings of Boston were made for ontheway. These come from others:</p>
+  <dl className="settings-credits">{CREDITS.map(([what, who, url]) => <div key={what}><dt>{what}</dt><dd><a href={url} target="_blank" rel="noreferrer">{who}</a></dd></div>)}</dl>
+</PageSheet>;
+
+export function SettingsPage({ client, email, signedIn, profile, walks, onClose, theme, onTheme, motion, onMotion, onSignOut, onExitGuest, savingOuting, sharedCount = null,
+  onOpenFeed, onDownload, onDeleteHistory, savedToAccount, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, buzzOn = null, onBuzz }) {
+  const heading = useRef(null), clearButton = useRef(null);
+  const [open, setOpen] = useState(null); // password | blocked | learned | location | credits
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState({}); // { account | data: text }
+  const [clearing, setClearing] = useState(false);
+  const [note, setNote] = useState("");
+  usePageDialog({ first: () => heading.current, onClose });
+  const close = () => setOpen(null);
+  const hasHistory = profile.completions.length > 0 || profile.customWalks?.length > 0 || profile.favorites?.length > 0;
+
+  async function run(key, part, task, fallback) {
+    setBusy(key); setError({}); setNote("");
+    try { await task(); return true; } catch (failure) { setError({ [part]: friendlyError(failure, fallback) }); return false; } finally { setBusy(null); }
+  }
+
+  return <div className="profile-page settings-page" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div className="settings">
+      <h1 id="settings-title" ref={heading} tabIndex={-1}>Settings</h1>
+      <Group title="Account and security">
+        {signedIn ? <>
+          {email && <p className="settings-fact"><strong>Signed in as</strong><span>{email}</span></p>}
+          <Row icon="lock" label="Password" note="Choose a new one" onClick={() => setOpen("password")}/>
+          <Row icon="devices" label={busy === "others" ? "Signing out…" : "Sign out everywhere else"} note={note || "Keeps you signed in here"} disabled={Boolean(busy)}
+            onClick={async () => { if (await run("others", "account", async () => { const { error } = await client.auth.signOut({ scope: "others" }); if (error) throw error; }, "Couldn’t sign out your other devices. Try again.")) setNote("Done. Only this browser is signed in."); }}/>
+          <Row icon="logout" label={busy === "out" ? "Signing out…" : "Sign out"} disabled={Boolean(busy) || savingOuting} onClick={() => run("out", "account", onSignOut, "Couldn’t sign out. Try again.")}/>
+        </> : <>
+          <p className="settings-fact">You’re a guest, so your walks are saved in this browser only. Clearing this site’s data removes them.</p>
+          {onExitGuest && <Row icon="person" label="Sign in or create an account" note="Keeps your walks on every phone you use" disabled={savingOuting} onClick={onExitGuest}/>}
+        </>}
+        {error.account && <p className="editor-error" role="alert">{error.account}</p>}
+      </Group>
+
+      <Group title="Appearance">
+        <Choice legend="Color" value={theme} onChange={onTheme} options={[["system", "System"], ["light", "Light"], ["dark", "Dark"]]}/>
+        <Choice legend="Motion" note="Less keeps the fades and drops the movement." value={motion} onChange={onMotion} options={[["system", "System"], ["reduce", "Less"]]}/>
+      </Group>
+
+      <Group title="Privacy and sharing">
+        <p className="settings-fact">A walk you finish is private. Friends see it only if you share it, one walk at a time, and you can stop sharing whenever you like.</p>
+        {sharedCount != null && onOpenFeed && <Row icon="share" label="Walks you’ve shared" note={sharedCount ? `${sharedCount} shared` : "None shared"} onClick={onOpenFeed}/>}
+        <Row icon="arrive" label="Your location" note="When it’s used, and what’s kept" onClick={() => setOpen("location")}/>
+        <Row icon="sliders" label="What ontheway has learned" note="And how to make it forget" onClick={() => setOpen("learned")}/>
+      </Group>
+
+      <Group title="Notifications">
+        <p className="settings-fact">ontheway sends no notifications. {signedIn ? "It emails you only when you ask it to, to reset your password." : ""}</p>
+        {buzzOn != null && <Choice legend="Buzz at turns" note="While you follow a walk." value={buzzOn ? "on" : "off"} options={[["on", "On"], ["off", "Off"]]}
+          onChange={next => { if ((next === "on") !== buzzOn) onBuzz(); }}/>}
+      </Group>
+
+      {signedIn && <Group title="Safety">
+        <Row icon="block" label="Blocked people" onClick={() => setOpen("blocked")}/>
+        <p className="settings-fact">To report a walk or the person who shared it, open the menu on that walk in the Feed.</p>
+      </Group>}
+
+      <Group title="Your data">
+        <p className="settings-fact">{savedToAccount ? "Saved to your account, so your walks are on every phone you sign in on." : "Saved in this browser only."}</p>
+        <Row icon="download" label="Download my walks" note="Everything kept about your walking, as a file" disabled={Boolean(busy)}
+          onClick={() => run("download", "data", onDownload, "Couldn’t make the download. Try again.")}/>
+        {hasHistory && (clearing
+          ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). It can’t be undone.`}
+              action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
+              onConfirm={async () => { setClearing(false); if (await run("history", "data", onDeleteHistory, "Couldn’t delete your history. Try again.")) setNote("Your walk history is deleted."); }}/>
+          : <span ref={node => { clearButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="trash" label="Delete my walk history" disabled={Boolean(busy)} onClick={() => setClearing(true)}/></span>)}
+        {error.data && <p className="editor-error" role="alert">{error.data}</p>}
+        <p className="settings-note" role="status">{note.startsWith("Your walk") ? note : ""}</p>
+      </Group>
+
+      <Group title="Help">
+        <Row icon="walk" label="How a walk works" onClick={onHowItWorks}/>
+        {supportEmail && <Row icon="mail" label="Contact" note={supportEmail} href={`mailto:${supportEmail}`}/>}
+      </Group>
+
+      <Group title="About">
+        {legalOn && [["terms", "Terms of Service"], ["privacy", "Privacy Policy"], ["guidelines", "Community Guidelines"]].map(([page, label]) =>
+          <Row key={page} icon="document" label={label} href={`/${page}`}/>)}
+        <Row icon="info" label="Credits" note="Maps, data, type and code from others" onClick={() => setOpen("credits")}/>
+      </Group>
+    </div>
+    {open === "password" && <Password client={client} onClose={close}/>}
+    {open === "blocked" && <Blocked client={client} onClose={close} onChanged={onChangedPeople}/>}
+    {open === "learned" && <Learned {...{ profile, walks, onForgetTaste, onUnhideAll }} onClose={close}/>}
+    {open === "location" && <LocationPage onClose={close}/>}
+    {open === "credits" && <Credits onClose={close}/>}
+  </div>;
+}

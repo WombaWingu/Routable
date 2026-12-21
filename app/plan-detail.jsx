@@ -13,7 +13,8 @@ import { LEG_MODES, LONG_WALK_M, bikeNotQuicker, navSteps } from "../lib/legs.mj
 import { LINES, RouteSketch, lineChipColors, lineFamily, duration, costLabel } from "./route-list";
 import { groupOf, suggestRoutes } from "../lib/suggest.mjs";
 import { onTheme } from "../lib/suggest-data.mjs";
-import { ActivityPhotos, RouteThumb, walkedOn } from "./profile";
+import { ActivityPhotos, walkedOn } from "./profile";
+import { RoutePicture } from "./your-map";
 import { ReplayButton } from "./replay-button";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
@@ -168,7 +169,7 @@ export function PastWalk({ completion: c, gone, onBack, onRemove, deleteConfirm,
       {onReplay && <ReplayButton walk={{ path: c.path, stops: replayWalk?.stops ?? [] }} onReplay={onReplay}/>}
       {c.comments && <p className="activity-comments">{c.comments}</p>}
       <ActivityPhotos paths={c.photoPaths} activityId={c.activityId} title={c.title}/>
-      {c.path?.length > 1 && <div className="activity-map"><RouteThumb path={c.path}/></div>}
+      {c.path?.length > 1 && <div className="activity-map"><RoutePicture path={c.path}/></div>}
     </section>
     <p className="past-walk-gone">{gone ? "This walk is no longer in ontheway, so it can’t be walked again from here." : "Only your record of this walk is here."}</p>
     <div className="plan-delete-footer">
@@ -204,7 +205,7 @@ function ExcursionSummary({ walk, stats }) {
     </div>}
     {walk.comments && <p className="activity-comments">{walk.comments}</p>}
     <ActivityPhotos paths={walk.photoPaths} activityId={walk.activityId} title={walk.title}/>
-    <div className="activity-map"><RouteThumb path={walk.path}/></div>
+    <div className="activity-map"><RoutePicture path={walk.path}/></div>
   </section>;
 }
 

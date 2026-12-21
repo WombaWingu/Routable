@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { reducedMotion } from "./motion";
 import { CompassDial, useCompass } from "./compass-dial";
 import { distanceLabel, timeLabel } from "../lib/directions.mjs";
 import { maneuverIcon } from "../lib/legs.mjs";
@@ -22,7 +23,7 @@ const CUE_MOTION = {
 
 function playCue(el, name) {
   if (!el?.animate) return;
-  const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const reduce = reducedMotion();
   const easing = "cubic-bezier(0.23, 1, 0.32, 1)";
   if (["left", "right", "ahead", "arrive"].includes(name)) {
     const flash = getComputedStyle(document.documentElement).getPropertyValue("--route").trim();

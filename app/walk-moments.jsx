@@ -8,6 +8,7 @@ import gsap from "gsap";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
+import { reducedMotion } from "./motion";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { googlePhotosOn } from "../lib/features.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
@@ -27,7 +28,7 @@ export function markSeenHowItWorks() {
   try { localStorage.setItem(HOW_KEY, "1"); } catch {}
 }
 // walking: opened from the "?" during a walk, so it only explains (no Start walk; closing goes back to the walk).
-export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
+export function HowItWorks({ hasFinds, onStart, onClose, walking = false, canStart = true }) {
   const dialog = useRef(null);
   // open at the top, on the title: showModal would focus the last button and scroll the steps away
   // closed by Back the dialog unmounts without close(), so focus goes back to what opened it by hand, as the other sheets do
@@ -57,8 +58,8 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false }) {
       <span className="how-step" aria-hidden="true">{index + 1}</span>
       <div><strong>{title}</strong><p>{text}</p></div>
     </li>)}</ol>
-    {walking
-      ? <button type="button" className="plan-primary" onClick={() => dialog.current?.close()}>Back to the walk</button>
+    {walking || !canStart
+      ? <button type="button" className="plan-primary" onClick={() => dialog.current?.close()}>{canStart ? "Back to the walk" : "Done"}</button>
       : <>
           <button type="button" className="plan-primary" onClick={start}>Start walk</button>
           <button type="button" className="welcome-link" onClick={() => dialog.current?.close()}>Not yet</button>
@@ -109,7 +110,7 @@ function StopProgress({ here, total, skipped = [] }) {
 export function ColorCameo({ color, onDismiss }) {
   const card = useRef(null);
   useLayoutEffect(() => {
-    const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const reduce = reducedMotion();
     const ctx = gsap.context(() => {
       if (reduce) { gsap.from(card.current, { opacity: 0, duration: 0.2 }); return; }
       gsap.timeline({ defaults: { ease: "expo.out" } })

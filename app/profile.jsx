@@ -1,8 +1,7 @@
 "use client";
 
-// Profile ("You"): cover + identity, activity feed with route thumbnails, this month's walking,
-// and your ranked list ("Which walk was better?").
-// Walk activity and rankings live in this browser.
+// Me: who you are here, and the city as you've walked it (app/your-boston.jsx), then your journeys, photographs, lists and
+// what's next. Private to you: other people see only your own shares (the Feed). Settings is its own page.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
@@ -10,23 +9,16 @@ import { ConfirmStep } from "./confirm-step";
 import { walkStats } from "./walks";
 import { sampleActivity } from "../lib/profile-store.mjs";
 import { Inserter } from "../lib/ranking.mjs";
-import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
-import { MAP_STYLES, routeTheme } from "../lib/map-style.mjs";
-import { useResolvedTheme } from "./theme";
 import { DEFAULT_PROFILE_AVATARS, avatarRefusal, isPresetAvatar, presetAvatarPath, validateProfileAvatar } from "../lib/profile-avatar.mjs";
-import { TopoArt } from "./topo-art";
-import { HarborWater } from "./harbor-water";
-import Lenis from "lenis";
-import gsap from "gsap";
-import { lineChipColors, RouteSketch } from "./route-list";
+import { RoutePicture } from "./your-map";
+import { ComingUp, Photographs, YourBoston } from "./your-boston";
 import { FINDS } from "../lib/walk-content.mjs";
 import { loadFound } from "../lib/finds.mjs";
-import { albumWalks, loadWalkPhotos } from "../lib/stop-photos.mjs";
+import { loadWalkPhotos } from "../lib/stop-photos.mjs";
 import { canReplay } from "../lib/replay.mjs";
 import { ReplayButton } from "./replay-button";
 import { PhotoSet } from "./photo-viewer";
-import { cameoShots, walkedAreas } from "../lib/your-boston.mjs";
-import { tasteDetail } from "../lib/discover.mjs";
+import { worthRemembering, yourPhotos } from "../lib/your-boston.mjs";
 import { earnedBadges } from "../lib/badges.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
 
@@ -35,7 +27,7 @@ function YourLists({ lists = [], walks, onOpenWalk, onListToggle, onDeleteList }
   const [deleting, setDeleting] = useState(null);
   if (!lists.length) return null;
   const titleOf = id => walks.find(walk => walk.id === id)?.title ?? null;
-  return <section className="your-lists card-block" aria-labelledby="your-lists-title">
+  return <section className="your-lists" aria-labelledby="your-lists-title">
     <h2 id="your-lists-title">Your lists</h2>
     {lists.map(list => {
       const items = list.walkIds.map(id => ({ id, title: titleOf(id) })).filter(item => item.title);
@@ -55,31 +47,8 @@ function YourLists({ lists = [], walks, onOpenWalk, onListToggle, onDeleteList }
   </section>;
 }
 
-// What Routable has learned: the taste behind "Right now", in words, each part forgettable. Nothing is inferred beyond
-// walks you hearted or did, and nothing here is a profile of you.
-function Learned({ profile, walks, onForgetTaste, onUnhideAll }) {
-  const byId = useMemo(() => new Map(walks.map(walk => [walk.id, walk])), [walks]);
-  const detail = [...tasteDetail(profile, byId)];
-  const hidden = profile.taste?.notFor ?? [];
-  if (!detail.length && !hidden.length) return null;
-  return <section className="learned card-block" aria-labelledby="learned-title">
-    <h2 id="learned-title">What ontheway has learned</h2>
-    <p className="learned-note">From walks you hearted or did. It picks “Right now” walks with it, and nothing else.</p>
-    {detail.length > 0 && <ul className="learned-list">{detail.map(([category, item]) => <li key={category}>
-      <span><strong>{category} walks</strong><small>Because you {item.hearts ? "hearted" : "walked"} {item.example}</small></span>
-      <button type="button" className="inline-link" onClick={() => onForgetTaste(category)}>Forget this</button>
-    </li>)}</ul>}
-    {hidden.length > 0 && <p className="learned-hidden">Some walks are hidden from Right now.
-      <button type="button" className="inline-link" onClick={onUnhideAll}>Show them again</button></p>}
-  </section>;
-}
-
-
 // ---------- small pieces ----------
 
-// "Your Boston": the city as you've walked it. The neighborhoods your walks went through (names only, never a total
-// to finish), each opening its walks and photos; the color cameos you caught; your finds; the photos on the way.
-// Photos live on this device.
 const badgeDay = iso => new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
 
 // Badges: only the ones you've earned, each a stamp with its day; tap one for what earned it. No locked ones, no count.
@@ -90,7 +59,7 @@ function Badges({ completions }) {
   const badges = useMemo(() => earnedBadges(completions, found), [completions, found]);
   if (!badges.length) return null;
   const chosen = badges.find(badge => badge.id === open);
-  return <section className="badges card-block" aria-labelledby="badges-title">
+  return <section className="badges" aria-labelledby="badges-title">
     <h2 id="badges-title">Badges</h2>
     <ul className="badge-grid">
       {badges.map(badge => <li key={badge.id}>
@@ -105,64 +74,6 @@ function Badges({ completions }) {
   </section>;
 }
 
-function YourBoston({ completions, walks, onOpenWalk }) {
-  const [found, setFound] = useState({});
-  const [album, setAlbum] = useState({});
-  const [openArea, setOpenArea] = useState(null);
-  useEffect(() => { setFound(loadFound()); setAlbum(loadWalkPhotos()); }, []);
-  const areas = useMemo(() => walkedAreas(completions, walks), [completions, walks]);
-  const cameos = useMemo(() => cameoShots(album), [album]);
-  const photoWalks = useMemo(() => albumWalks(album), [album]);
-  const groups = useMemo(() => {
-    const byArea = new Map();
-    for (const find of FINDS) if (found[find.id] && find.name) byArea.set(find.area, [...(byArea.get(find.area) ?? []), find]);
-    return [...byArea];
-  }, [found]);
-  if (!areas.length && !photoWalks.length && !groups.length) return null;
-  const area = areas.find(item => item.name === openArea) ?? null;
-  const titleOf = id => walks.find(walk => walk.id === id)?.title ?? completions.find(item => item.walkId === id)?.title ?? "A walk";
-  const areaShots = area ? area.walkIds.flatMap(id => album[id]?.shots ?? []).slice(-9) : [];
-  return <section className="your-boston card-block" aria-labelledby="your-boston-title">
-    <h2 id="your-boston-title">Your Boston</h2>
-    {areas.length > 0 && <>
-      <p className="your-boston-lede">Walked in {areas.length === 1 ? "one neighborhood" : `${areas.length} neighborhoods`}</p>
-      <ul className="area-names">{areas.map(item => <li key={item.name}>
-        <button type="button" className="chip chip-tag" aria-pressed={openArea === item.name} aria-controls="area-panel"
-          onClick={() => setOpenArea(openArea === item.name ? null : item.name)}>{item.name}</button>
-      </li>)}</ul>
-      {area && <div id="area-panel" className="area-panel" role="region" aria-label={area.name}>
-        <ul className="area-walks">{area.walkIds.map(id => <li key={id}>
-          <button type="button" className="inline-link" onClick={() => onOpenWalk(id, completions.find(item => item.walkId === id)?.id ?? null)}>{titleOf(id)}</button>
-        </li>)}</ul>
-        {areaShots.length > 0 && <ul className="area-shots">{areaShots.map(shot => <li key={shot.at}>
-          <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
-        </li>)}</ul>}
-      </div>}
-    </>}
-    {cameos.length > 0 && <div className="your-boston-colors">
-      <h3>Colors of your Boston</h3>
-      <ul className="color-strip">{cameos.map(shot => <li key={shot.at}>
-        <img src={shot.photo} alt={shot.prompt ?? `Something ${shot.color}`}/>
-        <span className={`color-dot hunt-${shot.color}`} aria-hidden="true"/>
-      </li>)}</ul>
-    </div>}
-    {groups.map(([name, finds]) => <div key={name} className="your-boston-area">
-      <h3>{name} <span>{finds.length} {finds.length === 1 ? "find" : "finds"}</span></h3>
-      <ul>{finds.map(find => <li key={find.id}>
-        <img src={found[find.id].photo} alt={find.name}/>
-      </li>)}</ul>
-    </div>)}
-    {photoWalks.length > 0 && <details className="your-boston-photos">
-      <summary>Photos on the way<Icon name="chevronDown" size={16}/></summary>
-      {photoWalks.map(walk => <div key={walk.id} className="your-boston-area">
-        <h3>{walk.title} <span>{walk.shots.length} {walk.shots.length === 1 ? "photo" : "photos"}</span></h3>
-        <ul>{walk.shots.map(shot => <li key={shot.at}>
-          <img src={shot.photo} alt={shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way")}/>
-        </li>)}</ul>
-      </div>)}
-    </details>}
-  </section>;
-}
 export function Avatar({ name, size = 40, src = null, contain = false }) {
   const initials = (name || "You").trim().split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join("") || "Y";
   const [failed, setFailed] = useState(null); // a picture that won't load (expired, or not shared with you) falls back to initials
@@ -175,84 +86,6 @@ export function Avatar({ name, size = 40, src = null, contain = false }) {
     style={{ width: size, height: size, fontSize: size * 0.4 }} aria-hidden="true">
     {image ? <img ref={img} src={src} alt="" onError={() => setFailed(src)}/> : initials}
   </span>;
-}
-
-/** A non-interactive mini Google map showing the route in its real Boston context. */
-export function RouteThumb({ path }) {
-  const mapElement = useRef(null);
-  const theme = useResolvedTheme();
-  const [failed, setFailed] = useState(false); // no map (offline, quota, no key): the free SVG sketch instead of a grey slab
-
-  useEffect(() => {
-    if (!mapElement.current || !path?.length) return;
-    const ROUTE_THEME = routeTheme(theme);
-    let disposed = false;
-    let overlays = [];
-    let map;
-
-    const draw = async () => {
-      try {
-        const maps = await loadGoogleMaps();
-        await maps.importLibrary("maps");
-        if (disposed || !mapElement.current) return;
-
-        map = new maps.Map(mapElement.current, {
-          center: mapPoint(path[0]),
-          zoom: 14,
-          styles: MAP_STYLES[theme].walkOpen,
-          disableDefaultUI: true,
-          clickableIcons: false,
-          gestureHandling: "none",
-          keyboardShortcuts: false,
-          backgroundColor: MAP_STYLES[theme].walkOpen[0].stylers[0].color, // the land color, so no flash before tiles
-        });
-        const bounds = new maps.LatLngBounds();
-        const mapPath = path.map(point => {
-          const position = mapPoint(point);
-          bounds.extend(position);
-          return position;
-        });
-        overlays = [
-          new maps.Polyline({ map, path: mapPath, strokeColor: ROUTE_THEME.casing, strokeWeight: 7, strokeOpacity: 1 }),
-          // a finished walk: the walked green, as on the overview map (every thumb here is a walk someone did)
-          new maps.Polyline({ map, path: mapPath, strokeColor: ROUTE_THEME.walked, strokeWeight: 4, strokeOpacity: 1 }),
-          // start and end dots: a fixed size on screen (a Circle is sized in meters and swallows short routes)
-          ...[mapPath[0], mapPath.at(-1)].map(position => new maps.Marker({
-            map, position, clickable: false,
-            icon: { path: maps.SymbolPath.CIRCLE, scale: 6, fillColor: ROUTE_THEME.stop, fillOpacity: 1,
-              strokeColor: ROUTE_THEME.stopRing, strokeOpacity: 1, strokeWeight: 2.5 },
-          })),
-        ];
-        if (path.length === 1) map.setZoom(15);
-        else map.fitBounds(bounds, 24);
-        mapElement.current.dataset.loaded = "true";
-      } catch {
-        if (!disposed) setFailed(true);
-      }
-    };
-
-    const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return;
-      observer.disconnect();
-      draw();
-    }, { rootMargin: "240px" });
-    observer.observe(mapElement.current);
-
-    return () => {
-      disposed = true;
-      observer.disconnect();
-      overlays.forEach(overlay => overlay.setMap(null));
-      mapsCleanup(map);
-    };
-  }, [path, theme]);
-
-  if (!path?.length) return <div className="route-thumb empty"/>;
-  if (failed) return <div className="route-thumb is-sketch" aria-hidden="true"><RouteSketch walk={{ path, stops: [] }}/></div>;
-  return <div ref={mapElement} className="route-thumb" aria-hidden="true"/>;
-}
-
-function mapsCleanup(map) {
-  if (map && window.google?.maps?.event) window.google.maps.event.clearInstanceListeners(map);
 }
 
 // A logged walk's uploaded photos, as short-lived signed links (also the replay's, app/journey-replay.jsx).
@@ -338,7 +171,7 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
       <strong id={`rank-${newId}`}>Compare two walks</strong>
       {total > 1 && <span>Question {Math.min(asked + 1, total)} of about {total}</span>}
     </div>
-    <p className="rank-why">A few quick picks put your walks in order. Each walk on your Profile shows its place: #1 is your favorite.</p>
+    <p className="rank-why">A few quick picks put your walks in order. Each journey in Me shows its place: #1 is your favorite.</p>
     <div className="rank-choices">
       <button type="button" onClick={() => answer(true)}>{titleOf(newId)}<small>the one you just did</small></button>
       <span className="rank-or">or</span>
@@ -351,84 +184,153 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
   </section>;
 }
 
-// ---------- page ----------
-export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile,
-  nameLoading, nameError, onSignOut, onExitGuest, savingOuting, onOpenWalk, onReplay = null, onSample, onLogPast, sharedKeys = null, theme = "system", onTheme = null,
-  onDownload = null, onDeleteHistory = null, savedToAccount = false, notice = null, onListToggle = null, onDeleteList = null, onForgetTaste = null, onUnhideAll = null }) {
+// ---------- Me ----------
+const FIRST = 8; // journeys on the page before "Earlier walks"
+const facts = c => [`${round1(c.miles)} mi route`, `${c.walked?.length ?? c.stops} ${(c.walked?.length ?? c.stops) === 1 ? "stop" : "stops"}`, `about ${timeLabel(c.minutes)}`,
+  c.priceCategory && (c.priceCategory === "FREE" ? "free" : c.priceCategory),
+  Number.isFinite(c.peopleWith) && (c.peopleWith === 0 ? "solo" : `with ${c.peopleWith} ${c.peopleWith === 1 ? "person" : "people"}`)].filter(Boolean).join(" · ");
+
+/** One finished walk: its picture, its name, its day, and a way to live it again. */
+function Journey({ item: c, walk, place, shared, onOpen, onReplay }) {
+  return <article className="activity activity-open">
+    <div className="activity-map"><RoutePicture path={c.path} stops={walk?.stops}/></div>
+    <header>
+      <div>
+        <small>{dayLabel(c.completedAt)} · {c.area}{c.category === "Logged excursion" && " · Logged by hand"}{shared != null && (shared ? " · Shared with friends" : " · Only me")}</small>
+        {/* the title is the real button; its ::after stretches over the card, so screen readers keep the card's content */}
+        <h3><button type="button" className="activity-link" onClick={onOpen}>{c.title}</button></h3>
+      </div>
+      {place > 0 && <span className="rank-badge">#{place}</span>}
+    </header>
+    <p className="activity-facts">{facts(c)}</p>
+    {c.comments && <p className="activity-comments">{c.comments}</p>}
+    <ActivityPhotos paths={c.photoPaths} activityId={c.activityId} title={c.title}/>
+    {onReplay && canReplay(c, walk) && <div className="activity-replay">
+      <ReplayButton walk={{ path: c.path, stops: walk?.stops ?? [] }} name={c.title} onReplay={onReplay}/>
+    </div>}
+  </article>;
+}
+
+export function MePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile, nameLoading, nameError,
+  signedIn = false, onExitGuest = null, savingOuting, onOpenWalk, onReplay = null, onSample, onLogPast, sharedKeys = null, notice = null, onListToggle = null, onDeleteList = null }) {
   const [editing, setEditing] = useState(false);
-  const [draftName, setDraftName] = useState(profile.name);
-  const [draftAvatarPath, setDraftAvatarPath] = useState(avatarPath);
-  const [clearing, setClearing] = useState(false);
-  const [historyError, setHistoryError] = useState("");
-  const clearButton = useRef(null);
-  const [draftAvatarFile, setDraftAvatarFile] = useState(null);
-  const [savingName, setSavingName] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-  const [accountError, setAccountError] = useState("");
-  // a refusal shows under the edit form, which can run past the tab bar at 320: bring it into view, as Log a walk does (P3-9)
-  const accountAlert = useRef(null);
-  useEffect(() => { if (accountError) accountAlert.current?.scrollIntoView({ block: "nearest" }); }, [accountError]);
-  const close = useRef(null);
-  const noticeLine = useRef(null);
-  const { ranking } = profile;
+  const [everything, setEverything] = useState(false);
+  const [kept, setKept] = useState({ found: {}, album: {} }); // finds and photos, both in this browser
+  useEffect(() => setKept({ found: loadFound(), album: loadWalkPhotos() }), []);
+  const page = useRef(null), heading = useRef(null), noticeLine = useRef(null);
   // live completions and logged past walks in one list, by the day they happened
   const completions = useMemo(() => [...profile.completions].sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt))), [profile.completions]);
+  const byId = useMemo(() => new Map(walks.map(walk => [walk.id, walk])), [walks]);
+  const photos = useMemo(() => yourPhotos({ ...kept, finds: FINDS, titleOf: id => byId.get(id)?.title }), [kept, byId]);
+  const remembered = useMemo(() => worthRemembering(completions, { ranking: profile.ranking, album: kept.album }), [completions, profile.ranking, kept.album]);
+  const shown = everything ? completions : completions.slice(0, FIRST);
+  usePageDialog({ first: () => noticeLine.current ?? heading.current, onClose }); // back from a delete: on the line that says what went
 
-  useEffect(() => () => {
-    if (draftAvatarFile?.preview) URL.revokeObjectURL(draftAvatarFile.preview);
-  }, [draftAvatarFile]);
+  return <div ref={page} className="profile-page me-page" role="dialog" aria-modal="true" aria-labelledby="profile-name">
+    <div className="me">
+      <div className="me-city">
+        <header className="me-head">
+          <Avatar name={profile.name} size={52} src={avatarUrl} contain={isPresetAvatar(avatarPath)}/>
+          <h1 id="profile-name" ref={heading} tabIndex={-1}>{profile.name}</h1>
+          {!editing && <button type="button" className="name-edit" disabled={nameLoading} onClick={() => setEditing(true)} aria-label="Edit profile"><Icon name="pencil" size={18}/></button>}
+        </header>
+        {editing && <EditProfile {...{ profile, avatarPath, avatarUrl, canUploadAvatar, onSaveProfile }} nameRequired={signedIn} onDone={() => setEditing(false)}/>}
+        {nameLoading && <p role="status">Loading your display name…</p>}
+        {nameError && <p className="editor-error" role="alert">{nameError}</p>}
+        <YourBoston completions={completions} walks={walks} photos={photos} onOpenWalk={onOpenWalk} onFind={onClose}/>
+        {onExitGuest && <div className="me-guest">
+          <p>You’re a guest, so your walks are saved in this browser only. Clearing this site’s data removes them.</p>
+          <button type="button" className="plan-secondary" disabled={savingOuting} onClick={onExitGuest}>Sign in or create an account</button>
+        </div>}
+      </div>
 
-  useEffect(() => {
-    const opener = document.activeElement; // focus goes back here when Profile closes
-    (noticeLine.current ?? close.current)?.focus(); // back from a delete: on the line that says what went
-    const onKey = event => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("keydown", onKey);
-    document.documentElement.classList.add("profile-open");
-    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); opener?.focus?.(); };
-  }, [onClose]);
+      <div className="me-kept">
+        <Photographs photos={photos}/>
+        <section className="journeys" aria-labelledby="feed-title">
+          <div className="me-head-row">
+            <h2 id="feed-title">Journeys</h2>
+            {onLogPast && <button type="button" className="plan-secondary feed-log" onClick={onLogPast}><Icon name="plus" size={16}/>Log a past walk</button>}
+          </div>
+          {/* after a delete from a walk you opened here: back here, and one quiet line says what went (research R14) */}
+          {notice && <p ref={noticeLine} tabIndex={-1} className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}
+          {completions.length === 0
+            ? <div className="feed-empty">
+                <p>A walk you finish is kept here with its route, its photographs and a replay.</p>
+                {/* demo helper: only in development builds */}
+                {process.env.NODE_ENV !== "production" && <button type="button" className="plan-secondary" onClick={() => onSample(sampleActivity(walks, walkStats))}>Load sample activity</button>}
+              </div>
+            : <>
+              {remembered && <button type="button" className="remembered" onClick={() => onOpenWalk(remembered.completion.walkId, remembered.completion.id)}>
+                <span className="walk-row-picture"><RoutePicture path={remembered.completion.path} stops={byId.get(remembered.completion.walkId)?.stops} w={104} h={104}/></span>
+                <span><small>{remembered.why}</small><strong>{remembered.completion.title}</strong></span>
+                <Icon name="arrow" size={18}/>
+              </button>}
+              <ol className="feed-list">{shown.map(c => <li key={c.id}>
+                <Journey item={c} walk={byId.get(c.walkId)} place={profile.ranking.indexOf(c.walkId) + 1} shared={sharedKeys ? sharedKeys.has(c.id) : null}
+                  onOpen={() => onOpenWalk(c.walkId, c.id)} onReplay={onReplay ? () => onReplay(c.id) : null}/>
+              </li>)}</ol>
+              {completions.length > shown.length && <button type="button" className="plan-secondary feed-more" onClick={() => setEverything(true)}>Earlier walks</button>}
+            </>}
+        </section>
+        <ComingUp profile={profile} walks={walks} onOpenWalk={onOpenWalk}/>
+        {onListToggle && <YourLists lists={profile.lists} walks={walks} onOpenWalk={onOpenWalk} onListToggle={onListToggle} onDeleteList={onDeleteList}/>}
+        <Badges completions={completions}/>
+        {completions.length > 0 && <Months completions={completions}/>}
+      </div>
+    </div>
+  </div>;
+}
 
+/** What the last six months of walking came to: routes' lengths, never measured steps. */
+function Months({ completions }) {
   const months = useMemo(() => {
     const now = new Date();
     return Array.from({ length: 6 }, (_, i) => {
       const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
       const inMonth = completions.filter(c => { const t = new Date(c.completedAt); return t.getFullYear() === d.getFullYear() && t.getMonth() === d.getMonth(); });
-      return { label: d.toLocaleDateString("en-US", { month: "short" }), miles: round1(inMonth.reduce((sum, c) => sum + c.miles, 0)), plans: inMonth.length, minutes: inMonth.reduce((sum, c) => sum + c.minutes, 0) };
+      return { label: d.toLocaleDateString("en-US", { month: "short" }), miles: round1(inMonth.reduce((sum, c) => sum + c.miles, 0)), walks: inMonth.length };
     });
   }, [completions]);
-  const thisMonth = months.at(-1);
-  const maxMiles = Math.max(1, ...months.map(m => m.miles));
+  const most = Math.max(1, ...months.map(m => m.miles)), now = months.at(-1);
+  return <section className="profile-month" aria-labelledby="month-title">
+    <h2 id="month-title">By month</h2>
+    <p>{now.walks ? `${now.walks} ${now.walks === 1 ? "walk" : "walks"} this month, ${now.miles} mi of routes.` : "No walks yet this month."}</p>
+    {/* focusable, so the arrow keys can scroll it when large text makes it wider than the page */}
+    <div className="month-chart" role="img" tabIndex={0} aria-label={`Miles of routes walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
+      {months.map((m, i) => <div key={m.label} className="month-bar">
+        <span className={i === months.length - 1 ? "now" : ""} style={{ height: `${Math.max(4, (m.miles / most) * 100)}%` }} title={`${m.miles} mi`}/>
+        <small>{m.label}</small>
+      </div>)}
+    </div>
+  </section>;
+}
 
-  async function saveName(event) {
+/** Name and picture. */
+function EditProfile({ profile, avatarPath, avatarUrl, canUploadAvatar, onSaveProfile, nameRequired, onDone }) {
+  const [draftName, setDraftName] = useState(profile.name);
+  const [draftAvatarPath, setDraftAvatarPath] = useState(avatarPath);
+  const [draftAvatarFile, setDraftAvatarFile] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  // a refusal shows under the form, which can run past the tab bar at 320: bring it into view, as Log a walk does (P3-9)
+  const alert = useRef(null);
+  useEffect(() => { if (error) alert.current?.scrollIntoView({ block: "nearest" }); }, [error]);
+  useEffect(() => () => { if (draftAvatarFile?.preview) URL.revokeObjectURL(draftAvatarFile.preview); }, [draftAvatarFile]);
+
+  async function save(event) {
     event.preventDefault();
     const name = draftName.trim();
-    if (savingName || (onSignOut && !name)) return;
-    setSavingName(true);
-    setAccountError("");
+    if (saving || (nameRequired && !name)) return;
+    setSaving(true);
+    setError("");
     try {
       await onSaveProfile({ name, avatarPath: draftAvatarPath, avatarFile: draftAvatarFile?.file ?? null });
-      setDraftAvatarFile(null);
-      setEditing(false);
-    } catch (error) {
-      setAccountError(friendlyError(error, "Couldn’t save your profile."));
-    } finally {
-      setSavingName(false);
+      onDone();
+    } catch (failure) {
+      setError(friendlyError(failure, "Couldn’t save your profile."));
+      setSaving(false);
     }
   }
-
-  function beginEditing() {
-    setDraftName(profile.name);
-    setDraftAvatarPath(avatarPath);
-    setDraftAvatarFile(null);
-    setAccountError("");
-    setEditing(true);
-  }
-
-  function choosePreset(id) {
-    setDraftAvatarFile(null);
-    setDraftAvatarPath(presetAvatarPath(id));
-    setAccountError("");
-  }
-
   function chooseUpload(event) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -437,217 +339,56 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
       validateProfileAvatar(file);
       setDraftAvatarFile({ file, preview: URL.createObjectURL(file), before: draftAvatarPath });
       setDraftAvatarPath(null);
-      setAccountError("");
-    } catch (error) {
-      setAccountError(error.message);
+      setError("");
+    } catch (failure) {
+      setError(failure.message);
     }
   }
-
   // the preview couldn't be drawn (a HEIC outside Safari, a broken file): refuse it now, back to the picture chosen before
   function refuseUpload() {
-    URL.revokeObjectURL(draftAvatarFile.preview);
-    setAccountError(avatarRefusal(draftAvatarFile.file));
+    setError(avatarRefusal(draftAvatarFile.file));
     setDraftAvatarPath(draftAvatarFile.before);
     setDraftAvatarFile(null);
   }
+  const custom = draftAvatarPath && !isPresetAvatar(draftAvatarPath);
 
-  function cancelEditing() {
-    setDraftAvatarFile(null);
-    setAccountError("");
-    setEditing(false);
-  }
-
-  async function signOut() {
-    setSigningOut(true);
-    setAccountError("");
-    try {
-      await onSignOut();
-    } catch (error) {
-      setAccountError(friendlyError(error, "Couldn’t sign out. Try again."));
-    } finally {
-      setSigningOut(false);
-    }
-  }
-
-  // Desktop wheel and trackpad scroll eases through Profile's long column (Lenis, driven by GSAP's ticker); touch keeps
-  // the phone's own scrolling, and reduced motion keeps the browser's.
-  const page = useRef(null);
-  useEffect(() => {
-    if (!page.current || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const lenis = new Lenis({ wrapper: page.current, content: page.current.querySelector(".profile-grid") ?? page.current, lerp: 0.12 }); // content: watched for growth
-    const tick = time => lenis.raf(time * 1000);
-    gsap.ticker.add(tick);
-    return () => { gsap.ticker.remove(tick); lenis.destroy(); };
-  }, []);
-
-  return <div ref={page} className="profile-page" role="dialog" aria-modal="true" aria-labelledby="profile-name">
-    <div className="profile-cover">
-      <HarborWater/>
-      <TopoArt/>
-      <button ref={close} type="button" className="profile-back" onClick={onClose}><Icon name="arrowLeft" size={18}/>Map</button>
-    </div>
-
-    <div className="profile-grid">
-      <section className="profile-id">
-        <div className="profile-avatar"><Avatar name={profile.name} size={104} src={avatarUrl} contain={isPresetAvatar(avatarPath)}/></div>
-        {editing
-          ? <form className="name-form" onSubmit={saveName}>
-              <div className="profile-name-heading">
-                <input id="profile-name" className="profile-name-input" autoFocus required={Boolean(onSignOut)}
-                  disabled={savingName || signingOut} value={draftName}
-                  onChange={event => setDraftName(event.target.value)} maxLength={30} aria-label="Your name"/>
-              </div>
-              <fieldset className="profile-avatar-picker" disabled={savingName || signingOut}>
-                <legend>Choose a profile picture</legend>
-                <div className="profile-avatar-options">
-                  {DEFAULT_PROFILE_AVATARS.map(option => {
-                    const path = presetAvatarPath(option.id);
-                    return <button key={option.id} type="button" className="profile-avatar-option"
-                      aria-pressed={!draftAvatarFile && draftAvatarPath === path} aria-label={option.label}
-                      onClick={() => choosePreset(option.id)}>
-                      <img src={option.src} alt=""/>
-                    </button>;
-                  })}
-                  <label className={`profile-avatar-option profile-avatar-upload${draftAvatarFile || (draftAvatarPath && !isPresetAvatar(draftAvatarPath)) ? " selected" : ""}`}>
-                    {/* no HEIC: Chrome and Firefox can't open it; iOS is expected to hand over a JPEG when HEIC isn't asked for (not yet checked on a device) */}
-                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseUpload}
-                      disabled={!canUploadAvatar}/>
-                    {draftAvatarFile?.preview || (draftAvatarPath && !isPresetAvatar(draftAvatarPath) ? avatarUrl : null)
-                      ? <img src={draftAvatarFile?.preview ?? avatarUrl} alt="Custom profile preview" onError={draftAvatarFile ? refuseUpload : undefined}/>
-                      : <span><strong>+</strong><small>{canUploadAvatar ? "Your photo" : "Sign in to upload"}</small></span>}
-                  </label>
-                </div>
-              </fieldset>
-              <div className="profile-account-actions">
-                <button type="submit" className="plan-primary" disabled={savingName || signingOut || (onSignOut && !draftName.trim())}>{savingName ? "Saving…" : "Save profile"}</button>
-                <button type="button" className="plan-secondary" disabled={savingName} onClick={cancelEditing}>Cancel</button>
-              </div>
-            </form>
-          : <div className="profile-name-heading">
-              <h1 id="profile-name">{profile.name}</h1>
-              <button type="button" className="name-edit" disabled={nameLoading || signingOut}
-                onClick={beginEditing} aria-label="Edit profile"><Icon name="pencil" size={15}/></button>
-            </div>}
-        {nameLoading && <p role="status">Loading your display name…</p>}
-        {(accountError || nameError) && <p ref={accountAlert} className="editor-error" role="alert">{accountError || nameError}</p>}
-        <p className="profile-where">Boston, MA</p>
-        <div className="profile-account-actions">
-          {onSignOut
-            ? <button type="button" className="plan-secondary" disabled={signingOut || savingName || savingOuting} onClick={signOut}>
-                {signingOut ? "Signing out…" : "Sign out"}
-              </button>
-            : onExitGuest && <button type="button" className="plan-primary" disabled={savingOuting} onClick={onExitGuest}>Sign in or create an account</button>}
-        </div>
-        {onExitGuest && <p className="profile-guest-note">You’re a guest, so your walks are saved in this browser only. Clearing this site’s data removes them.</p>}
-        {onTheme && <fieldset className="theme-choice">
-          <legend>Appearance</legend>
-          <div className="theme-segments">
-            {[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([value, label]) =>
-              <button key={value} type="button" aria-pressed={theme === value} onClick={() => onTheme(value)}>{label}</button>)}
-          </div>
-        </fieldset>}
-      </section>
-
-      {/* one grid cell for what you've kept: Your Boston, your lists, and what Routable has learned (each hides when empty) */}
-      <div className="profile-kept">
-        <YourBoston completions={completions} walks={walks} onOpenWalk={onOpenWalk}/>
-        <Badges completions={completions}/>
-        {onListToggle && <YourLists lists={profile.lists} walks={walks} onOpenWalk={onOpenWalk} onListToggle={onListToggle} onDeleteList={onDeleteList}/>}
-        {onForgetTaste && <Learned profile={profile} walks={walks} onForgetTaste={onForgetTaste} onUnhideAll={onUnhideAll}/>}
+  return <form className="name-form" onSubmit={save}>
+    <label className="name-field">Display name
+      <input id="profile-name-input" className="profile-name-input" autoFocus required={nameRequired} disabled={saving} value={draftName}
+        onChange={event => setDraftName(event.target.value)} maxLength={30} aria-label="Your name"/></label>
+    <fieldset className="profile-avatar-picker" disabled={saving}>
+      <legend>Choose a profile picture</legend>
+      <div className="profile-avatar-options">
+        {DEFAULT_PROFILE_AVATARS.map(option => {
+          const path = presetAvatarPath(option.id);
+          return <button key={option.id} type="button" className="profile-avatar-option" aria-pressed={!draftAvatarFile && draftAvatarPath === path} aria-label={option.label}
+            onClick={() => { setDraftAvatarFile(null); setDraftAvatarPath(path); setError(""); }}><img src={option.src} alt=""/></button>;
+        })}
+        <label className={`profile-avatar-option profile-avatar-upload${draftAvatarFile || custom ? " selected" : ""}`}>
+          {/* no HEIC: Chrome and Firefox can't open it; iOS is expected to hand over a JPEG when HEIC isn't asked for (not yet checked on a device) */}
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseUpload} disabled={!canUploadAvatar}/>
+          {draftAvatarFile?.preview || custom
+            ? <img src={draftAvatarFile?.preview ?? avatarUrl} alt="Custom profile preview" onError={draftAvatarFile ? refuseUpload : undefined}/>
+            : <span><strong>+</strong><small>{canUploadAvatar ? "Your photo" : "Sign in to upload"}</small></span>}
+        </label>
       </div>
-
-      <section className="profile-month card-block" aria-labelledby="month-title">
-        <h2 id="month-title">This month</h2>
-        <div className="month-stats">
-          <div><span>Distance</span><strong>{thisMonth.miles} mi</strong></div>
-          <div><span>Walking</span><strong>{timeLabel(thisMonth.minutes)}</strong></div>
-          <div><span>Walks</span><strong>{thisMonth.plans}</strong></div>
-        </div>
-        {/* focusable, so the arrow keys can scroll it when large text makes it wider than the card */}
-        <div className="month-chart" role="img" tabIndex={0} aria-label={`Miles walked per month: ${months.map(m => `${m.label} ${m.miles}`).join(", ")}`}>
-          {[...months].reverse().map((m, i) => <div key={m.label} className="month-bar">
-            <span className={i === 0 ? "now" : ""} style={{ height: `${Math.max(4, (m.miles / maxMiles) * 100)}%` }} title={`${m.miles} mi`}/>
-            <small>{m.label}</small>
-          </div>)}
-        </div>
-      </section>
-
-      <section className="profile-feed" aria-labelledby="feed-title">
-        <div className="feed-head">
-          <h2 id="feed-title">Activity</h2>
-          {onLogPast && <button type="button" className="plan-secondary feed-log" onClick={onLogPast}><Icon name="plus" size={16}/>Log a past walk</button>}
-        </div>
-        {/* after a delete from a walk you opened here: back here, and one quiet line says what went (research R14) */}
-        {notice && <p ref={noticeLine} tabIndex={-1} className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}
-        {completions.length === 0
-          ? <div className="feed-empty">
-              <Icon name="route" size={28}/>
-              <strong>No walks finished yet</strong>
-              <p>Pick a walk, tap “Start walk” and go. It’ll show up here with its route.</p>
-              <div>
-                <button type="button" className="plan-primary" onClick={onClose}>Find a walk</button>
-                {/* demo helper: only in development builds */}
-                {process.env.NODE_ENV !== "production" && <button type="button" className="plan-secondary" onClick={() => onSample(sampleActivity(walks, walkStats))}>Load sample activity</button>}
-              </div>
-            </div>
-          : <ol className="feed-list">
-              {completions.map(c => {
-                const linkedWalk = walks.find(walk => walk.id === c.walkId);
-                const tStation = c.tStation ?? linkedWalk?.tStation;
-                const tLine = c.tLines?.[0] ?? linkedWalk?.tLines?.[0];
-                return <li key={c.id}>
-                {/* the title is the real button; its ::after stretches over the card, so screen readers keep the card's content */}
-                <article className="activity activity-open">
-                  <header>
-                    {/* your own walks: no avatar on each one, so everything sits on one left edge */}
-                    <div>
-                      <small>{dayLabel(c.completedAt)} · {c.area}{c.category === "Logged excursion" && " · Logged by hand"}{sharedKeys && (sharedKeys.has(c.id) ? " · Shared with friends" : " · Only me")}</small>
-                      <h3><button type="button" className="activity-link" onClick={() => onOpenWalk(c.walkId, c.id)}>{c.title}</button></h3>
-                    </div>
-                    {ranking.includes(c.walkId) && <span className="rank-badge">#{ranking.indexOf(c.walkId) + 1}</span>}
-                  </header>
-                  <div className="activity-stats">
-                    <div><span>Route</span><strong>{c.miles} mi</strong></div>
-                    <div><span>Stops</span><strong>{c.walked?.length ?? c.stops}</strong></div>{/* the stops reached, when the finish kept them */}
-                    <div><span>Est. time</span><strong>{timeLabel(c.minutes)}</strong></div>{/* the route’s estimate, never timed */}
-                  </div>
-                  {tStation && <span className="t-chip" style={lineChipColors(tLine)}>
-                    <Icon name="train" size={14}/>{tStation}
-                  </span>}
-                  {(c.priceCategory || Number.isFinite(c.peopleWith)) && <div className="activity-details">
-                    {c.priceCategory && <span>{c.priceCategory === "FREE" ? "Free" : c.priceCategory}</span>}
-                    {Number.isFinite(c.peopleWith) && <span>{c.peopleWith === 0 ? "Solo" : `With ${c.peopleWith} ${c.peopleWith === 1 ? "person" : "people"}`}</span>}
-                  </div>}
-                  {c.comments && <p className="activity-comments">{c.comments}</p>}
-                  <ActivityPhotos paths={c.photoPaths} activityId={c.activityId} title={c.title}/>
-                  <div className="activity-map">
-                    <RouteThumb path={c.path}/>
-                  </div>
-                  {onReplay && canReplay(c, linkedWalk) && <div className="activity-replay">
-                    <ReplayButton walk={{ path: c.path, stops: linkedWalk?.stops ?? [] }} name={c.title} onReplay={() => onReplay(c.id)}/>
-                  </div>}
-                </article>
-              </li>})}
-            </ol>}
-      </section>
-
-      {(completions.length > 0 || profile.customWalks?.length > 0 || profile.favorites?.length > 0) && (clearing
-        ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). It can’t be undone.`}
-            action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
-            onConfirm={async () => {
-              setClearing(false);
-              setHistoryError("");
-              try { await onDeleteHistory(); } catch (error) { setHistoryError(friendlyError(error, "Couldn’t delete your history. Try again.")); }
-            }}/>
-        : <div className="profile-footer">
-            <p>{savedToAccount ? "Saved to your account, so your walks are on every phone you sign in on." : "Saved in this browser only."}</p>
-            <div className="profile-footer-actions">
-              {onDownload && <button type="button" onClick={() => onDownload().catch(error => setHistoryError(friendlyError(error, "Couldn’t make the download. Try again.")))}>
-                <Icon name="download" size={16}/>Download my walks</button>}
-              {onDeleteHistory && <button ref={clearButton} type="button" className="is-danger" onClick={() => setClearing(true)}>Delete my walk history</button>}
-            </div>
-            {historyError && <p className="editor-error" role="alert">{historyError}</p>}
-          </div>)}
+    </fieldset>
+    {error && <p ref={alert} className="editor-error" role="alert">{error}</p>}
+    <div className="profile-account-actions">
+      <button type="submit" className="plan-primary" disabled={saving || (nameRequired && !draftName.trim())}>{saving ? "Saving…" : "Save profile"}</button>
+      <button type="button" className="plan-secondary" disabled={saving} onClick={onDone}>Cancel</button>
     </div>
-  </div>;
+  </form>;
+}
+
+/** Me, Settings: a full page with the tab bar under it. Escape goes back to the map; focus starts on its heading and returns to the tab. */
+export function usePageDialog({ first, onClose }) {
+  useEffect(() => {
+    const opener = document.activeElement;
+    first()?.focus({ preventScroll: true });
+    const onKey = event => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    document.documentElement.classList.add("profile-open");
+    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open"); opener?.focus?.(); };
+  }, [onClose]); // eslint-disable-line react-hooks/exhaustive-deps
 }

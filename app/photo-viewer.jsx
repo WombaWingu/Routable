@@ -4,16 +4,11 @@
 // it belongs. Swipe down, tap beside it, Escape or Back closes; left and right move through a roll.
 // photos: [{ src, alt, credit? }]. The opener passes the element that was pressed, so the picture knows where to grow from.
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
+import { useLayer } from "./layers";
 import { DUR, EASE, reducedMotion } from "./motion";
-
-// The open viewer, so the page can count it as a layer and Back can close it (app/page.jsx).
-let openViewer = null;
-const watchers = new Set();
-const setViewer = close => { openViewer = close; for (const watch of watchers) watch(); };
-export const usePhotoViewer = () => useSyncExternalStore(watch => { watchers.add(watch); return () => watchers.delete(watch); }, () => openViewer, () => null);
 
 /** The transform that puts `box` (where the big photo sits) over `thumb`, cropped alike: scale to cover, then move. */
 export function towards(thumb, box) {
@@ -34,9 +29,7 @@ export function PhotoViewer({ photos, start = 0, thumbs, onClose }) {
     return box?.width && box.bottom > 0 && box.top < window.innerHeight ? box : null;
   };
 
-  const closeRef = useRef(close);
-  closeRef.current = close;
-  useEffect(() => { setViewer(() => closeRef.current()); return () => setViewer(null); }, []);
+  useLayer(close);
   useEffect(() => {
     dialog.current.showModal();
     const el = picture.current, thumb = thumbBox(start);

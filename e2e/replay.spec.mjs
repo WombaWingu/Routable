@@ -84,7 +84,7 @@ test("with reduced motion the replay holds a still frame and still reaches every
 test("Escape closes the replay and leaves Profile open under it", async ({ page }) => {
   await walkAll(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Me", exact: true }).click();
   const replayIt = page.getByRole("button", { name: "Replay your journey" });
   await expect(replayIt).toHaveAccessibleDescription("Esplanade Sunset Loop");
   await replayIt.click();

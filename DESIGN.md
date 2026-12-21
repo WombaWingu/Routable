@@ -86,12 +86,13 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
 - **Under reduced motion the replay is a still frame: the whole walk, every stop, photos fading in at their pins, captions changing without movement. The scrubber and keys still move through the chapters.**
 - **Entry: "Replay your journey" on your own walks; "Replay the walk" stays on a friend's share. On the finish card it is the opening picture (`.replay-hero`): the walk draws itself once, beside the button's words. It never plays the replay by itself. On a past walk, on a walked plan and on Me's activity cards it is a button with the walk's sketch. Its sketch is the shared element of a view transition into the replay where the browser supports it. The button preloads the replay chunk (18 KB, 7 KB gzipped, in the production build) and the page renders it without a Suspense round once it's here, so the transition sees the replay's first frame. If the chunk can't load, an error boundary says "The replay didn’t load…" for 4 s and closes, and the page under it stays; the next tap asks for the chunk again (checked against the production export). No Google call anywhere: the backdrop is the app's own city lines, T lines and area names.**
 
-- **Motion libraries have one job each: GSAP for a rare authored moment (the color cameo's entrance, the sign-in's walk drawing) and for driving Lenis; Lenis only for desktop wheel scroll inside Profile; Vanta WAVES on three.js only on the Profile cover, loaded when Profile opens; plain three.js only for the sign-in background (`app/welcome-scene.jsx`: every walk on the dark harbor, one drawn at a time in route-glow). None of them run on the map sheet (its page-scroll snapping is native); under reduced motion they show one still frame or nothing.**
+- **Motion libraries have one job each: GSAP for a rare authored moment (the color cameo's entrance, the sign-in's walk drawing); plain three.js only for the sign-in background (`app/welcome-scene.jsx`: every walk on the dark harbor, one drawn at a time in route-glow). Neither runs on the map sheet (its page-scroll snapping is native); under reduced motion they show one still frame or nothing.** Lenis and Vanta left with the old Profile cover (2026-12-20); everything else is CSS or Web Animations.
+- **Less motion can be chosen in Settings, whatever the phone says (`lib/motion-choice.mjs`): it switches the same `prefers-reduced-motion` rules on. So a new movement needs no second variant, and JavaScript asks `reducedMotion()` (`app/motion.js`), never `matchMedia`.**
   Why: the research arc (2026-12-03) keeps the phone a companion, not the activity; heavy effects stay where nobody is navigating.
 
 ## Walking
 
-- **Bottom nav is Map | Feed | Profile. Starting a walk is Map's (Near me, Pick a place); logging a past walk is in Profile's Activity ("Log a past walk").**
+- **Bottom nav is Map | Feed | Me | Settings, and each is one page over the map; they never stack. Starting a walk is Map's (Near me, Pick a place); logging a past walk is in Me, beside Journeys ("Log a past walk").**
   Why: one canonical start; the old center Log button asked people to choose between two starts before they knew which fit.
 - **Who's coming is one control, "Walking with" (Solo / Date / Friends / Family): a single picker chip on the "Find a walk" heading's line, before Near me / Pick a place. It ranks the walk list and the suggestions; it is never also a filter.**
 - **The day is one "Today" picker chip beside Open now in the walk list's header, not a row of day chips. Another day's start time and hours note sit right under it. Above the first walk card: the heading, Near me / Pick a place, search with Filters, and the list header; nothing else, with two exceptions: on the day you picked for a walk, one "Today" row above the heading; and "Right now", one swipeable row of at most three walks under Near me / Pick a place, each with its label and the reason it's there (from a real signal: company, what you've liked, hours), never shown when nothing fits.**
@@ -101,7 +102,7 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   Why: a city isn't a checklist you can fail (research report, P2/P3); `lib/design-rules.test.mjs` checks the new screens.
 - **A walk's finish ends with "From here": up to two nearby walks and "Pick a day", never a feed or a score.**
 - **Lists are yours to make ("Add to a list" on a walk's page) and never a goal: no sizes, no "x of y", nothing to finish.**
-- **Taste is said in words and can be undone: "Because you liked …" only from walks you hearted or did; Profile's "What ontheway has learned" lets you forget each part, and "Not for me" hides a Right now walk for good.**
+- **Taste is said in words and can be undone: "Because you liked …" only from walks you hearted or did; "What ontheway has learned" in Settings lets you forget each part, and "Not for me" hides a Right now walk for good.**
 - **Never say "people" for a count that isn't people: transitions between stops come from curated walks, so they read "Next on an ontheway walk". Catalogue hours say when they were checked.**
 - **No false social proof: never "popular", "lots of people" or "walks people like most". The glow on a walk's line means one thing, someone has finished it (any account, one is enough), and the key says exactly that; lists it feeds have neutral headings ("Or one of these walks", "Walks to try instead").**
   Why: the founder's rule; `completedUsers > 0` (lib/popular.mjs) counts one finish by anyone, test traffic included. Checked by `lib/design-rules.test.mjs`.
@@ -110,6 +111,16 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
 - **On a walking leg the map follows you, overhead (tilt 0), the walker centered across and 64% down the map the banner and sheet leave clear, never past zoom 17. Heading up only with a vector map ID (`NEXT_PUBLIC_GOOGLE_MAP_ID`), north up otherwise. A pan, pinch, wheel or arrow key hands the map to you until Recenter; the camera never moves a step on or marks a stop. `NEXT_PUBLIC_NAV_CAMERA=off` turns it off.**
   Why: glance and know where you are and which way to go, without fighting the map (New features/Routable_Navigation_Camera_Design_and_Build_Report.docx).
 - **Orange and Silver T badges keep near-black text: white fails contrast on those exact colors.**
+
+## Me, Your Boston and Settings (`app/profile.jsx`, `app/your-boston.jsx`, `app/settings.jsx`)
+- **Me is a journal of the city, not an account page. The drawn city map comes first (`app/your-map.jsx`), then neighborhoods, photographs, journeys, what's next. Anything about the account, data or appearance is in Settings.**
+  Why: the page has to be worth opening when nothing needs managing (experience brief, 2026-12-20).
+- **The map shows only what was walked: a neighborhood's picture appears once a stop reached there is on record, a skipped stop's doesn't, and planned walks sit under "Saved and next". Blank paper is just the city: never a gap, a count left, a lock or a grey silhouette.**
+- **A picture may step aside for its neighbors, but stays on its own side of town, with a line back to its place (`settle` in `lib/your-map.mjs`). Past nine, the names move to the row under the map.**
+- **The coast, river, parks and streets are hand-drawn from real coordinates (`lib/boston-shape.mjs`). Check a change against map tiles before keeping it. It's a drawing: no Google call, no tiles, and never used to find the way.**
+- **Me is private. What someone else sees of a person is built from their shares alone, never from this page.**
+- **A page over a page is a `PageSheet`, or `useLayer` for anything else: one Back closes one layer, and focus returns to what opened it.**
+- **Settings holds controls and plain facts. If something can't be changed, say what's true in a sentence; never show a dead switch, and never a contact, policy or promise that doesn't exist.**
 
 ## Copy
 

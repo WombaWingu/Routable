@@ -11,7 +11,7 @@ const heic = { name: "IMG_7.HEIC", mimeType: "image/heic", buffer: heicBytes };
 async function toLogDetails(page) {
   await page.goto("/");
   await page.getByRole("button", { name: "See the walks" }).click();
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
   await page.getByRole("button", { name: "Log a past walk" }).click();
   await page.getByRole("textbox", { name: "Name your walk" }).fill("Harbor loop");
   await page.getByRole("textbox", { name: "1. Starting place" }).fill("Boston Common");
@@ -46,7 +46,7 @@ test("profile picture: a HEIC is refused when picked, and Save keeps the picture
   sb.db.profiles.push({ id: "acct-1", display_name: "Pat", avatar_path: "preset:sailboat", username: "pat" });
   await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
   await page.goto("/");
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
   await page.getByRole("button", { name: "Edit profile" }).click();
   const input = page.locator(".profile-avatar-upload input[type=file]");
   expect(await input.getAttribute("accept")).not.toMatch(/heic|heif/);
@@ -76,7 +76,7 @@ for (const text of [100, 200]) test(`profile picture: at 320 with ${text}% text,
   await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
   await page.goto("/");
   if (text !== 100) await page.addStyleTag({ content: `html { font-size: ${text}% !important; }` });
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
   await page.getByRole("button", { name: "Edit profile" }).click();
   await page.locator(".profile-avatar-upload input[type=file]").setInputFiles(heic);
   const alert = page.getByRole("alert").filter({ hasText: /HEIC/ });

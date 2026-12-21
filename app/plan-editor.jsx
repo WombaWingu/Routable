@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FlipList } from "./flip-list";
 import { Icon } from "./icons";
-import { DUR } from "./motion";
+import { DUR, reducedMotion } from "./motion";
 import { trackPlanBar } from "./plan-detail";
 import { walkMinutes } from "../lib/suggest.mjs";
 import { MIN_GOOGLE_CHARS, googlePlaceSuggestions, localPlaceMatches, mergePlaceResults } from "../lib/place-search.mjs";
@@ -146,7 +146,7 @@ function AddStop({ nearby, catalogPlaces, canSearchGoogle, busy, onAdd, onAddSea
   const panel = useRef(null);
   // opened low on the sheet: bring the search and the first suggestions up into view
   useEffect(() => {
-    const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const reduce = reducedMotion();
     panel.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
   }, []);
   useEffect(() => {
