@@ -172,7 +172,19 @@ const SURFACES = {
     await page.locator("#sheet .plan-bar button").last().click();
     await expect(page.locator("#walk-title")).toHaveText(/Esplanade Sunset Loop, your version/);
   } },
-"Next up, then another walk from the list (the prompt clears)": { expected: [{ origin: "catalogue" }], go: async page => {
+  // you chose both stops and turned the three third stops down: a walk you made, not a recommendation taken (review M-1)
+  "Start with 2 stops (decision 3)": { expected: [{ origin: "made" }], go: async page => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Pick a place" }).click();
+    await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+    await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+    await page.getByRole("button", { name: "Add a place you already know" }).click();
+    await page.getByRole("searchbox", { name: /^Where are you going after Boston Common/ }).fill("Public Garden");
+    await page.getByRole("button", { name: /^Public Garden On \d+ walks?/ }).first().click();
+    await expect(page.locator(".thirds > li").first()).toBeVisible();
+    await page.getByRole("button", { name: "Start with 2 stops" }).click();
+  }, after: events => expect(named(events, "walk_opened").filter(props => props.source === "suggestion")).toEqual([]) },
+  "Next up, then another walk from the list (the prompt clears)": { expected: [{ origin: "catalogue" }], go: async page => {
     await page.goto("/?walk=esplanade-sunset-loop");
     await planToday(page);
     await page.getByRole("region", { name: "Next up" }).getByRole("button").first().click();
@@ -180,7 +192,7 @@ const SURFACES = {
     await page.locator(".route-card").filter({ hasNotText: "Esplanade Sunset Loop" }).first().click();
   } },
 };
-for (const [surface, { expected, go, account = false }] of Object.entries(SURFACES)) {
+for (const [surface, { expected, go, account = false, after }] of Object.entries(SURFACES)) {
   test(`F13: a start from ${surface} carries ${JSON.stringify(expected.at(-1))}`, async ({ page, context }) => {
     test.setTimeout(60_000);
     const me = account ? fakeUser("acct-f13") : null;   // the Feed's friends need an account
@@ -191,6 +203,7 @@ for (const [surface, { expected, go, account = false }] of Object.entries(SURFAC
     await go(page, context);
     await startWalk(page);
     expect(await starts(page, server, expected.length)).toEqual(expected);
+    await after?.(await recorded(page, server));
   });
 }
 

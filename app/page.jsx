@@ -639,21 +639,22 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [buildError, setBuildError] = useState(null);
   const buildToken = useRef(0);
   useEffect(() => { buildToken.current += 1; setSuggesting(null); }, [start, view]);
-  async function planFromStart(route, meta) {
+  // origin: "made" for Start with 2 stops, where you chose both stops and none of the suggestions (review M-1)
+  async function planFromStart(route, meta, origin = "suggestion") {
     const key = routeKey(route);
     if (suggesting) return;
     const token = ++buildToken.current;
     setSuggesting(key);
     setBuildError(null);
     try {
-      await openSuggestion(route, token, meta);
+      await openSuggestion(route, token, meta, origin);
     } catch {
       if (token === buildToken.current) setBuildError(key);
     } finally {
       if (token === buildToken.current) setSuggesting(null);
     }
   }
-  async function openSuggestion(route, token, meta = {}) {
+  async function openSuggestion(route, token, meta = {}, origin = "suggestion") {
     const details = withDetails(route.stops);
     // the starting place keeps its own note when it's one of our stops (a tip beats "where you're starting")
     const startStop = start.placeId ? { ...withDetails([start])[0], note: withDetails([start])[0].note || "Your starting point." } : null;
@@ -674,10 +675,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const walk = { ...built, id: `preview:${crypto.randomUUID()}`, title: `${stops[0].name} to ${stops.at(-1).name}`, area: "Suggested for you",
       category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops, straightEstimate: true,
       ...(startWhen && { afterEventAt: startWhen.toISOString() }), ...meta }; // its hours are judged when the event lets out
-    walkOrigin.current = "suggestion"; // its own, never the walk opened before it (P3-8)
+    walkOrigin.current = origin; // its own, never the walk opened before it (P3-8)
     // Build from here's walk is a suggestion shown as it opens, so acceptance has it in both counts (review M2)
     if (meta.category === "Nearby places") analytics.track("suggestions_shown", { surface: "build_from_here", count: 1 });
-    trackWalk("walk_opened", walk, { source: "suggestion" });
+    trackWalk("walk_opened", walk, { source: origin });
     setPreviewWalk(walk);
     changeRoute(walk.id);
     setView("detail");
@@ -2327,7 +2328,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
               onClear={() => setStart(null)} onPick={planFromStart} building={suggesting} buildError={buildError}
               company={company} onCompany={chooseCompany} popular={catalogWalks.filter(item => popularIds.has(item.id)).slice(0, 3)} onOpenWalk={id => openWalk(id, false, null, "suggestion")}
               next={next} nextMin={nextMin} onAddNext={() => beginPicking("next")} onRemoveNext={() => setNext(null)} thirds={thirds}
-              onStartTwo={() => planFromStart({ stops: [next] })} build={build} onBuild={buildFromHere}
+              onStartTwo={() => planFromStart({ stops: [next] }, undefined, "made")} build={build} onBuild={buildFromHere}
               surface={afterEvent ? "after_event" : start?.placeId ? "pick_a_place" : "near_me"}/>}
             availability={availability} companyNote={{ date: "date walks first", friends: "group walks first", solo: "solo walks first", family: "family walks first" }[company] ?? ""}
             filtered={anyActive(filters) || openNow} onClear={() => { setFilters(emptyFilters); setOpenNow(false); }}
