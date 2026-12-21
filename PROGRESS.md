@@ -12,10 +12,10 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 
 | | |
 |---|---|
-| Code | Live: `95bd56b` on `feat/ontheway` (Op 79): `main` (`d59b99b`: sync groundwork and usage data, both off), Journey Replay, and the experience branch: craft, Your Boston, Me, Settings, the redesigned Feed with the social layer off, and the City Thread logo with its opening. `85fc25d` adds one test change. **`main` doesn't have this:** Cloudflare publishes `main` by itself, so the next merge or push to `main` takes it off the site unless `main` gets it first. The newer analytics fixes on `feat/p0-sync` (`626edd0..01dc341`) aren't in it. Nothing here is pushed |
+| Code | Live: `main`, level with `feat/ontheway` (Ops 79, 80): `main` (`d59b99b`: sync groundwork and usage data, both off), Journey Replay, and the experience branch: craft, Your Boston, Me, Settings, the redesigned Feed with the social layer off, and the City Thread logo with its opening. `85fc25d` adds one test change. **`main` on GitHub has all of it since Op 80, and Cloudflare publishes every push or merge there by itself.** The newer analytics fixes on `feat/p0-sync` (`626edd0..01dc341`) aren't in it. |
 | On a branch, not live | `feat/p0-sync`: the fourth analytics pass (Op 72). In the live code but switched off: the social layer (`NEXT_PUBLIC_SOCIAL`), the legal drafts (`NEXT_PUBLIC_LEGAL`), usage data (`NEXT_PUBLIC_ANALYTICS`); six migrations wait, unapplied |
 | Tests | On the live code: `npm test` 756/756, hook guards 7/7, `npm run e2e` 474 main and 18 social, all mocked (lead, 21 Dec, Op 79). Earlier runs are in the operations log |
-| Deployed | **https://ontheway.one**: `95bd56b`, Cloudflare version `69c31c98-888a-4c85-b40b-e5e0c8dba668`, 21 Dec 05:42 UTC (Op 79), social, legal and usage data off. Every file checked against the build. Undo: `wrangler rollback 2bd49433-58d0-4002-85ba-bd3399017b64` (that version lacks Journey Replay). No database change: 20 migrations before and after. The old address stays off (decision 26) |
+| Deployed | **https://ontheway.one**: `main`, built by Cloudflare after the push in Op 80 (21 Dec, first as version `43436174-671b-4c62-9a55-d5261416995c` from `13e8c07`, then once more for the commit that adds this line), with social, legal and usage data off. Undo to Op 79's hand-made deploy: `wrangler rollback 69c31c98-888a-4c85-b40b-e5e0c8dba668`; the next push to `main` publishes again. No database change: 20 migrations. The old address stays off (decision 26) |
 | Real world | The user opened ontheway.one on their phone after the deploy, and Google's map showed, with its logo (20 Dec, Op 55). No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
@@ -268,6 +268,16 @@ Product, privacy and cost (after wave 2's directions and specs):
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
 
 **Numbering:** two sessions wrote here at once on 20–21 December, so Op 69, 70 and 71 were each used twice: once for Journey Replay and once for analytics. The titles say which. The five entries of the experience branch were written as Op 72 to 76 and became 73 to 77 when it was merged.
+
+### Op 80 · 2026-12-21 · Pushed to `main`, and Cloudflare's build matched to the live site
+
+**Asked:** "Push to main", so the next merge there keeps Op 79's version.
+
+- **Scanned first:** all 44 commits for keys, tokens, personal data and picture metadata. Nothing private. The push hook's "phone number" warnings are coordinates in the logo files.
+- **Caught before the push:** Cloudflare's build of `main` had `NEXT_PUBLIC_EVENTS` and `NEXT_PUBLIC_LOBBIES` unset, so the push would have turned off events and "Edit with friends". So those were off on the site between PR 11's merge (Op 78) and Op 79. The three shared switches, with share photos, are now in `.env.production`, which is public: switches only, never a key.
+- **Pushed** `d59b99b..13e8c07`. Cloudflare put it live within about two minutes. Its app scripts are the same as a build made here, apart from internal numbering; same database and Google key; social, legal and usage data off.
+- **Side effect, fixed in the next commit:** Cloudflare's build also published the developer test pages (`/dev/art`, `/dev/lobby` and the rest, sample data only), which were removed by hand before. `npm run build` now removes them.
+- **Not checked:** the live page in a browser, a real phone, a real account.
 
 ### Op 79 · 2026-12-21 · Main and the experience branch joined, and deployed
 

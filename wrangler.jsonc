@@ -1,5 +1,5 @@
 // Cloudflare hosting: the static export in out/ served as assets (no server code).
-// Deploy: npm run build, remove out/dev (the dev-only fixture page), then `npx wrangler@4 deploy`.
+// Deploy: npm run build (it leaves the dev-only fixture pages out), then `npx wrangler@4 deploy`.
 {
   "name": "routable",
   "compatibility_date": "2026-11-27",
@@ -12,6 +12,7 @@
     "not_found_handling": "404-page"
   },
   // Cloudflare's GitHub builds run `npx wrangler preview` (a separate preview URL, never production), which needs
-  // this block even when empty. Production still only changes on a manual `npx wrangler@4 deploy`.
+  // this block even when empty. A push or merge to main is different:
+  // Cloudflare builds it and puts it live by itself. A manual `npx wrangler@4 deploy` does too.
   "previews": {}
 }
