@@ -2,7 +2,7 @@
 // S2, S3, C7; docs/reviews/2026-12-20-qa-analytics.md D1 to D5) and the user's decisions of 20 Dec (decision 28). On the
 // server built with usage data on, opened as ontheway.one on this machine (e2e/usage.mjs): mock Google, a fake Supabase
 // answered on the page, nothing leaves the machine.
-import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { authKey, fakeUser, openAsAccount, sessionFor } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
 import { RULES } from "../lib/analytics-allowlist.mjs";
 import { alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
@@ -460,7 +460,7 @@ test.describe("390×844", () => {
     const { server } = await usageServer(page, { account: me });
     await page.route(/\/rest\/v1\/profile_state/, route => { if (route.request().method() !== "GET") return route.fallback(); });   // its history never loads
     await withHistory(page, me);
-    await page.goto("/");
+    await openAsAccount(page);
     await nav(page).getByRole("button", { name: "Profile" }).click();
     await page.locator(".profile-footer").getByRole("button", { name: "Delete my walk history" }).click();
     await expect(page.locator(".profile-footer")).toHaveCount(0);           // the question is up, not yet answered

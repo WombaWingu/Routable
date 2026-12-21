@@ -2,7 +2,7 @@
 // on the server built with NEXT_PUBLIC_ANALYTICS=on, opened as ontheway.one on this machine (e2e/usage.mjs). Nothing
 // leaves the machine: every Supabase request is answered on the page.
 import AxeBuilder from "@axe-core/playwright";
-import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { authKey, fakeUser, openAsAccount, sessionFor } from "./fake-supabase.mjs";
 import { alreadyTold, expect, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 
 test.use(usagePage);
@@ -56,7 +56,7 @@ test("signing out: the queue goes under the session first; the tester code goes,
     localStorage.setItem("rt2:tester", "abcdefghij");
     localStorage.setItem("rt2:analytics:forget", JSON.stringify([{ id: "x", who: "someone-else", install: null }]));
   }, [authKey, JSON.stringify(sessionFor(me))]);
-  await page.goto("/");
+  await openAsAccount(page);
   await page.getByRole("button", { name: "Profile" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "See the walks" })).toBeVisible();
