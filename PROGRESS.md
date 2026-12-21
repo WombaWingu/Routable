@@ -266,6 +266,25 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
 
+### Op 74 · 2026-12-20 · Experience checkpoint C: Friends and Community, people's pages, walk conversations, moderation, legal drafts (`feat/experience`, not merged, not deployed)
+
+**Asked:** checkpoint C of the brief in Op 72: a Feed worth opening, authorized profiles for other people, a conversation on a walk planned together, with privacy and moderation enforced below the interface, and drafts of the legal texts.
+
+- **Everything new is off by default, in two places.** `NEXT_PUBLIC_SOCIAL` (build) and, for Community, the `community` row in `private.app_switches` (database). Off, sharing with friends or by link works as it does today, on the redesigned Feed.
+- **Feed:** Friends (person first) and Community (place first, by neighborhood, two columns on a wide screen). A card opens into its walk: the photo or drawn route, the person's words, the stops, Walk this, Replay, Save, "I'd walk this", comments. Back returns to the same card and scroll position. An empty side says so. Nothing is invented to fill it.
+- **People's pages** are built only from `person_page` and `shared_walks`, so they hold what that person shared with you. Me has no public version.
+- **Sharing:** Only me (the start), Friends, Friends and anyone with the link, Everyone. Words of up to 280 characters. Title, words and audience can be edited later.
+- **Planning together:** a private conversation on each walk made with friends, the stops always in view. A suggested place is a card, dashed until someone who may change the walk adds it. The owner decides who can change the walk and who can suggest. Messages show sending, sent and failed; what failed for lack of signal goes out when it's back.
+- **Safety:** reports for people, walks, comments and messages; hidden after three separate reporters until the owner looks (`private.moderation_queue`, `private.moderate`); daily and per-minute limits; blocking ends every way of seeing each other; account deletion in Settings.
+- **Fixed on the way (R1.9):** "Delete my walk history" left logged walks, their photo files and shares on the server though it said the photos were removed. It now deletes them, files first. This is not behind a switch.
+- **Legal:** drafts and a data audit in [`docs/legal`](docs/legal/README.md). Not on the site. Brackets mark what only the owner knows.
+- **Migrations, written and tested in PGlite, not applied to production:** `20261220090000_social_base`, `090100_community`, `090200_walk_conversation`, `090300_reports_and_moderation`.
+- **How it was tested:** `e2e/social.spec.mjs` runs separate accounts in separate browsers against the real migrations in an in-process Postgres (`e2e/social-db.mjs`), so what each person sees comes from the database's own rules. The rest of the browser suite runs on today's production switches.
+- **Not verified:** real Auth, Storage, PostgREST and Realtime (PGlite models none of them; the app falls back to asking every 15 seconds, and only that path was tested); two people writing at the same instant on separate connections; a real phone; real photographs; anyone outside the team.
+- **Before turning it on:** the owner's yes to the four migrations, someone named to read reports, the legal review, and a rehearsal with two real test accounts.
+
+**Status:** developed. Not deployed, not observed in use, not proven valuable.
+
 ### Op 73 · 2026-12-20 · Experience checkpoint B: Your Boston, Me and Settings (`feat/experience`, not merged, not deployed)
 
 **Asked:** checkpoint B of the brief in Op 72: a personal, growing journal of the city, Profile renamed to Me, and a dedicated Settings.

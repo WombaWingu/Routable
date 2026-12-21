@@ -16,14 +16,15 @@ const legMinutes = (a, b) => walkMinutes(...point(a), ...point(b));
 
 export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, onRemove, lastChange, onUndo,
   onCancel, onSave, building, error, savingOuting, saveFeedback, nearby = [], catalogPlaces = [], canSearchGoogle = false,
-  onAddPlace, onAddSearch, onPickOnMap, unchanged = false, lobbyMode = false, lobbySlot = null, knownLegs = null, signedIn = false }) {
+  onAddPlace, onAddSearch, onPickOnMap, unchanged = false, lobbyMode = false, lobbySlot = null, knownLegs = null, signedIn = false, onSuggest = null }) {
+  const readOnly = Boolean(onSuggest); // a friends' walk you may talk about but not change
   const [adding, setAdding] = useState(false);
   const list = useRef(null);
   // Drag a stop by its number to reorder: the row follows the finger 1:1, its neighbours make room as it passes them, and
   // on release it settles into the space (FlipList carries every row from where it is).
   // The up/down buttons stay for keyboards and screen readers.
   function startDrag(event, index) {
-    if (busy || places.length < 2 || !event.isPrimary || !list.current) return;
+    if (busy || readOnly || places.length < 2 || !event.isPrimary || !list.current) return;
     const handle = event.currentTarget, rows = [...list.current.children], row = rows[index], startY = event.clientY;
     const boxes = rows.map(el => el.getBoundingClientRect()), mids = boxes.map(box => box.top + box.height / 2);
     const ol = list.current;
@@ -63,9 +64,9 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
 
     <label className="editor-title">
       <span>Walk name</span>
-      <input disabled={busy} value={title} onChange={event => onTitle(event.target.value)} maxLength={60} placeholder="Name your walk"/>
+      <input disabled={busy} readOnly={readOnly} value={title} onChange={event => onTitle(event.target.value)} maxLength={60} placeholder="Name your walk"/>
     </label>
-    <p className="plan-meta">{places.length} {places.length === 1 ? "stop" : "stops"}{places.length > 1 && ` · about ${totalWalk} min walking · drag a number to reorder`}</p>
+    <p className="plan-meta">{places.length} {places.length === 1 ? "stop" : "stops"}{places.length > 1 && ` · about ${totalWalk} min walking${readOnly ? "" : " · drag a number to reorder"}`}</p>
     {lobbySlot}
 
     <FlipList className="editor-stops" listRef={list} order={places.map(place => place.osm_id).join()}>
@@ -78,16 +79,19 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
             {/* catalogue stops carry "Name, street" as the address: show only the street part */}
             {place.address && <small>{place.address.startsWith(place.name) ? place.address.slice(place.name.length).replace(/^[,\s]+/, "") || null : place.address}</small>}
           </span>
-          <span className="editor-controls">
+          {!readOnly && <span className="editor-controls">
             <button type="button" aria-label={`Move ${place.name} up`} disabled={index === 0 || busy} onClick={() => onMove(index, -1)}><Icon name="chevronUp" size={18}/></button>
             <button type="button" aria-label={`Move ${place.name} down`} disabled={index === places.length - 1 || busy} onClick={() => onMove(index, 1)}><Icon name="chevronDown" size={18}/></button>
             <button type="button" aria-label={`Remove ${place.name}`} disabled={busy} onClick={() => onRemove(index)}><Icon name="close" size={17}/></button>
-          </span>
+          </span>}
         </div>
       </li>)}
     </FlipList>
 
-    {full ? <div className="editor-add full">
+    {readOnly ? <button type="button" className="editor-add" onClick={onSuggest}>
+      <span className="editor-add-icon"><Icon name="arrive" size={18}/></span>
+      <span><strong>Suggest a place</strong><small>The person who started this walk decides what goes in</small></span>
+    </button> : full ? <div className="editor-add full">
       <span className="editor-add-icon"><Icon name="check" size={18}/></span>
       <span>
         <strong>Your walk is full</strong>
@@ -140,7 +144,7 @@ const asDraftPlace = place => ({
 });
 
 /** The "Add a stop" panel: stops near the walk first; typing searches our stops, then Google's. */
-function AddStop({ nearby, catalogPlaces, canSearchGoogle, busy, onAdd, onAddSearch, onPickOnMap }) {
+export function AddStop({ nearby, catalogPlaces, canSearchGoogle, busy = false, onAdd, onAddSearch, onPickOnMap = null }) {
   const [query, setQuery] = useState("");
   const [google, setGoogle] = useState({ query: "", results: [] });
   const panel = useRef(null);
@@ -182,6 +186,6 @@ function AddStop({ nearby, catalogPlaces, canSearchGoogle, busy, onAdd, onAddSea
         </li>)}
       </ul>
     </>}
-    <button type="button" className="inline-link editor-add-map" onClick={onPickOnMap}><Icon name="locate" size={16}/>Pick on the map</button>
+    {onPickOnMap && <button type="button" className="inline-link editor-add-map" onClick={onPickOnMap}><Icon name="locate" size={16}/>Pick on the map</button>}
   </div>;
 }

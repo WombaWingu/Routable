@@ -120,6 +120,19 @@ begin
 end;
 $$;
 
+-- who's in it, now with who may change the plan (a new column means a new function)
+drop function public.lobby_people(uuid);
+create function public.lobby_people(lobby uuid)
+returns table (user_id uuid, display_name text, username text, status text, is_owner boolean, can_edit boolean)
+language sql stable security definer set search_path = '' as $$
+  select m.user_id, p.display_name, p.username, m.status, m.user_id = l.owner, m.can_edit
+  from public.lobby_members m
+  join public.lobbies l on l.id = m.lobby_id
+  join public.profiles p on p.id = m.user_id
+  where m.lobby_id = lobby and private.lobby_status(lobby, auth.uid()) is not null
+  order by m.created_at;
+$$;
+
 -- the plan itself: the same function, now also asking can_edit
 create or replace function public.edit_lobby(lobby uuid, expected_version integer, title text, plan_date date, stops jsonb)
 returns jsonb
@@ -142,9 +155,9 @@ end;
 $$;
 
 revoke all on function private.may_edit_lobby(uuid, uuid), public.send_lobby_message(uuid, uuid, text, jsonb), public.decide_lobby_place(uuid, boolean),
-  public.remove_lobby_message(uuid), public.set_lobby_editing(uuid, uuid, boolean) from public, anon, authenticated;
+  public.remove_lobby_message(uuid), public.set_lobby_editing(uuid, uuid, boolean), public.lobby_people(uuid) from public, anon, authenticated;
 grant execute on function private.may_edit_lobby(uuid, uuid), public.send_lobby_message(uuid, uuid, text, jsonb), public.decide_lobby_place(uuid, boolean),
-  public.remove_lobby_message(uuid), public.set_lobby_editing(uuid, uuid, boolean) to authenticated;
+  public.remove_lobby_message(uuid), public.set_lobby_editing(uuid, uuid, boolean), public.lobby_people(uuid) to authenticated;
 
 -- live, to whoever the policy above lets read
 alter publication supabase_realtime add table public.lobby_messages;

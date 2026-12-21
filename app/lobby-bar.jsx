@@ -11,7 +11,7 @@ import { editedLine, memberLine } from "../lib/lobby.mjs";
 
 const nameOf = person => person.display_name?.trim() || person.username || "Guest";
 
-export function LobbyBar({ lobby, people, me, now, notice, onInvite, onLeave, onRemove }) {
+export function LobbyBar({ lobby, people, me, now, notice, onInvite, onLeave, onRemove, talkSlot = null }) {
   const owner = lobby.owner === me;
   const edited = editedLine(lobby, people, me, now);
   const [ending, setEnding] = useState(false);
@@ -25,6 +25,7 @@ export function LobbyBar({ lobby, people, me, now, notice, onInvite, onLeave, on
           <Icon name="close" size={14}/></button>}
       </li>)}
     </ul>
+    {talkSlot}
     {edited && <p className="lobby-edited">{edited}</p>}
     <p className="lobby-notice" role="status">{notice}</p>
     <div className="lobby-actions">
@@ -37,7 +38,7 @@ export function LobbyBar({ lobby, people, me, now, notice, onInvite, onLeave, on
   </section>;
 }
 
-export function WithFriends({ joined, invited, notice, me = null, onOpen, onAccept, onDecline, onDelete = null, onWalked = null, undo = null, busyId = null }) {
+export function WithFriends({ joined, invited, notice, me = null, onOpen, onAccept, onDecline, onDelete = null, onWalked = null, undo = null, busyId = null, unread = {} }) {
   const [deleting, setDeleting] = useState(null); // the walk whose "are you sure" is open
   if (!joined.length && !invited.length && !notice && !undo) return null;
   return <section className="with-friends" aria-labelledby="with-friends-title">
@@ -61,7 +62,7 @@ export function WithFriends({ joined, invited, notice, me = null, onOpen, onAcce
           <div className="with-friends-row">
             <button type="button" className="with-friends-open" onClick={() => onOpen(lobby)}>
               <span><strong>{lobby.title}</strong>
-                <small>{lobby.stops.length} {lobby.stops.length === 1 ? "stop" : "stops"}</small></span>
+                <small>{lobby.stops.length} {lobby.stops.length === 1 ? "stop" : "stops"}{unread[lobby.id] > 0 && <b> · {unread[lobby.id]} new {unread[lobby.id] === 1 ? "message" : "messages"}</b>}</small></span>
               <Icon name="arrow" size={18}/>
             </button>
           </div>

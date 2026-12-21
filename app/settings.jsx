@@ -9,7 +9,7 @@ import { Icon } from "./icons";
 import { PageSheet } from "./page-sheet";
 import { usePageDialog } from "./profile";
 import { tasteDetail } from "../lib/discover.mjs";
-import { legalOn, supportEmail } from "../lib/features.mjs";
+import { legalOn, socialOn, supportEmail } from "../lib/features.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { blockedPeople, unblockPerson } from "../lib/social.mjs";
@@ -117,12 +117,13 @@ const Credits = ({ onClose }) => <PageSheet title="Credits" onClose={onClose}>
 </PageSheet>;
 
 export function SettingsPage({ client, email, signedIn, profile, walks, onClose, theme, onTheme, motion, onMotion, onSignOut, onExitGuest, savingOuting, sharedCount = null,
-  onOpenFeed, onDownload, onDeleteHistory, savedToAccount, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, buzzOn = null, onBuzz }) {
+  onOpenFeed, onDownload, onDeleteHistory, savedToAccount, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, onDeleteAccount = null, buzzOn = null, onBuzz }) {
   const heading = useRef(null), clearButton = useRef(null);
   const [open, setOpen] = useState(null); // password | blocked | learned | location | credits
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState({}); // { account | data: text }
-  const [clearing, setClearing] = useState(false);
+  const [clearing, setClearing] = useState(false), [leaving, setLeaving] = useState(false);
+  const leaveButton = useRef(null);
   const [note, setNote] = useState("");
   usePageDialog({ first: () => heading.current, onClose });
   const close = () => setOpen(null);
@@ -156,7 +157,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
       </Group>
 
       <Group title="Privacy and sharing">
-        <p className="settings-fact">A walk you finish is private. Friends see it only if you share it, one walk at a time, and you can stop sharing whenever you like.</p>
+        <p className="settings-fact">A walk you finish is private. Other people see it only if you share it, one walk at a time, and you can stop sharing whenever you like.</p>
         {sharedCount != null && onOpenFeed && <Row icon="share" label="Walks you’ve shared" note={sharedCount ? `${sharedCount} shared` : "None shared"} onClick={onOpenFeed}/>}
         <Row icon="arrive" label="Your location" note="When it’s used, and what’s kept" onClick={() => setOpen("location")}/>
         <Row icon="sliders" label="What ontheway has learned" note="And how to make it forget" onClick={() => setOpen("learned")}/>
@@ -170,7 +171,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
 
       {signedIn && <Group title="Safety">
         <Row icon="block" label="Blocked people" onClick={() => setOpen("blocked")}/>
-        <p className="settings-fact">To report a walk or the person who shared it, open the menu on that walk in the Feed.</p>
+        <p className="settings-fact">{socialOn ? "To report or block someone, open the menu on their walk, or their page. You can report a single comment or message where it is." : "To report a walk or the person who shared it, open the menu on that walk in the Feed."}</p>
       </Group>}
 
       <Group title="Your data">
@@ -178,10 +179,15 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
         <Row icon="download" label="Download my walks" note="Everything kept about your walking, as a file" disabled={Boolean(busy)}
           onClick={() => run("download", "data", onDownload, "Couldn’t make the download. Try again.")}/>
         {hasHistory && (clearing
-          ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). It can’t be undone.`}
+          ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). ${signedIn ? "Walks you shared stop showing for everyone. " : ""}It can’t be undone.`}
               action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
               onConfirm={async () => { setClearing(false); if (await run("history", "data", onDeleteHistory, "Couldn’t delete your history. Try again.")) setNote("Your walk history is deleted."); }}/>
           : <span ref={node => { clearButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="trash" label="Delete my walk history" disabled={Boolean(busy)} onClick={() => setClearing(true)}/></span>)}
+        {onDeleteAccount && (leaving
+          ? <ConfirmStep text="Your account goes, with every walk, photo, comment, message and friendship in it, and anything you shared stops showing for everyone. Walks you started with friends end for them too. This browser’s copy goes as well. It can’t be undone, so download your walks first if you want them."
+              action={busy === "account" ? "Deleting…" : "Delete my account"} busy={busy === "account"} home={leaveButton} onCancel={() => setLeaving(false)}
+              onConfirm={() => run("account", "data", onDeleteAccount, "Couldn’t delete your account. Try again.")}/>
+          : <span ref={node => { leaveButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="person" label="Delete my account" disabled={Boolean(busy)} onClick={() => setLeaving(true)}/></span>)}
         {error.data && <p className="editor-error" role="alert">{error.data}</p>}
         <p className="settings-note" role="status">{note.startsWith("Your walk") ? note : ""}</p>
       </Group>

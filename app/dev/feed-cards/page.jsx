@@ -5,7 +5,8 @@
 
 import { useState } from "react";
 import { notFound } from "next/navigation";
-import { ShareCard, SharePhotoPicker } from "../../feed";
+import { ShareCard } from "../../shared-walk";
+import { SharePhotoPicker } from "../../share-sheet";
 
 const svgPhoto = (label, color) => `data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="340"><rect width="640" height="340" fill="${color}"/><text x="320" y="185" font-size="40" text-anchor="middle" fill="white" font-family="sans-serif">${label}</text></svg>`)}`;
@@ -41,9 +42,9 @@ export default function FeedCardsDev() {
     </section>
     <ol className="feed-list">
       {cards.map(share => <li key={share.id}>
-        <ShareCard share={share} mine={false} avatar={avatars[share.id]} photo={photos[share.photo_path] ?? null} saved={saved.has(share.id)}
-          onSave={async () => setSaved(old => { const next = new Set(old); next.has(share.id) ? next.delete(share.id) : next.add(share.id); return next; })}
-          onWalkThis={() => {}} onReplay={() => {}} onUnshare={noop} onReport={noop} onBlock={noop} onUnfriend={noop}/>
+        <ShareCard share={{ reactions: 0, comments: 0, ...share }} avatars={{ [share.owner_profile.avatar_path]: avatars[share.id]?.src }} photo={photos[share.photo_path] ?? null} saved={saved.has(share.id)}
+          actions={{ open: noop, person: noop, react: noop, report: noop, unshare: noop, unfriend: noop, block: noop,
+            save: () => setSaved(old => { const next = new Set(old); next.has(share.id) ? next.delete(share.id) : next.add(share.id); return next; }) }}/>
       </li>)}
     </ol>
   </main>;

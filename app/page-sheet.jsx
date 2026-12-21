@@ -4,14 +4,16 @@
 // the middle of a larger screen. Escape, Back and its close button step out of it alone, and focus returns to what
 // opened it. With `from` (the thumbnail that was pressed), its hero picture grows out of that thumbnail.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
 import { useLayer } from "./layers";
 import { DUR, EASE, reducedMotion } from "./motion";
 import { towards } from "./photo-viewer";
 
-export function PageSheet({ title, hero = null, from = null, onClose, className = "", children }) {
+// `heroLive`: the hero can be pressed. `action` sits opposite the close button, `lead` above the title, and `foot` stays at the bottom.
+export function PageSheet({ title, hero = null, heroLive = false, lead = null, action = null, foot = null, from = null, onClose, className = "", children }) {
+  const titleId = useId(); // pages open over pages: each names itself
   const dialog = useRef(null), closing = useRef(false);
 
   useEffect(() => {
@@ -36,17 +38,20 @@ export function PageSheet({ title, hero = null, from = null, onClose, className 
   }
   useLayer(close);
 
-  return createPortal(<dialog ref={dialog} className={`page-sheet ${hero ? "has-hero" : ""} ${className}`} aria-labelledby="page-sheet-title"
+  return createPortal(<dialog ref={dialog} className={`page-sheet ${hero ? "has-hero" : ""} ${className}`} aria-labelledby={titleId}
     onCancel={event => { if (event.target !== dialog.current) return; event.preventDefault(); close(); }}
     onKeyDown={event => { event.stopPropagation(); }} // the page underneath listens for Escape too
     onClick={event => { event.stopPropagation(); if (event.target === dialog.current) close(); }}>
     <div className="page-sheet-scroll">
       <button type="button" className="page-sheet-close" data-close="" aria-label={`Close ${title}`} onClick={close}><Icon name="arrowLeft" size={20}/></button>
-      {hero && <div className="page-sheet-hero" aria-hidden="true">{hero}</div>}
+      {action && <div className="page-sheet-action">{action}</div>}
+      {hero && <div className="page-sheet-hero" aria-hidden={heroLive ? undefined : true}>{hero}</div>}
       <div className="page-sheet-body">
-        <h2 id="page-sheet-title">{title}</h2>
+        {lead}
+        <h2 id={titleId}>{title}</h2>
         {children}
       </div>
     </div>
+    {foot}
   </dialog>, document.body);
 }

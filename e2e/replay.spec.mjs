@@ -196,7 +196,9 @@ test("a walk shared with friends replays in a friend's Feed from the share alone
   await friend.goto("/");
   await friend.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: /^Feed/ }).click();
   const card = friend.locator(".share-card").filter({ hasText: "Esplanade Sunset Loop" });
-  await card.getByRole("button", { name: "Replay the walk" }).click();
+  await card.getByRole("button", { name: "Open Esplanade Sunset Loop" }).click(); // the card grows into the walk's page
+  const walk = friend.getByRole("dialog", { name: "Esplanade Sunset Loop", exact: true });
+  await walk.getByRole("button", { name: "Replay the walk" }).click();
   const dialog = friend.getByRole("dialog", { name: "Replay of Esplanade Sunset Loop" });
   await expect(dialog).toBeVisible();
   await friend.getByRole("slider", { name: "Replay position" }).focus();
@@ -209,7 +211,9 @@ test("a walk shared with friends replays in a friend's Feed from the share alone
   expect(leaks).toEqual([]);
   await friend.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(friend.getByRole("heading", { name: "Feed" })).toBeVisible(); // the Feed is still there under it
+  await expect(walk).toBeVisible(); // still there under it, and the Feed under that
+  await friend.keyboard.press("Escape");
+  await expect(friend.getByRole("heading", { name: "Feed" })).toBeVisible();
   await context.close();
 });
 

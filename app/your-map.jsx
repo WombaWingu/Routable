@@ -50,11 +50,12 @@ export function RoutePicture({ path, stops = [], w = 340, h = 190 }) {
     return { points, frame: frameFor(points, { w, h, minKm: 1.6, pad: .15 }) };
   }, [path, stops, w, h]);
   if (!picture) return <div className="route-picture is-empty"/>;
-  const { points, frame } = picture, ends = [points[0], points.at(-1)].map(frame.at);
+  const { points, frame } = picture;
+  const marks = (path?.length > 1 ? [points[0], points.at(-1)] : points).map(frame.at); // drawn from its stops: every stop shows
   return <svg className="route-picture" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <PaperCity frame={frame} w={w} h={h}/>
     <g fill="none" strokeLinejoin="round" strokeLinecap="round"><path d={line(points, frame.at)} stroke="var(--art-land)" strokeWidth="8"/><path d={line(points, frame.at)} stroke="var(--walked)" strokeWidth="4"/></g>
-    {ends.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="5" fill="var(--art-land)" stroke="var(--walked)" strokeWidth="3"/>)}
+    {marks.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="5" fill="var(--art-land)" stroke="var(--walked)" strokeWidth="3"/>)}
   </svg>;
 }
 

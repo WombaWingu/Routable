@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { useLayer } from "./layers";
 import { PhotoCredit } from "./photo-credit";
 import { fetchPlaceProfile, todaysHours } from "../lib/place-profile.mjs";
 
@@ -46,6 +47,7 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
   const [attempt, setAttempt] = useState(0); // Try again after a failed load
 
   useEffect(() => { dialog.current?.showModal(); }, []);
+  useLayer(() => dialog.current?.close());
   useEffect(() => {
     let active = true;
     setProfile(null); setError(""); setShowHours(false);
