@@ -178,8 +178,12 @@ function Welcome({ client, startupError, onGuest, initialMode = null }) {
     setError("");
     setConfirmation("");
     setMode(nextMode);
-    // the tapped button goes away: put focus on the new form's first field, or back on the title
-    requestAnimationFrame(() => (card.current?.querySelector("form input") ?? card.current?.querySelector("h1"))?.focus());
+    // the tapped button goes away: put focus on the new form's first field, or back on the title, unless a field already
+    // has it (a fast tap, or a password manager filling the form within that frame, would get its text in the wrong field)
+    requestAnimationFrame(() => {
+      if (card.current?.querySelector("form")?.contains(document.activeElement)) return;
+      (card.current?.querySelector("form input") ?? card.current?.querySelector("h1"))?.focus();
+    });
   }
 
   async function resetPassword(event) {
