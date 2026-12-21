@@ -187,7 +187,7 @@ export function ArrivalCard({ stop, walk = null, order, here, skipped = [], tota
 // a computer or a tablet says "in this browser", as a guest's walks do everywhere (durability spec §11).
 const keptHere = () => /iPhone|iPod|Android.*Mobile/.test(globalThis.navigator?.userAgent ?? "") ? "on this phone" : "in this browser";
 const SAVED = {
-  device: "Saved in this browser only. Sign in to keep it on all your devices.", // a guest: as Profile says (X2)
+  device: "Saved, and only this browser can open it. Sign in to keep it on all your devices.", // a guest: as Me and Settings say
   saving: "Saving to your account…",
   synced: "Saved to your Boston",
   trying: "Still saving to your account…",
@@ -195,7 +195,7 @@ const SAVED = {
   offline: "It goes to your account when you’re back online.",
 };
 
-export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null, savedWhere = "device", onRetrySave }) {
+export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null, onSeeBoston = null, savedWhere = "device", onRetrySave }) {
   const [skipAsk, setSkipAsk] = useState(false);
   const favorite = walk.stops.find(stop => stop.name === pick) ?? null;
   const seen = walk.stops.filter((_, index) => !skipped.includes(index)); // a skipped stop can't be your favorite
@@ -240,7 +240,8 @@ export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, p
       {/* the dare stays with the photo for screen readers; no caption under the picture */}
       <PhotoSet photos={shots.map(shot => ({ src: shot.photo, alt: shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way") }))}/>
     </section>}
-    {milestone && <p className="finish-kept"><strong>{milestone}</strong></p>}
+    {(milestone || onSeeBoston) && <div className="finish-kept">{milestone && <strong>{milestone}</strong>}
+      {onSeeBoston && <button type="button" className="inline-link" onClick={onSeeBoston}>See your Boston</button>}</div>}
     <div className="finish-facts">
       {foundShots.length > 0 && <section className="finish-found" aria-labelledby="found-title">
         <h3 id="found-title">Finds</h3>

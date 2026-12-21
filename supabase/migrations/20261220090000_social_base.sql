@@ -64,8 +64,17 @@ create table private.hidden_content (
   id uuid not null,
   reason text not null default 'reported',
   hidden_at timestamptz not null default now(),
+  owner uuid, source_key text, -- a walk's own, so taking it down and sharing it again doesn't bring it back
   primary key (kind, id)
 );
+create function private.note_hidden_share()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.kind = 'share' then select s.owner, s.source_key into new.owner, new.source_key from public.walk_shares s where s.id = new.id; end if;
+  return new;
+end;
+$$;
+create trigger note_hidden_share before insert on private.hidden_content for each row execute function private.note_hidden_share();
 revoke all on private.hidden_content from public, anon, authenticated;
 
 create function private.is_hidden(what text, which uuid)
@@ -74,8 +83,21 @@ returns boolean language sql stable security definer set search_path = '' as $$
 $$;
 
 revoke all on function private.switched_on(text), private.spend(text, interval, integer), private.limit_writes(),
-  private.is_hidden(text, uuid) from public, anon, authenticated;
+  private.is_hidden(text, uuid), private.note_hidden_share() from public, anon, authenticated;
 grant execute on function private.is_hidden(text, uuid), private.switched_on(text) to authenticated;
+
+-- ---------- names ----------
+-- The profile row is written straight from the app, so its size is settled here: a name shows on other people's screens.
+create function private.tidy_name()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  new.display_name := nullif(btrim(left(btrim(new.display_name), 40)), '');
+  return new;
+end;
+$$;
+revoke all on function private.tidy_name() from public, anon, authenticated;
+update public.profiles set display_name = left(btrim(display_name), 40) where char_length(display_name) > 40;
+create trigger tidy_name before insert or update of display_name on public.profiles for each row execute function private.tidy_name();
 
 -- ---------- the people you blocked, by name ----------
 create function public.my_blocked_people()
@@ -103,7 +125,7 @@ begin
       and (storage.foldername(o.name))[1] = me::text) then
     raise exception 'Some photos are still there. Try again.' using errcode = 'check_violation';
   end if;
-  delete from private.hidden_content h where h.kind = 'person' and h.id = me;
+  delete from private.hidden_content h where (h.kind = 'person' and h.id = me) or h.owner = me;
   delete from auth.users where id = me;
 end;
 $$;

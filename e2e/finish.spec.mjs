@@ -17,7 +17,7 @@ async function walkAll(page) {
 // "this phone" is for an account's walk waiting to get online (durability spec, section 11).
 test("a guest finishes a walk with no photo and is told it lives in this browser", async ({ page }) => {
   await walkAll(page);
-  await expect(page.locator(".finish-saved")).toHaveText("Saved in this browser only. Sign in to keep it on all your devices.");
+  await expect(page.locator(".finish-saved")).toHaveText("Saved, and only this browser can open it. Sign in to keep it on all your devices.");
   await expect(page.locator(".finish-saved")).not.toContainText("Saved to your Boston"); // never claims a sync that didn't happen
 });
 
@@ -36,7 +36,7 @@ test("the finished walk is in history once, and survives a reload", async ({ pag
   await page.goto("/"); // the walk's own page hides the tab bar
   await page.getByRole("button", { name: "Me", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "You" }).getByRole("button", { name: "Esplanade Sunset Loop" })).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "You" })).toContainText("saved in this browser only");
+  await expect(page.getByRole("dialog", { name: "You" })).toContainText("only this browser can open your walks");
 });
 
 test("a reload mid-walk comes back to the same stop, still walking", async ({ page }) => {

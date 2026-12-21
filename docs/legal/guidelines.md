@@ -34,8 +34,8 @@ ontheway is for passing on a good walk. These rules keep it a place where people
 
 ## When something isn't right
 
-Open the menu on a walk, or use Report beside a comment or message. The person isn't told who reported them. You can also block someone: they can't find you, send you requests or see what you share, and they aren't told.
+With an account, open the menu on a walk, or use Report beside a comment or message. If you don't have one, write to [contact email]. The person isn't told who reported them. You can also block someone: they can't find you, send you requests or see what you share, you stop seeing each other's messages on a walk you're both on, and they aren't told.
 
-Something that several people report is hidden until we have looked at it. We may remove it, limit an account or close it. If we got it wrong, write to [contact email].
+Something that several people report is hidden, and can't be shared again, until we have looked at it. We may remove it, limit an account or close it. If we got it wrong, write to [contact email].
 
 If someone is in danger, call 911 first. We can't respond to emergencies.

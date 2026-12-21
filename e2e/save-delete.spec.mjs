@@ -379,7 +379,7 @@ for (const [what, { row, audience = null, photos = false, gone = false }, says] 
   if (photos) await page.addInitScript(album => localStorage.setItem("routable.walkPhotos.v1", album), JSON.stringify(shotOn(done.walkId)));
   await load(page, sb);
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
-  await expect(page.locator(".profile-page .activity header small")).toContainText(audience ? "Shared with friends" : "Only me"); // your shares have loaded
+  await expect(page.locator(".profile-page .activity header small")).toContainText(audience ? audience === "link" ? "Shared by link" : "Shared with friends" : "Only me"); // your shares have loaded
   await page.locator(".profile-page .feed-list").getByRole("button", { name: done.title }).click();
   await page.getByRole("button", { name: "Remove from your history" }).click();
   await expect(page.getByRole("alertdialog")).toHaveAccessibleName(`Remove your Dec 12 walk from your history? ${says}`);

@@ -132,30 +132,9 @@ export function OpenNowChip({ on, later = false, onToggle }) {
     <Icon name="clock" size={16}/>{later ? "Open then" : "Open now"}</button>;
 }
 
-// One stop's square: its Google photo, over a drawing of that kind of place. The drawing is there from the first frame
-// and stays when there's no photo, it won't load, photos are off, or the page's allowance (CARD_PHOTOS_MAX, shared with
-// the list below) is spent, so the square is never an empty dark box.
-function StopThumb({ stop }) {
-  const box = useRef(null);
-  const [photo, setPhoto] = useState(null);
-  useEffect(() => {
-    setPhoto(null);
-    if (!box.current || !stop.placeId) return;
-    let active = true;
-    const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return;
-      observer.disconnect();
-      if (claimCover(stop.placeId)) fetchPlacePhoto(stop.placeId).then(found => { if (active) setPhoto(found); }).catch(() => {});
-    });
-    observer.observe(box.current);
-    return () => { active = false; observer.disconnect(); };
-  }, [stop.placeId]);
-  return <span className="keep-going-thumb" ref={box}>
-    <PlaceArt place={stop}/>
-    {photo && <><img src={photo.src} alt="" onError={() => setPhoto(null)}/>
-      {photo.author && <span className="route-card-credit" aria-hidden="true">{photo.author.name}</span>}</>}
-  </span>;
-}
+// One stop's square: a drawing of that kind of place. No Google photo: these change with every start you try, and each
+// would be a billed call.
+const StopThumb = ({ stop }) => <span className="keep-going-thumb"><PlaceArt place={stop}/></span>;
 
 export const routeKey = route => route.stops.map(stop => stop.placeId).join();
 

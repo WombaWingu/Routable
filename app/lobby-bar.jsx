@@ -11,7 +11,7 @@ import { editedLine, memberLine } from "../lib/lobby.mjs";
 
 const nameOf = person => person.display_name?.trim() || person.username || "Guest";
 
-export function LobbyBar({ lobby, people, me, now, notice, onInvite, onLeave, onRemove, talkSlot = null }) {
+export function LobbyBar({ lobby, people, me, now, notice, onRetry = null, onInvite, onLeave, onRemove, talkSlot = null }) {
   const owner = lobby.owner === me;
   const edited = editedLine(lobby, people, me, now);
   const [ending, setEnding] = useState(false);
@@ -27,7 +27,7 @@ export function LobbyBar({ lobby, people, me, now, notice, onInvite, onLeave, on
     </ul>
     {talkSlot}
     {edited && <p className="lobby-edited">{edited}</p>}
-    <p className="lobby-notice" role="status">{notice}</p>
+    <p className="lobby-notice" role="status">{notice}{onRetry && <> <button type="button" className="inline-link" onClick={onRetry}>Try again</button></>}</p>
     <div className="lobby-actions">
       {onInvite && <button type="button" className="chip lobby-invite" onClick={onInvite}><Icon name="plus" size={16}/>Invite</button>}
       <button ref={leaveButton} type="button" className="chip lobby-leave" onClick={owner ? () => setEnding(true) : onLeave}>

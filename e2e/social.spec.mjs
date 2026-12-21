@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { test, expect, PAGE_NOW, SUPABASE } from "./test.mjs";
+import { test, expect, PAGE_NOW } from "./test.mjs";
 import { socialDb } from "./social-db.mjs";
 import { ids } from "../supabase/tests/pglite.mjs";
 
@@ -273,6 +273,52 @@ test("a message sent with no signal waits, says so, and goes out when the signal
   await expect(talk.locator(".talk li").last()).not.toHaveAttribute("data-state", /./);
   const { rows } = await sb.db.query("select body from public.lobby_messages");
   expect(rows).toEqual([{ body: "On my way" }]); // once, not twice
+});
+
+test("half a message is still there after leaving, and one that didn’t send goes out once there’s signal, wherever you are", async ({ browser }) => {
+  const sb = await town(); await planned(sb);
+  const { page, flags } = await phone(browser, sb, BEN), talk = await openTalk(page);
+  flags.offline = true;
+  await talk.getByLabel("Message").fill("Running late"); await talk.getByLabel("Message").press("Enter");
+  await expect(talk.locator(".talk li").last()).toHaveAttribute("data-state", "failed");
+  await talk.getByLabel("Message").fill("Save me a");
+  await page.goBack(); // out of the conversation, then the walk
+  await expect(talk).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator(".with-friends-open")).toBeVisible();
+  flags.offline = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(async () => (await sb.db.query("select body from public.lobby_messages")).rows).toEqual([{ body: "Running late" }]);
+  const again = await openTalk(page);
+  await expect(again.getByRole("textbox", { name: "Message" })).toHaveValue("Save me a");
+  await expect(again.locator(".talk li")).toHaveCount(1);
+});
+
+test("changing a walk together: a failed save is kept and sent, both people’s changes stay, and Back loses nothing", async ({ browser }) => {
+  const sb = await town(), id = await planned(sb, { ownerOnly: false });
+  const { page, flags } = await phone(browser, sb, BEN);
+  const start = page.getByRole("button", { name: "See the walks" });
+  if (await start.isVisible()) await start.click();
+  await page.locator(".with-friends-open").first().click();
+  const stops = async () => (await sb.db.query("select stops from public.lobbies where id = $1", [id])).rows[0].stops.map(stop => stop.name);
+  // no signal: he takes a stop out, and it says it isn't saved
+  flags.offline = true;
+  await page.getByRole("button", { name: /^Remove Modern Pastry/ }).click();
+  await expect(page.getByText("Your last change isn’t saved yet.")).toBeVisible();
+  await shot(page, "lobby-unsaved");
+  // meanwhile Ana adds one
+  const { rows: [row] } = await sb.db.query("select version from public.lobbies where id = $1", [id]);
+  await sb.as(ANA, "select public.edit_lobby($1, $2, $3, null, $4)", [id, row.version, "Saturday in the North End", JSON.stringify(NORTH_END)]);
+  flags.offline = false;
+  await page.locator(".lobby-notice").getByRole("button", { name: "Try again" }).click();
+  await expect.poll(stops).toEqual(["Old North Church", "Copp’s Hill Terrace"]); // his and hers
+  await expect(page.locator(".lobby-notice")).not.toContainText("isn’t saved");
+  // a change and Back in the same breath
+  await page.getByRole("button", { name: /^Remove Old North Church/ }).click();
+  await page.goBack();
+  await expect(page.locator(".with-friends-open")).toBeVisible();
+  await expect(page.getByText("Edits discarded")).toHaveCount(0);
+  await expect.poll(stops).toEqual(["Copp’s Hill Terrace"]);
 });
 
 test("someone taken off a walk can’t read or write in it any more", async ({ browser }) => {

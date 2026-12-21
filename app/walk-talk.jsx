@@ -11,9 +11,11 @@ import { PageSheet } from "./page-sheet";
 import { AddStop } from "./plan-editor";
 import { ReportReasons } from "./shared-walk";
 import { RoutePicture } from "./your-map";
-import { lobbyError } from "../lib/lobby.mjs";
+import { isRefused, lobbyError } from "../lib/lobby.mjs";
+import { areaAt } from "../lib/area-shapes.mjs";
 import { report } from "../lib/social.mjs";
 import { conversation, decidePlace, loadTalk, markSeen, removeMessage, seenAt, sendMessage, subscribeTalk, unreadIn, withRow } from "../lib/talk.mjs";
+import { dropItem, isFresh, keepDraft, keepItem, kept } from "../lib/unsent.mjs";
 
 const ASK_AGAIN_MS = 15_000; // when live changes aren't arriving
 const nameOf = person => person?.display_name?.trim() || person?.username || "Someone who left";
@@ -33,8 +35,10 @@ export function useTalk(client, lobbyId, me, onAsk) {
   const load = useCallback(() => !id ? null : loadTalk(client, id).then(found => { if (now.current === id) { setRows(found); setStatus("ready"); } },
     () => { if (now.current === id) setStatus(old => old === "ready" ? old : "error"); }), [client, id]);
   useEffect(() => {
-    setRows([]); setOutbox([]); setStatus("loading"); setSeen(id ? seenAt(id) : null);
+    const waiting = id ? kept("talk", id, me)?.items ?? [] : []; // from last time: what's recent goes now, the rest is yours to send
+    setRows([]); setOutbox(waiting.map(item => ({ ...item, state: "failed", why: "Not sent yet." }))); setStatus("loading"); setSeen(id ? seenAt(id) : null);
     if (!id) return;
+    waiting.filter(item => isFresh(item)).forEach(item => void post(item));
     let live = false;
     void load();
     const visible = () => { if (document.visibilityState === "visible") { void load(); ask.current?.(); } };
@@ -42,21 +46,25 @@ export function useTalk(client, lobbyId, me, onAsk) {
     const stop = subscribeTalk(client, id, { onChange: row => setRows(old => withRow(old, row)), onUp: up => { live = up; if (up) void load(); } }); // again once live: nothing said in between is missed
     document.addEventListener("visibilitychange", visible);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", visible); stop(); };
-  }, [client, id, load]);
+  }, [client, id, load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const post = useCallback(async item => {
     setOutbox(old => [...old.filter(other => other.id !== item.id), { ...item, state: "sending", why: "" }]);
+    const { state, why, refused: before, ...words } = item;
+    keepItem("talk", id, me, words); // until it's there, or taken back
     try {
       const row = await sendMessage(client, id, item);
+      dropItem("talk", id, me, item.id);
       if (now.current !== id) return;
       setRows(old => withRow(old, row)); // someone suggested that place first: theirs comes back, and yours isn't said twice
       setOutbox(old => old.filter(other => other.id !== item.id));
     } catch (error) {
-      const refused = ["42501", "23514"].includes(error?.code);
+      const refused = isRefused(error);
+      if (refused) dropItem("talk", id, me, item.id);
       setOutbox(old => old.map(other => other.id === item.id ? { ...other, state: "failed", why: lobbyError(error), refused } : other));
       if (refused) ask.current?.(); // taken off the walk, perhaps, or it ended
     }
-  }, [client, id]);
+  }, [client, id, me]);
   const waiting = useRef(outbox); waiting.current = outbox;
   useEffect(() => { // back online: what didn't make it goes out by itself, unless it was refused
     const retry = () => waiting.current.filter(item => item.state === "failed" && !item.refused).forEach(post);
@@ -71,7 +79,7 @@ export function useTalk(client, lobbyId, me, onAsk) {
   return {
     items: useMemo(() => conversation(rows, outbox), [rows, outbox]), status, load, read, unread: unreadIn(rows, me, seen),
     say: ({ body = null, place = null }) => void post({ id: crypto.randomUUID(), author: me, body, place, status: place ? "suggested" : null, created_at: new Date().toISOString() }),
-    again: post, forget: item => setOutbox(old => old.filter(other => other.id !== item.id)),
+    again: post, forget: item => { dropItem("talk", id, me, item.id); setOutbox(old => old.filter(other => other.id !== item.id)); },
     remove: async item => { await removeMessage(client, item.id); await load(); },
     decide: async (item, add) => { const result = await decidePlace(client, item.id, add); await load(); return result; },
   };
@@ -98,12 +106,13 @@ export function TalkButton({ talk, people, me, onOpen }) {
  * search: { nearby, places, canSearchGoogle, resolve(result) } for suggesting a place. beforeDecide(): your own last change goes out first. onDecide(row): the walk as it is after.
  */
 export function WalkTalk({ client, talk, lobby, stops, people, me, canEdit, search, beforeDecide, onDecide, onPlace, onClose }) {
-  const [draft, setDraft] = useState(""), [picking, setPicking] = useState(false);
+  const [draft, putDraft] = useState(() => kept("talk", lobby.id, me)?.draft ?? ""), [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(null), [notice, setNotice] = useState(""), [acting, setActing] = useState(null); // { id, kind: "report" | "remove" }
   const end = useRef(null), field = useRef(null), id = useId();
   const byId = useMemo(() => new Map(people.map(person => [person.user_id, person])), [people]);
   const joined = people.filter(person => person.status === "joined");
   const { items, read } = talk;
+  const setDraft = words => { putDraft(words); keepDraft("talk", lobby.id, me, words); }; // still here when you come back
 
   const strip = useRef(null), had = useRef(stops.length);
   useEffect(() => { // a stop that was just added is the one you want to see
@@ -120,6 +129,9 @@ export function WalkTalk({ client, talk, lobby, stops, people, me, canEdit, sear
     count.current = items.length;
     read();
   }, [items, me, read]);
+
+  const suggestButton = useRef(null); // what had the focus is gone (a picked place, a decided suggestion): it stays in this page
+  useEffect(() => { if (document.activeElement === document.body) suggestButton.current?.focus({ preventScroll: true }); }, [items, picking, busy]);
 
   function submit(event) {
     event.preventDefault();
@@ -145,7 +157,7 @@ export function WalkTalk({ client, talk, lobby, stops, people, me, canEdit, sear
     {picking && <div className="talk-pick"><div className="talk-pick-head"><strong>Suggest a place</strong><button type="button" className="inline-link" onClick={() => setPicking(false)}>Cancel</button></div>
       <AddStop nearby={search.nearby} catalogPlaces={search.places} canSearchGoogle={search.canSearchGoogle} onAdd={suggest} onAddSearch={suggest}/></div>}
     <form className="comment-form" onSubmit={submit}>
-      <button type="button" className="talk-suggest" aria-expanded={picking} aria-label="Suggest a place" onClick={() => setPicking(open => !open)}><Icon name="arrive" size={20}/></button>
+      <button ref={suggestButton} type="button" className="talk-suggest" aria-expanded={picking} aria-label="Suggest a place" onClick={() => setPicking(open => !open)}><Icon name="arrive" size={20}/></button>
       <label className="sr-only" htmlFor={id}>Message</label>
       <textarea ref={field} id={id} rows={1} maxLength={500} value={draft} placeholder="Message" onChange={event => setDraft(event.target.value)}
         onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) submit(event); }}/>
@@ -188,12 +200,12 @@ export function WalkTalk({ client, talk, lobby, stops, people, me, canEdit, sear
 /** A place someone thinks belongs in the walk. Dashed until it's decided; its stop number once it's in. */
 function Suggestion({ item, who, by, mine, canEdit, stops, busy, onDecide, onPlace }) {
   const at = stops.findIndex(stop => stop.placeId === item.place.placeId), here = useMemo(() => [item.place], [item.place]);
-  const open = item.status === "suggested" && !item.state;
+  const open = item.status === "suggested" && !item.state, area = areaAt(item.place.point);
   return <article className="suggested" data-status={item.status}>
     <button type="button" className="suggested-place" onClick={() => onPlace(item.place)}>
       <span className="suggested-art" aria-hidden="true"><RoutePicture stops={here} w={96} h={96}/></span>
       <span><strong>{item.place.name}</strong><small>{item.status === "added" ? (at >= 0 ? `Stop ${at + 1}, added by ${by}` : `Added by ${by}`)
-        : item.status === "declined" ? `Not this time, said ${by}` : `${who} suggested this`}</small></span>
+        : item.status === "declined" ? `Not this time, said ${by}` : `${who} suggested this`}{area && `, ${area}`}</small></span>
       {item.status === "added" ? <Icon name="check" size={20}/> : <Icon name="chevronRight" size={18}/>}
     </button>
     {item.body && <p>{item.body}</p>}

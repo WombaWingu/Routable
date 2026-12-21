@@ -16,6 +16,7 @@ import { FINDS } from "../lib/walk-content.mjs";
 import { loadFound } from "../lib/finds.mjs";
 import { loadWalkPhotos } from "../lib/stop-photos.mjs";
 import { canReplay } from "../lib/replay.mjs";
+import { sharedWith } from "../lib/social.mjs";
 import { ReplayButton } from "./replay-button";
 import { PhotoSet } from "./photo-viewer";
 import { worthRemembering, yourPhotos } from "../lib/your-boston.mjs";
@@ -196,7 +197,7 @@ function Journey({ item: c, walk, place, shared, onOpen, onReplay }) {
     <div className="activity-map"><RoutePicture path={c.path} stops={walk?.stops}/></div>
     <header>
       <div>
-        <small>{dayLabel(c.completedAt)} · {c.area}{c.category === "Logged excursion" && " · Logged by hand"}{shared != null && (shared ? " · Shared with friends" : " · Only me")}</small>
+        <small>{dayLabel(c.completedAt)} · {c.area}{c.category === "Logged excursion" && " · Logged by hand"}{shared !== undefined && ` · ${shared ? sharedWith(shared) : "Only me"}`}</small>
         {/* the title is the real button; its ::after stretches over the card, so screen readers keep the card's content */}
         <h3><button type="button" className="activity-link" onClick={onOpen}>{c.title}</button></h3>
       </div>
@@ -212,7 +213,7 @@ function Journey({ item: c, walk, place, shared, onOpen, onReplay }) {
 }
 
 export function MePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile, nameLoading, nameError,
-  signedIn = false, onExitGuest = null, savingOuting, onOpenWalk, onReplay = null, onSample, onLogPast, sharedKeys = null, notice = null, onListToggle = null, onDeleteList = null }) {
+  signedIn = false, onExitGuest = null, savingOuting, onOpenWalk, onReplay = null, onSample, onLogPast, sharedAs = null, notice = null, onListToggle = null, onDeleteList = null }) {
   const [editing, setEditing] = useState(false);
   const [everything, setEverything] = useState(false);
   const [kept, setKept] = useState({ found: {}, album: {} }); // finds and photos, both in this browser
@@ -239,7 +240,7 @@ export function MePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar,
         {nameError && <p className="editor-error" role="alert">{nameError}</p>}
         <YourBoston completions={completions} walks={walks} photos={photos} onOpenWalk={onOpenWalk} onFind={onClose}/>
         {onExitGuest && <div className="me-guest">
-          <p>You’re a guest, so your walks are saved in this browser only. Clearing this site’s data removes them.</p>
+          <p>You’re a guest, so only this browser can open your walks. Clearing this site’s data loses them.</p>
           <button type="button" className="plan-secondary" disabled={savingOuting} onClick={onExitGuest}>Sign in or create an account</button>
         </div>}
       </div>
@@ -266,7 +267,7 @@ export function MePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar,
                 <Icon name="arrow" size={18}/>
               </button>}
               <ol className="feed-list">{shown.map(c => <li key={c.id}>
-                <Journey item={c} walk={byId.get(c.walkId)} place={profile.ranking.indexOf(c.walkId) + 1} shared={sharedKeys ? sharedKeys.has(c.id) : null}
+                <Journey item={c} walk={byId.get(c.walkId)} place={profile.ranking.indexOf(c.walkId) + 1} shared={sharedAs?.(c.id)}
                   onOpen={() => onOpenWalk(c.walkId, c.id)} onReplay={onReplay ? () => onReplay(c.id) : null}/>
               </li>)}</ol>
               {completions.length > shown.length && <button type="button" className="plan-secondary feed-more" onClick={() => setEverything(true)}>Earlier walks</button>}

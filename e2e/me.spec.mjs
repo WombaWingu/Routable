@@ -77,7 +77,7 @@ test("Settings: less motion holds after a reload, and it stops what moves", asyn
 
 test("Settings says only what's true for a guest: no sign out, no blocked list, no invented contact or terms", async ({ page }) => {
   const settings = await open(page, {}, "Settings");
-  await expect(settings).toContainText("saved in this browser only");
+  await expect(settings).toContainText("only this browser can open your walks");
   for (const name of [/Sign out/, /Password/, /Blocked/, /Contact/, /Terms/]) await expect(settings.getByRole("button", { name })).toHaveCount(0);
   await expect(settings.getByRole("link")).toHaveCount(0);
   await settings.getByRole("button", { name: /Your location/ }).click();

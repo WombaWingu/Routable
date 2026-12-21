@@ -242,6 +242,120 @@ test("blocking someone you're planning with ends the conversation between you", 
   await sql("delete from public.blocks");
 });
 
+// ---------- found by the independent review, 2026-12-20: each was a way round a rule above ----------
+test("a profile picture is read only as its own person's: naming someone else's file doesn't open it", async () => {
+  const path = `${A}/me.jpg`, sees = async who => (await as(who, "select 1 from storage.objects where name = $1", [path])).rows.length;
+  await sql("insert into storage.objects (bucket_id, name) values ('profile-avatars', $1)", [path]);
+  await sql("update public.profiles set avatar_path = $2 where id = $1", [A, path]);
+  assert.deepEqual([await sees(A), await sees(B), await sees(E)], [1, 1, 0]);
+  await as(E, "update public.profiles set avatar_path = $2 where id = $1", [E, path]);
+  assert.equal(await sees(E), 0);
+  await as(E, "update public.profiles set avatar_path = null where id = $1", [E]);
+  await share(A, "public"); // now E may see who A is, picture included
+  assert.equal(await sees(E), 1);
+  await as(A, "insert into public.blocks (blocked) values ($1)", [E]);
+  await as(E, "update public.profiles set avatar_path = $2 where id = $1", [E, path]);
+  assert.equal(await sees(E), 0);
+  await sql("update public.profiles set avatar_path = null"); await sql("delete from public.blocks"); await sql("delete from storage.objects"); await sql("delete from public.walk_shares");
+});
+
+test("someone who can only suggest stays that way through leaving and coming back, and can't bring an editor", async () => {
+  const lobby = await lobbyWith(A, [B, "joined"]);
+  const canEdit = async who => (await sql("select can_edit from public.lobby_members where lobby_id = $1 and user_id = $2", [lobby, who])).rows[0]?.can_edit;
+  await as(A, "select public.set_lobby_editing($1, $2, false)", [lobby, B]);
+  const { token } = (await as(A, "select * from public.set_lobby_link($1, true)", [lobby])).rows[0];
+  await as(B, "select public.leave_lobby($1)", [lobby]);
+  await as(B, "select public.join_lobby_by_link($1)", [token]);
+  assert.equal(await canEdit(B), false);
+  await sql("insert into public.friendships (requester, addressee, status) values ($1, $2, 'accepted')", [B, D]);
+  await as(B, "select public.invite_to_lobby($1, $2)", [lobby, D]);
+  await as(D, "select public.accept_lobby_invite($1)", [lobby]);
+  assert.equal(await canEdit(D), false);
+  await as(D, "select public.leave_lobby($1)", [lobby]); await as(D, "select public.join_lobby_by_link($1)", [token]);
+  assert.equal(await canEdit(D), false);
+  await as(A, "select public.set_lobby_editing($1, $2, true)", [lobby, D]); // the owner's say
+  await as(D, "select public.leave_lobby($1)", [lobby]); await as(D, "select public.join_lobby_by_link($1)", [token]);
+  assert.equal(await canEdit(D), true);
+  await sql("delete from public.friendships where requester = $1", [B]);
+});
+
+test("nothing oversized or impossible is stored: names, titles, comments, coordinates", async () => {
+  await as(D, "update public.profiles set display_name = $2 where id = $1", [D, "x".repeat(200000)]);
+  assert.equal((await sql("select char_length(display_name) as n from public.profiles where id = $1", [D])).rows[0].n, 40);
+  await sql("update public.profiles set display_name = 'dev' where id = $1", [D]);
+  const pad = " ".repeat(100000);
+  const open = await share(A, "public", { title: `Loop${pad}`, caption: `Hi${pad}` });
+  await as(D, "insert into public.share_comments (share_id, body) values ($1, $2)", [open.id, `Nice${pad}`]);
+  const row = (await sql("select char_length(title) as t, char_length(caption) as c, (select char_length(body) from public.share_comments) as b from public.walk_shares")).rows[0];
+  assert.deepEqual([row.t, row.c, row.b], [4, 2, 4]);
+  for (const audience of ["friends", "public"])
+    for (const stops of [[null, 7], [{ ...PLACE, point: [1e300, 1e300] }], [{ ...PLACE, point: [91, 0] }], [{ ...PLACE, name: `x${pad}` }]]) await refused(share(A, audience, { stops }), /named places/);
+  const lobby = await lobbyWith(A);
+  await refused(send(A, lobby, { place: { ...PIER, point: [1e300, 0] } }));
+  await sql("delete from public.walk_shares");
+});
+
+test("a walk held back can't be taken down and put up again; once cleared it can", async () => {
+  const put = () => as(A, "insert into public.walk_shares (source_key, title, area, stops, audience) values ('same-walk', 'Loop', 'Back Bay', $1, 'public') returning id", [JSON.stringify([PLACE])]);
+  const { id } = (await put()).rows[0];
+  await sql("select private.moderate('share', $1, true)", [id]);
+  await as(A, "update public.walk_shares set title = 'Still mine to edit' where id = $1", [id]);
+  await as(A, "delete from public.walk_shares where id = $1", [id]);
+  await refused(put(), /reported/);
+  await refused(as(A, "insert into public.walk_shares (source_key, title, stops, audience) values ('same-walk', 'Loop', $1, 'friends')", [JSON.stringify([PLACE])]), /reported/);
+  await sql("select private.moderate('share', $1, false)", [id]);
+  await put();
+  await sql("delete from public.walk_shares");
+});
+
+test("a block hides the conversation on someone else's walk too, and you can take back your words after leaving", async () => {
+  const lobby = await lobbyWith(B, [A, "joined"], [E, "joined"]);
+  const said = await send(A, lobby, { body: "I live by the pier" });
+  assert.equal((await reads(E, lobby)).length, 1);
+  await as(A, "insert into public.blocks (blocked) values ($1)", [E]);
+  assert.equal((await reads(E, lobby)).length, 0);
+  assert.equal((await reads(B, lobby)).length, 1);
+  await as(A, "select public.leave_lobby($1)", [lobby]);
+  await as(A, "select public.remove_lobby_message($1)", [said.id]);
+  assert.deepEqual((await reads(B, lobby)).map(row => [row.body, row.removed]), [[null, true]]);
+  await sql("delete from public.blocks");
+});
+
+test("a share says its day and never its time, and still sorts newest first", async () => {
+  await sql("delete from private.action_counts");
+  const midnight = (await sql("select date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York' as day")).rows[0].day;
+  for (const title of ["First", "Second", "Third"]) await share(A, "public", { title });
+  for (const [who, scope] of [[D, "community"], [B, "friends"]]) {
+    const rows = await walks(who, scope);
+    assert.deepEqual(rows.map(row => row.title), ["Third", "Second", "First"]);
+    for (const row of rows) assert.ok(row.at - midnight < 1000, String(row.at));
+  }
+  assert.ok((await as(B, "select created_at from public.walk_shares")).rows.every(row => row.created_at - midnight < 1000));
+  await sql("delete from public.walk_shares");
+});
+
+test("updating a public walk doesn't use up the day's shares; its id opens nothing signed out, and can't be reused", async () => {
+  await sql("delete from private.action_counts");
+  const put = title => as(E, "insert into public.walk_shares (source_key, title, stops, audience) values ('one', $1, $2, 'public') on conflict (owner, source_key) do update set title = excluded.title, audience = excluded.audience returning id", [title, JSON.stringify([PLACE])]);
+  let id;
+  for (let i = 0; i < 12; i++) id = (await put(`Take ${i}`)).rows[0].id;
+  assert.equal((await as(null, "select * from public.walk_share_by_link($1)", [id])).rows.length, 0);
+  await as(E, "update public.walk_shares set audience = 'link' where id = $1", [id]);
+  assert.equal((await as(null, "select * from public.walk_share_by_link($1)", [id])).rows.length, 1);
+  await as(E, "delete from public.walk_shares");
+  await as(D, "insert into public.walk_shares (id, source_key, title, stops, audience) values ($1, 'mine', 'Not theirs', $2, 'link')", [id, JSON.stringify([PLACE])]);
+  assert.equal((await as(null, "select * from public.walk_share_by_link($1)", [id])).rows.length, 0);
+  await sql("delete from public.walk_shares"); await sql("delete from private.action_counts");
+});
+
+test("a long comment thread shows its latest, in order", async () => {
+  const { id } = await share(A, "friends");
+  await sql("insert into public.share_comments (share_id, author, body, created_at) select $1, $2, 'n' || n, now() + n * interval '1 second' from generate_series(1, 201) n", [id, B]);
+  const said = (await as(A, "select body from public.share_talk($1)", [id])).rows.map(row => row.body);
+  assert.deepEqual([said.length, said[0], said.at(-1)], [200, "n2", "n201"]);
+  await sql("delete from public.walk_shares");
+});
+
 test("deleting an account takes everything of theirs with it, and nobody else's; photos have to go first", async () => {
   const mine = await share(C, "public"), lobby = await lobbyWith(A, [C, "joined"]), theirPlan = await lobbyWith(C, [A, "joined"]);
   const kept = await share(A, "public");

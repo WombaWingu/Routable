@@ -43,10 +43,11 @@ A finished walk keeps its planned route and the stops you reached, not the path 
 | A walk you share with friends | People you've accepted as friends |
 | A walk you share by link | Anyone with the link. It doesn't show your name |
 | A walk you share with everyone | Anyone with an account, with your name, username and picture |
-| Messages on a walk | The people on that walk |
+| Comments on a shared walk, and who would walk it | Anyone who can see that walk |
+| Messages on a walk | The people on that walk, except between two people where one has blocked the other |
 | Your name, username and picture | People who search for your username, friends, and anyone who can see something you shared |
 
-A shared walk shows its title, your words, its named stops, about how long it took, the day, and one photo if you add it. It never shows your location, the time of day, or who you were with. Think about whether the places themselves say more than you want to.
+A shared walk shows its title, your words, its named stops, about how long it took, the day, and one photo if you add it. It never shows your location, the time of day you walked or shared it, or who you were with. If you add a photo, the technical details of the photo file can show when it was uploaded. Think about whether the places themselves say more than you want to.
 
 ## Who helps us run it
 

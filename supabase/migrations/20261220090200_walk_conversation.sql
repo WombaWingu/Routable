@@ -9,6 +9,33 @@ begin;
 
 alter table public.lobby_members add column can_edit boolean not null default true; -- as it was: everyone who joined can edit
 
+-- "Can only suggest" outlasts the membership row: leaving and coming back by the link doesn't lift it, and neither does
+-- being let in by someone it applies to. Only the owner's say does (set_lobby_editing).
+create table private.lobby_suggest_only (
+  lobby_id uuid not null references public.lobbies(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  primary key (lobby_id, user_id)
+);
+revoke all on private.lobby_suggest_only from public, anon, authenticated;
+create function private.keep_suggest_only()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.lobby_members m where m.lobby_id = new.lobby_id and m.user_id = new.invited_by and not m.can_edit) then
+    insert into private.lobby_suggest_only (lobby_id, user_id) values (new.lobby_id, new.user_id) on conflict do nothing;
+  end if;
+  if exists (select 1 from private.lobby_suggest_only s where s.lobby_id = new.lobby_id and s.user_id = new.user_id) then new.can_edit := false; end if;
+  return new;
+end;
+$$;
+create trigger keep_suggest_only before insert on public.lobby_members for each row execute function private.keep_suggest_only();
+
+-- a plan's places: as before, and now somewhere on the map, with a name of a sane length
+create or replace function private.valid_lobby_stops(stops jsonb)
+returns boolean language sql immutable set search_path = '' as $$
+  select stops = '[]'::jsonb or (private.valid_shared_stops(stops) and jsonb_array_length(stops) <= 5
+    and (select count(distinct s ->> 'placeId') from jsonb_array_elements(stops) s) = jsonb_array_length(stops));
+$$;
+
 create table public.lobby_messages (
   id uuid primary key, -- the app's own, so sending again after a lost answer is one message
   lobby_id uuid not null references public.lobbies(id) on delete cascade,
@@ -35,6 +62,7 @@ $$;
 
 create policy "People on the walk read its conversation" on public.lobby_messages for select to authenticated
   using (private.lobby_status(lobby_id, (select auth.uid())) = 'joined'
+    and not private.blocked_between(author, (select auth.uid())) -- on someone else's walk too
     and (author = (select auth.uid()) or (not private.is_hidden('message', id) and not private.is_hidden('person', author))));
 
 create function public.send_lobby_message(message uuid, lobby uuid, body text default null, place jsonb default null)
@@ -99,12 +127,12 @@ begin
 end;
 $$;
 
--- Take back what you said. The line stays, empty, so the conversation still makes sense.
+-- Take back what you said, also after leaving. The line stays, empty, so the conversation still makes sense.
 create function public.remove_lobby_message(message uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   update public.lobby_messages m set removed = true, body = null, place = null, status = null
-    where m.id = message and m.author = auth.uid() and private.lobby_status(m.lobby_id, auth.uid()) = 'joined';
+    where m.id = message and m.author = auth.uid();
   if not found then perform private.lobby_denied('You can only remove your own messages.'); end if;
 end;
 $$;
@@ -117,6 +145,8 @@ begin
     perform private.lobby_denied('Only the person who started this walk can change that.');
   end if;
   update public.lobby_members m set can_edit = allowed where m.lobby_id = lobby and m.user_id = member;
+  if allowed then delete from private.lobby_suggest_only s where s.lobby_id = lobby and s.user_id = member;
+  elsif found then insert into private.lobby_suggest_only (lobby_id, user_id) values (lobby, member) on conflict do nothing; end if;
 end;
 $$;
 
@@ -154,7 +184,7 @@ begin
 end;
 $$;
 
-revoke all on function private.may_edit_lobby(uuid, uuid), public.send_lobby_message(uuid, uuid, text, jsonb), public.decide_lobby_place(uuid, boolean),
+revoke all on function private.keep_suggest_only(), private.may_edit_lobby(uuid, uuid), public.send_lobby_message(uuid, uuid, text, jsonb), public.decide_lobby_place(uuid, boolean),
   public.remove_lobby_message(uuid), public.set_lobby_editing(uuid, uuid, boolean), public.lobby_people(uuid) from public, anon, authenticated;
 grant execute on function private.may_edit_lobby(uuid, uuid), public.send_lobby_message(uuid, uuid, text, jsonb), public.decide_lobby_place(uuid, boolean),
   public.remove_lobby_message(uuid), public.set_lobby_editing(uuid, uuid, boolean), public.lobby_people(uuid) to authenticated;

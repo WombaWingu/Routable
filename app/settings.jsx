@@ -145,7 +145,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
             onClick={async () => { if (await run("others", "account", async () => { const { error } = await client.auth.signOut({ scope: "others" }); if (error) throw error; }, "Couldn’t sign out your other devices. Try again.")) setNote("Done. Only this browser is signed in."); }}/>
           <Row icon="logout" label={busy === "out" ? "Signing out…" : "Sign out"} disabled={Boolean(busy) || savingOuting} onClick={() => run("out", "account", onSignOut, "Couldn’t sign out. Try again.")}/>
         </> : <>
-          <p className="settings-fact">You’re a guest, so your walks are saved in this browser only. Clearing this site’s data removes them.</p>
+          <p className="settings-fact">You’re a guest, so only this browser can open your walks, and clearing this site’s data loses them. When you save, start, finish or log a walk, a record of it without your name also goes to our server.</p>
           {onExitGuest && <Row icon="person" label="Sign in or create an account" note="Keeps your walks on every phone you use" disabled={savingOuting} onClick={onExitGuest}/>}
         </>}
         {error.account && <p className="editor-error" role="alert">{error.account}</p>}
@@ -175,8 +175,8 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
       </Group>}
 
       <Group title="Your data">
-        <p className="settings-fact">{savedToAccount ? "Saved to your account, so your walks are on every phone you sign in on." : "Saved in this browser only."}</p>
-        <Row icon="download" label="Download my walks" note="Everything kept about your walking, as a file" disabled={Boolean(busy)}
+        <p className="settings-fact">{savedToAccount ? "Saved to your account, so your walks are on every phone you sign in on." : "Only this browser can open them."}</p>
+        <Row icon="download" label="Download my walks" note="Your history, lists and plans as a file, without photos" disabled={Boolean(busy)}
           onClick={() => run("download", "data", onDownload, "Couldn’t make the download. Try again.")}/>
         {hasHistory && (clearing
           ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). ${signedIn ? "Walks you shared stop showing for everyone. " : ""}It can’t be undone.`}
@@ -184,7 +184,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
               onConfirm={async () => { setClearing(false); if (await run("history", "data", onDeleteHistory, "Couldn’t delete your history. Try again.")) setNote("Your walk history is deleted."); }}/>
           : <span ref={node => { clearButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="trash" label="Delete my walk history" disabled={Boolean(busy)} onClick={() => setClearing(true)}/></span>)}
         {onDeleteAccount && (leaving
-          ? <ConfirmStep text="Your account goes, with every walk, photo, comment, message and friendship in it, and anything you shared stops showing for everyone. Walks you started with friends end for them too. This browser’s copy goes as well. It can’t be undone, so download your walks first if you want them."
+          ? <ConfirmStep text="Your account goes, with every walk, photo, comment, message and friendship in it, and anything you shared stops showing for everyone. Walks you started with friends end for them too. This browser’s copy goes as well. It can’t be undone. Download your walks first if you want them, and save any photos you want to keep: the download doesn’t have them."
               action={busy === "account" ? "Deleting…" : "Delete my account"} busy={busy === "account"} home={leaveButton} onCancel={() => setLeaving(false)}
               onConfirm={() => run("account", "data", onDeleteAccount, "Couldn’t delete your account. Try again.")}/>
           : <span ref={node => { leaveButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="person" label="Delete my account" disabled={Boolean(busy)} onClick={() => setLeaving(true)}/></span>)}

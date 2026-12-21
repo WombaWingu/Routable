@@ -170,6 +170,9 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
     end: actions.unfriend, block: actions.block };
   const about = share => ({ share, me, avatars, photo: photoOf(share), saved: Boolean(savedIds?.has(savedId(share))), isFriend: social.friends.includes(share.owner), actions });
 
+  // the walk or person you were on is gone (blocked, unfriended, stopped sharing): the focus goes to the page, not nowhere
+  useEffect(() => { if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true }); }, [walks.size, stack.length]);
+
   const list = lists[look], shown = list.ids.map(id => walks.get(id)).filter(Boolean);
   const areas = useMemo(() => [...new Set(lists.community.ids.map(id => walks.get(id)?.area).filter(Boolean))].sort(), [lists.community.ids, walks]);
   const inArea = look === "community" && area && areas.includes(area) ? shown.filter(share => share.area === area) : shown;

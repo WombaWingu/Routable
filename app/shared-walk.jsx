@@ -16,7 +16,9 @@ import { Audience, Caption } from "./share-sheet";
 import { RoutePicture } from "./your-map";
 import { socialOn } from "../lib/features.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
+import { isRefused } from "../lib/lobby.mjs";
 import { addComment, loadComments, removeComment, report, sharedDay, sharerName, storyLine, updateShare } from "../lib/social.mjs";
+import { dropItem, isFresh, keepDraft, keepItem, kept } from "../lib/unsent.mjs";
 
 const TRY_AGAIN = "That didn’t go through. Try again.";
 const nameOf = (share, me) => share.owner === me ? "You" : sharerName(share);
@@ -169,20 +171,31 @@ function EditShare({ share, client, community, onSaved, onClose }) {
 
 function Comments({ share, me, client, onCount }) {
   const [rows, setRows] = useState(null), [error, setError] = useState("");
-  const [draft, setDraft] = useState(""), [acting, setActing] = useState(null); // { id, kind: "report" | "delete" }
+  const [draft, putDraft] = useState(() => kept("share", share.id, me)?.draft ?? ""), [acting, setActing] = useState(null); // { id, kind: "report" | "delete" }
   const count = useRef(onCount), id = useId();
   count.current = onCount;
+  const setDraft = words => { putDraft(words); keepDraft("share", share.id, me, words); }; // still here when you come back
   const load = useCallback(() => loadComments(client, share.id).then(found => {
     setError("");
     setRows(old => [...found, ...(old ?? []).filter(row => row.state && !found.some(item => item.id === row.id))]); // yours on their way stay
     return found.length;
   }), [client, share.id]);
-  useEffect(() => { load().catch(() => setError("Couldn’t load the comments.")); }, [load]);
+  useEffect(() => {
+    const unsent = kept("share", share.id, me)?.items ?? []; // from last time: what's recent goes now, the rest is yours to send
+    setRows(unsent.length ? unsent.map(row => ({ ...row, state: "failed", why: "Not sent yet." })) : null);
+    load().catch(() => setError("Couldn’t load the comments."));
+    const again = () => (kept("share", share.id, me)?.items ?? []).filter(row => isFresh(row)).forEach(row => void send(row));
+    again();
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function send(row) {
     setRows(old => [...(old ?? []).filter(item => item.id !== row.id), { ...row, state: "sending", why: "" }]);
-    try { await addComment(client, share.id, row.id, row.body); setRows(old => old.map(item => item.id === row.id ? { ...item, state: null } : item)); count.current(await load()); }
-    catch (failure) { setRows(old => old.map(item => item.id === row.id && item.state === "sending" ? { ...item, state: "failed", why: friendlyError(failure, "Didn’t send.") } : item)); }
+    const { state, why, ...words } = row;
+    keepItem("share", share.id, me, words); // until it's there, or taken back
+    try { await addComment(client, share.id, row.id, row.body); dropItem("share", share.id, me, row.id); setRows(old => old.map(item => item.id === row.id ? { ...item, state: null } : item)); count.current(await load()); }
+    catch (failure) { if (isRefused(failure)) dropItem("share", share.id, me, row.id); setRows(old => old.map(item => item.id === row.id && item.state === "sending" ? { ...item, state: "failed", why: friendlyError(failure, "Didn’t send.") } : item)); }
   }
   function submit(event) {
     event.preventDefault();
@@ -204,7 +217,7 @@ function Comments({ share, me, client, onCount }) {
       <div className="comment-foot">
         {row.state === "sending" ? <small role="status">Sending…</small>
           : row.state === "failed" ? <><small className="is-failed" role="alert">{row.why}</small><button type="button" className="inline-link" onClick={() => send(row)}>Send again</button>
-            <button type="button" className="inline-link" onClick={() => { setDraft(row.body); setRows(old => old.filter(item => item.id !== row.id)); }}>Take it back</button></>
+            <button type="button" className="inline-link" onClick={() => { dropItem("share", share.id, me, row.id); setDraft(row.body); setRows(old => old.filter(item => item.id !== row.id)); }}>Take it back</button></>
           : <><small>{sharedDay(new Date(row.created_at).toLocaleDateString("en-CA"))}{row.edited ? ", edited" : ""}</small>
             {row.author !== me && <button type="button" className="inline-link" onClick={() => setActing({ id: row.id, kind: "report" })}>Report</button>}
             {(row.author === me || share.owner === me) && <button type="button" className="inline-link" onClick={() => setActing({ id: row.id, kind: "delete" })}>Delete</button>}</>}

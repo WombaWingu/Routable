@@ -50,7 +50,8 @@ The T data ships with the app, so nothing goes to the MBTA. Links to Google Maps
 ## Found in this audit
 
 - **Fixed here:** "Delete my walk history" left logged walks, their photo files and anything shared on the server, though its own confirmation said the photos were removed (R1.9). It now deletes them, files first, and says so if it can't finish.
-- **Open:** "Download my walks" has the history and the walk log, but not logged walks' notes and photos, shares, comments or messages. An access request would need them by hand.
+- **Open:** "Download my walks" has the history, notes and ratings, lists, plans and the walk log, but not photos, shares, comments or messages, and says so. An access request would need them by hand.
+- **Open:** a shared photo's file still carries its upload time in the storage service's response headers, so someone who can open the photo could learn when it was shared. The app itself shows only the day. Closing it needs the photo to be served through our own address.
 - **Open:** a guest's logged walks sit under an anonymous session. If the guest clears the browser, nobody can reach or delete those rows from the app. A cleanup of old anonymous users would need the owner's decision.
 - **Open:** a report is deleted with the account of the person it is about, so someone can delete their account to clear a report. Keeping reports longer needs a stated reason and a time limit.
 - **Open, from earlier (R12):** the route catalogue stores Google route lines, coordinates and price levels for longer than Google's terms appear to allow. That needs its own review before a public launch.
