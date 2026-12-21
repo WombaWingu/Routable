@@ -94,7 +94,7 @@ test("J1 first launch: the exact line, nothing before it's seen, then the app op
   expect(events.map(event => event.name).sort()).toEqual(["app_opened", "suggestions_shown", "walks_browsed"]);
   expect(named(events, "app_opened")).toEqual([{ entry: "direct", first_on_device: true }]);
   expect(named(events, "walks_browsed")).toEqual([{ surface: "list", result_count: expect.any(Number), filters_on: false }]);
-  expect(named(events, "suggestions_shown")).toEqual([{ surface: "right_now", count: expect.any(Number) }]);
+  expect(named(events, "suggestions_shown")).toEqual([{ surface: "right_now", count: expect.any(Number), via: "view" }]);
   expect(new Set(events.map(event => event.install_id)).size).toBe(1);
   expect(events.every(event => event.internal === false && event.tester === null)).toBe(true);
   expect(server.calls.every(call => call.withKey)).toBe(true);                // a visitor's: the publishable key, no session
