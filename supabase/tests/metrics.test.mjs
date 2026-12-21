@@ -47,8 +47,10 @@ const comments = (await db.query(`select c.relname, obj_description(c.oid, 'pg_c
   where n.nspname = 'analytics' and c.relkind = 'v' and c.relname in ('north_star_30d', 'north_star_30d_different_route', 'north_star_30d_self_only',
   'north_star_30d_partial_2plus', 'second_start_30d', 'activation_7d', 'first_walk_completion', 'memory_retrieval_30d', 'social_conversion_14d',
   'recommendation_acceptance_weekly', 'decision_time_weekly', 'api_spend_weekly', 'gate_2027_01_31')`)).rows;
-ok("F5: every metric view's comment says 'v1 2026-12-19 (decided)'", comments.length === 13 && comments.every(c => c.d?.startsWith("v1 2026-12-19 (decided)")),
-  comments.filter(c => !c.d?.startsWith("v1 2026-12-19 (decided)")).map(c => c.relname).join() || `${comments.length} views`);
+// each view is dated by the day its definition was settled: acceptance on 20 Dec (decision 28; review W-6), the rest on 19 Dec
+const settled = c => `v1 ${c.relname === "recommendation_acceptance_weekly" ? "2026-12-20" : "2026-12-19"} (decided)`;
+ok("F5: every metric view's comment says 'v1 <the day it was settled> (decided)'", comments.length === 13 && comments.every(c => c.d?.startsWith(settled(c))),
+  comments.filter(c => !c.d?.startsWith(settled(c))).map(c => c.relname).join() || `${comments.length} views`);
 
 // --- D4: switching analytics off is "not observed", never "not returning" -------------------------------------------------
 const off = await (async () => {
@@ -132,7 +134,7 @@ const labelled = (await db.query(`select c.relname, obj_description(c.oid, 'pg_c
   'decision_time_weekly', 'north_star_30d', 'metric_summary')`)).rows;
 const readings = Object.fromEntries((await db.query(`select population, reading from analytics.gate_2027_01_31`)).rows.map(r => [r.population, r.reading]));
 ok("P4-10: api_spend_weekly, every all-traffic metric and metric_summary say 'forgeable' in their comments; so does the gate's all-traffic reading, and only that row",
-  labelled.length === 7 && labelled.every(c => /forgeable/i.test(c.d ?? "") && c.d.startsWith("v1 2026-12-19 (decided)"))
+  labelled.length === 7 && labelled.every(c => /forgeable/i.test(c.d ?? "") && /^v1 2026-12-(19|20) \(decided\)/.test(c.d))
   && /^forgeable/i.test(readings["all traffic"]) && !/forgeable/i.test(readings["enrolled testers"]),
   JSON.stringify({ missing: labelled.filter(c => !/forgeable/i.test(c.d ?? "")).map(c => c.relname), n: labelled.length, readings }));
 

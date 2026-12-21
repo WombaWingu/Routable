@@ -563,8 +563,11 @@ from firsts f cross join today left join starts s using (install_id) left join o
 comment on view analytics.social_conversion_14d is 'v1 2026-12-19 (decided): first shared link opened; any walk started within 14 days. Per browser (install), review F24. Forgeable (re-check L5, P4-10): anyone with the publishable key can add the events it reads, so read it as a lower bound on trouble, never as evidence.';
 
 -- recommendation acceptance, per Boston week: recommended walks opened and started in the same app open / suggestions shown.
--- Recommended: Near me's and Pick a place's suggestions (source suggestion) and Right now's picks (source discover;
--- decision 28, 20 Dec). Each walk counts once per app open, however often it was opened before its start.
+-- Recommended: Near me's, Pick a place's, Find stops after it's and Build from here's suggestions (source suggestion) and
+-- Right now's picks (source discover; decision 28, 20 Dec). Each walk counts once per app open, however often it was
+-- opened before its start. A walk made from a start (Start with 2 stops) is origin made, never source suggestion (review
+-- M-1). Shown: each surface's count, the picks it offered, recorded once a third of its first card has been on screen
+-- for a second (review W-2, the lead's definition, 20 Dec).
 create or replace view analytics.recommendation_acceptance_weekly as
 select date_trunc('week', e.occurred_on)::date as week,
   count(distinct (e.session_id, e.props ->> 'walk_id')) filter (where e.name = 'walk_opened' and e.props ->> 'source' in ('suggestion', 'discover') and exists (
@@ -572,7 +575,7 @@ select date_trunc('week', e.occurred_on)::date as week,
       and s.props ->> 'walk_id' = e.props ->> 'walk_id' and s.seq > e.seq)) as numerator,
   coalesce(sum((e.props ->> 'count')::int) filter (where e.name = 'suggestions_shown'), 0) as denominator
 from analytics.events_eligible e where e.name in ('walk_opened', 'suggestions_shown') group by 1;
-comment on view analytics.recommendation_acceptance_weekly is 'v1 2026-12-19 (decided): per Boston week, recommended walks (Near me and Pick a place suggestions, and Right now picks: decision 28, 20 Dec) opened and started in the same app open, each once per app open, over suggestions shown. Forgeable (re-check L5, P4-10): anyone with the publishable key can add the events it reads, so read it as a lower bound on trouble, never as evidence.';
+comment on view analytics.recommendation_acceptance_weekly is 'v1 2026-12-20 (decided): per Boston week, recommended walks (Near me, Pick a place, Find stops after it and Build from here suggestions, and Right now picks: decision 28, 20 Dec) opened and started in the same app open, each once per app open, over the picks offered on every surface shown (shown: a third of its first card on screen for a second; review W-2). Forgeable (re-check L5, P4-10): anyone with the publishable key can add the events it reads, so read it as a lower bound on trouble, never as evidence.';
 
 -- decision time: the first start of each app open, ms since the app opened (median and range, no target)
 create or replace view analytics.decision_time_weekly as
