@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { test, expect } from "./test.mjs";
+import { PAGE_NOW, SUPABASE, test, expect } from "./test.mjs";
+import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 
 // Journey Replay: a finished walk plays back from its planned route, stops and photos (lib/replay.mjs). Guest data only.
 async function walkAll(page) {
@@ -31,7 +32,7 @@ test("a finished walk replays from the finish card, pauses, skips to the end and
   await page.getByRole("slider", { name: "Replay position" }).focus();
   await page.keyboard.press("End");
   await expect(page.getByRole("button", { name: "Watch again" }).first()).toBeVisible();
-  await expect(replay(page)).toContainText("The line is the walk’s route, not a GPS track.");
+  await expect(replay(page).getByText("The line and distance are the planned route, not a GPS track.")).toBeAttached(); // in "How this replay was drawn"
   await expect(replay(page)).toContainText("4 stops"); // facts come from the walk; no time is invented
 
   // Watch again plays from the start (it used to stop dead at the opening)
@@ -134,4 +135,80 @@ test("if the replay's code can't load, the page stays and says so", async ({ pag
   await page.getByRole("button", { name: "Replay the walk" }).click();
   await expect(replay(page).or(failed)).toBeVisible();
   await expect(page.getByRole("button", { name: "Replay the walk" })).toBeAttached();
+});
+
+// The social journey: finish a walk signed in, share it with friends, and a friend replays it from their Feed. What goes
+// out is the share projection; the friend's replay is built from that alone.
+async function signedIn(page, id, name) {
+  const me = fakeUser(id);
+  const sb = await fakeSupabase(page, { account: me });
+  sb.db.profiles.push({ id, display_name: name, username: name.toLowerCase() });
+  sb.db.profile_state.push({ user_id: id, data: { completions: [], customWalks: [], ranking: [], removed: [] } });
+  sb.db.friendships = [{ requester: "acct-1", addressee: "acct-2", status: "accepted",
+    requester_profile: { display_name: "Pat", username: "pat" }, addressee_profile: { display_name: "Sam", username: "sam" } }];
+  sb.db.walk_shares = [];
+  await page.addInitScript(([key, session]) => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem(key, session); } },
+    [authKey, JSON.stringify(sessionFor(me))]);
+  return sb;
+}
+
+test("a walk shared with friends replays in a friend's Feed from the share alone", async ({ page, browser }) => {
+  const pat = await signedIn(page, "acct-1", "Pat");
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await expect.poll(() => pat.log.some(entry => entry.method === "GET" && entry.path === "/rest/v1/profile_state")).toBe(true);
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await page.getByRole("button", { name: /^I’m here$/ }).click(); // at the first stop; skip the second
+  await page.getByRole("button", { name: /^Walk to / }).click();
+  const show = page.getByRole("button", { name: "Show the card" });
+  if (await show.isVisible()) await show.click();
+  await page.getByRole("button", { name: /^Stops ·/ }).click();
+  await page.getByRole("button", { name: /^Skip / }).click();
+  for (;;) {
+    await page.getByRole("button", { name: /^I’m here$/ }).click();
+    const finish = page.getByRole("button", { name: "Finish the walk" });
+    if (await finish.isVisible()) { await finish.click(); break; }
+    await page.getByRole("button", { name: /^Walk to / }).click();
+  }
+  const skipped = await page.evaluate(() => {
+    const done = JSON.parse(localStorage.getItem("routable-profile")).completions.at(-1);
+    return { walked: done.walked.map(stop => stop.name), id: done.id };
+  });
+  await page.locator("#sheet").getByRole("button", { name: "Share with friends" }).click();
+  const sheet = page.getByRole("dialog", { name: "Share this walk" });
+  await sheet.getByRole("radio", { name: /^Friends Friends see/ }).check();
+  await sheet.getByRole("button", { name: "Share with friends" }).click();
+  await expect.poll(() => pat.log.some(entry => entry.method === "POST" && entry.path === "/rest/v1/walk_shares")).toBe(true);
+  const { id: _, ...sent } = pat.db.walk_shares.at(-1);
+  expect(sent.stops.map(stop => stop.name)).toEqual(skipped.walked.filter(Boolean)); // only the stops reached
+  expect(Object.keys(sent).sort()).toEqual(["activity_id", "area", "audience", "minutes", "source_key", "stops", "title"]);
+
+  // Sam, a friend, on their own phone
+  const context = await browser.newContext({ ...test.info().project.use });
+  const friend = await context.newPage();
+  await friend.clock.setFixedTime(PAGE_NOW);
+  await friend.route(SUPABASE, route => route.abort());
+  await friend.route(/^https:\/\/(tile\.openstreetmap\.org|basemaps\.cartocdn\.com)\//, route => route.abort());
+  const sam = await signedIn(friend, "acct-2", "Sam");
+  sam.db.walk_shares = [{ ...sent, id: "share-1", owner: "acct-1", shared_on: "2026-12-12", created_at: "2026-12-12T18:00:00Z",
+    owner_profile: { display_name: "Pat", username: "pat" } }];
+  const leaks = [];
+  friend.on("request", request => { if (/storage\/v1\/object|activity_photos|profile_state\?.*acct-1/.test(request.url())) leaks.push(request.url()); });
+  await friend.goto("/");
+  await friend.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: /^Feed/ }).click();
+  const card = friend.locator(".share-card").filter({ hasText: "Esplanade Sunset Loop" });
+  await card.getByRole("button", { name: "Replay the walk" }).click();
+  const dialog = friend.getByRole("dialog", { name: "Replay of Esplanade Sunset Loop" });
+  await expect(dialog).toBeVisible();
+  await friend.getByRole("slider", { name: "Replay position" }).focus();
+  await friend.keyboard.press("End");
+  await expect(dialog).toContainText(`${skipped.walked.length} stops`);
+  await expect(dialog).toContainText("The streets they walked, their times and their other walks stay with them.");
+  await expect(dialog.getByRole("button", { name: /postcard/i })).toHaveCount(0); // not Sam's to keep as their own
+  await expect(dialog.getByText(/Your Boston/)).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Walk this" })).toBeVisible();
+  expect(leaks).toEqual([]);
+  await friend.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(friend.getByRole("heading", { name: "Feed" })).toBeVisible(); // the Feed is still there under it
+  await context.close();
 });

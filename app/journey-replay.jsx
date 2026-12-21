@@ -12,11 +12,11 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
-import { reducedMotion } from "./motion";
+import { DUR, reducedMotion } from "./motion";
 import { loadActivityPhotoUrls } from "./profile";
 import { loadWalkPhotos } from "../lib/stop-photos.mjs";
 import { FEATURES, NEIGHBORHOODS } from "../lib/area-labels.mjs";
-import { beatAt, buildStory, cameraAt, chapters, drawnAt, projector, shotsForCompletion, timeline } from "../lib/replay.mjs";
+import { beatAt, buildStory, cameraAt, chapters, drawnAt, projector, shotsForCompletion, storyFromShare, timeline } from "../lib/replay.mjs";
 
 const easeOut = k => 1 - (1 - k) ** 3;
 const easeInOut = k => k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
@@ -29,7 +29,12 @@ const loadCity = () => cityLines ??= fetch("/welcome-lines.json").then(r => r.ok
 
 const dLine = points => points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
 
-export default function JourneyReplay({ completion, walk = null, completions = [], neighborhoods = 0, onClose, onShare = null }) {
+/**
+ * Yours: completion (+ walk, completions, neighborhoods, onShare). A friend's: share (+ sharePhoto, sharedOn, onWalkThis),
+ * replayed from the share alone, with nothing of yours mixed in.
+ */
+export default function JourneyReplay({ completion = null, walk = null, completions = [], neighborhoods = 0, onClose, onShare = null,
+  share = null, sharePhoto = null, sharedOn = "", onWalkThis = null }) {
   const dialog = useRef(null);
   const [opener] = useState(() => typeof document === "undefined" ? null : document.activeElement); // focus goes back here
   useEffect(() => () => { if (opener?.isConnected) opener.focus?.({ preventScroll: true }); }, [opener]);
@@ -43,17 +48,18 @@ export default function JourneyReplay({ completion, walk = null, completions = [
     loadCity().then(walks => live && setCity(old => ({ ...old, walks })));
     import("./data/mbta-lines.json").then(({ default: data }) => live && setCity(old => ({ ...old, lines: data.lines ?? [] }))).catch(() => {});
     // a walk logged by hand has its photos in the account, not on this phone
-    if (completion.category === "Logged excursion" && (completion.photoPaths?.length || completion.activityId))
+    if (completion?.category === "Logged excursion" && (completion.photoPaths?.length || completion.activityId))
       loadActivityPhotoUrls(completion.photoPaths, completion.activityId)
         .then(urls => live && setUploaded(urls.map((src, i) => ({ src, alt: `${completion.title} photo ${i + 1}`, remote: true })))).catch(() => {});
     return () => { live = false; };
   }, [completion]);
 
   const story = useMemo(() => {
+    if (share) return storyFromShare(share, { photo: sharePhoto, sharedOn });
     const shots = shotsForCompletion(loadWalkPhotos(), completion, completions);
     const others = completions.filter(item => item.id !== completion.id && item.path?.length > 1).map(item => item.path);
     return buildStory({ completion, walk, shots, others, uploaded });
-  }, [completion, walk, completions, uploaded]);
+  }, [completion, walk, completions, uploaded, share, sharePhoto, sharedOn]);
   const plan = useMemo(() => story && timeline(story), [story]);
   const marks = useMemo(() => plan ? chapters(plan) : [], [plan]);
 
@@ -91,9 +97,16 @@ export default function JourneyReplay({ completion, walk = null, completions = [
     const { beat, index, k } = beatAt(plan.beats, now);
     const cam = cameraAt(story, plan, now, { still });
     const street = cameraAt(story, plan, plan.beats[1].end, { still }).span; // street level, as the line starts
-    // the ending lifts the picture into the top of the screen, leaving the lower part to its words
-    const cy = h / 2 - h * 0.2 * cam.lift;
-    const s = Math.min(w, h * (1 - 0.45 * cam.lift)) / cam.span;
+    // the ending lifts the picture into the top of the screen, leaving the lower part to its words; once the end panel
+    // is up, the walk settles into the space left above it (end: { top, bottom, mix }), so the last picture is the walk
+    let cy = h / 2 - h * 0.2 * cam.lift;
+    let s = Math.min(w, h * (1 - 0.45 * cam.lift)) / cam.span;
+    const end = endFrame.current;
+    if (ended && end.mix > 0 && end.bottom - end.top > 100) {
+      const k = end.mix;
+      cy += ((end.top + end.bottom) / 2 - cy) * k;
+      s += (Math.min(w, end.bottom - end.top) / cam.span - s) * k;
+    }
     const sx = x => w / 2 + (x - cam.x) * s, sy = y => cy + (y - cam.y) * s;
     camera.current.setAttribute("transform", `translate(${w / 2} ${cy}) scale(${s}) translate(${-cam.x} ${-cam.y})`);
     // too far out, names crowd; and the ending's words need the space, so they leave as the walk is gathered up
@@ -119,7 +132,8 @@ export default function JourneyReplay({ completion, walk = null, completions = [
       const el = refs.current.stops[i];
       if (!el) return;
       el.style.transform = `translate(${sx(stop.xy[0])}px, ${sy(stop.xy[1])}px)`;
-      el.classList.toggle("is-on", settled >= stop.at - 1e-4 && beat.kind !== "opening");
+      // an older finish's stops are the plan's: reached by the line, drawn as rings, never as visited
+      el.classList.toggle(story.stopsState === "planned" ? "is-planned" : "is-on", settled >= stop.at - 1e-4 && beat.kind !== "opening");
     });
     story.moments.forEach((moment, i) => {
       const el = refs.current.prints[i];
@@ -133,11 +147,11 @@ export default function JourneyReplay({ completion, walk = null, completions = [
       const pin = PIN_W * far;
       const pinX = sx(moment.xy[0]), pinY = sy(moment.xy[1]) - 8 * far - (pin * 1.25) / 2;
       if (still) { // fades only: the print shows at its spot, the photo itself in the middle
-        el.style.transform = `translate(${featured ? w / 2 : pinX}px, ${featured ? h * 0.44 : pinY}px) translate(-50%, -50%) rotate(${featured ? 0 : moment.tilt}deg) scale(${featured ? 1 : pin / big})`;
+        el.style.transform = `translate(${featured ? w / 2 : pinX}px, ${featured ? h * 0.4 : pinY}px) translate(-50%, -50%) rotate(${featured ? 0 : moment.tilt}deg) scale(${featured ? 1 : pin / big})`;
         el.style.opacity = featured ? String(clamp01(Math.min(elapsed, left) / 200)) : pinned && beat.kind !== "city" ? "1" : "0";
         el.firstChild.style.filter = "";
       } else {
-        const x = pinX + (w / 2 - pinX) * p, y = pinY + (h * 0.44 - pinY) * p;
+        const x = pinX + (w / 2 - pinX) * p, y = pinY + (h * 0.4 - pinY) * p;
         el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${moment.tilt * (1 - p)}deg) scale(${pin / big + (1 - pin / big) * p})`;
         // pulling back to the city: the prints step aside for the lines (the ending keeps them, as a roll)
         el.style.opacity = pinned || featured ? String(beat.kind === "city" ? 1 - clamp01(k * 2.5) : 1) : "0";
@@ -188,14 +202,46 @@ export default function JourneyReplay({ completion, walk = null, completions = [
     if (!active || active === document.body || active === dialog.current) (ended ? againButton : toggleButton).current?.focus();
   }, [ended]);
 
-  // the postcard is drawn as the ending arrives, so a tap shares it at once (iPhone allows a share only right after a tap)
-  const [postcard, setPostcard] = useState(null);
+  // the postcard: drawn as the ending arrives (without the day, the default) and again if the day is asked for, so the
+  // Share tap shares at once (iPhone allows a share only right after a tap). card: null, or the preview { day }.
+  const [card, setCard] = useState(null);
+  const [cards, setCards] = useState({});
+  const cardKey = card?.day ? "day" : "plain";
   useEffect(() => {
-    if (!ended || postcard || !story) return;
+    if (!ended || share || !story || cards[cardKey]) return;
     let live = true;
-    drawPostcard(story).then(file => live && setPostcard(file)).catch(() => {});
+    drawPostcard(story, { day: cardKey === "day", city: city.walks })
+      .then(file => live && setCards(old => ({ ...old, [cardKey]: file }))).catch(() => {});
     return () => { live = false; };
-  }, [ended, postcard, story]);
+  }, [ended, share, story, cards, cardKey, city.walks]);
+  const cardFile = cards[cardKey] ?? null;
+  const cardUrl = useMemo(() => cardFile ? URL.createObjectURL(cardFile) : null, [cardFile]);
+  useEffect(() => () => { if (cardUrl) URL.revokeObjectURL(cardUrl); }, [cardUrl]);
+  const cardButton = useRef(null), cardFirst = useRef(null);
+  useEffect(() => { (card ? cardFirst : cardButton).current?.focus(); }, [Boolean(card)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!ended) setCard(null); }, [ended]);
+
+  // the ending's frame: between the top buttons and the end panel's first words, eased in (still: at once)
+  const endFrame = useRef({ top: 0, bottom: 0, mix: 0 });
+  useLayoutEffect(() => {
+    const frame = endFrame.current;
+    if (!ended) { frame.mix = 0; return; }
+    const top = dialog.current?.querySelector(".replay-top")?.getBoundingClientRect().bottom ?? 0;
+    const words = dialog.current?.querySelector(".replay-end > *")?.getBoundingClientRect().top ?? 0;
+    Object.assign(frame, { top: top + 8, bottom: words - 12 });
+    if (still) { frame.mix = 1; draw.current(); return; }
+    let raf = 0;
+    const from = performance.now();
+    const tick = now => {
+      const k = Math.min(1, (now - from) / DUR.large);
+      frame.mix = 1 - (1 - k) ** 3;
+      draw.current();
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [ended, Boolean(card), still]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   function seek(to, play = playing) {
     t.current = Math.min(plan.total, Math.max(0, to));
@@ -213,7 +259,11 @@ export default function JourneyReplay({ completion, walk = null, completions = [
   function onKey(event) {
     // the dialog closes itself; what's under it stays open. React listens on document (Next roots it there), as do the
     // pages under the replay, so only stopping the rest of document's listeners keeps Profile from closing too
-    if (event.key === "Escape") { event.nativeEvent.stopImmediatePropagation(); return; }
+    if (event.key === "Escape") {
+      event.nativeEvent.stopImmediatePropagation();
+      if (card) { event.preventDefault(); setCard(null); } // Escape leaves the postcard first, then the replay
+      return;
+    }
     if (event.target.closest?.("button")) { if (event.key === " " || event.key === "Enter") return; } // the button's own click
     if (event.key === " " || event.key === "k") { event.preventDefault(); toggle(); }
     else if (event.key === "ArrowRight") { event.preventDefault(); step(1); }
@@ -242,11 +292,15 @@ export default function JourneyReplay({ completion, walk = null, completions = [
   // a stop's name stays into the stretch after it, leaving as the line moves on
   const stop = beat.kind === "stop" ? story.stops[beat.index] : beat.kind === "leg" && before?.kind === "stop" ? story.stops[before.index] : null;
   const moment = beat.kind === "photo" ? story.moments.find(item => item.index === beat.index) : null;
-  const caption = kind === "opening" ? story.title : beat.kind === "stop" ? stop.name : moment ? moment.alt
+  const stopLabel = stop && `Stop ${stop.index + 1} of ${story.stops.length}${story.stopsState === "planned" ? " · on the plan" : ""}`;
+  const caption = kind === "opening" ? `${story.when}. ${story.title}` : beat.kind === "stop" ? `${stopLabel}: ${stop.name}`
+    : moment ? `${moment.prompt ? `${moment.prompt}. ` : ""}${moment.where}`
     : kind === "reflect" || kind === "end" ? `${story.title}. ${story.facts.join(", ")}` : kind === "city" ? "Your Boston" : "";
+  const canShareFile = Boolean(cardFile && typeof navigator !== "undefined" && navigator.canShare?.({ files: [cardFile] }));
 
   return <dialog ref={dialog} className="replay" data-light={story.light} data-beat={kind} data-still={still || undefined}
-    aria-label={`Replay of ${story.title}`} onKeyDown={onKey} onClose={onClose}>
+    aria-label={`Replay of ${story.title}`} onKeyDown={onKey} onClose={onClose}
+    onCancel={event => { if (card) { event.preventDefault(); setCard(null); } }}>
     <div className="replay-stage" onClick={toggle} data-beat-index={beatIndex}>
       <svg className="replay-map" width="100%" height="100%" aria-hidden="true">
         <g ref={camera} className="replay-camera">
@@ -278,9 +332,14 @@ export default function JourneyReplay({ completion, walk = null, completions = [
         <h2>{story.title}</h2>
         {story.area && <p className="replay-area">{story.area}</p>}
       </div>}
-      {stop && <div key={`stop-${stop.index}`} className="replay-stop-card">
+      {stop && <div key={`stop-${stop.index}`} className="replay-stop-card" data-state={story.stopsState}>
+        <p className="replay-kicker">{stopLabel}</p>
         <h3>{stop.name}</h3>
         {stop.note && <p>{stop.note}</p>}
+      </div>}
+      {moment && <div key={`photo-${moment.index}`} className="replay-photo-card">
+        {moment.prompt && <h3>{moment.prompt}</h3>}
+        <p data-exact={moment.exact || undefined}>{moment.where}</p>
       </div>}
       {(kind === "reflect" || kind === "city") && reflection}
     </div>
@@ -307,64 +366,151 @@ export default function JourneyReplay({ completion, walk = null, completions = [
       {marks.slice(1).map(mark => <span key={mark} className="replay-tick" style={{ left: `${(mark / plan.total) * 100}%` }}/>)}
     </div>}
 
-    {ended && <div className="replay-end">
+    {ended && !card && <div className="replay-end">
       {reflection}
       {roll.length > 0 && <ul className="replay-roll">{roll.map((item, i) => <li key={item.src} style={{ "--i": i, "--tilt": `${item.tilt ?? 0}deg` }}>
         <img src={item.src} alt={item.alt}/></li>)}</ul>}
       <div className="replay-actions">
         <button ref={againButton} type="button" className="replay-primary" onClick={again}><Icon name="replay" size={18}/>Watch again</button>
+        {onWalkThis && <button type="button" className="replay-secondary" onClick={onWalkThis}><Icon name="walk" size={18}/>Walk this</button>}
         {onShare && <button type="button" className="replay-secondary" onClick={onShare}>Share with friends</button>}
-        <button type="button" className="replay-secondary" disabled={!postcard} onClick={() => sendPostcard(postcard, story.title)}>
-          <Icon name="download" size={18}/>Save as a postcard</button>
+        {!share && <button ref={cardButton} type="button" className="replay-secondary" onClick={() => setCard({ day: false })}>
+          <Icon name="download" size={18}/>Make a postcard</button>}
       </div>
-      <p className="replay-note">{story.straight ? "The line is drawn stop to stop, not the streets walked." : "The line is the walk’s route, not a GPS track."}</p>
+      {/* the facts line, the rings and each photo's caption already say what's planned, routed or placed; the details sit here */}
+      <details className="replay-legend">
+        <summary>How this replay was drawn</summary>
+        {story.legend.map(line => <p key={line} className="replay-note">{line}</p>)}
+      </details>
+    </div>}
+
+    {ended && card && <div className="replay-end replay-postcard" role="group" aria-labelledby="replay-postcard-title">
+      <h2 id="replay-postcard-title">Your postcard</h2>
+      <div className="replay-postcard-frame">
+        {cardUrl ? <img src={cardUrl} alt={`Postcard: ${story.title}${card.day ? `, ${story.day}` : ""}`}/> : <span className="replay-postcard-wait">Drawing…</span>}
+      </div>
+      <label className="replay-check">
+        <input ref={cardFirst} type="checkbox" checked={card.day} onChange={event => setCard({ day: event.target.checked })}/>
+        <span>Show the date <small>{story.day}</small></span>
+      </label>
+      <div className="replay-actions">
+        <button type="button" className="replay-primary" disabled={!cardFile} onClick={() => sendPostcard(cardFile, story.title)}>
+          <Icon name={canShareFile ? "share" : "download"} size={18}/>{canShareFile ? "Share" : "Save image"}</button>
+        <button type="button" className="replay-secondary" onClick={() => setCard(null)}>Back</button>
+      </div>
+      <p className="replay-note">Made on this phone. Only what you see goes out.</p>
     </div>}
   </dialog>;
 }
 
 // ---------- the postcard: the walk as one picture to keep or send ----------
 
-async function drawPostcard(story) {
-  const W = 1080, H = 1350, css = getComputedStyle(document.documentElement);
+const loadImage = src => new Promise(done => {
+  const image = new Image();
+  image.onload = () => done(image); image.onerror = () => done(null); image.src = src;
+});
+/** Up to `max` lines of `text` in `width`, the last one ending in … if it had to stop. */
+function wrapLines(g, text, width, max = 2) {
+  const lines = [];
+  let line = "";
+  for (const word of String(text).split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (g.measureText(next).width <= width || !line) { line = next; continue; }
+    lines.push(line); line = word;
+    if (lines.length === max) break;
+  }
+  if (lines.length < max) lines.push(line);
+  else if (line && lines.length === max) {
+    let last = lines[max - 1];
+    while (g.measureText(`${last}…`).width > width && last.includes(" ")) last = last.slice(0, last.lastIndexOf(" "));
+    lines[max - 1] = `${last}…`;
+  }
+  return lines.filter(Boolean);
+}
+
+/**
+ * The walk as one picture to keep or send, 1080×1350. Two compositions: with photos, the walk across the top and up to
+ * three of your prints fanned over its foot; without, the walk large with its first and last stops named. Only photos
+ * kept on this phone go in (a remote one would lock the canvas). The day is left off unless asked for.
+ */
+async function drawPostcard(story, { day = false, city = [] } = {}) {
+  const W = 1080, H = 1350, M = 72, css = getComputedStyle(document.documentElement);
   const v = name => css.getPropertyValue(name).trim();
   const canvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const g = canvas.getContext("2d");
   const sky = g.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, v("--harbor-deep")); sky.addColorStop(1, v("--harbor-night"));
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  // the walk, fitted into the top two thirds
-  const xs = story.line.map(p => p[0]), ys = story.line.map(p => p[1]);
-  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || 1;
-  const k = 760 / span, cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
-  const at = ([x, y]) => [W / 2 + (x - cx) * k, 470 + (y - cy) * k];
+
+  const picks = [...story.moments, ...story.loose.filter(item => !item.remote)].slice(0, 3);
+  const prints = (await Promise.all(picks.map(async (item, i) => ({ ...item, image: await loadImage(item.src), tilt: item.tilt ?? [-4, 3, -2][i] }))))
+    .filter(item => item.image);
+  const rich = prints.length > 0;
+
+  // the words, measured first so everything above makes room for them
+  await document.fonts?.load?.("72px 'Young Serif'").catch(() => {});
+  g.font = "72px 'Young Serif', Georgia, serif";
+  const titleLines = wrapLines(g, story.title, W - M * 2);
+  const factsY = H - 84, titleY = factsY - 74, firstTitleY = titleY - (titleLines.length - 1) * 80, kickerY = firstTitleY - 86;
+
+  // the walk, fitted into what's left: across the top with photos, filling the card without
+  const printH = 330, printsY = kickerY - 70 - printH / 2;
+  const box = rich ? { y: 150, h: printsY - 150 + 40 } : { y: 170, h: kickerY - 90 - 170 };
+  const pts = [...story.line, ...story.stops.map(stop => stop.xy)];
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const spanX = Math.max(...xs) - Math.min(...xs) || 1, spanY = Math.max(...ys) - Math.min(...ys) || 1;
+  const k = Math.min((W - M * 2) / spanX, box.h / spanY) * 0.86;
+  const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+  const at = ([x, y]) => [W / 2 + (x - cx) * k, box.y + box.h / 2 + (y - cy) * k];
+  const to = projector(story.origin);
   g.lineCap = g.lineJoin = "round";
-  for (const [width, color] of [[16, v("--harbor-night")], [9, v("--route-glow")]]) {
+  // the city around it, faint: every ontheway walk nearby
+  g.save(); g.beginPath(); g.rect(0, 0, W, kickerY - 60); g.clip();
+  g.globalAlpha = 0.16; g.strokeStyle = v("--accent-on-dark"); g.lineWidth = 2;
+  for (const item of city) { g.beginPath(); item.path.forEach((p, i) => g[i ? "lineTo" : "moveTo"](...at(to(p)))); g.stroke(); }
+  g.restore();
+  for (const [width, color] of [[18, v("--harbor-night")], [10, v("--route-glow")]]) {
     g.beginPath(); story.line.forEach((p, i) => g[i ? "lineTo" : "moveTo"](...at(p)));
     g.strokeStyle = color; g.lineWidth = width; g.stroke();
   }
-  g.fillStyle = v("--replay-ink");
-  for (const stop of story.stops) { g.beginPath(); g.arc(...at(stop.xy), 10, 0, Math.PI * 2); g.fill(); }
-  // up to three of your photos, as prints along the bottom (only ones kept on this phone: a remote one would lock the canvas)
-  const local = story.moments.slice(0, 3);
-  await Promise.all(local.map((moment, i) => new Promise(done => {
-    const image = new Image();
-    image.onload = () => {
-      g.save(); g.translate(250 + i * 290, 1000); g.rotate(moment.tilt * Math.PI / 180);
-      g.fillStyle = v("--replay-ink"); g.fillRect(-118, -146, 236, 292);
-      const side = Math.min(image.width, image.height * 0.8);
-      g.drawImage(image, (image.width - side) / 2, (image.height - side / 0.8) / 2, side, side / 0.8, -106, -134, 212, 265);
-      g.restore(); done();
-    };
-    image.onerror = done; image.src = moment.src;
-  })));
-  await document.fonts?.load?.("64px 'Young Serif'").catch(() => {});
-  g.fillStyle = v("--replay-ink"); g.textBaseline = "alphabetic";
-  g.font = "64px 'Young Serif', Georgia, serif";
-  g.fillText(story.title, 72, local.length ? 1220 : 1080, W - 144);
+  for (const stop of story.stops) { // visited: filled; the plan's: a ring
+    g.beginPath(); g.arc(...at(stop.xy), 11, 0, Math.PI * 2);
+    if (story.stopsState === "planned") { g.lineWidth = 5; g.strokeStyle = v("--replay-ink"); g.fillStyle = v("--harbor-night"); g.fill(); g.stroke(); }
+    else { g.fillStyle = v("--replay-ink"); g.fill(); }
+  }
+  if (!rich && story.stops.length) { // where it began and ended, named
+    g.font = "600 30px system-ui, sans-serif";
+    for (const stop of [story.stops[0], story.stops.at(-1)].filter((item, i, all) => i === 0 || item !== all[0])) {
+      const [x, y] = at(stop.xy), text = stop.name.length > 28 ? `${stop.name.slice(0, 27)}…` : stop.name;
+      const w = g.measureText(text).width, left = x > W / 2 ? Math.max(M, x - 24 - w) : Math.min(W - M - w, x + 24);
+      g.lineWidth = 8; g.strokeStyle = v("--harbor-night"); g.strokeText(text, left, y + 10);
+      g.fillStyle = v("--replay-ink"); g.fillText(text, left, y + 10);
+    }
+  }
+  // the prints, fanned over the walk's foot
+  const slots = [[0], [-170, 170], [-290, 0, 290]][prints.length - 1] ?? [];
+  prints.forEach((item, i) => {
+    const w = 264, h = printH, pad = 14;
+    g.save(); g.translate(W / 2 + slots[i], printsY + (i === 1 && prints.length === 3 ? -14 : 0)); g.rotate(item.tilt * Math.PI / 180);
+    g.shadowColor = "rgb(0 0 0 / .45)"; g.shadowBlur = 30; g.shadowOffsetY = 12;
+    g.fillStyle = v("--replay-ink"); g.fillRect(-w / 2, -h / 2, w, h);
+    g.shadowColor = "transparent";
+    const iw = w - pad * 2, ih = h - pad - 52, { image } = item;
+    const scale = Math.max(iw / image.width, ih / image.height), sw = iw / scale, sh = ih / scale;
+    g.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, -w / 2 + pad, -h / 2 + pad, iw, ih);
+    g.restore();
+  });
+
+  // the words: the day if asked for (else where it was), the title, the facts; the wordmark at the top
+  g.textBaseline = "alphabetic";
   g.font = "32px system-ui, sans-serif"; g.fillStyle = v("--replay-muted");
-  g.fillText([story.when, ...story.facts].join(" · "), 72, local.length ? 1272 : 1132, W - 144);
-  g.fillStyle = v("--accent-on-dark"); g.font = "28px system-ui, sans-serif";
-  g.fillText("ontheway.", 72, 96);
+  g.fillText(day ? story.day : story.area ?? "Boston", M, kickerY, W - M * 2);
+  g.font = "72px 'Young Serif', Georgia, serif"; g.fillStyle = v("--replay-ink");
+  titleLines.forEach((line, i) => g.fillText(line, M, firstTitleY + i * 80));
+  g.font = "32px system-ui, sans-serif"; g.fillStyle = v("--replay-muted");
+  g.fillText(story.facts.join(" · "), M, factsY, W - M * 2);
+  g.fillStyle = v("--accent-on-dark"); g.font = "600 30px system-ui, sans-serif";
+  g.fillText("ontheway.", M, 100);
   const blob = await new Promise(done => canvas.toBlob(done, "image/png"));
   if (!blob) throw new Error("postcard");
   return new File([blob], `ontheway-${story.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.png`, { type: "image/png" });

@@ -21,7 +21,7 @@ import { afterWord, eventEnd, eventsOnDay, lateNight, walkWhen } from "../lib/my
 import { ProfilePage, RankPrompt, walkedOn } from "./profile";
 import { LogPage } from "./log-page";
 import { FeedPage, ShareSheet, useSocial } from "./feed";
-import { loadFeed, loadLinkShare, otherSide, savedCopy, savedId, shareFromWalk, sharerName, shareToWalk } from "../lib/social.mjs";
+import { loadFeed, loadLinkShare, otherSide, savedCopy, savedId, shareFromWalk, sharedDay, sharerName, shareToWalk } from "../lib/social.mjs";
 import { completeSharedRoute, deleteLoggedExcursion } from "../lib/log-excursion.mjs";
 import { walks as fallbackWalks, walkStats } from "./walks";
 import { buildWalkingRoute, googleMapRenders, googleMapsConfigured } from "../lib/google-maps.mjs";
@@ -1563,7 +1563,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       if (!run) return; // already finished: a second tap on Finish never saves the walk twice
       const completion = completionFor(walk, stats, new Date(), run.activityId); // the session's id: finishing twice is one entry
       // the stops actually visited (a skipped one never counts), kept with the finish so its replay stays true if the walk changes
-      completion.walked = walk.stops.filter((_, index) => !skipped.includes(index)).map(({ name, note, point }) => ({ name, note: note ?? "", point }));
+      completion.walked = walk.stops.filter((_, index) => !skipped.includes(index)).map(({ name, note, point, placeId }) => ({ name, note: note ?? "", point, ...(placeId && { placeId }) }));
       if (walk.popularRouteId && run) {
         completing.current = true;
         setSavingCompletion(true);
@@ -2339,7 +2339,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onLogPast={() => { setShowProfile(false); setShowLog(true); }} sharedKeys={social.status === "ready" ? social.myShares : null}/>}
     {showFeed && <FeedPage client={client} me={userId} social={social} guest={!signedIn} onClose={closeFeed}
       onSignIn={onExitGuest ?? null} onWalkThis={walkThis} savedIds={savedIds} onSave={saveForLater}
-      picks={routablePicks(catalogWalks, { done: completedIds })} onOpenWalk={id => openWalk(id, false, null, "feed")}/>}
+      picks={routablePicks(catalogWalks, { done: completedIds })} onOpenWalk={id => openWalk(id, false, null, "feed")}
+      onReplay={(share, photo) => setReplayFor({ share, photo })}/>}
     {inviteOpen && lobby && <InviteSheet client={client} lobby={lobby} people={lobbyPeople} friends={friendList}
       isOwner={lobby.owner === lobbyMe} onClose={() => setInviteOpen(false)}/>}
     {joinToken && <JoinSheet client={client} token={joinToken} session={lobbySession} onClose={() => setJoinToken(null)}
@@ -2356,7 +2357,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
           return { ...old, myShares, myPhotos, myLinks };
         })}/>;
     })()}
-    {replayFor && (() => {
+    {replayFor?.share && (() => {
+      // a friend's walk: only what they shared (lib/replay.mjs storyFromShare); nothing of yours goes in, no Share, no postcard
+      const { share, photo } = replayFor;
+      const Replay = loadedReplay() ?? JourneyReplay;
+      return <ReplayBoundary key={`share:${share.id}`} onFail={() => { setReplayFor(null); setReplayTry(n => n + 1); }}><Suspense fallback={null}>
+        <Replay share={share} sharePhoto={photo} sharedOn={share.byLink ? "Shared with you" : `${sharerName(share)} · ${sharedDay(share.shared_on)}`}
+          onClose={() => setReplayFor(null)} onWalkThis={() => { setReplayFor(null); walkThis(share); }}/></Suspense></ReplayBoundary>;
+    })()}
+    {typeof replayFor === "string" && (() => {
       const completion = profile.completions.find(item => item.id === replayFor);
       if (!completion) return null;
       const replayOf = allWalks.find(item => item.id === completion.walkId) ?? null;

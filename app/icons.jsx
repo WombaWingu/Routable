@@ -24,6 +24,7 @@ const paths = {
   chevronUp: <path d="m6 15 6-6 6 6"/>,
   chevronRight: <path d="m9 6 6 6-6 6"/>,
   calendar: <><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4m7-4v4"/></>,
+  share: <path d="M12 15V4m-4.5 4.5L12 4l4.5 4.5M6 12v6.5a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5V12"/>,
   download: <path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>,
   bike: <><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5 3-7.5M8 6h3m4 0h2l-2 3"/></>,
   straight: <path d="M12 20V5M6 11l6-6 6 6"/>,

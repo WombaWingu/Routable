@@ -2068,6 +2068,10 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 @media (hover: hover) and (pointer: fine) { .share-more summary:hover { background: var(--sunk); color: var(--ink); } }
 .share-menu { position: absolute; right: 0; top: 46px; z-index: 3; display: grid; min-width: 180px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 30px rgb(33 35 32 / .16); transform-origin: top right; }
 .share-more[open] .share-menu { animation: share-menu-in var(--dur-quick) var(--ease-out); }
+/* shared walks arrive once, after "Loading shared walks…": a short rise, the first few a beat apart, never blocking a tap */
+.feed-shares .feed-list > li { animation: feed-arrive var(--dur-moderate) var(--ease-out) calc(min(var(--i, 0), 4) * 45ms) both; }
+@keyframes feed-arrive { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .feed-shares .feed-list > li { animation: walk-fade var(--dur-base) ease both; } }
 @keyframes share-menu-in { from { opacity: 0; transform: scale(.96); } }
 .share-menu button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; font: inherit; font-weight: 500; text-align: left; }
 .share-menu > button.is-danger { color: var(--danger); } /* menu items only; a confirm step inside keeps its own filled button */
@@ -2579,6 +2583,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
   opacity: 0; scale: .4; transition: opacity var(--dur-base) ease, scale 520ms var(--ease-out), background-color var(--dur-moderate) ease;
 }
 .replay-stop.is-on { opacity: 1; scale: 1; background: var(--replay-ink); }
+.replay-stop.is-planned { opacity: 1; scale: 1; border-color: var(--replay-ink); } /* the plan's stop: a ring, never filled as visited */
 /* the drawing end of the line: a small light, the one moving thing */
 .replay-head {
   width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%;
@@ -2615,6 +2620,11 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .replay-stop-card { align-self: end; margin-bottom: calc(108px + env(safe-area-inset-bottom)); max-width: 26ch; }
 .replay-stop-card h3 { font-size: var(--text-xl); line-height: 1.12; animation: replay-set 700ms var(--ease-out) both; }
 .replay-stop-card p { margin: 6px 0 0; color: var(--replay-muted); font-size: var(--text-md); animation: replay-set 700ms 140ms var(--ease-out) both; }
+.replay-stop-card .replay-kicker { margin: 0 0 6px; color: var(--accent-on-dark); font-size: var(--text-sm); font-weight: 600; animation-delay: 0ms; }
+.replay-photo-card { align-self: end; margin-bottom: calc(108px + env(safe-area-inset-bottom)); max-width: 28ch; }
+.replay-photo-card h3 { font-size: var(--text-lg); line-height: 1.15; animation: replay-set 700ms 380ms var(--ease-out) both; }
+.replay-photo-card p { margin: 4px 0 0; color: var(--replay-muted); font-size: var(--text-sm); animation: replay-set 700ms 480ms var(--ease-out) both; }
+.replay-photo-card p[data-exact] { color: var(--replay-ink); }
 .replay[data-beat="leg"] .replay-stop-card > * { animation: replay-leave 420ms var(--ease-out) both; }
 .replay-reflect { align-self: end; margin-bottom: calc(108px + env(safe-area-inset-bottom)); max-width: 30ch; }
 .replay-end .replay-reflect { margin: 0; }
@@ -2661,6 +2671,23 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .replay-primary { flex: 1 1 100%; border: 0; background: var(--accent); color: var(--accent-ink); }
 .replay-secondary { flex: 1 1 auto; border: 1.5px solid var(--line-strong); background: transparent; color: var(--replay-ink); }
 .replay-note { margin: 0; color: var(--replay-muted); font-size: var(--text-xs); text-align: center; }
+.replay-legend { display: grid; gap: 4px; justify-items: center; }
+.replay-legend summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: var(--replay-muted); font-size: var(--text-sm);
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); cursor: pointer; list-style: none; }
+.replay-legend summary::-webkit-details-marker { display: none; }
+.replay-legend summary:focus-visible { outline: 2px solid var(--accent-on-dark); outline-offset: 2px; border-radius: 6px; }
+.replay-legend[open] summary { color: var(--replay-ink); }
+.replay-postcard h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: var(--text-lg); }
+.replay-postcard-frame {
+  justify-self: center; display: grid; place-items: center; height: min(46vh, 420px); aspect-ratio: 4 / 5; border-radius: 6px; overflow: hidden;
+  background: var(--harbor-deep); box-shadow: 0 14px 40px rgb(0 0 0 / .5);
+}
+.replay-postcard-frame img { display: block; width: 100%; height: 100%; object-fit: contain; animation: walk-fade var(--dur-base) var(--ease-out) both; }
+.replay-postcard-wait { color: var(--replay-muted); font-size: var(--text-sm); }
+.replay-check { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--replay-ink); font-size: var(--text-md); cursor: pointer; }
+.replay-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.replay-check small { display: block; color: var(--replay-muted); font-size: var(--text-sm); }
+.replay-check input:focus-visible { outline: 2px solid var(--accent-on-dark); outline-offset: 3px; }
 /* the roll: every photo of the walk, laid out like prints on a table */
 .replay-roll { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 4px 2px 6px; list-style: none; }
 .replay-roll li { flex: none; rotate: var(--tilt); animation: replay-deal 560ms calc(var(--i) * var(--stagger)) var(--ease-out) both; }
@@ -2671,7 +2698,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .replay { animation-name: walk-fade; }
   .replay-stop { scale: 1; transition: opacity var(--dur-base) ease, background-color var(--dur-base) ease; }
-  .replay-title-card > *, .replay-stop-card > *, .replay-stop-card h3, .replay-stop-card p, .replay-reflect > *, .replay-reflect h2, .replay-reflect p, .replay-end > *, .replay-roll li { animation-name: walk-fade; animation-duration: 300ms; }
+  .replay-title-card > *, .replay-stop-card > *, .replay-stop-card h3, .replay-stop-card p, .replay-photo-card h3, .replay-photo-card p, .replay-reflect > *, .replay-reflect h2, .replay-reflect p, .replay-end > *, .replay-roll li { animation-name: walk-fade; animation-duration: 300ms; }
   .replay[data-beat="depart"] .replay-title-card > *, .replay[data-beat="leg"] .replay-stop-card > * { animation-name: walk-fade-out; }
   .replay-icon:active, .replay-actions button:active { transform: none; }
 }
