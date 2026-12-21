@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MapIcon, UserGroupIcon, UserIcon } from "@hugeicons/core-free-icons";
 import { AuthGate } from "./auth-gate";
@@ -65,6 +65,11 @@ import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
 import { excursionSession } from "../lib/log-excursion.mjs";
 import { deleteHistory, exportHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, recordWalkEvent, remoteShape, sameProfile, walkSource, withRetries, withTombstone } from "../lib/profile-sync.mjs";
 import { newAreas, routablePicks, walkedAreas, walksFromHere } from "../lib/your-boston.mjs";
+import { canReplay } from "../lib/replay.mjs";
+
+// Journey Replay: its own chunk, fetched when a "Replay the walk" button shows (app/replay-button.jsx)
+import { loadReplay, loadedReplay, ReplayBoundary } from "./replay-button";
+import { DUR, EASE, reducedMotion } from "./motion";
 import { discoverPicks, tasteDetail, tasteOf } from "../lib/discover.mjs";
 import { addList, listsWith, removeList, toggleInList } from "../lib/lists.mjs";
 import { ListSheet } from "./list-sheet";
@@ -86,7 +91,7 @@ class MapBoundary extends Component {
 const maxStops = 5;
 
 // The bottom sheet moves by scrolling; jump instead of gliding when the device asks for less motion.
-const scrollBehavior = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+const scrollBehavior = () => reducedMotion() ? "auto" : "smooth";
 
 // Moving the sheet from code (handle taps, opening a walk, search): the page's scroll snapping can catch a smooth scroll
 // at the wrong resting point, or a smooth scroll can stall, so snapping is off for the move and the page lands exactly
@@ -188,6 +193,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const social = useSocial(feedOn && signedIn ? client : null, feedOn && signedIn ? userId : null); // off: no share button, no Friends scope
   const [showFeed, setShowFeed] = useState(false);
   const [shareFor, setShareFor] = useState(null); // { walk, completion }: the share sheet is open
+  const [replayFor, setReplayFor] = useState(null); // a completion id: Journey Replay is open
+  // the replay's code, when the button hasn't fetched it yet; a failed fetch makes a new one, as lazy() keeps its failure
+  const [replayTry, setReplayTry] = useState(0);
+  const JourneyReplay = useMemo(() => lazy(() => loadReplay().then(component => ({ default: component }))), [replayTry]); // eslint-disable-line react-hooks/exhaustive-deps
   // Public / Friends: whose walks the list and the map show. Only offered once you have a friend; filters never change it.
   const [scope, setScope] = useState("public");
   const [friendShares, setFriendShares] = useState([]);
@@ -1147,7 +1156,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         setSheetPeek(toPeek);
       } else {
         el.style.transform = "";
-        el.animate([{ transform: `translateY(${from}px)` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+        el.animate([{ transform: `translateY(${from}px)` }, { transform: "none" }], { duration: DUR.base, easing: EASE.drawer });
       }
       // swallow the click that follows a drag (if one comes), so the handle doesn't toggle back
       const swallow = stop => stop.stopPropagation();
@@ -1172,9 +1181,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       app.style.setProperty("--sheet-h", `${Math.round(el.offsetHeight)}px`); // the map ends where the sheet starts
       const delta = before == null ? 0 : before - top;
       if (Math.abs(delta) < 2) return;
-      const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      const reduce = reducedMotion();
       el.animate(reduce ? [{ opacity: 0.6 }, { opacity: 1 }] : [{ transform: `translateY(${delta}px)` }, { transform: "none" }],
-        { duration: delta > 0 ? 340 : 200, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+        { duration: delta > 0 ? DUR.large : DUR.base, easing: EASE.drawer });
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -1553,6 +1562,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       const run = walkRun.current;
       if (!run) return; // already finished: a second tap on Finish never saves the walk twice
       const completion = completionFor(walk, stats, new Date(), run.activityId); // the session's id: finishing twice is one entry
+      // the stops actually visited (a skipped one never counts), kept with the finish so its replay stays true if the walk changes
+      completion.walked = walk.stops.filter((_, index) => !skipped.includes(index)).map(({ name, note, point }) => ({ name, note: note ?? "", point }));
       if (walk.popularRouteId && run) {
         completing.current = true;
         setSavingCompletion(true);
@@ -2024,6 +2035,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     onCancel: () => setDeletion(({ [recordId]: _, ...rest }) => rest),
     ...(tookWalk && { ask: `Remove your ${walkedOn(tookWalk.completedAt)} walk from your history?` }),
   };
+  // Journey Replay: the walk you just finished, or the time you walked it that Profile opened (a gone walk: its record)
+  const replayCompletion = view === "past" ? selectedCompletion : !walk ? null
+    : complete ? profile.completions.find(item => item.walkId === walk.id) : selectedCompletionId ? selectedCompletion : null;
+  const replayWalk = replayCompletion ? allWalks.find(item => item.id === replayCompletion.walkId) ?? null : null;
+  const onReplay = replayCompletion && canReplay(replayCompletion, replayWalk) ? () => setReplayFor(replayCompletion.id) : null;
   const shareButton = shareCompletion && <button type="button" className="plan-secondary share-open"
     onClick={() => setShareFor({ walk, completion: shareCompletion })}>
     {social.myShares.has(shareCompletion.id) ? <><Icon name="check" size={16}/>Shared with friends</> : "Share with friends"}</button>;
@@ -2040,7 +2056,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // entry; closing a layer in the app pops ours, so Back never has stale entries to wade through. Mid-walk, Back keeps
   // the walk: it's ended with End, never by a stray gesture.
   const sheetOpen = Boolean(daySheetFor || listSheetFor || shareFor || showHowTo); // a sheet or the help is a layer of its own
-  const layers = (view !== "list" ? 1 : 0) + (view === "edit" ? 1 : 0) + (showProfile || showFeed || showLog ? 1 : 0) + (sheetOpen ? 1 : 0);
+  const layers = (view !== "list" ? 1 : 0) + (view === "edit" ? 1 : 0) + (showProfile || showFeed || showLog ? 1 : 0) + (sheetOpen ? 1 : 0) + (replayFor ? 1 : 0);
   // L1: opened or started something else while a link waited for the account: the link is dropped, so it never takes over.
   const movedOn = layers > 0 || Boolean(placeProfile || picking || build || filters.query.trim());
   useEffect(() => {
@@ -2057,6 +2073,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const openWalkRef = useRef(null);
   openWalkRef.current = id => openWalk(id, false, null, "catalogue");
   closeTopLayer.current = () => {
+    if (replayFor) { setReplayFor(null); return; } // the replay is on top of whatever opened it
     if (sheetOpen) { setDaySheetFor(null); setListSheetFor(null); setShareFor(null); setShowHowTo(false); return; }
     if (showProfile || showFeed || showLog) { setShowLog(false); setShowProfile(false); setShowFeed(false); return; }
     if (view === "edit") { cancelEditing(); return; }
@@ -2165,9 +2182,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             building={building} error={routeError}
             savingOuting={savingOuting} saveFeedback={saveFeedback}/>
         : view === "past" && selectedCompletion
-        ? <PastWalk completion={selectedCompletion} gone={walkIsGone(selectedCompletion.walkId, catalogIds)} onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }} onRemove={() => runDelete(deleteSelectedActivity)} deleteConfirm={deleteConfirm}/>
+        ? <PastWalk completion={selectedCompletion} gone={walkIsGone(selectedCompletion.walkId, catalogIds)} onBack={() => { changeRoute(null); setView("list"); collapseSheet(); }} onRemove={() => runDelete(deleteSelectedActivity)} deleteConfirm={deleteConfirm} replayWalk={replayWalk} onReplay={onReplay}/>
         : view === "detail" && walk
-        ? <PlanDetail walk={walk} when={walkWhen(walk, when)} planDay={planDay} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
+        ? <PlanDetail walk={walk} runId={step != null ? walkRun.current?.activityId ?? null : null} when={walkWhen(walk, when)} planDay={planDay} stats={stats} suggestData={suggestData} step={step} arrived={arrived} location={trackLocation ? location : null}
             complete={complete} selected={selected}
             shareUrl={sharedWalk(catalogWalks, walk.id) ? walkLink(window.location.origin, walk.id) : null}
             // someone's shared walk (by link or a friend's, also one kept over a reload): the heart keeps your own copy in
@@ -2206,7 +2223,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
                 onClick={() => openDirections({ name: walk.stops[0].name, point: walk.stops[0].point, placeId: walk.stops[0].placeId })}>
                 <Icon name="walk" size={16}/><span><strong>Get directions</strong><small>to {walk.stops[0].name}</small></span>
               </button>}
-            shareSlot={complete && shareButton}
+            shareSlot={complete && shareButton} onReplay={onReplay}
             milestone={complete ? finishMilestone : null}
             fromHere={complete ? walksFromHere(walk.stops.at(-1)?.point, catalogWalks, { exclude: walk.id, done: completedIds }) : []}
             onOpenWalk={id => openWalk(id, false, null, "from_here")}
@@ -2299,7 +2316,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onSaveProfile={saveProfileSettings} nameLoading={nameLoading} nameError={nameError}
       onSignOut={onSignOut} onExitGuest={onExitGuest} savingOuting={savingOuting}
       onOpenWalk={(id, completionId) => { const opened = openWalk(id, false, completionId, "saved"); if (opened) returnTo.current = "profile"; return opened; }}
-      notice={doneNote?.profile ? doneNote : null} onSample={data => updateProfile(data)}
+      notice={doneNote?.profile ? doneNote : null} onSample={data => updateProfile(data)} onReplay={setReplayFor}
       savedToAccount={historySynced}
       onListToggle={(listId, walkId) => updateProfile(old => ({ lists: toggleInList(old.lists, listId, walkId) }))}
       onDeleteList={listId => updateProfile(old => ({ lists: removeList(old.lists, listId), removed: withTombstone(old.removed, listId, true) }))}
@@ -2338,6 +2355,16 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
           else { const gone = myShares.get(shareFor.completion.id); myPhotos.delete(gone); myLinks.delete(gone); myShares.delete(shareFor.completion.id); }
           return { ...old, myShares, myPhotos, myLinks };
         })}/>;
+    })()}
+    {replayFor && (() => {
+      const completion = profile.completions.find(item => item.id === replayFor);
+      if (!completion) return null;
+      const replayOf = allWalks.find(item => item.id === completion.walkId) ?? null;
+      const Replay = loadedReplay() ?? JourneyReplay; // already fetched by the button: no Suspense round
+      return <ReplayBoundary key={replayFor} onFail={() => { setReplayFor(null); setReplayTry(n => n + 1); }}><Suspense fallback={null}><Replay completion={completion} walk={replayOf} completions={profile.completions}
+        neighborhoods={walkedAreas(profile.completions, allWalks).length} onClose={() => setReplayFor(null)}
+        // Share hands over to the share sheet (who sees it is chosen there, as from the finish card)
+        onShare={social.status === "ready" && replayOf ? () => { setReplayFor(null); setShareFor({ walk: replayOf, completion }); } : null}/></Suspense></ReplayBoundary>;
     })()}
     <div hidden={!showLog}><LogPage visible={showLog} sharedRoutes={sharedRoutes} onLog={logPreviousExcursion}
       onClose={() => { setShowLog(false); setShowProfile(true); }}/></div>

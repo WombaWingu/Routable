@@ -1,0 +1,137 @@
+import AxeBuilder from "@axe-core/playwright";
+import { test, expect } from "./test.mjs";
+
+// Journey Replay: a finished walk plays back from its planned route, stops and photos (lib/replay.mjs). Guest data only.
+async function walkAll(page) {
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Start walk" }).click();
+  for (;;) {
+    await page.getByRole("button", { name: /^I’m here$/ }).click();
+    const finish = page.getByRole("button", { name: "Finish the walk" });
+    if (await finish.isVisible()) { await finish.click(); return; }
+    await page.getByRole("button", { name: /^Walk to / }).click();
+  }
+}
+const replay = page => page.getByRole("dialog", { name: "Replay of Esplanade Sunset Loop" });
+
+test("a finished walk replays from the finish card, pauses, skips to the end and closes with Back", async ({ page }) => {
+  const google = [];
+  page.on("request", request => { if (/googleapis|maps\.google|gstatic/.test(request.url())) google.push(request.url()); });
+  await walkAll(page);
+  await page.getByRole("button", { name: "Replay the walk" }).click();
+  await expect(replay(page)).toBeVisible();
+  await expect(replay(page)).toContainText("Esplanade Sunset Loop");
+
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  const at = await page.getByRole("slider", { name: "Replay position" }).getAttribute("aria-valuenow");
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("slider", { name: "Replay position" })).toHaveAttribute("aria-valuenow", at); // paused stays put
+
+  await page.getByRole("slider", { name: "Replay position" }).focus();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("button", { name: "Watch again" }).first()).toBeVisible();
+  await expect(replay(page)).toContainText("The line is the walk’s route, not a GPS track.");
+  await expect(replay(page)).toContainText("4 stops"); // facts come from the walk; no time is invented
+
+  // Watch again plays from the start (it used to stop dead at the opening)
+  await page.getByRole("button", { name: "Watch again" }).click();
+  const slider = page.getByRole("slider", { name: "Replay position" });
+  await expect(slider).toBeVisible();
+  await expect.poll(async () => Number(await slider.getAttribute("aria-valuenow")), { timeout: 5000 }).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "Pause" })).toBeFocused(); // focus never falls to the page behind
+
+  await page.goBack();
+  await expect(replay(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Replay the walk" })).toBeVisible(); // back on the finish card, not further
+  expect(google).toEqual([]);
+});
+
+test("rapid opening and closing leaves one replay at most and the page usable", async ({ page }) => {
+  await walkAll(page);
+  const open = page.getByRole("button", { name: "Replay the walk" });
+  for (let i = 0; i < 3; i++) {
+    await open.click();
+    await expect(replay(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+  await expect(replay(page)).toHaveCount(0);
+  await open.click();
+  await expect(replay(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Close the replay" }).click();
+  await expect(replay(page)).toHaveCount(0);
+  await expect(open).toBeVisible();
+});
+
+test("with reduced motion the replay holds a still frame and still reaches every control", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  await walkAll(page);
+  await page.getByRole("button", { name: "Replay the walk" }).click();
+  await expect(replay(page)).toHaveAttribute("data-still", "true");
+  const camera = () => page.locator(".replay-camera").getAttribute("transform");
+  const first = await camera();
+  await page.waitForTimeout(700);
+  expect(await camera()).toBe(first); // the map does not move
+  await page.getByRole("slider", { name: "Replay position" }).focus();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("button", { name: "Watch again" }).first()).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).include(".replay")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+});
+
+test("Escape closes the replay and leaves Profile open under it", async ({ page }) => {
+  await walkAll(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Profile" }).click();
+  const replayIt = page.getByRole("button", { name: "Replay the walk" });
+  await expect(replayIt).toHaveAccessibleDescription("Esplanade Sunset Loop");
+  await replayIt.click();
+  await expect(replay(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(replay(page)).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "You" })).toBeVisible();
+});
+
+test("a skipped stop is never named or counted in the replay", async ({ page }) => {
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await page.getByRole("button", { name: /^I’m here$/ }).click(); // at the first stop; skip the second
+  await page.getByRole("button", { name: /^Walk to / }).click();
+  const card = page.getByRole("button", { name: "Show the card" });
+  if (await card.isVisible()) await card.click();
+  await page.getByRole("button", { name: /^Stops ·/ }).click();
+  const skip = page.getByRole("button", { name: /^Skip / });
+  const first = (await skip.getAttribute("aria-label")).slice("Skip ".length);
+  await skip.click();
+  for (;;) {
+    await page.getByRole("button", { name: /^I’m here$/ }).click();
+    const finish = page.getByRole("button", { name: "Finish the walk" });
+    if (await finish.isVisible()) { await finish.click(); break; }
+    await page.getByRole("button", { name: /^Walk to / }).click();
+  }
+  await page.getByRole("button", { name: "Replay the walk" }).click();
+  await expect(page.locator(".replay-stop")).toHaveCount(3);
+  await page.getByRole("slider", { name: "Replay position" }).focus();
+  for (let i = 0; i < 12; i++) { // every chapter: the skipped stop's name never comes up
+    await expect(replay(page)).not.toContainText(first);
+    await page.keyboard.press("ArrowRight");
+    if (await page.getByRole("button", { name: "Watch again" }).isVisible()) break;
+  }
+  await expect(replay(page)).toContainText("3 stops");
+});
+
+test("if the replay's code can't load, the page stays and says so", async ({ page }) => {
+  await page.route(/journey-replay/, route => route.abort()); // offline, or a tab older than the last deploy
+  await walkAll(page);
+  await page.getByRole("button", { name: "Replay the walk" }).click();
+  const failed = page.getByText("The replay didn’t load. Check your connection and try again.");
+  await expect(failed).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replay the walk" })).toBeVisible(); // the finish card is still there
+  await expect(failed).toHaveCount(0, { timeout: 6000 });
+  await page.unroute(/journey-replay/);
+  // the next tap tries again: it opens, or (dev's chunk loader remembers a failed chunk) says so again; never a broken page
+  await page.getByRole("button", { name: "Replay the walk" }).click();
+  await expect(replay(page).or(failed)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replay the walk" })).toBeAttached();
+});

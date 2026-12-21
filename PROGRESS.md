@@ -266,6 +266,35 @@ Product, privacy and cost (after wave 2's directions and specs):
 
 Template for each entry: requirements · agents · research and sources · alternatives · decisions and rationale · before/after evidence · code changes · tests and real results · privacy and security · API cost · accessibility · independent review · limitations · deployment status · next opportunity.
 
+### Op 65 · 2026-12-20 · Motion tokens and Journey Replay (`feat/journey-replay`, not committed, not deployed)
+
+**What:** the motion design brief. Developed in the worktree `../Routable-replay` on `feat/journey-replay`, cut from `feat/ontheway` at `d9b072c`. Nothing is committed, pushed or deployed; no database, Auth or Google change.
+
+- **Motion system.** Duration tokens on `:root` (`--dur-instant`/`--dur-exit` 150, `--dur-quick` 160, `--dur-base` 200, `--dur-moderate` 280, `--dur-large` 340, `--stagger` 50) and `--ease-in-out`, with `app/motion.js` as the JavaScript copy (`DUR`, `EASE`, `reducedMotion()`, `viewTransition()`). 96 exact-value swaps in `app/styles.css` (no value changed; the reviewer re-checked by script) and the sheet's Web Animations in `app/page.jsx`. A design-rules test fails if CSS and JS drift.
+- **Journey Replay** (`lib/replay.mjs`, `app/journey-replay.jsx`, `app/replay-button.jsx`): a finished walk retold in five parts (opening, departure, exploration, discovery, reflection) and kept (Watch again, Share with friends through the existing share sheet, Save as a postcard). Reached from the finish card, a past walk, a walked plan and Profile's activity cards. Every frame is a pure function of time, so pause, scrub, chapters, replay and reduced motion share one path. Drawn from the app's own lines: no tiles, no Google calls. DESIGN.md › Motion › Journey Replay has the rules.
+- **Honesty:** the line is the planned route and says so ("not a GPS track"; "drawn stop to stop" for friends' walks). No duration, pace or steps. New finishes keep the stops they visited (`completion.walked`, a new field in the profile JSON, merged by id like the rest). Photos now carry the walk session's id, so a finish gets exactly its own. A logged walk or a friends' walk shows the day, not an invented time of day.
+
+**Independent review** (`routable-critical-reviewer`, read-only, mock Google). Found 2 blockers and 11 more:
+- Blockers: Watch again stopped dead (a null scrubber ref at the end), and a failed chunk load replaced the page with an error.
+- Honesty: skipped stops were named and counted; logged and friends' walks got an invented time of day; photos were dropped after a resume, or borrowed from an attempt ended earlier.
+- Navigation and access: Escape closed Profile too; the end panel covered Close at 200% text and in landscape; focus fell to the page; reduced motion still moved two captions.
+- Visual: print frames were sized from the viewport; map names sat between the ending's words; the first open missed its view transition; postcard taps could repeat.
+
+All of these are fixed, each blocker and honesty fault with a regression test. The two left open: whether the postcard should carry the day (your call), and screen-reader verbosity (untested, see below).
+
+**Tests (lead, mocked, 20 Dec):** `npm test` 326/326 plus hook guards 7/7, including 12 replay tests. `e2e/replay.spec.mjs` 6/6: Watch again plays; pause holds; End, Back and Escape; rapid open and close; reduced motion holds a still frame and passes axe in light; a skipped stop is never named; a failed chunk leaves the page and says so. Full `npm run e2e` 262/262 (the first full run after the fixes failed 22: the Replay button's spoken name contained the walk's title, so anything finding the walk by its title found two buttons; the title is now the button's description) and `next build --webpack` pass. Checked by eye at 390×664, 320×568, 320×568 at 200% text, 844×390 and 1024×768. No Google request in a full walk plus replay (reviewer).
+
+**Performance:** the replay is a ≈13 KB lazy chunk fetched when a Replay button mounts. One rAF loop while playing and visible; React renders once per beat. Median frame 16 ms at 6× CPU slowdown in headless Chromium (reviewer). Not measured on a phone.
+
+**Not verified:**
+- Physical iPhone and Android: frame cost, Safari's view transition, the postcard share sheet, Android Back.
+- Screen readers: the live caption and the slider's value may both speak each beat.
+- Signed-in Share from the replay, and logged-walk photos from Supabase (blocked offline).
+- Retrying after a failed load: Turbopack dev remembers the failed chunk; webpack production should retry it, but that is untested.
+- Old finishes: they recorded only a stop count. One that skipped a stop still shows all the walk's stops, as Profile already does.
+
+**Status:** developed, not committed, not deployed, not observed in use.
+
 ### Op 64 · 2026-12-20 · The analytics wiring's review: not ready to switch on
 
 **The critical reviewer** reviewed the wiring (`feat/p0-sync`, `a9f9b73..fcb3de6`) independently and read-only. It ran its checks against its own mocked server, and nothing left the machine.

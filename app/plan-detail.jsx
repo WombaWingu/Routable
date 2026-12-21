@@ -14,6 +14,7 @@ import { LINES, RouteSketch, lineChipColors, lineFamily, duration, costLabel } f
 import { groupOf, suggestRoutes } from "../lib/suggest.mjs";
 import { onTheme } from "../lib/suggest-data.mjs";
 import { ActivityPhotos, RouteThumb, walkedOn } from "./profile";
+import { ReplayButton } from "./replay-button";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
 import { findsForLeg, findsForWalk, foundCount, loadFound, shrinkPhoto } from "../lib/finds.mjs";
@@ -147,7 +148,7 @@ function tChipColors(lineId) {
 // M2: a walk you took on a walk that isn't here: gone (your saved walk deleted since, a catalogue walk retired), or only
 // not known to be (B2: still loading, a friend's, out of season). Decision 10 keeps it, so it opens from its own record:
 // what you walked and when, and taking it out of your history. No "Walk it again", with no walk to walk.
-export function PastWalk({ completion: c, gone, onBack, onRemove, deleteConfirm }) {
+export function PastWalk({ completion: c, gone, onBack, onRemove, deleteConfirm, replayWalk = null, onReplay = null }) {
   const date = walkedOn(c.completedAt);
   return <div className="plan-detail past-walk">
     <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>All walks</button>
@@ -164,6 +165,7 @@ export function PastWalk({ completion: c, gone, onBack, onRemove, deleteConfirm 
         <div><span>Walking</span><strong>{minutesLabel(c.minutes)}</strong></div>
       </div>
       {c.tStation && <span className="t-chip" style={tChipColors(c.tLines?.[0])}><Icon name="train" size={14}/>{c.tStation}</span>}
+      {onReplay && <ReplayButton walk={{ path: c.path, stops: replayWalk?.stops ?? [] }} onReplay={onReplay}/>}
       {c.comments && <p className="activity-comments">{c.comments}</p>}
       <ActivityPhotos paths={c.photoPaths} activityId={c.activityId} title={c.title}/>
       {c.path?.length > 1 && <div className="activity-map"><RouteThumb path={c.path}/></div>}
@@ -275,7 +277,7 @@ function ShareButton({ onShare, title, url }) {
 export function PlanDetail({ walk, when = undefined, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
   favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null, savingCompletion = false,
-  milestone = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [] }) {
+  milestone = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, runId = null }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
   const label = [theme, walk.area].filter(Boolean).join(" · ");
@@ -315,8 +317,10 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
   const closedFirst = step == null && !complete && !planDay && Boolean(onPickDay) && availability.stops[0] === "closed";
   const startedAt = useRef(null);
   useEffect(() => {
-    if (step === 0) { startedAt.current = Date.now(); setPick(null); setTook(null); setRun(crypto.randomUUID()); }
-  }, [step, walk.id]);
+    if (step === 0) { startedAt.current = Date.now(); setPick(null); setTook(null); setRun(runId ?? crypto.randomUUID()); }
+  }, [step, walk.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the run is the walk session's id, which the finish keeps as its own: a resumed walk's photos still match its replay
+  useEffect(() => { if (runId) setRun(runId); }, [runId]);
   useEffect(() => {
     if (complete && startedAt.current) setTook(Math.max(1, Math.round((Date.now() - startedAt.current) / 60000)));
   }, [complete]);
@@ -367,6 +371,7 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
             {lines.length > 0 && <span className="t-card-lines" aria-hidden="true">{lines.map(line => <span key={line.id} className="line-dot" style={{ background: line.color }}/>)}</span>}
             Meet at <strong>{walk.tStation}</strong>{lines.length > 0 && <span className="plan-meet-lines">{lines.map(line => line.id).join(" / ")} Line</span>}</p>}
           <p className="plan-meta">{meta}</p>
+          {walkedNote && onReplay && <ReplayButton walk={walk} onReplay={onReplay}/>}
           {/* a friend's link that didn't open brought you back to this walk: why, where you're looking (P3-7) */}
           {linkNote && <p className="plan-link-note" role="status">{linkNote}</p>}
           {onPickDay && <button type="button" className="inline-link pick-day-link" onClick={onPickDay}>
@@ -408,7 +413,7 @@ export function PlanDetail({ walk, when = undefined, planDay = null, stats, sugg
     {walking && arrived && <ArrivalCard stop={here} walk={walk} order={here.placeId ? ORDER_LINES[here.placeId] : null}
       here={step} skipped={skipped} total={walk.stops.length}
       hint={firstWalk && step === 0 ? "Drag the card down to see the map. Your favorite stop gets picked at the end." : null}/>}
-    {complete && <FinishCard savedWhere={savedWhere} onRetrySave={onRetrySave} walk={walk} skipped={skipped} shots={walkShots} stats={stats} took={took} pick={pick} onPick={setPick} finds={walkFinds} found={found}
+    {complete && <FinishCard onReplay={onReplay} savedWhere={savedWhere} onRetrySave={onRetrySave} walk={walk} skipped={skipped} shots={walkShots} stats={stats} took={took} pick={pick} onPick={setPick} finds={walkFinds} found={found}
       milestone={milestone}
       actions={<>
         <div className="finish-actions">{shareSlot}</div>
