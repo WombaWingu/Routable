@@ -212,3 +212,31 @@ test("a walk shared with friends replays in a friend's Feed from the share alone
   await expect(friend.getByRole("heading", { name: "Feed" })).toBeVisible(); // the Feed is still there under it
   await context.close();
 });
+
+test("at the ending, a tap on the walk and Space on the notes or the date box never restart the replay", async ({ page }) => {
+  await walkAll(page);
+  await page.getByRole("button", { name: "Replay the walk" }).click();
+  await page.getByRole("slider", { name: "Replay position" }).focus();
+  await page.keyboard.press("End");
+  const again = page.getByRole("button", { name: "Watch again" });
+  await expect(again).toBeVisible();
+  await page.locator(".replay-stage").click({ position: { x: 195, y: 120 } });
+  await expect(again).toBeVisible(); // still the ending
+
+  const notes = page.locator(".replay-legend summary");
+  await notes.focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".replay-legend")).toHaveAttribute("open", "");
+  await expect(again).toBeVisible();
+
+  await page.getByRole("button", { name: "Make a postcard" }).click();
+  const date = page.getByRole("checkbox", { name: /Show the date/ });
+  await expect(date).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(date).toBeChecked();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("group", { name: "Your postcard" })).toBeVisible(); // still the postcard, not a chapter back
+  await expect(page.getByRole("img", { name: /^Postcard: Esplanade Sunset Loop, / })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(again).toBeVisible(); // Escape leaves the postcard first
+});

@@ -2,7 +2,9 @@
 
 20 December 2026 · branch `feat/journey-replay` (worktree `../Routable-replay`, cut from `feat/ontheway` at `d9b072c`)
 
-**Status: developed and tested with mock Google. Not committed, not pushed, not deployed, not tried on a phone, not seen by any user.** No database, Auth, billing or Google change.
+> **Update, later on 20 Dec:** this report describes the first checkpoint (`4df0a69`). The finalization changed several things below: older walks show planned stops as rings, distance says "planned route", friends' walks replay from the Feed, the postcard has a preview with an optional date, and the ending was reworked. PROGRESS.md Op 66 is current.
+
+**Status: developed and tested with mock Google. Committed as `4df0a69`, then finalized (Op 66); not pushed, not deployed, not tried on a phone, not seen by any user.** No database, Auth, billing or Google change.
 
 ## In short
 

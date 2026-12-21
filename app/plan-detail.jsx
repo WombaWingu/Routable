@@ -160,9 +160,9 @@ export function PastWalk({ completion: c, gone, onBack, onRemove, deleteConfirm,
         </div>
       </header>
       <div className="activity-stats">
-        <div><span>Distance</span><strong>{c.miles} mi</strong></div>
-        <div><span>Stops</span><strong>{c.stops}</strong></div>
-        <div><span>Walking</span><strong>{minutesLabel(c.minutes)}</strong></div>
+        <div><span>Route</span><strong>{c.miles} mi</strong></div>
+        <div><span>Stops</span><strong>{c.walked?.length ?? c.stops}</strong></div>{/* the stops reached, when the finish kept them */}
+        <div><span>Est. time</span><strong>{minutesLabel(c.minutes)}</strong></div>{/* the route’s estimate, never timed */}
       </div>
       {c.tStation && <span className="t-chip" style={tChipColors(c.tLines?.[0])}><Icon name="train" size={14}/>{c.tStation}</span>}
       {onReplay && <ReplayButton walk={{ path: c.path, stops: replayWalk?.stops ?? [] }} onReplay={onReplay}/>}

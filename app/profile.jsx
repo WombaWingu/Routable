@@ -607,9 +607,9 @@ export function ProfilePage({ profile, walks, avatarPath, avatarUrl, canUploadAv
                     {ranking.includes(c.walkId) && <span className="rank-badge">#{ranking.indexOf(c.walkId) + 1}</span>}
                   </header>
                   <div className="activity-stats">
-                    <div><span>Distance</span><strong>{c.miles} mi</strong></div>
-                    <div><span>Stops</span><strong>{c.stops}</strong></div>
-                    <div><span>Walking</span><strong>{timeLabel(c.minutes)}</strong></div>
+                    <div><span>Route</span><strong>{c.miles} mi</strong></div>
+                    <div><span>Stops</span><strong>{c.walked?.length ?? c.stops}</strong></div>{/* the stops reached, when the finish kept them */}
+                    <div><span>Est. time</span><strong>{timeLabel(c.minutes)}</strong></div>{/* the route’s estimate, never timed */}
                   </div>
                   {tStation && <span className="t-chip" style={lineChipColors(tLine)}>
                     <Icon name="train" size={14}/>{tStation}

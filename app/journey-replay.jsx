@@ -25,7 +25,8 @@ const PIN_W = 46;           // a print pinned on the map
 const PHOTO_IN = 520, PHOTO_OUT = 420, DEVELOP = 1100; // ms within a photo beat
 
 let cityLines = null; // every ontheway walk's line, fetched once (the sign-in's file, already cached by most visitors)
-const loadCity = () => cityLines ??= fetch("/welcome-lines.json").then(r => r.ok ? r.json() : []).catch(() => []);
+const loadCity = () => cityLines ??= fetch("/welcome-lines.json").then(r => { if (!r.ok) throw new Error("city"); return r.json(); })
+  .catch(() => { cityLines = null; return []; }); // offline: none this time, asked again next time
 
 const dLine = points => points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
 
@@ -119,7 +120,11 @@ export default function JourneyReplay({ completion = null, walk = null, completi
     places.current?.setAttribute("stroke-width", 3 / s);
     backdrop.names.forEach((item, i) => {
       const el = refs.current.names[i];
-      if (el) el.style.transform = `translate(${sx(item.xy[0])}px, ${sy(item.xy[1])}px) translate(-50%, -50%)`;
+      if (!el) return;
+      const nx = sx(item.xy[0]), ny = sy(item.xy[1]);
+      el.style.transform = `translate(${nx}px, ${ny}px) translate(-50%, -50%)`;
+      // never under the top controls or across the captions' words (the lower band)
+      el.style.opacity = ny < 84 || ny > h - 250 ? "0" : "1";
     });
     others.current?.setAttribute("stroke-width", 3 / s);
     const settled = beat.kind === "leg" && still ? (k < 0.5 ? beat.from : beat.to) : drawnAt(plan.beats, now); // reduced: stop by stop
@@ -148,13 +153,13 @@ export default function JourneyReplay({ completion = null, walk = null, completi
       const pinX = sx(moment.xy[0]), pinY = sy(moment.xy[1]) - 8 * far - (pin * 1.25) / 2;
       if (still) { // fades only: the print shows at its spot, the photo itself in the middle
         el.style.transform = `translate(${featured ? w / 2 : pinX}px, ${featured ? h * 0.4 : pinY}px) translate(-50%, -50%) rotate(${featured ? 0 : moment.tilt}deg) scale(${featured ? 1 : pin / big})`;
-        el.style.opacity = featured ? String(clamp01(Math.min(elapsed, left) / 200)) : pinned && beat.kind !== "city" ? "1" : "0";
+        el.style.opacity = featured ? String(clamp01(Math.min(elapsed, left) / 200)) : pinned && beat.kind !== "city" && !ended ? "1" : "0"; // the end's roll has them
         el.firstChild.style.filter = "";
       } else {
         const x = pinX + (w / 2 - pinX) * p, y = pinY + (h * 0.4 - pinY) * p;
         el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${moment.tilt * (1 - p)}deg) scale(${pin / big + (1 - pin / big) * p})`;
         // pulling back to the city: the prints step aside for the lines (the ending keeps them, as a roll)
-        el.style.opacity = pinned || featured ? String(beat.kind === "city" ? 1 - clamp01(k * 2.5) : 1) : "0";
+        el.style.opacity = pinned || featured ? String((beat.kind === "city" ? 1 - clamp01(k * 2.5) : 1) * (ended ? 1 - endFrame.current.mix : 1)) : "0";
         const develop = featured ? clamp01((elapsed - 120) / DEVELOP) : 1; // the photo develops once it has arrived
         el.firstChild.style.filter = develop < 1 ? `blur(${(1 - develop) * 10}px) saturate(${0.2 + 0.8 * develop}) brightness(${1.25 - 0.25 * develop})` : "";
       }
@@ -223,13 +228,36 @@ export default function JourneyReplay({ completion = null, walk = null, completi
 
   // the ending's frame: between the top buttons and the end panel's first words, eased in (still: at once)
   const endFrame = useRef({ top: 0, bottom: 0, mix: 0 });
+  const lastReflect = useRef(null); // where the reflection's words were, for the move into the end panel
+  useLayoutEffect(() => {
+    const words = dialog.current?.querySelector(".replay-captions .replay-reflect");
+    if (words) lastReflect.current = words.getBoundingClientRect();
+    else if (!ended) lastReflect.current = null; // only the reflection just seen moves into the panel
+  });
   useLayoutEffect(() => {
     const frame = endFrame.current;
     if (!ended) { frame.mix = 0; return; }
-    const top = dialog.current?.querySelector(".replay-top")?.getBoundingClientRect().bottom ?? 0;
-    const words = dialog.current?.querySelector(".replay-end > *")?.getBoundingClientRect().top ?? 0;
-    Object.assign(frame, { top: top + 8, bottom: words - 12 });
-    if (still) { frame.mix = 1; draw.current(); return; }
+    const measure = () => {
+      const top = dialog.current?.querySelector(".replay-top")?.getBoundingClientRect().bottom ?? 0;
+      const words = dialog.current?.querySelector(".replay-end > *")?.getBoundingClientRect().top ?? 0;
+      Object.assign(frame, { top: top + 8, bottom: words - 12 });
+    };
+    measure();
+    // a phone turned, bigger text, or the notes opened: the walk moves to the space left
+    const panel = dialog.current?.querySelector(".replay-end");
+    const observer = new ResizeObserver(() => { measure(); draw.current(); });
+    if (panel) observer.observe(panel);
+    if (dialog.current) observer.observe(dialog.current);
+    // the title stays where the reflection left it, then moves into the panel (no blink, no jump)
+    const title = dialog.current?.querySelector(".replay-end .replay-reflect");
+    const was = lastReflect.current;
+    if (title && was && !still && !card) {
+      const now = title.getBoundingClientRect();
+      title.style.animation = "none";
+      title.animate([{ transform: `translate(${was.left - now.left}px, ${was.top - now.top}px)` }, { transform: "none" }],
+        { duration: DUR.large, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+    }
+    if (still) { frame.mix = 1; draw.current(); return () => observer.disconnect(); }
     let raf = 0;
     const from = performance.now();
     const tick = now => {
@@ -239,7 +267,7 @@ export default function JourneyReplay({ completion = null, walk = null, completi
       if (k < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); };
   }, [ended, Boolean(card), still]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
@@ -264,7 +292,9 @@ export default function JourneyReplay({ completion = null, walk = null, completi
       if (card) { event.preventDefault(); setCard(null); } // Escape leaves the postcard first, then the replay
       return;
     }
-    if (event.target.closest?.("button")) { if (event.key === " " || event.key === "Enter") return; } // the button's own click
+    // the focused control's own keys come first: Space on a button, the notes or the date box; arrows in a field
+    if (event.target.closest?.("button, summary, input, label, a, select, textarea") && (event.key === " " || event.key === "Enter")) return;
+    if (event.target.closest?.("input, select, textarea")) return;
     if (event.key === " " || event.key === "k") { event.preventDefault(); toggle(); }
     else if (event.key === "ArrowRight") { event.preventDefault(); step(1); }
     else if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
@@ -292,7 +322,7 @@ export default function JourneyReplay({ completion = null, walk = null, completi
   // a stop's name stays into the stretch after it, leaving as the line moves on
   const stop = beat.kind === "stop" ? story.stops[beat.index] : beat.kind === "leg" && before?.kind === "stop" ? story.stops[before.index] : null;
   const moment = beat.kind === "photo" ? story.moments.find(item => item.index === beat.index) : null;
-  const stopLabel = stop && `Stop ${stop.index + 1} of ${story.stops.length}${story.stopsState === "planned" ? " · on the plan" : ""}`;
+  const stopLabel = stop && `Stop ${stop.index + 1}${story.stopsState === "planned" ? " · on the plan" : ""}`; // a place in order, never "x of y"
   const caption = kind === "opening" ? `${story.when}. ${story.title}` : beat.kind === "stop" ? `${stopLabel}: ${stop.name}`
     : moment ? `${moment.prompt ? `${moment.prompt}. ` : ""}${moment.where}`
     : kind === "reflect" || kind === "end" ? `${story.title}. ${story.facts.join(", ")}` : kind === "city" ? "Your Boston" : "";
@@ -301,7 +331,7 @@ export default function JourneyReplay({ completion = null, walk = null, completi
   return <dialog ref={dialog} className="replay" data-light={story.light} data-beat={kind} data-still={still || undefined}
     aria-label={`Replay of ${story.title}`} onKeyDown={onKey} onClose={onClose}
     onCancel={event => { if (card) { event.preventDefault(); setCard(null); } }}>
-    <div className="replay-stage" onClick={toggle} data-beat-index={beatIndex}>
+    <div className="replay-stage" onClick={() => { if (!ended) toggle(); }} data-beat-index={beatIndex}>
       <svg className="replay-map" width="100%" height="100%" aria-hidden="true">
         <g ref={camera} className="replay-camera">
           <g ref={network}>
@@ -454,8 +484,9 @@ async function drawPostcard(story, { day = false, city = [] } = {}) {
   const factsY = H - 84, titleY = factsY - 74, firstTitleY = titleY - (titleLines.length - 1) * 80, kickerY = firstTitleY - 86;
 
   // the walk, fitted into what's left: across the top with photos, filling the card without
-  const printH = 330, printsY = kickerY - 70 - printH / 2;
-  const box = rich ? { y: 150, h: printsY - 150 + 40 } : { y: 170, h: kickerY - 90 - 170 };
+  // with photos: a row of prints over the words, and the walk whole above them (never under a print)
+  const printH = 300, printsY = kickerY - 60 - printH / 2;
+  const box = rich ? { y: 140, h: printsY - printH / 2 - 30 - 140 } : { y: 170, h: kickerY - 90 - 170 };
   const pts = [...story.line, ...story.stops.map(stop => stop.xy)];
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const spanX = Math.max(...xs) - Math.min(...xs) || 1, spanY = Math.max(...ys) - Math.min(...ys) || 1;
@@ -488,9 +519,9 @@ async function drawPostcard(story, { day = false, city = [] } = {}) {
     }
   }
   // the prints, fanned over the walk's foot
-  const slots = [[0], [-170, 170], [-290, 0, 290]][prints.length - 1] ?? [];
+  const slots = [[0], [-140, 140], [-280, 0, 280]][prints.length - 1] ?? [];
   prints.forEach((item, i) => {
-    const w = 264, h = printH, pad = 14;
+    const w = 240, h = printH, pad = 13;
     g.save(); g.translate(W / 2 + slots[i], printsY + (i === 1 && prints.length === 3 ? -14 : 0)); g.rotate(item.tilt * Math.PI / 180);
     g.shadowColor = "rgb(0 0 0 / .45)"; g.shadowBlur = 30; g.shadowOffsetY = 12;
     g.fillStyle = v("--replay-ink"); g.fillRect(-w / 2, -h / 2, w, h);

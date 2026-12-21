@@ -2069,7 +2069,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .share-menu { position: absolute; right: 0; top: 46px; z-index: 3; display: grid; min-width: 180px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 30px rgb(33 35 32 / .16); transform-origin: top right; }
 .share-more[open] .share-menu { animation: share-menu-in var(--dur-quick) var(--ease-out); }
 /* shared walks arrive once, after "Loading shared walks…": a short rise, the first few a beat apart, never blocking a tap */
-.feed-shares .feed-list > li { animation: feed-arrive var(--dur-moderate) var(--ease-out) calc(min(var(--i, 0), 4) * 45ms) both; }
+.feed-shares .feed-list > li { animation: feed-arrive var(--dur-moderate) var(--ease-out) calc(min(var(--i, 0), 4) * var(--stagger)) both; }
 @keyframes feed-arrive { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .feed-shares .feed-list > li { animation: walk-fade var(--dur-base) ease both; } }
 @keyframes share-menu-in { from { opacity: 0; transform: scale(.96); } }
@@ -2550,7 +2550,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 /* ---------- Journey Replay (app/journey-replay.jsx): a finished walk, retold on the harbor at night ---------- */
 .replay {
   position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
-  overflow: hidden; background: var(--harbor-night); color: var(--replay-ink); color-scheme: dark;
+  overflow: clip; background: var(--harbor-night); color: var(--replay-ink); color-scheme: dark; /* clip: markers off-screen can't scroll it */
   animation: replay-in var(--dur-large) var(--ease-out) both;
 }
 .replay::backdrop { background: var(--harbor-night); }
@@ -2617,16 +2617,16 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .replay-title-card > :nth-child(2) { animation-delay: 120ms; }
 .replay-title-card > :nth-child(3) { animation-delay: 260ms; }
 .replay[data-beat="depart"] .replay-title-card > * { animation: replay-leave 520ms var(--ease-out) both; }
-.replay-stop-card { align-self: end; margin-bottom: calc(108px + env(safe-area-inset-bottom)); max-width: 26ch; }
+.replay-stop-card { align-self: end; margin-bottom: calc(108px + env(safe-area-inset-bottom)); max-width: min(26ch, 100%); overflow-wrap: anywhere; }
 .replay-stop-card h3 { font-size: var(--text-xl); line-height: 1.12; animation: replay-set 700ms var(--ease-out) both; }
 .replay-stop-card p { margin: 6px 0 0; color: var(--replay-muted); font-size: var(--text-md); animation: replay-set 700ms 140ms var(--ease-out) both; }
 .replay-stop-card .replay-kicker { margin: 0 0 6px; color: var(--accent-on-dark); font-size: var(--text-sm); font-weight: 600; animation-delay: 0ms; }
-.replay-photo-card { align-self: end; margin-bottom: calc(108px + env(safe-area-inset-bottom)); max-width: 28ch; }
+.replay-photo-card { align-self: end; margin-bottom: calc(108px + env(safe-area-inset-bottom)); max-width: min(28ch, 100%); overflow-wrap: anywhere; }
 .replay-photo-card h3 { font-size: var(--text-lg); line-height: 1.15; animation: replay-set 700ms 380ms var(--ease-out) both; }
 .replay-photo-card p { margin: 4px 0 0; color: var(--replay-muted); font-size: var(--text-sm); animation: replay-set 700ms 480ms var(--ease-out) both; }
 .replay-photo-card p[data-exact] { color: var(--replay-ink); }
 .replay[data-beat="leg"] .replay-stop-card > * { animation: replay-leave 420ms var(--ease-out) both; }
-.replay-reflect { align-self: end; margin-bottom: calc(108px + env(safe-area-inset-bottom)); max-width: 30ch; }
+.replay-reflect { align-self: end; margin-bottom: calc(108px + env(safe-area-inset-bottom)); max-width: min(30ch, 100%); overflow-wrap: anywhere; }
 .replay-end .replay-reflect { margin: 0; }
 .replay-end .replay-reflect h2 { margin: 0; font-family: var(--font-display); font-weight: 400; letter-spacing: -.01em; text-wrap: balance; }
 .replay-reflect h2 { font-size: clamp(var(--text-lg), 8vw, var(--text-xl)); line-height: 1.12; animation: replay-set 800ms var(--ease-out) both; }
@@ -2662,6 +2662,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .replay-end > * { animation: replay-set 520ms var(--ease-out) both; }
 .replay-end > :nth-child(2) { animation-delay: var(--stagger); }
 .replay-end > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+.replay-end > :nth-child(n + 4) { animation-delay: calc(var(--stagger) * 3); } /* nothing below arrives before the buttons */
+.replay-end.replay-postcard { max-height: none; top: 0; padding-top: calc(72px + env(safe-area-inset-top)); background: var(--harbor-night); } /* the card alone, no sliver of map */
 .replay-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .replay-actions button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 999px;
@@ -2671,7 +2673,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .replay-primary { flex: 1 1 100%; border: 0; background: var(--accent); color: var(--accent-ink); }
 .replay-secondary { flex: 1 1 auto; border: 1.5px solid var(--line-strong); background: transparent; color: var(--replay-ink); }
 .replay-note { margin: 0; color: var(--replay-muted); font-size: var(--text-xs); text-align: center; }
-.replay-legend { display: grid; gap: 4px; justify-items: center; }
+.replay-legend { display: grid; gap: 4px; justify-items: start; }
+.replay-legend .replay-note { text-align: start; font-size: var(--text-sm); }
 .replay-legend summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: var(--replay-muted); font-size: var(--text-sm);
   text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); cursor: pointer; list-style: none; }
 .replay-legend summary::-webkit-details-marker { display: none; }
