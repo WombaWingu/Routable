@@ -317,7 +317,7 @@ test("O8 the Feed's Walk this, saved, then Modify on it and saved again: a walk 
   expect((await started(page, server))[0]).toEqual(expect.objectContaining({ origin: "made" }));
 });
 
-// a decision to confirm, not a defect: "Edits discarded" brings back the same friend's walk, yet it saves as made
+// N4, decided: "Edits discarded" brings back the same friend's walk, so it keeps the Feed's cue (the lead, 20 Dec)
 test("O9 the Feed's Walk this, edited, Cancel, then the 'Edits discarded' toast's action and Save: what it starts as", async ({ page }) => {
   test.setTimeout(60_000);
   const server = await signedInWithFriends(page);
@@ -334,7 +334,7 @@ test("O9 the Feed's Walk this, edited, Cancel, then the 'Edits discarded' toast'
   await startWalk(page);
   const [start] = await started(page, server);
   test.info().annotations.push({ type: "origin after the discarded edit came back", description: start.origin });
-  expect(start.origin).toBe("made");   // as the spec's words read ("including after that edit is cancelled"); the lead may want feed
+  expect(start.origin).toBe("feed");   // the discarded draft keeps its origin (N4); any other way into the editor is made
 });
 
 // ---- decision 4: a link guest who walked skips Welcome next time, whatever usage data did --------------------------------------
