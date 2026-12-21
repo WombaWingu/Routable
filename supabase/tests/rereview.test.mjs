@@ -186,7 +186,9 @@ const enrol = code => db.query(`insert into analytics.pilot_testers (code, joine
     "a decision time of 11 days": ev("walk_started", { walk_session: ws, walk_id: "harborwalk", origin: "catalogue", ms_since_open: 999999999 }, today),
     "a stop count of 500": ev("walk_ended", { walk_session: ws, status: "completed", stops_reached: 500, stops_total: 500 }, today),
     "a walk deleted in status done": ev("walk_deleted", { where: "finish", status: "done", had_photos: false }, today),
-    "a tester code entered from email": ev("tester_code_entered", { via: "email" }, today)};
+    "a tester code entered from email": ev("tester_code_entered", { via: "email" }, today),
+    "source shared_link (round 3, V-2)": ev("walk_opened", { walk_id: "harborwalk", source: "shared_link" }, today),
+    "suggestions shown via scroll (round 3, V-1)": ev("suggestions_shown", { surface: "near_me", count: 3, via: "scroll" }, today)};
   const leaks = [];
   for (const [what, row] of Object.entries(bad)) { const r = await log(G, [row]); if (r.invalid !== 1) leaks.push(`${what}: ${JSON.stringify(r)}`); }
   const good = await log(G, [ev("api_usage", { nearby: 12, details: 3, photos: 20, routes: 2, autocomplete: 40 }, today),
@@ -195,10 +197,12 @@ const enrol = code => db.query(`insert into analytics.pilot_testers (code, joine
     ev("walk_ended", { walk_session: ws, status: "ended_early", stops_reached: 2, stops_total: 5, ms_since_start: 5400000, minutes: 90 }, today),
     ev("memory_viewed", { surface: "profile", age_bucket: "31_plus" }, today), ev("app_opened", { entry: "home_screen", first_on_device: false }, today),
     ev("walk_deleted", { where: "finish", status: "in_progress", had_photos: true }, today),
-    ev("tester_code_entered", { via: "profile" }, today), ev("tester_code_entered", { via: "link" }, today)]);
+    ev("tester_code_entered", { via: "profile" }, today), ev("tester_code_entered", { via: "link" }, today),
+    ...["view", "tap"].map(via => ev("suggestions_shown", { surface: "right_now", count: 3, via }, today)),
+    ...["catalogue", "suggestion", "from_here", "discover", "saved", "today", "link", "feed", "made"].map(source => ev("walk_opened", { walk_id: "harborwalk", source }, today))]);
   const anonMemory = await log(null, [ev("memory_created", { kind: "photo", phase: "walking" }, today), ev("memory_viewed", { surface: "profile", age_bucket: "8_30" }, today)]);
-  ok("F31: out-of-range counts and values outside the metric props' enums are refused (13 cases); in-range values, and decision 17's tester_code_entered, land",
-    leaks.length === 0 && good.inserted === 9 && good.invalid === 0, `${leaks.join(" | ")}; good ${JSON.stringify(good)}`);
+  ok("F31: out-of-range counts and values outside the metric props' enums are refused (15 cases); in-range values, both vias, the nine walk_opened sources and decision 17's tester_code_entered land",
+    leaks.length === 0 && good.inserted === 20 && good.invalid === 0, `${leaks.join(" | ")}; good ${JSON.stringify(good)}`);
   ok("F31: memory events need a session, like walks", anonMemory.needs_session === 2 && anonMemory.inserted === 0, JSON.stringify(anonMemory));
 }
 
