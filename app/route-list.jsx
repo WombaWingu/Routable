@@ -77,11 +77,11 @@ function PlaceResults({ places, loading, onPick, limit = Infinity }) {
 
 // "What now?": the screen's first question, answered from where you are or a place you name. Near me leads; when
 // location fails, Pick a place takes the fill (same spots, only the fills swap) and one line says why.
-export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace, next = [], picks = [], onOpenPick = null, onHidePick = null }) {
+export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace, next = [], onOpenNext, picks = [], onOpenPick = null, onHidePick = null }) {
   const showsPicks = picks.length > 0 && Boolean(onOpenPick);
   // usage data: the Right now row and Next up were on screen, once per app open
   const picksBox = useRef(null), nextBox = useRef(null);
-  const picksShown = useOnScreen(picksBox, () => analytics.trackOnce("suggestions_shown", { surface: "right_now", count: picks.length }, "suggestions_shown:right_now"), showsPicks);
+  const picksShown = useOnScreen(picksBox, via => analytics.trackOnce("suggestions_shown", { surface: "right_now", count: picks.length, via }, "suggestions_shown:right_now"), showsPicks);
   const NEXT_UP = { prompt: "next_up", where: "list" };
   const nextShown = useOnScreen(nextBox, () => analytics.trackOnce("prompt_shown", NEXT_UP, "prompt_shown:next_up"), next.length > 0);
   return <section className="what-now" aria-labelledby="what-now-title">
@@ -89,7 +89,7 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
     {next.length > 0 && <section ref={nextBox} className="next-up" aria-labelledby="next-up-title">
       <p className="next-up-title" id="next-up-title">Next up</p>
       <ul>{next.map(item => <li key={item.walkId}>
-        <button type="button" className={item.today ? "today-walk" : "today-walk later"} onClick={() => { nextShown(); analytics.track("prompt_acted", NEXT_UP); item.onOpen(); }}>
+        <button type="button" className={item.today ? "today-walk" : "today-walk later"} onClick={() => { nextShown(); analytics.track("prompt_acted", NEXT_UP); onOpenNext(item.walkId); }}>
           <span className="today-walk-sketch" aria-hidden="true"><RouteSketch walk={item.walk}/></span>
           <span><small>{item.label}{item.time ? `, around ${item.time}` : ""}</small><strong>{item.walk.title}</strong></span>
           <Icon name="chevronRight" size={18}/>
@@ -118,7 +118,7 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
           <CardPhoto walk={pick.walk}/>{/* the same first-stop photo as the walk's card below: cached, not a second call */}
           <small>{pick.label}</small><strong>{pick.walk.title}</strong><span>{pick.reason}</span>
         </button>
-        {onHidePick && <button type="button" className="right-now-hide" aria-label={`Not for me: hide ${pick.walk.title}`} onClick={() => onHidePick(pick.walk.id)}>
+        {onHidePick && <button type="button" className="right-now-hide" aria-label={`Not for me: hide ${pick.walk.title}`} onClick={() => { picksShown(); onHidePick(pick.walk.id); }}>
           <Icon name="close" size={16}/></button>}
       </li>)}</ul>
     </div>}
@@ -183,7 +183,7 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
   // open; every one of them opens as a suggestion (review M2)
   const box = useRef(null), offered = next ? thirds.length : routes.length || popular.length;
   const shownKey = `suggestions_shown:${surface}:${start?.placeId ?? start?.point}:${next?.placeId ?? ""}`;
-  const shown = useOnScreen(box, () => analytics.trackOnce("suggestions_shown", { surface, count: Math.min(offered, 50) }, shownKey),
+  const shown = useOnScreen(box, via => analytics.trackOnce("suggestions_shown", { surface, count: Math.min(offered, 50), via }, shownKey),
     Boolean(start) && offered > 0 && shownKey);
   useEffect(() => {
     setSlow(false);
@@ -295,7 +295,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
   // usage data: the walks themselves ("Walks in Boston" and its cards, not the planner above them) were on screen, once per
   // app open, when they have loaded (review S-2)
   const listBox = useRef(null);
-  const browsed = useOnScreen(listBox, () => analytics.trackOnce("walks_browsed", { surface: "list", result_count: walks.length, filters_on: filterCount > 0 }, "walks_browsed:list"), !status);
+  const browsed = useOnScreen(listBox, () => analytics.trackOnce("walks_browsed", { surface: "list", result_count: walks.length, filters_on: filterCount > 0 }, "walks_browsed:list"), !status, { anyCard: true });   // any card: people scroll past the first (QA C1)
   return <section className="route-list" aria-label="What now and walks">
     {/* what just happened comes first: lower down, the tab bar covers it on a phone */}
     {notice && <p className={`plan-notice ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>{!notice.failed && <Icon name="check" size={16}/>}{notice.text}</p>}

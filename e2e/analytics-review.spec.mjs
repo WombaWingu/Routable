@@ -4,6 +4,7 @@
 // answered on the page, nothing leaves the machine.
 import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
+import { RULES } from "../lib/analytics-allowlist.mjs";
 import { alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 
 test.use(usagePage);
@@ -203,7 +204,13 @@ for (const [surface, { expected, go, account = false, after }] of Object.entries
     await go(page, context);
     await startWalk(page);
     expect(await starts(page, server, expected.length)).toEqual(expected);
-    await after?.(await recorded(page, server));
+    const events = await recorded(page, server);
+    // the walk's walk_opened says where it was opened from too, from the listed sources (review V-2); a walk just made in the
+    // editor isn't opened, it's the walk the editor showed
+    const opened = named(events, "walk_opened").map(props => props.source);
+    expect(opened.every(source => RULES.walk_opened.source.includes(source)), String(opened)).toBe(true);
+    if (!/editor|Walk this/.test(surface)) expect(opened.at(-1)).toBe(expected.at(-1).origin);
+    await after?.(events);
   });
 }
 
@@ -292,7 +299,7 @@ test("M2: Next up is recorded a second after it's on screen; Right now and the w
   await seeWalks(page);
   await expect.poll(shown).toEqual(["prompt_shown", "suggestions_shown", "walks_browsed"]);
   const events = await recorded(page, server);
-  expect(named(events, "suggestions_shown")).toEqual([{ surface: "right_now", count: await page.locator(".right-now-list > li").count() }]);
+  expect(named(events, "suggestions_shown")).toEqual([{ surface: "right_now", count: await page.locator(".right-now-list > li").count(), via: "view" }]);
   expect(named(events, "prompt_shown")).toEqual([{ prompt: "next_up", where: "list" }]);
   expect(named(events, "walks_browsed")).toHaveLength(1);
 });
@@ -318,7 +325,7 @@ for (const [surface, reach] of [
     const offered = page.locator(".start-here").getByRole("button", { name: /^To / });
     await expect(offered.first()).toBeVisible();
     await expect.poll(async () => named(await recorded(page, server), "suggestions_shown").filter(props => props.surface === surface))
-      .toEqual([{ surface, count: await offered.count() }]);
+      .toEqual([{ surface, count: await offered.count(), via: "view" }]);
     await offered.first().click();
     await startWalk(page);
     expect(await starts(page, server)).toEqual([{ origin: "suggestion" }]);
@@ -415,7 +422,7 @@ test.describe("320×568", () => {
     await page.waitForTimeout(2000);
     expect(await shown("suggestions_shown")).toEqual([]);
     expect(await above(page, ".right-now-list > li", 0.5)).toBeCloseTo(0.5, 1);
-    await expect.poll(() => shown("suggestions_shown")).toEqual([{ surface: "right_now", count: await page.locator(".right-now-list > li").count() }]);
+    await expect.poll(() => shown("suggestions_shown")).toEqual([{ surface: "right_now", count: await page.locator(".right-now-list > li").count(), via: "view" }]);
     expect(await shown("walks_browsed")).toEqual([]);                       // "Find a walk" and Right now aren't the walks
     expect(await above(page, ".route-cards > li", 0.2)).toBeCloseTo(0.2, 1);
     await page.waitForTimeout(2000);
@@ -457,6 +464,7 @@ test.describe("390×844", () => {
     await nav(page).getByRole("button", { name: "Profile" }).click();
     await page.locator(".profile-footer").getByRole("button", { name: "Delete my walk history" }).click();
     await expect(page.locator(".profile-footer")).toHaveCount(0);           // the question is up, not yet answered
+    await expect(page.getByRole("group", { name: "Delete my walk history" })).toContainText("from your account and this browser");   // and says so (QA N5)
     // read before the delete, which erases its own history_delete_opened (review C1)
     expect(named(await recorded(page, server), "history_delete_opened")).toEqual([{ scope: "account" }]);
     await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();
@@ -471,4 +479,112 @@ test("W-5: on the build that sends usage data, the Usage row says the delete tak
   await nav(page).getByRole("button", { name: "Profile" }).click();
   await page.locator("details.usage > summary").click();
   await expect(page.locator(".usage-body")).toContainText("“Delete my walk history”, at the end of this page, deletes the usage data sent about you too.");
+});
+
+// ---- The third review's findings and QA's (docs/reviews/2026-12-20-analytics-round3-review.md V-1 to V-5; ------------------
+// ---- docs/reviews/2026-12-21-qa-analytics-round3.md N5 to N8, C1) ------------------------------------------------------------
+const guest = page => page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+const rightNow = async (page, server) => named(await recorded(page, server), "suggestions_shown").filter(props => props.surface === "right_now");
+
+test.describe("360×640", () => {
+  test.use({ viewport: { width: 360, height: 640 } });                    // Right now's picks rest under a third above the tabs
+  test("V-1: picks the layout hides: three seconds of looking record nothing; a tap on one counts them all, via tap", async ({ page }) => {
+    const { server } = await usageServer(page);
+    await alreadyTold(page);
+    await guest(page);
+    await page.goto("/");
+    await expect(page.locator(".right-now-list > li").first()).toBeAttached();
+    const count = await page.locator(".right-now-list > li").count();
+    await page.waitForTimeout(3000);
+    expect(await rightNow(page, server)).toEqual([]);
+    await page.locator(".right-now-list li > button:first-child").first().evaluate(el => el.click());
+    await expect(page.locator("#walk-title")).toBeVisible();
+    expect(await rightNow(page, server)).toEqual([{ surface: "right_now", count, via: "tap" }]);
+  });
+
+  test("V-5: Not for me on a pick nobody was recorded seeing counts the picks as they were, via tap, once", async ({ page }) => {
+    const { server } = await usageServer(page);
+    await alreadyTold(page);
+    await guest(page);
+    await page.goto("/");
+    const picks = page.locator(".right-now-list > li");
+    await expect(picks.first()).toBeAttached();
+    const count = await picks.count(), title = await picks.first().locator("strong").textContent();
+    const hide = page.getByRole("button", { name: `Not for me: hide ${title}` });
+    await hide.evaluate(el => el.click());
+    await expect(hide).toHaveCount(0);
+    expect(await rightNow(page, server)).toEqual([{ surface: "right_now", count, via: "tap" }]);
+    if (await picks.count()) await picks.first().locator("button").first().evaluate(el => el.click());
+    expect(await rightNow(page, server)).toHaveLength(1);
+  });
+});
+
+test.describe("390×844", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test("V-1: picks seen for a second are via view, and tapping one after adds nothing: whichever comes first wins", async ({ page }) => {
+    const { server } = await usageServer(page);
+    await alreadyTold(page);
+    await guest(page);
+    await page.goto("/");
+    await expect.poll(() => rightNow(page, server)).toEqual([{ surface: "right_now", count: await page.locator(".right-now-list > li").count(), via: "view" }]);
+    await page.locator(".right-now-list li > button:first-child").first().click();
+    await expect(page.locator("#walk-title")).toBeVisible();
+    expect((await rightNow(page, server)).map(props => props.via)).toEqual(["view"]);
+  });
+
+  test("C1: past the first walk card within its second, a third of another card for a second is browsing; the list's first card isn't needed", async ({ page }) => {
+    const { server } = await usageServer(page);
+    await alreadyTold(page);
+    await guest(page);
+    await page.goto("/");
+    await expect(page.locator(".route-cards > li").nth(4)).toBeAttached();
+    await page.waitForTimeout(1500);
+    const browsed = async () => named(await recorded(page, server), "walks_browsed");
+    expect(await browsed()).toEqual([]);                                    // at rest the cards are under the tabs
+    await page.evaluate(() => { document.documentElement.style.scrollSnapType = "none";
+      window.scrollBy({ top: document.querySelector(".route-cards > li").getBoundingClientRect().bottom + 8, behavior: "instant" }); });
+    await expect(page.locator(".route-cards > li").first()).not.toBeInViewport();
+    await expect.poll(browsed).toEqual([{ surface: "list", result_count: await page.locator(".route-cards > li").count(), filters_on: false }]);
+  });
+
+  test("V-5: a place card over the list: the walks behind it aren't seen; a second after it closes they are", async ({ page }) => {
+    const { server } = await usageServer(page);
+    await alreadyTold(page);
+    await guest(page);
+    // out of sight until the place card is up, so how long opening it takes doesn't matter
+    await page.addInitScript(() => { window.__hidden = true;
+      Object.defineProperty(Document.prototype, "visibilityState", { get: () => window.__hidden ? "hidden" : "visible", configurable: true }); });
+    await page.goto("/");
+    await page.getByRole("searchbox", { name: "Search walks and places" }).fill("Boston Common");
+    await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+    const place = page.getByRole("dialog", { name: "Boston Common" });
+    await expect(place).toBeVisible();
+    await seeWalksBehind(page);
+    const browsed = async () => named(await recorded(page, server), "walks_browsed").length;
+    await page.evaluate(() => { window.__hidden = false; document.dispatchEvent(new Event("visibilitychange")); });
+    await page.waitForTimeout(2500);
+    expect(await browsed()).toBe(0);
+    await place.getByRole("button", { name: "Close place" }).click();
+    await expect(place).toBeHidden();
+    expect(await browsed()).toBe(0);                                         // a fresh second
+    await expect.poll(browsed).toBe(1);
+  });
+});
+/** The first walk card wholly above the tabs, whatever is over it. */
+const seeWalksBehind = page => page.evaluate(() => {
+  document.documentElement.style.scrollSnapType = "none";
+  const tabs = document.querySelector(".bottom-nav").getBoundingClientRect().top;
+  window.scrollBy({ top: document.querySelector(".route-cards > li").getBoundingClientRect().bottom - tabs + 8, behavior: "instant" });
+});
+
+// a guest's delete stays in this browser, and says only that (QA N5: the confirm and the delete take their scope from one source)
+test("N5: a guest's confirm promises this browser only", async ({ page }) => {
+  await usageServer(page);
+  await withHistory(page);
+  await page.goto("/");
+  await nav(page).getByRole("button", { name: "Profile" }).click();
+  await page.locator(".profile-footer").getByRole("button", { name: "Delete my walk history" }).click();
+  const confirm = page.getByRole("group", { name: "Delete my walk history" });
+  await expect(confirm).toContainText("saved walk and planned day from this browser, and removes");
+  await expect(confirm).not.toContainText("account");
 });

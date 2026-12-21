@@ -278,9 +278,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const walkedToday = new Set(profile.completions.filter(item => new Date(item.completedAt).toDateString() === today).map(item => item.walkId));
     const known = new Map(allWalks.map(item => [item.id, item]));
     return nextUp((profile.plans ?? []).filter(item => known.has(item.walkId) && !(item.day === bostonDayKey(new Date()) && walkedToday.has(item.walkId))))
-      .map(plan => ({ ...plan, walk: known.get(plan.walkId), time: START_TIMES.find(([minutes]) => minutes === plan.startMin)?.[1]?.toLowerCase() ?? null,
-        onOpen: () => openWalk(plan.walkId, false, null, "today") }));
-  }, [profile.plans, profile.completions, allWalks]); // eslint-disable-line react-hooks/exhaustive-deps
+      .map(plan => ({ ...plan, walk: known.get(plan.walkId), time: START_TIMES.find(([minutes]) => minutes === plan.startMin)?.[1]?.toLowerCase() ?? null }));
+  }, [profile.plans, profile.completions, allWalks]);
   // "Walking with" (Solo / Date / Friends / Family): one control for who's coming. It ranks the walk list and the next
   // stops and words the photo prompts. Kept on this device, so the answer carries to the next walk.
   const [company, setCompany] = useState(null);
@@ -677,7 +676,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       ...(startWhen && { afterEventAt: startWhen.toISOString() }), ...meta }; // its hours are judged when the event lets out
     walkOrigin.current = origin; // its own, never the walk opened before it (P3-8)
     // Build from here's walk is a suggestion shown as it opens, so acceptance has it in both counts (review M2)
-    if (meta.category === "Nearby places") analytics.track("suggestions_shown", { surface: "build_from_here", count: 1 });
+    if (meta.category === "Nearby places") analytics.track("suggestions_shown", { surface: "build_from_here", count: 1, via: "view" });
     trackWalk("walk_opened", walk, { source: origin });
     setPreviewWalk(walk);
     changeRoute(walk.id);
@@ -2320,7 +2319,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus === LOADING_WALKS ? walksStatus : ""} linkLine={linkWaiting ? "Opening your walk link…" : walksStatus === LOADING_WALKS ? "" : walksStatus} onOpen={openWalk} notice={doneNote && !doneNote.profile ? doneNote : null}
             places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
             favoriteIds={favoriteIds} picking={picking}
-            whatNow={<WhatNow next={nextWalks} picks={start ? [] : rightNow /* a start is a plan: its walks lead */} onOpenPick={id => openWalk(id, false, null, "discover")}
+            whatNow={<WhatNow next={nextWalks} onOpenNext={id => openWalk(id, false, null, "today")} picks={start ? [] : rightNow /* a start is a plan: its walks lead */} onOpenPick={id => openWalk(id, false, null, "discover")}
               onHidePick={id => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, notFor: [...new Set([...(old.taste?.notFor ?? []), id])] },
                 removed: withTombstone(old.removed, `notfor:${id}`, false) }))} locating={startLocating} locationOff={locationOff} company={company} onCompany={chooseCompany}
               problem={locationOff ? "Location isn’t available, so pick where you are instead." : startError}

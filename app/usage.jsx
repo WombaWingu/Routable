@@ -17,10 +17,14 @@ export const useUsage = () => JSON.parse(useSyncExternalStore(subscribe, snapsho
 
 const FADE_MS = 150;
 
-/** The bars fixed at the bottom of the window (the tabs, a walk's bottom bar): how much of the window they cover. */
-function bottomCover() {
-  const tops = [...document.querySelectorAll(".bottom-nav,.plan-bar")].map(element => element.getBoundingClientRect())
-    .filter(box => box.height && box.top > innerHeight / 2).map(box => box.top);
+/**
+ * The bars fixed at the bottom of the window (the tabs, a walk's bottom bar) that lie over `element`'s column: how much of
+ * the window they cover. On a wide screen the sheet is a panel and the tabs sit beside it, over the map: nothing (V-4).
+ */
+function bottomCover(element) {
+  const { left, right } = element.getBoundingClientRect();
+  const tops = [...document.querySelectorAll(".bottom-nav,.plan-bar")].map(bar => bar.getBoundingClientRect())
+    .filter(box => box.height && box.top > innerHeight / 2 && box.left < right && box.right > left).map(box => box.top);
   return tops.length ? Math.max(0, innerHeight - Math.min(...tops)) : 0;
 }
 
@@ -28,25 +32,26 @@ function bottomCover() {
 export const useAppOpen = () => useSyncExternalStore(subscribe, () => analytics.appOpen(), () => 0);
 
 /**
- * record() once the surface in `box` has been on screen by lib/on-screen.mjs's rule, judged on its first card (the first
- * `ul > li`; an empty list, where it would be): a list a walk link shows for two frames isn't seen (review M2), nor a
- * sliver above the tabs (under a third of the card, W-2). It runs again in each new app open (S1), whenever `on` changes
- * to another truthy value (a new start's walks), and when the first card is another element (the walks re-sorted);
- * record() is a trackOnce, so it counts once per app open. Returns record, for a tap on what it shows: acting on
- * something is seeing it, however quick.
+ * record("view") once the surface in `box` has been on screen by lib/on-screen.mjs's rule, judged on its first card (the
+ * first `ul > li`; an empty list, where it would be), or on any of its cards with anyCard (`box` is then the list itself):
+ * a list a walk link shows for two frames isn't seen (review M2), nor a sliver above the tabs (under a third of the card,
+ * W-2). It runs again in each new app open (S1), whenever `on` changes to another truthy value (a new start's walks), and
+ * when the cards are other elements (the walks re-sorted); record() is a trackOnce, so it counts once per app open.
+ * Returns record("tap"), for a tap on what it shows: acting on something is seeing it, however quick (V-1).
  */
-export function useOnScreen(box, record, on = true) {
+export function useOnScreen(box, record, on = true, { anyCard = false } = {}) {
   const latest = useRef(record), open = useAppOpen(), watching = useRef(null);
   latest.current = record;
-  useEffect(() => {   // after every render: a querySelector, and a new watch only when something above changed
-    const card = on ? box.current?.querySelector("ul > li") ?? box.current : null;
+  useEffect(() => {   // after every render: a look at the cards, and a new watch only when something above changed
+    const list = on ? box.current : null, first = list?.querySelector("ul > li") ?? list;
+    const cards = anyCard && list?.children.length ? [...list.children] : first ? [first] : [];
     const was = watching.current;
-    if (was?.card === card && was.on === on && was.open === open) return;
+    if (was && was.on === on && was.open === open && was.cards.length === cards.length && was.cards.every((card, i) => card === cards[i])) return;
     was?.stop();
-    watching.current = card ? { card, on, open, stop: watchOnScreen(card, () => latest.current(), { cover: bottomCover }) } : null;
+    watching.current = cards.length ? { cards, on, open, stop: watchOnScreen(cards, () => latest.current("view"), { cover: bottomCover }) } : null;
   });
   useEffect(() => () => { watching.current?.stop(); watching.current = null; }, []);
-  return () => latest.current();
+  return () => latest.current("tap");
 }
 
 /**
@@ -79,7 +84,7 @@ export function UsageNotice({ screen, onDetails }) {
     // shortcut: the bars' height is read when the line appears, so a rotation within its first second uses the old one;
     // read it again on resize if testers rotate that early
     const watch = new IntersectionObserver(([entry]) => { whole = entry.intersectionRatio >= 0.99; arm(); },
-      { threshold: [0, 0.99, 1], rootMargin: `0px 0px -${bottomCover()}px 0px` });
+      { threshold: [0, 0.99, 1], rootMargin: `0px 0px -${bottomCover(line.current)}px 0px` });
     watch.observe(line.current);
     document.addEventListener("visibilitychange", arm);
     return () => { clearTimeout(timer); watch.disconnect(); document.removeEventListener("visibilitychange", arm); };
