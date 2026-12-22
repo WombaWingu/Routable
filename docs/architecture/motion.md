@@ -5,7 +5,13 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 | Where | What it does |
 |---|---|
 | `:root` in `app/styles.css`, `DUR` and `EASE` in `app/motion.js` | Lengths and curves, once for each. `lib/design-rules.test.mjs` fails if the two differ |
+| "The press" in `app/styles.css` | How every control answers a finger: `--give` is how much it shrinks, `--press-dim` how it darkens, `--press` the tint behind rows and words. It weighs nothing (`:where`), so any `transition` of a control's own wins over it and must start with `var(--press-ease)` |
 | `reducedMotion()` | The phone's setting or the app's own (`data-motion`). The app's setting also switches the stylesheet's reduced-motion rules on (`lib/motion-choice.mjs`), so CSS needs nothing extra |
+| `move(el, to, { from, at, ms, ease, fade })` | Takes something to its styles from what is on screen now. The next call takes over half-way. With Less motion what would travel is simply there |
+| `ghost(el)` | Leaves a fading picture where something stood, so React can take the real one away at once |
+| `release(y, v, up, low)` | Where a sheet goes when a finger lets it go, and a curve that sets off at the finger's speed |
+| `drawn(time)`, `reaches(share)` | The thread's curve for a line drawn frame by frame, and when it gets to a stop |
+| `FlipList` | Rows that slide to their new places. With `as="div"` it holds several lists, and a row can travel from one to another (friend requests) |
 | `restsAt(el)` | Where something will rest, asked while it's still moving |
 | `leave(el, then)` | Plays a thing's way out (its `.is-leaving` styles), then does the rest |
 | `placeSheet(at)` in `app/page.jsx` | Another page is about to show in the sheet. Before the first frame of it, the page is put in its place and the sheet sets off from the edge you could see |
@@ -23,7 +29,8 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 6. Whatever watches for a new height must ask where the sheet *was*, not where it was when it last looked.
 7. **The map holds still** unless a different walk is shown. The list it shows is a new array every time a heart changes, so compare the walks and their paths. The view you left is the one on which the map last came to rest with the list on it.
 8. Never make a second map: Google bills a map, not a camera move.
-9. After opening something the focus goes to its name, with `preventScroll`. Not after a link or a reload: nobody has touched the page yet.
+9. `scale` for a press, never `transform`: many controls are already moved by one. Something centred with `transform: translate(-50%)` drifts when it's pressed; centre it with `translate`.
+10. After opening something the focus goes to its name, with `preventScroll`. Not after a link or a reload: nobody has touched the page yet.
 
 ## How it's tested
 
@@ -31,4 +38,4 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 
 `e2e/live-map.spec.mjs` runs the live map against `e2e/fake-google-map.js`, which draws lines and markers and writes down what it's asked to do. It proves what we ask of Google, not how Google's own camera looks. Nothing reaches Google.
 
-Tests: `e2e/motion`, `live-map`, `craft`, `off-route`; `lib/design-rules`, `motion-choice`.
+Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `live-map`, `craft`, `off-route`; `lib/design-rules`, `motion-choice`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.

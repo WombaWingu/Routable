@@ -20,6 +20,25 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ## Operations
 
+### Op (feat/motion, phase 1) · 2026-12-22 · Every touch answers (under way)
+
+**Asked:** phase 1 of the approved motion language: "The smallest interactions should communicate precision, care and craftsmanship."
+
+- **One way to answer a finger (M4).** 28 of 53 kinds of control did nothing when pressed, all 54 walk cards among them. One recipe in `app/styles.css` now does it for all: a little smaller by size, a little darker, on in 100 ms and off in 160; rows and words get a tint and keep their size; at night surfaces light up. 87 `:active` rules are gone, and a new control needs nothing to answer. With Less motion only the shrinking goes.
+- **A button that waits says so.** Accept becomes "Accepting…" at once and the person is under Friends only after the server's yes; their row then travels there, once. If it fails, the button comes back with the reason in that row, not somewhere above. The same for Add, Decline, Remove, a person's own page, and Invite to a walk. A screen reader hears "You and Cy are friends"; the focus goes on to the person.
+- **The helper** (`move`, `ghost`, `release`, `drawn`, `reaches`) is in `app/motion.js` for what follows, with the lengths 100 (under a finger) and 420 (a stretch walked). `FlipList` can hold several lists.
+- **Tests first:** 18 in `e2e/answer.spec.mjs` (every control on nine screens has the press in its own transition; four kinds held down; both Less motion settings; a disabled one stays still), 5 in `e2e/answer.social.spec.mjs`, 8 in `e2e/motion-helper.spec.mjs`. 23 of the 26 that could fail on the old code did, and the 5 for friends.
+- **Every control pressed,** 53 kinds, 357 controls on nine screens, by day, at night, with Less motion and both: none that does nothing, none without easing, no words under 4.5:1.
+
+### Op (feat/motion, live map) · 2026-12-22 · The real Google map, watched once, with a cap
+
+**Asked:** "conduct a limited live Google Maps test. Establish a conservative cost cap before testing and report the actual requests generated."
+
+- **Cap, set in the script before the first request:** 10 map loads in all, about $0.07 at list price. Places, photos, search, directions and geocoding refused before they left this computer. Supabase blocked.
+- **Really asked for: 3 map loads,** about $0.02 at list price (the first 10,000 a month are free): one that Google refused because the key only accepts the project's own live-test address, one to see the list, one for everything measured. Place Details 0 (the app asked for 21; all stopped), photos 0, nearby 0, directions 0, autocomplete 0. Seven loads are kept for a last look after phase 2.
+- **Learned** ([frame by frame](docs/research/2026-12-21-motion/evidence/live-map.txt)): Google's own camera moves are good and can be caught by a finger, so we keep them and write none; a refit zooms smoothly and doesn't cut, as we had feared; a line's path can change in every frame without a dropped one, which is what the City Thread needs. Phase 0 holds on the real map: one camera move to open a walk, none for a heart or for night, and All walks brings back exactly the view you left.
+- **Not seen:** a phone, a slow connection, the vector map with the walking camera. It was Chromium without a window, at a phone's size, on a Mac.
+
 ### Op (feat/motion, phase 0) · 2026-12-22 · Mended: what moves the wrong way today
 
 **Asked:** the founder approved the motion language and the order of the phases: "begin with Phase 0 and repair the existing defects", in steps, tested and reviewed, nothing live without a yes.

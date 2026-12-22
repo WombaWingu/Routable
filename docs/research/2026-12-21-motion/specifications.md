@@ -140,7 +140,7 @@ Someone with a keyboard or a screen reader has a place on the page, as a finger 
 
 ### The helper
 
-[`tools/motion-helper.mjs`](tools/motion-helper.mjs) is what we ask `app/motion.js` to gain: about 60 lines, 2 kB compressed, no library, eight tests in a real browser ([`tools/check-helper.mjs`](tools/check-helper.mjs)). Copy it in with its tests.
+[`tools/motion-helper.mjs`](tools/motion-helper.mjs) is what we asked `app/motion.js` to gain: about 60 lines, 2 kB compressed, no library, eight tests in a real browser. It's there since 22 December, and its tests are `e2e/motion-helper.spec.mjs`.
 
 | Function | Does |
 | --- | --- |

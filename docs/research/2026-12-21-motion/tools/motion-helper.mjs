@@ -1,5 +1,5 @@
 // What the specifications ask for in app/motion.js: one way to move something from code, one way for something to leave
-// before or after React has taken it away, one spring for letting go, and the thread curve for lines drawn frame by frame. Copy it all there, below reducedMotion(). Tested by tools/check-helper.mjs.
+// before or after React has taken it away, one spring for letting go, and the thread curve for lines drawn frame by frame. A draft: since 22 December 2026 the real one is in app/motion.js, tested by e2e/motion-helper.spec.mjs.
 import { DUR as TODAY, EASE, reducedMotion } from "../../../../app/motion.js";
 
 const DUR = { ...TODAY, answer: 100, map: 420, moment: 900 }; // the three new lengths; in the app they go into DUR itself
