@@ -22,9 +22,9 @@ A push or merge to `main` goes live by itself in about 90 seconds.
 | Branch | Holds | State |
 |---|---|---|
 | **`feat/foundation`** | Op 87, live, and the notes about its release | **Live.** Only notes are ahead of `main` |
-| **`feat/convergence`** | Everything below in one place: the foundation, the recommender, motion as it lands. The closed-beta candidate grows here | Under way (Op 88). Not pushed, not live |
+| **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Built and tested (Op 88 to 92). Not pushed, not live |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
-| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase, on top of `feat/foundation`; the research is in `docs/research/2026-12-21-motion` | Phase 0 (mending) is built: 867 of 867 unit and 638 of 638 browser tests. Phase 1 (every touch answers) is under way. Seen once on Google's own map, from this Mac. Not live, never tried on a real phone |
+| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase, on top of `feat/foundation`; the research is in `docs/research/2026-12-21-motion` | Phase 0 (mending) and most of phase 1 (every touch answers, sheets close the way they opened) are built and in `feat/convergence`. Still to come: shared pages and the Feed, the place card, both maps, the city thread. Seen once on Google's own map, from this Mac. Not live, never tried on a real phone |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
 | `feat/p0-sync`, `fix/settings-closes`, `feat/hardening`, `feat/journey-replay`, `fix/late-deletes`, `hotfix/common-hours` | Nothing that isn't in `feat/foundation` | Finished |
 | `compass`, `feat/lobbies` | Early versions, two commits each, replaced since | Old. Delete only on the founder's word |
@@ -95,11 +95,11 @@ Decided, not to be asked again: guests don't sync; Community stays open; testers
 
 ## Now, and next
 
-**Now:** Op 87 is live. The closed-beta candidate is being built (Op 88). Next is the founder's walk with it.
+**Now:** Op 87 is live. The closed-beta candidate is built and waits for the founder's decisions, above.
 
-1. The founder's 16 steps on a real iPhone ([beta.md](docs/operations/beta.md)). Nothing else tells us as much.
+1. The founder's 16 steps on a real iPhone, then steps 17 to 25 as each switch goes on ([beta.md](docs/operations/beta.md)). Nothing else tells us as much.
 2. The sync release, with the two-device check.
-3. The closed-beta candidate on `feat/convergence`: the recommender and lasting photos are in; motion and the independent review are left.
+3. The candidate, published with its new switches off, then one switch at a time. What's left of motion joins it as it lands.
 4. About ten outside testers. The date that matters is 31 January ([what we'll decide](docs/memos/go-no-go-measurement.md)).
 5. Then the walking bar (decision 14: a walk in progress stays in reach while you browse) and the motion work.
 
