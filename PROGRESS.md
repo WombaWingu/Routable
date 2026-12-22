@@ -269,18 +269,22 @@ Template for each entry: requirements · agents · research and sources · alter
 
 **Numbering:** two sessions wrote here at once on 20–21 December, so Op 69, 70 and 71 were each used twice: once for Journey Replay and once for analytics. The titles say which. The five entries of the experience branch were written as Op 72 to 76 and became 73 to 77 when it was merged.
 
-### Op 86 · 2026-12-21 · An open page no longer closes when the account's session answers late (developed, not live)
+### Op 86 · 2026-12-21 · What you have open stays open when the account's session answers late (developed, not live)
 
 (Op 85 is the walk recommender, on `feat/recommend`.)
 
-**Asked:** find out why Settings sometimes closes just after the page loads, and fix the cause. Seen as test N3 failing now and then.
+**Asked:** find out why Settings sometimes closes just after the page loads, and fix the cause. Seen as test N3 failing now and then. Then "Keep those too": an open walk and an edit as well as the pages.
 
 - **Cause:** `AuthGate` can show the app as a guest before a stored account's session has answered. When it answers, the app starts over as the account, so nothing of a guest's mixes with it, and whichever page was open closed. With the answer held for 1.5 seconds, Settings closed every time.
 - **Who meets it:** mostly someone on a weak signal. Accounts take more than 5 seconds, they go in as a guest, open Settings, the Feed, Me or Log a past walk, and then the session answers. A browser that has signed in waits for the answer, so it isn't affected. The live app (Op 84) has this fault.
-- **Fix:** the account's app opens on the page the guest had open. Only the page's name crosses over (`guestPage` in `app/auth-gate.jsx`). Tapping Sign in still lands on the walks.
-- **Not changed:** a walk or an edit that's open when the session answers still closes, for the same reason (checked: the sheet goes back to the list, and the address keeps `?walk=`).
+- **Worse than a page:** a walk being walked vanished too. It was kept under the guest's name, so the account never offered to resume it.
+- **Fix:** the account's app starts from what the guest had open (`guestOpen` in `app/auth-gate.jsx`, `useCarried` in `app/page.jsx`): the page; the open walk, or the finish card; a walk being walked, at its stop, or one just ended with its Resume; an edit with its stops, name and Undo. One Back closes it, as before. Tapping Sign in still lands on the walks.
+- **One account's data under another:** if the walks in this browser belong to a different account from the one that answers, only the page's name crosses over.
+- **What wins:** the open walk or edit stays over a walk link and over the account's own unfinished walk, which is still offered on its own page. Of two unfinished walks, the newer is kept.
+- **Save tapped before the answer:** the account's app finishes that save, so there is one walk and one row. Before, the walk was lost but its row was made, so saving again would have said the name was taken.
+- **Not carried:** directions (they close to the walk they came from), a walk being edited with friends (already saved for the group), small sheets, search and filters. Someone typing at that moment has to tap the field again.
 - **N3 also had its own gap:** its browser was signed in but lacked the mark signing in leaves (`routable-guest-mode` 0), so its taps could land while the app still took it for a guest. It has the mark now.
-- **Tests (mocked):** 3 new ones hold the answer back until a page is open; all 3 failed before the fix. A fourth keeps ordinary sign-in as it was. Log a past walk was checked by hand. N3: 12 of 45 failed before, 90 of 90 pass now. `npm test` 795/795, hook guards 7/7, production build passes, browser suite 521 of 522. The one failure, S3 in `e2e/analytics-review.spec.mjs` (Back, then Forward onto a Right now pick), comes and goes: 1 of 30 with this fix and 1 of 30 without it.
+- **Tests (mocked):** 16 hold the answer back until something is open, or check that nothing of another account's crosses and that ordinary sign-in is as it was. The 3 for the pages failed before the first fix and the 11 for walks and edits before the second; the other two guard what already held. 12 deliberate breaks of the second fix were each caught. N3: 12 of 45 failed before, 45 of 45 pass now. `npm test` 795/795, hook guards 7/7, production build passes, browser suite 534 of 534. S3 in `e2e/analytics-review.spec.mjs` (Back, then Forward onto a Right now pick) passed this time, but failed 1 of 30 with the first fix and 1 of 30 without it: its cause isn't known.
 - **Not checked:** a real phone on a weak signal, the live site.
 - **Class:** developed. Not deployed, not observed in the real world.
 
