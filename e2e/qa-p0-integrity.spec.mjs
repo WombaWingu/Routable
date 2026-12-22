@@ -1,4 +1,4 @@
-import { test, expect, keptHere } from "./test.mjs";
+import { test, expect, ITEMS, keptHere } from "./test.mjs";
 import { authKey, fakeSupabase, fakeUser, sessionFor, PROFILE_URL } from "./fake-supabase.mjs";
 // QA for fix/p0-integrity (2026-12-19), mocked only: mock Google, in-memory Supabase, no device, no live project.
 // Checks the branch's behaviours from the outside, at the journeys' ends. A test marked with defect() pins a defect the
@@ -183,7 +183,8 @@ test.describe("the account's session answers after something was opened", () => 
       await app.evaluate(el => { el.dataset.guests = "1"; });
       release();
       await expect(app).not.toHaveAttribute("data-guests", "1");
-      await expect.poll(() => keptHere(page).then(profile => profile?.owner)).toBe("acct-1");
+      if (ITEMS) await expect.poll(() => page.evaluate(() => localStorage.getItem("rt2:acct-1:meta"))).toContain('"legacyImported":true');
+      else await expect.poll(() => keptHere(page).then(profile => profile?.owner)).toBe("acct-1");
       expect(crashes).toEqual([]);
     } };
   }
@@ -191,6 +192,8 @@ test.describe("the account's session answers after something was opened", () => 
   const ACCOUNT_WALK = "routable.walkSession.v1.acct-1";
   const stops = [{ id: "a", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] }, { id: "b", placeId: "pb", name: "Paul Revere Mall", point: [42.3657, -71.0526] }];
   const harbor = { id: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", symbol: "route", outingId: null, description: "x", stops, path: stops.map(stop => stop.point) };
+  // one record each: a guest's walks join an account only when they say so, so what's yours before it answers is the account's own
+  const yours = { customWalks: [harbor], ...(ITEMS && { owner: "acct-1" }) };
   const walkTitle = page => page.locator("#walk-title");
 
   for (const name of ["Settings", "Feed", "Me"]) {
@@ -221,7 +224,7 @@ test.describe("the account's session answers after something was opened", () => 
 
   test("your own walk stays open under Settings", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 860 }); // a phone's walk page has no way into Settings
-    const { app, answer } = await asGuest(page, "/", { profile: { customWalks: [harbor] } });
+    const { app, answer } = await asGuest(page, "/", { profile: yours });
     await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
     await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Settings" }).click();
     await answer();
@@ -246,7 +249,7 @@ test.describe("the account's session answers after something was opened", () => 
   });
 
   test("your own walk, at a stop's arrival card, goes on to its finish as one walk", async ({ page }) => {
-    const { answer } = await asGuest(page, "/", { profile: { customWalks: [harbor] } });
+    const { answer } = await asGuest(page, "/", { profile: yours });
     await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
     await page.getByRole("button", { name: /^Start (walk|now)$/ }).click();
     await page.getByRole("button", { name: "I’m here" }).click();
@@ -286,7 +289,7 @@ test.describe("the account's session answers after something was opened", () => 
   });
 
   test("a walk just finished keeps its finish card", async ({ page }) => {
-    const { app, answer } = await asGuest(page, "/", { profile: { customWalks: [harbor] } });
+    const { app, answer } = await asGuest(page, "/", { profile: yours });
     await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
     await walkToStop2(page);
     await page.getByRole("button", { name: "I’m here" }).click();

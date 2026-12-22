@@ -3,8 +3,8 @@
 // leaves the machine: every Supabase request is answered on the page.
 import AxeBuilder from "@axe-core/playwright";
 import { authKey, fakeUser, openAsAccount, sessionFor } from "./fake-supabase.mjs";
-import { keptHere } from "./test.mjs";
-import { alreadyTold, expect, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
+import { ITEMS, keptHere } from "./test.mjs";
+import { alreadyTold, expect, SENTENCE, test, timeTheLine, usagePage, usageServer } from "./usage.mjs";
 
 test.use(usagePage);
 
@@ -91,6 +91,7 @@ async function deleteHistory(page) {
   await confirm.getByRole("button", { name: "Delete my walk history" }).click();
 }
 const line = page => page.locator(".settings-page .plan-notice");
+const HISTORY_GOES = ITEMS ? /\/rest\/v1\/rpc\/reset_walk_history/ : /\/rest\/v1\/walk_events/; // what the delete asks of the account
 
 test("AC-42: a guest's delete the server confirms: the first sentence alone, with its check mark, and focus on it", async ({ page }) => {
   const { server, names } = await usageServer(page);
@@ -174,9 +175,10 @@ test("AC-46: the walks themselves can't be deleted: nothing is, today's error sh
   await withHistory(page, me);
   await page.goto("/");
   await expect.poll(names).toContain("app_opened");
-  await page.route(/\/rest\/v1\/walk_events/, route => route.abort("internetdisconnected"));
+  await page.route(HISTORY_GOES, route => route.abort("internetdisconnected"));
   await deleteHistory(page);
-  await expect(page.locator(".settings-page [role=alert]")).toHaveText("Couldn’t delete all of your history, so some of it is still there. Try again.");
+  await expect(page.locator(".settings-page [role=alert]")).toHaveText(ITEMS ? "Couldn’t delete your history from your account, so nothing was deleted. Try again." // in one go, or not at all
+    : "Couldn’t delete all of your history, so some of it is still there. Try again.");
   await expect(line(page)).toHaveCount(0);
   expect(server.erases).toHaveLength(0);
   expect(await keptHere(page).then(profile => profile.completions.length)).toBe(1);
@@ -458,14 +460,11 @@ test("AC-1, AC-15: a new guest's list: the line comes first under the handle, wh
 
 test("AC-3, AC-6: nothing goes until the whole sentence has been on screen for a second, then what waited goes; after a reload, no line", async ({ page }) => {
   const { names } = await usageServer(page);
-  // timed in the page, both ends: on a busy computer this test can be a second late in seeing the sentence itself
-  await page.addInitScript(sentence => { const { fetch } = window; window.__shown = window.__sent = null;
-    new MutationObserver(() => { if (window.__shown === null && document.querySelector(".usage-notice")?.textContent.includes(sentence)) window.__shown = performance.now(); }).observe(document, { childList: true, subtree: true });
-    window.fetch = (...all) => { if (/log_events/.test(all[0]?.url ?? all[0])) window.__sent ??= performance.now(); return fetch(...all); }; }, SENTENCE);
+  const times = await timeTheLine(page);
   await newGuest(page);
   await expect(sentenceBox(page)).toBeVisible();
   await expect.poll(names, { timeout: 4000 }).toContain("app_opened");
-  const { shown, sent } = await page.evaluate(() => ({ shown: window.__shown, sent: window.__sent }));
+  const { shown, sent } = await times();
   expect(shown).toBeGreaterThan(0);
   expect(sent - shown).toBeGreaterThanOrEqual(1000);
   expect(await page.evaluate(() => localStorage.getItem("rt2:analytics:told"))).toBe("1");
@@ -476,13 +475,16 @@ test("AC-3, AC-6: nothing goes until the whole sentence has been on screen for a
 });
 
 test("AC-4: a reload within the second: the line is back and nothing was sent", async ({ page }) => {
-  const { server } = await usageServer(page);
+  await usageServer(page);
+  // the page reloads itself 400 ms after the line is up: from here, a busy computer can be later than the second
+  await page.addInitScript(sentence => { const { fetch } = window, again = sessionStorage.getItem("again"); let seen = again;
+    new MutationObserver(() => { if (seen || !document.querySelector(".usage-notice")?.textContent.includes(sentence)) return;
+      seen = true; setTimeout(() => { sessionStorage.setItem("again", "1"); location.reload(); }, 400); }).observe(document, { childList: true, subtree: true });
+    window.fetch = (...all) => { if (!again && /log_events/.test(all[0]?.url ?? all[0])) sessionStorage.setItem("early", "1"); return fetch(...all); }; }, SENTENCE);
   await newGuest(page);
+  await page.waitForFunction(() => sessionStorage.getItem("again") === "1" && performance.getEntriesByType("navigation")[0]?.type === "reload");
   await expect(sentenceBox(page)).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.reload();
-  await expect(sentenceBox(page)).toBeVisible();
-  expect(logged(server)).toBe(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("early"))).toBeNull();
 });
 
 test("AC-5: a tab in the background never counts; a second after it comes forward, it does", async ({ page }) => {
@@ -611,7 +613,7 @@ test("AC-13: a walk link that can't open: its status line shows, the usage line 
 });
 
 /** Every key usage data keeps in this browser. */
-const usageKeys = page => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("rt2:")).sort());
+const usageKeys = page => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("rt2:") && !key.startsWith("rt2:guest:")).sort()); // rt2:guest: is where their walks are, one record each
 /** Pick a place, open its first walk and start it: the walk whose id is keyed (review W-7). */
 async function startSuggested(page) {
   await page.getByRole("button", { name: "Pick a place" }).click();
@@ -860,7 +862,7 @@ test("other events: a history delete that fails is history_delete_failed", async
   const { server } = await usageServer(page, { account: me });
   await withHistory(page, me);
   await page.goto("/");
-  await page.route(/\/rest\/v1\/walk_events/, route => route.abort("internetdisconnected"));
+  await page.route(HISTORY_GOES, route => route.abort("internetdisconnected"));
   await deleteHistory(page);
   await expect(page.locator(".settings-page [role=alert]")).toBeVisible();
   const events = await recorded(page, server);

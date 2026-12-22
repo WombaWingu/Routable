@@ -5,7 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
-import { alreadyTold, expect, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
+import { alreadyTold, expect, SENTENCE, test, timeTheLine, usagePage, usageServer } from "./usage.mjs";
 
 test.use(usagePage);
 // A test marked defect() pins a defect the QA report names: it passes while the defect is there and fails once it's
@@ -366,11 +366,12 @@ test("AC-3 signed in: no log_events and no analytics_installs until the sentence
   await page.route(/\/rest\/v1\/analytics_installs/, route => route.fulfill({ status: 201, body: "" }));
   await page.addInitScript(([key, session]) => { if (!sessionStorage.getItem("qa")) { sessionStorage.setItem("qa", "1"); localStorage.setItem(key, session); } },
     [authKey, JSON.stringify(sessionFor(me))]);
+  const times = await timeTheLine(page);
   await page.goto("/");
   await expect(notice(page).getByText(SENTENCE)).toBeVisible();
-  await page.waitForTimeout(600);
-  expect(asked).toEqual([]);
   await expect.poll(() => asked.includes("/rest/v1/rpc/log_events"), { timeout: 4000 }).toBe(true);
+  const { shown, sent } = await times();
+  expect(sent - shown).toBeGreaterThanOrEqual(1000);
   await expect.poll(() => asked.includes("/rest/v1/analytics_installs")).toBe(true);
   expect(sb.server.sent.map(event => event.name)).toContain("app_opened");
 });

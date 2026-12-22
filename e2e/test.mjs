@@ -59,7 +59,7 @@ export async function keptHere(page) {
   const user = JSON.parse(Object.entries(here).find(([key]) => /^sb-.+-auth-token$/.test(key))?.[1] ?? "null")?.user;
   const owner = user && !user.is_anonymous ? user.id : "guest", keys = Object.keys(here);
   const store = createItemStore({ owner, storage: { length: keys.length, key: i => keys[i], getItem: key => here[key] ?? null } });
-  if (!store.entries().length && old) return old; // not brought over yet
+  if (!store.entries().length && old && (old.owner ?? owner) === owner) return old; // not brought over yet
   const removed = store.entries().filter(([, record]) => record.d).map(([key]) => key.replace(/^(walk|custom|event):/, "")); // as the one row names them
   return { ...store.load().view, removed, ...(owner !== "guest" && { owner }) };
 }

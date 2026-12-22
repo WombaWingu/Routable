@@ -117,6 +117,15 @@ test("history deleted on one device goes from the other, photos and finds with i
   assert.deepEqual((await inAccount(me)).map(row => row.key).filter(key => key !== "reset:all"), [`walk:${now.id}`]); // reset:all is the delete's own marker
 });
 
+test("a guest who deletes their history sees it gone at once, not only after a reload", async () => {
+  const guest = phone(null);
+  guest.saved.record(walk("Not for long"));
+  let told = 0;
+  guest.saved.subscribe(() => told++);
+  await guest.saved.sync.deleteHistory();
+  assert.deepEqual([guest.titles(), told > 0], [[], true]);
+});
+
 test("a delete that can't reach the account deletes nothing anywhere", async () => {
   const me = await account(), iphone = phone(me);
   iphone.saved.record(walk("Kept"));

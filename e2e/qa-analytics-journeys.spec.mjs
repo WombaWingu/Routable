@@ -3,7 +3,7 @@
 // Supabase answered on the page: nothing leaves the machine. Every result here is "mocked".
 import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
-import { alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
+import { alreadyTold, expect, seeWalks, SENTENCE, test, timeTheLine, usagePage, usageServer } from "./usage.mjs";
 import { ALLOWED, REQUIRED, RULES } from "../lib/analytics-allowlist.mjs";
 
 test.use(usagePage);
@@ -78,15 +78,16 @@ const note = (journey, events, seen) => volume.push(`${journey}: ${events.length
 test("J1 first launch: the exact line, nothing before it's seen, then the app open, the list and Right now, as a visitor", async ({ page }) => {
   const seen = watch(page);
   const { server } = await usageServer(page);
+  const times = await timeTheLine(page);
   await page.goto("/");
   await expect(page.getByRole("button", { name: "See the walks" })).toBeVisible();
   await expect(page.getByText(SENTENCE)).toHaveCount(0);                       // not on Welcome (screens spec §3.1, 3)
   await page.getByRole("button", { name: "See the walks" }).click();
   const line = page.getByRole("region", { name: "Usage data" });
   await expect(line.getByRole("status")).toHaveText(SENTENCE);
-  await page.waitForTimeout(700);
-  expect(seen.posts).toEqual([]);                                             // nothing before the second
   await expect.poll(() => server.sent.length, { timeout: 4000 }).toBeGreaterThan(0);
+  const { shown, sent } = await times();
+  expect(sent - shown).toBeGreaterThanOrEqual(1000);                          // nothing before the second
   await seeWalks(page);                                   // the walk cards, below Right now at rest (review S-2, W-2)
   await expect.poll(async () => (await recorded(page, server)).map(event => event.name), { timeout: 5000 }).toContain("walks_browsed");
   const events = await recorded(page, server);
