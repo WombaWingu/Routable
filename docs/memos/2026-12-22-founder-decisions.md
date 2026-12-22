@@ -9,7 +9,7 @@
 | **First, an afternoon** | [1. A backup](#1-a-backup-we-know-we-can-restore) · [13. Walk with it](#13-walk-with-the-app-that-is-live) · [6. An address people can write to](#6-an-address-people-can-write-to) | $0 |
 | **Then the release** | [2. Publish the candidate](#2-publish-the-candidate) · [3. One record for each walk](#3-one-record-for-each-walk-the-sync-release) · [4. Limits on places and "Walked by"](#4-limits-on-places-and-walked-by) · [11. The new recommender](#11-the-new-recommender) | $0 |
 | **Before the first outside tester** | [5. The paid database plan](#5-the-paid-database-plan) (with [7. leaked passwords](#7-leaked-password-protection)) · [8. The words people agree to](#8-the-words-people-agree-to) · [9. A second moderator](#9-a-second-moderator) · [12. Google's budget](#12-googles-budget-and-what-we-keep) | $25 a month |
-| **After the first week** | [14. Keep walk photos](#14-keep-walk-photos-in-the-account) · [10. Usage data](#10-usage-data) · [15. A place for our own tests](#15-a-separate-place-for-tests) · [16. The four old pictures](#16-the-four-old-pictures) | $0 |
+| **After the first week** | [14. Keep walk photos](#14-keep-walk-photos-in-the-account) · [10. Usage data](#10-usage-data) · [15. A place for our own tests](#15-a-separate-place-for-tests) · [16. The two old pictures](#16-the-two-old-pictures) | $0 |
 
 Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/deploy-and-rollback.md). They aren't repeated here.
 
@@ -19,11 +19,11 @@ Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/d
 |---|---|
 | Problem | People's walks exist once. The free plan has no backup |
 | Why it matters | One bad database change, and they're gone. Everything below that touches the database waits for this |
-| Change | You run one command. It saves everything to a file on your Mac, restores it there and compares every row |
+| Change | You save everything to a file on your Mac. The tool restores it there and compares every row |
 | Touches | Nothing on the server: it only reads. The file has walks, emails and password hashes in it |
 | Costs | Nothing |
 | Needs | The database password, which only you type. We never see it |
-| Steps | "A backup we know we can restore" in the release guide: two commands, then the rehearsal |
+| Steps | "A backup we know we can restore" in the release guide. Once: install the tool and download Supabase's certificate. Then three commands: your password, `save`, `rehearse` |
 | How we know | It says "every row the same". The rehearsal then says `ok` on every line |
 | Going back | Delete the file |
 | **We recommend** | **Yes, first.** Tried with made-up people on the same version of the database; not yet on the real one |
@@ -50,7 +50,7 @@ Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/d
 | Problem | An account is saved as one big piece, and the newest save wins |
 | Why it matters | Two phones saving in the same moment can lose a change. A guest who makes an account can't open their old photos |
 | Change | Each walk, heart and list becomes its own record. The first time someone opens the app, their old copy is brought over |
-| Touches | A new table, and how every account saves. Today that's one saved account |
+| Touches | A new table, and how every account saves. Today that's 8 accounts, one of them with anything saved |
 | Costs | Nothing |
 | Needs | Yes to one database change, one switch, and one line that stops the old way of saving |
 | Steps | "The sync release" in the guide, after decision 1, in one sitting |
@@ -169,7 +169,7 @@ Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/d
 |---|---|
 | Problem | The live app suggests walks a simpler way. Your formula is finished and switched off |
 | Why it matters | "A walk that fits you, today" is the promise. It's also what testers will judge first |
-| Change | One switch. Your formula and its weights are as you wrote them |
+| Change | One switch. Your formula and its four numbers (γ, λ, μ, α) are as you wrote them. Around it are choices we made, listed below: they need your yes or no too |
 | Touches | Suggestions, Make a walk, and "What you like" in Settings |
 | Costs | No new kind of Google request, and none to search. A whole made-up outing, with a friend planning along and a reload on the way, came to about 15 cents by our count |
 | Needs | Your eye on the facts it works from, for 117 places: how much nature, food or history, how lively, what it costs, how long. **Claude wrote them. Nobody has checked them** |
@@ -177,6 +177,19 @@ Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/d
 | How we know | The tests hold the formula to the best possible answer on small sets. Only a person can say if a walk is a good idea |
 | Going back | The switch |
 | **We recommend** | **Yes for the beta, once you've read the facts for twenty places you know** |
+
+What we chose around your formula. Say no to any of them and it's a small change:
+
+| Our choice | Why |
+|---|---|
+| Two of the three walks may share one place at most | Your diversity score alone let near-copies through |
+| About one stop for every 45 minutes, two to five in all | Your score adds up stops, so with room for five it fills two hours with ten-minute visits. Our own walks run at about 46 minutes a stop |
+| Four more things to like: history, shopping, things to do, lively places | People ask for them, and your four don't cover them |
+| When someone picks what they like, those count fully and the rest count half | Not picking something is silence, not a no |
+| Who's coming nudges the start, up to your own strongest weight (0.9): a date leans to food and nature, friends to food and lively, family to culture and nature, alone to culture and shops | So the first three walks differ by company before anyone sets anything |
+| It looks at the 40 best-liked places in reach, and stops after 10,000 steps | A phone never waits. Up to three hours the answer is exact; at four hours the three walks score about 1% under a full search |
+| A park with no listed hours counts as open until 9 pm | Otherwise it would suggest parks at midnight |
+| Late in the evening it still offers whole walks: at 9:15 pm, two hours of them, if every stop is open | "Right now" stops at 9 pm, "Near me" doesn't. We left the difference for you to decide |
 
 ## 12. Google's budget, and what we keep
 
@@ -238,11 +251,11 @@ Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/d
 | Going back | Delete it |
 | **We recommend** | **Yes, when decision 3 is settled.** The backup rehearsal covers the release itself |
 
-## 16. The four old pictures
+## 16. The two old pictures
 
 | | |
 |---|---|
-| Problem | Two files from before 20 December, a walk photo and a profile picture, still have the name the phone gave them, and most likely the place and time hidden inside. The other two were cleaned when they were shared |
+| Problem | Four files are stored. Two of them, a walk photo and a profile picture from before 20 December, still have the name the phone gave them, and most likely the place and time hidden inside. The other two were cleaned when they were shared |
 | Why it matters | We say a photo loses those before it's sent |
 | Change | Clean both the way the app does now, or delete them |
 | Touches | Two files. Only their owners can open the walk photo |

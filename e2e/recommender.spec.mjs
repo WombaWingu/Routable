@@ -198,3 +198,49 @@ test("a new set takes the old one's place as one group, however fast you change 
   await expect(cards(page).first()).toContainText("history, as you asked");
   await expect(page.locator(".outing-swap > *")).toHaveCount(1);
 });
+
+// ---------- what the independent review of the candidate found (Op 93) ----------
+test("two places you chose are still there after a search for a third, and that third joins them", async ({ page }) => {
+  await from(page, "Old North Church");
+  await page.getByRole("button", { name: "Add a place you already know" }).click();
+  await pick(page, "Mike's Pastry", "Where are you going after Old North Church?");
+  await expect(page.getByRole("heading", { name: "A third stop" })).toBeVisible();
+  const search = page.getByPlaceholder("Walks, places"), panel = page.getByRole("region", { name: /^Walks from Old North Church/ });
+  await search.fill("cannoli");
+  await expect(panel).toHaveCount(0); // it steps aside for what you're looking for
+  await search.fill("");
+  await expect(panel).toContainText("Mike's Pastry");
+  await search.fill("Paul Revere House");
+  await page.locator(".place-results").getByRole("button", { name: "Paul Revere House" }).first().click();
+  await page.locator(".place-actions button", { hasText: "Add to walk" }).click();
+  await expect(page.locator(".editor-stops > li")).toHaveCount(3);
+  for (const name of ["Old North Church", "Mike's Pastry", "Paul Revere House"]) await expect(page.locator(".editor-stops")).toContainText(name);
+});
+
+test("after a reload in the middle of a suggested walk, its page still knows the hours", async ({ page }) => {
+  await nearMe(page);
+  await cards(page).first().click();
+  await expect(page.getByRole("button", { name: "Start walk" })).toBeVisible();
+  const hours = page.locator(".plan-hours"), said = await hours.innerText();
+  expect(said).not.toContain("Hours unknown");
+  await page.getByRole("button", { name: "Start walk" }).click();
+  await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Resume walk" })).toBeVisible();
+  await expect(hours).toHaveText(said);
+});
+
+test("Near me again and again pays for no photo twice", async ({ page }) => {
+  await nearMe(page);
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole("button", { name: "Clear starting point" }).click();
+    await page.getByRole("button", { name: "Near me" }).click();
+    await expect(cards(page)).toHaveCount(3);
+  }
+  const after = await calls(page);
+  await page.getByRole("button", { name: "Clear starting point" }).click();
+  await page.getByRole("button", { name: "Near me" }).click();
+  await expect(cards(page)).toHaveCount(3);
+  await page.waitForTimeout(500);
+  expect(await calls(page)).toEqual(after);
+});

@@ -56,8 +56,8 @@ import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery, op
 import { closedLast, mostlyClosed, walkAvailability } from "../lib/availability.mjs";
 import { bostonDayKey, DEFAULT_START_MIN, hoursNote, keepDay, planDays, planWhen } from "../lib/plan-day.mjs";
 import { loadEvents } from "../lib/events.mjs";
-import { bestInsertIndex, buildSuggestData, chainNearby, nearbyForDraft, nextStopIdeas, routesFromStart, thirdStops } from "../lib/suggest-data.mjs";
-import { addToWalk, likedWalks, limitsFrom, shutOnArrival, thirdStopsFor, walksFromStart, whatWouldHelp } from "../lib/itinerary-data.mjs";
+import { bestInsertIndex, buildSuggestData, chainNearby, nearbyForDraft, nextStopIdeas, routesFromStart, thirdStops, withHours } from "../lib/suggest-data.mjs";
+import { addToWalk, arriveAt, likedWalks, limitsFrom, shutOnArrival, thirdStopsFor, walksFromStart, whatWouldHelp } from "../lib/itinerary-data.mjs";
 import { placesForView } from "../lib/nearby-places.mjs";
 import { sharedWalk, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
 import { addRecent, loadRecent, removeRecent, saveRecent } from "../lib/recent-searches.mjs";
@@ -414,7 +414,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const panelCounts = useMemo(() => optionCounts(tabWalks, filters), [tabWalks, filters]);
   const popularIds = useMemo(() => popularWalkIds(catalogWalks), [catalogWalks]);
   const baseWalk = useMemo(() => {
-    const stored = allWalks.find(item => item.id === selectedWalkId) ?? null; // a filter never closes the plan you're looking at
+    const stored = withHours(allWalks.find(item => item.id === selectedWalkId) ?? null, suggestData.places); // a filter never closes the plan you're looking at
     if (!stored || stored.category !== "Logged excursion") return stored;
     const related = profile.completions.filter(item => item.walkId === stored.id);
     const activity = related.find(item => item.photoPaths?.length || item.activityId || item.comments
@@ -429,7 +429,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       photoPaths: activity.photoPaths?.length ? activity.photoPaths : stored.photoPaths,
       activityId: activity.activityId ?? stored.activityId,
     };
-  }, [allWalks, selectedWalkId, profile.completions]);
+  }, [allWalks, selectedWalkId, profile.completions, suggestData]);
   const walk = baseWalk;
   const selectedCompletion = selectedCompletionId ? profile.completions.find(item => item.id === selectedCompletionId) ?? null : null;
   // A walk you logged is a memory, its walk and its history entry in one: nothing starts it again, and a delete takes both.
@@ -644,14 +644,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     return () => clearTimeout(timer);
   }, [startError]);
   useEffect(() => { setStartError(""); }, [filters.query, listTab]);
-  // A new search or the other tab is a new question: the "Walks from …" panel goes.
+  // A new search or the other tab is a new question: the "Walks from …" panel goes, unless you chose a place in it. Then
+  // it steps aside for the search and is back after it: a place you chose only goes when you take it out.
   const startContext = useRef(null);
   useEffect(() => {
     const now = `${listTab}|${filters.query}`;
-    if (!start || picking) { startContext.current = null; return; } // typing where you go next keeps the start
+    if (!start || start.placeId || next || picking) { startContext.current = null; return; } // typing where you go next keeps the start
     if (startContext.current === null) startContext.current = now;
     else if (startContext.current !== now) beginAt(null);
-  }, [start, listTab, filters.query, picking]);
+  }, [start, next, listTab, filters.query, picking]);
   async function startFromLocation() {
     setStartError("");
     setLocationOff(false);
@@ -770,6 +771,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     // suggestion card did, so the card's minutes and the walk page's agree.
     const walk = { ...built, id: `preview:${crypto.randomUUID()}`, title: nameFromEnds(stops), area: "Suggested for you",
       category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops, straightEstimate: true,
+      ...(recommenderOn && { arriveMin: arriveAt(stops, start, suggestData, setOff, wanted) }), // the card's minutes, so the page's hours are the card's
       ...(startWhen && { afterEventAt: startWhen.toISOString() }), ...meta }; // its hours are judged when the event lets out
     walkOrigin.current = origin; // its own, never the walk opened before it (P3-8)
     // Build from here's walk is a suggestion shown as it opens, so acceptance has it in both counts (review M2)
@@ -1905,7 +1907,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Tapping "Add to walk" on a map place: add it to the plan being edited, or start a new plan with it.
   function addPlace(place) {
     if (building || savingOuting) return;
-    if (view !== "edit") return startEditing([place], "My walk", "New walk");
+    if (view !== "edit") { // with the places you've chosen for "Walks from …", which the map has numbered
+      const chosen = withDetails(anchors).map(asPlace).filter(item => item.osm_id !== place.osm_id);
+      return startEditing([...chosen, place], "My walk", "New walk");
+    }
     if (lobby && !canEditLobby) { // you can talk and suggest here: a place you pick becomes a suggestion
       const suggested = suggestion(place);
       if (suggested) { talk.say({ place: suggested }); setTalkOpen(true); }
@@ -2697,7 +2702,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
               </button>}
             shareSlot={complete && shareButton} onReplay={onReplay}
             milestone={complete ? finishMilestone : null} onSeeBoston={() => showPage("profile")}
-            fromHere={complete && finishRecord?.walked?.length !== 0 ? walksFromHere((finishRecord?.walked?.at(-1) ?? walk.stops.at(-1))?.point, catalogWalks, { exclude: walk.id, done: completedIds }) : []}
+            fromHere={complete && finishRecord?.walked?.length !== 0 ? walksFromHere((finishRecord?.walked?.at(-1) ?? walk.stops.at(-1))?.point, catalogWalks, { exclude: walk.id, done: completedIds, walked: walk.stops }) : []}
             onOpenWalk={id => openWalk(id, false, null, "from_here")}
             onAddToList={walk.id.startsWith("draft:") || walk.id.startsWith("preview:") ? null : () => setListSheetFor(walk.id)}
             inLists={listsWith(profile.lists, walk.id)}
