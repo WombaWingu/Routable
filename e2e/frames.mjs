@@ -1,6 +1,7 @@
 // Movement as facts, for the specs about it: what is on the screen in every painted frame, and a finger that taps where
 // things stand. Lengths aren't tested here, a busy machine stretches them; the tokens are (lib/design-rules.test.mjs).
 import { readFileSync } from "node:fs";
+import { expect } from "@playwright/test";
 
 /** What `see` (it runs in the page) answers in every painted frame, from just before `action` until `ms` after it.
  *  Asked after the frame's own layout and observers have run, as an eye would see it; `early` asks as the frame begins,
@@ -43,6 +44,25 @@ export async function bring(what) {
 export async function tap(what) {
   const box = await what.boundingBox();
   await what.page().touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+export const button = (page, name) => page.getByRole("button", { name, exact: true });
+export const tab = (page, name) => page.locator(".bottom-nav button", { hasText: name });
+
+/** Opens an address and waits until a finger can touch it: the logo's opening lies over the page, and takes the taps. */
+export async function open(page, url, there) {
+  await page.goto(url);
+  await expect(there).toBeVisible();
+  await expect(page.locator(".opening")).toBeHidden();
+  await still(page);
+}
+export const list = page => open(page, "/", page.locator(".route-card").first());
+export const walk = (page, id = "esplanade-sunset-loop") => open(page, `/?walk=${id}`, button(page, "Start walk"));
+
+/** Each value lies on the way from the first to the last: nothing jumps there, turns round or shoots past. */
+export function oneWay(seen, slack = 2) {
+  const way = steps(seen), up = way.at(-1) >= way[0];
+  way.forEach((value, i) => { if (i) expect(up ? value - way[i - 1] : way[i - 1] - value, `one way: ${way.join(" ")}`).toBeGreaterThanOrEqual(-slack); });
 }
 
 /** The live map without Google: the app's request for Google's script is answered by a stand-in that draws lines and

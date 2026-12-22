@@ -1,0 +1,37 @@
+The real Google map, watched frame by frame
+22 December 2026 · Google Maps 3.67.5c, raster · headless Chromium, phone size 390x844, on a Mac. Not a phone.
+
+COST: the founder's yes of 22 Dec (question 6). Cap set in the script before the first request: 10 map loads in all runs,
+about $0.07 at list price (the first 10,000 a month are free). Places, photos, search, directions and geocoding refused.
+
+What was really asked for, run by run
+  1  first look    1 map load   refused by Google: the key only accepts the project's own live-test address, localhost:3000
+  2  first look    1 map load   the list drew; 27 pieces of the map's own code, fonts and tiles besides the script
+  3  measuring     1 map load   everything below in one page: 32 pieces of code, 18 icons and fonts, 150 tiles
+  Map loads 3 of 10, about $0.02 at list price. Place Details 0 (21 were asked for by the app and stopped before they left
+  this computer), photos 0, nearby 0, directions 0, autocomplete 0. Supabase 0.
+  The other 7 are kept for one last look after phase 2.
+
+What it does (a dot fixed to the map, read in every painted frame; no frame took longer than 50 ms, and none longer than
+19 ms while only the camera moved)
+  panBy 120 px             glides 250 ms, fast first. 40 px: 135 ms. The centre it reports is the new one at once.
+  panBy during a panBy     turns to the new place from where it is, no jump, 230 ms more
+  a finger during a panBy  takes the map where it is
+  fitBounds, same zoom     glides 220 ms
+  fitBounds, other zoom    zooms smoothly 550 to 600 ms, lines and stops with it. It does not cut, as feared.
+  setZoom by one           smooth, 315 ms
+  fractional zoom on       fitBounds takes 670 ms, fits closer; streets are drawn a little soft at in-between zooms
+  moveCamera every frame   23 of 25 frames drawn in 420 ms, with and without zoom. Possible, but Google's own is as good.
+  a line's setPath every frame, 340 ms   21 paths, no frame over 19 ms
+  things laid on the map (OverlayView, how HtmlMarker works)   move with it in the same frame
+
+Phase 0 on the real map
+  opening a walk           one move of the camera (today's live app: two)
+  heart on, heart off      no move, no call
+  day to night and back    no move
+  All walks                back to exactly the view the list had
+
+Decided from this
+  A pin under the card: panBy, Google's own glide. Opening, going back: fitBounds and setCenter as they are. No camera of ours,
+  no fractional zoom. The City Thread may change a line's path in every frame.
+Not seen here: a phone, a slow connection, the vector map with the walking camera.

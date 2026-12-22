@@ -1,5 +1,5 @@
 import { test, expect } from "./test.mjs";
-import { bring, frames, steps, still, tap } from "./frames.mjs";
+import { bring, button, frames, list, oneWay, steps, still, tab, tap, walk } from "./frames.mjs";
 
 // The approved motion language (docs/research/2026-12-21-motion/specifications.md), phase 0: opening a walk and coming
 // back (M1), the place card's way out (M2), catching the sheet (M5) and setting off (M21). What is on the screen in every
@@ -16,20 +16,6 @@ test.beforeEach(({ page }) => page.addInitScript(profile => {
 
 const sheetTop = () => Math.round(document.querySelector(".bottom-sheet").getBoundingClientRect().top);
 const nameTop = () => { const box = document.querySelector("#walk-title")?.getBoundingClientRect(); return box?.height ? Math.round(box.top) : null; };
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-async function open(page, url, there) {
-  await page.goto(url);
-  await expect(there).toBeVisible();
-  await expect(page.locator(".opening")).toBeHidden(); // the logo's opening lies over the page, and takes the taps
-  await still(page);
-}
-const list = page => open(page, "/", page.locator(".route-card").first());
-const walk = (page, id = "esplanade-sunset-loop") => open(page, `/?walk=${id}`, button(page, "Start walk"));
-/** Each value lies on the way from the first to the last: nothing jumps there, turns round or shoots past. */
-function oneWay(seen, slack = 2) {
-  const way = steps(seen), up = way.at(-1) >= way[0];
-  way.forEach((value, i) => { if (i) expect(up ? value - way[i - 1] : way[i - 1] - value, `one way: ${way.join(" ")}`).toBeGreaterThanOrEqual(-slack); });
-}
 
 for (const nth of [1, 4, 35, 53]) test(`opening walk ${nth + 1} of the list, its name goes straight to its place and never leaves the screen`, async ({ page }) => {
   await list(page);
@@ -42,7 +28,6 @@ for (const nth of [1, 4, 35, 53]) test(`opening walk ${nth + 1} of the list, its
 });
 
 // ---------- M1: the ways to a walk's page, and back ----------
-const tab = (page, name) => page.locator(".bottom-nav button", { hasText: name });
 const near = { geolocation: { latitude: 42.3601, longitude: -71.0589 }, permissions: ["geolocation"] };
 const WAYS = {
   "from a suggestion near you": async page => { await list(page); await button(page, "Near me").click(); const first = page.locator(".start-here ul button").first(); await bring(first); await tap(first); },

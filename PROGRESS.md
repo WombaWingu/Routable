@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 22 December 2026 (Op 87; `feat/motion`, phase 0). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 22 December 2026 (Op 87; `feat/motion`, phase 1 under way). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -23,7 +23,7 @@ A push or merge to `main` goes live by itself in about 90 seconds.
 |---|---|---|
 | **`feat/foundation`** | Op 87, live, and the notes about its release | **Live.** Only notes are ahead of `main` |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Another session's. Joins with three small conflicts |
-| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase, on top of `feat/foundation`; the research is in `docs/research/2026-12-21-motion` | Phase 0 of 4, mending, is built: 867 of 867 unit and 638 of 638 browser tests. Not live, never tried on a real phone or on Google's own map |
+| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase, on top of `feat/foundation`; the research is in `docs/research/2026-12-21-motion` | Phase 0 (mending) is built: 867 of 867 unit and 638 of 638 browser tests. Phase 1 (every touch answers) is under way. Seen once on Google's own map, from this Mac. Not live, never tried on a real phone |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
 | `feat/p0-sync`, `fix/settings-closes`, `feat/hardening`, `feat/journey-replay`, `fix/late-deletes`, `hotfix/common-hours` | Nothing that isn't in `feat/foundation` | Finished |
 | `compass`, `feat/lobbies` | Early versions, two commits each, replaced since | Old. Delete only on the founder's word |

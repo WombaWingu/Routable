@@ -17,7 +17,7 @@ const list = new Intl.ListFormat("en-US", { type: "conjunction" });
 export function PersonPage({ id, me, client, social, avatars, wantAvatar, walks, onWalks, renderWalk, people, onClose }) {
   const [state, setState] = useState({ status: "loading", person: null, ids: [], next: null });
   const [asking, setAsking] = useState(null); // remove | block | report
-  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [busy, setBusy] = useState(null), [error, setError] = useState(""); // busy: what the button you pressed says until the answer comes
   const [attempt, setAttempt] = useState(0);
   const had = useRef(0); // walks shown so far: coming back asks for as many
   had.current = state.ids.length;
@@ -38,9 +38,11 @@ export function PersonPage({ id, me, client, social, avatars, wantAvatar, walks,
     return () => document.removeEventListener("visibilitychange", again);
   }, []);
 
-  async function run(task) {
-    setBusy(true); setError("");
-    try { await task(); setAsking(null); return true; } catch (failure) { setError(friendlyError(failure, "That didn’t go through. Try again.")); return false; } finally { setBusy(false); }
+  const acts = useRef(null); // the button you pressed becomes another one: the focus stays in its place
+  useEffect(() => { if (acts.current && document.activeElement === document.body) acts.current.querySelector("button")?.focus({ preventScroll: true }); }, [stand, busy]);
+  async function run(task, word = true) {
+    setBusy(word); setError("");
+    try { await task(); setAsking(null); return true; } catch (failure) { setError(friendlyError(failure, "That didn’t go through. Try again.")); return false; } finally { setBusy(null); }
   }
   async function more() {
     const { items, next } = await sharedWalks(client, "person", { which: id, after: state.next });
@@ -57,16 +59,16 @@ export function PersonPage({ id, me, client, social, avatars, wantAvatar, walks,
   return <PageSheet title={name} className="person-page" onClose={onClose} lead={<Avatar name={name} size={88} {...avatarOf(avatars, person.avatar_path)}/>}>
     <p className="page-sheet-lede">{person.username && `@${person.username}`}{stand === "me" && ". This is what other people see."}</p>
     {shown.length > 0 && <p className="person-areas">{Number(person.walks) === 1 ? "One walk" : `${person.walks} walks`} shared{stand === "me" ? "" : " with you"}{person.areas.length > 0 && `, in ${list.format(person.areas)}`}.</p>}
-    {stand !== "me" && <div className="person-do">
-      {stand === "none" && <button type="button" className="plan-primary" disabled={busy} onClick={() => run(() => people.add(id))}>Add friend</button>}
-      {stand === "incoming" && <button type="button" className="plan-primary" disabled={busy} onClick={() => run(() => people.accept(id))}>Accept request</button>}
-      {stand === "requested" && <button type="button" className="plan-secondary" disabled={busy} onClick={() => run(() => people.end(id))}>Cancel request</button>}
-      {stand === "friends" && <button type="button" className="plan-secondary" disabled={busy} onClick={() => setAsking("remove")}>Remove friend</button>}
+    {stand !== "me" && <div className="person-do" ref={acts}>
+      {stand === "none" && <button type="button" className="plan-primary" disabled={Boolean(busy)} onClick={() => run(() => people.add(id), "Adding…")}>{busy === "Adding…" ? busy : "Add friend"}</button>}
+      {stand === "incoming" && <button type="button" className="plan-primary" disabled={Boolean(busy)} onClick={() => run(() => people.accept(id), "Accepting…")}>{busy === "Accepting…" ? busy : "Accept request"}</button>}
+      {stand === "requested" && <button type="button" className="plan-secondary" disabled={Boolean(busy)} onClick={() => run(() => people.end(id), "Canceling…")}>{busy === "Canceling…" ? busy : "Cancel request"}</button>}
+      {stand === "friends" && <button type="button" className="plan-secondary" disabled={Boolean(busy)} onClick={() => setAsking("remove")}>Remove friend</button>}
       <button type="button" className="plan-secondary" onClick={() => setAsking("report")}>Report</button>
       <button type="button" className="plan-secondary" onClick={() => setAsking("block")}>Block</button>
     </div>}
-    {asking === "remove" && <ConfirmStep text="You’ll stop seeing each other’s shared walks." action={`Remove ${name}`} busy={busy} onCancel={() => setAsking(null)} onConfirm={() => run(() => people.end(id))}/>}
-    {asking === "block" && <ConfirmStep text="You won’t see each other’s walks, and they can’t find or add you." action={`Block ${name}`} busy={busy} onCancel={() => setAsking(null)}
+    {asking === "remove" && <ConfirmStep text="You’ll stop seeing each other’s shared walks." action={`Remove ${name}`} busy={Boolean(busy)} onCancel={() => setAsking(null)} onConfirm={() => run(() => people.end(id))}/>}
+    {asking === "block" && <ConfirmStep text="You won’t see each other’s walks, and they can’t find or add you." action={`Block ${name}`} busy={Boolean(busy)} onCancel={() => setAsking(null)}
       onConfirm={async () => { if (await run(() => people.block(id))) onClose(); }}/>}
     {asking === "report" && <ReportReasons onDone={() => setAsking(null)} onReport={reason => report(client, { userId: id, reason })}/>}
     {error && <p className="editor-error" role="alert">{error}</p>}

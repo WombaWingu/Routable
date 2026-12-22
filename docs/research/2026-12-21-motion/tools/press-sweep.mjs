@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { launch, openPage } from "./motion-recorder.mjs";
 import { COMPLETIONS } from "./seed.mjs";
 
-const base = process.argv[2] ?? "http://localhost:3037", out = process.argv[3], recipe = process.argv[4] && readFileSync(process.argv[4], "utf8"), less = process.argv.includes("less"), dark = process.argv.includes("dark");
+const base = process.argv[2] ?? "http://localhost:3037", out = process.argv[3], recipe = process.argv[4]?.endsWith(".css") && readFileSync(process.argv[4], "utf8"), less = process.argv.includes("less"), dark = process.argv.includes("dark");
 const PROPS = ["transform", "scale", "background-image", "background-color", "box-shadow", "border-top-color", "color", "opacity", "filter"];
 const CONTROL = "button, a[href], [role=button], select, label.chip, summary";
 const NOON = (() => { const d = new Date(); do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() !== 6); d.setUTCHours(17, 0, 0, 0); return d; })();

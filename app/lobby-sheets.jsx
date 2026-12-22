@@ -30,7 +30,7 @@ export function InviteSheet({ client, lobby, people, friends, isOwner, onClose, 
   const [invited, setInvited] = useState(() => new Set());
   const [busy, setBusy] = useState(null);
   const [link, setLink] = useState(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null); // { key, text }: said beside the friend it's about, or below
   const [status, setStatus] = useState("");
   useEffect(() => {
     if (isOwner) loadLobbyLink(client, lobby.id).then(setLink).catch(() => {});
@@ -40,8 +40,8 @@ export function InviteSheet({ client, lobby, people, friends, isOwner, onClose, 
 
   async function run(key, action) {
     setBusy(key);
-    setError("");
-    try { await action(); } catch (failure) { setError(lobbyError(failure)); } finally { setBusy(null); }
+    setError(null);
+    try { await action(); } catch (failure) { setError({ key, text: lobbyError(failure) }); } finally { setBusy(null); }
   }
   const invite = friend => run(friend.id, async () => {
     await inviteFriend(client, lobby.id, friend.id);
@@ -66,7 +66,8 @@ export function InviteSheet({ client, lobby, people, friends, isOwner, onClose, 
       : <ul className="lobby-invite-list">{open.map(friend => <li key={friend.id}>
           <span>{friend.name}</span>
           {invited.has(friend.id) ? <span className="lobby-invited"><Icon name="check" size={16}/>Invited</span>
-            : <button type="button" className="chip lobby-invite" disabled={busy === friend.id} onClick={() => invite(friend)}>Invite</button>}
+            : <button type="button" className="chip lobby-invite" disabled={busy === friend.id} onClick={() => invite(friend)}>{busy === friend.id ? "Inviting…" : "Invite"}</button>}
+          {error?.key === friend.id && <p className="editor-error" role="alert">{error.text}</p>}
         </li>)}</ul>}
     {isOwner && onEditing && others.length > 0 && <section className="lobby-rights" aria-label="Who can change the walk">
       <h3>Who can change the walk</h3>
@@ -88,7 +89,7 @@ export function InviteSheet({ client, lobby, people, friends, isOwner, onClose, 
         <Icon name="external" size={16}/>Share a link</button>}
       {status?.copy ? <CopyFallback text={status.copy} onDone={() => setStatus("")}/> : <p className="share-what" role="status">{status}</p>}
     </section>}
-    {error && <p className="editor-error" role="alert">{error}</p>}
+    {error && !open.some(friend => friend.id === error.key) && <p className="editor-error" role="alert">{error.text}</p>}
     <div className="share-sheet-actions"><button type="button" className="plan-primary" onClick={onClose}>Done</button></div>
   </Sheet>;
 }

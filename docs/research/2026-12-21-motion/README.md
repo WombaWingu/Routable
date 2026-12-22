@@ -21,7 +21,8 @@ Research, prototypes and specifications for how ontheway moves. Nothing here shi
 - [tools/try-fixes.mjs](tools/try-fixes.mjs): phase 0's mends, as edits to the running app's script (`FIXES`) and stylesheet (`STYLES`). They look for the text React and Next serve at commit `ca8a302`; the [specifications](specifications.md) have the same code as it would stand in the source. What they did: [Chromium](evidence/try-fixes.txt), [Safari, frame by frame](evidence/safari-fixes.txt), [Safari, by hand](evidence/safari-by-hand.txt).
 - [tools/phase-0.patch](tools/phase-0.patch): phase 0 as a patch for the version that's live since 22 December (`main` at `1c0a154`), built from the [specifications](specifications.md). [What it does](evidence/phase-0-newest.txt), beside today. On a new branch of `main`, in the repository's root: `git apply <this folder>/tools/phase-0.patch`. **It's in `feat/motion` since 22 December, with its tests** ([how it's built](../../architecture/motion.md)). It hasn't been on a real phone.
 - [tools/press-recipe.css](tools/press-recipe.css): how every control answers (M4). Tried on the running app, [53 kinds of control](evidence/press-recipe.txt).
-- [tools/motion-helper.mjs](tools/motion-helper.mjs): what `app/motion.js` should gain, with its tests in [tools/check-helper.mjs](tools/check-helper.mjs).
+- [tools/motion-helper.mjs](tools/motion-helper.mjs): what `app/motion.js` gained on 22 December, as it was drafted. Its tests are `e2e/motion-helper.spec.mjs` now.
+- [evidence/live-map.txt](evidence/live-map.txt): what Google's real map does with the calls we make, and what the look cost.
 
 ## Starting the app for the tools
 
@@ -74,7 +75,6 @@ From this folder. They block and count anything addressed to Google; every run c
 | About the lab, no app needed | What it does | Takes |
 | --- | --- | --- |
 | `tools/check-prototypes.mjs [scene …]` | Tries to break every version: interrupted, repeated, reversed, with Less motion, by keyboard. Also checks the lengths against the scale | ~20 s |
-| `tools/check-helper.mjs` | Tests the helper in a real browser | ~2 s |
 | `tools/storyboards.mjs [board …]` | Draws the storyboards | ~20 s |
 | `tools/matrix.mjs` | Prints the opportunity matrix, and how the order changes with the weights | < 1 s |
 | `tools/make-lab-data.mjs` | Takes walks, map and drawings from the app for the prototypes | < 1 s |
