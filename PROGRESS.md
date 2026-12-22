@@ -56,7 +56,7 @@ On `feat/foundation`, 22 Dec 2026, made-up data and mock Google:
 | Unit | 867 of 867, and 7 of 7 for the team's own guard rails |
 | Database, in the order production got its changes | 279 of 279 |
 | Real Postgres 17, two connections at once | 11 of 11 |
-| Browser: app, usage data, social | 595 of 595. In the full run 7 failed: 6 because of the copy they ran in, 1 looking for words that changed on purpose. All pass since |
+| Browser: app, usage data, social | 596 of 596, in one run on `4c9997b` |
 | Social and item saving, with item saving on | 52 of 52 |
 | Google cost per journey, limits | 9 of 9 |
 | Accessibility (WCAG A and AA by axe, 320 px, light and dark) | In the browser suite |
@@ -77,6 +77,7 @@ Not tested by anything: a real phone, a real walk, two real devices, a signed-in
 | 7 | Leaked-password protection is off (R1.3) | Live | Paid plan |
 | 8 | Legal texts are drafts, and there's no contact address | Live | The founder, with a lawyer |
 | 9 | Two uploads from before 20 Dec keep their hidden place and time | Live | Re-encode or remove (a yes) |
+| 10 | In a browser with no room left, a signed-in person lands on Welcome with no reason given | Live and branch | A sentence that says so |
 
 ## Waiting for the founder
 
