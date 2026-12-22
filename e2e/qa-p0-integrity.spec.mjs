@@ -165,26 +165,207 @@ test.describe("signed-in deep links", () => {
   });
 });
 
-// The same swap with a page open: on a weak signal someone goes in as a guest, opens Settings, and then their account's
-// session answers. The account's planner opens on the same page; nothing else of the guest's crosses over.
-test.describe("the account's session answers after a page was opened", () => {
+// The same swap with something open: on a weak signal someone goes in as a guest, opens a page or a walk, and then their
+// account's session answers. The account's planner opens on what they had open, a walk being walked and an edit included.
+test.describe("the account's session answers after something was opened", () => {
+  /** In as a guest, with the account's answer held. answer() lets it land: the account's planner is up, its history pulled. */
+  async function asGuest(page, url = "/", seed = {}) {
+    const sb = await signIn(page, { guestMode: "1", expired: true, ...seed });
+    const crashes = [];
+    page.on("pageerror", error => crashes.push(error.message));
+    page.on("console", message => { if (/same key/.test(message.text())) crashes.push("a walk is drawn twice"); });
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    await page.route(/\/auth\/v1\/token/, async route => { await held; return route.fallback(); });
+    await page.goto(url);
+    const app = page.locator("main.app");
+    return { sb, app, answer: async () => {
+      await app.evaluate(el => { el.dataset.guests = "1"; });
+      release();
+      await expect(app).not.toHaveAttribute("data-guests", "1");
+      await expect.poll(() => stored(page, "routable-profile").then(profile => profile?.owner)).toBe("acct-1");
+      expect(crashes).toEqual([]);
+    } };
+  }
+  const stored = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? "null"), key);
+  const ACCOUNT_WALK = "routable.walkSession.v1.acct-1";
+  const stops = [{ id: "a", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] }, { id: "b", placeId: "pb", name: "Paul Revere Mall", point: [42.3657, -71.0526] }];
+  const harbor = { id: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", symbol: "route", outingId: null, description: "x", stops, path: stops.map(stop => stop.point) };
+  const walkTitle = page => page.locator("#walk-title");
+
   for (const name of ["Settings", "Feed", "Me"]) {
     test(`${name} stays open`, async ({ page }) => {
-      await signIn(page, { guestMode: "1", expired: true });
-      let answer;
-      const held = new Promise(resolve => { answer = resolve; });
-      await page.route(/\/auth\/v1\/token/, async route => { await held; return route.fallback(); });
-      await page.goto("/");
+      const { app, answer } = await asGuest(page);
       await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name }).click();
-      const app = page.locator("main.app"), open = { Settings: "settings", Feed: "feed", Me: "profile" }[name];
+      const open = { Settings: "settings", Feed: "feed", Me: "profile" }[name];
       await expect(app).toHaveAttribute("data-page", open);
-      await app.evaluate(el => { el.dataset.guests = "1"; });
-      answer();
-      await expect(app).not.toHaveAttribute("data-guests", "1"); // the account's planner has taken over
+      await answer();
       await expect(app).toHaveAttribute("data-page", open);
       if (name === "Settings") await expect(page.locator(".settings-page")).toContainText("acct-1@example.test");
     });
   }
+
+  test("an open walk stays open, and one Back closes it", async ({ page }) => {
+    const { answer } = await asGuest(page);
+    await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).first().click();
+    await expect(page).toHaveURL(/walk=esplanade-sunset-loop/);
+    const entries = await page.evaluate(() => history.length);
+    await answer();
+    await expect(walkTitle(page)).toHaveText("Esplanade Sunset Loop");
+    await expect(page).toHaveURL(/walk=esplanade-sunset-loop/);
+    expect(await page.evaluate(() => history.length)).toBe(entries); // no second entry for the same walk
+    await page.goBack();
+    await expect(walkTitle(page)).toHaveCount(0);
+    await expect(page).not.toHaveURL(/walk=/);
+  });
+
+  test("your own walk stays open under Settings", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 860 }); // a phone's walk page has no way into Settings
+    const { app, answer } = await asGuest(page, "/", { profile: { customWalks: [harbor] } });
+    await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Settings" }).click();
+    await answer();
+    await expect(app).toHaveAttribute("data-page", "settings");
+    await page.goBack();
+    await expect(app).not.toHaveAttribute("data-page");
+    await expect(walkTitle(page)).toHaveText("Harbor");
+  });
+
+  test("a walk being walked goes on from the same stop, and is kept under the account", async ({ page }) => {
+    const { answer } = await asGuest(page);
+    await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).first().click();
+    const stop2 = await walkToStop2(page);
+    await expect.poll(() => guestSession(page).then(saved => saved?.step)).toBe(1);
+    const { run } = await guestSession(page);
+    await answer();
+    await expect(page.getByRole("button", { name: "End", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
+    await expect(page.getByText(stop2).first()).toBeAttached();
+    await expect.poll(() => stored(page, ACCOUNT_WALK)).toMatchObject({ walkId: "esplanade-sunset-loop", step: 1, run: { activityId: run.activityId } });
+    expect(await guestSession(page)).toBeNull(); // moved, not copied: signing out doesn't offer it again
+  });
+
+  test("your own walk, at a stop's arrival card, goes on to its finish as one walk", async ({ page }) => {
+    const { answer } = await asGuest(page, "/", { profile: { customWalks: [harbor] } });
+    await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
+    await page.getByRole("button", { name: /^Start (walk|now)$/ }).click();
+    await page.getByRole("button", { name: "I’m here" }).click();
+    await expect(page.getByRole("button", { name: "Walk to Paul Revere Mall" })).toBeVisible();
+    const { run } = await guestSession(page);
+    await answer();
+    await page.getByRole("button", { name: "Walk to Paul Revere Mall" }).click();
+    await page.getByRole("button", { name: "I’m here" }).click();
+    await page.getByRole("button", { name: "Finish the walk" }).click();
+    await expect.poll(() => stored(page, "routable-profile").then(profile => profile.completions.map(done => done.id))).toEqual([run.activityId]);
+    await expect.poll(() => stored(page, ACCOUNT_WALK)).toBeNull();
+  });
+
+  test("a suggested walk, in no list, stays open", async ({ page }) => {
+    const { answer } = await asGuest(page);
+    await page.getByRole("button", { name: "Pick a place" }).click();
+    await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+    await page.getByRole("button", { name: /^Boston Common On \d+ walks?/ }).first().click();
+    await page.getByRole("region", { name: /^Walks from Boston Common/ }).getByRole("button", { name: /^To / }).first().click();
+    const title = await walkTitle(page).textContent();
+    await answer();
+    await expect(walkTitle(page)).toHaveText(title);
+  });
+
+  test("a walk ended a moment ago still offers Resume, over an older one of the account's", async ({ page }) => {
+    const { answer } = await asGuest(page);
+    await page.evaluate(key => localStorage.setItem(key, JSON.stringify({ walkId: "freedom-trail-lite", step: 1, arrived: false, skipped: [], run: null, at: Date.now() - 3_600_000 })), ACCOUNT_WALK);
+    await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).first().click();
+    await walkToStop2(page);
+    await page.getByRole("button", { name: "End", exact: true }).click();
+    await page.getByRole("button", { name: "End walk", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Resume walk" })).toBeVisible();
+    await answer();
+    await page.getByRole("button", { name: "Resume walk" }).click();
+    await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
+    await expect.poll(() => stored(page, ACCOUNT_WALK)).toMatchObject({ walkId: "esplanade-sunset-loop", step: 1 });
+  });
+
+  test("a walk just finished keeps its finish card", async ({ page }) => {
+    const { app, answer } = await asGuest(page, "/", { profile: { customWalks: [harbor] } });
+    await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
+    await walkToStop2(page);
+    await page.getByRole("button", { name: "I’m here" }).click();
+    await page.getByRole("button", { name: "Finish the walk" }).click();
+    await expect(app).toHaveAttribute("data-walk", "finished");
+    await answer();
+    await expect(app).toHaveAttribute("data-walk", "finished");
+  });
+
+  async function editEsplanade(page) {
+    await page.getByRole("button", { name: "Modify" }).click();
+    await page.getByRole("button", { name: "Remove Public Garden" }).click();
+    await page.getByLabel("Walk name").fill("River and back");
+  }
+  const save = page => page.locator("#sheet .plan-bar button").last();
+
+  test("an edit keeps its stops, name and Undo, and saves to the account", async ({ page }) => {
+    const { sb, answer } = await asGuest(page, "/?walk=esplanade-sunset-loop"); // a link too: it doesn't open over the edit
+    await editEsplanade(page);
+    await answer();
+    await page.waitForTimeout(500); // the link's walk had its chance to open
+    await expect(page.getByLabel("Walk name")).toHaveValue("River and back");
+    await expect(page.getByRole("button", { name: "Remove Public Garden" })).toHaveCount(0);
+    await page.locator("#sheet .plan-bar").getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("button", { name: "Remove Public Garden" })).toHaveCount(1);
+    await page.getByRole("button", { name: "Remove Public Garden" }).click();
+    await save(page).click();
+    await expect(page.getByText("Walk saved.")).toBeVisible();
+    expect((await stored(page, "routable-profile")).customWalks.map(walk => walk.title)).toEqual(["River and back"]);
+    expect(sb.db.activities.map(row => [row.user_id, row.name])).toEqual([["acct-1", "River and back"]]);
+  });
+
+  test("cancelling the edit goes back to the walk it was made from", async ({ page }) => {
+    const { answer } = await asGuest(page);
+    await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).first().click();
+    await editEsplanade(page);
+    await answer();
+    await page.locator("#sheet .plan-bar").getByRole("button", { name: "Cancel" }).click();
+    await expect(walkTitle(page)).toHaveText("Esplanade Sunset Loop");
+  });
+
+  test("Save tapped before the answer finishes once: one walk, one row", async ({ page }) => {
+    const { sb, answer } = await asGuest(page, "/?walk=esplanade-sunset-loop");
+    await editEsplanade(page);
+    const routes = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("routable.googleCalls.v2") ?? "{}").counts?.routes ?? 0);
+    const before = await routes();
+    await save(page).click();
+    await expect(save(page)).toHaveText("Saving…");
+    await answer();
+    await expect(page.getByText("Walk saved.")).toBeVisible();
+    await expect(walkTitle(page)).toHaveText("River and back");
+    const [walk, ...more] = (await stored(page, "routable-profile")).customWalks;
+    expect(more).toEqual([]);
+    expect(sb.db.activities.map(row => row.id)).toEqual([walk.outingId]);
+    await page.waitForTimeout(500);
+    expect(await routes() - before).toBe(1); // a billed call: the guest's planner stops at the row
+  });
+
+  test("the account's own unfinished walk doesn't close the edit", async ({ page }) => {
+    const { answer } = await asGuest(page);
+    await page.evaluate(key => localStorage.setItem(key, JSON.stringify({ walkId: "esplanade-sunset-loop", step: 1, arrived: false, skipped: [], run: null, at: Date.now() })), ACCOUNT_WALK);
+    await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).first().click();
+    await editEsplanade(page);
+    await answer();
+    await expect(page.getByLabel("Walk name")).toHaveValue("River and back");
+    await page.locator("#sheet .plan-bar").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("button", { name: "Resume walk" })).toBeVisible(); // still offered, on its own page
+  });
+
+  test("nothing of another account's comes along", async ({ page }) => {
+    const { answer } = await asGuest(page, "/", { profile: { owner: "acct-2", customWalks: [{ ...harbor, title: "Pier loop" }] } });
+    await page.getByRole("button", { name: /^Pier loop Your walk/ }).click();
+    await page.getByRole("button", { name: "Modify" }).click();
+    await expect(page.getByLabel("Walk name")).toHaveValue(/Pier loop/);
+    await answer();
+    await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
+    await expect(page.getByLabel("Walk name")).toHaveCount(0);
+    await expect(page.locator("main.app")).not.toContainText("Pier loop");
+  });
 
   test("signing in from a guest's Settings still lands on the walks", async ({ page }) => {
     await fakeSupabase(page, { account: fakeUser("acct-1") });

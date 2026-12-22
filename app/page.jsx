@@ -169,10 +169,23 @@ const originAtLoad = ownAddressAtLoad ? window.history.state.origin ?? null : nu
 // The cue a start acted on (analytics spec §7.1, F13): Next up opens its walk as "today", the finish's From here as
 // "from_here", and nothing else opens with those origins, so any other open clears the prompt.
 const PROMPT_OF = { today: "next_up", from_here: "finish_suggestion" };
-function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null, onLinkUsed = () => {}, guestPage }) {
+function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null, onLinkUsed = () => {}, guestOpen }) {
   const [themeChoice, setThemeChoice] = useThemeChoice(); // System / Light / Dark, set in Settings
   const [motionChoice, setMotionChoice] = useMotionChoice(); // System / Less, set in Settings
   const userId = user?.id;
+  // What a guest had open when this account's session answered late (AuthGate): empty for any other start. A guest who was
+  // looking at another account's walks, still kept in this browser, leaves only the page behind.
+  const [carried] = useState(() => {
+    const open = guestOpen.current;
+    return !open.owner || open.owner === userId ? open : { page: open.page, layers: open.layers };
+  });
+  const tookOver = (carried.view ?? "list") !== "list"; // a walk or an edit was open: no link or older walk opens over it
+  const nowOpen = {}; // the same, of this planner, by name
+  const useCarried = (name, initial) => {
+    const state = useState(carried[name] ?? initial);
+    nowOpen[name] = state[0];
+    return state;
+  };
   const [mapFailed, setMapFailed] = useState(false); // Google Maps broke: show the built-in map
   const [routeCatalog, setWalks] = useState(fallbackWalks);
   const [catalogIds, setCatalogIds] = useState(null); // every catalogue walk's id, out-of-season ones too; null until loaded
@@ -180,10 +193,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const rankedWalks = useMemo(() => rankSharedWalks(routeCatalog, sharedRoutes), [routeCatalog, sharedRoutes]);
   const popularityRequest = useRef(0);
   const [walksStatus, setWalksStatus] = useState(LOADING_WALKS);
-  const [selectedWalkId, setSelectedWalkId] = useState(null);
-  const [selectedCompletionId, setSelectedCompletionId] = useState(null);
+  const [selectedWalkId, setSelectedWalkId] = useCarried("selectedWalkId", null);
+  const [selectedCompletionId, setSelectedCompletionId] = useCarried("selectedCompletionId", null);
   const [filters, setFilters] = useState(emptyFilters); // one set of filters for the list and the map
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useCarried("selected", null);
   // Location is off until you ask for it: the locate button on the map (follow me), or doing a walk (turn-by-turn
   // follows you). It's kept in memory only while one of those is on, never stored or sent anywhere.
   const [following, setFollowing] = useState(false);
@@ -191,18 +204,18 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [accuracy, setAccuracy] = useState(null); // meters, from the same fix as location
   const [motion, setMotion] = useState(null); // { course, speed, at } from the same fix: the walking camera's direction
   const [locationStatus, setLocationStatus] = useState("");
-  const [step, setStep] = useState(null);
-  const [arrived, setArrived] = useState(false); // at stop `step` (the arrival card is up), not yet walking on
-  const [skipped, setSkipped] = useState([]); // stop indexes passed by with Skip this stop (never counted as visited)
+  const [step, setStep] = useCarried("step", null);
+  const [arrived, setArrived] = useCarried("arrived", false); // at stop `step` (the arrival card is up), not yet walking on
+  const [skipped, setSkipped] = useCarried("skipped", []); // stop indexes passed by with Skip this stop (never counted as visited)
   const [skipToast, setSkipToast] = useState(null); // { at, key }: "Skipped … · Undo"
   const [showHowTo, setShowHowTo] = useState(false); // "How a walk works", from the ? and the walk page's link
-  const [firstWalk, setFirstWalk] = useState(false); // this walk is the first on this device: one-line hints in place
+  const [firstWalk, setFirstWalk] = useCarried("firstWalk", false); // this walk is the first on this device: one-line hints in place
   const [sheetPeek, setSheetPeek] = useState(false); // while walking or at a stop: the card dragged down to a slim strip
-  const [complete, setComplete] = useState(false);
-  const [finishMilestone, setFinishMilestone] = useState(null);
+  const [complete, setComplete] = useCarried("complete", false);
+  const [finishMilestone, setFinishMilestone] = useCarried("finishMilestone", null);
   const [daySheetFor, setDaySheetFor] = useState(null); // walk id: "Pick a day" is open for it
   const [listSheetFor, setListSheetFor] = useState(null); // walk id: "Add to a list" is open for it
-  const walkRun = useRef(null);
+  const walkRun = useRef(carried.run ?? null);
   const [profile, setProfile] = useState(emptyProfile); // name, finished plans, ranking, saved plans (this browser)
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [accountName, setAccountName] = useState(null);
@@ -212,13 +225,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [nameError, setNameError] = useState("");
   const signupName = user?.user_metadata?.display_name;
   const displayName = userId ? accountName || (typeof signupName === "string" && signupName.trim()) || "You" : guestDisplayName(profile.name);
-  const [showProfile, setShowProfile] = useState(guestPage.current === "profile");
-  const [showSettings, setShowSettings] = useState(guestPage.current === "settings");
-  const [showLog, setShowLog] = useState(guestPage.current === "log");
+  const [showProfile, setShowProfile] = useState(carried.page === "profile");
+  const [showSettings, setShowSettings] = useState(carried.page === "settings");
+  const [showLog, setShowLog] = useState(carried.page === "log");
   // Friends: a signed-in account only (guests and anonymous sessions have no one to share with)
   const signedIn = supabaseReady && Boolean(userId);
   const social = useSocial(feedOn && signedIn ? client : null, feedOn && signedIn ? userId : null); // off: no share button, no Friends scope
-  const [showFeed, setShowFeed] = useState(guestPage.current === "feed");
+  const [showFeed, setShowFeed] = useState(carried.page === "feed");
   const [shareFor, setShareFor] = useState(null); // { walk, completion }: the share sheet is open
   const [replayFor, setReplayFor] = useState(null); // a completion id: Journey Replay is open
   // the replay's code, when the button hasn't fetched it yet; a failed fetch makes a new one, as lazy() keeps its failure
@@ -235,7 +248,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     return () => { stale = true; };
   }, [friendsScope, client, userId, social.friendships]);
   const friendWalks = useMemo(() => friendShares.map(shareToWalk), [friendShares]);
-  const [draftPlaces, setDraftPlaces] = useState([]);
+  const [draftPlaces, setDraftPlaces] = useCarried("draftPlaces", []);
   const [savingOuting, setSavingOuting] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState(null);
   const [planNotice, setPlanNotice] = useState("");
@@ -246,18 +259,18 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [deletion, setDeletion] = useState({}); // { [record]: "busy" or "failed" }: only that record's own page shows it
   const returnTo = useRef(null); // "profile" when Profile opened the walk that's showing
   const [placeProfile, setPlaceProfile] = useState(null); // { placeId, fallback } for the place card   // shown on the plan right after saving it
-  const savedOuting = useRef(null);
+  const [savedOuting] = useState(() => carried.savedOuting ?? { current: null }); // { key, id }: the row Save walk made
   const [building, setBuilding] = useState(false);
   const [justMade, setJustMade] = useState(null); // { id, at }: the walk just built, whose line draws itself on the map
   const [routeError, setRouteError] = useState("");
-  const [view, setView] = useState("list"); // sheet shows: "list" of walks, one plan's "detail", or the plan "edit"or
-  const [forkOf, setForkOf] = useState(null);    // { heading } for the editor
-  const [draftTitle, setDraftTitle] = useState("");
-  const [editHistory, setEditHistory] = useState([]); // earlier drafts, newest last: Undo steps back one change
-  const [editStart, setEditStart] = useState(null);   // what the editor opened with, to tell a real edit from none
+  const [view, setView] = useCarried("view", "list"); // sheet shows: "list" of walks, one plan's "detail", or the plan "edit"or
+  const [forkOf, setForkOf] = useCarried("forkOf", null);    // { heading } for the editor
+  const [draftTitle, setDraftTitle] = useCarried("draftTitle", "");
+  const [editHistory, setEditHistory] = useCarried("editHistory", []); // earlier drafts, newest last: Undo steps back one change
+  const [editStart, setEditStart] = useCarried("editStart", null);   // what the editor opened with, to tell a real edit from none
   const [mapPicking, setMapPicking] = useState(false); // "Pick on the map": a prompt over the map until a place is added or Done
   const [discarded, setDiscarded] = useState(null);   // a cancelled draft with changes, for "Edits discarded · Undo"
-  const [editFrom, setEditFrom] = useState("list");
+  const [editFrom, setEditFrom] = useCarried("editFrom", "list");
   // In-app directions: where to, how, and the result. Your location is used for the request only, never stored.
   const [dirTarget, setDirTarget] = useState(null);        // { name, point, placeId? }
   const [dirMode, setDirMode] = useState("WALKING");
@@ -281,9 +294,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const suggestData = useMemo(() => buildSuggestData(catalogWalks), [catalogWalks]);
   // "Add a stop" in the editor: stops from our walks a short walk from the draft
   const customWalks = useMemo(() => profile.customWalks.map(item => withExcursionCardMeta(item, catalogWalks)), [profile.customWalks, catalogWalks]);
-  const [linkShare, setLinkShare] = useState(null); // a walk someone sent you by link, as loaded
-  const [previewWalk, setPreviewWalk] = useState(null); // a Start here route opened without saving it
-  const allWalks = useMemo(() => [...catalogWalks, ...customWalks, ...friendWalks, ...(previewWalk ? [previewWalk] : [])], [catalogWalks, customWalks, friendWalks, previewWalk]);
+  const [linkShare, setLinkShare] = useCarried("linkShare", null); // a walk someone sent you by link, as loaded
+  const [preview, setPreviewWalk] = useState(carried.walk ?? null); // a Start here route opened without saving it; carried: the open walk, until the lists have it
+  const listedWalks = useMemo(() => [...catalogWalks, ...customWalks, ...friendWalks], [catalogWalks, customWalks, friendWalks]);
+  const previewWalk = listedWalks.some(item => item.id === preview?.id) ? null : preview; // never twice: the map draws each walk it's given
+  const allWalks = useMemo(() => previewWalk ? [...listedWalks, previewWalk] : listedWalks, [listedWalks, previewWalk]);
   // Catalog walks get every filter; your own plans only the search (they have no category/tags).
   // Favorites: walks you've hearted (this browser). The Favorites tab narrows the list and the map to them.
   const [listTab, setListTab] = useState("all");
@@ -488,7 +503,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setShowProfile(page === "profile"); setShowFeed(page === "feed"); setShowSettings(page === "settings"); setShowLog(page === "log");
   }, []);
   const openPage = showLog ? "log" : showProfile ? "profile" : showFeed ? "feed" : showSettings ? "settings" : null;
-  useEffect(() => { guestPage.current = user ? null : openPage; }, [guestPage, user, openPage]);
   const closeProfile = useCallback(() => setShowProfile(false), []);
   const closeSettings = useCallback(() => setShowSettings(false), []);
   const [usageOpen, setUsageOpen] = useState(false); // Settings opened from the first-launch line: its row opens
@@ -769,7 +783,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   };
   // A walk shared by link (?share=<uuid>): open it as a preview anyone can walk, signed in or not. It's read through
   // walk_share_by_link only; a stopped share comes back empty and says so.
-  const shareHandled = useRef(false);
+  const shareHandled = useRef(tookOver);
   useEffect(() => {
     const id = link?.share;
     if (!id || !supabaseReady || shareHandled.current) return;
@@ -862,7 +876,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // reloaded) opens it from your profile (D3): a custom walk, a friend's walk saved for later, a logged walk. Signed in
   // on a fresh browser, your walks are only in the account until its first pull lands, so an id that isn't here yet
   // waits for that pull (or for it to give up) before it's called a mismatch (D6).
-  const linkHandled = useRef(false);
+  const linkHandled = useRef(tookOver);
   const [linkWaiting, setLinkWaiting] = useState(false); // the list says so while it waits (L1)
   useEffect(() => {
     if (linkHandled.current || walksStatus === LOADING_WALKS || !profileLoaded) return;
@@ -900,10 +914,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }, [sync.state]);
   // Where the walk on screen was opened from, for walk_started.origin: feed, catalogue, suggestion, from_here, saved, today, link, made.
   // The walk log (walk_events) isn't written any more (wiring commit 9): usage data has the starts and ends, and obeys Off.
-  const walkOrigin = useRef("catalogue");
+  const walkOrigin = useRef(carried.origin ?? "catalogue");
   // the origin a walk saved from the editor starts with: the Feed's Walk this keeps the friend's post as its cue; any
   // other way into the editor clears it, and the walk is one you made (decision 3; the lead, 20 Dec)
-  const editOrigin = useRef(null);
+  const editOrigin = useRef(carried.editOrigin ?? null);
   const updateProfile = change => setProfile(old => ({ ...old, ...(typeof change === "function" ? change(old) : change) }));
   // Usage data (lib/analytics.mjs). A walk's id always goes through analyticsWalkId: no time or place id in it.
   const trackWalk = (name, walkItem, props) => {
@@ -1271,7 +1285,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Ending keeps where you were, so Resume (the toast, then a line on the walk page) brings it back as it was.
   // It's dropped when you start a walk (this one or another: one walk at a time) or finish it. Opening other walks
   // keeps it, so it's still there on its own page and after a reload.
-  const [ended, setEnded] = useState(null); // { walkId, step, arrived, run, at }
+  const [ended, setEnded] = useCarried("ended", null); // { walkId, step, arrived, run, at }
   const endedHere = ended && walk?.id === ended.walkId && step === null && !complete && view === "detail" ? ended : null;
   // A walk that isn't in the catalogue or your walks (a suggestion, a friend's link) is kept whole, so it can come back
   const keptWith = item => catalogWalks.some(other => other.id === item.id) || customWalks.some(other => other.id === item.id)
@@ -1303,11 +1317,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // A reload or a killed tab mid-walk comes back to that walk's page with Resume, never a fresh start.
   // The walk is kept on this phone per account; it's cleared on finish or when no walk is in progress.
   const sessionKey = walkSessionKey(userId);
-  const pendingSession = useRef(undefined); // undefined: not read yet; null: nothing to restore
+  const pendingSession = useRef(carried.step == null ? undefined : null); // undefined: not read yet; null: nothing to restore
   useEffect(() => {
     if (pendingSession.current === undefined) pendingSession.current = loadWalkSession(sessionKey);
     const saved = pendingSession.current;
     if (!saved) return;
+    if (ended?.at > saved.at) { pendingSession.current = null; return; } // carried over, and newer than the account's own
     const known = allWalks.find(item => item.id === saved.walkId);
     const savedWalk = known ?? (saved.walk ? restoredWalk(saved.walk) : null);
     const forget = () => { pendingSession.current = null; saveWalkSession(sessionKey, null); };
@@ -1318,6 +1333,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setEnded({ ...saved, restored: true }); // kept either way: Resume is on its page even when a link opens another walk first
     if (saved.run) analytics.track("walk_resume_offered", { walk_session: saved.run.activityId, where: "reload" });
     // a reload on the walk's own link (?walk=) is the same walk: still offer it back; a link to another walk wins
+    if (tookOver) return;
     const linked = selectedWalkId ?? linkAtLoad.current;
     if (linked && linked !== saved.walkId) return;
     if (!linked && view !== "list") return;
@@ -2142,6 +2158,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     }
   }
 
+  const gone = useRef(false); // the account's planner took over mid-save: it finishes it (see guestOpen)
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
   // One "Save walk": saves the outing to Supabase (when it's set up), then builds the walking route,
   // keeps the plan on this device and opens it. Without Supabase it still saves locally.
   async function savePlan() {
@@ -2153,19 +2171,24 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     let outingId = null;
     if (supabaseReady && placeIds.every(Boolean)) {
       const key = `${draftTitle.trim()}|${placeIds.join(",")}`;
-      if (savedOuting.current?.key !== key) { // don't save twice if only the route step failed and they retry
-        setSavingOuting(true);
-        try {
-          savedOuting.current = { key, id: await saveOuting(draftTitle, placeIds) };
-        } catch (error) {
-          setSaveFeedback({ error: true, message: friendlyError(error, "Couldn’t save the walk. Try again.") });
-          trackError("save", "editor");
-          return;
-        } finally {
-          setSavingOuting(false);
-        }
+      // don't save twice if only the route step failed and they retry. The id is a promise until it's here, so a save the
+      // guest started is waited for by the account's planner, not made again
+      if (savedOuting.current?.key !== key) savedOuting.current = { key, id: saveOuting(draftTitle, placeIds) };
+      const row = savedOuting.current;
+      setSavingOuting(true);
+      try {
+        row.id = await row.id;
+      } catch (error) {
+        savedOuting.current = null;
+        if (gone.current) return;
+        setSaveFeedback({ error: true, message: friendlyError(error, "Couldn’t save the walk. Try again.") });
+        trackError("save", "editor");
+        return;
+      } finally {
+        setSavingOuting(false);
       }
-      outingId = savedOuting.current.id; // the walk keeps its row's id, so Delete removes exactly that row
+      if (gone.current) return;
+      outingId = row.id; // the walk keeps its row's id, so Delete removes exactly that row
       notice = "Walk saved.";
     }
     const stopCount = draftPlaces.length;
@@ -2194,6 +2217,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         route = { path: stops.map(stop => stop.point), warnings: [] };
         routeNote = " Walking route unavailable right now, so the map shows straight lines.";
       }
+      if (gone.current) return false;
       const saved = {
         ...route, id: `custom:${crypto.randomUUID()}`, title: draftTitle.trim(), area: "Your walk", category: "Custom walk",
         // outingId always set (null: kept on this device only), so Delete never looks for a row it never made
@@ -2308,7 +2332,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }, [linkWaiting, movedOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const replayOver = useRef(0); // how many of those layers the replay opened on top of: they wait until it closes
   if (!replayFor) replayOver.current = above.length;
-  const pushedLayers = useRef(0);
+  const pushedLayers = useRef(carried.layers ?? 0); // the guest's entries are ours now: Back closes what they opened
   const ignorePop = useRef(false);
   const closeTopLayer = useRef(null);
   const layerHref = useRef(null);
@@ -2365,6 +2389,18 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       window.history.replaceState(entryState(), "", href); // another walk at the same depth
     }
   }, [layers, view, selectedWalkId]);
+  // Late sign-in (AuthGate): a guest's planner leaves what's open for the account's, which starts from it. Directions close
+  // to the walk they came from (their route is still loading, or stale); a walk edited with friends is saved for the group.
+  useEffect(() => {
+    guestOpen.current = user ? {} : { ...nowOpen, walk, owner: profile.owner, page: openPage, layers: pushedLayers.current,
+      view: view === "directions" ? (dirFrom === "directions" ? "list" : dirFrom) : lobby ? "list" : view,
+      run: walkRun.current, origin: walkOrigin.current, editOrigin: editOrigin.current, savedOuting, saving: savingOuting || building };
+  });
+  useEffect(() => {
+    if (tookOver) onLinkUsed(userId);
+    if (carried.step != null || carried.ended) saveWalkSession(walkSessionKey(null), null); // the account's now, not the next guest's
+    if (carried.saving) { carried.saving = false; void savePlan(); } // once: Strict Mode runs this twice
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <main className="app" data-walk={walkPhase ?? undefined} data-sheet={peeking ? "peek" : undefined} data-page={openPage ?? undefined}>
     {/* keyboard: the first Tab stop jumps past the map's controls to the walks */}
