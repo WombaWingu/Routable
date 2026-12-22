@@ -1,0 +1,64 @@
+# Google: what's billed, what we count, what we may keep
+
+Prices read from Google's list on 22 December 2026. **Everything below is an estimate from our own counting. Nobody has compared it with a Google invoice.**
+
+| Call | Our name | Per 1,000 | Free each month | When we make it |
+|---|---|---|---|---|
+| Dynamic map | `maps` | $7 | 10,000 | The app opens; a late sign-in builds it again; Log a past walk, once opened |
+| Place details with reviews | `details` | $25 | 1,000 | A place page is opened |
+| Place details, id and photos only | `ids` | free | no limit | Before a photo |
+| Photo | `photos` | $7 | 1,000 | List cards (12 at most per load), place pages |
+| Nearby search | `nearby` | $32 | 5,000 | "Search this area", and building a walk; 4 at most per tap |
+| Autocomplete | `autocomplete` | $2.83 | 10,000 | Typing in search |
+| Directions | `routes` | $5 | 10,000 | A walk's legs, and New directions, once per tap |
+
+A details call is billed at the dearest field it asks for. Reviews make ours $25; without reviews and the summary it would be $20.
+
+**What runs out first:** photos and details, with 1,000 free a month each. Twelve card photos per open means about 83 opens of the list a month before photos cost money.
+
+## Per journey, counted with the mock (22 December)
+
+Each also costs one map load, $0.007, which the mock doesn't draw. `e2e/budget.spec.mjs` fails if a journey goes over its ceiling.
+
+| Journey | Paid calls | About | Ceiling |
+|---|---|---|---|
+| Open the app, scroll the whole list | 12 photos | $0.084 | $0.09 |
+| Open a walk | 1 photo | $0.007 | $0.15 |
+| Walk it, start to finish | 4 photos, 3 directions | $0.043 | $0.15 |
+| Move or zoom the map; Feed; Me | none | $0 | $0 |
+
+So one person who browses, opens a walk and walks it costs about 14 cents once the free allowance is gone. Six tenths of that is photos on the list. Place pages (details, $0.025 each) come on top.
+
+`lib/api-budget.mjs` counts each call before it goes out. In development it also stops at a small number per tab. In production it only counts: **limits there are Google Cloud's quotas and budget alerts, which the founder sets.**
+
+Switches, by redeploying: `NEXT_PUBLIC_GOOGLE_DISCOVERY=off` (no nearby search), `NEXT_PUBLIC_GOOGLE_PHOTOS=off` (route drawings in place of photos).
+
+## Rules
+
+- Nothing is asked on theme change, or on opening Feed or Me. Scrolling the list loads card photos, up to the 12. Off route never asks by itself: New directions is a tap.
+- Moving or zooming the map never asks. "Search this area" does, once per spot.
+- A new kind of call needs a price in `PRICE_USD`, a cap in `DEV_CAPS` and a line in the budget test. The usage-data tests check the prices match the database's.
+
+## What we may keep: open question for the founder (R12)
+
+Read from Google's terms and policies on 22 December. **This is an engineer's reading. Someone qualified should confirm it before a public launch.**
+
+| Kept today | The rule, as we read it |
+|---|---|
+| Place ids | Fine, for as long as we like |
+| Stops' positions (`routes.json`, finished walks) | 30 days at most, if they came from Google |
+| Opening hours, price level, type (`routes.json`) | Not to be stored |
+| The route's line | Not addressed directly; caching only where expressly allowed |
+| Photos | Never stored by us. Good |
+| Google's data on our own fallback map | Not to be used with a map that isn't Google's |
+| "Google Maps" credit where Google's data shows without its map | Needed |
+
+`public/routes.json` holds 65 walks whose stops carry positions, hours, price level and type. Three ways out:
+
+1. **Our own facts.** Positions, hours and prices gathered by us or from open data (OpenStreetMap, the City), keeping Google's place id as the key. Slowest, and cleanest. It fits the `place_facts` table the recommender needs anyway. **Recommended.**
+2. **Ask when it's opened.** Hours and price from Google each time. Accurate, about $0.02 a stop, and nothing works offline.
+3. **Google's written permission**, or advice that this use is fine.
+
+Until then: don't add new Google fields to stored data.
+
+Sources: [pricing](https://developers.google.com/maps/billing-and-pricing/pricing), [Places fields and tiers](https://developers.google.com/maps/billing-and-pricing/sku-details), [Places policies](https://developers.google.com/maps/documentation/places/web-service/policies), [service terms](https://cloud.google.com/maps-platform/terms/maps-service-terms).

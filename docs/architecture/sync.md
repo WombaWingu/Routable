@@ -1,0 +1,42 @@
+# How two devices agree
+
+## Today: the whole profile (row mode, live)
+
+`localStorage["routable-profile"]` and the account's one `profile_state` row are merged whole by `mergeProfiles` (`lib/profile-sync.mjs`): when the app opens, when it comes back to the front, when the signal returns, and before each save. Walks are joined by id. Deletes travel as a list (`removed`) and "Delete my walk history" as a time (`resetAt`).
+
+Good enough for one person with one phone. Its limits are why it's being replaced: the newest device clock wins, two edits to one list keep one of them, and two saves at the same moment can drop one.
+
+## Prepared: one record per thing (item mode)
+
+Behind `NEXT_PUBLIC_ITEM_SYNC=on` and migration `20261219190000_profile_items`. Full design: `docs/designs/2026-12-19-p0-sync-foundation.md`.
+
+```
+you change something ─► lib/items.mjs      which records changed
+                     ─► lib/item-store.mjs written to this browser, marked "to send"
+                     ─► lib/sync.mjs       pull what's new ─► send ours ─► settle each answer
+                                           put_profile_items (database, checks the version)
+```
+
+- **The server numbers every change** from one sequence. Device clocks decide nothing.
+- **A write says which version it was based on.** If someone else got there first, the server sends its row back, the device merges once (`merge3`) and tries again. List members are merged one by one, so both additions stay.
+- **Pull is "everything after number N"**, 500 at a time. **Send is** up to 100 records or 512 KB, in the order they were changed.
+- **A delete is a state of the record**, not a missing row, so an old phone can't bring it back.
+- **Trying again:** after 1, 4, 10, 30, then every 60 seconds, with the signal, and when the app comes to the front. A record the server refuses for good is set aside and named, and never blocks the rest.
+- **Limits per account:** 5,000 things, 10 MB. A person walking daily for ten years stays under both.
+
+**What people see** (`DESIGN.md` has the words): nothing while it works. "Still saving to your account" after 3 seconds, a line when offline or after three failures, and which walks haven't reached the account if they try to sign out. No percentages, no sync screen.
+
+**First open after the switch:** the account's old profile and this browser's are turned into records once (`lib/legacy-import.mjs`), then the browser's old copy goes. The old account row stays readable for 90 days as a backup.
+
+## Why not something else
+
+| Rejected | Because |
+|---|---|
+| A version number on the whole profile | Two phones offline for a day would still clash on everything |
+| Merging in the database | The merge rules would exist twice, in two languages |
+| A log of events | Much more to build and to delete from, for one person's walks |
+| Live updates (websockets) | A second phone is opened, not watched. Pull on return is enough. Shared walks do use them |
+
+## Tested by
+
+`supabase/tests/interleave` runs four clash cases in 90 orders each; `supabase/pg17` runs two real connections on Postgres 17; `supabase/tests/saved` runs several devices against the real functions; `e2e/sync.items` runs the app. **Not yet done:** two real devices on the real service.
