@@ -15,6 +15,7 @@ import { DEFAULT_PROFILE_AVATARS, avatarRefusal, isPresetAvatar, presetAvatarPat
 import { RoutePicture } from "./your-map";
 import { ComingUp, Photographs, YourBoston } from "./your-boston";
 import { FINDS } from "../lib/walk-content.mjs";
+import { endedAs, endedEarly, factsOf } from "../lib/walk-record.mjs";
 import { loadFound } from "../lib/finds.mjs";
 import { loadWalkPhotos } from "../lib/stop-photos.mjs";
 import { canReplay } from "../lib/replay.mjs";
@@ -143,7 +144,6 @@ export function walkedOn(iso) {
   const d = new Date(iso);
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
 }
-const timeLabel = min => min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
 const round1 = n => Math.round(n * 10) / 10;
 
 // ---------- "Which walk was better?" ----------
@@ -190,17 +190,17 @@ export function RankPrompt({ newId, ranking, titleOf, onDone }) {
 
 // ---------- Me ----------
 const FIRST = 8; // journeys on the page before "Earlier walks"
-const facts = c => [`${round1(c.miles)} mi route`, `${c.walked?.length ?? c.stops} ${(c.walked?.length ?? c.stops) === 1 ? "stop" : "stops"}`, `about ${timeLabel(c.minutes)}`,
+const facts = c => [factsOf(c),
   c.priceCategory && (c.priceCategory === "FREE" ? "free" : c.priceCategory),
   Number.isFinite(c.peopleWith) && (c.peopleWith === 0 ? "solo" : `with ${c.peopleWith} ${c.peopleWith === 1 ? "person" : "people"}`)].filter(Boolean).join(" · ");
 
 /** One finished walk: its picture, its name, its day, and a way to live it again. */
 function Journey({ item: c, walk, place, shared, onOpen, onReplay }) {
   return <article className="activity activity-open">
-    <div className="activity-map"><RoutePicture path={c.path} stops={walk?.stops}/></div>
+    <div className="activity-map"><RoutePicture path={c.path} stops={c.walked ?? walk?.stops}/></div>
     <header>
       <div>
-        <small>{dayLabel(c.completedAt)} · {c.area}{c.category === "Logged excursion" && " · Logged by hand"}{shared !== undefined && ` · ${shared ? sharedWith(shared) : "Only me"}`}</small>
+        <small>{dayLabel(c.completedAt)} · {c.area}{c.category === "Logged excursion" && " · Logged by hand"}{endedEarly(c) && ` · ${endedAs(c)}`}{shared !== undefined && ` · ${shared ? sharedWith(shared) : "Only me"}`}</small>
         {/* the title is the real button; its ::after stretches over the card, so screen readers keep the card's content */}
         <h3><button type="button" className="activity-link" onClick={onOpen}>{c.title}</button></h3>
       </div>
@@ -210,7 +210,7 @@ function Journey({ item: c, walk, place, shared, onOpen, onReplay }) {
     {c.comments && <p className="activity-comments">{c.comments}</p>}
     <ActivityPhotos paths={c.photoPaths} activityId={c.activityId} title={c.title}/>
     {onReplay && canReplay(c, walk) && <div className="activity-replay">
-      <ReplayButton walk={{ path: c.path, stops: walk?.stops ?? [] }} name={c.title} onReplay={onReplay}/>
+      <ReplayButton walk={{ path: c.path, stops: c.walked ?? walk?.stops ?? [] }} name={c.title} onReplay={onReplay}/>
     </div>}
   </article>;
 }
@@ -293,7 +293,7 @@ function Months({ completions }) {
     return Array.from({ length: 6 }, (_, i) => {
       const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
       const inMonth = completions.filter(c => { const t = new Date(c.completedAt); return t.getFullYear() === d.getFullYear() && t.getMonth() === d.getMonth(); });
-      return { label: d.toLocaleDateString("en-US", { month: "short" }), miles: round1(inMonth.reduce((sum, c) => sum + c.miles, 0)), walks: inMonth.length };
+      return { label: d.toLocaleDateString("en-US", { month: "short" }), miles: round1(inMonth.reduce((sum, c) => sum + (c.miles ?? 0), 0)), walks: inMonth.length };
     });
   }, [completions]);
   const most = Math.max(1, ...months.map(m => m.miles)), now = months.at(-1);

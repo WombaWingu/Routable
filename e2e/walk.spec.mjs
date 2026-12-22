@@ -140,9 +140,16 @@ for (const [width, textSize] of [[390, 100], [320, 100], [390, 150], [320, 200]]
   await page.goto("/?walk=esplanade-sunset-loop");
   await page.getByRole("button", { name: "Start walk" }).click();
   await page.getByRole("button", { name: "I’m here" }).click();
+  // changed with the approved ending: the toast is on the walk's page, after its finish card, and names the last stop you
+  // reached; it named the one you were still walking to
   await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.getByRole("button", { name: "I’m here" }).click();
+  await page.getByRole("button", { name: /^Walk to / }).click();
   await page.getByRole("button", { name: "End", exact: true }).click();
   await page.getByRole("button", { name: "End walk", exact: true }).click();
+  await expect(page.locator(".finish h2")).toHaveText("You walked to Charles River Esplanade");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.locator('.route-card[data-walk="esplanade-sunset-loop"]').click();
   const text = page.locator(".arrival-toast span");
   await expect(text).toHaveText("Walk ended at Charles River Esplanade");
   const fits = await text.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1);
@@ -167,8 +174,8 @@ for (const hour of [7, 22]) test(`Saturday ${String(hour).padStart(2, "0")}:00: 
 // that's open now and shuts before you'd arrive. At noon on the pinned Saturday; the second stop is about 50 minutes on.
 const daily = (from, to) => ({ periods: Array.from({ length: 7 }, (_, day) => ({ open: { day, hour: from[0], minute: from[1] }, close: { day, hour: to[0], minute: to[1] } })) });
 for (const [what, hours, says, never] of [
-  ["open now but shut by then", daily([8, 0], [12, 30]), "Corner Museum will be closed by the time you get there.", "closed right now"],
-  ["closed now", daily([17, 0], [20, 0]), "Corner Museum is closed right now.", "by the time you get there"],
+  ["open now but shut by then", daily([8, 0], [12, 30]), "Corner Museum closes at 12:30 pm, before you’d get there.", "closed right now"],
+  ["closed now", daily([17, 0], [20, 0]), "Corner Museum is closed right now.", "before you’d get there"],
 ]) test(`L3: a stop that's ${what} is said to be just that`, async ({ page }) => {
   await page.clock.setFixedTime(saturdayAt(12)); // its own noon, whatever hour the rest of the suite is run at
   const stops = [{ id: "a", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] },

@@ -333,7 +333,7 @@ test("P1 privacy: across a share link, its heart, a planned day, a custom walk a
   await page.getByRole("button", { name: /^I’m here$/ }).click();
   await page.getByRole("button", { name: "End", exact: true }).click();
   await page.getByRole("button", { name: "End walk", exact: true }).click();
-  await page.getByRole("button", { name: "All walks" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();                       // its finish card: a stop was reached
   // a logged past walk with a name that must never leave
   await nav(page).getByRole("button", { name: "Me" }).click();
   await page.getByRole("button", { name: "Log a past walk" }).click();
@@ -359,7 +359,8 @@ test("P1 privacy: across a share link, its heart, a planned day, a custom walk a
   }
   for (const event of events) for (const [key, value] of Object.entries(event.props)) {
     if (typeof value === "string") {
-      expect(value, `${event.name}.${key}`).not.toMatch(/\d\.\d|\d:\d\d|\d{10}|\s/);
+      // a random id can hold ten digits in a row (it did, 21 Dec 2026); it's no clock, so it's checked for being an id instead
+      if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value)) expect(value, `${event.name}.${key}`).not.toMatch(/\d\.\d|\d:\d\d|\d{10}|\s/);
       expect(value.length, `${event.name}.${key}`).toBeLessThanOrEqual(64);
     } else expect(["number", "boolean"]).toContain(typeof value);
   }

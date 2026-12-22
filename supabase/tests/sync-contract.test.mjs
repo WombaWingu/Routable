@@ -5,6 +5,7 @@
 // Not covered here: two connections at once (PGlite has one; supabase/pg17, `npm run test:pg17`), Auth itself, Storage's own API.
 import { webcrypto } from "node:crypto";
 import { boot, ok } from "./pglite.mjs";
+import { memoryStorage, postgrestOver } from "./postgrest.mjs";
 import { createItemStore } from "../../lib/item-store.mjs";
 import { createSync } from "../../lib/sync.mjs";
 import { explodeLegacy, kindOf, same as eq } from "../../lib/items.mjs";
@@ -19,76 +20,7 @@ async function newUser({ anonymous = false } = {}) {
   await db.query(`insert into auth.users (id, is_anonymous) values ($1, $2)`, [id, anonymous]);
   return id;
 }
-function memoryStorage() {
-  const m = new Map();
-  return { get length() { return m.size; }, key: i => [...m.keys()][i] ?? null, getItem: k => (m.has(k) ? m.get(k) : null),
-    setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) };
-}
-
-// ---- a PostgREST stand-in: one transaction per request, the role and the JWT's claims as PostgREST sets them -------------
-// session: { user, anonymous } — anonymous is the token's claim, which stays stale until the session is refreshed.
-async function asSession(session, sql, params) {
-  const claims = session.user ? { sub: session.user, role: "authenticated", is_anonymous: session.anonymous } : { role: "anon" };
-  await db.exec("begin");
-  try {
-    await db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)]);
-    await db.exec(`set local role ${session.user ? "authenticated" : "anon"}`);
-    const r = await db.query(sql, params);
-    await db.exec("commit");
-    return r;
-  } catch (e) { await db.exec("rollback"); throw e; }
-}
-const CAST = { events: "jsonb", items: "jsonb", seen_reset: "bigint", p_install: "uuid", p_token: "text", p_walks: "uuid[]", p_saved: "boolean" };
-const SETOF = new Set(["put_profile_items"]);
-const plain = v => JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? Number(x) : x)));
-function postgrest(session) {
-  const client = { session, log: [], before: null, drop: null };
-  async function run(what, sql, params, shape) {
-    await client.before?.(what);
-    let r;
-    try { r = await asSession(session, sql, params); } catch (e) {
-      client.log.push({ what, error: e.message });
-      return { data: null, error: { message: e.message, code: e.code }, status: e.code === "42501" ? 403 : 400 };
-    }
-    const data = shape(plain(r.rows));
-    client.log.push({ what, outcomes: what === "put_profile_items" ? data.map(x => x.outcome) : undefined });
-    if (client.drop === what) { client.drop = null; return { data: null, error: { message: "TypeError: Failed to fetch" }, status: 0 }; }   // it ran; the answer was lost
-    return { data, error: null, status: 200 };
-  }
-  client.rpc = (name, args = {}) => {
-    const keys = Object.keys(args);
-    const params = keys.map(k => (args[k] == null ? null : CAST[k] === "jsonb" ? JSON.stringify(args[k]) : CAST[k] === "uuid[]" ? `{${args[k].join(",")}}` : args[k]));
-    const call = `public.${name}(${keys.map((k, i) => `${k} => $${i + 1}::${CAST[k]}`).join(", ")})`;
-    // like supabase-js: a builder that runs when awaited and has only then (P5-1)
-    return { then: (res, rej) => run(name, SETOF.has(name) ? `select * from ${call}` : `select ${call} as r`, params, rows => (SETOF.has(name) ? rows : rows[0]?.r ?? null)).then(res, rej) };
-  };
-  client.from = table => {
-    const q = { where: [], params: [], order: "", limit: "" };
-    const b = {
-      select: cols => ((q.cols = cols), b),
-      eq: (c, v) => (q.params.push(v), q.where.push(`${c} = $${q.params.length}`), b),
-      gt: (c, v) => (q.params.push(v), q.where.push(`${c} > $${q.params.length}`), b),
-      order: (c, { ascending = true } = {}) => ((q.order = ` order by ${c} ${ascending ? "asc" : "desc"}`), b),
-      limit: n => ((q.limit = ` limit ${Number(n)}`), b),
-      maybeSingle: () => ((q.single = true), b),
-      upsert: (rows, { onConflict, ignoreDuplicates }) => ((q.upsert = { rows, onConflict, ignoreDuplicates }), b),
-      then(resolve, reject) {
-        if (q.upsert) {
-          const cols = Object.keys(q.upsert.rows[0]).join(", ");
-          if (!q.upsert.ignoreDuplicates) throw new Error("the device only upserts with ignoreDuplicates");
-          return run(table, `insert into public.${table} (${cols}) select ${cols} from jsonb_populate_recordset(null::public.${table}, $1::jsonb)
-            on conflict (${q.upsert.onConflict}) do nothing`, [JSON.stringify(q.upsert.rows)], () => null).then(resolve, reject);
-        }
-        const where = q.where.length ? ` where ${q.where.join(" and ")}` : "";
-        return run(table, `select ${q.cols} from public.${table}${where}${q.order}${q.limit}`, q.params, rows => (q.single ? rows[0] ?? null : rows)).then(resolve, reject);
-      },
-    };
-    return b;
-  };
-  client.storage = { from: bucket => ({ remove: paths => run("storage.remove",
-    `delete from storage.objects where bucket_id = $1 and name = any($2::text[]) returning name`, [bucket, `{${paths.map(p => `"${p}"`).join(",")}}`], rows => rows) }) };
-  return client;
-}
+const { postgrest, asSession } = postgrestOver(db);
 
 const quiet = { set: () => 0, clear: () => {} };   // cycles run when a test says so
 // skew: this phone's clock reads that many ms behind. serverOffset null: the browser can't read Date (Op 29)

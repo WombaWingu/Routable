@@ -1642,7 +1642,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
   .app[data-walk="arrived"] .sheet-handle span { background: rgb(255 255 255 / .92); box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
   .app[data-walk="arrived"][data-sheet="peek"] .sheet-handle span { background: var(--line-strong); box-shadow: none; }
   .app[data-walk] [data-sheet-drag] { touch-action: none; }
-  .app[data-sheet="peek"] :is(.walk-strip > :not(.walk-strip-head), .arrival .stop-hero, .arrival .stop-progress, .arrival .stop-progress-text,
+  .app[data-sheet="peek"] :is(.walk-strip > :not(.walk-strip-head, .walk-skip-note), .arrival .stop-hero, .arrival .stop-progress, .arrival .stop-progress-text,
     .arrival-note, .walk-hint, .plan-detail > .route-warning, .plan-detail > .plan-notice) { display: none; }
   .app[data-sheet="peek"] .arrival-body { padding: 28px 18px 8px; }
   .app[data-sheet="peek"] .arrival h2 { font-size: var(--text-lg); }
@@ -1811,6 +1811,11 @@ html.profile-open, html.profile-open body { overflow: hidden; }
   transition: transform var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out); }
 .finish-ask button:active { transform: scale(.97); }
 .finish-facts { display: grid; gap: 14px; padding: 16px 18px 20px; animation: finish-rise 360ms var(--ease-out) 300ms both; }
+.finish-from { margin: -8px 0 0; color: var(--muted); font-size: var(--text-sm); }
+.finish-resume { display: grid; justify-items: start; gap: 8px; }
+.finish-resume .plan-secondary { flex: none; min-height: 48px; padding: 0 18px; }
+.finish-resume p { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.claim-step .share-sheet-actions { flex-wrap: wrap; } .claim-step .share-sheet-actions button { flex: 1 0 auto; }
 .finish-line { margin: -4px 0 0; color: var(--muted); font-size: var(--text-md); font-weight: 600; font-variant-numeric: tabular-nums; }
 .finish-favorite-name strong.is-long { font-size: var(--text-lg); line-height: 1.2; }
 /* The roll: the photos from the way develop here, together, each under the dare it answered. Seen once per walk. */
@@ -2104,6 +2109,16 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .confirm-step-actions button { transition: transform var(--dur-quick) var(--ease-out); }
 .confirm-step-actions button:active { transform: scale(.97); }
 @media (prefers-reduced-motion: reduce) { .confirm-step-actions button:active { transform: none; } }
+/* nothing is lost by it (ending a walk): the quiet ground and the usual main button, not red */
+.confirm-step.is-calm { background: var(--sunk); }
+.confirm-step > strong { font-size: var(--text-md); font-weight: 600; }
+.confirm-step.is-calm p { font-size: var(--text-md); text-wrap: pretty; overflow-wrap: anywhere; }
+.confirm-step-actions .is-go { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.confirm-step > .plan-secondary, .confirm-step > .inline-link { justify-self: start; flex: none; min-height: 44px; }
+.plan-bar:has(> .confirm-step) { flex-wrap: wrap; }
+.plan-bar > .confirm-step { flex: 1 0 100%; transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out); }
+@starting-style { .plan-bar > .confirm-step { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .plan-bar > .confirm-step { transition: opacity var(--dur-base) linear; transform: none !important; } }
 .share-menu .confirm-step { width: 240px; }
 .person { flex-wrap: wrap; }
 .person > .confirm-step { flex-basis: 100%; margin-bottom: 10px; }
@@ -2480,8 +2495,10 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .leg-landmarks small { color: var(--muted); font-size: var(--text-sm); line-height: 1.35; }
 /* location off: one line under the turn, with the step forward beside it (the full step list stays behind the chevron) */
 .nav-lost { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding-bottom: 10px; }
-.nav-lost-next { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / .35);
+.nav-off-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.nav-lost-next { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid rgb(255 255 255 / .35);
   border-radius: 999px; background: none; color: inherit; font: inherit; font-weight: 600; transition: transform var(--dur-quick) var(--ease-out); }
+.nav-lost-next.is-main { border-color: transparent; background: var(--on-accent); color: var(--nav-deep); }
 .nav-lost-next:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .nav-lost-next:active { transform: none; } }
 /* on a walk the line is the only route on the map: its "Walking route" key would only sit on the location notices */

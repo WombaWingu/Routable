@@ -540,6 +540,8 @@ test("AC-9: a walk started before the second is up: no line and nothing sent whi
   await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
   await page.getByRole("button", { name: "End", exact: true }).click();
   await page.getByRole("button", { name: "End walk", exact: true }).click();
+  await expect(notice(page)).toHaveCount(0);                                         // never on a finish card, which an ended walk has now too
+  await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(sentenceBox(page)).toBeVisible();
 });
 
@@ -702,7 +704,7 @@ test("walk events: opened from the list, started, ended early, resumed, finished
   await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
   await page.getByRole("button", { name: "End", exact: true }).click();
   await page.getByRole("button", { name: "End walk", exact: true }).click();
-  await page.locator(".arrival-toast").getByRole("button", { name: "Resume" }).click();
+  await page.getByRole("button", { name: "Resume walk", exact: true }).click(); // on its finish card: a stop was reached
   for (;;) {
     const finish = page.getByRole("button", { name: "Finish the walk" });
     const here = page.getByRole("button", { name: /^I’m here$/ });

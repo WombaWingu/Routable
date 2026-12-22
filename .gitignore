@@ -27,4 +27,5 @@ playwright-report/
 .next-design/
 .next-e2e/
 .next-e2e-social/
+.next-e2e-items/
 .next-e2e-usage/

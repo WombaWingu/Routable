@@ -12,6 +12,7 @@ import { reducedMotion } from "./motion";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { googlePhotosOn } from "../lib/features.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
+import { endedEarly } from "../lib/walk-record.mjs";
 import { FIND_RADIUS_M, checkFind, saveFound, shrinkPhoto } from "../lib/finds.mjs";
 import { PhotoCredit } from "./photo-credit";
 import { PhotoSet } from "./photo-viewer";
@@ -49,7 +50,7 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false, canSta
     ["I’m here / We’re here", "Tap it when you arrive. The card shows the stop and how far the next one is; drag it down to see the map."],
     ["A photo dare on the way", "Each stretch has one. Take it if you like: the photos develop at the end."],
     ["Pick a favorite", "At the end, pick your favorite stop and send the photos to your group."],
-    walking && ["Stops and ending", "Tap Stops to see the whole walk. End stops it; Resume on the walk page picks it back up."],
+    walking && ["Stops and ending", "Tap Stops to see the whole walk. End keeps the stops you reached; Resume on the walk page picks it back up."],
     walking && ["Location off", "Allow location for this site in your browser settings. Turn-by-turn between stops still shows."],
   ].filter(Boolean);
   return <dialog ref={dialog} className="how-it-works" aria-labelledby="how-title" onClose={onClose}>
@@ -186,6 +187,7 @@ export function ArrivalCard({ stop, walk = null, order, here, skipped = [], tota
 // Where the walk was kept, in plain words: never "saved" for a walk that only lives here. "This phone" only on a phone;
 // a computer or a tablet says "in this browser", as a guest's walks do everywhere (durability spec §11).
 const keptHere = () => /iPhone|iPod|Android.*Mobile/.test(globalThis.navigator?.userAgent ?? "") ? "on this phone" : "in this browser";
+const ALSO_HERE = ["trying", "failed", "offline", "rejected", "signed_out"]; // not in the account: say where it is
 const SAVED = {
   device: "Saved, and only this browser can open it. Sign in to keep it on all your devices.", // a guest: as Me and Settings say
   saving: "Saving to your account…",
@@ -193,29 +195,40 @@ const SAVED = {
   trying: "Still saving to your account…",
   failed: "Couldn’t reach your account yet.",
   offline: "It goes to your account when you’re back online.",
+  full: "This browser is out of room, so this walk isn’t kept yet. Leave ontheway open, clear some space and try again.",
+  rejected: "Your account couldn’t take this walk.",
+  signed_out: "You’re signed out. Sign in again to save it to your account.",
 };
 
-export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, pick, onPick, finds, found, actions, shots = [], milestone = null, onSeeBoston = null, savedWhere = "device", onRetrySave }) {
+export function FinishCard({ onReplay = null, record = null, walk, skipped = [], stats, pick, onPick, finds, found, actions, shots = [], milestone = null, onSeeBoston = null, savedWhere = "device", onRetrySave, onSignInAgain }) {
   const [skipAsk, setSkipAsk] = useState(false);
   const favorite = walk.stops.find(stop => stop.name === pick) ?? null;
-  const seen = walk.stops.filter((_, index) => !skipped.includes(index)); // a skipped stop can't be your favorite
+  const early = endedEarly(record), last = early ? record.walked.at(-1) ?? null : null;
+  const beenTo = index => early ? record.visited.includes(index) : !skipped.includes(index); // a stop you didn't reach can't be your favorite
+  const seen = walk.stops.filter((_, index) => beenTo(index));
+  const drawn = early ? { ...walk, path: record.path, stops: record.walked } : walk; // only the part you walked
+  const title = !early ? `You walked ${walk.title}` : !last ? `You set out on ${walk.title}`
+    : `You walked ${/^-?\d+\.\d+\s*,/.test(last.name) ? `in ${walk.area}` : `to ${last.name}`}`; // never coordinates for a name
   const foundShots = finds.filter(find => found[find.id]);
   const facts = [
-    `${(skipped.length ? seen : walk.stops).length} ${(skipped.length ? seen : walk.stops).length === 1 ? "stop" : "stops"}`,
-    Number(stats.miles) < 0.1 ? "under 0.1 mi" : `${stats.miles} mi`,
-    took >= 3 && minutesLabel(took),
+    seen.length > 0 && `${seen.length} ${seen.length === 1 ? "stop" : "stops"}`,
+    !early && (Number(stats.miles) < 0.1 ? "under 0.1 mi" : `${stats.miles} mi`), // nobody measured how far an ended one went
+    record?.took >= 3 && minutesLabel(record.took),
+    early && !last && shots.length > 0 && `${shots.length} ${shots.length === 1 ? "photo" : "photos"}`,
     foundShots.length > 0 && `${foundShots.length} ${foundShots.length === 1 ? "find" : "finds"}`,
   ].filter(Boolean);
   return <section className="finish" aria-labelledby="walk-title">
-    {onReplay && <ReplayButton hero walk={walk} onReplay={onReplay}/>}
+    {onReplay && <ReplayButton hero walk={drawn} onReplay={onReplay}/>}
     <div className="finish-head">
       {!onReplay && <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>}
-      <h2 id="walk-title" className={walk.title.length > 28 ? "is-long" : ""}>You walked {walk.title}</h2>
-      <p className="finish-line">{facts.join(" · ")}</p>
+      <h2 id="walk-title" className={title.length > 39 ? "is-long" : ""}>{title}</h2>
+      {facts.length > 0 && <p className="finish-line">{facts.join(" · ")}</p>}
+      {last && <p className="finish-from">From {walk.title}</p>}
       {/* where it's kept, first thing after what you did: never below the fold, never "saved" when it's only on this phone */}
       <p className="finish-saved" role="status" data-saved={savedWhere}>
-        {savedWhere !== "saving" && <Icon name="check" size={14}/>}<span>{["trying", "failed", "offline"].includes(savedWhere) && `Saved ${keptHere()}. `}{SAVED[savedWhere] ?? SAVED.device}</span>
-        {savedWhere === "failed" && onRetrySave && <button type="button" className="inline-link" onClick={onRetrySave}>Try again</button>}
+        {!["saving", "full"].includes(savedWhere) && <Icon name="check" size={14}/>}<span>{ALSO_HERE.includes(savedWhere) && `Saved ${keptHere()}. `}{SAVED[savedWhere] ?? SAVED.device}</span>
+        {savedWhere === "signed_out" && onSignInAgain && <button type="button" className="inline-link" onClick={onSignInAgain}>Sign in</button>}
+        {["failed", "full"].includes(savedWhere) && onRetrySave && <button type="button" className="inline-link" onClick={onRetrySave}>Try again</button>}
       </p>
     </div>
     {favorite
@@ -226,9 +239,9 @@ export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, p
             <button type="button" className="inline-link" onClick={() => onPick(null)}>Change</button>
           </div>
         </div>
-      : !skipAsk && <div className="finish-ask" role="group" aria-labelledby="finish-ask-title">
+      : !skipAsk && seen.length > 0 && <div className="finish-ask" role="group" aria-labelledby="finish-ask-title">
           <h3 id="finish-ask-title">Your favorite stop</h3>
-          {walk.stops.map((stop, index) => !skipped.includes(index) && <button key={stop.id ?? stop.name} type="button" onClick={() => onPick(stop.name)}>
+          {walk.stops.map((stop, index) => beenTo(index) && <button key={stop.id ?? stop.name} type="button" onClick={() => onPick(stop.name)}>
             <span className="finish-ask-number" aria-hidden="true">{index + 1}</span>
             <span><strong>{stop.name}</strong>{stop.note && <small>{stop.note}</small>}</span>
           </button>)}
@@ -249,7 +262,7 @@ export function FinishCard({ onReplay = null, walk, skipped = [], stats, took, p
           <img src={found[find.id].photo} alt={find.name}/>
         </li>)}</ul>
       </section>}
-      {!onReplay && walk.stops.length > 1 && <div className="finish-route" aria-hidden="true"><RouteSketch walk={walk}/></div>}
+      {!onReplay && drawn.stops.length > 1 && <div className="finish-route" aria-hidden="true"><RouteSketch walk={drawn}/></div>}
       {actions}
     </div>
   </section>;

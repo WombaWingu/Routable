@@ -36,10 +36,10 @@ test("a Right now card shows its walk, and tapping the card opens it (Not for me
   await home(page);
   const card = page.getByRole("button", { name: /^Good for right now/ });
   const hide = page.getByRole("button", { name: /^Not for me: hide/ }).first();
+  await expect(card).toBeVisible();
   const [c, h] = [await card.boundingBox(), await hide.boundingBox()];
   expect(h.width).toBeLessThanOrEqual(48);
   expect(h.height).toBeLessThanOrEqual(48);
-  await expect(card).toBeVisible();
   await card.click({ position: { x: 20, y: c.height / 2 } });
   await expect(page.getByRole("button", { name: "Start walk" })).toBeVisible();
 });

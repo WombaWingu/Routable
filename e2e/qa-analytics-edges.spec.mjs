@@ -504,6 +504,7 @@ test("E1 an account's erase that failed is never asked with another account's to
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(nav(page).getByRole("button", { name: "Settings" })).toBeVisible({ timeout: 30_000 });   // the account's walks load first
   };
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0, { timeout: 15_000 });   // signed out, that try over
   server.eraseStatus = null;                                                         // the server is back
   await signIn(b);
   await page.locator(".route-card").first().click();

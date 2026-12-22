@@ -603,10 +603,15 @@ test.describe("copy", () => {
     await page.goto("/?walk=esplanade-sunset-loop");
     await page.getByRole("button", { name: "Start walk" }).click();
     await page.getByRole("button", { name: "I’m here" }).click();
+    // as in walk.spec: on the walk's page after its finish card, naming the last stop reached
     await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+    await page.getByRole("button", { name: "I’m here" }).click();
+    await page.getByRole("button", { name: /^Walk to / }).click();
     await page.getByRole("button", { name: "End", exact: true }).click();
-    await expect(page.getByRole("button", { name: "End walk", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "End walk", exact: true }).click();
+    await expect(page.locator(".finish h2")).toHaveText("You walked to Charles River Esplanade");
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await page.locator('.route-card[data-walk="esplanade-sunset-loop"]').click();
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     const text = page.locator(".arrival-toast span");
     await expect(text).toHaveText("Walk ended at Charles River Esplanade");

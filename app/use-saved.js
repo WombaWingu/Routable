@@ -1,0 +1,220 @@
+"use client";
+
+// Everything the app keeps about a person's walks, behind one hook with two back ends, chosen when the app is built
+// (lib/features.mjs itemSyncOn): "rows" keeps the whole profile as one JSON row in the account, as production does today;
+// "items" keeps one record per walk, favorite and plan (lib/saved.mjs), and needs the profile_items migration.
+// The page never knows which: it reads `profile`, changes it with updateProfile, and asks where a walk is.
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { analytics } from "../lib/analytics.mjs";
+import { itemSyncOn } from "../lib/features.mjs";
+import { addGuestWalks, claimPreview, guestSession, GUEST_SESSION } from "../lib/guest-claim.mjs";
+import { moveNamespace } from "../lib/item-store.mjs";
+import { clearPerson, forgetMemories, loadMark, photosHere, saveMark, setAside, setOwner, takeBack, takeGuestThings } from "../lib/own-storage.mjs";
+import { emptyProfile, loadProfile, saveProfile, storedOwner, withCompletion } from "../lib/profile-store.mjs";
+import { accountMark, deleteHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, remoteShape, sameProfile, unsavedIn, withRetries } from "../lib/profile-sync.mjs";
+import { roomy } from "../lib/roomy-storage.mjs";
+import { backToProfile, createSaved } from "../lib/saved.mjs";
+
+const within = (promise, ms) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error("Took too long.")), ms))]);
+const SIGN_OUT_WAIT = 4000; // what isn't in the account by then is asked about, never dropped
+
+/** Whose photos, finds and searches these are, before anything reads them (lib/own-storage.mjs). */
+function openOwnThings(userId, { joins }) {
+  const last = storedOwner(); // the account whose copy this browser holds, from before each had its own
+  if (last) takeGuestThings(last);
+  else if (userId && joins) takeGuestThings(userId);
+  setOwner(userId ?? (joins ? last : null));
+}
+
+/**
+ * Returns { profile, loaded, updateProfile, recordWalk, accountReady, accountFailed, whereIs(walkId), wasDeleted(id, at), retrySave,
+ * unsaved(), signedOut(), deleteWalks({ guestId, keepRun }), claim }. accountReady: the account has answered.
+ * openedAsGuest: when a guest's planner that a late sign-in replaced had opened; client is set whenever userId is.
+ */
+export const useSaved = itemSyncOn ? useItems : useRows;
+
+// ---------- one row for the whole profile (production today) ----------
+function useRows({ client, userId, guestName, sessionEnded = false }) {
+  const [profile, setProfile] = useState(emptyProfile);
+  const [loaded, setLoaded] = useState(false);
+  const [full, setFull] = useState(false); // this browser refused the last write: nothing here says "saved" then
+  useState(() => openOwnThings(userId, { joins: true }));
+  useEffect(() => {
+    let stored = loadProfile();
+    const back = backToProfile({ storage: localStorage, userId }); // item saving was on here, and is off again
+    if (back) {
+      stored = mergeProfiles(back.profile, stored);
+      if (saveProfile(stored)) back.clear();
+    }
+    const kept = userId ? takeBack(userId) : null; // set aside when someone else signed in here
+    if (kept && (!stored.owner || stored.owner === userId)) {
+      stored = mergeProfiles(stored, kept.profile);
+      if (saveProfile(stored)) kept.clear();
+    }
+    setProfile(guestName === null ? stored : { ...stored, name: guestName }); // browser-only, so after the first render
+    setLoaded(true);
+  }, [guestName, userId]);
+  useEffect(() => {
+    if (loaded) setFull(!saveProfile(profile));
+  }, [profile, loaded]);
+
+  // Signed in: the account's history joins this browser's once (and again on return), then every change goes up after a
+  // short pause. Each is tried three times before the finish card says it couldn't reach the account (§9.5).
+  const [historySynced, setHistorySynced] = useState(false);
+  const [pullFailed, setPullFailed] = useState(false); // the account's first pull gave up after its tries (a link stops waiting)
+  const [syncTry, setSyncTry] = useState(0); // Try again, or back online: pull and save again
+  const inAccount = mark => saveMark(userId, mark); // what the account last said it holds: the sign-out check compares with it
+  // A save's state, and which save it is: "Saving…" counts its 3 s from the moment a save starts, never from page load (N1).
+  const [sync, setSync] = useState({ state: "idle", id: 0 }); // idle (nothing to save yet) | saving | synced | failed
+  useEffect(() => {
+    if (!loaded || !client || !userId || sessionEnded) return; // no session: nothing would be let in
+    const toSave = hasHistory(profile);
+    if (historySynced && !toSave) return; // never writes an empty row (after "Delete my walk history" too)
+    if (toSave) setSync(old => old.state === "saving" ? old : { state: "saving", id: old.id + 1 });
+    let active = true;
+    const run = historySynced ? () => pushProfile(client, userId, profile) : () => pullProfile(client, userId);
+    const timer = setTimeout(() => withRetries(run, () => active).then(result => {
+      if (!active) return;
+      inAccount(accountMark(result));
+      if (!historySynced) {
+        // A browser that last held someone else's history starts from this account's instead of mixing the two (theirs is
+        // set aside for them); a guest's walks (no owner yet) join the first account that signs in. The merged profile goes up next.
+        const before = latest.current;
+        if (before.owner && before.owner !== userId) {
+          setAside(before.owner, before);
+          const kept = takeBack(userId); // and what was set aside for this account, the last time someone else signed in here
+          const own = { ...emptyProfile(), ...result, owner: userId }; // nothing of the last person's, their name included
+          const next = kept ? { ...mergeProfiles(own, kept.profile), owner: userId } : own;
+          if (kept && saveProfile(next)) kept.clear();
+          setProfile(next);
+        } else setProfile(old => ({ ...mergeProfiles(old, result ?? {}), owner: userId }));
+        setHistorySynced(true);
+        return;
+      }
+      setSync(old => ({ ...old, state: "synced" }));
+      // another phone added something: show it here too (only when it differs, or this would save forever)
+      if (!sameProfile(result, profile)) setProfile(old => mergeProfiles(old, remoteShape(result)));
+    }, () => {
+      if (!active) return;
+      if (!historySynced) setPullFailed(true);
+      setSync(old => old.state === "saving" ? { ...old, state: "failed" } : old);
+    }), historySynced ? 1500 : 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [client, userId, loaded, profile, historySynced, syncTry, sessionEnded]);
+  useEffect(() => {
+    if (!historySynced) return;
+    const back = () => { if (document.visibilityState === "visible") setHistorySynced(false); }; // pulls and merges again
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [historySynced]);
+  // Back online, or back on the page: what hasn't gone up goes, and an account that never answered (the app was opened
+  // with no signal) is asked again, with or without something to save (D8).
+  const settled = historySynced && (sync.state === "idle" || sync.state === "synced");
+  useEffect(() => {
+    if (!userId || settled) return;
+    const again = () => { if (document.visibilityState === "visible") setSyncTry(value => value + 1); };
+    window.addEventListener("online", again);
+    document.addEventListener("visibilitychange", again);
+    return () => { window.removeEventListener("online", again); document.removeEventListener("visibilitychange", again); };
+  }, [userId, settled]);
+  const [slowSave, setSlowSave] = useState(0); // the save that's been going 3 s
+  useEffect(() => {
+    if (sync.state !== "saving") return;
+    const timer = setTimeout(() => setSlowSave(sync.id), 3000);
+    return () => clearTimeout(timer);
+  }, [sync.state, sync.id]);
+  // Where your history is, said on the finish card (durability spec §9.5): "device" (a guest, or no account set up),
+  // "saving" (3 s at most), "trying" (still going, nothing to tap), "synced", "offline" (goes up by itself when the
+  // connection is back), "failed" (its tries are spent: Try again), "full" (this browser had no room for it).
+  const where = client && userId && sync.state === "synced" && !sessionEnded ? "synced" : full ? "full" : !client || !userId ? "device" : sessionEnded ? "signed_out"
+    : globalThis.navigator?.onLine === false ? "offline" : sync.state === "failed" ? "failed"
+    : sync.state === "saving" && slowSave === sync.id ? "trying" : "saving";
+
+  const latest = useRef(profile);
+  latest.current = profile;
+  const updateProfile = change => setProfile(old => ({ ...old, ...(typeof change === "function" ? change(old) : change) }));
+  return {
+    profile, loaded, updateProfile, accountReady: historySynced, accountFailed: pullFailed,
+    recordWalk: walk => updateProfile(old => ({ completions: withCompletion(old.completions, walk) })),
+    whereIs: () => where,
+    wasDeleted: (id, at) => (profile.removed ?? []).includes(id) || Date.parse(profile.resetAt ?? "") > at,
+    retrySave: () => { setFull(!saveProfile(latest.current)); setSyncTry(value => value + 1); },
+    /** Signing out: one more try, then what the account still doesn't have ({ walks: titles, others: how many }). */
+    async unsaved() {
+      const mine = latest.current;
+      if (mine.owner && mine.owner !== userId) return { walks: [], others: 0 }; // another account's copy, never this one's to save
+      if (!hasHistory(mine)) return { walks: [], others: 0 };
+      try { inAccount(accountMark(await within(pushProfile(client, userId, mine), SIGN_OUT_WAIT))); } catch { return unsavedIn(mine, loadMark(userId)); }
+      return { walks: [], others: 0 }; // it's all there now
+    },
+    /** After signing out, or the account is deleted: nothing of it stays in this browser. */
+    signedOut: async () => clearPerson(userId),
+    async deleteWalks({ guestId = null, keepRun = null }) {
+      const resetAt = await deleteHistory(userId || guestId ? client : null, userId ?? guestId, { account: Boolean(userId), keepRun });
+      if (userId) inAccount(accountMark({ resetAt }));
+      setProfile(old => ({ ...emptyProfile(), name: old.name, owner: old.owner, avatarPath: old.avatarPath, resetAt }));
+      return resetAt;
+    },
+    claim: null, // a guest's walks join the account by themselves (above)
+  };
+}
+
+// ---------- one record each (after the profile_items migration) ----------
+function useItems({ client, userId, guestName, sessionEnded = false, openedAsGuest = null, walkingRun = () => null }) {
+  const [storage] = useState(() => roomy(localStorage));
+  const running = useRef(walkingRun);
+  running.current = walkingRun;
+  const [saved] = useState(() => {
+    openOwnThings(userId, { joins: false });
+    const mine = createSaved({ client, userId: userId ?? null, storage, install: analytics.installId(),
+      onReset: ({ local }) => { if (!local) forgetMemories({ who: userId ?? null, keepRun: running.current() }); },
+      forgetAnalytics: event => event.resetAt ? analytics.forgetQueued(event) : null }); // our own delete does this around it
+    if (guestName) mine.update({ name: guestName });
+    if (openedAsGuest) mine.adopt(openedAsGuest);
+    return mine;
+  });
+  useSyncExternalStore(saved.subscribe, saved.version, saved.version);
+  useEffect(() => {
+    void saved.start();
+    return () => { void saved.stop(); };
+  }, [saved]);
+
+  const claiming = Boolean(userId && saved.ready() && saved.guestLeft());
+  const add = async () => {
+    const kept = guestSession(storage); // a guest who saved something online has rows in the account they were given
+    if (kept) {
+      const { createClient } = await import("@supabase/supabase-js");
+      const guestClient = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "rt2-guest-claim" } });
+      const { error } = await guestClient.auth.setSession({ access_token: kept.access_token, refresh_token: kept.refresh_token });
+      if (error) throw error;
+      await addGuestWalks({ guestClient, client, guest: saved.guest, account: saved.store });
+      storage.removeItem(GUEST_SESSION);
+    } else moveNamespace(saved.guest, saved.store);
+    takeGuestThings(userId);
+    saved.refresh();
+    void saved.sync.syncOnce();
+  };
+  return {
+    profile: saved.profile(), loaded: true, updateProfile: saved.update, recordWalk: saved.record,
+    accountReady: Boolean(userId) && saved.ready(), accountFailed: saved.sync.state() === "failed" || saved.sync.state() === "offline",
+    whereIs: id => { const where = saved.where(id); return sessionEnded && !["synced", "full"].includes(where) ? "signed_out" : where; }, wasDeleted: saved.wasDeleted,
+    retrySave: () => void saved.sync.syncOnce(),
+    async unsaved() {
+      await within(saved.sync.syncOnce(), SIGN_OUT_WAIT).catch(() => {});
+      return saved.unsaved();
+    },
+    async signedOut() {
+      await within(Promise.resolve(saved.stop()), SIGN_OUT_WAIT).catch(() => {});
+      clearPerson(userId, storage);
+    },
+    async deleteWalks({ guestId = null, keepRun = null }) {
+      if (guestId) await deleteHistory(client, guestId, { keepRun }); // a guest's rows, under the session they were given
+      await saved.sync.deleteHistory();
+      forgetMemories({ keepRun });
+      return new Date().toISOString();
+    },
+    claim: claiming ? { ...claimPreview(saved.guest), photos: photosHere(null).length, notice: saved.store.meta().claimNotice ?? null, emptyAccount: !hasHistory(saved.profile()), add,
+      leave: () => { saved.store.setMeta({ claimLeft: true }); saved.refresh(); } } : null,
+  };
+}

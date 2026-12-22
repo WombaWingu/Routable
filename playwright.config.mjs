@@ -17,19 +17,22 @@ const server = (port, dist, flags = {}) => ({
   env: { NEXT_DIST_DIR: dist, NEXT_PUBLIC_GOOGLE_MODE: "mock", NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "e2e-fake-publishable-key", ...flags },
 });
 
-const LIVE = { NEXT_PUBLIC_LOBBIES: "on", NEXT_PUBLIC_SHARE_PHOTOS: "on", NEXT_PUBLIC_EVENTS: "on", NEXT_PUBLIC_SOCIAL: "on" };
+const LIVE = { NEXT_PUBLIC_LOBBIES: "on", NEXT_PUBLIC_SHARE_PHOTOS: "on", NEXT_PUBLIC_EVENTS: "on", NEXT_PUBLIC_SOCIAL: "on",
+  ...(process.env.E2E_ITEM_SYNC === "on" && { NEXT_PUBLIC_ITEM_SYNC: "on" }) }; // every build saving record by record: run before that switch goes on
 
 export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
   use: { baseURL: `http://localhost:${PORT}`, ...devices["iPhone 13"], browserName: "chromium", trace: "retain-on-failure" },
-  // Three builds of the app: the one everything else is tested on has the switches production has today (friends' walks,
+  // Four builds of the app: the one everything else is tested on has the switches production has today (friends' walks,
   // photos on shares, events; checked 20 Dec 2026) and sends no usage data (e2e/analytics.spec.mjs); a second sends it; and
-  // "social" (its own port and build folder) has the social features on too, over the real migrations (e2e/social-db.mjs).
+  // "social" (its own port and build folder) has the social features on too, over the real migrations (e2e/social-db.mjs);
+  // "items" saves one record per walk (NEXT_PUBLIC_ITEM_SYNC, off in production until its migration is live), over them too.
   projects: [
-    { name: "app", testIgnore: /social\.spec/ },
+    { name: "app", testIgnore: /(social|items)\.spec/ },
     { name: "social", testMatch: /social\.spec/, use: { baseURL: `http://localhost:${PORT + 2}` } },
+    { name: "items", testMatch: /items\.spec/, use: { baseURL: `http://localhost:${PORT + 3}` } },
   ],
   webServer: [server(PORT, ".next-e2e", LIVE), server(USAGE_PORT, ".next-e2e-usage", { ...LIVE, NEXT_PUBLIC_ANALYTICS: "on" }),
-    server(PORT + 2, ".next-e2e-social", LIVE)],
+    server(PORT + 2, ".next-e2e-social", LIVE), server(PORT + 3, ".next-e2e-items", { ...LIVE, NEXT_PUBLIC_ITEM_SYNC: "on" })],
 });

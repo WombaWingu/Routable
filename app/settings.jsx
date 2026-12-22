@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmStep } from "./confirm-step";
+import { savePhotos, signOutWords } from "../lib/sign-out.mjs";
 import { Icon } from "./icons";
 import { PageSheet } from "./page-sheet";
 import { usePageDialog } from "./profile";
@@ -111,6 +112,17 @@ const LocationPage = ({ onClose }) => <PageSheet title="Your location" onClose={
   <p>To change your answer, use your browser’s settings for this site.</p>
 </PageSheet>;
 
+// Where your walks are now, as the finish card says of one walk (durability spec §9.5)
+const KEPT = {
+  synced: "Saved to your account, so your walks are on every phone you sign in on.",
+  saving: "Saving to your account…",
+  trying: "Still saving to your account. Your walks are in this browser meanwhile.",
+  offline: "You’re offline. New walks stay in this browser and go to your account when you’re back online.",
+  failed: "Couldn’t reach your account yet. Your walks are in this browser.",
+  full: "This browser is out of room, so your latest walks aren’t kept yet.",
+  rejected: "Your account couldn’t take everything. The rest is in this browser.",
+  signed_out: "You’re signed out. Sign in again to save your walks to your account.",
+};
 const CREDITS = [
   ["Places, photos, opening hours, directions and the map", "Google Maps. Each photo names its photographer.", "https://maps.google.com/help/terms_maps/"],
   ["The map without Google", "© OpenStreetMap contributors, © CARTO", "https://www.openstreetmap.org/copyright"],
@@ -125,8 +137,8 @@ const Credits = ({ onClose }) => <PageSheet title="Credits" onClose={onClose}>
   <dl className="settings-credits">{CREDITS.map(([what, who, url]) => <div key={what}><dt>{what}</dt><dd><a href={url} target="_blank" rel="noreferrer">{who}</a></dd></div>)}</dl>
 </PageSheet>;
 
-export function SettingsPage({ client, email, signedIn, profile, walks, onClose, theme, onTheme, motion, onMotion, onSignOut, onExitGuest, savingOuting, sharedCount = null,
-  onOpenFeed, onDownload, onDeleteHistory, savedToAccount, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, onDeleteAccount = null, buzzOn = null, onBuzz, usageOpen = false, notice = null }) {
+export function SettingsPage({ client, email, signedIn, profile, walks, onClose, theme, onTheme, motion, onMotion, onSignOut, photosHere, onExitGuest, savingOuting, sharedCount = null,
+  onOpenFeed, onDownload, onDeleteHistory, savedWhere, onRetrySave, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, onDeleteAccount = null, buzzOn = null, onBuzz, usageOpen = false, notice = null }) {
   const page = useRef(null), heading = useRef(null), clearButton = useRef(null), noticeLine = useRef(null);
   const [open, setOpen] = useState(null); // password | blocked | learned | location | credits | reports
   const [reports, setReports] = useState(null); // how many are waiting; null for everyone who doesn't look after Community
@@ -134,7 +146,10 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState({}); // { account | data: text }
   const [clearing, setClearing] = useState(false), [leaving, setLeaving] = useState(false);
-  const leaveButton = useRef(null);
+  const leaveButton = useRef(null), outButton = useRef(null);
+  const [goodbye, setGoodbye] = useState(null); // what signing out now would take from this browser
+  const bye = goodbye && signOutWords(goodbye);
+  const signOut = anyway => run("out", "account", async () => setGoodbye(await onSignOut({ anyway })), "Couldn’t sign out. Try again.");
   const [note, setNote] = useState("");
   usePageDialog({ first: () => (usageOpen && page.current?.querySelector(".usage > summary")) || heading.current, onClose });
   useEffect(() => { // opened from the first-launch line: the row at the top, its state sentence clear of the tabs
@@ -163,7 +178,12 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
           <Row opens icon="lock" label="Password" onClick={() => setOpen("password")}/>
           <Row icon="devices" label={busy === "others" ? "Signing out…" : "Sign out everywhere else"} note={note || "Keeps you signed in here"} disabled={Boolean(busy)}
             onClick={async () => { if (await run("others", "account", async () => { const { error } = await client.auth.signOut({ scope: "others" }); if (error) throw error; }, "Couldn’t sign out your other devices. Try again.")) setNote("Done. Only this browser is signed in."); }}/>
-          <Row icon="logout" label={busy === "out" ? "Signing out…" : "Sign out"} disabled={Boolean(busy) || savingOuting} onClick={() => run("out", "account", onSignOut, "Couldn’t sign out. Try again.")}/>
+          {bye
+            ? <ConfirmStep text={bye.text} action={busy === "out" ? "Signing out…" : bye.action} stay={bye.stay} busy={Boolean(busy)} home={outButton} onCancel={() => setGoodbye(null)} onConfirm={() => signOut(true)}>
+                {bye.save && <button type="button" className="plan-secondary" disabled={Boolean(busy)} onClick={() => run("photos", "account", () => savePhotos(photosHere()), "Couldn’t save your photos. Try again.")}>{bye.save}</button>}
+                {bye.again && <button type="button" className="inline-link" disabled={Boolean(busy)} onClick={() => signOut(false)}>{bye.again}</button>}
+              </ConfirmStep>
+            : <span ref={node => { outButton.current = node?.querySelector("button") ?? null; }}><Row icon="logout" label={busy === "out" ? "Signing out…" : "Sign out"} disabled={Boolean(busy) || savingOuting} onClick={() => signOut(false)}/></span>}
         </> : onExitGuest && <Row opens icon="person" label="Sign in or create an account" note="Keeps your walks on every phone you use" disabled={savingOuting} onClick={onExitGuest}/>}
       </Group>
 
@@ -182,7 +202,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
         <UsageRow openAtStart={usageOpen} signedIn={signedIn} hasHistory={hasHistory}/>
       </Group>
 
-      <Group title="Your data" note={savedToAccount ? "Saved to your account, so your walks are on every phone you sign in on." : "Only this browser can open your walks."}
+      <Group title="Your data" note={<>{!signedIn ? "Only this browser can open your walks." : KEPT[savedWhere] ?? KEPT.failed} {signedIn && ["failed", "full"].includes(savedWhere) && <button type="button" className="inline-link" onClick={onRetrySave}>Try again</button>}</>}
         status={<>
           {error.data && <p className="editor-error" role="alert">{error.data}</p>}
           {/* with a second sentence (the usage data's erase not confirmed) nothing is all done, so no check */}
@@ -192,7 +212,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
         <Row icon="download" label="Download my walks" note="History, lists and plans, without photos" disabled={Boolean(busy)}
           onClick={() => run("download", "data", onDownload, "Couldn’t make the download. Try again.")}/>
         {hasHistory && (clearing
-          ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${savedToAccount ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). ${signedIn ? "Walks you shared stop showing for everyone. " : ""}${usageBuild ? "It also deletes the usage data sent about you so far. " : ""}It can’t be undone.`}
+          ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${signedIn ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). ${signedIn ? "Walks you shared stop showing for everyone. " : ""}${usageBuild ? "It also deletes the usage data sent about you so far. " : ""}It can’t be undone.`}
               action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
               onConfirm={() => { setClearing(false); run("history", "data", onDeleteHistory, "Couldn’t delete your history. Try again."); }}/>
           : <span ref={node => { clearButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="trash" label="Delete my walk history" disabled={Boolean(busy)} onClick={() => {

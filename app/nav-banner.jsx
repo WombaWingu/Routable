@@ -11,6 +11,7 @@ import { CompassDial, useCompass } from "./compass-dial";
 import { distanceLabel, timeLabel } from "../lib/directions.mjs";
 import { maneuverIcon } from "../lib/legs.mjs";
 
+const NO_FIX = { off: "Location is off", none: "No location right now", vague: "Your location is only approximate" };
 const VERB = { WALKING: "Walking", BICYCLING: "Biking", TRANSIT: "By T" };
 
 // Cue animations on the dial (or the plain arrow). Reduced motion keeps the colour flash and swaps movement for a blink.
@@ -34,7 +35,7 @@ function playCue(el, name) {
   if (frames) el.animate(reduce ? BLINK : frames, { ...options, easing });
 }
 
-export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz, here = null, lost = false, nextBelow = false }) {
+export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz, here = null, lost = null, off = null, nextBelow = false }) {
   const status = entry?.status ?? "loading";
   const current = steps[index];
   const next = steps[index + 1];
@@ -97,8 +98,16 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
     </div>
 
     {lost && status === "ready" && <p className="nav-lost" role="status">
-      <span>{nextBelow ? "Location is off. Tap Next turn below." : "Location is off, so step through the turns yourself."}</span>
+      <span>{NO_FIX[lost]}{nextBelow ? ". Tap Next turn below." : ", so step through the turns yourself."}</span>
       {!open && !nextBelow && index < steps.length - 1 && <button type="button" className="nav-lost-next" onClick={() => onIndex(index + 1)}>Next turn<Icon name="arrow" size={15}/></button>}</p>}
+    {/* most detours are on purpose, and new directions are billed: said once in words, and what happens is your tap */}
+    {off && !lost && <div className="nav-lost nav-off">
+      <span role="status">{off.state === "failed" ? "Couldn’t get new directions. The route on the map still goes there." : "You’re off the route."}</span>
+      <span className="nav-off-ways">
+        <button type="button" className="nav-lost-next is-main" aria-disabled={off.state === "busy"} onClick={off.onNew}>
+          {off.state === "busy" ? "Getting directions…" : off.state === "failed" ? "Try again" : "New directions"}</button>
+        <button type="button" className="nav-lost-next" onClick={off.onKeep}>Keep going</button>
+      </span></div>}
     {status === "ready" && steps.length > 0 && open && <div className="nav-bottom" id="nav-details">
       <span className="nav-then">
         {then ? <>Then <Icon name={maneuverIcon(then)} size={15}/><span>{then.instruction}</span></> : <span>{VERB[mode] ?? "Walking"} to {leg.to.name}</span>}

@@ -135,14 +135,22 @@ for (const scheme of ["light", "dark"]) test(`QA contrast: Delete's danger fill 
 
 test.describe("keyboard", () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  test("End, then End walk, by keyboard alone: the walk ends and the toast names the stop", async ({ page }) => {
+  // changed with the approved ending (durability spec §9.1): the safe choice has the focus, and what's kept has a finish card
+  test("End, then End walk, by keyboard alone: focus is on Keep walking, and the finish card names the stop reached", async ({ page }) => {
     await page.goto("/?walk=esplanade-sunset-loop");
     await page.getByRole("button", { name: "Start walk" }).click();
     await page.getByRole("button", { name: "End", exact: true }).focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: "End walk", exact: true })).toBeFocused(); // the same button, now asking
+    await expect(page.getByRole("button", { name: "Keep walking", exact: true })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.locator(".arrival-toast span")).toHaveText(/^Walk ended at /);
+    await expect(page.getByRole("button", { name: "End", exact: true })).toBeFocused(); // kept walking: back where you were
+    await page.getByRole("button", { name: "I’m here" }).press("Enter");
+    await page.getByRole("button", { name: "End", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.getByRole("button", { name: "End walk", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".finish h2")).toHaveText(/^You walked to /);
   });
 
   test("Log page: Add photos and each Remove photo N are reachable by Tab and say what they do", async ({ page }) => {

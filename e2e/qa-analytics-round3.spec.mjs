@@ -150,6 +150,7 @@ test("R3-W3 Start with 2 stops, started, reloaded mid-walk, Resume, End, then st
   await page.getByRole("button", { name: "Resume walk" }).click();
   await page.getByRole("button", { name: "End", exact: true }).click();
   await page.getByRole("button", { name: "End walk", exact: true }).click();
+  await page.reload();                                                               // a stop was reached, so End shows its finish card; Start over is on the walk's page
   await page.locator("#sheet .plan-bar").getByRole("button", { name: "Start over" }).click();
   const starts = await started(page, server, 2);
   expect(starts.map(start => start.origin)).toEqual(["made", "made"]);
@@ -480,10 +481,9 @@ test("R3-W4 signed in while the account's history can't load: the delete opens a
     .toEqual(["account"]);
 });
 
-// N5 (new; older than this range, 0485d50): the confirm promises "from this browser" while the account's history hasn't
-// loaded, yet the delete resets the account's history on every device and then says so.
+// N5: the confirm promised "from this browser" while the account's history hadn't loaded, yet the delete reset the account's
+// history on every device. Fixed 21 Dec 2026: signed in, it says "from your account" whether or not it has loaded.
 test("N5 signed in, the account's history not loaded yet: the confirm's promise matches what the delete removes", async ({ page }) => {
-  test.fail(process.env.QA_SHOW_DEFECTS !== "1", "N5: the confirm says 'from this browser'; the account's history is reset too");
   await signedInUnsynced(page, "acct-r3n5");
   const accountWrites = [];
   page.on("request", request => { if (/\/rest\/v1\/(profile_state|walk_events)/.test(request.url()) && request.method() !== "GET") accountWrites.push(`${request.method()} ${new URL(request.url()).pathname}`); });
@@ -539,7 +539,7 @@ test("R3-W7 a Pick a place walk's id: keyed by this install's secret (not the st
   // Delete my walk history erases usage data: a new key, so a later walk can't be tied to this one
   await page.getByRole("button", { name: "End", exact: true }).click();
   await page.getByRole("button", { name: "End walk", exact: true }).click();
-  await page.getByRole("button", { name: "All walks" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
   await nav(page).getByRole("button", { name: "Settings" }).click();
   await page.locator(".settings-page").getByRole("button", { name: "Delete my walk history" }).click();
   await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();

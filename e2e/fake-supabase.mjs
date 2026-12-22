@@ -33,11 +33,12 @@ const nameTaken = (rows, row) => row.status !== "completed" && rows.some(other =
 export const asSharedWalk = ({ created_at, owner_profile, ...row }) => ({ caption: null, audience: null, photo_path: null, friend: true, reactions: 0, reacted: false, comments: 0, held: false,
   ...row, at: created_at, avatar_path: null, ...owner_profile });
 
-/** { db, log, flags }: flags.failRest aborts every write to /rest/v1, as a dropped connection would. */
+/** { db, log, flags }: flags.failRest aborts every write to /rest/v1, as a dropped connection would; flags.sessionOver refuses
+ *  to refresh a session, as after a password change; flags.authDown drops the request instead. */
 export async function fakeSupabase(page, { account = null, rpcs = {} } = {}) {
   const db = { activities: [], activity_stops: [], activity_photos: [], places: [], profiles: [], profile_state: [] };
   const log = [];
-  const flags = { failRest: false };
+  const flags = { failRest: false, sessionOver: false, authDown: false };
   let me = account;
   let n = 0;
   await page.routeWebSocket(SUPABASE, ws => ws.close());
@@ -52,6 +53,8 @@ export async function fakeSupabase(page, { account = null, rpcs = {} } = {}) {
     const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: body === undefined ? "" : JSON.stringify(body) });
     if (path === "/auth/v1/signup" && method === "POST") { me = fakeUser(`guest-${++n}`, true); return json(200, sessionFor(me)); }
     if (path === "/auth/v1/user") return me ? json(200, me) : json(401, { msg: "no user" });
+    if (path === "/auth/v1/token" && flags.authDown) return route.abort("internetdisconnected");
+    if (path === "/auth/v1/token" && flags.sessionOver && url.searchParams.get("grant_type") === "refresh_token") return json(400, { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token: Refresh Token Not Found" });
     if (path === "/auth/v1/token") return me ? json(200, sessionFor(me)) : json(400, { error: "invalid_grant" });
     if (path.startsWith("/auth/v1/")) return json(204);
     if (path.startsWith("/storage/v1/")) return json(200, method === "POST" && !path.includes("/object/list/") ? { Key: path } : []);

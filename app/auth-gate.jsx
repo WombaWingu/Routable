@@ -3,14 +3,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Logo, Opening, openingDrawn } from "./logo";
 import { WelcomeScene } from "./welcome-scene";
-import { hasStoredProfile } from "../lib/profile-store.mjs";
+import { hasStoredProfile, storedOwner } from "../lib/profile-store.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { normalUsername, usernameAvailable } from "../lib/social.mjs";
 import { shareIdFromSearch, walkIdFromSearch } from "../lib/share-link.mjs";
 import { analytics } from "../lib/analytics.mjs";
+import { itemSyncOn } from "../lib/features.mjs";
+import { keepGuestSession } from "../lib/guest-claim.mjs";
+import { keepEdit, openEdit } from "../lib/own-storage.mjs";
 import { useAppOpen } from "./usage";
 
 const guestKey = "routable-guest-mode";
+const leftKey = "routable-left"; // when someone last tapped Sign out in this browser: the other tabs hear the session end too
 const homeScreen = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
 
 function guestPreference(value) {
@@ -23,6 +27,8 @@ function guestPreference(value) {
   }
 }
 
+const readLeft = () => { try { return localStorage.getItem(leftKey) ?? 0; } catch { return 0; } };
+
 export function AuthGate({ children }) {
   const [client, setClient] = useState(null);
   const [ready, setReady] = useState(false);
@@ -31,6 +37,7 @@ export function AuthGate({ children }) {
   const [guestName, setGuestName] = useState(null);
   const [error, setError] = useState("");
   const [welcomeMode, setWelcomeMode] = useState(null); // "signin" when you leave guest mode from a Sign in button
+  const [farewell, setFarewell] = useState(""); // said on the welcome screen after you sign out
   const [recovering, setRecovering] = useState(false); // opened from a reset-password email: set a new password first
   // The walk link this page opened with (?walk= or ?share=), read before any planner takes it off the address bar. A
   // stored session can remount the guest planner as the account's once it resolves (D1), so the link is handed to each
@@ -45,6 +52,19 @@ export function AuthGate({ children }) {
   // What a guest has open (a page, a walk and how far along it they are, an edit): a session that answers late swaps the
   // planner, and the account's starts from it. The planner keeps it up to date, and drops it if it's another account's.
   const guestOpen = useRef({});
+  // The account's session can end by itself (its refresh was refused: too long away, a password changed, an answer lost on
+  // a weak signal). A walk that's on isn't interrupted for it: the planner stays until the walk is over, then asks.
+  const accountOpen = useRef(null); // the account whose planner is up
+  const walkOn = useRef(false);     // the planner says while a walk, or its finish card, is up
+  const [sessionEnded, setSessionEnded] = useState(false);
+  function sessionOver() {
+    accountOpen.current = null;
+    guestOpen.current = openEdit() ?? {}; // signed in again, the account has its edit back
+    setSessionEnded(false);
+    setFarewell("You’ve been signed out. Sign in again and your walks are where you left them.");
+    setWelcomeMode("signin");
+    setUser(null);
+  }
   // back after 30 minutes away is a new app open (analytics spec §3, review S1): recorded like the page load's below
   const appOpen = useAppOpen();
   useEffect(() => {
@@ -59,6 +79,7 @@ export function AuthGate({ children }) {
     const query = new URLSearchParams(window.location.search);
     const sharedWalk = query.has("walk") || query.has("share");
     const link = { walk: walkIdFromSearch(window.location.search), share: shareIdFromSearch(window.location.search) };
+    if (window.history.state?.routable === true) guestOpen.current = openEdit() ?? {}; // the app's own page, loaded again: the edit it had open
     loadLink.current ??= link.walk || link.share ? link : null; // ??=: Strict Mode runs this twice
     setGuestConfirmed(choice === "1" || (choice === null && (hasStoredProfile() || sharedWalk)));
 
@@ -102,7 +123,17 @@ export function AuthGate({ children }) {
           answeredFor.current = account?.id ?? "guest";
           if (usedBy.current.has(answeredFor.current)) loadLink.current = null; // the planner that opened it stays
         }
+        // (at load, only the copy of an account's walks still kept here says there was one)
+        if (!account && event === "SIGNED_OUT" && (accountOpen.current || (guestPreference() === "0" && storedOwner()))) {
+          const asked = Date.now() - Number(readLeft()) < 60_000; // here, or in another tab
+          if (!asked && walkOn.current) { setSessionEnded(true); return; }
+          if (!asked) { sessionOver(); setReady(true); return; }
+          accountOpen.current = null;
+          keepEdit(null); // signed out in another tab: nothing of the account stays in this one
+        }
         if (account) {
+          accountOpen.current = account.id;
+          setSessionEnded(false);
           guestPreference(false);
           setGuestConfirmed(false);
           setGuestName(null);
@@ -127,9 +158,12 @@ export function AuthGate({ children }) {
     };
   }, []);
 
-  async function signOut() {
+  async function signOut({ said = "" } = {}) {
     analytics.track("signout_started", { online: navigator.onLine });
     await analytics.beforeAuthChange(); // what's waiting goes under the session that's still valid, 5 s at most (D5)
+    setFarewell(said); // before the session goes: the welcome screen is up by the time signOut() answers
+    try { localStorage.setItem(leftKey, String(Date.now())); } catch {}
+    keepEdit(null);
     const { error: signOutError } = await client.auth.signOut({ scope: "local" });
     if (signOutError) throw signOutError;
     analytics.signedOut(); // keeps the switch, the line and an erase still owed; the tester code goes (decision 2)
@@ -158,18 +192,18 @@ export function AuthGate({ children }) {
     {recovering && client ? <NewPassword client={client} onDone={() => setRecovering(false)}/>
       : waiting ? null
       : user || guestConfirmed ? children({ user, client, guestName: user ? null : guestName,
-          onSignOut: user ? signOut : null, onExitGuest: user ? null : exitGuest, link: loadLink.current, onLinkUsed: linkUsed, guestOpen })
-      : <Welcome client={client} startupError={error} onGuest={enterGuest} initialMode={welcomeMode}/>}
+          onSignOut: user ? signOut : null, onExitGuest: user ? null : exitGuest, link: loadLink.current, onLinkUsed: linkUsed, guestOpen, walkOn, sessionEnded, onSessionOver: sessionOver })
+      : <Welcome client={client} startupError={error} onGuest={enterGuest} initialMode={welcomeMode} farewell={farewell}/>}
     <Opening done={!waiting}/>
   </>;
 }
 
-function Welcome({ client, startupError, onGuest, initialMode = null }) {
+function Welcome({ client, startupError, onGuest, initialMode = null, farewell = "" }) {
   const [mode, setMode] = useState(initialMode);
   const [drawn] = useState(openingDrawn); // the opening was cut short: this logo finishes the line
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [confirmation, setConfirmation] = useState("");
+  const [confirmation, setConfirmation] = useState(farewell);
   const creating = mode === "create";
   const alert = (error || startupError) && <p className="editor-error" role="alert">{error || startupError}</p>;
 
@@ -234,6 +268,8 @@ function Welcome({ client, startupError, onGuest, initialMode = null }) {
     setError("");
     try {
       await analytics.beforeAuthChange(); // this browser's waiting usage data goes as a visitor's first, never the account's
+      // the session a guest was given, whose rows come along once they say so (lib/guest-claim.mjs)
+      if (itemSyncOn) keepGuestSession(localStorage, (await client.auth.getSession()).data?.session);
       if (creating) {
         if (await usernameAvailable(client, username) === false) {
           setError(`@${username} is taken. Try another username.`);

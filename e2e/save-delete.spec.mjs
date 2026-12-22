@@ -393,7 +393,7 @@ test("a saved walk's Delete confirm says the walks you took and your photos on t
   await expect(page.getByRole("alertdialog")).toHaveAccessibleName("Delete this walk? The walks you took on it stay in your history, and photos taken on the way stay in Your Boston. This can’t be undone.");
   await page.locator(".activity-delete-confirm .activity-delete-button").click();
   await expect(page.locator("#sheet").getByRole("status").filter({ hasText: "Deleted Harbor." })).toBeVisible();
-  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("routable.walkPhotos.v1"))))).toEqual([harbor.id]); // and they do
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("routable.walkPhotos.v1:acct-1"))))).toEqual([harbor.id]); // and they do (each account has its own album here)
   expect(sb.db.activities.map(item => item.id)).toEqual(["act-1"]);
 });
 
@@ -593,8 +593,8 @@ for (const fail of [false, 500]) for (const here of [false, true]) {
     await expect(atStop).toBeVisible();
     await page.getByRole("button", { name: "End", exact: true }).click();
     await page.getByRole("button", { name: "End walk", exact: true }).click();
-    await expect(page.locator("#walk-title")).toHaveText("Harbor");
-    await page.getByRole("button", { name: "All walks" }).click(); // and the list says what came of the delete
+    await expect(page.locator(".finish-from")).toHaveText("From Harbor"); // a stop was reached: its finish card (durability spec §9.1)
+    await page.getByRole("button", { name: "Done", exact: true }).click(); // and the list says what came of the delete
     await expect(page.locator("#sheet").getByText(fail ? "Couldn’t delete Harbor. Try again." : "Deleted Harbor.")).toBeVisible();
     await expect(page.getByRole("button", { name: /^Harbor Your walk/ })).toHaveCount(fail ? 1 : 0);
   });
