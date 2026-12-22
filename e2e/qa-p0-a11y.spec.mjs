@@ -77,7 +77,7 @@ const surfaces = {
     await scan();
     await expect(saved).toHaveText("Saved on this phone. Couldn’t reach your account yet.Try again", { timeout: ITEMS ? 15_000 : 12_000 });
     const failedAfter = Date.now() - finishedAt;
-    expect(failedAfter, "the failure once the tries are spent, about 9.5 s (one record each: 7 s)").toBeGreaterThan(ITEMS ? 6000 : 8000);
+    expect(failedAfter, "the failure once the tries are spent, about 9.5 s (one record each: about 11 s)").toBeGreaterThan(ITEMS ? 6000 : 8000);
     await expect(saved.getByRole("button", { name: "Try again" })).toBeVisible();
   },
   "Log page, a HEIC refused": async page => {
