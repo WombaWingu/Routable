@@ -29,6 +29,41 @@ git push origin HEAD:main
 
 A walk ended early on the new version shows on the old one as a "0 mi route", because the old one has no such thing. So prefer a fix over going back, unless the app doesn't open.
 
+## A backup we know we can restore
+
+The project is on Supabase's free plan, which keeps no backup. Supabase's own export (`supabase db dump`) needs Docker, which this Mac doesn't have, and an export nobody has restored isn't a backup. So we have our own tool, `supabase/pg17/backup.mjs`. It reads everything in one moment, writes a file only you can open, restores it into a real Postgres 17 on this Mac, and compares every table. If one row differs, it says so.
+
+**The founder runs it, because it needs the database password.** Once: `npm --prefix supabase/pg17 ci --ignore-scripts`, and Supabase's certificate from the dashboard (Database › Settings › SSL). Host and user are under Connect › Session pooler. Then, in Terminal, from the project's folder:
+
+```bash
+read -rs "PGPASSWORD?Database password: "; export PGPASSWORD PGHOST=<pooler host> PGUSER=postgres.<project id> PGSSLROOTCERT=~/Downloads/prod-ca-2021.crt
+```
+
+```bash
+node supabase/pg17/backup.mjs save
+```
+
+It ends with "every row the same", or the file can't be relied on. Then rehearse the whole waiting release on that copy. Nothing leaves the Mac:
+
+```bash
+node supabase/pg17/backup.mjs rehearse ~/ontheway-backups/<file>
+```
+
+Every line must say `ok`: each database change applies and touches nobody's rows; every account opens the new version with nothing missing; a second device sees the same; an old tab can't save the old way; going back works; going forward again loses nothing.
+
+**If something is lost later:**
+
+| What happened | Do |
+|---|---|
+| Not sure | `backup.mjs compare <file>` lists the tables that aren't as they were. It only reads |
+| Rows are gone | `backup.mjs put-back <file> public.profile_state` says how many; add `--write` to put them back. It never changes a row that's there, and refuses if one would point at nothing. Name every table the rows hang on. **It would also bring back what people deleted on purpose**, so only for tables and moments you're sure of |
+| Rows were changed | Restore on this Mac, look, and mend by hand. No automatic way: what's there now may be newer |
+| The whole project is gone | The paid plan's own backup. Rebuilding a new project from our file hasn't been tried |
+
+**In the file:** walks, words, emails and password hashes. Keep it off GitHub and shared drives; delete it when the release has settled. **Not in it:** photo files (no Supabase backup has them, on any plan) and sign-in sessions, so a guest can't be brought back.
+
+**Tried:** all of it, on Postgres 17 with made-up people (`supabase/pg17/release.pg17.mjs`), and on 22 December production's 29 tables had exactly the shape our files make. **Not tried:** the first run against production, which needs the password.
+
 ## The database: four changes wait
 
 None is applied. The first three don't depend on each other; the fourth needs the third.
@@ -42,13 +77,7 @@ None is applied. The first three don't depend on each other; the fourth needs th
 
 ### For each one
 
-1. **Back up first.** The project is on Supabase's free plan, which has no backup we can restore. Export the tables to a file you keep. The simplest is one command, run by the founder, because it needs the database password. **Not tried here.** Afterwards, search the file for `profile_state` and `auth` to see that both are in it.
-
-```bash
-npx supabase@3 db dump --remote=<project id> --data-only --use-copy -f ~/ontheway-backup-$(date +%F).sql
-```
-
-   It doesn't include photo files (no Supabase backup does, on any plan), and it holds people's private data: keep it off GitHub, delete it when it's no longer needed.
+1. **Back up first, and rehearse on the copy.** The next section. No change goes in without a backup that has been restored the same day.
 2. **Rehearse on production, undone.** Run the file's body, without its own `begin;` and `commit;`, between `begin;` and `rollback;`, with the checks below before the rollback. Files 2 and 3 passed this on 20 December; repeat it on the day.
 3. **Apply** with Supabase's `apply_migration`. It gives the file its own number: rename ours to match, in the same commit.
 4. **Check:** `supabase/tests/rls-check.sql` (undoes itself), Supabase's security advisor, and the row counts of `auth.users`, `activities`, `walk_shares` and `profile_state`, the same as before.
@@ -90,7 +119,7 @@ revoke insert, update on public.profile_state from authenticated;
 ```
 
    Between the push and this line, an old tab could still save the old way. It would be brought over at that person's next open.
-3. Check that nothing is missing: the two queries in §6.4 of the design. Then the founder's two devices ([beta.md](../operations/beta.md), steps 13 and 14).
+3. Check that nothing is missing: `supabase/tests/import-check.sql` lists only people who haven't opened the new version yet. Then the founder's two devices ([beta.md](../operations/beta.md), steps 13 and 14).
 
 Go back: the app first (`wrangler rollback`), then
 

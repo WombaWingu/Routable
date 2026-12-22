@@ -5,52 +5,22 @@
 // depends on timing.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createServer } from "node:net";
-import { randomUUID, randomBytes } from "node:crypto";
-import EmbeddedPostgres from "embedded-postgres";
-import pg from "pg";
+import { randomUUID } from "node:crypto";
+import { localPostgres } from "./local.mjs";
 import { BOOTSTRAP, ordered, migrationSql, dayUuidV7 } from "../tests/pglite.mjs";
 
-const dir = await mkdtemp(join(tmpdir(), "routable-pg17-"));
-const password = randomBytes(12).toString("hex");
-const conns = [], guests = new Set();
-let server, port, admin, today, seq = 0;
-
-const freePort = () => new Promise((resolve, reject) => {
-  const s = createServer().once("error", reject).listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => resolve(port)); });
-});
-async function connect() {
-  const c = new pg.Client({ host: "127.0.0.1", port, user: "postgres", password, database: "postgres" });
-  c.on("error", () => {});
-  await c.connect();
-  conns.push(c);
-  return c;
-}
+const guests = new Set();
+let server, connect, admin, today, seq = 0;
 
 before(async () => {
-  port = await freePort();
-  server = new EmbeddedPostgres({ databaseDir: join(dir, "data"), port, password, persistent: false,
-    initdbFlags: ["--encoding=UTF8", "--no-locale"],
-    postgresFlags: ["-c", "listen_addresses=127.0.0.1", "-c", `unix_socket_directories=${dir}`],
-    onLog: () => {}, onError: () => {} });
-  await server.initialise();
-  await server.start();
+  server = await localPostgres();
+  connect = server.connect;
   admin = await connect();
-  const { rows: [{ server_version: version }] } = await admin.query("show server_version");
-  assert.match(version, /^17\.12/);
   await admin.query(BOOTSTRAP);
   for (const file of ordered("production")) await admin.query(migrationSql(file));
   today = (await admin.query(`select (now() at time zone 'America/New_York')::date::text d`)).rows[0].d;
 });
-// runs when a case fails too: open transactions end with their connections, then the server stops and its folder goes
-after(async () => {
-  await Promise.all(conns.map(c => c.end().catch(() => {})));
-  await server?.stop().catch(() => {});
-  await rm(dir, { recursive: true, force: true });
-});
+after(() => server?.stop()); // runs when a case fails too
 
 const newUser = async ({ anonymous = false } = {}) => {
   const id = randomUUID();

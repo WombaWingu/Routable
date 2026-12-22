@@ -57,4 +57,4 @@ A guest has the browser half. Starting, saving and logging also write under a ra
 6. **Settings says "your walks are on every phone you sign in on"** without saying that photos from the way aren't. With photo keeping on, the Walk photos row says where they are.
 7. **Signing out drops an edit left open and a comment half typed**, without a question. A comment or a change that was sent and never arrived is named.
 8. **Row mode keeps the last 500 deletions.** Past that, a phone that's been away since could bring one back.
-9. **Free Supabase projects have no backups we can restore, and no plan's backups include photo files.** See the backup step in [deploy-and-rollback.md](deploy-and-rollback.md).
+9. **Free Supabase projects have no backups we can restore, and no plan's backups include photo files.** How to make one that has been restored: [deploy-and-rollback.md](deploy-and-rollback.md).

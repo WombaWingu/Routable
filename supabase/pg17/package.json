@@ -3,7 +3,7 @@
   "private": true,
   "description": "Opt-in concurrency tests on a real Postgres 17 (npm run test:pg17 from the root). Kept apart so the app's installs and deploys never download it.",
   "scripts": {
-    "test": "node --test concurrency.pg17.mjs"
+    "test": "node --test concurrency.pg17.mjs release.pg17.mjs"
   },
   "devDependencies": {
     "embedded-postgres": "17.12.0-beta.19",
