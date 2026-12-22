@@ -15,7 +15,7 @@
 | Today's time, cost and mood on the suggestions | Nowhere: this page, until it's closed | – | Reloading | Works | No, on purpose: a one-off choice never becomes a preference |
 | Your own and logged walks | Browser and account (`activities`, `activity_stops`) | The account | Delete this walk | Making one works; logging one needs a signal | Yes, signed in |
 | Photos on a logged walk | Account (`activity-photos`, private) | The account | With the walk | No | Yes, signed in |
-| Photos and color finds on the way | **Browser only** | This browser | Photo page; Delete my walk history | Works | **No.** The location page in Settings and the sign-out step say so |
+| Photos and color finds on the way | **Browser only** today. Prepared, switched off: the account too, once the person says yes ([photos.md](photos.md)) | This browser. Kept: a delete anywhere wins | The photo itself; its walk (kept photos only); Delete my walk history | Works; kept ones are sent later | **No** today. Kept: yes, signed in |
 | Your Boston, replay | Nowhere: worked out from the walks each time | – | – | Works from what's here | Same walks, same picture (bar the photos) |
 | Name, username, picture | Account (`profiles`, `profile-avatars`) | The account | Delete account | Reading only | Yes |
 | Friends, blocks | Account | The database | Remove, unblock | No | Yes |
@@ -43,7 +43,7 @@ A guest has the browser half. Starting, saving and logging also write under a ra
 ## Why it's this way
 
 - **Browser first.** A walk happens outdoors on a weak signal. The network is for a second copy, never for permission.
-- **Photos on the way stay in the browser.** They carry the place and time they were taken. Uploading them needs a storage plan and its own privacy decision. The cost is real: clearing the browser loses them, so the app says where they are before you sign out.
+- **Photos on the way stay in the browser until their owner says otherwise.** Clearing the browser loses them, so the app offers the account after the first walk with photos, and never sends one before the yes. The exact spot is never sent. See [photos.md](photos.md).
 - **No GPS track.** We keep the route planned and the stops reached, never where you were. See [journey-data.md](journey-data.md).
 - **A walk in progress isn't sent to the account.** It would put a live "where are they now" on a server for little gain. It's kept at 12 h or at the next start instead.
 
@@ -54,7 +54,7 @@ A guest has the browser half. Starting, saving and logging also write under a ra
 3. **Two tabs walking at once** share one walk in progress: the last one to move wins. Rare, and both walks' finishes are kept.
 4. **Log a past walk** needs a signal, and its half-filled form goes with the tab.
 5. **On a weak signal, before the session answers,** the guest view shows the walks of the account whose session this browser holds. They're that person's own. If the session turns out to be gone, they're set aside the next time the app opens, not on the spot.
-6. **Settings says "your walks are on every phone you sign in on"** without saying that photos from the way aren't. The words are for the founder to choose.
+6. **Settings says "your walks are on every phone you sign in on"** without saying that photos from the way aren't. With photo keeping on, the Walk photos row says where they are.
 7. **Signing out drops an edit left open and a comment half typed**, without a question. A comment or a change that was sent and never arrived is named.
 8. **Row mode keeps the last 500 deletions.** Past that, a phone that's been away since could bring one back.
-9. **Free Supabase projects have no backups we can restore.** See the backup step in [deploy-and-rollback.md](deploy-and-rollback.md).
+9. **Free Supabase projects have no backups we can restore, and no plan's backups include photo files.** See the backup step in [deploy-and-rollback.md](deploy-and-rollback.md).

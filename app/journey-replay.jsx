@@ -15,7 +15,7 @@ import { Icon } from "./icons";
 import { Logo } from "./logo";
 import { DUR, reducedMotion } from "./motion";
 import { loadActivityPhotoUrls } from "./profile";
-import { loadWalkPhotos } from "../lib/stop-photos.mjs";
+import { usePhotos } from "./use-photos";
 import { MARK, MARK_WIDTH, WORD } from "../lib/brand.mjs";
 import { FEATURES, NEIGHBORHOODS } from "../lib/area-labels.mjs";
 import { beatAt, buildStory, cameraAt, chapters, drawnAt, projector, shotsForCompletion, storyFromShare, timeline } from "../lib/replay.mjs";
@@ -57,12 +57,13 @@ export default function JourneyReplay({ completion = null, walk = null, completi
     return () => { live = false; };
   }, [completion]);
 
+  const { album } = usePhotos();
   const story = useMemo(() => {
     if (share) return storyFromShare(share, { photo: sharePhoto, sharedOn });
-    const shots = shotsForCompletion(loadWalkPhotos(), completion, completions);
+    const shots = shotsForCompletion(album, completion, completions);
     const others = completions.filter(item => item.id !== completion.id && item.path?.length > 1).map(item => item.path);
     return buildStory({ completion, walk, shots, others, uploaded });
-  }, [completion, walk, completions, uploaded, share, sharePhoto, sharedOn]);
+  }, [completion, walk, completions, uploaded, share, sharePhoto, sharedOn, album]);
   const plan = useMemo(() => story && timeline(story), [story]);
   const marks = useMemo(() => plan ? chapters(plan) : [], [plan]);
 
@@ -475,7 +476,7 @@ async function drawPostcard(story, { day = false, city = [] } = {}) {
   sky.addColorStop(0, v("--harbor-deep")); sky.addColorStop(1, v("--harbor-night"));
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
 
-  const picks = [...story.moments, ...story.loose.filter(item => !item.remote)].slice(0, 3);
+  const picks = [...story.moments, ...story.loose].filter(item => !item.remote).slice(0, 3);
   const prints = (await Promise.all(picks.map(async (item, i) => ({ ...item, image: await loadImage(item.src), tilt: item.tilt ?? [-4, 3, -2][i] }))))
     .filter(item => item.image);
   const rich = prints.length > 0;

@@ -19,7 +19,7 @@ import { cityLine } from "../lib/your-map.mjs";
 const day = iso => new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", day: "numeric",
   ...(new Date(iso).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
 const colorDot = color => color && <span className={`color-dot hunt-${color}`}/>;
-const asPhoto = photo => ({ src: photo.src, alt: photo.alt, badge: colorDot(photo.color) });
+const asPhoto = photo => ({ src: photo.src, alt: photo.alt, remove: photo.remove, badge: colorDot(photo.color) });
 
 function WalkRow({ title, note, path, stops, onOpen }) {
   return <li><button type="button" className="walk-row" onClick={onOpen}>
@@ -83,16 +83,20 @@ export function YourBoston({ completions, walks, photos, onOpenWalk, onFind, chi
 }
 
 const ON_PAGE = 6;
-/** The photographs: the newest few as a page of a scrapbook, the rest behind one button. */
-export function Photographs({ photos }) {
+/**
+ * The photographs: the newest few as a page of a scrapbook, the rest behind one button.
+ * inAccount: they're kept there too. unopened: how many the account has that couldn't be fetched to show.
+ */
+export function Photographs({ photos, inAccount = false, unopened = 0 }) {
   const [all, setAll] = useState(false);
-  if (!photos.length) return null;
+  if (!photos.length && !unopened) return null;
   return <section className="photographs" aria-labelledby="photographs-title">
     <div className="me-head-row"><h2 id="photographs-title">Photographs</h2>
       {photos.length > ON_PAGE && <button type="button" className="inline-link" onClick={() => setAll(true)}>All photographs</button>}</div>
-    <PhotoSet className={`roll is-page count-${Math.min(photos.length, ON_PAGE)}`} photos={photos.slice(0, ON_PAGE).map(asPhoto)}/>
+    {photos.length > 0 && <PhotoSet className={`roll is-page count-${Math.min(photos.length, ON_PAGE)}`} photos={photos.slice(0, ON_PAGE).map(asPhoto)}/>}
+    {unopened > 0 && <p className="photographs-note" role="status">{`${unopened} ${unopened === 1 ? "photo" : "photos"} in your account can’t be shown right now. ${unopened === 1 ? "It’s" : "They’re"} here when you’re back online.`}</p>}
     {all && <PageSheet title="Photographs" onClose={() => setAll(false)}>
-      <p className="page-sheet-lede">Kept in this browser. A photograph leaves it only when you share it.</p>
+      <p className="page-sheet-lede">{inAccount ? "Kept in your account. Nobody else sees a photograph unless you share it." : "Kept in this browser. A photograph leaves it only when you share it."}</p>
       <PhotoSet className="roll" photos={photos.map(asPhoto)}/>
     </PageSheet>}
   </section>;

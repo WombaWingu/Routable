@@ -8,6 +8,7 @@ Short, current notes for whoever works on it next. Written 22 December 2026 on `
 | [sync.md](sync.md) | How two phones agree: today's whole-profile merge, and the per-item sync that replaces it |
 | [auth-lifecycle.md](auth-lifecycle.md) | Guest, account, sign-in, sign-out, a session that ends by itself, and what each does to what's open |
 | [offline.md](offline.md) | What works without a signal, and what doesn't |
+| [photos.md](photos.md) | Every kind of picture: where it is, what's lost with a browser, keeping them in the account, deleting, and what storage costs |
 | [journey-data.md](journey-data.md) | A walk from Start to replay: planned, walked, and what's an estimate |
 | [temporal-data.md](temporal-data.md) | Opening hours and time: the contract for the walk page and the recommender |
 | [recommendation-interfaces.md](recommendation-interfaces.md) | What a recommender gets and returns; what events and motion need later |
@@ -23,6 +24,7 @@ Short, current notes for whoever works on it next. Written 22 December 2026 on `
 | | Today, live | Prepared, switched off |
 |---|---|---|
 | Where your walks are kept | One profile, merged whole ("row mode") | One record per thing ("item mode"): `NEXT_PUBLIC_ITEM_SYNC=on` and migration `20261219190000_profile_items` |
+| Photos taken on the way | Only in the browser that took them | In the account too, for whoever says yes: `NEXT_PUBLIC_KEEP_PHOTOS=on`, item mode, and migration `20261222130000_journey_photos` |
 | Usage data | Only `walk_events`: a start and a finish, by day | `NEXT_PUBLIC_ANALYTICS=on` and migration `20261219190100_analytics_events` |
 | Walks from here | `lib/suggest.mjs` | The founder's algorithm, on `feat/recommend` |
 

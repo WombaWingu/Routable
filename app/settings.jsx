@@ -15,6 +15,7 @@ import { analytics, usageBuild } from "../lib/analytics.mjs";
 import { tasteDetail } from "../lib/discover.mjs";
 import { legalOn, socialOn, supportEmail } from "../lib/features.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
+import { keptLine } from "../lib/kept-photos.mjs";
 import { likesLine } from "../lib/outing.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { blockedPeople, unblockPerson } from "../lib/social.mjs";
@@ -114,6 +115,42 @@ const LocationPage = ({ onClose }) => <PageSheet title="Your location" onClose={
   <p>To change your answer, use your browser’s settings for this site.</p>
 </PageSheet>;
 
+const photoCount = n => `${n} ${n === 1 ? "photo" : "photos"}`;
+/** Photos taken on the way: kept in the account, or only in the browser that took them (docs/architecture/photos.md). */
+function WalkPhotosPage({ keeping, onKeep, onClose }) {
+  const state = keeping.state(), on = keeping.answer() === true, one = state.onlyThere === 1;
+  const [asking, setAsking] = useState(false), [files, setFiles] = useState(null), [error, setError] = useState("");
+  const choice = useRef(null);
+  // the ones only the account has are fetched as soon as it's asked, so the save opens straight from the tap
+  const fetchFiles = () => { setError(""); setFiles(null); keeping.files().then(setFiles, failure => setError(friendlyError(failure, "Couldn’t get those photos. Try again."))); };
+  const pick = where => {
+    if (where === "account") { setAsking(false); return onKeep(true); }
+    if (!on || !state.kept) return onKeep(false);
+    setAsking(true);
+    if (state.onlyThere) fetchFiles();
+  };
+  const line = keptLine({ answer: on, ...state, offline: globalThis.navigator?.onLine === false });
+  return <PageSheet title="Walk photos" onClose={onClose}>
+    <p className="page-sheet-lede">The photos you take on the way, and your finds. Nobody else sees one unless you share it.</p>
+    <div className="settings-rows walk-photos" ref={choice}>
+      <Choice legend="Keep them" value={on ? "account" : "browser"} onChange={pick} options={[["account", "In my account"], ["browser", "In this browser"]]}/>
+      {asking && <ConfirmStep home={choice} text={`This deletes ${photoCount(state.kept)} from your account. Each phone keeps the ones taken on it.${state.onlyThere ? ` ${one ? "One isn’t" : `${state.onlyThere} aren’t`} in this browser, so save ${one ? "it" : "them"} first.` : ""}`}
+          action="Delete from my account" onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); onKeep(false); }}>
+        {state.onlyThere > 0 && (error ? <p className="editor-error" role="alert">{error} <button type="button" className="inline-link" onClick={fetchFiles}>Try again</button></p>
+          : <button type="button" className="plan-secondary" disabled={!files} onClick={() => savePhotos(files).catch(failure => setError(friendlyError(failure, "Couldn’t save your photos. Try again.")))}>
+              {files ? `Save ${photoCount(files.length)}` : "Getting your photos…"}</button>)}
+      </ConfirmStep>}
+    </div>
+    {on && <p className="finish-saved" role="status">{line.done && <Icon name="check" size={14}/>}<span>{line.done ? `${photoCount(state.kept)} in your account.` : line.text}</span>
+      {line.again && <button type="button" className="inline-link" onClick={() => void keeping.run()}>Try again</button>}</p>}
+    <ul className="settings-facts">
+      <li>In your account, they’re on every phone you sign in on.</li>
+      <li>Each keeps its time and the stops it was taken between. The exact spot stays in the browser that took it.</li>
+      <li>Deleting a photo, its walk or your walk history deletes it from your account too.</li>
+    </ul>
+  </PageSheet>;
+}
+
 // Where your walks are now, as the finish card says of one walk (durability spec §9.5)
 const KEPT = {
   synced: "Saved to your account, so your walks are on every phone you sign in on.",
@@ -140,9 +177,9 @@ const Credits = ({ onClose }) => <PageSheet title="Credits" onClose={onClose}>
 </PageSheet>;
 
 export function SettingsPage({ client, email, signedIn, profile, walks, onClose, theme, onTheme, motion, onMotion, onSignOut, photosHere, onExitGuest, savingOuting, sharedCount = null,
-  onOpenFeed, onDownload, onDeleteHistory, savedWhere, onRetrySave, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, onLikes = null, onDeleteAccount = null, buzzOn = null, onBuzz, usageOpen = false, notice = null }) {
+  onOpenFeed, onDownload, onDeleteHistory, savedWhere, onRetrySave, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, onLikes = null, onDeleteAccount = null, buzzOn = null, onBuzz, usageOpen = false, notice = null, keeping = null, onKeepPhotos = null }) {
   const page = useRef(null), heading = useRef(null), clearButton = useRef(null), noticeLine = useRef(null);
-  const [open, setOpen] = useState(null); // password | blocked | learned | location | credits | reports
+  const [open, setOpen] = useState(null); // password | blocked | learned | photos | location | credits | reports
   const [reports, setReports] = useState(null); // how many are waiting; null for everyone who doesn't look after Community
   useEffect(() => { if (socialOn && signedIn) openReports(client).then(setReports); }, [client, signedIn]);
   const [busy, setBusy] = useState(null);
@@ -212,6 +249,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
           {notice && <p ref={noticeLine} tabIndex={-1} className={`plan-notice ${notice.owed ? "is-owed" : ""}`} role="status">
             {!notice.owed && <Icon name="check" size={16}/>}{notice.owed ? `${notice.text} ${notice.owed}` : notice.text}</p>}
         </>}>
+        {keeping && <Row opens icon="image" label="Walk photos" note={keeping.answer() ? "Kept in your account" : "Only in this browser"} onClick={() => setOpen("photos")}/>}
         <Row icon="download" label="Download my walks" note="History, lists and plans, without photos" disabled={Boolean(busy)}
           onClick={() => run("download", "data", onDownload, "Couldn’t make the download. Try again.")}/>
         {hasHistory && (clearing
@@ -245,6 +283,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
     {open === "blocked" && <Blocked client={client} onClose={close} onChanged={onChangedPeople}/>}
     {open === "likes" && <LikesPage saved={profile.preferences} signedIn={signedIn} onChange={onLikes} onClose={close}/>}
     {open === "learned" && <Learned {...{ profile, walks, onForgetTaste, onUnhideAll }} onClose={close}/>}
+    {open === "photos" && <WalkPhotosPage keeping={keeping} onKeep={onKeepPhotos} onClose={close}/>}
     {open === "location" && <LocationPage onClose={close}/>}
     {open === "reports" && <ReportsPage client={client} onCount={setReports} onClose={close}/>}
     {open === "credits" && <Credits onClose={close}/>}

@@ -67,8 +67,25 @@ function postgrest(session) {
     };
     return b;
   };
-  client.storage = { from: bucket => ({ remove: paths => run("storage.remove",
-    `delete from storage.objects where bucket_id = $1 and name = any($2::text[]) returning name`, [bucket, `{${paths.map(p => `"${p}"`).join(",")}}`], rows => rows) }) };
+  // Storage's API answers with { data, error } and an error's statusCode; the rows and who may touch them are the real policies
+  client.storage = { from: bucket => ({
+    remove: paths => run("storage.remove",
+      `delete from storage.objects where bucket_id = $1 and name = any($2::text[]) returning name`, [bucket, `{${paths.map(p => `"${p}"`).join(",")}}`], rows => rows),
+    upload: async (path, body, { upsert = false } = {}) => {
+      const there = await db.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [bucket, path]);
+      if (there.rows.length && !upsert) return { data: null, error: { message: "The resource already exists", statusCode: "409" } };
+      const { error, status } = await run("storage.upload", "insert into storage.objects (bucket_id, name, metadata) values ($1, $2, $3)", [bucket, path, JSON.stringify({ size: body.size })], () => ({ path }));
+      return { data: error ? null : { path }, error: error && { ...error, statusCode: String(status) } };
+    },
+    download: async path => {
+      const { data, error } = await run("storage.read", "select name from storage.objects where bucket_id = $1 and name = $2", [bucket, path], rows => rows);
+      return data?.length ? { data: new Blob([path]), error: null } : { data: null, error: error ?? { message: "Object not found", statusCode: "404" } };
+    },
+    createSignedUrls: async paths => {
+      const { data, error } = await run("storage.sign", "select name from storage.objects where bucket_id = $1 and name = any($2::text[])", [bucket, `{${paths.map(p => `"${p}"`).join(",")}}`], rows => rows.map(r => r.name));
+      return { data: data && paths.map(path => data.includes(path) ? { path, signedUrl: `https://signed.test/${path}`, error: null } : { path, signedUrl: null, error: "Either the object does not exist or you do not have access to it" }), error };
+    },
+  }) };
   return client;
 }
 return { postgrest, asSession };

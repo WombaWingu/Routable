@@ -2360,6 +2360,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .finish-saved svg { flex: none; align-self: center; color: var(--success); }
 .finish-saved > span { flex: 1 1 0; min-width: 0; text-wrap: pretty; }
 .finish-saved .inline-link { min-height: 44px; }
+.finish-roll .keep-photos { margin-top: 14px; }
+.keep-photos:focus { outline: none; } /* it takes the focus only so its answer is read */
 .finish .finish-route { display: grid; place-items: center; border: 0; }
 .finish-route .route-sketch { width: 176px; height: 176px; } /* the shape of what you just walked, big enough to recognise */
 
@@ -2587,6 +2589,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .photo-viewer.is-leaving .photo-viewer-bar { opacity: 0; }
 .photo-viewer-bar button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--harbor-deep); color: var(--replay-ink); }
 .photo-viewer-bar button:disabled { opacity: .4; }
+.photo-viewer-ask { position: absolute; inset: auto 12px calc(12px + env(safe-area-inset-bottom)); display: grid; justify-items: center; }
+.photo-viewer-ask .confirm-step { width: min(100%, 420px); background: var(--surface); color: var(--ink); }
 /* the parts the browser draws carry the harbor too: selection, caret, native checks and scrollbars; numbers that sit in
    columns (times, distances) don't jitter as they change */
 :root { caret-color: var(--accent-dark); accent-color: var(--accent); scrollbar-color: var(--line-strong) transparent; }
@@ -2868,6 +2872,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 
 /* a page of photographs: one large, the others around it */
 .roll { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.photographs-note { margin: 10px 0 0; color: var(--muted); font-size: var(--text-sm); }
 .roll .photo-open { border-radius: 10px; overflow: hidden; }
 .roll .photo-open img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--sunk); }
 .roll.is-page li:first-child { grid-area: span 2 / span 2; }

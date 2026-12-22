@@ -20,7 +20,7 @@ import { RoutePicture } from "./your-map";
 import { ReplayButton } from "./replay-button";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
-import { findsForLeg, findsForWalk, foundCount, loadFound, shrinkPhoto } from "../lib/finds.mjs";
+import { findsForLeg, findsForWalk, foundCount, shrinkPhoto } from "../lib/finds.mjs";
 import { keepOriginal, loadWalkPhotos, makeShot, originalsFor, saveWalkPhotos, shotsFor, withShot } from "../lib/stop-photos.mjs";
 import { cameoFor, dareFor, hereLabel, promptFor, voiceOf } from "../lib/prompts.mjs";
 import { availabilityLabel, clockWords, hoursCheckedNote, stopHoursLine, walkAvailability } from "../lib/availability.mjs";
@@ -31,6 +31,7 @@ import { ArrivalCard, ColorCameo, FindsRow, FinishCard, NextLeg, SnapButton } fr
 import { analytics } from "../lib/analytics.mjs";
 import { resultShareText, shareWalk, walkLink } from "../lib/share-link.mjs";
 import { CopyFallback } from "./copy-fallback";
+import { usePhotos } from "./use-photos";
 import { PhotoCredit } from "./photo-credit";
 
 const PRICE = {
@@ -268,7 +269,7 @@ function ShareButton({ onShare, title, url }) {
 export function PlanDetail({ walkSession = null, walk, when = undefined, now = when, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, record = null, endWords, madeHere, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, likes = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, onSignInAgain, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
   favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null,
-  milestone = null, onSeeBoston = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, runId = null }) {
+  milestone = null, onSeeBoston = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, runId = null, keeping = null, onKeepPhotos = null, photoRemoval = null }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
   const label = [theme, walk.area].filter(Boolean).join(" · ");
@@ -320,10 +321,11 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
   // Finds: the ones on the stretch you're walking now (into stop `step`), and all of this walk's for the summary.
   // What you've found lives on this device; read after the first render (no localStorage on the server).
   const [found, setFound] = useState({});
-  useEffect(() => { setFound(loadFound()); }, []);
+  const kept = usePhotos(); // read again when one is deleted, or comes from the account
+  useEffect(() => { setFound(kept.found); }, [kept]);
   // Photos on the way (Snap in the walking strip), with the stretch and where you were; kept on this device.
   const [album, setAlbum] = useState({});
-  useEffect(() => { setAlbum(loadWalkPhotos()); }, []);
+  useEffect(() => { setAlbum(kept.album); }, [kept]);
   const walkShots = shotsFor(album, walk.id, run);
   // the next stop's hours against now, not the day the list is showing: from where you are, else as if you were nearly there
   const hoursAhead = walking && !arrived && walk.stops[step] ? stopHoursLine(walk.stops[step].hours, now ?? new Date(),
@@ -334,7 +336,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
     const photo = await shrinkPhoto(file, 480); // the stored copy; the full-size one is kept in memory for sharing
     const shot = makeShot(photo, { from: stretch.from, to: stretch.to, point: location, run, prompt, cameo: hunt });
     setAlbum(saveWalkPhotos(withShot(loadWalkPhotos(), walk, shot)));
-    keepOriginal(run, file);
+    keepOriginal(run, file, shot.at);
     analytics.track("memory_created", { kind: "photo", phase: "walking", ...(walkSession && { walk_session: walkSession }) });
   }
   // usage data: the finish's From here walks are a prompt, once per finish
@@ -433,7 +435,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
     {walking && arrived && <ArrivalCard stop={here} walk={walk} order={here.placeId ? ORDER_LINES[here.placeId] : null}
       here={step} skipped={skipped} total={walk.stops.length}
       hint={firstWalk && step === 0 ? "Drag the card down to see the map. Your favorite stop gets picked at the end." : null}/>}
-    {complete && <FinishCard onReplay={onReplay} savedWhere={savedWhere} onRetrySave={onRetrySave} onSignInAgain={onSignInAgain} record={record} walk={walk} skipped={skipped} shots={walkShots} stats={stats} pick={pick} onPick={setPick} finds={walkFinds} found={found}
+    {complete && <FinishCard onReplay={onReplay} savedWhere={savedWhere} onRetrySave={onRetrySave} onSignInAgain={onSignInAgain} record={record} walk={walk} skipped={skipped} shots={walkShots} keeping={keeping} onKeepPhotos={onKeepPhotos} photoRemoval={photoRemoval} stats={stats} pick={pick} onPick={setPick} finds={walkFinds} found={found}
       milestone={milestone} onSeeBoston={onSeeBoston}
       actions={<>
         <div className="finish-actions">{shareSlot}</div>

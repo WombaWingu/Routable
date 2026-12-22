@@ -50,7 +50,7 @@ import { fetchDirections, timeLabel } from "../lib/directions.mjs";
 import { getLocationOnce, LOCATION_OFF, locationErrorMessage, locationRetryable, LOST_MS, watchUserLocation } from "../lib/location.mjs";
 import { answered, deleteSavedOuting, saveOuting } from "../lib/save-outing.mjs";
 import { loadRoutes, routesForMap, walkIsGone } from "../lib/routes.mjs";
-import { deleteNote } from "../lib/delete-note.mjs";
+import { deleteNote, photoNote } from "../lib/delete-note.mjs";
 import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
 import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery, optionCounts, rankForCompany } from "../lib/route-filters.mjs";
 import { closedLast, mostlyClosed, walkAvailability } from "../lib/availability.mjs";
@@ -76,11 +76,11 @@ import { keep, kept, keptOf, sendWords } from "../lib/unsent.mjs";
 import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
 import { excursionSession } from "../lib/log-excursion.mjs";
 import { deleteWalkHistory, exportHistory, guestOwner, hasHistory, walkSource, withTombstone } from "../lib/profile-sync.mjs";
-import { COMPANY, keepEdit, ownKey, photosHere } from "../lib/own-storage.mjs";
+import { COMPANY, keepEdit, ownKey } from "../lib/own-storage.mjs";
 import { useSaved } from "./use-saved";
 import { ClaimStep } from "./claim-step";
 import { newAreas, routablePicks, walkedAreas, walksFromHere } from "../lib/your-boston.mjs";
-import { canReplay } from "../lib/replay.mjs";
+import { canReplay, shotsForCompletion } from "../lib/replay.mjs";
 
 // Journey Replay: its own chunk, fetched when a "Replay the walk" button shows (app/replay-button.jsx)
 import { loadReplay, loadedReplay, ReplayBoundary } from "./replay-button";
@@ -2388,9 +2388,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       taken: !selectedCompletion && profile.completions.some(done => done.walkId === walkId),
       shared: shareId ? (social.myAudiences.get(shareId) ?? "friends") : ["loading", "error"].includes(social.status) ? "unknown" : null,
       goes: Boolean(selectedCompletion?.activityId),
-      photos: shotsFor(loadWalkPhotos(), walkId).length > 0,
+      // kept in the account, a finished walk's photos go with it; a saved walk's stay with the times you walked it
+      photos: selectedCompletion && saved.photos?.wanted() ? shotsForCompletion(loadWalkPhotos(), selectedCompletion, profile.completions).length > 0 && "go"
+        : shotsFor(loadWalkPhotos(), walkId).length > 0,
     });
   };
+  const keeping = sessionEnded ? null : saved.photos; // photos kept in the account: nothing to say of them without a session
+  const photoRemoval = photo => ({ run: () => saved.removePhoto(photo),
+    text: photoNote({ kept: photo.inAccount || saved.photos?.wanted(), shared: Boolean(photo.run && social.myShares?.has(photo.run)) }) });
   const deleteConfirm = {
     detail: deleteDetail, state: deletion[recordId],
     onCancel: () => setDeletion(({ [recordId]: _, ...rest }) => rest),
@@ -2442,7 +2447,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       if (step != null) keepEnded(walk, sessionNow(), "user"); // a walk that's on is kept as far as it's gone; Stay signed in goes on with it
       else keepLeftBehind("user", loadWalkSession(sessionKey) ?? ended); // the one another tab is on, too
       await new Promise(done => setTimeout(done)); // that record is in the profile before it's compared with the account
-      const left = await saved.unsaved(), photos = photosHere().length;
+      const left = await saved.unsaved(), photos = saved.photosOnlyHere().length;
       // a change to a shared walk, or a comment, that was sent and never got there
       left.others += keptOf("walk", userId).length + ["talk", "share"].flatMap(kind => keptOf(kind, userId)).filter(([, words]) => words.items?.length).length;
       if (left.walks.length || left.others || photos) return { ...left, photos, offline: navigator.onLine === false };
@@ -2454,6 +2459,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // a page over the map and the sheet (Me, the Feed, Settings, Log a past walk): what it covers is inert, for the keyboard,
   // screen readers and the on-screen rule alike (review S-3)
   const overlay = showProfile || showFeed || showSettings || showLog || undefined;
+  // photos kept in the account and not in this browser are fetched when something that shows them opens
+  const showsPhotos = Boolean(showProfile || replayFor || shareFor);
+  useEffect(() => { if (showsPhotos) void saved.photos?.open(); }, [showsPhotos, saved.accountReady]); // eslint-disable-line react-hooks/exhaustive-deps
   // the first-launch line's screen (screens spec §3.1): the list with no other status line up (what just happened goes
   // first), or a walk's page; never over a page, in Edit or directions, or while a walk is on or just done
   const listLineUp = linkWaiting || (walksStatus && walksStatus !== LOADING_WALKS) || (doneNote && !doneNote.profile);
@@ -2648,7 +2656,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             legs={legRows} travel={travel} onLegMode={setLegMode}
             onLegSteps={index => legs[index] && ensureLeg(legs[index].from, legs[index].to, modeOf(index))}
             calm={/* a turn coming up: no color cameo */ !navStep || !Number.isFinite(navFollow.metersLeft) || navFollow.metersLeft >= 80}
-            onNextTurn={nextTurn} savedWhere={saved.whereIs(finishRecord?.id)} onRetrySave={saved.retrySave} onSignInAgain={onSessionOver} navHidden={navHidden && Boolean(navLeg)} onShowNav={() => { setNavHidden(false); collapseSheet(); }}
+            onNextTurn={nextTurn} savedWhere={saved.whereIs(finishRecord?.id)} onRetrySave={saved.retrySave} keeping={keeping} onKeepPhotos={saved.keepPhotos} photoRemoval={photoRemoval} onSignInAgain={onSessionOver} navHidden={navHidden && Boolean(navLeg)} onShowNav={() => { setNavHidden(false); collapseSheet(); }}
             recordId={recordId} deleteConfirm={deleteConfirm}
             onDeleteActivity={selectedCompletionId ? () => runDelete(deleteSelectedActivity) : null}
             onDeleteWalk={!selectedCompletionId && profile.customWalks.some(item => item.id === walk.id) ? () => runDelete(deleteSelectedCustomWalk) : null}
@@ -2760,7 +2768,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       }}
       onRemove={walkId => updateProfile(old => ({ plans: withoutPlan(old.plans, walkId), removed: withTombstone(old.removed, `plan:${walkId}`, true) }))}
       onClose={() => setDaySheetFor(null)}/>}
-    {showProfile && <MePage profile={{ ...profile, name: displayName }} walks={allWalks} onClose={closeProfile}
+    {showProfile && <MePage keeping={keeping} photoRemoval={photoRemoval} profile={{ ...profile, name: displayName }} walks={allWalks} onClose={closeProfile}
       avatarPath={userId ? accountAvatarPath : profile.avatarPath ?? null}
       avatarUrl={userId ? accountAvatarUrl : presetAvatarSource(profile.avatarPath)} canUploadAvatar={Boolean(userId)}
       onSaveProfile={saveProfileSettings} nameLoading={nameLoading} nameError={nameError}
@@ -2772,7 +2780,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onLogPast={() => showPage("log")} sharedAs={social.status === "ready" ? id => social.myShares.has(id) ? social.myAudiences.get(social.myShares.get(id)) ?? "friends" : null : null}/>}
     {showSettings && <SettingsPage usageOpen={usageOpen} notice={historyNote} client={client} email={user?.email} signedIn={Boolean(onSignOut)} profile={profile} walks={allWalks} onClose={closeSettings}
       theme={themeChoice} onTheme={setThemeChoice} motion={motionChoice} onMotion={setMotionChoice}
-      onSignOut={onSignOut ? leaveAccount : null} photosHere={photosHere} onExitGuest={onExitGuest} savingOuting={savingOuting}
+      onSignOut={onSignOut ? leaveAccount : null} photosHere={saved.photosOnlyHere} keeping={keeping} onKeepPhotos={saved.keepPhotos} onExitGuest={onExitGuest} savingOuting={savingOuting}
       sharedCount={social.status === "ready" ? social.myShares.size : null} onOpenFeed={() => showPage("feed")} onChangedPeople={social.reload}
       savedWhere={!hasHistory(profile) && historySynced ? "synced" : saved.whereIs()} onRetrySave={saved.retrySave} onHowItWorks={() => setShowHowTo(true)} buzzOn={buzzOn} onBuzz={toggleBuzz}
       onLikes={recommenderOn ? saveLikes : null}
@@ -2787,7 +2795,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         setTimeout(() => URL.revokeObjectURL(link.href), 4000);
       }}
       onDeleteAccount={socialOn && signedIn ? async () => {
-        await deleteAccount(client, userId);
+        await saved.withPhotosStill(() => deleteAccount(client, userId));
         try { await onSignOut(); } finally { await saved.signedOut(); } // this browser's copy, photos and all
       } : null}
       onDeleteHistory={async () => {

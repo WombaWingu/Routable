@@ -29,15 +29,16 @@ git push origin HEAD:main
 
 A walk ended early on the new version shows on the old one as a "0 mi route", because the old one has no such thing. So prefer a fix over going back, unless the app doesn't open.
 
-## The database: three changes wait
+## The database: four changes wait
 
-None is applied. They don't depend on each other.
+None is applied. The first three don't depend on each other; the fourth needs the third.
 
 | Order | File | What people notice | Needs |
 |---|---|---|---|
 | 1 | `20261222120000_catalogue_limits.sql` | "Walked by" drops on 6 walks, 13 in all, because guests stop counting | Nothing |
 | 2 | `20261219190100_analytics_events.sql` | Nothing until usage data is switched on | Nothing |
 | 3 | `20261219190000_profile_items.sql` | Nothing until the sync version is live | Then the sync release, below |
+| 4 | `20261222130000_journey_photos.sql` | Nothing until photo keeping is switched on | Number 3, live and settled |
 
 ### For each one
 
@@ -47,7 +48,7 @@ None is applied. They don't depend on each other.
 npx supabase@3 db dump --remote=<project id> --data-only --use-copy -f ~/ontheway-backup-$(date +%F).sql
 ```
 
-   It doesn't include photos, and it holds people's private data: keep it off GitHub, delete it when it's no longer needed.
+   It doesn't include photo files (no Supabase backup does, on any plan), and it holds people's private data: keep it off GitHub, delete it when it's no longer needed.
 2. **Rehearse on production, undone.** Run the file's body, without its own `begin;` and `commit;`, between `begin;` and `rollback;`, with the checks below before the rollback. Files 2 and 3 passed this on 20 December; repeat it on the day.
 3. **Apply** with Supabase's `apply_migration`. It gives the file its own number: rename ours to match, in the same commit.
 4. **Check:** `supabase/tests/rls-check.sql` (undoes itself), Supabase's security advisor, and the row counts of `auth.users`, `activities`, `walk_shares` and `profile_state`, the same as before.
@@ -98,6 +99,24 @@ grant insert, update on public.profile_state to authenticated;
 ```
 
 What was saved while the new version was live stays in `profile_items` and in each browser, but the old version doesn't read it. **So go back within hours or not at all**; after that, fix forward. The old copies stay for 90 days.
+
+### 4. Keeping walk photos
+
+What it is: [photos.md](photos.md). A later release than sync, never the same day: if something goes wrong, it should be clear which one did it.
+
+1. Say yes to the privacy text first (`docs/legal/privacy.md`, "Photos"): this is the first time photos from a walk leave the browser.
+2. Apply `journey_photos`. Check:
+
+```sql
+select (select count(*) from pg_trigger where tgname = 'profile_items_forget_memories') = 1 as trigger_ok,
+  (select count(*) from pg_policies where policyname = 'Room for more photos' and permissive = 'RESTRICTIVE') = 1 as limit_ok,
+  (select count(*) from storage.objects where bucket_id = 'activity-photos') as files;
+```
+
+3. Put `NEXT_PUBLIC_KEEP_PHOTOS=on` beside `NEXT_PUBLIC_ITEM_SYNC=on` in `.env.production` and push.
+4. On two of the founder's devices: keep a photo on one, see it on the other, delete it there, see it gone from the first and from the `files` count above.
+
+Go back: take the switch out and push. Nothing is lost: kept photos stay in the account, unseen, and each browser still shows its own. **Leave the database change in:** it's what removes a photo's file when its walk is deleted.
 
 ## Never
 

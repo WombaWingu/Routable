@@ -7,16 +7,28 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { analytics } from "../lib/analytics.mjs";
-import { itemSyncOn } from "../lib/features.mjs";
+import { itemSyncOn, keepPhotosOn } from "../lib/features.mjs";
+import { foundInBrowser, keepFound } from "../lib/finds.mjs";
 import { addGuestWalks, claimPreview, guestSession, GUEST_SESSION } from "../lib/guest-claim.mjs";
 import { moveNamespace } from "../lib/item-store.mjs";
-import { clearPerson, forgetMemories, loadMark, photosHere, saveMark, sessionHere, setAside, setOwner, takeBack, takeGuestThings } from "../lib/own-storage.mjs";
+import { dropPhotos, onePhoto } from "../lib/kept-photos.mjs";
+import { clearPerson, forgetMemories, loadMark, photosChanged, photosHere, saveMark, sessionHere, setAside, setOwner, showAccountPhotos, takeBack, takeGuestThings } from "../lib/own-storage.mjs";
 import { emptyProfile, loadProfile, saveProfile, storedOwner, withCompletion } from "../lib/profile-store.mjs";
 import { accountMark, deleteHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, remoteShape, sameProfile, unsavedIn, withRetries } from "../lib/profile-sync.mjs";
 import { roomy } from "../lib/roomy-storage.mjs";
 import { backToProfile, createSaved } from "../lib/saved.mjs";
+import { cleanSharePhoto } from "../lib/social.mjs";
+import { originalOf, photosInBrowser, saveWalkPhotos } from "../lib/stop-photos.mjs";
 
 const within = (promise, ms) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error("Took too long.")), ms))]);
+const photosIn = who => ({ // this browser's photos, for lib/kept-photos.mjs
+  album: () => photosInBrowser(), found: foundInBrowser,
+  saveAlbum: album => { saveWalkPhotos(album); photosChanged(); }, saveFound: found => { keepFound(found); photosChanged(); },
+  show: photos => showAccountPhotos(photos, who),
+});
+/** What the account keeps of a photo: the full one while this page still has it, else the small copy; no place or camera in the file. */
+const KEPT_SIZE = { max: 1080, maxBytes: 600 * 1024 };
+const redraw = item => { const full = originalOf(item.run, item.value.at); return full ? cleanSharePhoto(full, KEPT_SIZE).catch(() => cleanSharePhoto(item.photo, KEPT_SIZE)) : cleanSharePhoto(item.photo, KEPT_SIZE); };
 const SIGN_OUT_WAIT = 4000; // what isn't in the account by then is asked about, never dropped
 
 /**
@@ -155,6 +167,8 @@ function useRows({ client, userId, guestName, sessionEnded = false }) {
       setProfile(old => ({ ...emptyProfile(), name: old.name, owner: old.owner, avatarPath: old.avatarPath, ...(old.preferences && { preferences: old.preferences }), resetAt }));
       return resetAt;
     },
+    photos: null, keepPhotos: () => {}, photosOnlyHere: () => photosHere(), removePhoto: photo => dropPhotos(photosIn(userId ?? null), onePhoto(photo)),
+    withPhotosStill: task => task(),
     claim: null, // a guest's walks join the account by themselves (above)
   };
 }
@@ -168,6 +182,7 @@ function useItems({ client, userId, guestName, sessionEnded = false, openedAsGue
     openOwnThings(userId, { joins: false });
     const mine = createSaved({ client, userId: userId ?? null, storage, install: analytics.installId(),
       onReset: ({ local }) => { if (!local) forgetMemories({ who: userId ?? null, keepRun: running.current() }); },
+      photos: keepPhotosOn ? { here: photosIn(userId ?? null), redraw } : null,
       forgetAnalytics: event => event.resetAt ? analytics.forgetQueued(event) : null }); // our own delete does this around it
     if (guestName) mine.update({ name: guestName });
     if (openedAsGuest) mine.adopt(openedAsGuest);
@@ -191,6 +206,7 @@ function useItems({ client, userId, guestName, sessionEnded = false, openedAsGue
       storage.removeItem(GUEST_SESSION);
     } else moveNamespace(saved.guest, saved.store);
     takeGuestThings(userId);
+    photosChanged();
     saved.refresh();
     void saved.sync.syncOnce();
   };
@@ -200,7 +216,11 @@ function useItems({ client, userId, guestName, sessionEnded = false, openedAsGue
     whereIs: id => { const where = saved.where(id); return sessionEnded && !["synced", "full"].includes(where) ? "signed_out" : where; }, wasDeleted: saved.wasDeleted,
     retrySave: () => void saved.sync.syncOnce(),
     async unsaved() {
-      await within(saved.sync.syncOnce(), SIGN_OUT_WAIT).catch(() => {});
+      const send = async () => {
+        await saved.sync.syncOnce();
+        if (saved.photos?.state().waiting) { await saved.photos.run(); await saved.sync.syncOnce(); }
+      };
+      await within(send(), SIGN_OUT_WAIT).catch(() => {});
       return saved.unsaved();
     },
     async signedOut() {
@@ -212,6 +232,15 @@ function useItems({ client, userId, guestName, sessionEnded = false, openedAsGue
       await saved.sync.deleteHistory();
       forgetMemories({ keepRun });
       return new Date().toISOString();
+    },
+    /** Photos in the account (lib/kept-photos.mjs), or null; their answer; and the ones that signing out would lose. */
+    photos: saved.photos, keepPhotos: saved.keepPhotos, photosOnlyHere: () => saved.photos ? saved.photos.onlyHere() : photosHere(),
+    /** One photo, { at } or { find }: from this browser, and from the account and every phone when it's there. */
+    removePhoto: photo => saved.photos ? saved.photos.remove(photo) : dropPhotos(photosIn(userId ?? null), onePhoto(photo)),
+    /** The account is about to go, and its files first: no photo may land behind them. */
+    async withPhotosStill(task) {
+      await within(Promise.resolve(saved.photos?.stop()), SIGN_OUT_WAIT).catch(() => {});
+      try { return await task(); } catch (error) { saved.photos?.start(); throw error; }
     },
     claim: claiming ? { ...claimPreview(saved.guest), photos: photosHere(null).length, notice: saved.store.meta().claimNotice ?? null, emptyAccount: !hasHistory(saved.profile()), add,
       leave: () => { saved.store.setMeta({ claimLeft: true }); saved.refresh(); } } : null,

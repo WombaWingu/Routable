@@ -109,7 +109,7 @@ export async function socialDb({ community = true } = {}) {
   /** Answer this page's requests as `id`. flags.offline: every request drops, as with no signal. flags.failWrites: only changes do.
    *  flags.lateAnswer: the change is made at once and its answer comes that many ms later. */
   async function open(page, id) {
-    const log = [], flags = { offline: false, slow: 0, failWrites: false, lateAnswer: 0 };
+    const log = [], sent = [], flags = { offline: false, slow: 0, failWrites: false, lateAnswer: 0 };
     await page.addInitScript(([key, session]) => {
       if (sessionStorage.getItem("seeded")) return;
       sessionStorage.setItem("seeded", "1");
@@ -131,6 +131,20 @@ export async function socialDb({ community = true } = {}) {
         const may = new Set(rows.map(row => row.name));
         return json(200, paths.map(name => may.has(name) ? { path: name, signedURL: `/object/sign/${bucket}/${name}?token=t`, error: null } : { path: name, signedURL: null, error: "Either the object does not exist or you do not have access to it" }));
       }
+      if (path.startsWith("/storage/v1/object/activity-photos")) { // the files behind photos kept in the account
+        const name = decodeURIComponent(path.slice("/storage/v1/object/activity-photos/".length));
+        try {
+          if (method === "GET") return (await as(id, "select 1 from storage.objects where bucket_id = 'activity-photos' and name = $1", [name])).rows.length ? route.fulfill({ contentType: "image/png", body: PHOTO }) : json(400, { statusCode: "404", error: "not_found", message: "Object not found" });
+          if (method === "DELETE") {
+            const { prefixes } = JSON.parse(request.postData());
+            return json(200, (await as(id, "delete from storage.objects where bucket_id = 'activity-photos' and name = any($1) returning name", [prefixes])).rows);
+          }
+          if ((await db.query("select 1 from storage.objects where bucket_id = 'activity-photos' and name = $1", [name])).rows.length) return json(400, { statusCode: "409", error: "Duplicate", message: "The resource already exists" });
+          await as(id, "insert into storage.objects (bucket_id, name) values ('activity-photos', $1)", [name]);
+          sent.push({ name, body: request.postDataBuffer() });
+          return json(200, { Key: `activity-photos/${name}` });
+        } catch (error) { return json(400, { statusCode: "403", error: "Unauthorized", message: error.message }); }
+      }
       if (path.startsWith("/storage/v1/")) return json(200, []);
       const body = JSON.parse(request.postData() || "null"), name = path.replace(/^\/rest\/v1\/(rpc\/)?/, "");
       log.push({ method, path, body });
@@ -143,7 +157,7 @@ export async function socialDb({ community = true } = {}) {
         return json({ 42501: 403, 23505: 409 }[error.code] ?? 400, { code: error.code, message: error.message });
       }
     });
-    return { log, flags };
+    return { log, flags, sent };
   }
   return { db, as, person, friends, share, photograph, open };
 }

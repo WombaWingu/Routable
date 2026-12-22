@@ -14,7 +14,7 @@ export const migrationFiles = () => readdirSync(MIGRATIONS).filter(f => f.endsWi
 // Not in production yet. Production applies them after everything there, the walk_events cap (stamped 20261219232505)
 // included, though their files sort before it, and analytics first: it goes live first (O2). Order "production" (or
 // MIGRATION_ORDER=production) replays that order. Once one is live, take it out of this list.
-export const UNAPPLIED = ["_analytics_events.sql", "_profile_items.sql"];
+export const UNAPPLIED = ["_analytics_events.sql", "_profile_items.sql", "_catalogue_limits.sql", "_journey_photos.sql"];
 export const ordered = order => order !== "production" ? migrationFiles()
   : [...migrationFiles().filter(f => !UNAPPLIED.some(u => f.includes(u))), ...UNAPPLIED.map(u => migrationFiles().find(f => f.includes(u))).filter(Boolean)];
 export const migrationSql = name => readFileSync(new URL(migrationFiles().find(f => f.includes(name)), MIGRATIONS), "utf8");
@@ -48,11 +48,11 @@ export const ids = {
   G: "00000000-0000-4000-8000-0000000000a1", H: "00000000-0000-4000-8000-0000000000a2",
 };
 
-/** A fresh database with every migration applied (or all but those whose name contains `except`), plus users A, B, G and H. */
-export async function boot({ except = null, order = process.env.MIGRATION_ORDER } = {}) {
+/** A fresh database with every migration applied (or all but those whose name contains one of `except`), plus users A, B, G and H. */
+export async function boot({ except = [], order = process.env.MIGRATION_ORDER } = {}) {
   const db = await PGlite.create();
   await db.exec(BOOTSTRAP);
-  for (const file of ordered(order)) if (!except || !file.includes(except)) await db.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"));
+  for (const file of ordered(order)) if (!except.some(name => file.includes(name))) await db.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"));
   await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values
       ('${ids.A}', 'a@example.invalid', '{"username":"alice_a"}'), ('${ids.B}', 'b@example.invalid', '{"username":"bob_b"}');
     insert into auth.users (id, is_anonymous) values ('${ids.G}', true), ('${ids.H}', true);`);

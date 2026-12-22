@@ -19,7 +19,7 @@ ontheway is run by [legal name of the operator], who decides how your informatio
 
 **If you make an account.** Your email address, your name and username, your profile picture if you add one, your walks (their stops, planned route, dates, notes, ratings, lists and plans), and what you told us you like, if you did.
 
-**Photos.** Photos you take on the way stay in your browser, with the place and time they were taken. Photos you add to a logged or shared walk are uploaded. Before that, they are redrawn, which removes the location, time and camera details hidden in the file.
+**Photos.** Photos you take on the way stay in your browser, with the place and time they were taken. [Once photo keeping is on:] If you have an account, you can choose to keep them there too. We ask first. Then we store each photo, when it was taken, and the two stops you were between, but not the exact place, and only you can see it. You can stop in Settings, which deletes our copies. Photos you add to a logged or shared walk are uploaded. Before that, they are redrawn, which removes the location, time and camera details hidden in the file.
 
 **What you do with others.** Friends and requests, people you block, walks you share, comments, "I'd walk this", walks you plan with friends, and the messages on them. Messages are private to the people on that walk, but they are not end-to-end encrypted: we can access them, and we look only when a message is reported, to fix a fault, or when the law requires it.
 

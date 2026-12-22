@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 22 December 2026 (Op 88: everything is being joined on `feat/convergence`). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 22 December 2026 (Op 89: everything is being joined on `feat/convergence`). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -46,6 +46,7 @@ A push or merge to `main` goes live by itself in about 90 seconds.
 | Friends, Community, comments, reports | Deployed | Verified against the real access rules |
 | Delete my walk history, delete account | Deployed | Verified |
 | Usage data (R11) | Off | Verified. **Blocked** on a database change and a yes |
+| Walk photos kept in the account, if you say so | – | Verified, on `feat/convergence`, switched off. **Blocked** on the sync release, a database change and the privacy text. Supabase's real storage not tried ([photos.md](docs/architecture/photos.md)) |
 | Recommender (R3): four ways to start, what you like, today's limits, hours at each stop | – | Verified, on `feat/convergence`, switched off. The facts about places are drafts nobody has checked |
 | Opening without a signal | – | **Deferred** ([why](docs/architecture/offline.md)) |
 
@@ -103,14 +104,15 @@ Decided, not to be asked again: guests don't sync; Community stays open; testers
 
 1. The founder's 16 steps on a real iPhone ([beta.md](docs/operations/beta.md)). Nothing else tells us as much.
 2. The sync release, with the two-device check.
-3. The closed-beta candidate on `feat/convergence`: the recommender is in; motion, lasting photos and the independent review are left.
+3. The closed-beta candidate on `feat/convergence`: the recommender and lasting photos are in; motion and the independent review are left.
 4. About ten outside testers. The date that matters is 31 January ([what we'll decide](docs/memos/go-no-go-measurement.md)).
 5. Then the walking bar (decision 14: a walk in progress stays in reach while you browse) and the motion work.
 
 ## Known limits
 
 - It can't be opened without a signal, and the map can't be drawn without one.
-- Photos taken on the way live only in the browser that took them.
+- Photos taken on the way live only in the browser that took them, until photo keeping is released.
+- No backup covers photo files, on any Supabase plan.
 - A walk in progress stays on the phone it started on.
 - Two tabs walking at once share one walk in progress.
 - Google's cost is our estimate. It hasn't been compared with an invoice.

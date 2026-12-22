@@ -16,9 +16,30 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 89.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 90.**
 
 ## Operations
+
+### Op 89 · 2026-12-22 · Walk photos can be kept in the account (switched off)
+
+**Asked** (the convergence brief, §7): photos taken on a walk live only in the browser that took them. Map every kind of picture, say what's lost, and build lasting storage, without ever sending a private photo nobody agreed to.
+
+**Decided:** the person is asked once per account, after their first walk with photos. Until a yes, nothing is sent. The exact spot is never sent. Turning it off deletes the account's copies and leaves each browser its own. **Rejected:** on by default with a notice; asking at sign-up, before there's a photo to care about; a list of uploads kept in the browser (it can be lost or get out of step, so the queue is worked out from what's here and what isn't there); a progress percentage.
+
+**What changed:** `lib/kept-photos.mjs` (the queue), `app/keep-photos.jsx` (the question on the finish card), Settings › Walk photos, "Delete photo" in the photo viewer (works today too, for photos in this browser), and the unapplied migration `20261222130000_journey_photos`: a walk's photos go with the walk, a photo's file goes with its record, 3,000 files a person. Needs item sync. The full picture, with costs: [photos.md](docs/architecture/photos.md).
+
+**Found by the tests, and fixed before anyone met them:**
+
+- A photo deleted in the moment after its file landed, before the account had heard of it, left the file behind for good. So did deleting its walk, or turning keeping off. Now the file goes in all three.
+- A queue still running at sign-out could have shown the last person's photos to the next one in that browser.
+- One photo that couldn't be read held up all the others.
+- "Cancel" in the viewer's delete question was white on white by day. axe can't judge text over a picture, so a test compares the colours.
+
+**Tests and real results** (automated, made-up data): unit 680 of 680, database 299 of 299, Postgres 17 11 of 11, guard rails 7 of 7; the 17 new database tests also in production's order. Seven deliberate breaks of the photo code: all caught, one only after a test was added for it. Browser, five new journeys: asked once and nothing sent before the yes, no hidden place in what's sent, seen on a second device, deleted there and gone here; taken offline, reloaded, resumed; not now, then on and off in Settings; sign-out; a walk deleted. All pass. Looked at in light at 390 px and dark at 320 px.
+
+**Privacy:** the draft policy has the new paragraph, marked as not live. **Cost:** inside the free gigabyte for ten testers for over a year; no Google request. **Not checked:** Supabase's real storage, a real phone's camera, two real devices. No backup covers photo files, on any plan.
+
+**Not deployed.** Undo: leave the switch off.
 
 ### Op 88 · 2026-12-22 · One branch for everything, and the recommender finished (still switched off)
 
