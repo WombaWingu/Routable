@@ -26,6 +26,20 @@ const open = async (page, { completions = [], photos = {} } = {}, tab = "Me") =>
 };
 const settled = page => page.evaluate(() => Promise.all(document.getAnimations().filter(item => item.effect.getTiming().iterations !== Infinity).map(item => item.finished.catch(() => {}))));
 
+test("on an ordinary visit nothing in Me moves, sixty walks or not", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.moved = [];
+    for (const kind of ["animationstart", "transitionrun"]) document.addEventListener(kind, event => {
+      if (event.target.closest?.(".profile-page") && !event.target.matches(".profile-page")) window.moved.push(`${event.target.className?.baseVal ?? event.target.className} ${event.animationName ?? event.propertyName}`); // the page itself arrives
+    }, true);
+  });
+  const sixty = Array.from({ length: 60 }, (_, i) => ({ ...(i % 2 ? harbor : back), id: `w${i}`, completedAt: new Date(Date.UTC(2026, 9, 1 + i)).toISOString() }));
+  const me = await open(page, { completions: sixty });
+  await expect(me.locator(".your-map li")).toHaveCount(2);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.moved)).toEqual([]);
+});
+
 test("Your Boston before any walk: the city, a way to a first walk, and no claim of having been anywhere", async ({ page }) => {
   const me = await open(page);
   await expect(me.getByRole("heading", { name: "Your Boston" })).toBeVisible();

@@ -58,7 +58,7 @@ test("browsing every walk in the list still loads at most 12 card photos", async
   await page.waitForTimeout(1500);
   const counts = await calls(page);
   record("discover, the whole list", counts, 0.09);
-  await expect(page.locator(".route-card .route-sketch").first()).toBeVisible(); // past the cap, a card keeps its sketch
+  await expect(page.locator(".route-card:not(:has(.route-card-photo)) .route-sketch").first()).toBeVisible(); // past the cap, a card keeps its sketch
 });
 
 test("zoom and pan the map: free", async ({ page }) => {

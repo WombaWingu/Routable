@@ -11,7 +11,7 @@ import { eventKeptLine, eventsOnDay, eventTimeLabel, makeMyEvent } from "../lib/
 import { planDays, DEFAULT_START_MIN } from "../lib/plan-day.mjs";
 import { googlePlaceSuggestions, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
-import { SheetHead } from "./sheet-head";
+import { Sheet, useSheet } from "./sheet-head";
 import { friendlyError } from "../lib/friendly-error.mjs";
 
 const SHOWN = 3;
@@ -45,7 +45,7 @@ export function EventsSection({ events, dayKey, onPlanAround, onAdd, onRemove, p
     </>}
     <button type="button" className="add-anchor" onClick={() => setAdding(true)}><Icon name="plus" size={16}/>Add your event</button>
     {adding && <AddEventSheet dayKey={dayKey} now={now} places={places} canSearchGoogle={canSearchGoogle} account={account}
-      onClose={() => setAdding(false)} onSave={event => { onAdd(event); setAdding(false); }}/>}
+      onClose={() => setAdding(false)} onSave={onAdd}/>}
   </section>;
 }
 
@@ -59,6 +59,7 @@ function AddEventSheet({ dayKey, now, places, canSearchGoogle, account, onClose,
   const [place, setPlace] = useState(null);
   const [error, setError] = useState("");
   const [finding, setFinding] = useState(false);
+  const sheet = useSheet(onClose, "input");
 
   async function save(submit) {
     submit.preventDefault();
@@ -72,15 +73,13 @@ function AddEventSheet({ dayKey, now, places, canSearchGoogle, account, onClose,
         picked = { ...picked, point: profile.point };
       }
       onSave(makeMyEvent({ name, place: picked, dayKey: day, startMin, endMin: endMin === "" ? null : Number(endMin) }, new Date()));
+      sheet.close();
     } catch (failure) { setFinding(false); setError(friendlyError(failure, "Couldn’t add that. Try again.")); }
   }
 
-  return <div className="share-sheet-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <form className="share-sheet event-sheet" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} onSubmit={save}
-      onKeyDown={event => { if (event.key === "Escape") onClose(); }}>
-      <SheetHead id={`${id}-title`} onClose={onClose}>Add your event</SheetHead>
+  return <Sheet sheet={sheet} title="Add your event" className="event-sheet" onSubmit={save}>
       <label className="share-title" htmlFor={`${id}-name`}>Name</label>
-      <input id={`${id}-name`} className="share-title-input" value={name} maxLength={120} autoFocus
+      <input id={`${id}-name`} className="share-title-input" value={name} maxLength={120}
         placeholder="Comedy night" onChange={event => setName(event.target.value)}/>
       <PlaceField id={`${id}-place`} place={place} onPlace={setPlace} places={places} canSearchGoogle={canSearchGoogle}/>
       <div className="event-when">
@@ -95,11 +94,10 @@ function AddEventSheet({ dayKey, now, places, canSearchGoogle, account, onClose,
       <p className="share-what">{eventKeptLine(account)}</p>
       {error && <p className="editor-error" role="alert">{error}</p>}
       <div className="share-sheet-actions">
-        <button type="button" className="plan-secondary" onClick={onClose}>Cancel</button>
+        <button type="button" className="plan-secondary" onClick={sheet.close}>Cancel</button>
         <button type="submit" className="plan-primary" disabled={finding}>{finding ? "Finding it…" : "Add event"}</button>
       </div>
-    </form>
-  </div>;
+  </Sheet>;
 }
 
 /** Where it is: our own stops match as you type, Google's places after a short pause. */

@@ -3,9 +3,9 @@
 // Sharing a finished walk: who can see it (only you, until you choose otherwise), your words, one photo, and exactly
 // what goes out. Row level security decides who sees what, not this file.
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Icon } from "./icons";
-import { SheetHead } from "./sheet-head";
+import { Sheet, useSheet } from "./sheet-head";
 import { analytics } from "../lib/analytics.mjs";
 import { sharePhotosOn, socialOn } from "../lib/features.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
@@ -56,14 +56,7 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
   const [error, setError] = useState("");
   const projection = shareProjection({ walk, completion, title });
   const dropped = ((Array.isArray(completion?.walked) ? completion.walked : walk.stops)?.length ?? 0) - (projection?.stops.length ?? 0); // a skipped stop isn't "left out": it wasn't visited
-  const box = useRef(null);
-  useEffect(() => {
-    const opener = document.activeElement;
-    box.current?.querySelector("input")?.focus();
-    const onKey = event => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); opener?.focus?.(); };
-  }, [onClose]);
+  const sheet = useSheet(onClose, "input");
 
   async function save(event) {
     event.preventDefault();
@@ -92,15 +85,13 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
           onShared(share.id, photoPath, audience, caption);
         }
       } else { if (sharedId) await unshare(client, sharedId, sharedPhoto); onShared(null, null); }
-      onClose();
+      sheet.close();
     } catch (failure) {
       setError(notSetUp(failure) ? "Friends isn’t set up yet." : offline() ? "You’re offline. Try again when you’re back." : friendlyError(failure, "Couldn’t save. Try again."));
     } finally { setSaving(false); }
   }
 
-  return <div className="share-sheet-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <form ref={box} className="share-sheet" role="dialog" aria-modal="true" aria-labelledby="share-sheet-title" onSubmit={save}>
-      <SheetHead id="share-sheet-title" onClose={onClose}>Share this walk</SheetHead>
+  return <Sheet sheet={sheet} title="Share this walk" onSubmit={save}>
       <Audience value={audience} onChange={setAudience} community={community && Boolean(username)} current={sharedAs}/>
       {community && !username && <p className="share-what">To share with everyone, choose a username first: Feed, then Friends.</p>}
       {shared && (projection ? <>
@@ -117,12 +108,11 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
       {copied && audience === "link" && <p className="share-link-row"><span>Link</span><input readOnly value={copied} aria-label="Link to this walk" onFocus={event => event.target.select()}/></p>}
       {error && <p className="editor-error" role="alert">{error}</p>}
       <div className="share-sheet-actions">
-        <button type="button" className="plan-secondary" onClick={onClose}>Cancel</button>
+        <button type="button" className="plan-secondary" onClick={sheet.close}>Cancel</button>
         <button type="submit" className="plan-primary" disabled={saving || (shared && !projection)}>
           {saving ? "Saving…" : audience === "link" ? "Share the link" : audience === "public" ? (sharedAs === "public" ? "Update share" : "Share with everyone") : audience === "friends" ? (sharedId ? "Update share" : "Share with friends") : sharedId ? "Stop sharing" : "Done"}</button>
       </div>
-    </form>
-  </div>;
+  </Sheet>;
 }
 
 /** Pick at most one photo for a share: one from this walk, one from the phone, the one already shared, or none. */

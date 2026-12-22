@@ -5,7 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { MapIcon, Settings02Icon, UserGroupIcon, UserIcon } from "@hugeicons/core-free-icons";
 import { AuthGate } from "./auth-gate";
 import { BostonMap } from "./boston-map";
-import { useLayers } from "./layers";
+import { openLayers, useLayers } from "./layers";
 import { GOOGLE_CREDITS, GoogleBostonMap, MAP_DRAWN } from "./google-boston-map";
 import { ApiMonitor } from "./api-monitor";
 import { Icon } from "./icons";
@@ -563,7 +563,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
 
   // ---------- finding places by name from the search bar ----------
   // Stops on our walks match instantly; Google's suggestions come in after a short pause in typing.
-  const [placeSearch, setPlaceSearch] = useState({ query: "", google: [], loading: false });
+  const [placeSearch, setPlaceSearch] = useState({ query: "", google: [] }); // Google's answer, and what it answers
+  const asksGoogle = googleMapsConfigured && filters.query.trim().length >= MIN_GOOGLE_CHARS;
   const [searchedPlace, setSearchedPlace] = useState(null); // { placeId, name, point }: pinned on the map
   const localPlaces = useMemo(() => localPlaceMatches(suggestData.places, filters.query), [suggestData, filters.query]);
   const placeResults = useMemo(() => filters.query.trim()
@@ -572,16 +573,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   useEffect(() => {
     const query = filters.query;
     setSearchedPlace(null);
-    if (!googleMapsConfigured || view !== "list" || query.trim().length < MIN_GOOGLE_CHARS) {
-      setPlaceSearch({ query, google: [], loading: false });
-      return;
-    }
+    if (!asksGoogle || view !== "list") return;
     let stale = false;
-    setPlaceSearch(old => ({ ...old, loading: true }));
     const timer = setTimeout(() => {
-      googlePlaceSuggestions(query)
-        .then(google => { if (!stale) setPlaceSearch({ query, google, loading: false }); })
-        .catch(() => { if (!stale) setPlaceSearch({ query, google: [], loading: false }); }); // our own stops still show
+      googlePlaceSuggestions(query).catch(() => []) // our own stops still show
+        .then(google => { if (!stale) setPlaceSearch({ query, google }); });
     }, 300);
     return () => { stale = true; clearTimeout(timer); };
   }, [filters.query, view]);
@@ -2471,9 +2467,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // site, and an open walk is in the URL (?walk=id), so it can be bookmarked or reopened. Each layer opened pushes one
   // entry; closing a layer in the app pops ours, so Back never has stale entries to wade through. Mid-walk, Back keeps
   // the walk: it's ended with End, never by a stray gesture.
-  const sheetOpen = Boolean(daySheetFor || listSheetFor || shareFor || showHowTo || likesOpen); // a sheet or the help is a layer of its own
-  const above = useLayers(); // photos, neighborhoods, settings pages… open over the page, the last one on top (app/layers.js)
-  const layers = (view !== "list" ? 1 : 0) + (view === "edit" ? 1 : 0) + (showProfile || showFeed || showLog || showSettings ? 1 : 0) + (sheetOpen ? 1 : 0) + (replayFor ? 1 : 0) + above.length;
+  const above = useLayers(); // sheets, photos, neighborhoods, settings pages… open over the page, the last one on top (app/layers.js)
+  const pageLayers = (view !== "list" ? 1 : 0) + (view === "edit" ? 1 : 0) + (showProfile || showFeed || showLog || showSettings ? 1 : 0) + (showHowTo ? 1 : 0) + (replayFor ? 1 : 0);
+  const layers = pageLayers + above.length;
   // L1: opened or started something else while a link waited for the account: the link is dropped, so it never takes over.
   const movedOn = layers > 0 || Boolean(placeProfile || picking || build || filters.query.trim());
   useEffect(() => {
@@ -2496,7 +2492,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   closeTopLayer.current = () => {
     if (above.length && !(replayFor && above.length <= replayOver.current)) { above.at(-1).close(); return; }
     if (replayFor) { setReplayFor(null); return; } // the replay is on top of whatever opened it
-    if (sheetOpen) { setDaySheetFor(null); setListSheetFor(null); setShareFor(null); setShowHowTo(false); return; }
+    if (showHowTo) { setShowHowTo(false); return; }
     if (showProfile || showFeed || showLog || showSettings) { showPage(null); return; }
     if (view === "edit") { if (lobby) closeLobby(); else cancelEditing(); return; } // a shared walk is already saved, or on its way (sendLate)
     if (step != null) { // say why nothing closed: the walk is ended with End, never by Back
@@ -2533,6 +2529,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     else url.searchParams.delete("walk");
     const href = url.pathname + url.search + url.hash;
     layerHref.current = href;
+    const layers = pageLayers + openLayers(); // counted now: what closed in this render may have opened something in its place (Share, from the replay)
     if (layers > pushedLayers.current) {
       while (pushedLayers.current < layers) { window.history.pushState(entryState(), "", href); pushedLayers.current += 1; }
     } else if (layers < pushedLayers.current) {
@@ -2642,6 +2639,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             onFavorite={walk.shareId ? () => saveForLater(linkShare?.id === walk.shareId ? linkShare : friendShares.find(share => share.id === walk.shareId) ?? shareFromWalk(walk))
               : () => { if (!favoriteIds.has(walk.id)) trackWalk("saved", walk, { what: "favorite", where: "walk" }); updateProfile(old => ({ favorites: toggleFavorite(old.favorites, walk.id),
               removed: withTombstone(old.removed, `fav:${walk.id}`, (old.favorites ?? []).includes(walk.id)) })); }}
+            // "Saved and next" is for walks you haven't taken (app/your-boston.jsx › ComingUp)
+            savedWords={walk.shareId ? "Saved to your walks." : profile.completions.some(item => item.walkId === walk.id) ? "Saved to your favorites." : "Saved. It’s in Me, under Saved and next."}
             onDirections={openDirections}
             onWithFriends={lobbyReady && userId && walk.stops.some(stop => stop.placeId) ? startLobby : null}
             onBack={backToList}
@@ -2686,7 +2685,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
               titleOf={id => allWalks.find(item => item.id === id)?.title ?? profile.completions.find(c => c.walkId === id)?.title ?? id}
               onDone={ranking => updateProfile({ ranking, rankedAt: new Date().toISOString() })}/>}/>
         : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus === LOADING_WALKS ? walksStatus : ""} linkLine={linkWaiting ? "Opening your walk link…" : walksStatus === LOADING_WALKS ? "" : walksStatus} onOpen={openWalk} notice={doneNote && !doneNote.profile ? doneNote : null}
-            places={placeResults} placesLoading={placeSearch.loading} onPickPlace={pickPlace}
+            places={placeResults} placesLoading={asksGoogle && placeSearch.query !== filters.query} onPickPlace={pickPlace}
             favoriteIds={favoriteIds} picking={picking}
             whatNow={<WhatNow next={nextWalks} onOpenNext={id => openWalk(id, false, null, "today")} picks={start ? [] : rightNow /* a start is a plan: its walks lead */} onOpenPick={id => openWalk(id, false, null, "discover")}
               onHidePick={id => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, notFor: [...new Set([...(old.taste?.notFor ?? []), id])] },
@@ -2818,7 +2817,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       beforeDecide={flushLobby} onBlock={signedIn ? blockFromTalk : null} onDecide={row => { if (Number(row?.version) > Number(lobbyRef.current?.version)) takeIn(row); }}
       onPlace={place => setPlaceProfile({ placeId: place.placeId, fallback: { name: place.name, point: place.point, address: "" } })} onClose={() => setTalkOpen(false)}/>}
     {joinToken && <JoinSheet client={client} token={joinToken} session={lobbySession} onClose={() => setJoinToken(null)}
-      onJoined={row => { setJoinToken(null); openLobby(row); }}/>}
+      onJoined={openLobby}/>}
     {saved.claim && step == null && <ClaimStep claim={saved.claim} onAdded={text => setDoneNote({ text, profile: null })}/>}
     {shareFor && (() => {
       const sharedId = social.myShares.get(shareFor.completion.id) ?? null;

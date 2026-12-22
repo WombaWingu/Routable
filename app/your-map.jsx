@@ -82,13 +82,13 @@ export function YourMap({ areas, routes, onOpen }) {
       <PaperCity frame={frame} w={W} h={H} detail/>
       <g fill="none" strokeLinejoin="round" strokeLinecap="round">
         {routes.map((route, i) => <path key={i} d={line(route, frame.at)} stroke="var(--art-land)" strokeWidth="6.5" opacity=".9"/>)}
-        {routes.map((route, i) => <path key={i} className={i ? undefined : "is-latest"} pathLength="1" d={line(route, frame.at)} stroke="var(--walked)" strokeWidth="3"/>)}
+        {routes.map((route, i) => <path key={i} d={line(route, frame.at)} stroke="var(--walked)" strokeWidth="3"/>)}
       </g>
       {pictures.map(p => Math.hypot(p.x - p.home[0], p.y - p.home[1]) > size * .55 && <g key={p.name}>
         <path d={`M${p.home.join(" ")}L${p.x} ${p.y}`} stroke="var(--art-night)" strokeWidth="1.5" opacity=".55"/><circle cx={p.home[0]} cy={p.home[1]} r="3" fill="var(--art-night)"/></g>)}
     </svg>
     {water.map(({ name, at: [x, y] }) => <span key={name} className="your-map-water" aria-hidden="true" style={{ left: `${x / W * 100}%`, top: `${y / H * 100}%` }}>{name}</span>)}
-    <ul>{pictures.map((p, i) => <li key={p.name} style={{ left: `${p.x / W * 100}%`, top: `${p.y / H * 100}%`, width: `${size / W * 100}%`, "--i": Math.min(i, 6) }}>
+    <ul>{pictures.map(p => <li key={p.name} style={{ left: `${p.x / W * 100}%`, top: `${p.y / H * 100}%`, width: `${size / W * 100}%` }}>
       <button type="button" aria-label={p.name} onClick={event => onOpen(p.name, event.currentTarget.querySelector("svg"))}>
         <span className="your-map-art"><AreaArt area={p.name}/></span>
         <span className="your-map-name" aria-hidden="true">{p.name}</span>

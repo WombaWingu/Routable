@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { FlipList } from "./flip-list";
 import { Icon } from "./icons";
 import { DUR, reducedMotion } from "./motion";
+import { useNeverShorter } from "./never-shorter";
 import { trackPlanBar } from "./plan-detail";
 import { walkMinutes } from "../lib/suggest.mjs";
 import { MIN_GOOGLE_CHARS, googlePlaceSuggestions, localPlaceMatches, mergePlaceResults } from "../lib/place-search.mjs";
@@ -147,20 +148,20 @@ const asDraftPlace = place => ({
 export function AddStop({ nearby, catalogPlaces, canSearchGoogle, busy = false, onAdd, onAddSearch, onPickOnMap = null }) {
   const [query, setQuery] = useState("");
   const [google, setGoogle] = useState({ query: "", results: [] });
-  const panel = useRef(null);
+  const panel = useNeverShorter();
   // opened low on the sheet: bring the search and the first suggestions up into view
   useEffect(() => {
     const reduce = reducedMotion();
     panel.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
   }, []);
+  const asks = canSearchGoogle && query.trim().length >= MIN_GOOGLE_CHARS, loading = asks && google.query !== query;
   useEffect(() => {
-    if (!canSearchGoogle || query.trim().length < MIN_GOOGLE_CHARS) return;
+    if (!asks) return;
     let stale = false;
-    const timer = setTimeout(() => googlePlaceSuggestions(query)
-      .then(results => { if (!stale) setGoogle({ query, results }); })
-      .catch(() => {}), 300); // our own stops still show
+    const timer = setTimeout(() => googlePlaceSuggestions(query).catch(() => []) // our own stops still show
+      .then(results => { if (!stale) setGoogle({ query, results }); }), 300);
     return () => { stale = true; clearTimeout(timer); };
-  }, [query, canSearchGoogle]);
+  }, [query, asks]);
   const results = query.trim() ? mergePlaceResults(localPlaceMatches(catalogPlaces, query), google.query === query ? google.results : []) : [];
 
   return <div className="editor-add-panel" id="editor-add-panel" ref={panel}>
@@ -169,13 +170,15 @@ export function AddStop({ nearby, catalogPlaces, canSearchGoogle, busy = false, 
       <Icon name="search" size={16}/>
       <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search places" autoComplete="off" enterKeyHint="search"/>
     </label>
+    <span className="sr-only" role="status">{loading ? "Searching places" : ""}</span>
     {query.trim() ? <ul className="editor-add-list">
       {results.map(result => <li key={result.placeId}>
         <button type="button" disabled={busy} onClick={() => { onAddSearch(result); setQuery(""); }}>
           <Icon name="plus" size={16}/><span><strong>{result.name}</strong>{result.detail && <small>{result.detail}</small>}</span>
         </button>
       </li>)}
-      {!results.length && <li className="editor-add-empty">No places match “{query.trim()}”.</li>}
+      {loading && [0, 1].map(i => <li key={i} className="place-coming" aria-hidden="true"><div><span><strong>&nbsp;</strong><small>&nbsp;</small></span></div></li>)}
+      {!results.length && !loading && <li className="editor-add-empty">No places match “{query.trim()}”.</li>}
     </ul> : nearby.length > 0 && <>
       <p className="editor-add-label">{nearby[0]?.reason ? "Good next stops" : "Near your stops"}</p>
       <ul className="editor-add-list">

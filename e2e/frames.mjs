@@ -79,10 +79,11 @@ export function oneWay(seen, slack = 2) {
 }
 
 /** The live map without Google: the app's request for Google's script is answered by a stand-in that draws lines and
- *  markers and notes what it's asked to do (window.__map), with the mock's places. test.mjs refuses everything else. */
-export async function standInForGoogle(page) {
+ *  markers and notes what it's asked to do (window.__map), with the mock's places (`change` edits their code).
+ *  test.mjs refuses everything else. */
+export async function standInForGoogle(page, change = code => code) {
   const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
-  const mock = read("../lib/google-mock.mjs").replace(/^export /gm, "").replace(/^import .*$/gm, "");
+  const mock = change(read("../lib/google-mock.mjs").replace(/^export /gm, "").replace(/^import .*$/gm, ""));
   await page.route(/^https:\/\/maps\.googleapis\.com\/maps\/api\/js/, route => route.fulfill({ contentType: "text/javascript",
     body: `(() => { ${mock}\nwindow.__mockLibraries = LIBRARIES; })();\n${read("./fake-google-map.js")}` }));
 }
