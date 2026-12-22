@@ -42,6 +42,9 @@ export function AuthGate({ children }) {
     usedBy.current.add(planner);
     if (planner === answeredFor.current) loadLink.current = null;
   }).current;
+  // The page a guest has open (Settings, the Feed…): a session that answers late swaps the planner, and the account's opens
+  // on the same page. Only its name crosses over, never the guest's data.
+  const guestPage = useRef(null);
   // back after 30 minutes away is a new app open (analytics spec §3, review S1): recorded like the page load's below
   const appOpen = useAppOpen();
   useEffect(() => {
@@ -142,6 +145,7 @@ export function AuthGate({ children }) {
   function exitGuest() {
     // Keep the anonymous Supabase session so re-entry can reuse its saved outings.
     // Every way out of guest mode is a "Sign in" tap, so it lands on the form, not the welcome pitch.
+    guestPage.current = null;
     setWelcomeMode("signin");
     guestPreference(false);
     setGuestConfirmed(false);
@@ -154,7 +158,7 @@ export function AuthGate({ children }) {
     {recovering && client ? <NewPassword client={client} onDone={() => setRecovering(false)}/>
       : waiting ? null
       : user || guestConfirmed ? children({ user, client, guestName: user ? null : guestName,
-          onSignOut: user ? signOut : null, onExitGuest: user ? null : exitGuest, link: loadLink.current, onLinkUsed: linkUsed })
+          onSignOut: user ? signOut : null, onExitGuest: user ? null : exitGuest, link: loadLink.current, onLinkUsed: linkUsed, guestPage })
       : <Welcome client={client} startupError={error} onGuest={enterGuest} initialMode={welcomeMode}/>}
     <Opening done={!waiting}/>
   </>;

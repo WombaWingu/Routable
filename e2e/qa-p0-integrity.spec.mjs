@@ -165,6 +165,42 @@ test.describe("signed-in deep links", () => {
   });
 });
 
+// The same swap with a page open: on a weak signal someone goes in as a guest, opens Settings, and then their account's
+// session answers. The account's planner opens on the same page; nothing else of the guest's crosses over.
+test.describe("the account's session answers after a page was opened", () => {
+  for (const name of ["Settings", "Feed", "Me"]) {
+    test(`${name} stays open`, async ({ page }) => {
+      await signIn(page, { guestMode: "1", expired: true });
+      let answer;
+      const held = new Promise(resolve => { answer = resolve; });
+      await page.route(/\/auth\/v1\/token/, async route => { await held; return route.fallback(); });
+      await page.goto("/");
+      await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name }).click();
+      const app = page.locator("main.app"), open = { Settings: "settings", Feed: "feed", Me: "profile" }[name];
+      await expect(app).toHaveAttribute("data-page", open);
+      await app.evaluate(el => { el.dataset.guests = "1"; });
+      answer();
+      await expect(app).not.toHaveAttribute("data-guests", "1"); // the account's planner has taken over
+      await expect(app).toHaveAttribute("data-page", open);
+      if (name === "Settings") await expect(page.locator(".settings-page")).toContainText("acct-1@example.test");
+    });
+  }
+
+  test("signing in from a guest's Settings still lands on the walks", async ({ page }) => {
+    await fakeSupabase(page, { account: fakeUser("acct-1") });
+    await page.addInitScript(() => { if (!localStorage.getItem("routable-guest-mode")) localStorage.setItem("routable-guest-mode", "1"); });
+    await page.goto("/");
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Settings" }).click();
+    await page.locator(".settings-page").getByRole("button", { name: /^Sign in/ }).first().click();
+    await page.locator("input[name=email]").fill("acct-1@example.test");
+    await page.locator("input[name=password]").fill("made-up-password");
+    await page.locator("form").getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.locator("main.app")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("routable-guest-mode"))).toBe("0");
+    await expect(page.locator("main.app")).not.toHaveAttribute("data-page");
+  });
+});
+
 test.describe("save and delete, signed in", () => {
   const SAVED = /Walk saved|Saved on this device only|already have|Couldn’t save/;
   async function modifyAndSave(page) {

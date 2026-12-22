@@ -269,6 +269,21 @@ Template for each entry: requirements · agents · research and sources · alter
 
 **Numbering:** two sessions wrote here at once on 20–21 December, so Op 69, 70 and 71 were each used twice: once for Journey Replay and once for analytics. The titles say which. The five entries of the experience branch were written as Op 72 to 76 and became 73 to 77 when it was merged.
 
+### Op 86 · 2026-12-21 · An open page no longer closes when the account's session answers late (developed, not live)
+
+(Op 85 is the walk recommender, on `feat/recommend`.)
+
+**Asked:** find out why Settings sometimes closes just after the page loads, and fix the cause. Seen as test N3 failing now and then.
+
+- **Cause:** `AuthGate` can show the app as a guest before a stored account's session has answered. When it answers, the app starts over as the account, so nothing of a guest's mixes with it, and whichever page was open closed. With the answer held for 1.5 seconds, Settings closed every time.
+- **Who meets it:** mostly someone on a weak signal. Accounts take more than 5 seconds, they go in as a guest, open Settings, the Feed, Me or Log a past walk, and then the session answers. A browser that has signed in waits for the answer, so it isn't affected. The live app (Op 84) has this fault.
+- **Fix:** the account's app opens on the page the guest had open. Only the page's name crosses over (`guestPage` in `app/auth-gate.jsx`). Tapping Sign in still lands on the walks.
+- **Not changed:** a walk or an edit that's open when the session answers still closes, for the same reason (checked: the sheet goes back to the list, and the address keeps `?walk=`).
+- **N3 also had its own gap:** its browser was signed in but lacked the mark signing in leaves (`routable-guest-mode` 0), so its taps could land while the app still took it for a guest. It has the mark now.
+- **Tests (mocked):** 3 new ones hold the answer back until a page is open; all 3 failed before the fix. A fourth keeps ordinary sign-in as it was. Log a past walk was checked by hand. N3: 12 of 45 failed before, 90 of 90 pass now. `npm test` 795/795, hook guards 7/7, production build passes, browser suite 521 of 522. The one failure, S3 in `e2e/analytics-review.spec.mjs` (Back, then Forward onto a Right now pick), comes and goes: 1 of 30 with this fix and 1 of 30 without it.
+- **Not checked:** a real phone on a weak signal, the live site.
+- **Class:** developed. Not deployed, not observed in the real world.
+
 ### Op 84 · 2026-12-21 · The hardened version goes live
 
 **Asked:** "Put it live", in answer to: push the hardened version to `main`, which publishes it, then apply its three database files.
