@@ -186,7 +186,7 @@ export function ArrivalCard({ stop, walk = null, order, here, skipped = [], tota
 // here: the route is the app's own drawing.
 // Where the walk was kept, in plain words: never "saved" for a walk that only lives here. "This phone" only on a phone;
 // a computer or a tablet says "in this browser", as a guest's walks do everywhere (durability spec §11).
-const keptHere = () => /iPhone|iPod|Android.*Mobile/.test(globalThis.navigator?.userAgent ?? "") ? "on this phone" : "in this browser";
+export const keptHere = () => /iPhone|iPod|Android.*Mobile/.test(globalThis.navigator?.userAgent ?? "") ? "on this phone" : "in this browser";
 const ALSO_HERE = ["trying", "failed", "offline", "rejected", "signed_out"]; // not in the account: say where it is
 const SAVED = {
   device: "Saved, and only this browser can open it. Sign in to keep it on all your devices.", // a guest: as Me and Settings say

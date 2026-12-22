@@ -23,7 +23,7 @@ async function signIn(page, { guestMode = "0", profile = null, expired = false, 
   sb.db.profiles.push({ id: "acct-1", display_name: "Pat", avatar_path: "preset:sailboat", username: "pat" });
   // the fake inserts on every POST; profile_state is upserted by user_id, so a second save must replace the row
   await page.route(/\/rest\/v1\/profile_state/, async route => {
-    if (route.request().method() !== "POST") return route.fallback();
+    if (route.request().method() !== "POST" || sb.flags.failRest) return route.fallback(); // the fake refuses it then
     const row = JSON.parse(route.request().postData() || "{}");
     sb.db.profile_state = sb.db.profile_state.filter(other => other.user_id !== row.user_id).concat(row);
     sb.log.push({ method: "POST", path: "/rest/v1/profile_state", query: "" });
@@ -383,7 +383,7 @@ test.describe("the account's session answers after something was opened", () => 
 });
 
 test.describe("save and delete, signed in", () => {
-  const SAVED = /Walk saved|Saved on this device only|already have|Couldn’t save/;
+  const SAVED = /Walk saved|Saved (in|on) this|already have|Couldn’t save/;
   async function modifyAndSave(page) {
     await page.getByRole("button", { name: "Modify" }).click();
     await page.getByRole("button", { name: "Remove Public Garden" }).click();
@@ -409,15 +409,22 @@ test.describe("save and delete, signed in", () => {
     expect((await customWalks(page))[0].outingId).toBe(sb.db.activities[0].id);
   });
 
-  test("when the save can't reach the account, no walk and no Walk saved", async ({ page }) => {
+  // until 22 Dec 2026 the walk was lost here ("no walk"); it's kept now, and still never called saved to the account
+  test("when the save can't reach the account, the walk is kept here, isn't called Walk saved, and goes up once it can", async ({ page }) => {
     const sb = await signIn(page);
     await page.goto("/?walk=esplanade-sunset-loop");
     await page.waitForTimeout(500);
     sb.flags.failRest = true;
     const said = await modifyAndSave(page);
-    expect(said).not.toContain("Walk saved.");
+    expect(said).toMatch(/^Saved (in this browser|on this phone)\. Couldn’t reach your account yet\./);
     expect(sb.db.activities).toHaveLength(0);
-    expect(await customWalks(page)).toHaveLength(0);
+    expect(await customWalks(page)).toHaveLength(1);
+    await page.waitForTimeout(2500); // past the pause before a save goes up
+    const inAccount = () => sb.db.profile_state.flatMap(row => row.data.customWalks ?? []).length;
+    expect(inAccount()).toBe(0);
+    sb.flags.failRest = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect.poll(inAccount, { timeout: 15_000 }).toBe(1);
   });
 
   test("deleting a walk kept on this device only sends no request", async ({ page }) => {

@@ -37,7 +37,7 @@ import { useMotionChoice, useThemeChoice } from "./theme";
 import { compassTarget, takeCue, turnCue, wrongWay, nearStop } from "../lib/heading.mjs";
 import { distanceM, walkMinutes } from "../lib/suggest.mjs";
 import { buzz, canBuzz } from "./haptics";
-import { ArrivalToast, HowItWorks, markSeenHowItWorks, seenHowItWorks } from "./walk-moments";
+import { ArrivalToast, HowItWorks, keptHere, markSeenHowItWorks, seenHowItWorks } from "./walk-moments";
 import { hereLabel, voiceOf } from "../lib/prompts.mjs";
 import { MapKey } from "./map-key";
 import { FINDS } from "../lib/walk-content.mjs";
@@ -2233,6 +2233,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         // the row is an extra: the walk is kept without it, and a row made after we stopped waiting is taken back
         Promise.resolve(row.id).then(id => deleteSavedOuting(client, { outingId: id })).catch(() => {});
         row.id = null;
+        if (signedIn) notice = `Saved ${keptHere()}. Couldn’t reach your account yet.`; // the finish card's words; it goes up by itself
       } finally {
         setSavingOuting(false);
       }
