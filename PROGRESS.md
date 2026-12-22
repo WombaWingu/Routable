@@ -269,9 +269,9 @@ Template for each entry: requirements · agents · research and sources · alter
 
 **Numbering:** two sessions wrote here at once on 20–21 December, so Op 69, 70 and 71 were each used twice: once for Journey Replay and once for analytics. The titles say which. The five entries of the experience branch were written as Op 72 to 76 and became 73 to 77 when it was merged.
 
-### Op 84 · 2026-12-21 · The founder's walk recommender on `feat/recommend` (developed, switched off)
+### Op 85 · 2026-12-21 · The founder's walk recommender on `feat/recommend` (developed, switched off)
 
-(Op 83 is the release hardening, on `feat/hardening`. This branch starts from its `6fe0696`.)
+(Op 83 and 84, the release hardening and its release, are on `feat/hardening`. This branch starts from its `6fe0696`.)
 
 **Asked:** put the founder's recommendation algorithm in the app without changing its maths unasked, map its inputs to what we have, make it fast, test it, and document every change.
 
