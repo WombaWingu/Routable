@@ -14,7 +14,7 @@ The social features were in better shape than most first releases: who can see w
 - **The Feed's lists load faster** at every size measured, and going back to it from a walk asks for nothing again. A walk's comments cost a little more, for safety (section 8).
 - **The 17-step journey in your brief passes** on four separate phones, from the first friend request to a deleted account, with a direct database attempt behind each "can't".
 
-**My recommendation:** release this to friends and invited testers after two real phones have been through the same journey. **Keep Community closed until** this version is live, someone looks at reports every day, there is a contact address, and the guidelines are approved. It is open today, with nothing in it. The switch is yours; I didn't touch it.
+**My recommendation:** put this version live, go through the same journey on two real phones, and only then invite friends and testers. **Keep Community closed until** this version is live, someone looks at reports every day, there is a contact address, and the guidelines are approved. It is open today, with nothing in it. The switch is yours; I didn't touch it.
 
 ## 2. Where it started
 
@@ -275,8 +275,8 @@ The commit after these adds this report and the entry in `PROGRESS.md`. All on `
 
 ## 15. What I'd do next
 
-1. Two phones, one evening, the 17 steps. It's the largest gap and the cheapest to close.
-2. Put this version live, name a moderator, set the contact address.
+1. Put this version live, name a moderator, set the contact address. The live site already has these social features, with the faults in section 3.
+2. Before inviting anyone: two phones, one evening, the 17 steps. It's the largest gap and the cheapest to close.
 3. Tell the moderator when a report arrives. An email a day would do.
 4. Limits on username search and photo uploads, before Community grows.
 5. Then the legal pages, and Community again.
