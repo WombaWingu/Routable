@@ -169,7 +169,7 @@ const originAtLoad = ownAddressAtLoad ? window.history.state.origin ?? null : nu
 // The cue a start acted on (analytics spec §7.1, F13): Next up opens its walk as "today", the finish's From here as
 // "from_here", and nothing else opens with those origins, so any other open clears the prompt.
 const PROMPT_OF = { today: "next_up", from_here: "finish_suggestion" };
-function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null, onLinkUsed = () => {} }) {
+function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null, onLinkUsed = () => {}, guestPage }) {
   const [themeChoice, setThemeChoice] = useThemeChoice(); // System / Light / Dark, set in Settings
   const [motionChoice, setMotionChoice] = useMotionChoice(); // System / Less, set in Settings
   const userId = user?.id;
@@ -212,13 +212,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [nameError, setNameError] = useState("");
   const signupName = user?.user_metadata?.display_name;
   const displayName = userId ? accountName || (typeof signupName === "string" && signupName.trim()) || "You" : guestDisplayName(profile.name);
-  const [showProfile, setShowProfile] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [showLog, setShowLog] = useState(false);
+  const [showProfile, setShowProfile] = useState(guestPage.current === "profile");
+  const [showSettings, setShowSettings] = useState(guestPage.current === "settings");
+  const [showLog, setShowLog] = useState(guestPage.current === "log");
   // Friends: a signed-in account only (guests and anonymous sessions have no one to share with)
   const signedIn = supabaseReady && Boolean(userId);
   const social = useSocial(feedOn && signedIn ? client : null, feedOn && signedIn ? userId : null); // off: no share button, no Friends scope
-  const [showFeed, setShowFeed] = useState(false);
+  const [showFeed, setShowFeed] = useState(guestPage.current === "feed");
   const [shareFor, setShareFor] = useState(null); // { walk, completion }: the share sheet is open
   const [replayFor, setReplayFor] = useState(null); // a completion id: Journey Replay is open
   // the replay's code, when the button hasn't fetched it yet; a failed fetch makes a new one, as lazy() keeps its failure
@@ -487,6 +487,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const showPage = useCallback(page => {
     setShowProfile(page === "profile"); setShowFeed(page === "feed"); setShowSettings(page === "settings"); setShowLog(page === "log");
   }, []);
+  const openPage = showLog ? "log" : showProfile ? "profile" : showFeed ? "feed" : showSettings ? "settings" : null;
+  useEffect(() => { guestPage.current = user ? null : openPage; }, [guestPage, user, openPage]);
   const closeProfile = useCallback(() => setShowProfile(false), []);
   const closeSettings = useCallback(() => setShowSettings(false), []);
   const [usageOpen, setUsageOpen] = useState(false); // Settings opened from the first-launch line: its row opens
@@ -2364,7 +2366,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     }
   }, [layers, view, selectedWalkId]);
 
-  return <main className="app" data-walk={walkPhase ?? undefined} data-sheet={peeking ? "peek" : undefined} data-page={showLog ? "log" : showProfile ? "profile" : showFeed ? "feed" : showSettings ? "settings" : undefined}>
+  return <main className="app" data-walk={walkPhase ?? undefined} data-sheet={peeking ? "peek" : undefined} data-page={openPage ?? undefined}>
     {/* keyboard: the first Tab stop jumps past the map's controls to the walks */}
     <a className="skip-link" href="#sheet">Skip to the walks</a>
     {/* inert under Me, the Feed, Settings or Log (a page over it): screen readers and taps skip what it covers */}

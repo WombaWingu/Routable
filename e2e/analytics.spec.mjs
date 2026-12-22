@@ -85,6 +85,7 @@ test("N3: on a build that sends no usage data, an erase that fails leaves the do
   await page.route(/\/rest\/v1\/rpc\/forget_my_analytics$/, route => { erases.push(route.request().postDataJSON());
     return route.fulfill({ status: 503, contentType: "application/json", body: "{}" }); });
   await page.addInitScript(([key, session, profile]) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("routable-guest-mode", "0"); // as signing in leaves it; without it the taps can land while the app still takes them for a guest
     localStorage.setItem(key, session); localStorage.setItem("routable-profile", profile); },
   [authKey, JSON.stringify(sessionFor(me)), JSON.stringify({ owner: me.id, completions: [WALKED] })]);
   await page.goto("/");
