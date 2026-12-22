@@ -122,7 +122,7 @@ export function ColorCameo({ color, onDismiss }) {
   }, []);
   return <div ref={card} className="cameo" role="status">
     <span className={`cameo-swatch hunt-${color}`} aria-hidden="true"/>
-    <span className="cameo-text"><strong>Color cameo</strong>Something {color} turned up on this stretch. Snap it if you see it.</span>
+    <span className="cameo-text"><strong>Color cameo</strong>Look for something {color} on this stretch. Snap it if you see it.</span>
     <button type="button" className="inline-link" onClick={onDismiss}>Not now</button>
   </div>;
 }

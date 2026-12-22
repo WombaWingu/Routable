@@ -31,6 +31,23 @@ test("the same change saved twice in one visit is refused by name, never tied to
   expect(sb.db.activities.map(row => row.id)).toEqual([walks[0].outingId]);
 });
 
+// The server's row is an extra (it keeps the name yours); the walk itself lives in the profile. So a server that can't be
+// reached, is down or never answers can't stop a walk being kept: until 22 Dec 2026 it did, and closing the page lost it.
+for (const [how, stop] of [["can't be reached", (sb, page) => { sb.flags.failRest = true; }],
+  ["is down", (sb, page) => page.route(/\/rest\/v1\/activities/, route => route.request().method() === "POST" ? route.fulfill({ status: 503, body: "{}" }) : route.fallback())],
+  ["never answers", (sb, page) => page.route(/\/rest\/v1\/activities/, route => route.request().method() === "POST" ? undefined : route.fallback())],
+]) test(`Save walk when the server ${how} keeps the walk here and says where it is`, async ({ page }) => {
+  const sb = await fakeSupabase(page);
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await stop(sb, page);
+  expect(await modifyAndSave(page)).toContain("Saved in this browser only");
+  const walks = await walksOnPhone(page);
+  expect(walks).toHaveLength(1);
+  expect(walks[0].outingId).toBeNull(); // so Delete never looks for a row it didn't make
+  await page.reload();
+  expect(await walksOnPhone(page)).toHaveLength(1);
+});
+
 test("save, delete, then the same save again makes a new row and the walk points at it", async ({ page }) => {
   const sb = await fakeSupabase(page);
   await page.goto("/?walk=esplanade-sunset-loop");

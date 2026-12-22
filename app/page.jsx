@@ -47,7 +47,7 @@ import { endPlaceSearchSession, googlePlaceSuggestions, localPlaceMatches, merge
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
 import { fetchDirections, timeLabel } from "../lib/directions.mjs";
 import { getLocationOnce, LOCATION_OFF, locationErrorMessage, locationRetryable, LOST_MS, watchUserLocation } from "../lib/location.mjs";
-import { deleteSavedOuting, saveOuting } from "../lib/save-outing.mjs";
+import { answered, deleteSavedOuting, saveOuting } from "../lib/save-outing.mjs";
 import { loadRoutes, routesForMap, walkIsGone } from "../lib/routes.mjs";
 import { deleteNote } from "../lib/delete-note.mjs";
 import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
@@ -239,6 +239,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [showProfile, setShowProfile] = useState(carried.page === "profile");
   const [showSettings, setShowSettings] = useState(carried.page === "settings");
   const [showLog, setShowLog] = useState(carried.page === "log");
+  const logOpened = useRef(false); // Log a past walk has a Google map of its own, a billed load: not before someone opens it
+  if (showLog) logOpened.current = true;
   // Friends: a signed-in account only (guests and anonymous sessions have no one to share with)
   const signedIn = supabaseReady && Boolean(userId);
   const social = useSocial(feedOn && signedIn ? client : null, feedOn && signedIn ? userId : null); // off: no share button, no Friends scope
@@ -2221,19 +2223,21 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       const row = savedOuting.current;
       setSavingOuting(true);
       try {
-        row.id = await row.id;
+        row.id = await answered(row.id);
       } catch (error) {
         savedOuting.current = null;
         if (gone.current) return;
-        setSaveFeedback({ error: true, message: friendlyError(error, "Couldn’t save the walk. Try again.") });
         trackError("save", "editor");
-        return;
+        if (error?.code === "name_taken") { setSaveFeedback({ error: true, message: error.message }); return; }
+        // the row is an extra: the walk is kept without it, and a row made after we stopped waiting is taken back
+        Promise.resolve(row.id).then(id => deleteSavedOuting(client, { outingId: id })).catch(() => {});
+        row.id = null;
       } finally {
         setSavingOuting(false);
       }
       if (gone.current) return;
       outingId = row.id; // the walk keeps its row's id, so Delete removes exactly that row
-      notice = "Walk saved.";
+      if (outingId) notice = "Walk saved.";
     }
     const stopCount = draftPlaces.length;
     const result = await createWalk(outingId);
@@ -2753,8 +2757,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         // Share hands over to the share sheet (who sees it is chosen there, as from the finish card)
         onShare={social.status === "ready" && replayOf ? () => { setReplayFor(null); setShareFor({ walk: replayOf, completion }); } : null}/></Suspense></ReplayBoundary>;
     })()}
-    <div hidden={!showLog}><LogPage visible={showLog} sharedRoutes={sharedRoutes} onLog={logPreviousExcursion}
-      onClose={() => showPage("profile")}/></div>
+    <div hidden={!showLog}>{logOpened.current && <LogPage visible={showLog} sharedRoutes={sharedRoutes} onLog={logPreviousExcursion}
+      onClose={() => showPage("profile")}/>}</div>
     <nav className="bottom-nav" aria-label="Primary navigation">
       <button type="button" className="bottom-nav-button" aria-current={!showProfile && !showLog && !showFeed && !showSettings ? "page" : undefined}
         onClick={openMapScreen}>

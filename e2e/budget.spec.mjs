@@ -1,8 +1,10 @@
 import { test, expect, saturdayAt } from "./test.mjs";
+import { PRICE_USD as PRICE } from "../lib/api-budget.mjs";
 
 // Google calls per journey, counted by the mock exactly as live Google would bill them (lib/api-budget.mjs).
 // Super Plan §5: a cost ceiling per journey, and no calls for pan/zoom, the feed or merely opening Profile.
-const PRICE = { nearby: 0.032, details: 0.017, photos: 0.007, autocomplete: 0.00283, routes: 0.005 };
+// The mock draws no Google map, so each page load costs one more thing than this counts: a map load, $0.007.
+// The ceilings came down on 22 Dec 2026 with the right prices: a photo-only lookup is free (it was counted at $0.017).
 const calls = page => page.evaluate(() => JSON.parse(sessionStorage.getItem("routable.googleCalls.v2") ?? "null")?.counts ?? {});
 const usd = counts => Object.entries(counts).reduce((sum, [k, n]) => sum + (PRICE[k] ?? 0) * n, 0);
 const diff = (after, before) => Object.fromEntries(Object.entries(after).map(([k, n]) => [k, n - (before[k] ?? 0)]).filter(([, n]) => n));
@@ -18,9 +20,9 @@ test("discover: open the app and browse the walks", async ({ page }) => {
   await page.getByRole("button", { name: "See the walks" }).click();
   await page.mouse.wheel(0, 2500);
   await page.waitForTimeout(2500);
-  // $0.30: today's measured cost (each card photo = a Place Details + a photo). The plan's target is lower; which way
-  // to get there (sketches on list cards, or our own licensed photos) is the founder's call: docs/reviews/2026-12-19-gap-analysis.md
-  record("discover", await calls(page), 0.30);
+  // 12 card photos at $0.007. A lower target means sketches on list cards or our own licensed photos, the founder's call:
+  // docs/reviews/2026-12-19-gap-analysis.md
+  record("discover", await calls(page), 0.09);
 });
 
 // P3-3 and the re-check's clock judgement: the pinned noon hid that the list ordered by what's open at 07:00 and 22:00
@@ -32,8 +34,8 @@ for (const hour of [7, 22]) test(`discover at ${String(hour).padStart(2, "0")}:0
   await page.mouse.wheel(0, 2500);
   await page.waitForTimeout(2500);
   const counts = await calls(page);
-  record(`discover at ${hour}:00`, counts, 0.30);
-  expect(counts.details ?? 0).toBeLessThanOrEqual(12);
+  record(`discover at ${hour}:00`, counts, 0.09);
+  expect(counts.details ?? 0).toBe(0);
   expect(counts.photos ?? 0).toBeLessThanOrEqual(12);
 });
 
@@ -44,7 +46,7 @@ test("browsing every walk in the list still loads at most 12 card photos", async
   for (let i = 0; i < 30; i++) { await page.mouse.wheel(0, 800); await page.waitForTimeout(120); }
   await page.waitForTimeout(1500);
   const counts = await calls(page);
-  record("discover, the whole list", counts, 0.30);
+  record("discover, the whole list", counts, 0.09);
   await expect(page.locator(".route-card .route-sketch").first()).toBeVisible(); // past the cap, a card keeps its sketch
 });
 
@@ -94,4 +96,19 @@ test("feed and Profile: free", async ({ page }) => {
   await page.getByRole("button", { name: "Me", exact: true }).click();
   await page.waitForTimeout(1500);
   record("feed + Profile", diff(await calls(page), before), 0);
+});
+
+// Log a past walk has a Google map of its own: a billed load that nobody saw, on every visit, until 22 Dec 2026.
+test("Log a past walk makes no map until it's opened, and keeps the one it made", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await expect(page.locator(".route-card").first()).toBeVisible();
+  await expect(page.locator(".log-start-map")).toHaveCount(0);
+  const nav = page.getByRole("navigation", { name: "Primary navigation" });
+  await nav.getByRole("button", { name: "Me", exact: true }).click();
+  await page.getByRole("button", { name: "Log a past walk" }).click();
+  await expect(page.locator(".log-start-map")).toHaveCount(1);
+  await page.locator(".log-start-map").evaluate(node => { node.dataset.first = "yes"; });
+  await page.goBack();
+  await expect(page.locator(".log-start-map")).toHaveAttribute("data-first", "yes");
 });

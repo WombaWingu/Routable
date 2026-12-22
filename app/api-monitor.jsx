@@ -2,7 +2,7 @@
 
 // Development only: what Google is costing this tab. Mode, calls per method against the live caps, refused calls,
 // an estimated cost, and in mock mode any request that reached Google anyway (a leak: there should be none).
-// SDK-internal traffic (map tiles) isn't counted; the Cloud console and billing export are the record.
+// A map load is counted in live mode; the map's own tiles aren't (they're part of it); the Cloud console and billing export are the record.
 
 import { useEffect, useState } from "react";
 import { DEV_CAPS, googleUsage, resetGoogleCalls } from "../lib/api-budget.mjs";

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MetroIcon } from "@hugeicons/core-free-icons";
-import { loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
+import { countMapLoad, loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
 import { HIDE_GOOGLE_PARK_T_NAMES, ICON_PATHS, MAP_STYLES, POPULAR_ROUTE_HALOS, ROUTE_THEME, destinationPin, routeTheme, placeIconFor, popularMapStops, stopMarker, styleMode } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, autoNewCells, colorFor, isRealPark, minZoomFor, parkAndTNames, parkWeight, placesForView } from "../lib/nearby-places.mjs";
 import { CITIES, FEATURES, NEIGHBORHOODS, areaLevel } from "../lib/area-labels.mjs";
@@ -381,6 +381,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       const { Map } = await maps.importLibrary("maps");
       if (disposed) return;
       // No mapId unless the walking camera has a vector one (below): Google ignores `styles` on a map that has one.
+      countMapLoad();
       const map = new Map(container.current, {
         // With a vector map ID the walking camera can turn heading-up (app/use-navigation-camera.js checks what Google
         // gave us); the ID's cloud style replaces ours, in the scheme the page had when the map loaded.
