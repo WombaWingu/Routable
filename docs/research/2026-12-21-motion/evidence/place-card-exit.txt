@@ -1,0 +1,3 @@
+Closing the place card: its top / its opacity in each painted frame, in ms from the finger (for Back: from the call). Real taps, 22 December 2026.
+place card, X    15:388/1.00  72:gone  73:gone  81:gone  98:gone … gone at 72 ms
+place card, Back 2:388/1.00  2:388/1.00  58:gone  59:gone  67:gone … gone at 58 ms

@@ -1,0 +1,167 @@
+Every control on nine screens, pressed as a finger presses it: the control and everything that holds it. Mock app, commit ca8a302, Chromium, 390 px.
+Counted again on the version that's live since 22 December (main, 1c0a154): the same 53 kinds, and the same 28 do nothing.
+Reproduce: node tools/press-sweep.mjs http://localhost:3037 <out.json> [tools/press-recipe.css] [less] [dark]
+Shade is the largest colour change in or behind the control, in CIELAB units: about 2 is the least an eye can tell apart.
+
+################ TODAY, AS THE APP IS
+
+53 kinds of control, 357 controls, on 9 screens, as the app is
+
+28 do nothing when pressed
+  a.skip-link                                                ×9    Find a walk, Filters open, Suggested walks, Walking, A walk, Editing, Place card, Settings, Me
+  a in .attribution                                          ×7    Find a walk, Filters open, Suggested walks, Walking, A walk, Editing, Place card
+  summary in .map-legend                                     ×5    Find a walk, Filters open, Suggested walks, A walk, Place card
+  button.sheet-handle                                        ×7    Find a walk, Filters open, Suggested walks, Walking, A walk, Editing, Place card
+  label.chip.company-picker                                  ×3    Find a walk, Filters open, Suggested walks
+  select in .chip                                            ×6    Find a walk, Filters open, Suggested walks
+  button.filter-toggle                                       ×3    Find a walk, Filters open, Suggested walks
+  label.chip.day-picker                                      ×3    Find a walk, Filters open, Suggested walks
+  button.chip.open-now-chip                                  ×3    Find a walk, Filters open, Suggested walks
+  button.route-card                                          ×162  Find a walk, Filters open, Suggested walks
+  button.chip.chip-tag                                       ×6    Filters open
+  button.filter-more                                         ×1    Filters open
+  button.pin.selected                                        ×2    Walking, Place card
+  button.pin                                                 ×14   Walking, A walk, Editing, Place card
+  button.walk-strip-help                                     ×1    Walking
+  button.back-link                                           ×2    A walk, Place card
+  button.heart-button                                        ×2    A walk, Place card
+  button.inline-link.pick-day-link                           ×4    A walk, Place card
+  button in .plan-stop                                       ×8    A walk, Place card
+  button.dir-steps-toggle                                    ×6    A walk, Place card
+  button.inline-link.how-link                                ×2    A walk, Place card
+  button in .editor-controls                                 ×10   Editing
+  button.place-close                                         ×1    Place card
+  button.is-lead                                             ×1    Place card
+  button.inline-link                                         ×1    Place card
+  summary in .usage                                          ×1    Settings
+  summary in .usage-code                                     ×1    Settings
+  button.name-edit                                           ×1    Me
+
+2 change without easing
+  button.settings-row                                        ×6    background-color
+  button.settings-row.is-danger                              ×1    background-color
+
+0 change too little to see (under 1 px and under 2 of colour)
+
+0 have words under 4.5:1 while pressed
+
+23 shrink
+  button.what-now-primary                                    ×3    5.2 px
+  button.what-now-secondary                                  ×3    5.2 px
+  button in .right-now-list                                  ×4    6.2 px
+  button.right-now-hide                                      ×4    1.3 px
+  button.bottom-nav-button                                   ×16   2.4 px
+  button.plan-primary.filter-show                            ×1    9.7 px
+  button.start-here-clear                                    ×1    1 px
+  button.add-anchor                                          ×1    7.4 px
+  button in .keep-going                                      ×3    9.8 px
+  button.plan-secondary.end-link                             ×1    1.8 px
+  button.plan-primary                                        ×3    8.5 px
+  button.share-button                                        ×2    2.6 px
+  button.catalog-button.directions-start                     ×2    10.6 px
+  button.walk-hero-open                                      ×2    7.1 px
+  button.plan-secondary                                      ×5    2.9 px
+  button.editor-add                                          ×1    10.6 px
+  button in .theme-segments                                  ×9    2 px
+  button in .your-map                                        ×4    3.8 px
+  button.hood                                                ×4    6.7 px
+  button.plan-secondary.feed-log                             ×1    5.1 px
+  button.activity-link                                       ×3    4.2 px
+  button.replay-open                                         ×3    10.9 px
+  button.badge                                               ×2    3.5 px
+
+################ WITH THE RECIPE, BY DAY
+
+53 kinds of control, 357 controls, on 9 screens, with the recipe
+0 do nothing when pressed
+0 change without easing
+0 change too little to see (under 1 px and under 2 of colour)
+0 have words under 4.5:1 while pressed
+40 shrink
+19 rules had a transition of their own: .what-now-actions button · .bottom-nav-button · .plan-primary · .plan-primary:not(:disabled), .plan-secondary:not(:disabled), .catalog-button:not(:disabled), .what-now-actions button:not(:disabled), .snap-take, .welcome-card .plan-primary, .nav-here-button · .route-card, .keep-going li > button, .activity-open · .right-now-list button · .keep-going button · .walk-hero-open · .plan-detail .directions-start · .heart-button · .share-button · .plan-secondary · .inline-link · button.editor-add · .theme-segments button · .activity-open · .badge · .replay-open · .hood, .ahead
+
+################ WITH THE RECIPE, AT NIGHT
+
+53 kinds of control, 357 controls, on 9 screens, night, with the recipe
+0 do nothing when pressed
+0 change without easing
+0 change too little to see (under 1 px and under 2 of colour)
+0 have words under 4.5:1 while pressed
+40 shrink
+19 rules had a transition of their own: .what-now-actions button · .bottom-nav-button · .plan-primary · .plan-primary:not(:disabled), .plan-secondary:not(:disabled), .catalog-button:not(:disabled), .what-now-actions button:not(:disabled), .snap-take, .welcome-card .plan-primary, .nav-here-button · .route-card, .keep-going li > button, .activity-open · .right-now-list button · .keep-going button · .walk-hero-open · .plan-detail .directions-start · .heart-button · .share-button · .plan-secondary · .inline-link · button.editor-add · .theme-segments button · .activity-open · .badge · .replay-open · .hood, .ahead
+
+################ WITH THE RECIPE, LESS MOTION
+
+53 kinds of control, 357 controls, on 9 screens, Less motion, with the recipe
+0 do nothing when pressed
+0 change without easing
+0 change too little to see (under 1 px and under 2 of colour)
+0 have words under 4.5:1 while pressed
+0 shrink
+19 rules had a transition of their own: .what-now-actions button · .bottom-nav-button · .plan-primary · .plan-primary:not(:disabled), .plan-secondary:not(:disabled), .catalog-button:not(:disabled), .what-now-actions button:not(:disabled), .snap-take, .welcome-card .plan-primary, .nav-here-button · .route-card, .keep-going li > button, .activity-open · .right-now-list button · .keep-going button · .walk-hero-open · .plan-detail .directions-start · .heart-button · .share-button · .plan-secondary · .inline-link · button.editor-add · .theme-segments button · .activity-open · .badge · .replay-open · .hood, .ahead
+
+################ WITH THE RECIPE, LESS MOTION, AT NIGHT
+
+53 kinds of control, 357 controls, on 9 screens, Less motion, night, with the recipe
+0 do nothing when pressed
+0 change without easing
+0 change too little to see (under 1 px and under 2 of colour)
+0 have words under 4.5:1 while pressed
+0 shrink
+19 rules had a transition of their own: .what-now-actions button · .bottom-nav-button · .plan-primary · .plan-primary:not(:disabled), .plan-secondary:not(:disabled), .catalog-button:not(:disabled), .what-now-actions button:not(:disabled), .snap-take, .welcome-card .plan-primary, .nav-here-button · .route-card, .keep-going li > button, .activity-open · .right-now-list button · .keep-going button · button.editor-add · .plan-secondary · .walk-hero-open · .plan-detail .directions-start · .heart-button · .share-button · .inline-link · .theme-segments button · .activity-open · .badge · .replay-open · .hood, .ahead
+
+################ WHAT EACH KIND DOES WITH THE RECIPE, BY DAY
+
+  a.skip-link                                             4.7 px  shade 5.3   words 5.98
+  a in .attribution                                         0 px  shade 4.5   words 14.05
+  summary in .map-legend                                    0 px  shade 4.6   words 14.17
+  button.sheet-handle                                    10.6 px  shade 46    words -
+  label.chip.company-picker                               4.9 px  shade 5.3   words -
+  select in .chip                                         4.9 px  shade 5.3   words -
+  button.what-now-primary                                 5.2 px  shade 3.1   words 4.54
+  button.what-now-secondary                               5.2 px  shade 5.3   words 14.21
+  button in .right-now-list                               6.2 px  shade 5.3   words 5.98
+  button.right-now-hide                                   2.6 px  shade 5     words -
+  button.filter-toggle                                    2.6 px  shade 5.3   words 14.21
+  label.chip.day-picker                                   3.5 px  shade 5.3   words -
+  button.chip.open-now-chip                               3.5 px  shade 5.3   words 5.98
+  button.route-card                                       5.3 px  shade 5.3   words 4.64
+  button.bottom-nav-button                                2.4 px  shade 4.6   words 7.1
+  button.chip.chip-tag                                    3.8 px  shade 5.3   words 6.5
+  button.filter-more                                        0 px  shade 4.5   words 5.21
+  button.plan-primary.filter-show                         9.7 px  shade 3.1   words 4.54
+  button.start-here-clear                                   1 px  shade 5.3   words -
+  button.add-anchor                                       7.4 px  shade 4.2   words 4.84
+  button in .keep-going                                   9.8 px  shade 5.3   words 5.98
+  button.pin.selected                                     1.7 px  shade 8.1   words 11.8
+  button.pin                                              1.3 px  shade 8.1   words 11.8
+  button.walk-strip-help                                  1.6 px  shade 5     words 6.5
+  button.plan-secondary.end-link                          1.8 px  shade 4.6   words 7.14
+  button.plan-primary                                     8.5 px  shade 3.1   words 4.54
+  button in .editor-controls                              2.6 px  shade 5     words -
+  button.editor-add                                      10.6 px  shade 5.3   words 7.54
+  button.plan-secondary                                   2.9 px  shade 5.3   words 14.21
+  button.back-link                                          0 px  shade 4.6   words 7.14
+  button.share-button                                     2.6 px  shade 5.3   words -
+  button.heart-button                                     2.6 px  shade 5.3   words -
+  button.inline-link.pick-day-link                          0 px  shade 4.6   words 5.59
+  button.catalog-button.directions-start                 10.6 px  shade 5.3   words 7.54
+  button.walk-hero-open                                   5.3 px  shade 5.1   words -
+  button in .plan-stop                                      0 px  shade 4.6   words 6.53
+  button.dir-steps-toggle                                   0 px  shade 4.6   words 5.59
+  button.inline-link.how-link                               0 px  shade 4.6   words 5.59
+  button.place-close                                      2.6 px  shade 5     words -
+  button.is-lead                                         10.6 px  shade 3.1   words 6.83
+  button.inline-link                                        0 px  shade 4.3   words 4.57
+  button.settings-row                                       0 px  shade 4.6   words 7.14
+  button in .theme-segments                                 2 px  shade 3.1   words 4.54
+  summary in .usage                                         0 px  shade 4.6   words 14.17
+  summary in .usage-code                                    0 px  shade 4.6   words 7.14
+  button.settings-row.is-danger                             0 px  shade 4.6   words 5.88
+  button.name-edit                                        2.6 px  shade 5     words -
+  button in .your-map                                     2.3 px  shade 3     words 13.03
+  button.hood                                             6.7 px  shade 3     words 8.03
+  button.plan-secondary.feed-log                          5.1 px  shade 5.3   words 14.21
+  button.activity-link                                    3.1 px  shade 5.3   words 14.21
+  button.replay-open                                      6.6 px  shade 10.4  words 12.73
+  button.badge                                            3.5 px  shade 4.5   words 13.23

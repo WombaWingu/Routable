@@ -1,0 +1,6 @@
+pins on screen: Stop 1: Longfellow Bridge (235, 140); Stop 2: Charles River Esplanade (48, 348); Stop 3: Hatch Shell (269, 255); Stop 4: Public Garden (342, 344)
+tap Stop 1: Longfellow Bridge: card open: Longfellow Bridge, top 388
+tap Stop 2: Charles River Esplanade (what's under the finger there: dialog.place-profile): no card
+tap Stop 2: Charles River Esplanade again: card open: Charles River Esplanade, top 358
+
+The version that's live since 22 December 2026 (1c0a154) does the same.

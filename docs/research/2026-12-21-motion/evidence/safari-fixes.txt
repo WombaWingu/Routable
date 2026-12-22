@@ -1,0 +1,182 @@
+The mends of phase 0 in Safari on the iPhone 18 Pro simulator (iOS 27.3, 402 x 714). Tool: tools/safari-fixes.mjs. No app file was changed.
+Each row lists where a thing was in every painted frame in which it moved, in px from the top of the screen. 22 December 2026; the page's clock said noon on
+the next Saturday, because the order of the list depends on it.
+Three versions: the app as it is (commit ca8a302), the same with the mends put into its script on the way to the browser, and the version that's live now
+(1c0a154) with tools/phase-0.patch, which is built from the specifications. The live map can't be tried here: `npm run dev` doesn't show it.
+Every click here is made by script. By hand some things come out differently: see safari-by-hand.txt.
+
+## The app as it is
+{"safari":"Version/27.3","screen":"402x714","mends":["none"]}
+{"closing the place card":"gone"}
+{"closing it with Back":"gone"}
+{"opening walk 5: top of its name":"-77 -268 -306 -319 -320 -305 -275 -233 -181 -115 -46 27 103 177","then the focus is on":"nothing","and after Back on":"its card","Back":"LOST: was at 1223, now 880; card was at 300 px, now 643"}
+{"opening walk 36: top of its name":"-3421 -1607 -807 -706 -550 -450 -367 -294 -223 -151 -80 63 135 207","then the focus is on":"nothing","and after Back on":"its card","Back":"LOST: was at 4600, now 857; card was at 300 px, now 4043"}
+{"opening walk 54: top of its name":"-5437 -3244 -1195 -1048 -733 -548 -417 -316 -224 -140 -134 3 72 143","then the focus is on":"nothing","and after Back on":"its card","Back":"LOST: was at 6665, now 832; card was at 496 px, now 6329"}
+{"scrolled down, a leg's Options tapped: top of that button":"1167 -203 73 261 322 354 372 383 390 395 398 400 408 405 403 402 401 400"}
+{"Start walk: top of the card":"688 210 392 480 516 533 544 550 554 557 559 560 562 561 560"}
+{"I’m here":"241 534 474 471 419 353 308 283 267 257 249 244 239 236 234 232 231 229 228 227"}
+{"done":true}
+edits found 0, wrong count []
+
+## Mended, all seven together: carry, back and focus (M1), close (M2), still (M3), grab (M5), start (M21)
+{"safari":"Version/27.3","screen":"402x714","mends":["carry","back","focus","close","start","grab","still"]}
+{"closing the place card":"483 607 656 683 698 706 710 713 714 gone"}
+{"closing it with Back":"374 515 596 649 679 696 705 710 712 713 714 gone"}
+{"opening walk 5: top of its name":"379 441 460 473 482 487 492 495 499 500 501 502 503 504","then the focus is on":"walk-title","and after Back on":"its card","Back":"same place"}
+{"opening walk 36: top of its name":"343 411 440 462 475 483 489 492 495 498 499 501 502 503","then the focus is on":"walk-title","and after Back on":"its card","Back":"same place"}
+{"opening walk 54: top of its name":"507 506 505 504","then the focus is on":"walk-title","and after Back on":"its card","Back":"same place"}
+{"scrolled down, a leg's Options tapped: top of that button":"400"}
+{"Start walk: top of the card":"430 517 546 551 555 557 558 559 560"}
+{"I’m here":"432 416 349 306 281 267 257 249 244 240 236 234 232 230 229 228 227"}
+{"done":true}
+edits found 51, wrong count []
+
+## Built from the specifications
+{"safari":"Version/27.3","screen":"402x714","mends":["none"]}
+{"closing the place card":"449 596 679 695 705 710 712 713 714 gone"}
+{"closing it with Back":"412 611 658 684 698 706 710 713 714 gone"}
+{"opening walk 5: top of its name":"348 438 459 473 482 487 491 495 498 499 500 501 502 503","then the focus is on":"walk-title","and after Back on":"its card","Back":"same place"}
+{"opening walk 36: top of its name":"340 446 461 475 482 488 492 495 498 499 500 502 503 504","then the focus is on":"walk-title","and after Back on":"its card","Back":"same place"}
+{"opening walk 54: top of its name":"507 505 504","then the focus is on":"walk-title","and after Back on":"its card","Back":"same place"}
+{"scrolled down, a leg's Options tapped: top of that button":"400"}
+{"Start walk: top of the card":"430 525 548 553 555 557 559 560"}
+{"I’m here":"560 450 412 387 327 293 273 262 253 247 242 238 235 233 231 230 229 228 227"}
+{"done":true}
+edits found 0, wrong count []
+
+# Does every trip bring you back to where you were?
+How far down the page was: before -> while away -> after. The Map tab goes to the map on purpose (openMapScreen). The last two rows are a place found by its
+name and taken into a new walk: where the top of the sheet was painted.
+
+## Safari, the app as it is
+{"browser":"Version/27.3","screen":"402x714","mends":["none"]}
+{"list → Me → Map tab":"another place (4600 → 4600 → 240)"}
+{"list → Me → Back":"same place (4600 → 4600 → 4600)"}
+{"list → Feed → Map tab":"another place (4600 → 4600 → 240)"}
+{"list → Feed → Back":"same place (4600 → 4600 → 4600)"}
+{"list → Settings → Map tab":"another place (4600 → 4600 → 240)"}
+{"list → Settings → Back":"same place (4600 → 4600 → 4600)"}
+{"list → a walk → All walks":"another place (4600 → 0 → 857)"}
+{"list → a walk → Back":"same place (4600 → 0 → 4600)"}
+{"walk → a stop's card → X":"same place (818 → 0 → 818)"}
+{"walk → a stop's card → Back":"same place (818 → 0 → 818)"}
+{"list → a walk, a stop's card → Back twice, 80 ms apart":"another place (4600 → 0 → 857)"}
+{"walk → Modify → Cancel":"same place (818 → 0 → 818)"}
+{"walk → Modify → Back":"same place (818 → 0 → 818)"}
+{"the sheet with a place's card up":314,"Add to walk":"74 314","Cancel":"314 554"}
+{"the sheet with a place's card up":314,"Add to walk":"74 314","Back":"314 315 553 554"}
+{"done":true}
+edits found 0, wrong count []
+
+## Safari, mended
+{"browser":"Version/27.3","screen":"402x714","mends":["carry","back","focus","close","start","grab","still"]}
+{"list → Me → Map tab":"another place (4600 → 4600 → 240)"}
+{"list → Me → Back":"same place (4600 → 4600 → 4600)"}
+{"list → Feed → Map tab":"another place (4601 → 4601 → 240)"}
+{"list → Feed → Back":"same place (4600 → 4600 → 4600)"}
+{"list → Settings → Map tab":"another place (4601 → 4601 → 240)"}
+{"list → Settings → Back":"same place (4600 → 4600 → 4600)"}
+{"list → a walk → All walks":"same place (4601 → 0 → 4601)"}
+{"list → a walk → Back":"same place (4600 → 0 → 4600)"}
+{"walk → a stop's card → X":"same place (818 → 0 → 818)"}
+{"walk → a stop's card → Back":"same place (818 → 0 → 818)"}
+{"list → a walk, a stop's card → Back twice, 80 ms apart":"same place (4600 → 0 → 4600)"}
+{"walk → Modify → Cancel":"same place (818 → 0 → 818)"}
+{"walk → Modify → Back":"same place (818 → 0 → 818)"}
+{"the sheet with a place's card up":314,"Add to walk":"314","Cancel":"314"}
+{"the sheet with a place's card up":314,"Add to walk":"314","Back":"314"}
+{"done":true}
+edits found 51, wrong count []
+
+## Safari, built from the specifications
+{"browser":"Version/27.3","screen":"402x714","mends":["none"]}
+{"list → Me → Map tab":"another place (4600 → 4600 → 240)"}
+{"list → Me → Back":"same place (4600 → 4600 → 4600)"}
+{"list → Feed → Map tab":"another place (4601 → 4601 → 240)"}
+{"list → Feed → Back":"same place (4600 → 4600 → 4600)"}
+{"list → Settings → Map tab":"another place (4601 → 4601 → 240)"}
+{"list → Settings → Back":"same place (4600 → 4600 → 4600)"}
+{"list → a walk → All walks":"same place (4601 → 0 → 4601)"}
+{"list → a walk → Back":"same place (4600 → 0 → 4600)"}
+{"walk → a stop's card → X":"same place (818 → 0 → 818)"}
+{"walk → a stop's card → Back":"same place (818 → 0 → 818)"}
+{"list → a walk, a stop's card → Back twice, 80 ms apart":"same place (4600 → 0 → 4600)"}
+{"walk → Modify → Cancel":"same place (818 → 0 → 818)"}
+{"walk → Modify → Back":"same place (818 → 0 → 818)"}
+{"the sheet with a place's card up":314,"Add to walk":"314","Cancel":"314"}
+{"the sheet with a place's card up":314,"Add to walk":"314","Back":"314"}
+{"done":true}
+edits found 0, wrong count []
+
+## Chromium, the app as it is
+{"browser":"Chrome/161.0.8219.4","screen":"390x760","mends":["none"]}
+{"list → Me → Map tab":"another place (4684 → 4684 → 266)"}
+{"list → Me → Back":"same place (4684 → 4684 → 4684)"}
+{"list → Feed → Map tab":"another place (4684 → 4684 → 266)"}
+{"list → Feed → Back":"same place (4684 → 4684 → 4684)"}
+{"list → Settings → Map tab":"another place (4684 → 4684 → 266)"}
+{"list → Settings → Back":"same place (4684 → 4684 → 4684)"}
+{"list → a walk → All walks":"same place (4684 → 0 → 4684)"}
+{"list → a walk → Back":"same place (4684 → 0 → 4684)"}
+{"walk → a stop's card → X":"same place (841 → 0 → 841)"}
+{"walk → a stop's card → Back":"same place (841 → 0 → 841)"}
+{"list → a walk, a stop's card → Back twice, 80 ms apart":"same place (4684 → 0 → 4684)"}
+{"walk → Modify → Cancel":"same place (841 → 0 → 841)"}
+{"walk → Modify → Back":"another place (841 → 0 → 0)"}
+{"the sheet with a place's card up":334,"Add to walk":"68 600","Cancel":"600"}
+{"the sheet with a place's card up":334,"Add to walk":"68","Back":"600"}
+{"done":true}
+edits found 0, wrong count []
+
+## Chromium, mended (the Map tab at 231 or 233 and not at 266: the app does that today too, see map-tab.txt)
+{"browser":"Chrome/161.0.8219.4","screen":"390x760","mends":["carry","back","focus","close","start","grab","still"]}
+{"list → Me → Map tab":"another place (4684 → 4684 → 231)"}
+{"list → Me → Back":"same place (4684 → 4684 → 4684)"}
+{"list → Feed → Map tab":"another place (4684 → 4684 → 231)"}
+{"list → Feed → Back":"same place (4684 → 4684 → 4684)"}
+{"list → Settings → Map tab":"another place (4684 → 4684 → 233)"}
+{"list → Settings → Back":"same place (4684 → 4684 → 4684)"}
+{"list → a walk → All walks":"same place (4684 → 0 → 4684)"}
+{"list → a walk → Back":"same place (4684 → 0 → 4684)"}
+{"walk → a stop's card → X":"same place (841 → 0 → 841)"}
+{"walk → a stop's card → Back":"same place (841 → 0 → 841)"}
+{"list → a walk, a stop's card → Back twice, 80 ms apart":"same place (4684 → 0 → 4684)"}
+{"walk → Modify → Cancel":"same place (841 → 0 → 841)"}
+{"walk → Modify → Back":"same place (841 → 0 → 841)"}
+{"the sheet with a place's card up":334,"Add to walk":"334","Cancel":"334"}
+{"the sheet with a place's card up":334,"Add to walk":"334","Back":"334"}
+{"done":true}
+edits found 51, wrong count []
+
+# A friend's link: is the walk's name on the screen?
+## Safari, the app as it is
+{"safari":"Version/27.3","screen":"402x714","mends":["none"]}
+{"a friend's link":"Harbor afternoon","top of the card":-172,"of the walk's name":-98,"the page is scrolled":602,"the focus is on":"nothing"}
+{"done":true}
+edits found 0, wrong count []
+
+## Safari, mended
+{"safari":"Version/27.3","screen":"402x714","mends":["carry","back","focus","close","start","grab","still"]}
+{"a friend's link":"Harbor afternoon","top of the card":430,"of the walk's name":504,"the page is scrolled":0,"the focus is on":"nothing"}
+{"done":true}
+edits found 51, wrong count []
+
+## Safari, built from the specifications
+{"safari":"Version/27.3","screen":"402x714","mends":["none"]}
+{"a friend's link":"Harbor afternoon","top of the card":430,"of the walk's name":504,"the page is scrolled":0,"the focus is on":"nothing"}
+{"done":true}
+edits found 0, wrong count []
+
+# What the line of "back" does alone
+history.scrollRestoration = "manual" brings the list back too, but then nobody brings back the page under a stop's card or the editor. That's why "carry" and
+"close" do it themselves.
+## Safari
+{"walk → a stop's card → X":"another place (818 → 0 → 0)"}
+{"walk → a stop's card → Back":"another place (818 → 0 → 0)"}
+{"walk → Modify → Cancel":"another place (818 → 0 → 0)"}
+{"walk → Modify → Back":"another place (818 → 0 → 0)"}
+## Chromium
+{"walk → a stop's card → X":"another place (841 → 0 → 0)"}
+{"walk → a stop's card → Back":"another place (841 → 0 → 0)"}
+{"walk → Modify → Cancel":"another place (841 → 0 → 0)"}
+{"walk → Modify → Back":"another place (841 → 0 → 0)"}

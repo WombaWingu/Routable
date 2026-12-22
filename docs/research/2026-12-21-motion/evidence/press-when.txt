@@ -1,0 +1,4 @@
+tap 40 ms       :active from 76 to 76 ms; finger up 60
+tap 90 ms       :active from 125 to 259 ms; finger up 109
+scroll at once  :active never; finger up 126
+hold 400 ms     :active from 426 to 559 ms; finger up 408

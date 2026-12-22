@@ -1,0 +1,13 @@
+walking sheet {"cls":"bottom-sheet","top":606,"h":154,"handle":{"cls":"sheet-handle","x":97.5,"y":606,"width":195,"height":44,"top":606,"right":292.5,"bottom":650,"left":97.5}}
+open top 327.515625
+grabbed at {"top":571.7525634765625,"x":195,"y":593.7525634765625,"anims":1} 
+finger moved up 12 px each step; sheet top / inline transform / running animations:
+ 598 | translateY(-2.4px) | 1
+ 602 | translateY(-4.8px) | 1
+ 604 | translateY(-7.2px) | 1
+ 605 | translateY(-9.6px) | 1
+ 606 | translateY(-12px) | 1
+ 592 | translateY(-14.4px) | 0
+ 589 | translateY(-16.8px) | 0
+ 587 | translateY(-19.2px) | 0
+trace [[0,327.5],[26,388],[76,571.8],[127,598.5],[176,605.1],[226,589.2],[276,555.8],[326,420.1],[374,357.5],[426,339.9],[476,332.4],[526,328.9],[576,327.6],[627,327.5],[676,327.5],[726,327.5],[776,327.5],[826,327.5],[874,327.5]]

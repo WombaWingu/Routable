@@ -1,0 +1,105 @@
+Safari on an iPhone 18 Pro simulator, iOS 27.3 (tools/safari.mjs), 21 December 2026. Commit ca8a302, built with mock data.
+A simulator runs the real browser on a Mac's processor: right for behaviour, not for speed or smoothness.
+
+1. What this Safari can do
+{"linear":true,"startingStyle":true,"viewTransition":true,"vibrate":false,"eventTiming":true}
+
+2. The lab: every version played, interrupted and with less motion
+150 runs in 66 s, 0 differences from the untouched state. (A first run found two, both in the rejected "table" language: the same
+straight line, drawn with extra points on it. The engine now writes the last frame itself when a drawing ends.)
+Real touches on the lab's sheet: dragged down it settled low; a flick of about 61 page px in 68 ms brought it back up.
+
+3. A finger held on a button (the Map tab): does the press show?
+     0 ms  scale 0.994
+     8 ms  scale 0.987
+    38 ms  scale 0.975
+    55 ms  scale 0.972
+    72 ms  scale 0.971
+    89 ms  scale 0.970
+   105 ms  scale 0.970
+   122 ms  scale 0.970
+   138 ms  scale 0.970
+   155 ms  scale 0.970
+Yes. The app needs no touch listener of its own for this.
+
+4. A finger rested on a walk card for 300 ms, then scrolling: is the card still pressed (:active)?
+pressed from scroll 806 to 974, for 873 ms: until the finger lifts, not until the scroll starts.
+
+5. Opening a walk from a scrolled list, and going back, as the app is
+list left at scroll 1020
+     0 ms  page scroll  806  title top  209  title size 0.57  the rest at 0%
+    27 ms  page scroll  806  title top   23  title size 0.68  the rest at 0%
+    42 ms  page scroll  806  title top  -53  title size 0.76  the rest at 0%
+    48 ms  page scroll  806  title top  -92  title size 0.8  the rest at 0%
+    63 ms  page scroll  806  title top -175  title size 0.88  the rest at 0%
+    79 ms  page scroll  801  title top -218  title size 0.92  the rest at 0%
+    96 ms  page scroll  785  title top -226  title size 0.95  the rest at 0%
+   112 ms  page scroll  756  title top -214  title size 0.96  the rest at 0%
+   129 ms  page scroll  717  title top -185  title size 0.97  the rest at 0%
+   146 ms  page scroll  669  title top -146  title size 0.98  the rest at 0%
+   163 ms  page scroll  612  title top  -94  title size 0.98  the rest at 8%
+   180 ms  page scroll  549  title top  -36  title size 0.99  the rest at 50%
+   196 ms  page scroll  482  title top   28  title size 0.99  the rest at 73%
+   213 ms  page scroll  412  title top   96  title size 0.99  the rest at 88%
+   229 ms  page scroll  342  title top  164  title size 0.99  the rest at 94%
+   246 ms  page scroll  274  title top  231  title size 1  the rest at 98%
+   263 ms  page scroll  209  title top  295  title size 1  the rest at 99%
+   279 ms  page scroll  151  title top  353  title size 1  the rest at 100%
+   296 ms  page scroll  100  title top  404  title size 1  the rest at 100%
+   313 ms  page scroll   59  title top  445  title size 1  the rest at 100%
+   329 ms  page scroll   28  title top  476  title size 1  the rest at 100%
+   346 ms  page scroll    8  title top  496  title size 1  the rest at 100%
+   446 ms  page scroll    0  title top  504  title size 1  the rest at 100%
+back:
+    37 ms  page scroll 240
+   101 ms  page scroll 1020
+   146 ms  page scroll 806
+
+6. The same with history.scrollRestoration = "manual" set by the test (/?manual), and nothing else changed
+list left at scroll 1044
+     0 ms  page scroll  806  title top  185  title size 0.57  the rest at 0%
+    37 ms  page scroll 1044  title top -286  title size 0.73  the rest at 0%
+    54 ms  page scroll  806  title top -149  title size 0.84  the rest at 0%
+    69 ms  page scroll  806  title top -207  title size 0.9  the rest at 0%
+    86 ms  page scroll  803  title top -236  title size 0.93  the rest at 0%
+   103 ms  page scroll  788  title top -240  title size 0.95  the rest at 0%
+   119 ms  page scroll  762  title top -227  title size 0.97  the rest at 0%
+   136 ms  page scroll  725  title top -199  title size 0.98  the rest at 0%
+   153 ms  page scroll  678  title top -158  title size 0.98  the rest at 0%
+   169 ms  page scroll  623  title top -108  title size 0.99  the rest at 26%
+   196 ms  page scroll  494  title top   16  title size 0.99  the rest at 73%
+   203 ms  page scroll  494  title top   15  title size 0.99  the rest at 80%
+   222 ms  page scroll  424  title top   82  title size 0.99  the rest at 92%
+   236 ms  page scroll  354  title top  151  title size 1  the rest at 96%
+   253 ms  page scroll  286  title top  218  title size 1  the rest at 98%
+   269 ms  page scroll  220  title top  284  title size 1  the rest at 99%
+   286 ms  page scroll  161  title top  343  title size 1  the rest at 100%
+   303 ms  page scroll  109  title top  395  title size 1  the rest at 100%
+   319 ms  page scroll   65  title top  439  title size 1  the rest at 100%
+   336 ms  page scroll   32  title top  472  title size 1  the rest at 100%
+   353 ms  page scroll   10  title top  494  title size 1  the rest at 100%
+   369 ms  page scroll    1  title top  503  title size 1  the rest at 100%
+   470 ms  page scroll    0  title top  504  title size 1  the rest at 100%
+back:
+    29 ms  page scroll 240
+    61 ms  page scroll 1044
+
+7. The same, from far down the list
+as the app is:        opened from 1231, back: 240, 1231, 988
+as the app is:        opened from 4385 (the 36th card of 54), back: 240, 4385, 865 (the first card)
+with "manual" set:    opened from 2767, back: 240, 2767, and it stays there
+The app puts the list back where it was; Safari then moves it to the place it remembered for that page itself, which was
+taken after the walk's shorter page had already pulled the scroll up. Chromium does the same after All walks, but only with a real tap: after a
+click made by script the app is the last to move the page (corrected 22 December, evidence/try-fixes.txt).
+
+8. Going back with a swipe
+On a small test page (pushState, then back), what Safari says in the popstate event:
+a swipe from the left edge:   hasUAVisualTransition true    Safari has already slid the old page away itself
+Safari's own Back button:     hasUAVisualTransition false
+So the app can leave out its own way back after a swipe, and play it after a button. The app itself doesn't look at this yet.
+
+9. A <dialog>'s way out (22 December 2026, a small test page, a sheet that rises and falls by transform):
+  CSS.supports: overlay no; transition-behavior: allow-discrete yes; @starting-style yes
+  close() and let the stylesheet play its closing transition: nothing plays. No animation exists after close(), and the dialog is gone in the next frame, modal or not
+  play the way out first, then close(): 386 466 644 675 691 699 705 709 712 713 714 px, gone at 203 ms
+  So an exit written only as `dialog:not([open]) { transition: ... allow-discrete }` is never seen in Safari on an iPhone.

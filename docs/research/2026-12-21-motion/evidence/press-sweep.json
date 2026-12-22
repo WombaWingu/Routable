@@ -1,0 +1,1137 @@
+[
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 6.24,
+   "text": "Skip to the walks",
+   "photo": false
+  },
+  "was": {
+   "ratio": 6.24,
+   "text": "Skip to the walks",
+   "photo": false
+  },
+  "control": "a.skip-link",
+  "changed": [],
+  "screens": [
+   "Find a walk",
+   "Filters open",
+   "Suggested walks",
+   "Walking",
+   "A walk",
+   "Editing",
+   "Place card",
+   "Settings",
+   "Me"
+  ],
+  "count": 9
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 15.7,
+   "text": "© OpenStreetMap contribu",
+   "photo": false
+  },
+  "was": {
+   "ratio": 15.7,
+   "text": "© OpenStreetMap contribu",
+   "photo": false
+  },
+  "control": "a in .attribution",
+  "changed": [],
+  "screens": [
+   "Find a walk",
+   "Filters open",
+   "Suggested walks",
+   "Walking",
+   "A walk",
+   "Editing",
+   "Place card"
+  ],
+  "count": 7
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 15.84,
+   "text": "Map key",
+   "photo": false
+  },
+  "was": {
+   "ratio": 15.84,
+   "text": "Map key",
+   "photo": false
+  },
+  "control": "summary in .map-legend",
+  "changed": [],
+  "screens": [
+   "Find a walk",
+   "Filters open",
+   "Suggested walks",
+   "A walk",
+   "Place card"
+  ],
+  "count": 5
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": null,
+  "was": null,
+  "control": "button.sheet-handle",
+  "changed": [],
+  "screens": [
+   "Find a walk",
+   "Filters open",
+   "Suggested walks",
+   "Walking",
+   "A walk",
+   "Editing",
+   "Place card"
+  ],
+  "count": 7
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": null,
+  "was": null,
+  "control": "label.chip.company-picker",
+  "changed": [],
+  "screens": [
+   "Find a walk",
+   "Filters open",
+   "Suggested walks"
+  ],
+  "count": 3
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": null,
+  "was": null,
+  "control": "select in .chip",
+  "changed": [],
+  "screens": [
+   "Find a walk",
+   "Filters open",
+   "Suggested walks"
+  ],
+  "count": 6
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 5.2,
+  "words": {
+   "ratio": 4.68,
+   "text": "Near me",
+   "photo": false
+  },
+  "was": {
+   "ratio": 4.68,
+   "text": "Near me",
+   "photo": false
+  },
+  "control": "button.what-now-primary",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Find a walk",
+   "Filters open",
+   "Suggested walks"
+  ],
+  "count": 3
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 5.2,
+  "words": {
+   "ratio": 15.84,
+   "text": "Pick a place",
+   "photo": false
+  },
+  "was": {
+   "ratio": 15.84,
+   "text": "Pick a place",
+   "photo": false
+  },
+  "control": "button.what-now-secondary",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Find a walk",
+   "Filters open",
+   "Suggested walks"
+  ],
+  "count": 3
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 6.2,
+  "words": {
+   "ratio": 6.24,
+   "text": "Good for right now",
+   "photo": false
+  },
+  "was": {
+   "ratio": 6.24,
+   "text": "Good for right now",
+   "photo": false
+  },
+  "control": "button in .right-now-list",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Find a walk",
+   "Filters open"
+  ],
+  "count": 4
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 1.3,
+  "words": null,
+  "was": null,
+  "control": "button.right-now-hide",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Find a walk",
+   "Filters open"
+  ],
+  "count": 4
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 15.84,
+   "text": "Filters",
+   "photo": false
+  },
+  "was": {
+   "ratio": 15.84,
+   "text": "Filters",
+   "photo": false
+  },
+  "control": "button.filter-toggle",
+  "changed": [],
+  "screens": [
+   "Find a walk",
+   "Filters open",
+   "Suggested walks"
+  ],
+  "count": 3
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": null,
+  "was": null,
+  "control": "label.chip.day-picker",
+  "changed": [],
+  "screens": [
+   "Find a walk",
+   "Filters open",
+   "Suggested walks"
+  ],
+  "count": 3
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 6.24,
+   "text": "Open now",
+   "photo": false
+  },
+  "was": {
+   "ratio": 6.24,
+   "text": "Open now",
+   "photo": false
+  },
+  "control": "button.chip.open-now-chip",
+  "changed": [],
+  "screens": [
+   "Find a walk",
+   "Filters open",
+   "Suggested walks"
+  ],
+  "count": 3
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 4.81,
+   "text": "Boylston",
+   "photo": false
+  },
+  "was": {
+   "ratio": 4.81,
+   "text": "Boylston",
+   "photo": false
+  },
+  "control": "button.route-card",
+  "changed": [],
+  "screens": [
+   "Find a walk",
+   "Filters open",
+   "Suggested walks"
+  ],
+  "count": 162
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 2.4,
+  "words": {
+   "ratio": 7.94,
+   "text": "Feed",
+   "photo": false
+  },
+  "was": {
+   "ratio": 7.94,
+   "text": "Feed",
+   "photo": false
+  },
+  "control": "button.bottom-nav-button",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Find a walk",
+   "Suggested walks",
+   "Settings",
+   "Me"
+  ],
+  "count": 16
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 6.87,
+   "text": "2",
+   "photo": false
+  },
+  "was": {
+   "ratio": 6.87,
+   "text": "2",
+   "photo": false
+  },
+  "control": "button.chip.chip-tag",
+  "changed": [],
+  "screens": [
+   "Filters open"
+  ],
+  "count": 6
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 5.82,
+   "text": "More filters",
+   "photo": false
+  },
+  "was": {
+   "ratio": 5.82,
+   "text": "More filters",
+   "photo": false
+  },
+  "control": "button.filter-more",
+  "changed": [],
+  "screens": [
+   "Filters open"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 9.7,
+  "words": {
+   "ratio": 4.68,
+   "text": "Show 54 walks",
+   "photo": false
+  },
+  "was": {
+   "ratio": 4.68,
+   "text": "Show 54 walks",
+   "photo": false
+  },
+  "control": "button.plan-primary.filter-show",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Filters open"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 1,
+  "words": null,
+  "was": null,
+  "control": "button.start-here-clear",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Suggested walks"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 7.4,
+  "words": {
+   "ratio": 5.4,
+   "text": "Add a place you already ",
+   "photo": false
+  },
+  "was": {
+   "ratio": 5.4,
+   "text": "Add a place you already ",
+   "photo": false
+  },
+  "control": "button.add-anchor",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Suggested walks"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 9.8,
+  "words": {
+   "ratio": 6.24,
+   "text": "1",
+   "photo": false
+  },
+  "was": {
+   "ratio": 6.24,
+   "text": "1",
+   "photo": false
+  },
+  "control": "button in .keep-going",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Suggested walks"
+  ],
+  "count": 3
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 14.22,
+   "text": "1",
+   "photo": false
+  },
+  "was": {
+   "ratio": 14.22,
+   "text": "1",
+   "photo": false
+  },
+  "control": "button.pin.selected",
+  "changed": [],
+  "screens": [
+   "Walking",
+   "Place card"
+  ],
+  "count": 2
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 14.22,
+   "text": "2",
+   "photo": false
+  },
+  "was": {
+   "ratio": 14.22,
+   "text": "2",
+   "photo": false
+  },
+  "control": "button.pin",
+  "changed": [],
+  "screens": [
+   "Walking",
+   "A walk",
+   "Editing",
+   "Place card"
+  ],
+  "count": 14
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 6.87,
+   "text": "Help",
+   "photo": false
+  },
+  "was": {
+   "ratio": 6.87,
+   "text": "Help",
+   "photo": false
+  },
+  "control": "button.walk-strip-help",
+  "changed": [],
+  "screens": [
+   "Walking"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 1.8,
+  "words": {
+   "ratio": 7.99,
+   "text": "End",
+   "photo": false
+  },
+  "was": {
+   "ratio": 7.99,
+   "text": "End",
+   "photo": false
+  },
+  "control": "button.plan-secondary.end-link",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Walking"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 8.5,
+  "words": {
+   "ratio": 4.68,
+   "text": "I’m here",
+   "photo": false
+  },
+  "was": {
+   "ratio": 4.68,
+   "text": "I’m here",
+   "photo": false
+  },
+  "control": "button.plan-primary",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Walking",
+   "A walk",
+   "Place card"
+  ],
+  "count": 3
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 7.99,
+   "text": "All walks",
+   "photo": false
+  },
+  "was": {
+   "ratio": 7.99,
+   "text": "All walks",
+   "photo": false
+  },
+  "control": "button.back-link",
+  "changed": [],
+  "screens": [
+   "A walk",
+   "Place card"
+  ],
+  "count": 2
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 2.6,
+  "words": null,
+  "was": null,
+  "control": "button.share-button",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "A walk",
+   "Place card"
+  ],
+  "count": 2
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": null,
+  "was": null,
+  "control": "button.heart-button",
+  "changed": [],
+  "screens": [
+   "A walk",
+   "Place card"
+  ],
+  "count": 2
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 6.24,
+   "text": "Pick a day",
+   "photo": false
+  },
+  "was": {
+   "ratio": 6.24,
+   "text": "Pick a day",
+   "photo": false
+  },
+  "control": "button.inline-link.pick-day-link",
+  "changed": [],
+  "screens": [
+   "A walk",
+   "Place card"
+  ],
+  "count": 4
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 10.6,
+  "words": {
+   "ratio": 7.99,
+   "text": "to Longfellow Bridge",
+   "photo": false
+  },
+  "was": {
+   "ratio": 7.99,
+   "text": "to Longfellow Bridge",
+   "photo": false
+  },
+  "control": "button.catalog-button.directions-start",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "A walk",
+   "Place card"
+  ],
+  "count": 2
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 7.1,
+  "words": null,
+  "was": null,
+  "control": "button.walk-hero-open",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "A walk",
+   "Place card"
+  ],
+  "count": 2
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 6.9,
+   "text": "Skyline view from the br",
+   "photo": false
+  },
+  "was": {
+   "ratio": 6.9,
+   "text": "Skyline view from the br",
+   "photo": false
+  },
+  "control": "button in .plan-stop",
+  "changed": [],
+  "screens": [
+   "A walk",
+   "Place card"
+  ],
+  "count": 8
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 6.24,
+   "text": "Options",
+   "photo": false
+  },
+  "was": {
+   "ratio": 6.24,
+   "text": "Options",
+   "photo": false
+  },
+  "control": "button.dir-steps-toggle",
+  "changed": [],
+  "screens": [
+   "A walk",
+   "Place card"
+  ],
+  "count": 6
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 6.24,
+   "text": "How a walk works",
+   "photo": false
+  },
+  "was": {
+   "ratio": 6.24,
+   "text": "How a walk works",
+   "photo": false
+  },
+  "control": "button.inline-link.how-link",
+  "changed": [],
+  "screens": [
+   "A walk",
+   "Place card"
+  ],
+  "count": 2
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 2.9,
+  "words": {
+   "ratio": 15.84,
+   "text": "Modify",
+   "photo": false
+  },
+  "was": {
+   "ratio": 15.84,
+   "text": "Modify",
+   "photo": false
+  },
+  "control": "button.plan-secondary",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "A walk",
+   "Editing",
+   "Place card",
+   "Settings",
+   "Me"
+  ],
+  "count": 5
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": null,
+  "was": null,
+  "control": "button in .editor-controls",
+  "changed": [],
+  "screens": [
+   "Editing"
+  ],
+  "count": 10
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 10.6,
+  "words": {
+   "ratio": 7.99,
+   "text": "Room for one more",
+   "photo": false
+  },
+  "was": {
+   "ratio": 7.99,
+   "text": "Room for one more",
+   "photo": false
+  },
+  "control": "button.editor-add",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Editing"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": null,
+  "was": null,
+  "control": "button.place-close",
+  "changed": [],
+  "screens": [
+   "Place card"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 6.24,
+   "text": "Directions",
+   "photo": false
+  },
+  "was": {
+   "ratio": 6.24,
+   "text": "Directions",
+   "photo": false
+  },
+  "control": "button.is-lead",
+  "changed": [],
+  "screens": [
+   "Place card"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 5.09,
+   "text": "Try again",
+   "photo": false
+  },
+  "was": {
+   "ratio": 5.09,
+   "text": "Try again",
+   "photo": false
+  },
+  "control": "button.inline-link",
+  "changed": [],
+  "screens": [
+   "Place card"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [
+   "background-color"
+  ],
+  "shade": 6.7,
+  "gives": 0,
+  "words": {
+   "ratio": 6.87,
+   "text": "Keeps your walks on ever",
+   "photo": false
+  },
+  "was": {
+   "ratio": 7.99,
+   "text": "Keeps your walks on ever",
+   "photo": false
+  },
+  "control": "button.settings-row",
+  "changed": [
+   "background-color"
+  ],
+  "screens": [
+   "Settings"
+  ],
+  "count": 6
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 2,
+  "words": {
+   "ratio": 4.68,
+   "text": "System",
+   "photo": false
+  },
+  "was": {
+   "ratio": 4.68,
+   "text": "System",
+   "photo": false
+  },
+  "control": "button in .theme-segments",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Settings"
+  ],
+  "count": 9
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 15.84,
+   "text": "Usage data",
+   "photo": false
+  },
+  "was": {
+   "ratio": 15.84,
+   "text": "Usage data",
+   "photo": false
+  },
+  "control": "summary in .usage",
+  "changed": [],
+  "screens": [
+   "Settings"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": {
+   "ratio": 7.99,
+   "text": "Tester code",
+   "photo": false
+  },
+  "was": {
+   "ratio": 7.99,
+   "text": "Tester code",
+   "photo": false
+  },
+  "control": "summary in .usage-code",
+  "changed": [],
+  "screens": [
+   "Settings"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [
+   "background-color"
+  ],
+  "shade": 6.7,
+  "gives": 0,
+  "words": {
+   "ratio": 5.66,
+   "text": "Delete my walk history",
+   "photo": false
+  },
+  "was": {
+   "ratio": 6.57,
+   "text": "Delete my walk history",
+   "photo": false
+  },
+  "control": "button.settings-row.is-danger",
+  "changed": [
+   "background-color"
+  ],
+  "screens": [
+   "Settings"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 0,
+  "words": null,
+  "was": null,
+  "control": "button.name-edit",
+  "changed": [],
+  "screens": [
+   "Me"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 3.8,
+  "words": {
+   "ratio": 14.52,
+   "text": "Downtown",
+   "photo": false
+  },
+  "was": {
+   "ratio": 14.52,
+   "text": "Downtown",
+   "photo": false
+  },
+  "control": "button in .your-map",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Me"
+  ],
+  "count": 4
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 6.7,
+  "words": {
+   "ratio": 7.44,
+   "text": "Since October 24",
+   "photo": false
+  },
+  "was": {
+   "ratio": 7.44,
+   "text": "Since October 24",
+   "photo": false
+  },
+  "control": "button.hood",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Me"
+  ],
+  "count": 4
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 5.1,
+  "words": {
+   "ratio": 15.84,
+   "text": "Log a past walk",
+   "photo": false
+  },
+  "was": {
+   "ratio": 15.84,
+   "text": "Log a past walk",
+   "photo": false
+  },
+  "control": "button.plan-secondary.feed-log",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Me"
+  ],
+  "count": 1
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 4.2,
+  "words": {
+   "ratio": 15.84,
+   "text": "Harbor and Hanover",
+   "photo": false
+  },
+  "was": {
+   "ratio": 15.84,
+   "text": "Harbor and Hanover",
+   "photo": false
+  },
+  "control": "button.activity-link",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Me"
+  ],
+  "count": 3
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 10.9,
+  "words": {
+   "ratio": 15.84,
+   "text": "Harbor and HanoverReplay",
+   "photo": false
+  },
+  "was": {
+   "ratio": 15.84,
+   "text": "Harbor and HanoverReplay",
+   "photo": false
+  },
+  "control": "button.replay-open",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Me"
+  ],
+  "count": 3
+ },
+ {
+  "jumps": [],
+  "shade": 0,
+  "gives": 3.5,
+  "words": {
+   "ratio": 14.77,
+   "text": "First walk",
+   "photo": false
+  },
+  "was": {
+   "ratio": 14.77,
+   "text": "First walk",
+   "photo": false
+  },
+  "control": "button.badge",
+  "changed": [
+   "transform"
+  ],
+  "screens": [
+   "Me"
+  ],
+  "count": 2
+ }
+]

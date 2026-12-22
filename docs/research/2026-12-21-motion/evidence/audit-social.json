@@ -1,0 +1,623 @@
+{
+ "base": "http://localhost:3037",
+ "google": 0,
+ "report": [
+  {
+   "label": "Open Feed",
+   "list": [
+    {
+     "t": 2824,
+     "kind": "transition",
+     "on": "button.bottom-nav-button",
+     "what": "transform",
+     "times": 2
+    },
+    {
+     "t": 2824,
+     "kind": "cancelled",
+     "on": "button.bottom-nav-button",
+     "what": "transform",
+     "times": 1
+    },
+    {
+     "t": 2973,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "feed-arrive",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 3007,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "feed-arrive",
+     "ms": 280,
+     "delay": 50,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Switch to Community",
+   "list": [
+    {
+     "t": 4308,
+     "kind": "transition",
+     "on": "button",
+     "what": "transform",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 4141,
+     "kind": "transition",
+     "on": "button",
+     "what": "background-color",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 4141,
+     "kind": "transition",
+     "on": "button",
+     "what": "color",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 4174,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "feed-arrive",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 4224,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "feed-arrive",
+     "ms": 280,
+     "delay": 50,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 4308,
+     "kind": "cancelled",
+     "on": "button",
+     "what": "transform",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Back to Friends",
+   "list": [
+    {
+     "t": 5425,
+     "kind": "transition",
+     "on": "button",
+     "what": "transform",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 5243,
+     "kind": "transition",
+     "on": "button",
+     "what": "background-color",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 5243,
+     "kind": "transition",
+     "on": "button",
+     "what": "color",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 5256,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "feed-arrive",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 5306,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "feed-arrive",
+     "ms": 280,
+     "delay": 50,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "I’d walk this",
+   "list": [
+    {
+     "t": 6524,
+     "kind": "transition",
+     "on": "button.share-react",
+     "what": "transform",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 6358,
+     "kind": "transition",
+     "on": "button.share-react",
+     "what": "background-color",
+     "ms": 160,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 6374,
+     "kind": "keyframes",
+     "on": "svg",
+     "what": "share-mark",
+     "ms": 200,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 6374,
+     "kind": "keyframes",
+     "on": "span",
+     "what": "walk-fade",
+     "ms": 160,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 6524,
+     "kind": "cancelled",
+     "on": "button.share-react",
+     "what": "transform",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Take it back",
+   "list": [
+    {
+     "t": 7524,
+     "kind": "transition",
+     "on": "button.share-react",
+     "what": "transform",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 7357,
+     "kind": "transition",
+     "on": "button.share-react",
+     "what": "background-color",
+     "ms": 160,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 7524,
+     "kind": "cancelled",
+     "on": "button.share-react",
+     "what": "transform",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Open the shared walk",
+   "list": [
+    {
+     "t": 8373,
+     "kind": "waapi",
+     "on": "div.page-sheet-hero",
+     "what": "transform+clipPath+zIndex",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 2
+    },
+    {
+     "t": 8373,
+     "kind": "waapi",
+     "on": "dialog.page-sheet.has-hero.shared-walk",
+     "what": "backgroundColor",
+     "ms": 200,
+     "delay": 0,
+     "ease": "linear",
+     "times": 2
+    },
+    {
+     "t": 8373,
+     "kind": "waapi",
+     "on": "div.page-sheet-body",
+     "what": "opacity+transform",
+     "ms": 280,
+     "delay": 90,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 8427,
+     "kind": "transition",
+     "on": "button.share-media",
+     "what": "transform",
+     "times": 2
+    },
+    {
+     "t": 8427,
+     "kind": "cancelled",
+     "on": "button.share-media",
+     "what": "transform",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Save it",
+   "list": [
+    {
+     "t": 10017,
+     "kind": "transition",
+     "on": "button.share-save",
+     "what": "transform",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 10017,
+     "kind": "transition",
+     "on": "button.share-save",
+     "what": "background-color",
+     "ms": 160,
+     "delay": 0,
+     "ease": "ease",
+     "times": 2
+    },
+    {
+     "t": 10067,
+     "kind": "keyframes",
+     "on": "svg",
+     "what": "share-mark",
+     "ms": 200,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 10123,
+     "kind": "cancelled",
+     "on": "button.share-save",
+     "what": "transform",
+     "times": 1
+    },
+    {
+     "t": 10123,
+     "kind": "transition",
+     "on": "button.share-save",
+     "what": "transform",
+     "ms": 158,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Write and send a comment",
+   "list": [
+    {
+     "t": 10939,
+     "kind": "transition",
+     "on": "button.send-button",
+     "what": "background-color",
+     "times": 1
+    },
+    {
+     "t": 10940,
+     "kind": "cancelled",
+     "on": "button.send-button",
+     "what": "background-color",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Close the walk (Back)",
+   "list": [
+    {
+     "t": 12151,
+     "kind": "waapi",
+     "on": "dialog.page-sheet.has-hero.shared-walk",
+     "what": "opacity+transform",
+     "ms": 150,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Open a walk planned together",
+   "list": [
+    {
+     "t": 13990,
+     "kind": "transition",
+     "on": "button.with-friends-open",
+     "what": "transform",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 13991,
+     "kind": "smooth scroll",
+     "on": "window",
+     "what": "scrollTo",
+     "times": 1
+    },
+    {
+     "t": 13991,
+     "kind": "smooth scroll",
+     "on": "section#sheet.bottom-sheet",
+     "what": "scrollTo",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Open its talk",
+   "list": [
+    {
+     "t": 15679,
+     "kind": "waapi",
+     "on": "dialog.page-sheet.walk-talk",
+     "what": "opacity+transform",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 2
+    },
+    {
+     "t": 15692,
+     "kind": "transition",
+     "on": "button.talk-open",
+     "what": "transform",
+     "times": 2
+    },
+    {
+     "t": 15692,
+     "kind": "transition",
+     "on": "li",
+     "what": "transform",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 15692,
+     "kind": "transition",
+     "on": "li",
+     "what": "opacity",
+     "ms": 280,
+     "delay": 0,
+     "ease": "ease",
+     "times": 2
+    },
+    {
+     "t": 15692,
+     "kind": "cancelled",
+     "on": "button.talk-open",
+     "what": "transform",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Send a message",
+   "list": [
+    {
+     "t": 16911,
+     "kind": "transition",
+     "on": "button.send-button",
+     "what": "background-color",
+     "times": 1
+    },
+    {
+     "t": 16911,
+     "kind": "cancelled",
+     "on": "button.send-button",
+     "what": "background-color",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Open Suggest a place",
+   "list": [
+    {
+     "t": 18216,
+     "kind": "smooth scroll",
+     "on": "div#editor-add-panel.editor-add-panel",
+     "what": "scrollIntoView",
+     "times": 2
+    },
+    {
+     "t": 18374,
+     "kind": "transition",
+     "on": "button.talk-suggest",
+     "what": "transform",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 18224,
+     "kind": "transition",
+     "on": "button.talk-suggest",
+     "what": "background-color",
+     "ms": 160,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 18374,
+     "kind": "cancelled",
+     "on": "button.talk-suggest",
+     "what": "transform",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Suggest one",
+   "list": [
+    {
+     "t": 19523,
+     "kind": "transition",
+     "on": "button.talk-suggest",
+     "what": "background-color",
+     "ms": 160,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Add it to the walk",
+   "list": [
+    {
+     "t": 21040,
+     "kind": "transition",
+     "on": "button.plan-primary",
+     "what": "transform",
+     "times": 2
+    },
+    {
+     "t": 21040,
+     "kind": "cancelled",
+     "on": "button.plan-primary",
+     "what": "transform",
+     "times": 1
+    },
+    {
+     "t": 21040,
+     "kind": "transition",
+     "on": "button.plan-primary",
+     "what": "background-color",
+     "ms": 160,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 21065,
+     "kind": "waapi",
+     "on": "li",
+     "what": "opacity+transform",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 21066,
+     "kind": "waapi",
+     "on": "div.editor-stop",
+     "what": "backgroundColor+borderColor",
+     "ms": 900,
+     "delay": 0,
+     "ease": "cubic-bezier(0.77, 0, 0.175, 1)",
+     "times": 1
+    },
+    {
+     "t": 21066,
+     "kind": "transition",
+     "on": "li",
+     "what": "transform",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 21066,
+     "kind": "transition",
+     "on": "li",
+     "what": "opacity",
+     "ms": 280,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 21067,
+     "kind": "smooth scroll",
+     "on": "ol",
+     "what": "scrollTo",
+     "times": 1
+    }
+   ],
+   "error": null
+  }
+ ]
+}

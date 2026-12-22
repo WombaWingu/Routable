@@ -1,0 +1,1648 @@
+{
+ "base": "http://localhost:3037",
+ "viewport": {
+  "width": 390,
+  "height": 760
+ },
+ "google": 0,
+ "report": [
+  {
+   "label": "Open the app (guest who has been here before)",
+   "list": [
+    {
+     "t": 55,
+     "kind": "keyframes",
+     "on": "path.logo-line",
+     "what": "thread-draw",
+     "ms": 1500,
+     "delay": 0,
+     "ease": "cubic-bezier(0.35, 0.08, 0.24, 1)",
+     "times": 1
+    },
+    {
+     "t": 199,
+     "kind": "transition",
+     "on": "div.opening",
+     "what": "visibility",
+     "ms": 0,
+     "delay": 200,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 199,
+     "kind": "transition",
+     "on": "div.opening",
+     "what": "opacity",
+     "ms": 200,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Open the Filters panel",
+   "list": [
+    {
+     "t": 3507,
+     "kind": "smooth scroll",
+     "on": "window",
+     "what": "scrollTo",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Select a filter chip",
+   "list": [],
+   "error": null
+  },
+  {
+   "label": "Deselect it",
+   "list": [],
+   "error": null
+  },
+  {
+   "label": "Close the panel (Show walks)",
+   "list": [
+    {
+     "t": 6588,
+     "kind": "transition",
+     "on": "button.plan-primary.filter-show",
+     "what": "transform",
+     "times": 1
+    },
+    {
+     "t": 6588,
+     "kind": "cancelled",
+     "on": "button.plan-primary.filter-show",
+     "what": "transform",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Focus search",
+   "list": [],
+   "error": null
+  },
+  {
+   "label": "Type a search",
+   "list": [
+    {
+     "t": 8737,
+     "kind": "keyframes",
+     "on": "span.spinner",
+     "what": "spin",
+     "ms": 800,
+     "delay": 0,
+     "ease": "linear",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Clear the search",
+   "list": [],
+   "error": null
+  },
+  {
+   "label": "Open now chip",
+   "list": [],
+   "error": null
+  },
+  {
+   "label": "Open a walk from its card",
+   "list": [
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "button.back-link",
+     "what": "opacity",
+     "ms": 160,
+     "delay": 160,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "p.plan-theme",
+     "what": "opacity",
+     "ms": 160,
+     "delay": 160,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "p.plan-meet",
+     "what": "opacity",
+     "ms": 160,
+     "delay": 160,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "p.plan-meta",
+     "what": "opacity",
+     "ms": 160,
+     "delay": 160,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "button.inline-link.pick-day-link",
+     "what": "opacity",
+     "ms": 160,
+     "delay": 160,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "div.plan-hours-wrap",
+     "what": "opacity",
+     "ms": 160,
+     "delay": 160,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "button.catalog-button.directions-start",
+     "what": "opacity",
+     "ms": 160,
+     "delay": 160,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "figure.walk-hero",
+     "what": "opacity",
+     "ms": 160,
+     "delay": 160,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "p.plan-travel",
+     "what": "opacity",
+     "ms": 160,
+     "delay": 160,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "ol.plan-stops",
+     "what": "opacity",
+     "ms": 160,
+     "delay": 160,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "section.getting-there",
+     "what": "opacity",
+     "ms": 160,
+     "delay": 160,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "div.plan-bar",
+     "what": "opacity",
+     "ms": 160,
+     "delay": 160,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 12527,
+     "kind": "waapi",
+     "on": "h2#walk-title",
+     "what": "transformOrigin+transform",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 12545,
+     "kind": "waapi",
+     "on": "section#sheet.bottom-sheet",
+     "what": "transform",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 12561,
+     "kind": "smooth scroll",
+     "on": "window",
+     "what": "scrollTo",
+     "times": 1
+    },
+    {
+     "t": 12562,
+     "kind": "smooth scroll",
+     "on": "section#sheet.bottom-sheet",
+     "what": "scrollTo",
+     "times": 1
+    },
+    {
+     "t": 12587,
+     "kind": "keyframes",
+     "on": "img",
+     "what": "arrival-photo-in",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Heart the walk",
+   "list": [
+    {
+     "t": 14073,
+     "kind": "transition",
+     "on": "button.heart-button.on.pop",
+     "what": "border-top-color",
+     "ms": 150,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 14073,
+     "kind": "transition",
+     "on": "button.heart-button.on.pop",
+     "what": "background-color",
+     "ms": 150,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 14074,
+     "kind": "transition",
+     "on": "button.heart-button.on.pop",
+     "what": "border-bottom-color",
+     "ms": 150,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 14074,
+     "kind": "transition",
+     "on": "button.heart-button.on.pop",
+     "what": "border-left-color",
+     "ms": 150,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 14074,
+     "kind": "transition",
+     "on": "button.heart-button.on.pop",
+     "what": "color",
+     "ms": 150,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 14074,
+     "kind": "transition",
+     "on": "button.heart-button.on.pop",
+     "what": "border-right-color",
+     "ms": 150,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 14088,
+     "kind": "keyframes",
+     "on": "svg",
+     "what": "heart-pop",
+     "ms": 320,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 14088,
+     "kind": "keyframes",
+     "on": "button.heart-button.on.pop::after",
+     "what": "heart-burst",
+     "ms": 450,
+     "delay": 0,
+     "ease": "ease-out",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Un-heart it",
+   "list": [
+    {
+     "t": 15098,
+     "kind": "transition",
+     "on": "button.heart-button",
+     "what": "border-top-color",
+     "ms": 150,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 15098,
+     "kind": "transition",
+     "on": "button.heart-button",
+     "what": "background-color",
+     "ms": 150,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 15098,
+     "kind": "transition",
+     "on": "button.heart-button",
+     "what": "border-bottom-color",
+     "ms": 150,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 15098,
+     "kind": "transition",
+     "on": "button.heart-button",
+     "what": "border-left-color",
+     "ms": 150,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 15098,
+     "kind": "transition",
+     "on": "button.heart-button",
+     "what": "color",
+     "ms": 150,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 15098,
+     "kind": "transition",
+     "on": "button.heart-button",
+     "what": "border-right-color",
+     "ms": 150,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Tap a stop in the list (opens its place card)",
+   "list": [
+    {
+     "t": 16290,
+     "kind": "smooth scroll",
+     "on": "window",
+     "what": "scrollTo",
+     "times": 1
+    },
+    {
+     "t": 16291,
+     "kind": "smooth scroll",
+     "on": "section#sheet.bottom-sheet",
+     "what": "scrollTo",
+     "times": 1
+    },
+    {
+     "t": 16323,
+     "kind": "transition",
+     "on": "dialog.place-profile::backdrop",
+     "what": "background-color",
+     "times": 1
+    },
+    {
+     "t": 16323,
+     "kind": "transition",
+     "on": "dialog.place-profile",
+     "what": "transform",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Close the place card",
+   "list": [],
+   "error": null
+  },
+  {
+   "label": "Back to the list",
+   "list": [],
+   "error": null
+  },
+  {
+   "label": "Tab: Feed",
+   "list": [
+    {
+     "t": 20283,
+     "kind": "transition",
+     "on": "button.bottom-nav-button",
+     "what": "transform",
+     "times": 2
+    },
+    {
+     "t": 20283,
+     "kind": "cancelled",
+     "on": "button.bottom-nav-button",
+     "what": "transform",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Tab: Me",
+   "list": [
+    {
+     "t": 21654,
+     "kind": "transition",
+     "on": "button.bottom-nav-button",
+     "what": "transform",
+     "times": 2
+    },
+    {
+     "t": 21654,
+     "kind": "cancelled",
+     "on": "button.bottom-nav-button",
+     "what": "transform",
+     "times": 1
+    },
+    {
+     "t": 21682,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "map-set-down",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 21706,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "map-set-down",
+     "ms": 280,
+     "delay": 40,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 21737,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "map-set-down",
+     "ms": 280,
+     "delay": 80,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 21788,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "map-set-down",
+     "ms": 280,
+     "delay": 120,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 21854,
+     "kind": "keyframes",
+     "on": "path.is-latest",
+     "what": "walk-draw",
+     "ms": 900,
+     "delay": 200,
+     "ease": "cubic-bezier(0.77, 0, 0.175, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Tab: Settings",
+   "list": [
+    {
+     "t": 24004,
+     "kind": "transition",
+     "on": "button.bottom-nav-button",
+     "what": "transform",
+     "times": 2
+    },
+    {
+     "t": 24004,
+     "kind": "cancelled",
+     "on": "button.bottom-nav-button",
+     "what": "transform",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Tab: Me again (same day)",
+   "list": [
+    {
+     "t": 25067,
+     "kind": "transition",
+     "on": "button.bottom-nav-button",
+     "what": "transform",
+     "times": 2
+    },
+    {
+     "t": 25067,
+     "kind": "cancelled",
+     "on": "button.bottom-nav-button",
+     "what": "transform",
+     "times": 1
+    },
+    {
+     "t": 25103,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "map-set-down",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 25122,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "map-set-down",
+     "ms": 280,
+     "delay": 40,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 25155,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "map-set-down",
+     "ms": 280,
+     "delay": 80,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 25205,
+     "kind": "keyframes",
+     "on": "li",
+     "what": "map-set-down",
+     "ms": 280,
+     "delay": 120,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 25272,
+     "kind": "keyframes",
+     "on": "path.is-latest",
+     "what": "walk-draw",
+     "ms": 900,
+     "delay": 200,
+     "ease": "cubic-bezier(0.77, 0, 0.175, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Open a neighborhood from the map",
+   "list": [
+    {
+     "t": 27397,
+     "kind": "waapi",
+     "on": "div.page-sheet-hero",
+     "what": "transform+clipPath+zIndex",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 2
+    },
+    {
+     "t": 27397,
+     "kind": "waapi",
+     "on": "dialog.page-sheet.has-hero.neighborhood-page",
+     "what": "backgroundColor",
+     "ms": 200,
+     "delay": 0,
+     "ease": "linear",
+     "times": 2
+    },
+    {
+     "t": 27397,
+     "kind": "waapi",
+     "on": "div.page-sheet-body",
+     "what": "opacity+transform",
+     "ms": 280,
+     "delay": 90,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 27464,
+     "kind": "transition",
+     "on": "span.your-map-art",
+     "what": "transform",
+     "times": 2
+    },
+    {
+     "t": 27464,
+     "kind": "cancelled",
+     "on": "span.your-map-art",
+     "what": "transform",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Close it",
+   "list": [
+    {
+     "t": 28676,
+     "kind": "waapi",
+     "on": "dialog.page-sheet.has-hero.neighborhood-page",
+     "what": "opacity+transform",
+     "ms": 150,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Tab: Map",
+   "list": [
+    {
+     "t": 29687,
+     "kind": "smooth scroll",
+     "on": "window",
+     "what": "scrollTo",
+     "times": 1
+    },
+    {
+     "t": 29688,
+     "kind": "smooth scroll",
+     "on": "section#sheet.bottom-sheet",
+     "what": "scrollTo",
+     "times": 1
+    },
+    {
+     "t": 29731,
+     "kind": "transition",
+     "on": "button.bottom-nav-button",
+     "what": "transform",
+     "times": 2
+    },
+    {
+     "t": 29730,
+     "kind": "cancelled",
+     "on": "button.bottom-nav-button",
+     "what": "transform",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Pick a place",
+   "list": [
+    {
+     "t": 31082,
+     "kind": "transition",
+     "on": "button.what-now-secondary",
+     "what": "transform",
+     "times": 2
+    },
+    {
+     "t": 31082,
+     "kind": "cancelled",
+     "on": "button.what-now-secondary",
+     "what": "transform",
+     "times": 1
+    },
+    {
+     "t": 31084,
+     "kind": "smooth scroll",
+     "on": "window",
+     "what": "scrollTo",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Near me",
+   "list": [
+    {
+     "t": 32462,
+     "kind": "transition",
+     "on": "button.what-now-primary",
+     "what": "transform",
+     "times": 2
+    },
+    {
+     "t": 32462,
+     "kind": "cancelled",
+     "on": "button.what-now-primary",
+     "what": "transform",
+     "times": 1
+    },
+    {
+     "t": 32463,
+     "kind": "smooth scroll",
+     "on": "window",
+     "what": "scrollTo",
+     "times": 1
+    },
+    {
+     "t": 32512,
+     "kind": "transition",
+     "on": "li",
+     "what": "transform",
+     "ms": 220,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 32512,
+     "kind": "transition",
+     "on": "li",
+     "what": "opacity",
+     "ms": 220,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 32512,
+     "kind": "transition",
+     "on": "li",
+     "what": "transform",
+     "ms": 220,
+     "delay": 40,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 32512,
+     "kind": "transition",
+     "on": "li",
+     "what": "opacity",
+     "ms": 220,
+     "delay": 40,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 32512,
+     "kind": "transition",
+     "on": "li.anchor-row",
+     "what": "transform",
+     "ms": 220,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 32512,
+     "kind": "transition",
+     "on": "li.anchor-row",
+     "what": "opacity",
+     "ms": 220,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 32512,
+     "kind": "transition",
+     "on": "li",
+     "what": "transform",
+     "ms": 220,
+     "delay": 75,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 32512,
+     "kind": "transition",
+     "on": "li",
+     "what": "opacity",
+     "ms": 220,
+     "delay": 75,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Choose a suggested route",
+   "list": [
+    {
+     "t": 35220,
+     "kind": "smooth scroll",
+     "on": "window",
+     "what": "scrollTo",
+     "times": 1
+    },
+    {
+     "t": 35220,
+     "kind": "smooth scroll",
+     "on": "section#sheet.bottom-sheet",
+     "what": "scrollTo",
+     "times": 1
+    },
+    {
+     "t": 35249,
+     "kind": "waapi",
+     "on": "section#sheet.bottom-sheet",
+     "what": "transform",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 35286,
+     "kind": "keyframes",
+     "on": "img",
+     "what": "arrival-photo-in",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Modify (open the editor)",
+   "list": [
+    {
+     "t": 38321,
+     "kind": "keyframes",
+     "on": "path.logo-line",
+     "what": "thread-draw",
+     "ms": 1500,
+     "delay": 0,
+     "ease": "cubic-bezier(0.35, 0.08, 0.24, 1)",
+     "times": 1
+    },
+    {
+     "t": 38424,
+     "kind": "transition",
+     "on": "div.opening",
+     "what": "visibility",
+     "ms": 0,
+     "delay": 200,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 38424,
+     "kind": "transition",
+     "on": "div.opening",
+     "what": "opacity",
+     "ms": 200,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 38590,
+     "kind": "waapi",
+     "on": "section#sheet.bottom-sheet",
+     "what": "transform",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 39043,
+     "kind": "smooth scroll",
+     "on": "window",
+     "what": "scrollTo",
+     "times": 2
+    },
+    {
+     "t": 39043,
+     "kind": "smooth scroll",
+     "on": "section#sheet.bottom-sheet",
+     "what": "scrollTo",
+     "times": 2
+    },
+    {
+     "t": 38638,
+     "kind": "keyframes",
+     "on": "img",
+     "what": "arrival-photo-in",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Move a stop down",
+   "list": [
+    {
+     "t": 40783,
+     "kind": "waapi",
+     "on": "li",
+     "what": "transform",
+     "ms": 200,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 40788,
+     "kind": "transition",
+     "on": "button.plan-primary",
+     "what": "background-color",
+     "ms": 160,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Remove a stop",
+   "list": [
+    {
+     "t": 41983,
+     "kind": "waapi",
+     "on": "li",
+     "what": "transform",
+     "ms": 200,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Undo",
+   "list": [
+    {
+     "t": 42990,
+     "kind": "waapi",
+     "on": "li",
+     "what": "opacity+transform",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 42990,
+     "kind": "waapi",
+     "on": "div.editor-stop",
+     "what": "backgroundColor+borderColor",
+     "ms": 900,
+     "delay": 0,
+     "ease": "cubic-bezier(0.77, 0, 0.175, 1)",
+     "times": 1
+    },
+    {
+     "t": 42990,
+     "kind": "waapi",
+     "on": "li",
+     "what": "transform",
+     "ms": 200,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Open Add a stop",
+   "list": [
+    {
+     "t": 44504,
+     "kind": "smooth scroll",
+     "on": "div#editor-add-panel.editor-add-panel",
+     "what": "scrollIntoView",
+     "times": 2
+    },
+    {
+     "t": 44688,
+     "kind": "transition",
+     "on": "button.editor-add",
+     "what": "transform",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Add a suggested stop",
+   "list": [
+    {
+     "t": 45824,
+     "kind": "waapi",
+     "on": "li",
+     "what": "opacity+transform",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 45824,
+     "kind": "waapi",
+     "on": "div.editor-stop",
+     "what": "backgroundColor+borderColor",
+     "ms": 900,
+     "delay": 0,
+     "ease": "cubic-bezier(0.77, 0, 0.175, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Start walk",
+   "list": [
+    {
+     "t": 47286,
+     "kind": "keyframes",
+     "on": "path.logo-line",
+     "what": "thread-draw",
+     "ms": 1500,
+     "delay": 0,
+     "ease": "cubic-bezier(0.35, 0.08, 0.24, 1)",
+     "times": 1
+    },
+    {
+     "t": 47380,
+     "kind": "transition",
+     "on": "div.opening",
+     "what": "visibility",
+     "ms": 0,
+     "delay": 200,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 47380,
+     "kind": "transition",
+     "on": "div.opening",
+     "what": "opacity",
+     "ms": 200,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 47986,
+     "kind": "waapi",
+     "on": "section#sheet.bottom-sheet",
+     "what": "transform",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 2
+    },
+    {
+     "t": 47975,
+     "kind": "smooth scroll",
+     "on": "window",
+     "what": "scrollTo",
+     "times": 2
+    },
+    {
+     "t": 47975,
+     "kind": "smooth scroll",
+     "on": "section#sheet.bottom-sheet",
+     "what": "scrollTo",
+     "times": 2
+    },
+    {
+     "t": 47571,
+     "kind": "keyframes",
+     "on": "img",
+     "what": "arrival-photo-in",
+     "ms": 280,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 48155,
+     "kind": "transition",
+     "on": "button.plan-primary",
+     "what": "transform",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 2
+    },
+    {
+     "t": 48005,
+     "kind": "waapi",
+     "on": "section#sheet.bottom-sheet",
+     "what": "transform",
+     "ms": 200,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 48155,
+     "kind": "cancelled",
+     "on": "button.plan-primary",
+     "what": "transform",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "I’m here (arrive)",
+   "list": [
+    {
+     "t": 49897,
+     "kind": "waapi",
+     "on": "section#sheet.bottom-sheet",
+     "what": "transform",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 49953,
+     "kind": "keyframes",
+     "on": "img",
+     "what": "arrival-photo-in",
+     "ms": 280,
+     "delay": 60,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 50105,
+     "kind": "keyframes",
+     "on": "div.arrival-toast",
+     "what": "arrival-toast-in",
+     "ms": 200,
+     "delay": 200,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Walk to the next stop",
+   "list": [
+    {
+     "t": 51415,
+     "kind": "waapi",
+     "on": "section#sheet.bottom-sheet",
+     "what": "transform",
+     "ms": 200,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 51421,
+     "kind": "keyframes",
+     "on": "section.nav-banner",
+     "what": "nav-in",
+     "ms": 240,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Finish the walk",
+   "list": [
+    {
+     "t": 54619,
+     "kind": "keyframes",
+     "on": "img",
+     "what": "arrival-photo-in",
+     "ms": 280,
+     "delay": 60,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 54771,
+     "kind": "keyframes",
+     "on": "div.arrival-toast",
+     "what": "arrival-toast-in",
+     "ms": 200,
+     "delay": 200,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 55049,
+     "kind": "waapi",
+     "on": "section#sheet.bottom-sheet",
+     "what": "transform",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 55186,
+     "kind": "keyframes",
+     "on": "div.finish-head",
+     "what": "finish-rise",
+     "ms": 500,
+     "delay": 140,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 55252,
+     "kind": "keyframes",
+     "on": "div.finish-ask",
+     "what": "finish-rise",
+     "ms": 500,
+     "delay": 200,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 55270,
+     "kind": "keyframes",
+     "on": "path",
+     "what": "thread-draw",
+     "ms": 1100,
+     "delay": 220,
+     "ease": "cubic-bezier(0.35, 0.08, 0.24, 1)",
+     "times": 1
+    },
+    {
+     "t": 55304,
+     "kind": "keyframes",
+     "on": "div.finish-kept",
+     "what": "finish-rise",
+     "ms": 360,
+     "delay": 260,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 55352,
+     "kind": "keyframes",
+     "on": "circle",
+     "what": "walk-stop",
+     "ms": 280,
+     "delay": 300,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 55352,
+     "kind": "keyframes",
+     "on": "div.finish-facts",
+     "what": "finish-rise",
+     "ms": 360,
+     "delay": 300,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 55621,
+     "kind": "keyframes",
+     "on": "circle",
+     "what": "walk-stop",
+     "ms": 280,
+     "delay": 573,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 55888,
+     "kind": "keyframes",
+     "on": "circle",
+     "what": "walk-stop",
+     "ms": 280,
+     "delay": 847,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 56169,
+     "kind": "keyframes",
+     "on": "circle",
+     "what": "walk-stop",
+     "ms": 280,
+     "delay": 1120,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Pick a favorite stop",
+   "list": [
+    {
+     "t": 57819,
+     "kind": "keyframes",
+     "on": "img",
+     "what": "arrival-photo-in",
+     "ms": 280,
+     "delay": 60,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "Replay your journey",
+   "list": [
+    {
+     "t": 59060,
+     "kind": "view transition",
+     "on": "document",
+     "what": "",
+     "times": 1
+    },
+    {
+     "t": 59070,
+     "kind": "transition",
+     "on": "span.replay-hero-label",
+     "what": "transform",
+     "ms": 160,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 59104,
+     "kind": "cancelled",
+     "on": "span.replay-hero-label",
+     "what": "transform",
+     "times": 1
+    },
+    {
+     "t": 59105,
+     "kind": "transition",
+     "on": "span.replay-hero-label",
+     "what": "transform",
+     "times": 1
+    },
+    {
+     "t": 59105,
+     "kind": "transition",
+     "on": "span.replay-name",
+     "what": "opacity",
+     "ms": 340,
+     "delay": 0,
+     "ease": "ease",
+     "times": 9
+    },
+    {
+     "t": 59105,
+     "kind": "transition",
+     "on": "span.replay-name.is-water",
+     "what": "opacity",
+     "ms": 340,
+     "delay": 0,
+     "ease": "ease",
+     "times": 3
+    },
+    {
+     "t": 59105,
+     "kind": "transition",
+     "on": "span.replay-head",
+     "what": "opacity",
+     "ms": 280,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 59121,
+     "kind": "keyframes",
+     "on": "html::view-transition-group(root)",
+     "what": "-ua-view-transition-group-anim-root",
+     "ms": 250,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 59121,
+     "kind": "keyframes",
+     "on": "html::view-transition-group(replay-art)",
+     "what": "-ua-view-transition-group-anim-replay-art",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 59121,
+     "kind": "keyframes",
+     "on": "html::view-transition-new(root)",
+     "what": "-ua-view-transition-fade-in",
+     "ms": 250,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 59121,
+     "kind": "keyframes",
+     "on": "html::view-transition-new(root)",
+     "what": "-ua-mix-blend-mode-plus-lighter",
+     "ms": null,
+     "delay": null,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 59121,
+     "kind": "keyframes",
+     "on": "html::view-transition-old(root)",
+     "what": "-ua-view-transition-fade-out",
+     "ms": 250,
+     "delay": 0,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 59121,
+     "kind": "keyframes",
+     "on": "html::view-transition-old(root)",
+     "what": "-ua-mix-blend-mode-plus-lighter",
+     "ms": null,
+     "delay": null,
+     "ease": "ease",
+     "times": 1
+    },
+    {
+     "t": 59121,
+     "kind": "keyframes",
+     "on": "html::view-transition-new(replay-art)",
+     "what": "-ua-view-transition-fade-in",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 59121,
+     "kind": "keyframes",
+     "on": "html::view-transition-new(replay-art)",
+     "what": "-ua-mix-blend-mode-plus-lighter",
+     "ms": null,
+     "delay": null,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 59121,
+     "kind": "keyframes",
+     "on": "html::view-transition-old(replay-art)",
+     "what": "-ua-view-transition-fade-out",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 59121,
+     "kind": "keyframes",
+     "on": "html::view-transition-old(replay-art)",
+     "what": "-ua-mix-blend-mode-plus-lighter",
+     "ms": null,
+     "delay": null,
+     "ease": "cubic-bezier(0.32, 0.72, 0, 1)",
+     "times": 1
+    },
+    {
+     "t": 59121,
+     "kind": "keyframes",
+     "on": "p.replay-when",
+     "what": "replay-rise",
+     "ms": 900,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 59121,
+     "kind": "keyframes",
+     "on": "dialog.replay",
+     "what": "replay-in",
+     "ms": 340,
+     "delay": 0,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 59237,
+     "kind": "keyframes",
+     "on": "h2",
+     "what": "replay-rise",
+     "ms": 900,
+     "delay": 120,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    },
+    {
+     "t": 59369,
+     "kind": "keyframes",
+     "on": "p.replay-area",
+     "what": "replay-rise",
+     "ms": 900,
+     "delay": 260,
+     "ease": "cubic-bezier(0.23, 1, 0.32, 1)",
+     "times": 1
+    }
+   ],
+   "error": null
+  }
+ ]
+}

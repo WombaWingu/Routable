@@ -1,0 +1,65 @@
+{
+ "slow": 4,
+ "table": [
+  {
+   "label": "Open Filters",
+   "median": 32,
+   "range": "32–40"
+  },
+  {
+   "label": "Choose a filter chip",
+   "median": 32,
+   "range": "32–32"
+  },
+  {
+   "label": "Take it off (54 walks come back)",
+   "median": 56,
+   "range": "56–56"
+  },
+  {
+   "label": "Show the walks",
+   "median": 32,
+   "range": "32–40"
+  },
+  {
+   "label": "Open a walk",
+   "median": 56,
+   "range": "56–56"
+  },
+  {
+   "label": "Heart it",
+   "median": 32,
+   "range": "32–40"
+  },
+  {
+   "label": "Tap a stop",
+   "median": 40,
+   "range": "40–40"
+  },
+  {
+   "label": "Close the place card",
+   "median": 40,
+   "range": "40–40"
+  },
+  {
+   "label": "Back to the list",
+   "median": 64,
+   "range": "64–64"
+  },
+  {
+   "label": "Tab: Me",
+   "median": 88,
+   "range": "88–96"
+  },
+  {
+   "label": "Tab: Settings",
+   "median": 48,
+   "range": "48–48"
+  },
+  {
+   "label": "Tab: Map",
+   "median": 48,
+   "range": "48–48"
+  }
+ ]
+}

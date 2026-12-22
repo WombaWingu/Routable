@@ -1,0 +1,30 @@
+Deep in the list (the 36th card), then the Map tab: straight away, and after Me, Feed or Settings. Six times each, real taps, 390 x 760, noon on a
+Saturday, Chromium. Tool: tools/map-tab.mjs. No app file was changed. 22 December 2026.
+Each entry: how far from its resting place the page ends, when it got there, and the size of its last step.
+Safari lands right every time (safari-fixes.txt: the Map tab, 240). So does Chromium when it stops the glide itself: 3 times in the 76 taps we made on
+today's app, those below included. The other 73 look like these.
+What happens: Chromium glides the 4,418 px for longer than a second, and scrollSheetTo (app/page.jsx 111-132) waits 700 ms. Its timer then puts the page
+in its place with 403 px still to go, and the glide moves it one more frame. A timer of 1,000 ms isn't enough either: 6 or 7 px too low, 48 times of 48.
+
+## Today
+the list itself  -33 px after 760 ms (last step 403)  -31 px after 759 ms (last step 368)  -33 px after 765 ms (last step 403)  -33 px after 765 ms (last step 403)  -31 px after 768 ms (last step 368)  -33 px after 766 ms (last step 403)
+Me               -33 px after 765 ms (last step 403)  -33 px after 768 ms (last step 403)  -33 px after 767 ms (last step 403)  -33 px after 772 ms (last step 403)  -33 px after 759 ms (last step 403)  -33 px after 758 ms (last step 403)
+Feed             -33 px after 763 ms (last step 403)  -33 px after 765 ms (last step 403)  -33 px after 762 ms (last step 403)  -33 px after 763 ms (last step 403)  -33 px after 762 ms (last step 403)  -33 px after 765 ms (last step 403)
+Settings         -31 px after 761 ms (last step 368)  -33 px after 766 ms (last step 403)  -33 px after 768 ms (last step 403)  -31 px after 763 ms (last step 368)  -33 px after 767 ms (last step 403)  -33 px after 764 ms (last step 403)
+today: from its resting place -33 px 20 times, -31 px 4 times
+
+## With phase 0's mends: the same
+the list itself  -33 px after 770 ms (last step 403)  -33 px after 758 ms (last step 403)  -33 px after 765 ms (last step 403)  -33 px after 766 ms (last step 403)  -33 px after 769 ms (last step 403)  -33 px after 770 ms (last step 403)
+Me               -33 px after 766 ms (last step 403)  -33 px after 769 ms (last step 403)  -33 px after 768 ms (last step 403)  -33 px after 773 ms (last step 403)  -33 px after 755 ms (last step 403)  -33 px after 774 ms (last step 403)
+Feed             -33 px after 762 ms (last step 403)  -33 px after 763 ms (last step 403)  -33 px after 763 ms (last step 403)  -33 px after 768 ms (last step 403)  -33 px after 764 ms (last step 403)  -33 px after 765 ms (last step 403)
+Settings         -33 px after 759 ms (last step 403)  -33 px after 764 ms (last step 403)  -33 px after 768 ms (last step 403)  -33 px after 768 ms (last step 403)  -33 px after 767 ms (last step 403)  -33 px after 766 ms (last step 403)
+mended: from its resting place -33 px 24 times
+
+## With phase 0's mends, and only the last screen is a glide
+the list itself  0 px after 550 ms (last step 1)  0 px after 542 ms (last step 1)  0 px after 553 ms (last step 1)  0 px after 551 ms (last step 1)  0 px after 553 ms (last step 1)  0 px after 549 ms (last step 1)
+Me               0 px after 568 ms (last step 1)  0 px after 541 ms (last step 1)  0 px after 555 ms (last step 1)  0 px after 551 ms (last step 1)  0 px after 553 ms (last step 1)  0 px after 554 ms (last step 1)
+Feed             0 px after 546 ms (last step 1)  0 px after 552 ms (last step 1)  0 px after 546 ms (last step 1)  0 px after 544 ms (last step 1)  0 px after 545 ms (last step 1)  0 px after 549 ms (last step 1)
+Settings         0 px after 545 ms (last step 1)  0 px after 548 ms (last step 1)  0 px after 548 ms (last step 1)  0 px after 551 ms (last step 1)  0 px after 553 ms (last step 1)  0 px after 547 ms (last step 1)
+near: from its resting place 0 px 24 times
+
+Without phase 0 this cure does harm: after Me, Feed or Settings the browser puts the list back where it was, 18 times of 18, and the map stays covered.

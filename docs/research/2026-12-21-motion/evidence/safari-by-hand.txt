@@ -1,0 +1,59 @@
+By hand in Safari on the iPhone 18 Pro simulator (iOS 27.3, 402 x 714): real swipes and taps, where safari-fixes.txt has clicks made by script.
+Tool: tools/safari-fixes.mjs with &run=hand. No app file was changed. 22 December 2026.
+The numbers say how far down the page is, in px, from the tap on. A walk's page rests at 0, the list at 240.
+
+## Coming back to the list
+As the app is
+  All walks                    1461 -> 988 lost     1554 -> 988 lost
+  a swipe from the left edge   2114 -> 1016 lost
+  Safari's Back button         2114 -> 2114 kept    1430 -> 988 lost (988 worked out from where the next swipe ended)
+Mended (back, with carry)
+  All walks                    kept 9 times of 9: from 1350 three times, 2475, 2873, 3302, 3732, 1366, and 1015 after Modify and Cancel
+  a swipe from the left edge   kept 2 of 2: 3732, 1366
+  Safari's Back button         kept 2 of 2: 3732, and 1015 after the whole trip below
+
+## Opening a walk: the page must be at 0 from the first frame
+Mended, the first version of "carry"
+  Three of ten openings ended with the page pulled up, the card over most of the map: 1403 -> 366, 1399 -> 366, 1405 -> 366.
+  One was recorded frame by frame, and jumps there and back: 1404 at 0, 0 at 43, 92 at 106, 0 at 140 ms.
+  Why: scrollSheetTo turns the page's snapping on again at scrollend, here 61 ms after the tap. The card was then still on its way, 147 px from
+  the top of the screen at 101 ms. A moving element counts where it is drawn, so its top less its scroll-margin (64 px) was a resting place
+  just below the page's own, and Safari went there. Sometimes it stays with the card to the end: 366 is the card's own place, 430, less 64.
+Mended, as it is now: while the card travels it has no scroll-snap-align
+  14 openings of 14 at 0 from the first frame, after a swipe (the toolbar folded) and without one. One of them from Me.
+  (Opened from Me, Back leads to the map's list and not to Me. Today's app does the same.)
+
+## One whole trip with every mend in: carry, back, focus, close, start, grab, still
+  open a walk            1015, then 0
+  Start walk, I'm here, End, End walk      0 all the way
+  scroll to the stops, a leg's Options     716, and it stays
+  a stop's card          716, up to the map, and 716 again 4 ms after a tap beside it. With its X, another time: 718, and 718 again after 30 ms
+  Safari's Back          the list at 1015
+  another walk, Modify, Cancel, All walks  the list at 1015
+
+## A place found by its name, Add to walk, Cancel. The list and the editor both rest with their top at 314 px: the page at 240, and at 0
+Today
+  the place tapped      the list, pulled up for the search (490, 450), comes down to 240 in 390 ms
+  Add to walk           the page stays at 240, so the editor's top is at 74 px, over almost the whole map. It stays there
+  Cancel                the list is pulled up over the map again, its top at 64 px: the browser puts back the place it had during the search
+Mended, and in the version built from the specifications
+  Add to walk           0 after 45 ms, and after 48: the editor's top at 314, and the new stop on the map above it
+  Cancel                240 after 20 ms, and after 14: the list at rest, with the search still in it
+  then a walk opened    0 after 31 ms, and the focus on its name
+  and All walks         240 after 21 ms, and the focus on that walk's card
+By script the same tap on today's app looks half as bad: 74 for a moment, then 314. Another reason to use a finger.
+
+## Catching the walking card (start, grab). Its top and, in brackets, the finger. The card moves ten times slower here, to be sure to catch it
+Today, on its way down to its strip (560)
+  517 519 522 (578) 526 (571) 529 (565) 532 (558) 535 (551) 538 (544) 540 (538) 542 (531) ... 552: the finger goes up 54 px, the card goes on falling
+Mended, on its way down
+  520 519 (578) 517 (571) 516 (565) 515 (558) 513 (551) 512 (544) 511 (538) 509 (531), let go: 507 505 503 500 ... 282
+  It stops under the finger. From its strip it follows by a fifth, as today; pulling it up by the whole way is phase 1.
+Mended, on its way up to 282
+  315 321 (346) 328 (353) 335 (359) 341 (366) 348 (373) 355 (379) 361 (386) 368 (393), let go: 367 365 363 ... 282
+
+## A slow drag down that ends in a flick, at full speed: 28 px in 0.9 s, then 30 px in 50 ms
+Today    282 290 295 301 307 309 319 329 339, let go: 328 310 295 ... 282, it springs back
+Mended   282 290 295 301 307 309 319 329 339, let go: 402 427 494 ... 560, it folds
+
+The red "1 Issue" badge on these pages is the tool's own script, which React doesn't expect in the page's head.

@@ -1,0 +1,135 @@
+All 54 walks opened from the list, each with a real tap from where its card stands. Chromium, 390 x 760, made-up data, noon on a Saturday
+(the order of the list depends on the time). Tool: tools/opening-walks.mjs. 22 December 2026.
+The version of the app that's live since 22 December (main, 1c0a154), first untouched, then in a throwaway copy with tools/phase-0.patch.
+
+list at          how far the list was scrolled
+its name         its top in the first painted frame, at its highest, and at rest. The screen is 760 high; under 0 it's above the screen
+frames           painted frames in which the name, or the walk's whole page, is off the screen. A frame is 16 to 17 ms
+still            from the first of those frames until nothing moves
+nothing to read  from the browser's film, in 13 of the openings: how long there are no words between 200 px and 700 px from the top.
+                 Walk 1 has 33 ms with the patch because its name starts higher up: it's also a Right now card, and the app takes that one
+Options          the walk's page scrolled down to its first leg, and Options tapped, for the same 13: how far that button jumps
+
+## Today
+walk                                      list at   its name: first, highest, in the end   frames without the name   without the page   still after
+ 1 Cannoli Showdown                         811      216   -121 550                    3                    0                464 ms
+ 2 Market to Harbor                         937      465   -191 550                    5                    0                496 ms
+ 3 North End Evening                       1063      341    -72 550                    1                    0                447 ms
+ 4 Freedom Trail Lite                      1170      373   -337 550                    7                    0                528 ms
+ 5 Downtown Book Dig                       1277      809    550 550                    2                    0                247 ms
+ 6 Esplanade Sunset Loop                   1384      897    550 550                    3                    0                247 ms
+ 7 First Week in Boston                    1491      897    550 550                    5                    0                248 ms
+ 8 Library and Lit Crawl                   1617      562    550 550                    0                    0                250 ms
+ 9 Newbury Street Window Walk              1724      677    550 550                    0                    0                248 ms
+10 Free Thursday Art Night                 1831      348    348 550                    0                    0                238 ms
+11 Rainy Fenway Museum Day                 1938      241    241 550                    0                    0                238 ms
+12 Fens and Gardens Walk                   2045      356    356 550                    0                    0                238 ms
+13 Snowport Night                          2152      -15    -15 550                    0                    0                246 ms
+14 ICA Free Thursday and Fan Pier          2259      -22    -22 550                    0                    0                246 ms
+15 Tea Party to Snowport                   2366     -187   -187 550                    1                    0                245 ms
+16 SoWa Christmas Market Night             2473     -294   -294 550                    2                    0                248 ms
+17 Chinatown Dessert Run                   2580     -401   -401 550                    2                    0                248 ms
+18 Chinatown Hot Pot Night                 2687     -508   -508 550                    2                    1                247 ms
+19 Downtown Crossing Rainy Afternoon       2794     -511   -511 550                    2                    1                249 ms
+20 Harvard Square Book Crawl               2923     -522   -522 550                    2                    1                249 ms
+21 Harvard Museums Afternoon               3030     -793   -793 550                    2                    1                249 ms
+22 Mount Auburn Cemetery Walk              3137     -958   -958 550                    2                    2                248 ms
+23 Riverbank and Weeks Bridge              3244    -1065  -1065 550                    3                    2                248 ms
+24 Thrift and Kendall                      3351    -1172  -1172 550                    3                    2                248 ms
+25 MIT Corridor and Smoot Bridge           3458    -1057  -1057 550                    3                    2                247 ms
+26 Bow Market Night                        3565    -1386  -1386 550                    3                    2                249 ms
+27 Porter to Davis Bookstroll              3691    -1512  -1512 550                    3                    2                249 ms
+28 Community Path GLX Walk                 3798    -1317  -1317 550                    3                    2                246 ms
+29 Assembly Row Rainy Day                  3905    -1726  -1726 550                    3                    2                249 ms
+30 Climb Day                               4012    -2097  -2097 550                    3                    3                248 ms
+31 Arboretum Winter Walk                   4119    -1678  -1678 550                    3                    2                246 ms
+32 Eastie Skyline Loop                     4226    -2047  -2047 550                    3                    2                249 ms
+33 Blue Line to the Beach                  4333    -2376  -2376 550                    3                    3                249 ms
+34 Coolidge Corner Movie Night             4440    -2261  -2261 550                    3                    3                246 ms
+35 BU Beach to Smoot Bridge                4547    -2066  -2066 550                    3                    2                246 ms
+36 Student Museum Afternoon                4654    -2475  -2475 550                    3                    3                246 ms
+37 Lobster Rolls and the Copley Tree       4761    -1764  -1764 550                    2                    2                233 ms
+38 Steak Dinner and Comm Ave Lights        4890    -1959  -1959 550                    2                    2                234 ms
+39 Kenmore Brunch and a Fens Walk          5019    -2728  -2728 550                    3                    3                249 ms
+40 Oysters and Snowport                    5148    -3115  -3115 550                    4                    3                250 ms
+41 Pier 4 Brunch and Harborwalk            5274    -3057  -3057 550                    4                    3                248 ms
+42 Southie Brunch to Snowport              5381    -3164  -3164 550                    4                    3                248 ms
+43 Hand-Pulled Noodles and the River       5488    -3435  -3435 550                    4                    3                235 ms
+44 Thai Cocktails, Then Ginseng Chicken    5617    -3526  -3526 550                    4                    3                235 ms
+45 Waterfront Lights to Charlestown Itali  5746    -3375  -3375 550                    4                    3                249 ms
+46 Acorn Street Photo Walk                 5894    -3397  -3397 550                    4                    3                248 ms
+47 JP Perfect Day                          6024    -3569  -3569 550                    4                    3                247 ms
+48 Brewery and Centre Street               6154    -3879  -3879 550                    4                    3                248 ms
+49 Tree Lights to Supper Club              6284    -3897  -3897 550                    4                    3                249 ms
+50 Sake at Uni, Tasting at Asta            6433    -4498  -4498 550                    4                    3                250 ms
+51 After-Work Snowport and Charcuterie     6563    -4414  -4414 550                    4                    3                249 ms
+52 Pammy's Bar, Then Saigon Babylon        6715    -4646  -4646 550                    4                    3                242 ms
+53 Inman Sunday Brunch and Pastries        6807    -4716  -4716 550                    4                    3                243 ms
+54 Harvard Walk to Peruvian Dinner         6807    -4466  -4466 550                    4                    3                242 ms
+
+Of 54 walks the name is off the screen at first or on the way for 47, and the whole page for 37.
+Everything is still after 233 to 528 ms, the median 248; after more than 300 ms for 4: walk 1, 2, 3, 4.
+Nothing to read on the screen, from the film: walk 1 134 ms, walk 2 134 ms, walk 3 117 ms, walk 4 166 ms, walk 6 66 ms, walk 12 0 ms, walk 18 50 ms, walk 24 66 ms, walk 30 67 ms, walk 36 67 ms, walk 42 67 ms, walk 48 83 ms, walk 54 84 ms.
+Then Options on the first leg, tapped: the button jumps by: walk 1 22 px, walk 2 144 px, walk 3 43 px, walk 4 264 px, walk 6 154 px, walk 12 154 px, walk 18 34 px, walk 24 34 px, walk 30 0 px, walk 36 43 px, walk 42 43 px, walk 48 43 px, walk 54 0 px.
+
+## With the patch
+walk                                      list at   its name: first, highest, in the end   frames without the name   without the page   still after
+ 1 Cannoli Showdown                         811       92     92 550                    0                    0                300 ms
+ 2 Market to Harbor                         937      341    341 550                    0                    0                283 ms
+ 3 North End Evening                       1063      341    341 550                    0                    0                282 ms
+ 4 Freedom Trail Lite                      1170      341    341 550                    0                    0                280 ms
+ 5 Downtown Book Dig                       1277      341    341 550                    0                    0                282 ms
+ 6 Esplanade Sunset Loop                   1384      341    341 550                    0                    0                281 ms
+ 7 First Week in Boston                    1491      341    341 550                    0                    0                279 ms
+ 8 Library and Lit Crawl                   1617      341    341 550                    0                    0                280 ms
+ 9 Newbury Street Window Walk              1724      341    341 550                    0                    0                278 ms
+10 Free Thursday Art Night                 1831      341    341 550                    0                    0                281 ms
+11 Rainy Fenway Museum Day                 1938      341    341 550                    0                    0                281 ms
+12 Fens and Gardens Walk                   2045      341    341 550                    0                    0                277 ms
+13 Snowport Night                          2152      341    341 550                    0                    0                283 ms
+14 ICA Free Thursday and Fan Pier          2259      341    341 550                    0                    0                282 ms
+15 Tea Party to Snowport                   2366      341    341 550                    0                    0                281 ms
+16 SoWa Christmas Market Night             2473      341    341 550                    0                    0                284 ms
+17 Chinatown Dessert Run                   2580      341    341 550                    0                    0                285 ms
+18 Chinatown Hot Pot Night                 2687      341    341 550                    0                    0                285 ms
+19 Downtown Crossing Rainy Afternoon       2794      341    341 550                    0                    0                272 ms
+20 Harvard Square Book Crawl               2923      341    341 550                    0                    0                271 ms
+21 Harvard Museums Afternoon               3030      341    341 550                    0                    0                284 ms
+22 Mount Auburn Cemetery Walk              3137      341    341 550                    0                    0                278 ms
+23 Riverbank and Weeks Bridge              3244      341    341 550                    0                    0                279 ms
+24 Thrift and Kendall                      3351      341    341 550                    0                    0                277 ms
+25 MIT Corridor and Smoot Bridge           3458      341    341 550                    0                    0                281 ms
+26 Bow Market Night                        3565      341    341 550                    0                    0                281 ms
+27 Porter to Davis Bookstroll              3691      341    341 550                    0                    0                282 ms
+28 Community Path GLX Walk                 3798      341    341 550                    0                    0                277 ms
+29 Assembly Row Rainy Day                  3905      341    341 550                    0                    0                279 ms
+30 Climb Day                               4012      341    341 550                    0                    0                280 ms
+31 Arboretum Winter Walk                   4119      341    341 550                    0                    0                278 ms
+32 Eastie Skyline Loop                     4226      341    341 550                    0                    0                278 ms
+33 Blue Line to the Beach                  4333      341    341 550                    0                    0                283 ms
+34 Coolidge Corner Movie Night             4440      341    341 550                    0                    0                282 ms
+35 BU Beach to Smoot Bridge                4547      341    341 550                    0                    0                279 ms
+36 Student Museum Afternoon                4654      341    341 550                    0                    0                281 ms
+37 Lobster Rolls and the Copley Tree       4761      341    341 550                    0                    0                281 ms
+38 Steak Dinner and Comm Ave Lights        4890      341    341 550                    0                    0                280 ms
+39 Kenmore Brunch and a Fens Walk          5019      341    341 550                    0                    0                281 ms
+40 Oysters and Snowport                    5148      341    341 550                    0                    0                269 ms
+41 Pier 4 Brunch and Harborwalk            5274      341    341 550                    0                    0                268 ms
+42 Southie Brunch to Snowport              5381      341    341 550                    0                    0                269 ms
+43 Hand-Pulled Noodles and the River       5488      341    341 550                    0                    0                272 ms
+44 Thai Cocktails, Then Ginseng Chicken    5617      341    341 550                    0                    0                273 ms
+45 Waterfront Lights to Charlestown Itali  5746      341    341 550                    0                    0                282 ms
+46 Acorn Street Photo Walk                 5894      341    341 550                    0                    0                280 ms
+47 JP Perfect Day                          6024      341    341 550                    0                    0                280 ms
+48 Brewery and Centre Street               6154      341    341 550                    0                    0                280 ms
+49 Tree Lights to Supper Club              6284      341    341 550                    0                    0                279 ms
+50 Sake at Uni, Tasting at Asta            6433      341    341 550                    0                    0                284 ms
+51 After-Work Snowport and Charcuterie     6563      341    341 550                    0                    0                282 ms
+52 Pammy's Bar, Then Saigon Babylon        6715      341    341 550                    0                    0                272 ms
+53 Inman Sunday Brunch and Pastries        6807      401    401 550                    0                    0                255 ms
+54 Harvard Walk to Peruvian Dinner         6807      553    550 550                    0                    0                 89 ms
+
+Of 54 walks the name is off the screen at first or on the way for 0, and the whole page for 0.
+Everything is still after 89 to 300 ms, the median 280; after more than 300 ms for 0.
+Nothing to read on the screen, from the film: walk 1 33 ms, walk 2 0 ms, walk 3 0 ms, walk 4 0 ms, walk 6 0 ms, walk 12 0 ms, walk 18 0 ms, walk 24 0 ms, walk 30 0 ms, walk 36 0 ms, walk 42 0 ms, walk 48 0 ms, walk 54 0 ms.
+Then Options on the first leg, tapped: the button jumps by: walk 1 0 px, walk 2 0 px, walk 3 0 px, walk 4 0 px, walk 6 0 px, walk 12 0 px, walk 18 0 px, walk 24 0 px, walk 30 0 px, walk 36 0 px, walk 42 0 px, walk 48 0 px, walk 54 0 px.

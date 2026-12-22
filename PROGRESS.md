@@ -23,7 +23,8 @@ A push or merge to `main` goes live by itself in about 90 seconds.
 |---|---|---|
 | **`feat/foundation`** | Op 87, live, and the notes about its release | **Live.** Only notes are ahead of `main` |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Another session's. Joins with three small conflicts |
-| `research/motion` | Motion research, notes only | Another session's |
+| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase, on top of `feat/foundation`; the research is in `docs/research/2026-12-21-motion` | In progress. Not live |
+| `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
 | `feat/p0-sync`, `fix/settings-closes`, `feat/hardening`, `feat/journey-replay`, `fix/late-deletes`, `hotfix/common-hours` | Nothing that isn't in `feat/foundation` | Finished |
 | `compass`, `feat/lobbies` | Early versions, two commits each, replaced since | Old. Delete only on the founder's word |
 

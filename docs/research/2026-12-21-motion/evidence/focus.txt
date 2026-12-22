@@ -1,0 +1,34 @@
+# Where the keyboard focus goes after each action, in the app as it is at ca8a302
+# node tools/where-focus-goes.mjs, 22 December 2026, Chromium, mock app. Each control was focused and pressed with Enter.
+# LOST: nothing has the focus. Chromium still remembers roughly where you were, so the next Tab goes on from nearby (written beside it);
+# a screen reader probably isn't told what has changed or where it is. Not tried with one, nor in Safari.
+# 25 presses, 24 different actions ("I'm here" twice): lost after 13 presses, 12 different actions.
+# Counted again on the version that's live since 22 December (main, 1c0a154): the same 13 of 25. With tools/phase-0.patch in it: 11,
+# because "Open a walk" and "Cancel" then lead to the walk's name. The other actions belong to later phases.
+
+Open Filters                       button "Filters"
+Choose a chip                      button "Under 1½ h2"
+Take it off                        button "Under 1½ h2"
+Show the walks                     LOST; the next Tab goes to select "Day"
+Open a walk                        LOST; the next Tab goes to button "All walks"
+Save it                            button "Remove Market to Harbor from favorites"
+Open a stop from the list          button "Close place"
+Close the place card               button "1Boston Public MarketNew England vendors, grab l"
+All walks                          button "Mock photographerMarket to HarborDowntown Waterf"
+Modify                             LOST; the next Tab goes to input ""
+Move stop 2 up (it's first now)    LOST; the next Tab goes to button "Move Charles River Esplanade down"
+Remove stop 2                      LOST; the next Tab goes to button "Move Hatch Shell up"
+Undo                               button "Undo"
+Undo the last change left          LOST; the next Tab goes to button "Cancel"
+Open Add a stop                    button "Add a stopRoom for one more"
+Add a suggested stop               LOST; the next Tab goes to button "Undo"
+Cancel                             LOST; the next Tab goes to button "All walks"
+Start walk                         button "I’m here"
+I'm here                           LOST; the next Tab goes to button "End"
+Undo the arrival                   LOST; the next Tab goes to button "Show the card"
+I'm here                           LOST; the next Tab goes to button "End"
+Walk to the next stop              LOST; the next Tab goes to button "Help: how a walk works"
+Finish the walk                    LOST; the next Tab goes to button "Replay your journey"
+Replay your journey                button "Pause"
+Close the replay                   button "Replay your journey"
+13 times lost

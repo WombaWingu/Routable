@@ -1,0 +1,678 @@
+diff --git a/app/boston-map.jsx b/app/boston-map.jsx
+index c0b27e6..0224859 100644
+--- a/app/boston-map.jsx
++++ b/app/boston-map.jsx
+@@ -2,6 +2,7 @@
+ 
+ import { useEffect, useRef, useState } from "react";
+ import { useResolvedTheme } from "./theme";
++import { restsAt } from "./motion";
+ import { ICON_PATHS, POPULAR_ROUTE_HALOS, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
+ import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, isRealPark, minZoomFor, placesForView } from "../lib/nearby-places.mjs";
+ import { clamp, fitRoute, MAX_ZOOM, MIN_ZOOM, project, tileLayout, unproject } from "./map-math";
+@@ -92,7 +93,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
+     const banner = document.querySelector(".nav-banner")?.getBoundingClientRect();
+     // the location / tiles notice floats above the sheet: frame above it too, so it never covers the leg
+     const noticeTop = element.current.querySelector(".map-notice")?.getBoundingClientRect().top ?? Infinity; // this map's own: the hidden Log page has another
+-    const sheetTop = Math.min(document.querySelector(".bottom-sheet")?.getBoundingClientRect().top ?? box.bottom, noticeTop + 52);
++    const sheetTop = Math.min(restsAt(document.querySelector(".bottom-sheet")) ?? box.bottom, noticeTop + 52);
+     // clear of the banner (or the Map key and buttons at the top right), and of the route key above the sheet
+     const top = banner ? Math.max(12, banner.bottom - box.top + 16) : 64;
+     const bottom = Math.min(size.height, Math.max(top + 120, sheetTop - box.top - 52));
+diff --git a/app/google-boston-map.jsx b/app/google-boston-map.jsx
+index d469850..e309e72 100644
+--- a/app/google-boston-map.jsx
++++ b/app/google-boston-map.jsx
+@@ -15,7 +15,7 @@ import { useResolvedTheme } from "./theme";
+ import { useNavigationCamera } from "./use-navigation-camera";
+ import { navMapId } from "../lib/features.mjs";
+ import { partOfPath } from "../lib/part-of-path.mjs";
+-import { reducedMotion } from "./motion";
++import { reducedMotion, restsAt } from "./motion";
+ 
+ // Google's logo and "Map data" line, drawn by its SDK on the map's bottom edge. app/page.jsx keeps them above the sheet.
+ export const GOOGLE_CREDITS = '.gm-style .gm-style-cc, .gm-style a[href*="maps.google.com/maps"]';
+@@ -85,7 +85,7 @@ function sheetInset(map) {
+   // the location / map notice floats above the sheet: keep framed points above it too
+   // this map's own notice (the hidden Log page has another map, with its own)
+   const tops = [document.querySelector(".bottom-sheet"), map.getDiv().parentElement?.querySelector(".map-notice")]
+-    .map(el => el?.getBoundingClientRect().top).filter(top => top != null);
++    .map(restsAt).filter(top => top != null);
+   const sheetTop = tops.length ? Math.min(...tops) : null;
+   return sheetTop == null ? 0 : Math.max(0, Math.round(map.getDiv().getBoundingClientRect().bottom - sheetTop));
+ }
+@@ -327,6 +327,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
+   const palette = routeTheme(theme);
+   const stops = useRef([]);
+   const browseView = useRef(null);
++  const putBack = useRef(false); // the list is as you left it
+   const previousActiveWalk = useRef(activeWalkId);
+   const centerOnNextLocation = useRef(false);
+   const [context, setContext] = useState(null);
+@@ -442,7 +443,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
+       // a walk's stretch or stop keeps its frame when the card under the map grows, shrinks or is dragged down
+       timer = setTimeout(() => {
+         if (cameraOwned.current) return; // the walking camera re-aims itself
+-        if (focusRef.current?.length) fitPoints(context, focusRef.current); else fitWalks(context, walksRef.current);
++        if (focusRef.current?.length) fitPoints(context, focusRef.current);
++        else if (!putBack.current) fitWalks(context, walksRef.current);
+       }, 150);
+     });
+     observer.observe(container.current);
+@@ -779,7 +781,17 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
+     };
+   }, [context, transit, walkOpen]);
+ 
++  // The view to come back to is where the map last came to rest with the list on it.
++  const listShown = !activeWalkId && !directions;
++  useEffect(() => {
++    if (!context || !listShown) return;
++    const { map } = context;
++    const idle = map.addListener("idle", () => { browseView.current = { center: map.getCenter().toJSON(), zoom: map.getZoom() }; });
++    return () => idle.remove();
++  }, [context, listShown]);
++
+   const lastPalette = useRef(palette);
++  const framed = useRef([]); // the walks the camera was last set for
+   useEffect(() => {
+     if (!context) return;
+     const { map, maps } = context;
+@@ -787,12 +799,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
+     const recolorOnly = lastPalette.current !== palette;
+     lastPalette.current = palette;
+     const wasActive = previousActiveWalk.current;
+-    const enteringWalk = !wasActive && Boolean(activeWalkId);
+     const leavingWalk = Boolean(wasActive) && !activeWalkId;
+-    if (enteringWalk && !recolorOnly) {
+-      const center = map.getCenter();
+-      browseView.current = center ? { center: center.toJSON(), zoom: map.getZoom() } : null;
+-    }
+     // A walk with legs by T or bike has its walking pieces in `paths`; the ridden legs are drawn from their routes.
+     const lines = walks.flatMap(item => (item.paths ?? [item.path]).flatMap(piece => {
+       const path = piece.map(mapPoint);
+@@ -831,13 +838,18 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
+       marker.addListener("click", () => onSelect(index));
+       return marker;
+     });
+-    if (recolorOnly) {
++    const last = framed.current, same = wasActive === activeWalkId && walks.length === last.length
++      && walks.every((item, i) => item.id === last[i].id && item.path === last[i].path && item.paths === last[i].paths);
++    framed.current = walks;
++    if (recolorOnly || same) {
+       // keep the frame
+     } else if (leavingWalk && browseView.current) {
+       map.setCenter(browseView.current.center);
+       map.setZoom(browseView.current.zoom);
+-      browseView.current = null;
++      putBack.current = true;
+     } else {
++      putBack.current = false;
++      if (listShown && walks.length) browseView.current = null; // the list shows other walks, and the kept view isn't theirs
+       fitWalks(context, walks);
+     }
+     previousActiveWalk.current = activeWalkId;
+diff --git a/app/layers.js b/app/layers.js
+index ce42ada..b50c95d 100644
+--- a/app/layers.js
++++ b/app/layers.js
+@@ -12,13 +12,14 @@ const watchers = new Set();
+ const set = next => { stack = next; for (const watch of watchers) watch(); };
+ export const useLayers = () => useSyncExternalStore(watch => { watchers.add(watch); return () => watchers.delete(watch); }, () => stack, () => none);
+ 
+-/** This component is a layer while it's mounted. `close` is what Back does to it. */
+-export function useLayer(close) {
++/** This component is a layer while it's mounted, and `open`: one that's on its way out isn't any more. `close` is what Back does to it. */
++export function useLayer(close, open = true) {
+   const latest = useRef(close);
+   latest.current = close;
+   useEffect(() => {
++    if (!open) return;
+     const layer = { close: () => latest.current() };
+     set([...stack, layer]);
+     return () => set(stack.filter(item => item !== layer));
+-  }, []);
++  }, [open]);
+ }
+diff --git a/app/motion.js b/app/motion.js
+index f78d3b0..7bfe5ae 100644
+--- a/app/motion.js
++++ b/app/motion.js
+@@ -7,7 +7,7 @@ export const EASE = {
+   thread: "cubic-bezier(0.35, 0.08, 0.24, 1)", // a line drawing itself: the logo, a walk's route
+   drawer: "cubic-bezier(0.32, 0.72, 0, 1)",   // sheets
+ };
+-export const DUR = { instant: 150, exit: 150, quick: 160, base: 200, moderate: 280, large: 340, stagger: 50 };
++export const DUR = { instant: 150, exit: 150, quick: 160, base: 200, moderate: 280, large: 340, moment: 900, stagger: 50 };
+ 
+ /** Whether to hold movement back: the phone's own setting, or "Less motion" in Settings (lib/motion-choice.mjs). */
+ export const reducedMotion = () => globalThis.document?.documentElement.dataset.motion === "reduce"
+@@ -18,3 +18,14 @@ export function viewTransition(update) {
+   if (typeof document === "undefined" || !document.startViewTransition || reducedMotion()) { update(); return null; }
+   return document.startViewTransition(update);
+ }
++
++/** Where something will rest, asked while it may still be on its way there. Undefined when there's nothing to ask. */
++export const restsAt = el => el ? el.getBoundingClientRect().top - new DOMMatrix(getComputedStyle(el).transform).m42 : undefined;
++
++/** Plays a thing's way out (its .is-leaving styles), then does the rest. Asked again on the way, it does nothing. */
++export function leave(el, then) {
++  if (!el || el.classList.contains("is-leaving")) return false;
++  el.classList.add("is-leaving");
++  Promise.allSettled(el.getAnimations().map(animation => animation.finished)).then(then);
++  return true;
++}
+diff --git a/app/nav-banner.jsx b/app/nav-banner.jsx
+index c9179c4..4a02500 100644
+--- a/app/nav-banner.jsx
++++ b/app/nav-banner.jsx
+@@ -6,7 +6,7 @@
+ 
+ import { useEffect, useRef, useState } from "react";
+ import { Icon } from "./icons";
+-import { reducedMotion } from "./motion";
++import { DUR, reducedMotion } from "./motion";
+ import { CompassDial, useCompass } from "./compass-dial";
+ import { distanceLabel, timeLabel } from "../lib/directions.mjs";
+ import { maneuverIcon } from "../lib/legs.mjs";
+@@ -32,7 +32,7 @@ function playCue(el, name) {
+     return;
+   }
+   const [frames, options] = CUE_MOTION[name] ?? [];
+-  if (frames) el.animate(reduce ? BLINK : frames, { ...options, easing });
++  if (frames) el.animate(reduce ? BLINK : frames, { ...options, ...(reduce && { duration: DUR.base, iterations: 1 }), easing });
+ }
+ 
+ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz, here = null, lost = null, off = null, nextBelow = false }) {
+diff --git a/app/page.jsx b/app/page.jsx
+index 6ea2d57..06b8f6d 100644
+--- a/app/page.jsx
++++ b/app/page.jsx
+@@ -82,7 +82,7 @@ import { canReplay } from "../lib/replay.mjs";
+ 
+ // Journey Replay: its own chunk, fetched when a "Replay the walk" button shows (app/replay-button.jsx)
+ import { loadReplay, loadedReplay, ReplayBoundary } from "./replay-button";
+-import { DUR, EASE, reducedMotion } from "./motion";
++import { DUR, EASE, reducedMotion, restsAt } from "./motion";
+ const RIDES_SHEET = `.transit-toggle, ${GOOGLE_CREDITS}`; // what stays above the sheet as it moves
+ import { discoverPicks, tasteDetail, tasteOf } from "../lib/discover.mjs";
+ import { addList, listsWith, removeList, toggleInList } from "../lib/lists.mjs";
+@@ -116,14 +116,15 @@ let sheetMove = 0;
+ function scrollSheetTo(to, instant = false) {
+   const at = () => typeof to === "function" ? to() : to, top = at();
+   const root = document.documentElement;
+-  const move = ++sheetMove;
++  const move = ++sheetMove, start = window.scrollY;
+   const there = Math.abs(window.scrollY - Math.max(0, Math.min(top, root.scrollHeight - root.clientHeight))) <= 2;
+   root.style.scrollSnapType = "none";
+   window.scrollTo({ top, behavior: instant ? "auto" : scrollBehavior() });
+   // Once only, at scrollend or the timeout, whichever comes first: the later one would pull a scroll the person (or
+   // keyboard focus) made since back to `top`.
+   let timer = 0;
+-  const land = () => {
++  const land = event => {
++    if (event && window.scrollY === start) return; // the end of an earlier scroll: this one hasn't moved yet
+     window.removeEventListener("scrollend", land);
+     clearTimeout(timer);
+     if (move !== sheetMove) return; // a newer move took over
+@@ -575,7 +576,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     rememberSearch();
+     endPlaceSearchSession();
+     if (picking) { startFromPicked(place); return; }
++    const from = window.scrollY;
+     openPlace(place.placeId, { name: place.name, address: place.detail, point: place.point });
++    setPlaceProfile(card => card && { ...card, from });
+     setSearchedPlace({ placeId: place.placeId, name: place.name, point: place.point });
+     collapseSheet();
+     // Google's suggestions come without a location: the place card fetches it anyway (cached), so reuse that.
+@@ -741,7 +744,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     setPreviewWalk(walk);
+     changeRoute(walk.id);
+     setView("detail");
+-    collapseSheet();
++    placeSheet();
+   }
+   const placeFocus = useMemo(() => searchedPlace?.point ? [searchedPlace.point] : null, [searchedPlace]);
+   // The place whose card is open while exploring (picked from search or tapped on the map): pinned on the map,
+@@ -757,6 +760,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+   function closePlace() {
+     setPlaceProfile(null);
+     setSearchedPlace(null);
++    // a walk or a start chosen in the card couldn't have the focus while the card was open
++    requestAnimationFrame(() => { if (document.activeElement === document.body) (document.querySelector("#walk-title") ?? sheet.current)?.focus({ preventScroll: true }); });
+   }
+   const destination = walk ? walk.stops[step ?? selected ?? 0] : null;
+   const directionsMap = useMemo(() => view === "directions" && dirTarget ? {
+@@ -819,7 +824,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+       setPreviewWalk(walk);
+       changeRoute(walk.id);
+       setView("detail");
+-      collapseSheet();
++      placeSheet();
+     }).catch(() => { onLinkUsed(userId ?? "guest"); linkFailed("Couldn’t open that walk link, so here’s the walk you were on.", "Couldn’t open that walk link. Here are all the walks."); });
+   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+ 
+@@ -1199,7 +1204,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     if (sheet.current) sheetTopBefore.current = sheet.current.getBoundingClientRect().top;
+   }
+   // The map leads while moving, the card at a stop: each stretch opens with the card down to its strip, each stop with it up.
+-  useEffect(() => { setSheetPeek(walkPhase === "walking"); }, [walkPhase, step]);
++  const stage = `${walkPhase}:${step}`, [foldedFor, setFoldedFor] = useState(null); // the stretch or stop the card was last folded or unfolded for
++  if (foldedFor !== stage) { setFoldedFor(stage); setSheetPeek(walkPhase === "walking"); }
+ 
+   // Walking and at a stop the pinned sheet has two heights: the card, and a slim strip that gives the map back.
+   // Drag it by the handle, the arrival photo or the stop's name: it follows the finger 1:1 down (damped up, where there's
+@@ -1210,12 +1216,21 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     if (!el || dragging.current || !event.isPrimary || !event.target.closest("[data-sheet-drag]")) return;
+     if (event.target.closest("button:not(.sheet-handle), a, input, label")) return;
+     dragging.current = true;
+-    const startY = event.clientY, startT = performance.now(), peek = sheetPeek;
++    const startY = event.clientY, peek = sheetPeek, held = new DOMMatrix(getComputedStyle(el).transform).m42;
++    const trail = [[performance.now(), startY]]; // the finger's last 80 ms
++    for (const animation of el.getAnimations()) animation.cancel();
++    if (held) el.style.transform = `translateY(${held}px)`;
+     let dy = 0, moved = false;
+-    const shift = d => d > 0 ? (peek ? d * 0.2 : d) : Math.max(-24, d * 0.2); // up only rubber-bands
++    const shift = d => {
++      const at = held + d;
++      if (peek) return d < 0 ? held + Math.max(-24, d * 0.2) : at > 0 ? at * 0.2 : at;
++      return at < 0 ? Math.max(-24, at * 0.2) : at;
++    };
+     const move = e => {
+       if (e.pointerId !== event.pointerId) return;
+       dy = e.clientY - startY;
++      trail.push([performance.now(), e.clientY]);
++      while (trail.length > 2 && trail[0][0] < performance.now() - 80) trail.shift();
+       if (!moved && Math.abs(dy) < 6) return;
+       moved = true;
+       el.style.transform = `translateY(${shift(dy)}px)`;
+@@ -1226,9 +1241,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+       window.removeEventListener("pointerup", end);
+       window.removeEventListener("pointercancel", end);
+       dragging.current = false;
+-      if (!moved) return; // a tap: the handle's own click toggles
++      if (!moved) { // a tap: the handle's own click toggles
++        el.style.transform = "";
++        if (held) el.animate([{ transform: `translateY(${held}px)` }, { transform: "none" }], { duration: DUR.base, easing: EASE.drawer });
++        return;
++      }
+       e.preventDefault();
+-      const velocity = dy / Math.max(1, performance.now() - startT); // px per ms, down positive
++      const velocity = (e.clientY - trail[0][1]) / Math.max(1, performance.now() - trail[0][0]); // px per ms, down positive
+       const toPeek = !peek && (dy > 64 || velocity > 0.11);
+       const toCard = peek && (dy < -24 || velocity < -0.11);
+       const from = shift(dy);
+@@ -1255,15 +1274,17 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     if (!el || view !== "detail" || !globalThis.matchMedia?.("(max-width: 899px)").matches) return;
+     if (walkPhase) window.scrollTo(0, 0); // the pinned sheet doesn't scroll the page
+     const app = el.parentElement;
++    if (walkPhase === "walking") app.style.setProperty("--sheet-h", `${el.offsetHeight}px`); // the map has its height in the same frame
+     const observer = new ResizeObserver(() => {
+-      const top = el.getBoundingClientRect().top;
+-      const before = sheetTopBefore.current ?? sheetTopLast.current;
++      const top = restsAt(el), moving = el.getBoundingClientRect().top - top; // where it will rest, and how far from there it is drawn
++      const before = sheetTopBefore.current ?? (sheetTopLast.current == null ? null : sheetTopLast.current + moving);
+       sheetTopBefore.current = null;
+-      sheetTopLast.current = top;
++      sheetTopLast.current = walkPhase ? top : null; // on a walk's page a new height moves nothing
+       const fitMap = () => app.style.setProperty("--sheet-h", `${Math.round(el.offsetHeight)}px`); // the map ends where the sheet starts
+       const delta = before == null ? 0 : before - top;
+       if (Math.abs(delta) < 2) { fitMap(); return; }
+       const reduce = reducedMotion();
++      for (const animation of el.getAnimations()) animation.cancel(); // one journey at a time
+       const move = el.animate(reduce ? [{ opacity: 0.6 }, { opacity: 1 }] : [{ transform: `translateY(${delta}px)` }, { transform: "none" }],
+         { duration: delta > 0 ? DUR.large : DUR.base, easing: EASE.drawer });
+       // rising, the map waits for the sheet to land: shortened first, it left bare ground above the sheet on its way up
+@@ -1387,6 +1408,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     if (saved.origin) walkOrigin.current = saved.origin; // Start over is the same walk from the same place, as Resume is
+     setSelectedWalkId(saved.walkId);
+     setView("detail");
++    placeSheet();
+   }, [allWalks, profileLoaded, walksStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+   // profile null: it shows in Profile or on the list, whichever comes first, then goes with it like any other
+   useEffect(() => setDoneNote(note => !note || note.profile === showProfile ? note
+@@ -1568,7 +1590,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     setDirState({ status: "idle" });
+     setDirOrigin(null); // don't keep the user's location around
+     setDirFocus(null);
+-    collapseSheet();
++    placeSheet();
+   }
+ 
+   // reopen: the walk this page's own address showed before a reload, so it isn't recorded as opened again
+@@ -1584,7 +1606,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     const pastOnly = !allWalks.some(item => item.id === id) && profile.completions.some(item => item.id === completionId);
+     if (!pastOnly && !allWalks.some(item => item.id === id)) return false;
+     if (!changeRoute(pastOnly ? null : id)) return true; // mid-walk: back on the walk in progress
+-    if (showProfile || showFeed) requestAnimationFrame(() => document.querySelector("#walk-title")?.focus({ preventScroll: true })); // O3: the page it was opened from is gone
+     walkOrigin.current = origin;
+     const past = completionId && profile.completions.find(item => item.id === completionId);
+     if (past) { // a walk you took, opened from your history: its photos and notes
+@@ -1602,7 +1623,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+       requestAnimationFrame(() => requestAnimationFrame(() => {
+         scrollSheetTo(sheetTop());
+       }));
+-    } else requestAnimationFrame(() => requestAnimationFrame(collapseSheet)); // after the walk page lays out, so peek is the walk's own
++    } else placeSheet();
+     return true;
+   }
+ 
+@@ -1610,11 +1631,29 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+   // the card to the head of its page, and Back finds the list where you left it, on the same card.
+   const listPlace = useRef(null); // { id, y, top }
+   const titleFrom = useRef(null);
++  const opened = useRef(null);
++  function placeSheet(at) { markSheet(); opened.current = at ?? {}; } // another page is about to show. at: a place to go back to; without one, the page's own
+   function shownTitle(id) {
+     return [...document.querySelectorAll(`[data-walk="${CSS.escape(id)}"] [data-walk-title]`)]
+       .map(el => ({ box: el.getBoundingClientRect(), size: parseFloat(getComputedStyle(el).fontSize) }))
+       .find(({ box }) => box.width && box.bottom > 0 && box.top < window.innerHeight) ?? null;
+   }
++  // Before anything is measured or painted: the page in its place, and the sheet on its way there from the top edge you could see.
++  useLayoutEffect(() => {
++    const to = opened.current;
++    if (!to) return;
++    opened.current = null;
++    const old = Math.max(0, sheetTopBefore.current ?? 0); // the top edge you could see
++    scrollSheetTo(to.y ?? peekY(), true); // on a phone the page scrolls…
++    sheet.current.scrollTop = to.top ?? 0; // …on a wide screen the panel does
++    sheetTopBefore.current = sheetTopLast.current = null; // or the observer replays the list's place
++    const rests = restsAt(sheet.current), shift = rests < 0 ? 0 : old - rests; // back far down a page its top edge isn't on the screen: nothing to carry
++    const still = { scrollSnapAlign: "none" }; // while it travels the page mustn't rest on it
++    if (shift && !reducedMotion()) sheet.current.animate([{ transform: `translateY(${shift}px)`, ...still }, { transform: "none", ...still }],
++      { duration: DUR.large, easing: EASE.drawer });
++ // the page you came from is gone, and the focus with it. After a link or a reload nobody has touched the page yet, and the focus stays where a page starts
++    if (navigator.userActivation?.hasBeenActive) requestAnimationFrame(() => document.querySelector("#walk-title")?.focus({ preventScroll: true }));
++  });
+   useLayoutEffect(() => {
+     const from = titleFrom.current, title = document.querySelector("#walk-title");
+     titleFrom.current = null;
+@@ -1622,18 +1661,22 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     const page = title.closest(".plan-detail"), to = title.getBoundingClientRect(), scale = from.size / parseFloat(getComputedStyle(title).fontSize);
+     for (const part of page?.children ?? []) if (!part.contains(title)) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.quick, delay: DUR.quick, fill: "backwards", easing: EASE.out }); // once the title has passed over
+     if (!reducedMotion()) title.animate([{ transformOrigin: "0 0", transform: `translate(${from.box.left - to.left}px, ${from.box.top - to.top}px) scale(${scale})` },
+-      { transformOrigin: "0 0", transform: "none" }], { duration: DUR.moderate, easing: EASE.drawer });
++      { transformOrigin: "0 0", transform: "none" }], { duration: DUR.large, easing: EASE.drawer });
+   }, [view, selectedWalkId]);
+   function backToList() {
+     const place = listPlace.current;
+     changeRoute(null);
+     setView("list");
++    setPlaceProfile(null); // a stop's card still on its way out goes with its walk, or it keeps the focus from the list
+     listPlace.current = null;
+-    if (!place) return collapseSheet();
++    if (!place) return placeSheet();
+     requestAnimationFrame(() => {
+       scrollSheetTo(place.y, true);
++      for (const animation of sheet.current?.getAnimations() ?? []) animation.cancel(); // turned back half-way
+       sheet.current?.scrollTo({ top: place.top });
+-      document.querySelector(`.route-card[data-walk="${CSS.escape(place.id)}"]`)?.focus({ preventScroll: true });
++      const card = document.querySelector(`.route-card[data-walk="${CSS.escape(place.id)}"]`);
++      card?.focus({ preventScroll: true });
++      card?.animate([{ backgroundColor: "var(--accent-soft)" }, {}], { duration: DUR.moment, easing: "ease" });
+     });
+   }
+ 
+@@ -1701,7 +1744,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     const toProfile = returnTo.current === "profile";
+     changeRoute(null);
+     setView("list");
+-    collapseSheet();
++    placeSheet();
+     setDoneNote({ text, profile: toProfile });
+     if (toProfile) setShowProfile(true);
+     else focusList();
+@@ -1808,13 +1851,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     setEditHistory([]);
+     setLobby(null); // a private edit is never saved into a shared walk (openLobby sets it again right after)
+     setLobbyPeople([]);
+-    setEditStart({ ids: places.slice(0, maxStops).map(place => place.osm_id).join("|"), title });
++    setEditStart({ ids: places.slice(0, maxStops).map(place => place.osm_id).join("|"), title, y: window.scrollY, top: sheet.current?.scrollTop });
+     setDiscarded(null);
+     setRouteError("");
+     setEditFrom(view === "edit" ? editFrom : view);
+     setView("edit");
+     setSelected(null);
+-    collapseSheet();
++    placeSheet();
+   }
+ 
+   // Tapping "Add to walk" on a map place: add it to the plan being edited, or start a new plan with it.
+@@ -1895,7 +1938,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     setEditHistory([]);
+     setRouteError("");
+     setView(editFrom === "edit" ? "detail" : editFrom);
+-    collapseSheet();
++    placeSheet(changed ? null : editStart);
+   }
+ 
+   // ---------- editing a walk with friends (a lobby) ----------
+@@ -2009,7 +2052,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     setRouteError("");
+     setFriendsNotice(message);
+     setView("list");
+-    collapseSheet();
++    placeSheet();
+     refreshLobbies();
+   }
+   const startingLobby = useRef(false); // two quick taps are one walk
+@@ -2281,7 +2324,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+       setView("detail");
+       setDraftPlaces([]);
+       setEditHistory([]);
+-      collapseSheet();
++      placeSheet();
+       return routeNote || true;
+     } catch {
+       setRouteError("Couldn’t get a walking route for these stops. Try again, or swap a stop that’s far away.");
+@@ -2424,6 +2467,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     backToList();
+   };
+   useEffect(() => {
++    window.history.scrollRestoration = "manual"; // the app puts every page back itself
+     const onPop = () => {
+       if (ignorePop.current) { // our own step back: the entry it lands on gets what's open now (after Save, your version: P3-5)
+         ignorePop.current = false;
+@@ -2561,7 +2605,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+             onDirections={openDirections}
+             onWithFriends={lobbyReady && userId && walk.stops.some(stop => stop.placeId) ? startLobby : null}
+             onBack={backToList}
+-            onSelectStop={index => { selectStop(index); collapseSheet(); }}
++            onSelectStop={index => { const from = window.scrollY; selectStop(index); setPlaceProfile(card => card && { ...card, from }); scrollSheetTo(peekY()); }}
+             onAdvance={advance}
+             onEndWalk={endWalk} onFork={fork} company={company} firstWalk={firstWalk} record={finishRecord} endWords={photos => endPanel(walk, { step, arrived, skipped, photos })} madeHere={() => madeOn(walk, walkRun.current)}
+             resume={resumable ? { until: untilWords(resumable.at + RESUME_MS, clock), onResume: resumeWalk } : null} skipped={skipped} onGoBack={goBackTo} skipNote={skipToast && walkPhase === "walking" ? { at: skipToast.at, name: walk.stops[skipToast.at].name } : null} onSkip={step != null && step < walk.stops.length - 1 ? skipStop : null}
+@@ -2654,7 +2698,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
+     {showHowTo && (showSettings || walk) && <HowItWorks hasFinds={showSettings || findsForWalk(FINDS, walk).length > 0} walking={step != null} canStart={!showSettings}
+       onStart={() => { setShowHowTo(false); advance(); }} onClose={() => setShowHowTo(false)}/>}
+     {placeProfile && <PlaceProfile key={placeProfile.placeId} placeId={placeProfile.placeId} fallback={placeProfile.fallback} onWalk={placeProfile.onWalk}
+-      onClose={closePlace} addLabel={addLabelFor(placeProfile.placeId)} onStart={view === "list" ? place => { setShowFeed(false); startFromPlace(place); } : undefined}
++      onClose={closePlace} onLeave={() => { if (placeProfile.from != null) scrollSheetTo(placeProfile.from, true); }}
++      addLabel={addLabelFor(placeProfile.placeId)} onStart={view === "list" ? place => { setShowFeed(false); startFromPlace(place); } : undefined}
+       editing={view === "edit"} onOpenWalk={id => { setShowFeed(false); openWalk(id); }}
+       onWalks={catalogWalks.filter(item => item.stops.some(stop => stop.placeId === placeProfile.placeId)).map(item => ({ id: item.id, title: item.title }))}
+       onDirections={place => { setShowFeed(false); setTalkOpen(false); openDirections({ name: place.name, point: place.point, placeId: placeProfile.placeId }); }}
+diff --git a/app/place-profile.jsx b/app/place-profile.jsx
+index d56d2a7..5366580 100644
+--- a/app/place-profile.jsx
++++ b/app/place-profile.jsx
+@@ -5,6 +5,7 @@
+ 
+ import { useEffect, useRef, useState } from "react";
+ import { Icon } from "./icons";
++import { leave } from "./motion";
+ import { useLayer } from "./layers";
+ import { PhotoCredit } from "./photo-credit";
+ import { fetchPlaceProfile, todaysHours } from "../lib/place-profile.mjs";
+@@ -39,7 +40,7 @@ function Review({ review }) {
+  */
+ // onWalks: our walks this place is a stop on (shown up top, each opens its walk). editing: a walk is being edited,
+ // so Add to walk leads; otherwise Start here leads when there is one, else Directions.
+-export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDirections, onStart, onWalk, onWalks = [], onOpenWalk, editing = false }) {
++export function PlaceProfile({ placeId, fallback, onClose, onLeave, addLabel, onAdd, onDirections, onStart, onWalk, onWalks = [], onOpenWalk, editing = false }) {
+   const dialog = useRef(null);
+   const [profile, setProfile] = useState(null);
+   const [error, setError] = useState("");
+@@ -47,7 +48,10 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
+   const [attempt, setAttempt] = useState(0); // Try again after a failed load
+ 
+   useEffect(() => { dialog.current?.showModal(); }, []);
+-  useLayer(() => dialog.current?.close());
++  const [leaving, setLeaving] = useState(false);
++  const close = () => { if (leave(dialog.current, () => dialog.current?.close())) { setLeaving(true); onLeave?.(); } };
++  const stay = event => { event.preventDefault(); close(); }; // the X is a form, Escape a "cancel": both would close it at once
++  useLayer(close, !leaving); // so a second, quick Back leads to the list, as it does today
+   useEffect(() => {
+     let active = true;
+     setProfile(null); setError(""); setShowHours(false);
+@@ -72,15 +76,15 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
+       ? <button key="directions" type="button" className={lead === "directions" ? "is-lead" : ""} onClick={() => onDirections({ ...p })}><span><Icon name="route" size={18}/></span>Directions</button>
+       : <a key="directions" className={lead === "directions" ? "is-lead" : ""} href={directions} target="_blank" rel="noreferrer"><span><Icon name="route" size={18}/></span>Directions</a> },
+     startable && { id: "start", node: <button key="start" type="button" className={lead === "start" ? "is-lead" : ""}
+-      onClick={() => { onStart({ name: p.name, point: p.point, placeId }); dialog.current.close(); }}><span><Icon name="walk" size={18}/></span>Start here</button> },
++      onClick={() => { onStart({ name: p.name, point: p.point, placeId }); close(); }}><span><Icon name="walk" size={18}/></span>Start here</button> },
+     onAdd && { id: "add", node: <button key="add" type="button" className={lead === "add" && canAdd ? "is-lead" : ""} disabled={!canAdd}
+-      onClick={() => { onAdd(profile ?? fallback); dialog.current.close(); }}><span><Icon name={canAdd ? "plus" : "check"} size={18}/></span>{canAdd ? "Add to walk" : addLabel}</button> },
++      onClick={() => { onAdd(profile ?? fallback); close(); }}><span><Icon name={canAdd ? "plus" : "check"} size={18}/></span>{canAdd ? "Add to walk" : addLabel}</button> },
+     p.website && { id: "web", node: <a key="web" href={p.website} target="_blank" rel="noreferrer"><span><Icon name="external" size={18}/></span>Website</a> },
+     p.phone && { id: "call", node: <a key="call" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}><span><Icon name="phone" size={18}/></span>Call</a> },
+   ].filter(Boolean).sort((x, y) => (y.id === lead) - (x.id === lead)); // the lead action goes first
+ 
+-  return <dialog ref={dialog} className="place-profile" aria-labelledby="place-profile-name" onClose={onClose}
+-    onClick={event => { if (event.target === dialog.current) dialog.current.close(); }}>
++  return <dialog ref={dialog} className="place-profile" aria-labelledby="place-profile-name" onClose={onClose} onSubmit={stay} onCancel={stay}
++    onClick={event => { if (event.target === dialog.current) close(); }}>
+     <div className="place-profile-inner">
+       <form method="dialog" className="place-close-form"><button className="place-close" aria-label="Close place"><Icon name="close" size={18}/></button></form>
+       {(p.photos.length > 0 || (!profile && !error)) && <div className={`place-photos ${profile ? "" : "loading"}`}>
+@@ -115,7 +119,7 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
+         {!onWalk && onWalks.length > 0 && <div className="place-walks">
+           <span>On {onWalks.length} {onWalks.length === 1 ? "walk" : "walks"}</span>
+           <ul>{onWalks.slice(0, 3).map(item => <li key={item.id}>
+-            <button type="button" className="inline-link" onClick={() => { dialog.current.close(); onOpenWalk?.(item.id); }}>{item.title}</button>
++            <button type="button" className="inline-link" onClick={() => { onOpenWalk?.(item.id); close(); }}>{item.title}</button>
+           </li>)}</ul>
+         </div>}
+ 
+diff --git a/app/styles.css b/app/styles.css
+index af1995a..231be5c 100644
+--- a/app/styles.css
++++ b/app/styles.css
+@@ -105,6 +105,7 @@
+   --dur-base: 200ms;      /* routine entrances: cards, toasts, menus */
+   --dur-moderate: 280ms;  /* larger moves: panels, swapped views */
+   --dur-large: 340ms;     /* sheets and full-screen layers */
++  --dur-moment: 900ms;    /* kept moments; the tint on the card you left */
+   --dur-thread: 1500ms;   /* the logo's line, drawn in full (the approved opening is 1.8 s with its name) */
+   --stagger: 50ms;        /* between siblings that arrive together */
+   /* the replay is always lit at night on the harbor, whatever the theme (app/journey-replay.jsx) */
+@@ -1307,12 +1308,10 @@ html.profile-open, html.profile-open body { overflow: hidden; }
+ .place-profile { width: min(440px, 100vw); max-width: 100vw; max-height: min(88svh, 760px); margin: auto; padding: 0; border: 0; border-radius: 22px; background: var(--surface-raised); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .27); overflow: hidden; }
+ .place-profile::backdrop { background: rgb(33 35 32 / .40); }
+ /* Place card: fades and settles in as a centered modal; leaves faster than it arrives. */
+-.place-profile { transition: opacity var(--dur-instant) ease, transform var(--dur-exit) var(--ease-out), overlay 150ms allow-discrete, display 150ms allow-discrete; }
++.place-profile { transition: opacity var(--dur-instant) ease, transform var(--dur-exit) var(--ease-out); }
+ .place-profile[open] { transition-duration: 200ms; }
+-.place-profile:not([open]) { opacity: 0; transform: scale(.97); }
+ @starting-style { .place-profile[open] { opacity: 0; transform: scale(.97); } }
+-.place-profile::backdrop { transition: background-color 200ms ease, overlay 200ms allow-discrete, display 200ms allow-discrete; }
+-.place-profile:not([open])::backdrop { background-color: transparent; }
++.place-profile::backdrop { transition: background-color 200ms ease; }
+ @starting-style { .place-profile[open]::backdrop { background-color: transparent; } }
+ .place-profile-inner { max-height: inherit; overflow-y: auto; overscroll-behavior: contain; }
+ .place-photos { position: relative; display: flex; gap: 4px; height: 190px; overflow-x: auto; scroll-snap-type: x mandatory; background: var(--sunk); scrollbar-width: none; }
+@@ -1388,19 +1387,25 @@ html.profile-open, html.profile-open body { overflow: hidden; }
+ @media (max-width: 600px) {
+   .place-profile { margin: auto 0 0; width: 100vw; border-radius: 22px 22px 0 0; max-height: 90svh; }
+   /* On phones it's a bottom sheet: slides up from the edge, drops away quicker. */
+-  .place-profile { transition: transform var(--dur-base) var(--ease-out), overlay 200ms allow-discrete, display 200ms allow-discrete; }
++  .place-profile { transition: transform var(--dur-base) var(--ease-out); }
+   .place-profile[open] { transition-duration: 340ms; transition-timing-function: var(--ease-drawer); }
+-  .place-profile:not([open]) { opacity: 1; transform: translateY(100%); }
+   @starting-style { .place-profile[open] { opacity: 1; transform: translateY(100%); } }
+ }
+ @media (prefers-reduced-motion: reduce) {
+   /* Keep the gray placeholders, drop the sweep; the place card fades without moving. */
+   .google-map[data-loaded="false"], .place-photos.loading, .place-loading span { animation: none; }
+-  .place-profile, .place-profile:not([open]) { transform: none; }
+-  .place-profile { transition-property: opacity, overlay, display; }
+-  .place-profile:not([open]) { opacity: 0; }
++  .place-profile { transform: none; }
++  .place-profile { transition-property: opacity; }
+   @starting-style { .place-profile[open] { opacity: 0; transform: none; } }
+ }
++/* The place card's way out, played before the dialog is closed (app/motion.js leave) */
++.place-profile[open].is-leaving { opacity: 0; transform: scale(.97); transition: opacity var(--dur-exit) ease, transform var(--dur-exit) var(--ease-out); }
++.place-profile[open].is-leaving::backdrop { background-color: transparent; transition: background-color var(--dur-exit) ease; }
++@media (max-width: 600px) {
++  .place-profile[open].is-leaving, .place-profile[open].is-leaving::backdrop { transition-duration: var(--dur-base); }
++  .place-profile[open].is-leaving { opacity: 1; transform: translateY(100%); }
++}
++@media (prefers-reduced-motion: reduce) { .place-profile[open].is-leaving { opacity: 0; transform: none; transition-duration: var(--dur-exit); } }
+ .directions-button { width: 100%; margin: 0 0 12px; }
+ 
+ /* in-app directions */
+@@ -1631,6 +1636,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
+   .app[data-walk] .sheet-spacer, .app[data-walk] .sheet-handle { display: none; }
+   .app[data-walk] .bottom-sheet { position: fixed; left: 0; right: 0; bottom: 0; min-height: 0; max-height: calc(100svh - 160px);
+     overflow-y: auto; overscroll-behavior: contain; padding-top: 18px; padding-bottom: 0; scroll-snap-align: none; }
++  /* a short card on its way down from where a tall one stood shows more of itself below, not bare ground */
++  .app[data-walk] .bottom-sheet { box-shadow: 0 120px var(--paper), 0 240px var(--paper), 0 360px var(--paper), 0 480px var(--paper), 0 -6px 24px rgb(40 34 32 / .15); }
+   .app[data-walk="arrived"] .bottom-sheet { max-height: 72svh; padding-top: 0; } /* the map keeps at least a quarter */
+   .app[data-walk="finished"] .bottom-sheet { max-height: calc(100svh - 48px); padding-top: 0; }
+   .app[data-walk] .map-panel { bottom: calc(var(--sheet-h, 236px) - var(--sheet-tuck)); }
+@@ -1674,7 +1681,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
+ .walk-stops li.is-here > span:first-child { border-color: var(--stop); background: var(--stop); color: var(--on-accent); }
+ 
+ /* the turn-by-turn banner comes in once the sheet has made room */
+-.nav-banner { animation: nav-in 240ms var(--ease-out) both; }
++.nav-banner { animation: nav-in var(--dur-base) var(--ease-out) 100ms both; }
+ @keyframes nav-in { from { opacity: 0; transform: translateY(-8px); } }
+ 
+ /* arrival card: the place leads (Postcard, picked in /prototype) */
+@@ -1754,7 +1761,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
+ 
+ 
+ @media (prefers-reduced-motion: reduce) {
+-  .nav-banner, .arrival-toast { animation-name: walk-fade; animation-delay: 0ms; }
++  .nav-banner, .arrival-toast { animation-name: walk-fade; animation-duration: var(--dur-quick); animation-delay: 0ms; }
+   .arrival-toast { transform: translateX(-50%); }
+   .stop-hero.is-ready img { animation-name: walk-fade; animation-delay: 0ms; }
+   .finds-toggle:active, .find-take:active, .plan-primary:not(:disabled):active, .plan-secondary:not(:disabled):active { transform: none; }
+diff --git a/lib/design-rules.test.mjs b/lib/design-rules.test.mjs
+index c98aeca..b46e509 100644
+--- a/lib/design-rules.test.mjs
++++ b/lib/design-rules.test.mjs
+@@ -131,6 +131,7 @@ test("JavaScript motion uses the same durations and curves as the stylesheet (DE
+   assert.equal(`${DUR.base}ms`, token("dur-base"));
+   assert.equal(`${DUR.moderate}ms`, token("dur-moderate"));
+   assert.equal(`${DUR.large}ms`, token("dur-large"));
++  assert.equal(`${DUR.moment}ms`, token("dur-moment"));
+   assert.equal(`${DUR.exit}ms`, token("dur-exit"));
+   assert.equal(EASE.out, token("ease-out"));
+   assert.equal(EASE.inOut, token("ease-in-out"));
+diff --git a/e2e/usage.spec.mjs b/e2e/usage.spec.mjs
+index 2448c43..614dcc4 100644
+--- a/e2e/usage.spec.mjs
++++ b/e2e/usage.spec.mjs
+@@ -505,7 +505,7 @@ test("AC-2: from a walk link the line is on the walk's page, and the walk's titl
+     await expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop");
+     if (!told) await expect(sentenceBox(page)).toBeVisible();
+     else await expect(notice(page)).toHaveCount(0);
+-    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);           // the sheet has come to rest
++    await expect.poll(() => page.evaluate(() => scrollY + document.querySelector(".bottom-sheet").getAnimations().length)).toBe(0); // the sheet has come to rest
+     const y = (await page.locator("#walk-title").boundingBox()).y;
+     await context.close();
+     return y;
+diff --git a/DESIGN.md b/DESIGN.md
+index 2b4fdb2..4992335 100644
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -62,7 +62,7 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
+   Why: people who turn motion down still get the state changes, just without the movement.
+ - **Exits are faster than entrances** (e.g. the place card arrives in 200ms and leaves in 150ms; on phones 340ms in, 200ms out).
+   Why: arriving is the moment the user watches, while leaving should get out of the way.
+-- **Durations come from the tokens in `:root`: `--dur-instant` / `--dur-exit` 150ms, `--dur-quick` 160ms (presses, small state changes), `--dur-base` 200ms, `--dur-moderate` 280ms (cards, panels), `--dur-large` 340ms (sheets, the replay's arrivals), `--stagger` 50ms. Curves: `--ease-out` to enter, `--ease-in-out` to move something already on screen, `--ease-drawer` for sheets. JavaScript motion reads the same values from `app/motion.js` (`DUR`, `EASE`, `reducedMotion()`, `viewTransition()`); a design-rules test fails if the two drift apart.**
++- **Durations come from the tokens in `:root`: `--dur-instant` / `--dur-exit` 150ms, `--dur-quick` 160ms (presses, small state changes), `--dur-base` 200ms, `--dur-moderate` 280ms (cards, panels), `--dur-large` 340ms (sheets, the replay's arrivals), `--dur-moment` 900ms (once, and kept: the tint on the card you left), `--stagger` 50ms. Curves: `--ease-out` to enter, `--ease-in-out` to move something already on screen, `--ease-drawer` for sheets. JavaScript motion reads the same values from `app/motion.js` (`DUR`, `EASE`, `reducedMotion()`, `viewTransition()`); a design-rules test fails if the two drift apart.**
+   Why: one set of numbers keeps CSS, Web Animations and rAF motion feeling like the same app, and a raw `230ms` in a new rule is a sign nobody chose it.
+   <!-- 2026-12-20: motion design upgrade brief, "motion system tokens for duration, easing, press, entrance/exit, sheets, shared-element, stagger, reduced-motion" -->
+ - **Lists people scroll many times a day (walks, places, stops) never stagger in. Content that arrives once after a wait may: shared walks in the Feed rise 8px over `--dur-moderate`, the first five `--stagger` apart, then all at once; a reduced-motion fade only. Nothing waits on it to be tapped.**

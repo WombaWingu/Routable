@@ -1,0 +1,172 @@
+{
+ "base": "http://localhost:3038",
+ "google": 0,
+ "report": [
+  {
+   "label": "Open the app",
+   "error": null,
+   "count": {
+    "line made": 168,
+    "fitBounds": 3,
+    "line removed": 6,
+    "setZoom": 2
+   }
+  },
+  {
+   "label": "Choose a filter chip",
+   "error": null,
+   "count": {
+    "line removed": 162,
+    "line made": 6,
+    "fitBounds": 1
+   }
+  },
+  {
+   "label": "Take it off again",
+   "error": null,
+   "count": {
+    "line removed": 6,
+    "line made": 162,
+    "fitBounds": 1,
+    "setZoom": 1
+   }
+  },
+  {
+   "label": "Open a walk",
+   "error": null,
+   "count": {
+    "line removed": 162,
+    "line made": 3,
+    "marker made": 4,
+    "fitBounds": 3,
+    "setIcon": 4
+   }
+  },
+  {
+   "label": "Heart it, after moving the map yourself",
+   "error": null,
+   "count": {
+    "line removed": 3,
+    "marker removed": 4,
+    "line made": 3,
+    "marker made": 4,
+    "fitBounds": 1,
+    "setIcon": 4
+   }
+  },
+  {
+   "label": "Tap a stop",
+   "error": null,
+   "count": {
+    "setIcon": 4
+   }
+  },
+  {
+   "label": "Back to all walks",
+   "error": null,
+   "count": {
+    "line removed": 3,
+    "marker removed": 4,
+    "line made": 162,
+    "setCenter": 1,
+    "setZoom": 2,
+    "fitBounds": 1
+   }
+  },
+  {
+   "label": "Load a walk by its link",
+   "error": null,
+   "count": {
+    "line made": 171,
+    "fitBounds": 5,
+    "line removed": 168,
+    "marker made": 4,
+    "setIcon": 4
+   }
+  },
+  {
+   "label": "Open the editor",
+   "error": null,
+   "count": {
+    "line removed": 3,
+    "marker removed": 4,
+    "line made": 3,
+    "marker made": 4,
+    "fitBounds": 3,
+    "setIcon": 4
+   }
+  },
+  {
+   "label": "Move a stop down",
+   "error": null,
+   "count": {
+    "line removed": 3,
+    "marker removed": 4,
+    "line made": 3,
+    "marker made": 4,
+    "fitBounds": 2,
+    "setIcon": 4
+   }
+  },
+  {
+   "label": "Remove a stop",
+   "error": null,
+   "count": {
+    "line removed": 3,
+    "marker removed": 4,
+    "line made": 3,
+    "marker made": 3,
+    "fitBounds": 2,
+    "setIcon": 3
+   }
+  },
+  {
+   "label": "Undo",
+   "error": null,
+   "count": {
+    "line removed": 3,
+    "marker removed": 3,
+    "line made": 3,
+    "marker made": 4,
+    "fitBounds": 2,
+    "setIcon": 4
+   }
+  },
+  {
+   "label": "Load the walk again",
+   "error": null,
+   "count": {
+    "line made": 171,
+    "fitBounds": 5,
+    "line removed": 168,
+    "marker made": 4,
+    "setIcon": 4
+   }
+  },
+  {
+   "label": "Start walk",
+   "error": null,
+   "count": {
+    "fitBounds": 2,
+    "setIcon": 4,
+    "marker made": 1
+   }
+  },
+  {
+   "label": "I’m here",
+   "error": null,
+   "count": {
+    "fitBounds": 2
+   }
+  },
+  {
+   "label": "Walk to the next stop",
+   "error": null,
+   "count": {
+    "marker removed": 1,
+    "setIcon": 4,
+    "moveCamera": 55
+   }
+  }
+ ]
+}
