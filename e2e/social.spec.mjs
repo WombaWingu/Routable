@@ -94,7 +94,7 @@ test("tapping fast settles on the last tap, and a failure puts it back and says 
   expect(await kept()).toBe(1);
   flags.slow = 0; flags.failWrites = true;
   await react.click();
-  await expect(page.locator(".feed-note")).toHaveText("That didn’t save. Try again.");
+  await expect(page.locator(".share-card").getByRole("alert")).toHaveText("That didn’t save. Try again."); // beside the button
   await expect(react).toHaveAttribute("aria-pressed", "true");
   flags.failWrites = false;
   await page.getByRole("button", { name: "Save Copp’s Hill for later" }).click();

@@ -76,6 +76,14 @@ function RoutablePicks({ picks, onOpen }) {
   </section>;
 }
 
+const arrived = new Set(); // the shared walks seen since the app was opened
+/** A shared walk rises into the Feed once, and only among the first five: what comes in further down is simply there. */
+function Arriving({ id, i, children }) {
+  const [rises] = useState(() => i < 5 && !arrived.has(id));
+  useEffect(() => { arrived.add(id); }, [id]);
+  return <li className={rises ? "rises" : undefined} style={{ "--i": i }}>{children}</li>;
+}
+
 const emptyList = { status: "loading", ids: [], next: null }; // next: where the following page starts
 let kept = null; // where you were in the Feed, for coming back to it from the map: { me, side, lists, walks, scroll }
 
@@ -88,6 +96,7 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
   const [stack, setStack] = useState([]); // pages opened over the Feed: { kind: "walk" | "person" | "people", id, from, focus }
   const [area, setArea] = useState(null);
   const [note, setNote] = useState("");
+  const [refused, setRefused] = useState({}); // a walk's id: why your last "I'd walk this" on it didn't save
   const community = social.community, look = community ? side : "friends";
   const walksNow = useRef(walks); walksNow.current = walks;
   const stackNow = useRef(stack); stackNow.current = stack;
@@ -168,11 +177,11 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
   async function react({ id }) {
     const flip = on => setWalks(old => { const share = old.get(id); return !share || share.reacted === on ? old : new Map(old).set(id, { ...share, reacted: on, reactions: share.reactions + (on ? 1 : -1) }); });
     const on = !(reacting.current.get(id) ?? walksNow.current.get(id)?.reacted), first = !reacting.current.has(id);
-    flip(on); reacting.current.set(id, on); setNote("");
+    flip(on); reacting.current.set(id, on); setNote(""); setRefused(({ [id]: _, ...others }) => others);
     if (!first) return;
     let sent = !on;
     try { while (sent !== reacting.current.get(id)) { const next = reacting.current.get(id); await setReaction(client, id, next); sent = next; } }
-    catch (error) { flip(sent); if (isRefused(error)) lookAgain(id).catch(() => {}); setNote(offline() ? "You’re offline, so that didn’t save." : "That didn’t save. Try again."); }
+    catch (error) { flip(sent); if (isRefused(error)) lookAgain(id).catch(() => {}); setRefused(old => ({ ...old, [id]: offline() ? "You’re offline, so that didn’t save." : "That didn’t save. Try again." })); }
     finally { reacting.current.delete(id); }
   }
   const openPage = item => setStack(old => old.at(-1)?.id === item.id && old.at(-1).kind === item.kind ? old : [...old, item]);
@@ -198,7 +207,7 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
   };
   const people = { add: id => act(() => addFriend(client, me, id, social.friendships)), accept: id => act(() => acceptFriend(client, me, id)),
     end: actions.unfriend, block: actions.block };
-  const about = share => ({ share, me, avatars, photo: photoOf(share), saved: Boolean(savedIds?.has(savedId(share))), isFriend: social.friends.includes(share.owner), actions });
+  const about = share => ({ share, me, avatars, photo: photoOf(share), saved: Boolean(savedIds?.has(savedId(share))), isFriend: social.friends.includes(share.owner), why: refused[share.id], actions });
 
   // the walk or person you were on is gone (blocked, unfriended, stopped sharing): the focus goes to the page, not nowhere
   useEffect(() => { if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true }); }, [walks.size, stack.length]);
@@ -245,7 +254,7 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
                     <div><button type="button" className="plan-secondary" onClick={onClose}>Explore walks</button></div></Blank>
                 : <Blank area="Beacon Hill" title="Walks from people you know"><p>Add a friend by their username. The walks they share with friends show up here.</p>
                     <div><button type="button" className="plan-primary" onClick={() => openPage({ kind: "people", id: "people" })}>Find friends</button></div></Blank>)}
-              {inArea.length > 0 && <ol className="feed-list" key={look}>{inArea.map((share, i) => <li key={share.id} style={{ "--i": i % PAGE }}><ShareCard {...about(share)} look={look}/></li>)}</ol>}
+              {inArea.length > 0 && <ol className="feed-list" key={look}>{inArea.map((share, i) => <Arriving key={share.id} id={share.id} i={i}><ShareCard {...about(share)} look={look}/></Arriving>)}</ol>}
               {list.next && <button type="button" className="plan-secondary feed-more" onClick={() => load(look, true)}>Show more</button>}
               {list.status === "ready" && shown.length > 0 && !list.next && <p className="feed-end">You’re all caught up</p>}
             </section>

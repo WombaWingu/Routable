@@ -20,6 +20,8 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 | `placeSheet(at)` in `app/page.jsx` | Another page is about to show in the sheet. Before the first frame of it, the page is put in its place and the sheet sets off from the edge you could see |
 | `scrollSheetTo(y, instant)` | Every scroll the app makes. It rests the page's snap points while it moves |
 | `useSheet(onClose, first)`, `Sheet` in `app/sheet-head.jsx` | A small sheet over the page (Share, Invite, a list, a day, a time). Every way out calls `sheet.close`: it plays the way down, hands the focus back and lets the page scroll at once, and `onClose` takes it away at the end. `first` is what gets the focus |
+| `PageSheet` with `from={{ picture, name }}` in `app/page-sheet.jsx` | A page that opens out of what you touched. `carried()` measures both ends and says what travels: the picture, the little route in its corner, the name if it's set in the same lines at both ends. An empty list means nothing could be followed, and the page fades. `towards()` in `app/photo-viewer.jsx` does the sum: the same part of the picture at the same size, cut to the card's corners. `from` holds elements, not rectangles: the way home is measured when you leave |
+| `pressed()` in `app/layers.js` | What a thing that opens gives the focus back to. `document.activeElement` isn't it on an iPhone: Safari gives a tapped button no focus. The same file notes on `<html>` whether the app is worked by hand (`data-tapped`), and `app/styles.css` leaves the ring out then |
 | `useNeverShorter()` in `app/never-shorter.js` | For a list you search in: while it's open it keeps the height it had. At the end of a page a shorter one moves everything you see |
 | `useLayer(close, open)`, `openLayers()` in `app/layers.js` | What Back closes. A layer on its way out isn't one any more, and the history is counted after a render, not in it: what closed may have opened something in its place |
 | `closers(close, leaving)` in `app/layers.js` | The keys of a `<dialog>` that is a layer. Android sends its Back to an open dialog as a "cancel" that can be refused only once: the first closes it, and one that comes while it's still leaving is for the page under it. A second Escape does nothing |
@@ -41,6 +43,10 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 12. A finger is timed by its own events (`event.timeStamp`), never by when the code hears of them: a busy page hears late, or of all of it at once. A touch the phone takes away (`pointercancel`) has no speed.
 13. Paper stays solid; fade what's written on it. A bar that is half there shows what's behind it. What travels goes on top: the walk's name passes over the bar, and the bar's buttons come once it has passed.
 14. A question inside a dialog (`ConfirmStep`) takes Escape for itself with `preventDefault`. Stopping the event isn't enough: the browser closes the dialog anyway.
+15. A page under a dialog hears its keys too: React listens on `document`, so `stopPropagation` in a component stops nothing else that listens there. `usePageDialog` leaves Escape alone when it comes from a dialog.
+16. An animation counts from the frame before it was asked for. After heavy work (a whole page was just built) its first part is over before anyone sees it: set `startTime` in the next frame, as `PageSheet` does.
+17. `getAnimations({ subtree: true })` also returns the stylesheet's own transitions. Cancel yours, and leave those with a `transitionProperty` alone.
+18. An animation that keeps hold of its last frame (`fill: both` or `forwards`) keeps its element on a layer of its own, and the next card then covers this one's open menu. What comes in uses `backwards`.
 
 ## How it's tested
 
@@ -50,4 +56,6 @@ The suite pins only the date (`pinDate` in `e2e/test.mjs`). Playwright's own clo
 
 `e2e/live-map.spec.mjs` runs the live map against `e2e/fake-google-map.js`, which draws lines and markers and writes down what it's asked to do. It proves what we ask of Google, not how Google's own camera looks. Nothing reaches Google.
 
-Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `sheets`, `live-map`, `me` (nothing moves), `craft`, `off-route`; `lib/design-rules`, `motion-choice`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.
+Playwright's browser isn't Safari. `likeSafari(page)` makes a tap leave the focus where an iPhone leaves it (seen in iOS 27.3 in the simulator). With requests intercepted the browser's caches are off, so a second copy of a photo is asked for again in a test and not in the app.
+
+Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `carry.social`, `sheets`, `live-map`, `me` (nothing moves; a neighborhood and its picture; the focus on an iPhone), `craft`, `off-route`; `lib/design-rules`, `motion-choice`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.

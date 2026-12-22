@@ -10,12 +10,13 @@ import { Icon } from "./icons";
 import { closers, useLayer } from "./layers";
 import { DUR, EASE, reducedMotion, swiped } from "./motion";
 
-/** The transform that puts `box` (where the big photo sits) over `thumb`, cropped alike: scale to cover, then move. */
-export function towards(thumb, box) {
-  const scale = Math.max(thumb.width / box.width, thumb.height / box.height);
+/** What makes a picture in `box` look as it does in `thumb`: the same part of it, at the same size, cut to the same corners.
+ *  `ratio` is the whole picture's, width to height; without it the box shows all of it. */
+export function towards(thumb, box, ratio = box.width / box.height, radius = 12) {
+  const covers = ({ width, height }) => Math.max(width, height * ratio), scale = covers(thumb) / covers(box);
   const x = thumb.left + thumb.width / 2 - (box.left + box.width / 2), y = thumb.top + thumb.height / 2 - (box.top + box.height / 2);
-  const cropX = Math.max(0, (box.width - thumb.width / scale) / 2), cropY = Math.max(0, (box.height - thumb.height / scale) / 2);
-  return { transform: `translate(${x}px, ${y}px) scale(${scale})`, clipPath: `inset(${cropY}px ${cropX}px round ${12 / scale}px)` };
+  const cropX = (box.width - thumb.width / scale) / 2, cropY = (box.height - thumb.height / scale) / 2; // below zero: the thumbnail shows more of it than fits the box
+  return { transform: `translate(${x}px, ${y}px) scale(${scale})`, clipPath: `inset(${cropY}px ${cropX}px round ${radius / scale}px)` };
 }
 const fit = img => { if (img.naturalHeight) img.style.setProperty("--ratio", img.naturalWidth / img.naturalHeight); };
 const REST = { transform: "none", clipPath: "inset(0px 0px round 0px)" };

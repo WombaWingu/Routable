@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ConfirmStep } from "./confirm-step";
+import { Count } from "./count";
 import { avatarOf } from "./friends";
 import { Icon } from "./icons";
 import { PageSheet } from "./page-sheet";
@@ -74,26 +75,36 @@ function ShareMenu({ share, me, isFriend, actions, onReport }) {
 }
 
 const sentence = text => `${text[0].toUpperCase()}${text.slice(1)}.`;
-/** The walk's picture: the photo with the route in its corner, else the route on the paper city. One shape either way. */
-function Picture({ share, photo, w = 400, h = 300, lazy = false }) { // lazy: a card in a long list, loaded as it comes near
+/** The walk's picture: the photo with the route in its corner, else the route on the paper city. The same picture on the
+ *  card and on the page, because it travels between them. */
+function Picture({ share, photo, lazy = false }) { // lazy: a card in a long list, loaded as it comes near
   const [failed, setFailed] = useState(null); // the link that didn't load: a new one is tried
-  if (!photo || failed === photo) return <RoutePicture stops={share.stops} w={w} h={h}/>;
-  return <><img src={photo} alt="" loading={lazy ? "lazy" : undefined} onError={() => setFailed(photo)}
+  if (!photo || failed === photo) return <RoutePicture stops={share.stops} w={400} h={300}/>;
+  return <><img src={photo} alt="" loading={lazy ? "lazy" : undefined} decoding={lazy ? undefined : "sync"} onError={() => setFailed(photo)}
       ref={image => { if (!lazy && image?.complete && !image.naturalWidth) setFailed(photo); }}/>
     <span className="share-media-route"><RouteSketch walk={{ path: [], stops: share.stops }}/></span></>;
 }
 
-/** "I'd walk this", comments and Save: what you can do without opening it. */
-function Actions({ share, me, saved, actions, onTalk }) {
-  const others = share.reactions - (share.reacted ? 1 : 0);
+/** The walker steps off, left foot, right foot: how "I'd walk this" answers (app/styles.css says when). */
+const Steps = () => <span className="share-steps"><Icon name="walk" size={18}/>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g><ellipse cx="7.6" cy="13.4" rx="2.7" ry="4.3" transform="rotate(-8 7.6 13.4)"/><ellipse cx="8.4" cy="20.2" rx="1.9" ry="1.7"/></g>
+    <g><ellipse cx="16.4" cy="6.4" rx="2.7" ry="4.3" transform="rotate(8 16.4 6.4)"/><ellipse cx="15.6" cy="13.2" rx="1.9" ry="1.7"/></g>
+  </svg></span>;
+
+/** "I'd walk this", comments and Save: what you can do without opening it. `why`: your last "I'd walk this" didn't save. */
+function Actions({ share, me, saved, actions, onTalk, why = null }) {
+  const others = share.reactions - (share.reacted ? 1 : 0), last = useRef(1);
+  last.current = share.reactions || last.current; // with nobody left the number fades as it was, and its room stays: what's beside it holds still
   return <div className="share-quick">
     {socialOn && share.owner !== me && <button type="button" className="share-react" aria-pressed={share.reacted} onClick={() => actions.react(share)}>
-      <Icon name="walk" size={18}/>I’d walk this{share.reactions > 0 && <span key={share.reactions}>{share.reactions}</span>}</button>}
+      <Steps/>I’d walk this<span className="share-number" aria-hidden={!share.reactions}><Count>{last.current}</Count></span></button>}
     {socialOn && share.owner === me && others > 0 && <span className="share-count"><Icon name="walk" size={18}/>{others} would walk this</span>}
     {socialOn && onTalk && <button type="button" aria-label={share.comments ? `${share.comments} ${share.comments === 1 ? "comment" : "comments"}` : "Comment"} onClick={onTalk}>
       <Icon name="talk" size={18}/>{share.comments > 0 && share.comments}</button>}
     {share.owner !== me && <button type="button" className="share-save" aria-pressed={saved} aria-label={saved ? `Saved. Remove ${share.title} from your walks` : `Save ${share.title} for later`} onClick={() => actions.save(share)}>
       <Icon name="bookmark" size={18}/>{saved ? "Saved" : "Save"}</button>}
+    {why && <p className="editor-error" role="alert">{why}</p>}
   </div>;
 }
 
@@ -105,37 +116,37 @@ function By({ share, me, avatars, actions, note }) {
 }
 
 /** look "friends": the person first. "community": the place first, the person after. */
-export function ShareCard({ share, me = null, look = "friends", photo = null, avatars = {}, saved = false, isFriend = false, actions }) {
+export function ShareCard({ share, me = null, look = "friends", photo = null, avatars = {}, saved = false, isFriend = false, why = null, actions }) {
   const [reporting, setReporting] = useState(false);
-  const media = useRef(null);
-  const open = focus => actions.open(share, media.current, focus);
+  const picture = useRef(null), name = useRef(null);
+  const open = focus => actions.open(share, { picture: picture.current, name: name.current }, focus);
   const by = <By {...{ share, me, avatars, actions }} note={look === "friends" ? [sharedDay(share.shared_on), share.area].filter(Boolean).join(", ") : sharedDay(share.shared_on)}/>;
   const menu = <ShareMenu share={share} me={me} isFriend={isFriend} actions={actions} onReport={() => setReporting(true)}/>;
   return <article className={`share-card is-${look}`}>
     {look === "friends" && <header>{by}{menu}</header>}
-    <button type="button" className="share-media" aria-label={`Open ${share.title}`} onClick={() => open()}><span ref={media}><Picture share={share} photo={photo} lazy/></span></button>
+    <button type="button" className="share-media" aria-label={`Open ${share.title}`} onClick={() => open()}><span ref={picture}><Picture share={share} photo={photo} lazy/></span></button>
     <div className="share-words">
       {look === "community" && <p className="share-place">{[share.area ?? "Boston", factsOf(share)].join(", ")}</p>}
-      <h3><button type="button" onClick={() => open()}>{share.title}</button></h3>
+      <h3><button type="button" ref={name} onClick={() => open()}>{share.title}</button></h3>
       {share.caption && <p className="share-caption-text">{share.caption}</p>}
       <p className="share-story">{storyLine(share.stops)}{look === "friends" && ` ${sentence(factsOf(share))}`}</p>
     </div>
     {share.held && <Held/>}
     {look === "community" && <footer>{by}{menu}</footer>}
     {reporting && <ReportReasons onDone={() => setReporting(false)} onReport={reason => actions.report(share, reason)}/>}
-    <Actions share={share} me={me} saved={saved} actions={actions} onTalk={() => open("talk")}/>
+    <Actions {...{ share, me, saved, actions, why }} onTalk={() => open("talk")}/>
   </article>;
 }
 const Held = () => <p className="feed-status share-held" role="status">This walk was reported, so nobody else sees it for now.</p>;
 
-/** The page a card grows into. `focus` "talk" starts at the comments. */
-export function SharedWalkPage({ share, me, from, focus = null, photo = null, avatars = {}, saved, isFriend, community, client, actions, onClose }) {
+/** The page a card grows into. `focus` "talk" starts at the comments: the picture is out of sight there, so none comes along. */
+export function SharedWalkPage({ share, me, from, focus = null, photo = null, avatars = {}, saved, isFriend, why = null, community, client, actions, onClose }) {
   const [reporting, setReporting] = useState(false), [editing, setEditing] = useState(false), [viewing, setViewing] = useState(false);
   const talk = useRef(null), hero = useRef(null);
   const name = nameOf(share, me), mine = share.owner === me;
   useEffect(() => { if (focus === "talk") talk.current?.scrollIntoView({ block: "start" }); }, [focus]);
-  return <PageSheet title={share.title} className="shared-walk" from={from} onClose={onClose} heroLive={Boolean(photo)}
-    hero={photo ? <button type="button" className="photo-open" ref={hero} aria-label="Open the photo" onClick={() => setViewing(true)}><Picture share={share} photo={photo}/></button> : <Picture share={share} photo={null} w={640} h={300}/>}
+  return <PageSheet title={share.title} className="shared-walk" from={focus === "talk" ? null : from} onClose={onClose} heroLive={Boolean(photo)}
+    hero={photo ? <button type="button" className="photo-open" ref={hero} aria-label="Open the photo" onClick={() => setViewing(true)}><Picture share={share} photo={photo}/></button> : <Picture share={share} photo={null}/>}
     action={<ShareMenu share={share} me={me} isFriend={isFriend} actions={{ ...actions, unshare: async item => { await actions.unshare(item); onClose(); }, block: async id => { await actions.block(id); onClose(); } }} onReport={() => setReporting(true)}/>}>
     <By {...{ share, me, avatars, actions }} note={[sharedDay(share.shared_on), share.area, factsOf(share)].filter(Boolean).join(", ")}/>
     {share.held && <Held/>}
@@ -153,7 +164,7 @@ export function SharedWalkPage({ share, me, from, focus = null, photo = null, av
       <ol className="shared-stops">{share.stops.map((stop, i) => <li key={`${stop.placeId}:${i}`}>
         <button type="button" aria-label={`Open ${stop.name}`} onClick={() => actions.place(stop)}><span className="stop-badge" aria-hidden="true">{i + 1}</span><strong>{stop.name}</strong><Icon name="chevronRight" size={18}/></button></li>)}</ol>
     </section>
-    <Actions share={share} me={me} saved={saved} actions={actions}/>
+    <Actions {...{ share, me, saved, actions, why }}/>
     {socialOn && <section ref={talk} className="share-talk" aria-label="Comments"><Comments share={share} me={me} client={client} actions={actions} onCount={comments => actions.changed({ ...share, comments })}/></section>}
     {viewing && <PhotoViewer photos={[{ src: photo, alt: `A photo from ${mine ? "your" : `${name}’s`} walk, ${share.title}` }]} thumbs={() => [hero.current?.querySelector("img")]} onClose={() => { setViewing(false); hero.current?.focus({ preventScroll: true }); }}/>}
   </PageSheet>;

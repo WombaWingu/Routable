@@ -12,6 +12,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { pressed } from "./layers";
 import { Logo } from "./logo";
 import { DUR, reducedMotion } from "./motion";
 import { loadActivityPhotoUrls } from "./profile";
@@ -39,7 +40,7 @@ const dLine = points => points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1
 export default function JourneyReplay({ completion = null, walk = null, completions = [], neighborhoods = 0, onClose, onShare = null,
   share = null, sharePhoto = null, sharedOn = "", onWalkThis = null }) {
   const dialog = useRef(null);
-  const [opener] = useState(() => typeof document === "undefined" ? null : document.activeElement); // focus goes back here
+  const [opener] = useState(() => typeof document === "undefined" ? null : pressed()); // focus goes back here
   useEffect(() => () => { if (opener?.isConnected) opener.focus?.({ preventScroll: true }); }, [opener]);
   const toggleButton = useRef(null), againButton = useRef(null);
   const [uploaded, setUploaded] = useState([]);

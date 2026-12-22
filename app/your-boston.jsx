@@ -62,7 +62,7 @@ export function YourBoston({ completions, walks, photos, onOpenWalk, onFind, chi
     return completions.filter(item => item.path?.length > 1 && !seen.has(item.walkId) && seen.add(item.walkId)).map(item => item.path);
   }, [completions]);
   const area = areas.find(item => item.name === open?.name);
-  const openArea = (name, from) => setOpen({ name, from });
+  const openArea = (name, picture) => setOpen({ name, from: { picture } });
   return <section className="your-boston" aria-labelledby="your-boston-title">
     <div className="your-boston-head">
       <h2 id="your-boston-title">Your Boston</h2>

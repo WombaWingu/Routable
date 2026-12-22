@@ -56,6 +56,15 @@ export async function finger(page) {
 /** From now on every Back is one the browser has already shown sliding, as Safari's swipe is. */
 export const swiping = page => page.evaluate(() => Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", { get: () => true }));
 
+/** From now on a finger is taken as Safari on an iPhone takes it (seen in iOS 27.3): the button it taps gets no focus. The
+ *  first thing around it that can have the focus gets it, or nothing does. */
+export const likeSafari = page => page.evaluate(() => document.addEventListener("mousedown", event => {
+  const around = event.target.closest("button, a, summary")?.parentElement, panel = around?.closest("[tabindex]");
+  if (!around) return;
+  event.preventDefault();
+  if (panel) panel.focus({ preventScroll: true }); else document.activeElement.blur();
+}, true));
+
 /** Plays every movement at a tenth of its speed, so a busy machine can still catch one halfway. */
 export async function slowly(page, playbackRate = .1) {
   const inspector = await page.context().newCDPSession(page);
