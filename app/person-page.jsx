@@ -15,30 +15,35 @@ import { personPage, relationship, report, sharedWalks } from "../lib/social.mjs
 const list = new Intl.ListFormat("en-US", { type: "conjunction" });
 
 export function PersonPage({ id, me, client, social, avatars, wantAvatar, walks, onWalks, renderWalk, people, onClose }) {
-  const [state, setState] = useState({ status: "loading", person: null, ids: [], more: false });
+  const [state, setState] = useState({ status: "loading", person: null, ids: [], next: null });
   const [asking, setAsking] = useState(null); // remove | block | report
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const stand = id === me ? "me" : relationship(social.friendships, me, id);
   useEffect(() => {
     let live = true;
-    Promise.all([personPage(client, id), sharedWalks(client, "person", { which: id })]).then(([person, items]) => {
+    Promise.all([personPage(client, id), sharedWalks(client, "person", { which: id })]).then(([person, { items, next }]) => {
       if (!live) return;
       if (person) wantAvatar(person.avatar_path);
       onWalks(items);
-      setState({ status: person ? "ready" : "gone", person, ids: items.map(item => item.id), more: items.length === 20 });
+      setState({ status: person ? "ready" : "gone", person, ids: items.map(item => item.id), next });
     }).catch(() => { if (live) setState(old => old.person ? old : { ...old, status: "error" }); });
     return () => { live = false; };
   }, [client, id, stand, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // back after a while: they may have stopped sharing with you since
+    const again = () => { if (document.visibilityState === "visible") setAttempt(n => n + 1); };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+  }, []);
 
   async function run(task) {
     setBusy(true); setError("");
     try { await task(); setAsking(null); return true; } catch (failure) { setError(friendlyError(failure, "That didn’t go through. Try again.")); return false; } finally { setBusy(false); }
   }
   async function more() {
-    const items = await sharedWalks(client, "person", { which: id, after: walks.get(state.ids.at(-1)) });
+    const { items, next } = await sharedWalks(client, "person", { which: id, after: state.next });
     onWalks(items);
-    setState(old => ({ ...old, ids: [...new Set([...old.ids, ...items.map(item => item.id)])], more: items.length === 20 }));
+    setState(old => ({ ...old, ids: [...new Set([...old.ids, ...items.map(item => item.id)])], next }));
   }
 
   const { person } = state, name = person?.display_name || person?.username || "";
@@ -65,7 +70,7 @@ export function PersonPage({ id, me, client, social, avatars, wantAvatar, walks,
     {error && <p className="editor-error" role="alert">{error}</p>}
     <section aria-label="Shared walks">
       {shown.length ? <ol className="feed-list">{shown.map(renderWalk)}</ol> : <p className="feed-status">{stand === "me" ? "You haven’t shared a walk yet." : `${name} hasn’t shared a walk with you yet.`}</p>}
-      {state.more && <button type="button" className="plan-secondary feed-more" onClick={() => more().catch(() => setError("Couldn’t load more. Try again."))}>Show more</button>}
+      {state.next && <button type="button" className="plan-secondary feed-more" onClick={() => more().catch(() => setError("Couldn’t load more. Try again."))}>Show more</button>}
     </section>
   </PageSheet>;
 }

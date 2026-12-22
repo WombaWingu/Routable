@@ -16,8 +16,9 @@ import { ShareCard, SharedWalkPage } from "./shared-walk";
 import { socialOn } from "../lib/features.mjs";
 import {
   acceptFriend, addFriend, blockPerson, communityOpen, endFriendship, friendIds, loadFeed, loadFriendships, loadMyShares,
-  notSetUp, refreshedPage, report, savedId, setReaction, sharedWalks, sharePhotoUrls, unshare,
+  notSetUp, report, sameAgain, savedId, setReaction, SHARE_PHOTO_URL_SECONDS, sharedWalks, sharePhotoUrls, unshare,
 } from "../lib/social.mjs";
+import { isRefused } from "../lib/lobby.mjs";
 
 const PAGE = 20;
 const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
@@ -44,10 +45,11 @@ export function useSocial(client, me) {
     void reload();
     const onFocus = () => { if (document.visibilityState === "visible") void reload(); };
     document.addEventListener("visibilitychange", onFocus);
-    // a friend request sent while the app is open still reaches the Feed tab's count within a minute
-    const timer = setInterval(() => { if (document.visibilityState === "visible") void reload(); }, 60_000);
+    // a friend request sent while the app is open still reaches the Feed tab's count within a minute; the rest can wait
+    const requests = () => loadFriendships(client).then(friendships => setState(old => ({ ...old, friendships })), () => {});
+    const timer = setInterval(() => { if (me && client && document.visibilityState === "visible") void requests(); }, 60_000);
     return () => { document.removeEventListener("visibilitychange", onFocus); clearInterval(timer); };
-  }, [reload]);
+  }, [reload, client, me]);
   return { ...state, reload, setState, friends: friendIds(state.friendships, me) };
 }
 
@@ -70,7 +72,7 @@ function RoutablePicks({ picks, onOpen }) {
   </section>;
 }
 
-const emptyList = { status: "loading", ids: [], more: false };
+const emptyList = { status: "loading", ids: [], next: null }; // next: where the following page starts
 let kept = null; // where you were in the Feed, for coming back to it from the map: { me, side, lists, walks, scroll }
 
 export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkThis, savedIds, onSave, picks = [], onOpenWalk = null, onReplay = null, onPlace }) {
@@ -84,6 +86,7 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
   const [note, setNote] = useState("");
   const community = social.community, look = community ? side : "friends";
   const walksNow = useRef(walks); walksNow.current = walks;
+  const stackNow = useRef(stack); stackNow.current = stack;
   const scroll = useRef(was.current?.scroll ?? {});
 
   usePageDialog({ first: () => heading.current, onClose: useCallback(() => {
@@ -98,38 +101,51 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
 
   const put = useCallback(items => setWalks(old => { const next = new Map(old); for (const item of items) next.set(item.id, item); return next; }), []);
   const drop = useCallback(test => setWalks(old => new Map([...old].filter(([, share]) => !test(share)))), []);
+  // One question at a time per side, and the last one asked is the one answered: a refresh never undoes "Show more".
+  const asked = useRef({ friends: 0, community: 0 }), adding = useRef({ friends: false, community: false });
   const load = useCallback(async (scope, more = false) => {
-    if (guest) return;
-    const set = change => setLists(old => ({ ...old, [scope]: change(old[scope]) }));
+    if (guest || (!more && adding.current[scope])) return;
+    const turn = ++asked.current[scope], set = change => { if (turn === asked.current[scope]) setLists(old => ({ ...old, [scope]: change(old[scope]) })); };
+    const page = after => scope === "community" ? sharedWalks(client, scope, { after, limit: PAGE }) : loadFeed(client, { after, limit: PAGE });
+    const { ids, next } = latest.current.lists[scope];
+    adding.current[scope] = more;
     try {
-      const ids = latest.current.lists[scope].ids;
-      const after = more ? ids.map(id => walksNow.current.get(id)).filter(Boolean).at(-1) : null;
-      const items = scope === "community" ? await sharedWalks(client, scope, { after, limit: PAGE }) : await loadFeed(client, { after, limit: PAGE });
-      put(items);
-      set(old => {
-        const before = old.ids.map(id => walksNow.current.get(id)).filter(Boolean);
-        const all = more ? [...before.filter(share => !items.some(item => item.id === share.id)), ...items] : refreshedPage(before, items, PAGE);
-        return { status: "ready", ids: all.map(share => share.id), more: more || all.length === items.length ? items.length === PAGE : old.more };
-      });
+      const found = more ? await page(next) : await sameAgain(page, ids.length);
+      put(found.items);
+      set(old => ({ status: "ready", ids: [...new Set([...(more ? old.ids : []), ...found.items.map(share => share.id)])], next: found.next }));
     } catch (error) { set(old => ({ ...old, status: problem(error) })); }
+    finally { adding.current[scope] = false; }
   }, [client, guest, put]);
+  // A walk that's open: is it still yours to see? If not, its page says so.
+  const lookAgain = useCallback(async id => {
+    const { items } = await sharedWalks(client, "one", { which: id });
+    if (items.length) put(items); else drop(share => share.id === id);
+  }, [client, put, drop]);
   useEffect(() => {
     void load(look);
-    const onFocus = () => { if (document.visibilityState === "visible") void load(look); };
+    const onFocus = () => {
+      if (document.visibilityState !== "visible") return;
+      void load(look);
+      if (socialOn) for (const item of stackNow.current) if (item.kind === "walk") lookAgain(item.id).catch(() => {});
+    };
     document.addEventListener("visibilitychange", onFocus);
     window.addEventListener("online", onFocus);
     return () => { document.removeEventListener("visibilitychange", onFocus); window.removeEventListener("online", onFocus); };
-  }, [load, look]);
+  }, [load, look, lookAgain]);
 
-  // Photos come as short-lived signed URLs, asked for once per path; one that can't be read keeps the drawn route.
+  // Photos come as short-lived signed URLs: asked for once, and again when the walks are after a link has run out or
+  // didn't come. One that can't be read keeps the drawn route.
   const [photos, setPhotos] = useState({});
+  const goodUntil = useRef(new Map());
   useEffect(() => {
-    const missing = [...walks.values()].map(share => share.photo_path).filter(path => path && !(path in photos));
+    const now = Date.now(), missing = [...walks.values()].map(share => share.photo_path).filter(path => path && !(goodUntil.current.get(path) > now));
     if (!missing.length) return;
-    let stale = false;
-    sharePhotoUrls(client, missing).then(urls => { if (!stale) setPhotos(old => ({ ...old, ...Object.fromEntries(missing.map(path => [path, urls[path] ?? null])) })); });
-    return () => { stale = true; };
-  }, [client, walks, photos]);
+    for (const path of missing) goodUntil.current.set(path, now + (SHARE_PHOTO_URL_SECONDS - 60) * 1000);
+    sharePhotoUrls(client, missing).then(urls => {
+      for (const path of missing) if (!urls[path]) goodUntil.current.delete(path);
+      setPhotos(old => ({ ...old, ...Object.fromEntries(missing.map(path => [path, urls[path] ?? null])) }));
+    });
+  }, [client, walks]);
   const [wanted, setWanted] = useState([]);
   const avatars = useAvatarUrls(guest ? null : client, [
     ...[...walks.values()].map(share => share.owner_profile?.avatar_path), ...wanted,
@@ -137,8 +153,9 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
   ]);
 
   async function act(run) { // a friend or share change: do it, then reload what it touches
-    await run();
-    await Promise.all([social.reload(), load("friends"), community && load("community")]);
+    const again = () => Promise.all([social.reload(), load("friends"), community && load("community")]);
+    try { await run(); } catch (error) { void again(); throw error; } // what's on screen was out of date, perhaps
+    await again();
   }
   // Rapid taps settle on the last one: the button answers at once, one request is out at a time, and a failure puts it back.
   const reacting = useRef(new Map());
@@ -149,11 +166,17 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
     if (!first) return;
     let sent = !on;
     try { while (sent !== reacting.current.get(id)) { const next = reacting.current.get(id); await setReaction(client, id, next); sent = next; } }
-    catch { flip(sent); setNote(offline() ? "You’re offline, so that didn’t save." : "That didn’t save. Try again."); }
+    catch (error) { flip(sent); if (isRefused(error)) lookAgain(id).catch(() => {}); setNote(offline() ? "You’re offline, so that didn’t save." : "That didn’t save. Try again."); }
     finally { reacting.current.delete(id); }
   }
   const openPage = item => setStack(old => old.at(-1)?.id === item.id && old.at(-1).kind === item.kind ? old : [...old, item]);
   const closePage = item => setStack(old => old.filter(other => other !== item));
+  // yours to take away (stop sharing, unfriend, block): the walks go, and so do their open pages
+  const shut = test => {
+    const gone = new Set([...walksNow.current.values()].filter(test).map(share => share.id));
+    setStack(old => old.filter(item => item.kind !== "walk" || !gone.has(item.id)));
+    drop(share => gone.has(share.id));
+  };
   const photoOf = share => share.photo_path ? photos[share.photo_path] ?? null : null;
   const actions = {
     open: (share, from, focus) => openPage({ kind: "walk", id: share.id, from, focus }),
@@ -162,9 +185,10 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
     save: share => { onSave(share); setNote(savedIds.has(savedId(share)) ? `${share.title} is no longer saved.` : `${share.title} is saved to your walks.`); },
     changed: share => put([share]),
     report: (share, reason) => report(client, { userId: share.owner, shareId: share.id, reason }),
-    unshare: share => act(async () => { await unshare(client, share.id, share.photo_path); drop(item => item.id === share.id); }),
-    unfriend: id => act(async () => { await endFriendship(client, me, id); drop(item => item.owner === id); }),
-    block: id => act(async () => { await blockPerson(client, id); drop(item => item.owner === id); }),
+    unshare: share => act(async () => { await unshare(client, share.id, share.photo_path); shut(item => item.id === share.id); }),
+    unfriend: id => act(async () => { await endFriendship(client, me, id); shut(item => item.owner === id); }),
+    block: id => act(async () => { await blockPerson(client, id); shut(item => item.owner === id); }),
+    lookAgain: id => { lookAgain(id).catch(() => {}); },
   };
   const people = { add: id => act(() => addFriend(client, me, id, social.friendships)), accept: id => act(() => acceptFriend(client, me, id)),
     end: actions.unfriend, block: actions.block };
@@ -211,12 +235,13 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
                 ? <Blank area="Charlestown" title="A quiet start"><p>Nobody has shared a walk with everyone yet. When one of yours is worth passing on, share it from Me and choose Everyone. It shows the places you stopped at, not your location or the time.</p>
                     <div><button type="button" className="plan-secondary" onClick={onClose}>Explore walks</button></div></Blank>
                 : social.friends.length
-                ? <Blank area="Beacon Hill" title="No shared walks yet"><p>When a friend shares a walk, you’ll see where it went and can walk it too.</p></Blank>
+                ? <Blank area="Beacon Hill" title="No shared walks yet"><p>When a friend shares a walk, you’ll see where it went and can walk it too. To make one together, open any walk and choose Edit with friends.</p>
+                    <div><button type="button" className="plan-secondary" onClick={onClose}>Explore walks</button></div></Blank>
                 : <Blank area="Beacon Hill" title="Walks from people you know"><p>Add a friend by their username. The walks they share with friends show up here.</p>
                     <div><button type="button" className="plan-primary" onClick={() => openPage({ kind: "people", id: "people" })}>Find friends</button></div></Blank>)}
               {inArea.length > 0 && <ol className="feed-list" key={look}>{inArea.map((share, i) => <li key={share.id} style={{ "--i": i % PAGE }}><ShareCard {...about(share)} look={look}/></li>)}</ol>}
-              {list.more && <button type="button" className="plan-secondary feed-more" onClick={() => load(look, true)}>Show more</button>}
-              {list.status === "ready" && shown.length > 0 && !list.more && <p className="feed-end">You’re all caught up</p>}
+              {list.next && <button type="button" className="plan-secondary feed-more" onClick={() => load(look, true)}>Show more</button>}
+              {list.status === "ready" && shown.length > 0 && !list.next && <p className="feed-end">You’re all caught up</p>}
             </section>
             {look === "friends" && <RoutablePicks picks={picks} onOpen={onOpenWalk}/>}
           </>}
@@ -226,7 +251,9 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
       : item.kind === "person"
       ? <PersonPage key={`${item.id}:${i}`} id={item.id} {...{ me, client, social, avatars, walks, people }} wantAvatar={path => path && setWanted(old => [...old, path])} onWalks={put} onClose={() => closePage(item)}
           renderWalk={share => <li key={share.id}><ShareCard {...about(share)} look="community"/></li>}/>
-      : walks.has(item.id) && <SharedWalkPage key={`${item.id}:${i}`} {...about(walks.get(item.id))} from={item.from} focus={item.focus} client={client} community={community && Boolean(social.username)} onClose={() => closePage(item)}/>)}
+      : !walks.has(item.id) // the same words whatever the reason, so a block can't be read from it
+      ? <PageSheet key={`${item.id}:${i}`} title="This walk isn’t available" onClose={() => closePage(item)}><p>Whoever shared it may have stopped, or changed who can see it.</p></PageSheet>
+      : <SharedWalkPage key={`${item.id}:${i}`} {...about(walks.get(item.id))} from={item.from} focus={item.focus} client={client} community={community && Boolean(social.username)} onClose={() => closePage(item)}/>)}
   </div>;
 }
 

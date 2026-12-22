@@ -103,9 +103,10 @@ export function TalkButton({ talk, people, me, onOpen }) {
 
 /**
  * stops: the walk as it is now (it changes under the conversation). canEdit: may you change it, or only suggest?
+ * onBlock(id): block someone from what they said (null for a guest, who has no account to do it with).
  * search: { nearby, places, canSearchGoogle, resolve(result) } for suggesting a place. beforeDecide(): your own last change goes out first. onDecide(row): the walk as it is after.
  */
-export function WalkTalk({ client, talk, lobby, stops, people, me, canEdit, search, beforeDecide, onDecide, onPlace, onClose }) {
+export function WalkTalk({ client, talk, lobby, stops, people, me, canEdit, search, beforeDecide, onDecide, onPlace, onBlock = null, onClose }) {
   const [draft, putDraft] = useState(() => kept("talk", lobby.id, me)?.draft ?? ""), [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(null), [notice, setNotice] = useState(""), [acting, setActing] = useState(null); // { id, kind: "report" | "remove" }
   const end = useRef(null), field = useRef(null), id = useId();
@@ -186,9 +187,11 @@ export function WalkTalk({ client, talk, lobby, stops, people, me, canEdit, sear
             : item.state === "failed" ? <><small className="is-failed" role="alert">{item.why}</small>{!item.refused && <button type="button" className="inline-link" onClick={() => talk.again(item)}>Send again</button>}
               <button type="button" className="inline-link" onClick={() => { if (item.body) setDraft(item.body); talk.forget(item); }}>{item.body ? "Take it back" : "Dismiss"}</button></>
             : <><small>{clock.format(new Date(item.created_at))}{mine && !item.removed && items.slice(i + 1).every(next => next.author !== me) && ", sent"}</small>
-              {!item.removed && !(mine && item.status === "added") && <button type="button" className="inline-link" aria-label={mine ? "Remove this message" : `Report ${nameOf(person)}’s message`} onClick={() => setActing({ id: item.id, kind: mine ? "remove" : "report" })}>{mine ? "Remove" : "Report"}</button>}</>}
+              {!item.removed && !(mine && item.status === "added") && <button type="button" className="inline-link" aria-label={mine ? "Remove this message" : `${onBlock ? "Report or block" : "Report"} ${nameOf(person)}’s message`} onClick={() => setActing({ id: item.id, kind: mine ? "remove" : "report" })}>{mine ? "Remove" : onBlock ? "Report or block" : "Report"}</button>}</>}
         </div>
-        {acting?.id === item.id && (acting.kind === "report" ? <ReportReasons onDone={() => setActing(null)} onReport={reason => report(client, { userId: item.author, messageId: item.id, reason })}/>
+        {acting?.id === item.id && (acting.kind === "report" ? <ReportReasons onDone={() => setActing(null)} onReport={reason => report(client, { userId: item.author, messageId: item.id, reason })}
+            block={onBlock && { name: nameOf(person), text: lobby.owner === me ? "They’ll be taken off this walk, and can’t find or add you." : "You’ll leave this walk, and they can’t find or add you.",
+              run: async () => { await onBlock(item.author); await talk.load(); } }}/>
           : <ConfirmStep text="It goes for everyone on this walk." action="Remove message" busy={busy === item.id} onCancel={() => setActing(null)} onConfirm={() => run(item, () => talk.remove(item))}/>)}
       </li>;
     })}</ol></div>

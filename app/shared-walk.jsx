@@ -27,13 +27,23 @@ const factsOf = share => [`${share.stops.length} ${share.stops.length === 1 ? "s
 // harassment and private need the newer reports table (NEXT_PUBLIC_SOCIAL)
 const REASONS = [["spam", "Spam"], ["offensive", "Offensive"], ...(socialOn ? [["harassment", "Harassment"], ["private", "Someone’s private details"]] : []),
   ["unsafe", "Unsafe place"], ["other", "Something else"]];
-/** Why you're reporting it. onReport(reason) sends it; the answer replaces the reasons. */
-export function ReportReasons({ onReport, onDone }) {
+/**
+ * Why you're reporting it. onReport(reason) sends it; the answer replaces the reasons.
+ * block: { name, text, run } where this is the only way to them: someone with nothing public has no page to block them from.
+ */
+export function ReportReasons({ onReport, onDone, block = null }) {
   const [state, setState] = useState("ask"); // ask | busy | sent | failed
-  if (state === "sent") return <p className="feed-status" role="status">Thanks. We’ll take a look.</p>;
+  const [blocking, setBlocking] = useState(null); // null | "ask" | "busy" | "failed"
+  if (blocking) return <div className="share-report">
+    <ConfirmStep text={block.text} action={`Block ${block.name}`} busy={blocking === "busy"} onCancel={() => setBlocking(null)}
+      onConfirm={() => { setBlocking("busy"); block.run().then(onDone, () => setBlocking("failed")); }}/>
+    {blocking === "failed" && <p className="editor-error" role="alert">{TRY_AGAIN}</p>}</div>;
+  const blockThem = block && <button type="button" className="inline-link" onClick={() => setBlocking("ask")}>Block {block.name}</button>;
+  if (state === "sent") return <p className="feed-status" role="status">Thanks. We’ll take a look. {blockThem}</p>;
   return <div className="share-report" role="group" aria-label="Reason for the report">
     {REASONS.map(([reason, label]) => <button key={reason} type="button" className="chip" disabled={state === "busy"}
       onClick={() => { setState("busy"); onReport(reason).then(() => setState("sent"), () => setState("failed")); }}>{label}</button>)}
+    {blockThem}
     <button type="button" className="inline-link" onClick={onDone}>Cancel</button>
     {state === "failed" && <p className="editor-error" role="alert">{TRY_AGAIN}</p>}
   </div>;
@@ -66,9 +76,9 @@ function ShareMenu({ share, me, isFriend, actions, onReport }) {
 const sentence = text => `${text[0].toUpperCase()}${text.slice(1)}.`;
 /** The walk's picture: the photo with the route in its corner, else the route on the paper city. One shape either way. */
 function Picture({ share, photo, w = 400, h = 300 }) {
-  const [failed, setFailed] = useState(false);
-  if (!photo || failed) return <RoutePicture stops={share.stops} w={w} h={h}/>;
-  return <><img src={photo} alt="" onError={() => setFailed(true)} ref={image => { if (image?.complete && !image.naturalWidth) setFailed(true); }}/>
+  const [failed, setFailed] = useState(null); // the link that didn't load: a new one is tried
+  if (!photo || failed === photo) return <RoutePicture stops={share.stops} w={w} h={h}/>;
+  return <><img src={photo} alt="" onError={() => setFailed(photo)} ref={image => { if (image?.complete && !image.naturalWidth) setFailed(photo); }}/>
     <span className="share-media-route"><RouteSketch walk={{ path: [], stops: share.stops }}/></span></>;
 }
 
@@ -143,7 +153,7 @@ export function SharedWalkPage({ share, me, from, focus = null, photo = null, av
         <button type="button" aria-label={`Open ${stop.name}`} onClick={() => actions.place(stop)}><span className="stop-badge" aria-hidden="true">{i + 1}</span><strong>{stop.name}</strong><Icon name="chevronRight" size={18}/></button></li>)}</ol>
     </section>
     <Actions share={share} me={me} saved={saved} actions={actions}/>
-    {socialOn && <section ref={talk} className="share-talk" aria-label="Comments"><Comments share={share} me={me} client={client} onCount={comments => actions.changed({ ...share, comments })}/></section>}
+    {socialOn && <section ref={talk} className="share-talk" aria-label="Comments"><Comments share={share} me={me} client={client} actions={actions} onCount={comments => actions.changed({ ...share, comments })}/></section>}
     {viewing && <PhotoViewer photos={[{ src: photo, alt: `A photo from ${mine ? "your" : `${name}’s`} walk, ${share.title}` }]} thumbs={() => [hero.current?.querySelector("img")]} onClose={() => { setViewing(false); hero.current?.focus({ preventScroll: true }); }}/>}
   </PageSheet>;
 }
@@ -169,7 +179,7 @@ function EditShare({ share, client, community, onSaved, onClose }) {
   </form>;
 }
 
-function Comments({ share, me, client, onCount }) {
+function Comments({ share, me, client, actions, onCount }) {
   const [rows, setRows] = useState(null), [error, setError] = useState("");
   const [draft, putDraft] = useState(() => kept("share", share.id, me)?.draft ?? ""), [acting, setActing] = useState(null); // { id, kind: "report" | "delete" }
   const count = useRef(onCount), id = useId();
@@ -192,10 +202,13 @@ function Comments({ share, me, client, onCount }) {
 
   async function send(row) {
     setRows(old => [...(old ?? []).filter(item => item.id !== row.id), { ...row, state: "sending", why: "" }]);
-    const { state, why, ...words } = row;
+    const { state, why, refused, ...words } = row;
     keepItem("share", share.id, me, words); // until it's there, or taken back
     try { await addComment(client, share.id, row.id, row.body); dropItem("share", share.id, me, row.id); setRows(old => old.map(item => item.id === row.id ? { ...item, state: null } : item)); count.current(await load()); }
-    catch (failure) { if (isRefused(failure)) dropItem("share", share.id, me, row.id); setRows(old => old.map(item => item.id === row.id && item.state === "sending" ? { ...item, state: "failed", why: friendlyError(failure, "Didn’t send.") } : item)); }
+    catch (failure) {
+      if (isRefused(failure)) { dropItem("share", share.id, me, row.id); actions.lookAgain(share.id); } // no longer shared with you, perhaps
+      setRows(old => old.map(item => item.id === row.id && item.state === "sending" ? { ...item, state: "failed", why: friendlyError(failure, "Didn’t send."), refused: failure?.code === "42501" } : item));
+    }
   }
   function submit(event) {
     event.preventDefault();
@@ -216,13 +229,14 @@ function Comments({ share, me, client, onCount }) {
       <p><strong>{row.author === me ? "You" : row.display_name || row.username}</strong> {row.body}</p>
       <div className="comment-foot">
         {row.state === "sending" ? <small role="status">Sending…</small>
-          : row.state === "failed" ? <><small className="is-failed" role="alert">{row.why}</small><button type="button" className="inline-link" onClick={() => send(row)}>Send again</button>
+          : row.state === "failed" ? <><small className="is-failed" role="alert">{row.why}</small>{!row.refused && <button type="button" className="inline-link" onClick={() => send(row)}>Send again</button>}
             <button type="button" className="inline-link" onClick={() => { dropItem("share", share.id, me, row.id); setDraft(row.body); setRows(old => old.filter(item => item.id !== row.id)); }}>Take it back</button></>
           : <><small>{sharedDay(new Date(row.created_at).toLocaleDateString("en-CA"))}{row.edited ? ", edited" : ""}</small>
-            {row.author !== me && <button type="button" className="inline-link" onClick={() => setActing({ id: row.id, kind: "report" })}>Report</button>}
+            {row.author !== me && <button type="button" className="inline-link" onClick={() => setActing({ id: row.id, kind: "report" })}>Report or block</button>}
             {(row.author === me || share.owner === me) && <button type="button" className="inline-link" onClick={() => setActing({ id: row.id, kind: "delete" })}>Delete</button>}</>}
       </div>
-      {acting?.id === row.id && (acting.kind === "report" ? <ReportReasons onDone={() => setActing(null)} onReport={reason => report(client, { userId: row.author, commentId: row.id, reason })}/>
+      {acting?.id === row.id && (acting.kind === "report" ? <ReportReasons onDone={() => setActing(null)} onReport={reason => report(client, { userId: row.author, commentId: row.id, reason })}
+          block={{ name: row.display_name || row.username, text: "You won’t see each other’s walks, and they can’t find or add you.", run: async () => { await actions.block(row.author); count.current(await load()); } }}/>
         : <ConfirmStep text="This comment goes for everyone." action="Delete comment" onCancel={() => setActing(null)} onConfirm={() => remove(row)}/>)}
     </li>)}</ol>}
     <form className="comment-form" onSubmit={submit}>

@@ -25,7 +25,7 @@ import { UsageNotice } from "./usage";
 import { LogPage } from "./log-page";
 import { FeedPage, useSocial } from "./feed";
 import { ShareSheet } from "./share-sheet";
-import { addComment, loadFeed, loadLinkShare, otherSide, savedCopy, savedId, shareFromWalk, sharedDay, sharerName, shareToWalk, sharedWith } from "../lib/social.mjs";
+import { addComment, blockPerson, loadFeed, loadLinkShare, otherSide, savedCopy, savedId, shareFromWalk, sharedDay, sharerName, shareToWalk, sharedWith } from "../lib/social.mjs";
 import { deleteAccount } from "../lib/account.mjs";
 import { completeSharedRoute, deleteLoggedExcursion } from "../lib/log-excursion.mjs";
 import { walks as fallbackWalks, walkStats } from "./walks";
@@ -231,7 +231,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   useEffect(() => {
     if (!friendsScope) return;
     let stale = false;
-    loadFeed(client, { limit: 50 }).then(items => { if (!stale) setFriendShares(items.filter(item => item.owner !== userId)); }).catch(() => {});
+    loadFeed(client, { limit: 30 }).then(({ items }) => { if (!stale) setFriendShares(items.filter(item => item.owner !== userId)); }).catch(() => {});
     return () => { stale = true; };
   }, [friendsScope, client, userId, social.friendships]);
   const friendWalks = useMemo(() => friendShares.map(shareToWalk), [friendShares]);
@@ -1941,14 +1941,17 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     collapseSheet();
     refreshLobbies();
   }
+  const startingLobby = useRef(false); // two quick taps are one walk
   async function startLobby() {
+    if (startingLobby.current) return;
+    startingLobby.current = true;
     const { stops, dropped } = lobbyStops(walk.stops.map(asPlace));
     try {
       const row = await createLobby(client, { title: walk.title, stops });
       openLobby(row);
       setInviteOpen(true);
       setLobbyNotice(dropped ? `${dropped === 1 ? "1 stop isn’t a named place" : `${dropped} stops aren’t named places`}, so ${dropped === 1 ? "it’s" : "they’re"} left out.` : "");
-    } catch (error) { setPlanNotice(lobbyError(error)); }
+    } catch (error) { setPlanNotice(lobbyError(error)); } finally { startingLobby.current = false; }
   }
   async function walkLobby() {
     if (await createWalk()) { putLobby(null); setLobbyPeople([]); }
@@ -1957,7 +1960,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     try { await leaveLobby(client, lobby.id); keep("walk", lobby.id, lobbyMe, null); closeLobby(); } catch (error) { setLobbyNotice(lobbyError(error)); }
   }
   async function removeFromThisLobby(person) {
-    try { await removePerson(client, lobby.id, person.user_id); } catch (error) { setLobbyNotice(lobbyError(error)); }
+    try { await removePerson(client, lobby.id, person.user_id); reloadPeople(); } catch (error) { setLobbyNotice(lobbyError(error)); }
+  }
+  // from something they said: on your walk they leave it, on anyone else's you do (leave_lobbies_on_block)
+  async function blockFromTalk(id) {
+    await blockPerson(client, id);
+    void social.reload();
+    if (lobbyRef.current?.owner === lobbyMe) reloadPeople(); else closeLobby("You left that walk.");
   }
   // from the With friends list: the owner deletes the walk for everyone, anyone else leaves it (same call, leave_lobby)
   // swipe right (or the tick): the walk happened, so it joins your history and leaves the With friends list; Undo takes it back
@@ -2594,7 +2603,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onEditing={socialOn ? async (person, allowed) => { await setEditing(client, lobby.id, person.user_id, allowed); reloadPeople(); } : null}/>}
     {talkOpen && lobby && <WalkTalk client={client} talk={talk} lobby={lobby} stops={draftPlaces} people={lobbyPeople} me={lobbyMe} canEdit={canEditLobby}
       search={{ nearby: draftNearby, places: suggestData.places, canSearchGoogle: googleMapsConfigured, resolve: placeToSuggest }}
-      beforeDecide={flushLobby} onDecide={row => { if (Number(row?.version) > Number(lobbyRef.current?.version)) takeIn(row); }}
+      beforeDecide={flushLobby} onBlock={signedIn ? blockFromTalk : null} onDecide={row => { if (Number(row?.version) > Number(lobbyRef.current?.version)) takeIn(row); }}
       onPlace={place => setPlaceProfile({ placeId: place.placeId, fallback: { name: place.name, point: place.point, address: "" } })} onClose={() => setTalkOpen(false)}/>}
     {joinToken && <JoinSheet client={client} token={joinToken} session={lobbySession} onClose={() => setJoinToken(null)}
       onJoined={row => { setJoinToken(null); openLobby(row); }}/>}

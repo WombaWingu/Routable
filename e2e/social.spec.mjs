@@ -1,43 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { test, expect, PAGE_NOW } from "./test.mjs";
-import { socialDb } from "./social-db.mjs";
-import { ids } from "../supabase/tests/pglite.mjs";
+import { ANA, BACK_BAY, BEN, CY, dialog, expect, nav, NORTH_END, openFeed, openTalk, phone, planned, shot, test, town, wake } from "./social-town.mjs";
 
 // The Feed, people's pages, comments and the conversation on a walk, as separate accounts on separate phones, over the
-// real migrations. Ana and Ben are friends; Cy is a stranger to both. SHOTS=<folder> keeps pictures of what was tested.
-const { A: ANA, B: BEN } = ids, CY = "00000000-0000-4000-8000-00000000000c";
-const place = (placeId, name, lat, lng) => ({ placeId, name, point: [lat, lng] });
-const NORTH_END = [place("ChIJ-pastry", "Modern Pastry", 42.3632, -71.0546), place("ChIJ-church", "Old North Church", 42.3663, -71.0544), place("ChIJ-hill", "Copp’s Hill Terrace", 42.3676, -71.0561)];
-const BACK_BAY = [place("ChIJ-library", "Boston Public Library", 42.3493, -71.0782), place("ChIJ-garden", "Public Garden", 42.3541, -71.0704)];
-
-const shot = async (page, name) => { if (process.env.SHOTS) { await page.waitForTimeout(450); await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); } };
-const wake = page => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // coming back to the tab asks again
-const nav = (page, name) => page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name });
-const dialog = (page, name) => page.getByRole("dialog", { name, exact: true });
-
-let contexts = [];
-test.afterEach(async () => { await Promise.all(contexts.map(context => context.close())); contexts = []; });
-/** A phone of their own, signed in as `id`. */
-async function phone(browser, sb, id, options = {}) {
-  const context = await browser.newContext({ ...test.info().project.use, ...options });
-  contexts.push(context);
-  const page = await context.newPage();
-  await page.clock.setFixedTime(PAGE_NOW);
-  await page.route(/^https:\/\/(tile\.openstreetmap\.org|basemaps\.cartocdn\.com)\//, route => route.abort());
-  const net = await sb.open(page, id);
-  await page.goto("/");
-  await expect(nav(page, /^Feed/)).toBeVisible();
-  return { page, ...net };
-}
-async function town(options) {
-  const sb = await socialDb(options);
-  await sb.db.query("update public.profiles set display_name = 'Ana' where id = $1", [ANA]);
-  await sb.db.query("update public.profiles set display_name = 'Ben' where id = $1", [BEN]);
-  await sb.person(CY, "Cy", "cy_c");
-  await sb.friends(ANA, BEN);
-  return sb;
-}
-const openFeed = async page => { await nav(page, /^Feed/).click(); await expect(dialog(page, "Feed")).toBeVisible(); };
+// real migrations (e2e/social-town.mjs).
 
 test("friends and everyone are two different feeds, and each shows only what it may", async ({ browser }) => {
   const sb = await town();
@@ -203,23 +168,6 @@ test("with Community closed there is no way to share with everyone, and no empty
   await dialog(page, "Mine").getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("radio", { name: /^Everyone/ })).toHaveCount(0);
 });
-
-/** Ana's walk with Ben in it; Ben may talk and suggest, not change. */
-async function planned(sb, { ownerOnly = true } = {}) {
-  const id = (await sb.as(ANA, "select (public.create_lobby($1, null, $2)).id", ["Saturday in the North End", JSON.stringify(NORTH_END.slice(0, 2))])).rows[0].id;
-  await sb.as(ANA, "select public.invite_to_lobby($1, $2)", [id, BEN]);
-  await sb.as(BEN, "select public.accept_lobby_invite($1)", [id]);
-  if (ownerOnly) await sb.as(ANA, "select public.set_lobby_editing($1, $2, false)", [id, BEN]);
-  return id;
-}
-async function openTalk(page) {
-  const start = page.getByRole("button", { name: "See the walks" });
-  if (await start.isVisible()) await start.click();
-  await page.locator(".with-friends-open").first().click();
-  await page.locator(".talk-open").click();
-  await expect(dialog(page, "Saturday in the North End")).toBeVisible();
-  return dialog(page, "Saturday in the North End");
-}
 
 test("planning together: talk, suggest a place, and the one who may change the walk adds it", async ({ browser }) => {
   const sb = await town(), id = await planned(sb);

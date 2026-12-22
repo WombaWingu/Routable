@@ -59,7 +59,7 @@ export function FindFriends({ client, me, social, act, onlyRequests = false, ava
       onAdd={() => run(person.id, () => acceptFriend(client, me, person.id))}
       onCancel={() => run(person.id, () => endFriendship(client, me, person.id))}/>)}</ul>
   </>;
-  if (onlyRequests) return requests ? <section className="find-friends friend-requests" aria-label="Friend requests">{requests}
+  if (onlyRequests) return requests || error ? <section className="find-friends friend-requests" aria-label="Friend requests">{requests}
     {error && <p className="editor-error" role="alert">{error}</p>}</section> : null;
 
   return <section className="find-friends" aria-label="Friends">

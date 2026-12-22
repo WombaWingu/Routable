@@ -14,17 +14,20 @@ const nameOf = person => person.display_name?.trim() || person.username || "Gues
 export function LobbyBar({ lobby, people, me, now, notice, onRetry = null, onInvite, onLeave, onRemove, talkSlot = null }) {
   const owner = lobby.owner === me;
   const edited = editedLine(lobby, people, me, now);
-  const [ending, setEnding] = useState(false);
+  const [ending, setEnding] = useState(false), [removing, setRemoving] = useState(null); // the person whose Remove is asking first
   const leaveButton = useRef(null);
   // the names are the chips; the one-line summary is what a screen reader hears first
   return <section className="lobby-bar" aria-label={`Editing with friends: ${memberLine(people, me)}`}>
     <ul className="lobby-people">
       {people.map(person => <li key={person.user_id} className={person.status === "invited" ? "is-invited" : ""}>
         <span>{person.user_id === me ? "You" : nameOf(person)}{person.status === "invited" && <small> · invited</small>}</span>
-        {owner && person.user_id !== me && <button type="button" aria-label={`Remove ${nameOf(person)}`} onClick={() => onRemove(person)}>
+        {owner && person.user_id !== me && <button type="button" aria-label={`Remove ${nameOf(person)}`} onClick={() => setRemoving(person)}>
           <Icon name="close" size={14}/></button>}
       </li>)}
     </ul>
+    {removing && people.some(person => person.user_id === removing.user_id) && <ConfirmStep action={`Remove ${nameOf(removing)}`}
+      text={`They won’t see this walk or its conversation${removing.username ? ". Only you can invite them back." : ", and can’t join it again."}`}
+      onConfirm={() => { setRemoving(null); onRemove(removing); }} onCancel={() => setRemoving(null)}/>}
     {talkSlot}
     {edited && <p className="lobby-edited">{edited}</p>}
     <p className="lobby-notice" role="status">{notice}{onRetry && <> <button type="button" className="inline-link" onClick={onRetry}>Try again</button></>}</p>

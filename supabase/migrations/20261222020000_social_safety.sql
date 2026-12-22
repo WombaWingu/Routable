@@ -174,7 +174,7 @@ begin
   if private.lobby_status(target, me) = 'joined' then return target; end if;
   if private.blocked_in_lobby(target, me) then perform private.lobby_denied('You can''t join this walk.'); end if;
   if exists (select 1 from private.lobby_removed r where r.lobby_id = target and r.user_id = me) then
-    perform private.lobby_denied('You were taken off this walk. The person who started it can invite you back.');
+    perform private.lobby_denied('You were taken off this walk. Ask the person who started it.');
   end if;
   if private.lobby_status(target, me) = 'invited' then
     update public.lobby_members set status = 'joined' where lobby_id = target and user_id = me;

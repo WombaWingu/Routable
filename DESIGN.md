@@ -146,6 +146,8 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
 - **The one reaction is "I'd walk this": it says something about the walk, not the person. Counts are shown plain and never compared, ranked or announced.**
 - **An empty Feed says it's empty and names the one thing to do. Never sample walks passed off as people's.**
 - **Someone else's page is made from what they've shared with you. When you can't see it, it's "This page isn't available", whatever the reason, so a block can't be read from it.**
+- **The same for a walk that's gone while you had it open: "This walk isn't available". It never just vanishes from under you, unless you're the one who took it away.**
+- **Wherever a stranger's words can reach you (a comment, a message on a walk), "Report or block" is beside them. They may have no page to block them from. Blocking and taking someone off a walk ask first, and say what happens to the walk.**
 - **Who can see a walk is always written in words where it's shared and on the walk itself. Private is the starting choice; Everyone is never preselected.**
 - **In a walk's conversation the stops stay in sight above the messages. A suggested place has a dashed edge and says who suggested it; once added it has a solid edge, a check and its stop number. The two never look alike.**
 - **What you send shows at once and says what became of it: "Sending…", then "sent" on your latest, or why it didn't go with "Send again" beside it. Something refused offers no second try.**
