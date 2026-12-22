@@ -249,3 +249,26 @@ for (const reducedMotion of ["no-preference", "reduce"]) test(`the menu on a wal
   await expect(page.locator(".share-card")).toHaveCount(1);
   expect((await sb.db.query("select count(*)::int as n from public.blocks")).rows[0].n).toBe(1);
 });
+
+test("the page reloaded while a message is on its way: it arrives once, whether or not it had got there", async ({ browser }) => {
+  const sb = await town(); await planned(sb);
+  const { page, flags } = await phone(browser, sb, BEN), said = async () => (await sb.db.query("select body from public.lobby_messages order by created_at")).rows.map(row => row.body);
+  let talk = await openTalk(page);
+  // it got there, but the page went before the answer came
+  flags.lateAnswer = 4000;
+  await talk.getByLabel("Message").fill("At ten?"); await talk.getByLabel("Message").press("Enter");
+  await expect.poll(said).toEqual(["At ten?"]);
+  await page.reload(); flags.lateAnswer = 0;
+  talk = await openTalk(page);
+  await expect(talk.locator(".talk li")).toHaveCount(1);
+  await wake(page); await page.waitForTimeout(500);
+  await expect(talk.locator(".talk li")).toHaveCount(1); expect(await said()).toEqual(["At ten?"]);
+  // it hadn't: the reload has to send it
+  flags.offline = true;
+  const box = talk.getByRole("textbox", { name: "Message" });
+  await box.fill("Or eleven"); await box.press("Enter");
+  await expect(talk.locator(".talk li").last()).toHaveAttribute("data-state", "failed");
+  flags.offline = false;
+  await page.reload();
+  await expect.poll(said).toEqual(["At ten?", "Or eleven"]);
+});

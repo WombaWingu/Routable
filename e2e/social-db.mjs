@@ -106,9 +106,10 @@ export async function socialDb({ community = true } = {}) {
     return [405, null];
   }
 
-  /** Answer this page's requests as `id`. flags.offline: every request drops, as with no signal. flags.failWrites: only changes do. */
+  /** Answer this page's requests as `id`. flags.offline: every request drops, as with no signal. flags.failWrites: only changes do.
+   *  flags.lateAnswer: the change is made at once and its answer comes that many ms later. */
   async function open(page, id) {
-    const log = [], flags = { offline: false, slow: 0, failWrites: false };
+    const log = [], flags = { offline: false, slow: 0, failWrites: false, lateAnswer: 0 };
     await page.addInitScript(([key, session]) => {
       if (sessionStorage.getItem("seeded")) return;
       sessionStorage.setItem("seeded", "1");
@@ -136,7 +137,8 @@ export async function socialDb({ community = true } = {}) {
       try {
         const single = (request.headers().accept ?? "").includes("vnd.pgrst.object"), prefer = request.headers().prefer ?? "";
         const [status, answer] = path.startsWith("/rest/v1/rpc/") ? await rpc(id, name, body) : await rest(id, name, { method, params: url.searchParams, body, single, prefer });
-        return json(status, answer);
+        if (flags.lateAnswer && method !== "GET") await new Promise(done => setTimeout(done, flags.lateAnswer));
+        return await json(status, answer).catch(() => {}); // the page may have gone while it waited
       } catch (error) {
         return json({ 42501: 403, 23505: 409 }[error.code] ?? 400, { code: error.code, message: error.message });
       }
