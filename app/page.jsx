@@ -168,6 +168,7 @@ export default function Home() {
 }
 
 const LOADING_WALKS = "Loading premade walks…";
+const hereForNow = () => `Saved ${keptHere()}. Couldn’t reach your account yet.`; // the finish card's words
 // The address this page loaded is one the app wrote (its history entries carry { routable: true }, and keep it through a
 // reload), not a link from someone: read once, before the app pushes any entry of its own.
 const ownAddressAtLoad = typeof window !== "undefined" && window.history.state?.routable === true;
@@ -2233,7 +2234,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         // the row is an extra: the walk is kept without it, and a row made after we stopped waiting is taken back
         Promise.resolve(row.id).then(id => deleteSavedOuting(client, { outingId: id })).catch(() => {});
         row.id = null;
-        if (signedIn) notice = `Saved ${keptHere()}. Couldn’t reach your account yet.`; // the finish card's words; it goes up by itself
+        if (signedIn) notice = hereForNow(); // it goes up by itself
       } finally {
         setSavingOuting(false);
       }
@@ -2578,7 +2579,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             linkNote={linkNotice || null}
             walkedNote={tookWalk ? [`You walked this ${walkedOn(tookWalk.completedAt)}`, endedAs(tookWalk) ?? (Number.isFinite(tookWalk.miles) && `${tookWalk.miles} mi`)].filter(Boolean).join(" · ") : null}
             notices={<>
-                {planNotice && <p className="plan-notice" role="status"><Icon name="check" size={16}/>{planNotice}</p>}
+                {planNotice && <p className="plan-notice" role="status"><Icon name="check" size={16}/>{
+                  signedIn && ["offline", "failed"].includes(saved.whereIs()) ? planNotice.replace("Walk saved.", hereForNow()) : planNotice}</p>}
                 {shareButton}
 
                 {walk.warnings?.length > 0 && <p className="route-warning">{walk.warnings.join(" ")}</p>}

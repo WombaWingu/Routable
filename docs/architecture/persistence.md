@@ -51,7 +51,7 @@ A guest has the browser half. Starting, saving and logging also write under a ra
 2. **Safari may clear a site's storage after 7 days without a visit.** Guests in Safari are told. An account is the fix.
 3. **Two tabs walking at once** share one walk in progress: the last one to move wins. Rare, and both walks' finishes are kept.
 4. **Log a past walk** needs a signal, and its half-filled form goes with the tab.
-5. **On a weak signal, before the session answers,** the guest view shows the walks of the account whose session this browser holds. They're that person's own. Once the session is gone, they're set aside.
+5. **On a weak signal, before the session answers,** the guest view shows the walks of the account whose session this browser holds. They're that person's own. If the session turns out to be gone, they're set aside the next time the app opens, not on the spot.
 6. **Settings says "your walks are on every phone you sign in on"** without saying that photos from the way aren't. The words are for the founder to choose.
 7. **Signing out drops an edit left open and a comment half typed**, without a question. A comment or a change that was sent and never arrived is named.
 8. **Row mode keeps the last 500 deletions.** Past that, a phone that's been away since could bring one back.

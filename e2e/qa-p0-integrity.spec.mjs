@@ -425,6 +425,25 @@ test.describe("save and delete, signed in", () => {
     await expect.poll(inAccount, { timeout: 15_000 }).toBe(1);
   });
 
+  // a place without an id of its own has no row on the server, so it's the history's save that finds the account can't be reached
+  test("a walk with a dropped pin stops saying Walk saved when it can't reach the account", async ({ page }) => {
+    const walk = { id: "custom:1", title: "By the water", area: "Your walk", category: "Custom walk", symbol: "route", outingId: null, description: "x",
+      stops: [{ id: "a", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] }, { id: "g", placeId: "pg", name: "Public Garden", point: [42.3541, -71.0704] },
+        { id: "b", placeId: null, name: "Dropped pin", point: [42.3657, -71.0526] }],
+      path: [[42.3601, -71.0505], [42.3541, -71.0704], [42.3657, -71.0526]] };
+    const sb = await signIn(page, { profile: { customWalks: [walk] } });
+    await page.goto("/");
+    await page.getByRole("button", { name: /^By the water Your walk/ }).click();
+    sb.flags.failRest = true;
+    await modifyAndSave(page);
+    expect(await customWalks(page)).toHaveLength(2);
+    await expect(page.locator(".plan-notice")).toHaveText(/^Saved (in this browser|on this phone)\. Couldn’t reach your account yet\./, { timeout: 20_000 }); // three tries
+    sb.flags.failRest = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect.poll(() => sb.db.profile_state.flatMap(row => row.data.customWalks ?? []).length, { timeout: 15_000 }).toBe(2);
+    await expect(page.locator(".plan-notice")).toHaveText("Walk saved."); // and now it is
+  });
+
   test("deleting a walk kept on this device only sends no request", async ({ page }) => {
     const walk = { id: "custom:1", title: "Kept here", area: "Your walk", category: "Custom walk", symbol: "route", outingId: null,
       description: "x", stops: [{ id: "a", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] }, { id: "b", placeId: "pb", name: "Paul Revere Mall", point: [42.3657, -71.0526] }],
