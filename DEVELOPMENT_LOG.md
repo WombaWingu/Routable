@@ -37,6 +37,17 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 - **Tests first:** 18 in `e2e/answer.spec.mjs` (every control on nine screens has the press in its own transition; four kinds held down; both Less motion settings; a disabled one stays still), 5 in `e2e/answer.social.spec.mjs`, 8 in `e2e/motion-helper.spec.mjs`. 23 of the 26 that could fail on the old code did, and the 5 for friends. For the sheets 12 in `e2e/sheets.spec.mjs` and 4 with friends, for photos 2 on the live map's side, for search 5, for the heart 6, for Me 1: 27 of these 30 fail on the code before them; the others guard what was already right.
 - **Every control pressed,** 53 kinds, 357 controls on nine screens, by day, at night, with Less motion and both: none that does nothing, none without easing, no words under 4.5:1.
 
+### Op (feat/motion, the whole suite) · 2026-12-22 · Six tests that stopped, and what each one meant
+
+**Asked:** testing at every checkpoint. The whole browser suite on the review's commit (`eddd4f2`): 736 of 742 passed. Each of the six was reproduced before anything was changed.
+
+- **A fault people have today, on ontheway.one too: ending a walk before its first stop made the page jump** about 700 px and hid the note that offers Resume. The question's clean-up gave the focus to a button far down the page, and the browser scrolled to it. The suite's old fixed clock had hidden it. Now you're back at the top of the walk, on its name, with Resume above it. It is mended on this branch only.
+- **An older race:** opening a past walk from Me sometimes left the focus nowhere (17 of 24 times on a busy machine), because it was handed over one frame later, now and then before the new page was there. It now goes along in the same step: 30 of 30.
+- **Two of my own making:** after deleting a walk of yours the focus no longer reached the list's heading. One rule now, for every way there: a walk's name, the list's heading, or the sheet in the editor.
+- **Two were the tests':** one asked for the tab bar in the frame before it came back; one expected a photo that development's limit of ten per tab hadn't asked for.
+- **Tests:** unit 869 of 869 and 7 of 7. The whole browser suite, headless Chromium with mock data: 741 of 742. The one that failed, `durability` "your account is slow to answer", waits for a button on the sign-in screen while that screen's 3D scene starts, and my own test runs were taking the machine's time: the button was there, the page was too busy to answer within ten seconds. Alone it passes 15 of 15. Each mended cause was repeated: the past walk's page 30 of 30 (17 of 24 failed before), the card photos 20 of 20, the focus after a delete and the two Backs in `release-matrix` every time.
+- **Not checked:** a real phone, a screen reader. **Class:** developed, on `feat/motion`; not deployed. **Undo:** revert the commit.
+
 ### Op (feat/motion, phase 0's review) · 2026-12-22 · What the independent reviewer found, mended
 
 **Asked:** "Implement the phases incrementally, with appropriate testing, independent review and Git checkpoints." The reviewer (`routable-critical-reviewer`, fresh context, given the requirement and the commits, not our reasons) looked at phase 0, `bff8ab6..97ba976`.

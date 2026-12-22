@@ -427,15 +427,19 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const tookWalk = loggedWalk ? null : selectedCompletion; // what this page's delete takes out of your history, if not the walk itself
   const recordId = tookWalk?.id ?? walk?.id ?? null;
   // B2: a past walk opened from its record, and its walk is here now (the walks were still loading): on to its own page,
-  // as the same past walk. Focus goes along when it was on that view.
+  // as the same past walk. Focus goes along when it was on that view, once the new page is there: a frame later may be sooner.
   const pastWalkArrived = view === "past" && allWalks.some(item => item.id === selectedCompletion?.walkId);
+  const focusGoesAlong = useRef(false);
   useEffect(() => {
     if (!pastWalkArrived) return;
-    const focused = sheet.current?.contains(document.activeElement);
+    focusGoesAlong.current = sheet.current?.contains(document.activeElement);
     setSelectedWalkId(selectedCompletion.walkId);
     setView("detail");
-    if (focused) requestAnimationFrame(() => document.querySelector("#walk-title")?.focus({ preventScroll: true }));
   }, [pastWalkArrived]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (focusGoesAlong.current) document.querySelector("#walk-title")?.focus({ preventScroll: true });
+    focusGoesAlong.current = false;
+  }, [view]);
   const stats = walk ? walkStats(walk) : null;
   // While editing, the map shows the draft (straight lines between stops) so reordering is visible right away.
   const draftWalk = useMemo(() => {
@@ -1125,9 +1129,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     scrollSheetTo(peekY());
     sheet.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
-  // A walk's page that's gone (deleted): focus lands on the list's heading at the top of the sheet, never on the page
-  // body. No scroll: the sheet is coming to rest at peek, where that heading shows.
-  const focusList = () => requestAnimationFrame(() => document.querySelector("#what-now-title, #more-walks")?.focus({ preventScroll: true }));
   // Searching on a phone: open the sheet all the way, so results have room above the keyboard.
   function expandSheet() {
     if (!globalThis.matchMedia?.("(max-width: 899px)").matches) return;
@@ -1361,7 +1362,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const record = keepEnded(walk, snapshot, "user");
     resetWalkInteraction();
     setEnded({ ...snapshot, kept: Boolean(record) });
-    if (!record) return; // nothing to keep: back on the walk's page, with Resume
+    if (!record) return placeSheet(); // nothing to keep: back on the walk's page, with Resume
     setFinishMilestone(newOnMap(record));
     setFinishId(record.id);
     setSelectedCompletionId(record.id); // its card can delete it, as its page in Me can
@@ -1661,8 +1662,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const still = { scrollSnapAlign: "none" }; // while it travels the page mustn't rest on it
     if (shift && !reducedMotion() && !swiped()) sheet.current.animate([{ transform: `translateY(${shift}px)`, ...still }, { transform: "none", ...still }],
       { duration: DUR.large, easing: EASE.drawer });
-    // the page you came from is gone, and the focus with it. After a link or a reload nobody has touched the page yet, and the focus stays where a page starts
-    if (navigator.userActivation?.hasBeenActive) requestAnimationFrame(() => (document.querySelector("#walk-title") ?? sheet.current)?.focus({ preventScroll: true })); // the sheet is called "Edit walk" while you plan
+    // the page you came from is gone, and the focus with it: on to the new one's name. After a link or a reload nobody has touched the page yet, and the focus stays where a page starts
+    const name = view === "list" ? "#what-now-title, #more-walks" : "#walk-title";
+    if (navigator.userActivation?.hasBeenActive) requestAnimationFrame(() => (document.querySelector(name) ?? sheet.current)?.focus({ preventScroll: true })); // the sheet is called "Edit walk" while you plan
   });
   useLayoutEffect(() => {
     const from = titleFrom.current, title = document.querySelector("#walk-title");
@@ -1751,7 +1753,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     return { change, walkId: logged ? walk.id : null, text: logged ? `Deleted ${walk.title}.` : `Removed your ${walkedOn(activity.completedAt)} walk from your history.` };
   }
 
-  // Back where the walk was opened: Profile (its line takes focus there) or the list (focus on its heading, as before).
+  // Back where the walk was opened: Profile (its line takes focus there) or the list.
   function landAfterDelete(text) {
     const toProfile = returnTo.current === "profile";
     changeRoute(null);
@@ -1759,7 +1761,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     placeSheet();
     setDoneNote({ text, profile: toProfile });
     if (toProfile) setShowProfile(true);
-    else focusList();
   }
 
   async function deleteSelectedCustomWalk() {

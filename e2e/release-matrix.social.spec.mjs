@@ -68,7 +68,6 @@ test("release matrix: two friends, a stranger and a moderator, from the first re
     await refused(CY, "insert into public.share_reactions (share_id) values ($1)", [share.id]);
   });
   await ana.goBack(); // out of the walk's page, to where the tabs are
-  if (!(await nav(ana, /^Feed/).isVisible())) await ana.goBack();
   await openFeed(ana);
   const audience = async (name, says) => {
     await wake(ana);
