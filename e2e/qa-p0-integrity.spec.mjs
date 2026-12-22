@@ -1,5 +1,5 @@
-import { test, expect } from "./test.mjs";
-import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { test, expect, keptHere } from "./test.mjs";
+import { authKey, fakeSupabase, fakeUser, sessionFor, PROFILE_URL } from "./fake-supabase.mjs";
 // QA for fix/p0-integrity (2026-12-19), mocked only: mock Google, in-memory Supabase, no device, no live project.
 // Checks the branch's behaviours from the outside, at the journeys' ends. A test marked with defect() pins a defect the
 // QA report names: it passes while the defect is there and fails once it's fixed, so the fix removes the mark.
@@ -183,7 +183,7 @@ test.describe("the account's session answers after something was opened", () => 
       await app.evaluate(el => { el.dataset.guests = "1"; });
       release();
       await expect(app).not.toHaveAttribute("data-guests", "1");
-      await expect.poll(() => stored(page, "routable-profile").then(profile => profile?.owner)).toBe("acct-1");
+      await expect.poll(() => keptHere(page).then(profile => profile?.owner)).toBe("acct-1");
       expect(crashes).toEqual([]);
     } };
   }
@@ -256,7 +256,7 @@ test.describe("the account's session answers after something was opened", () => 
     await page.getByRole("button", { name: "Walk to Paul Revere Mall" }).click();
     await page.getByRole("button", { name: "I’m here" }).click();
     await page.getByRole("button", { name: "Finish the walk" }).click();
-    await expect.poll(() => stored(page, "routable-profile").then(profile => profile.completions.map(done => done.id))).toEqual([run.activityId]);
+    await expect.poll(() => keptHere(page).then(profile => profile.completions.map(done => done.id))).toEqual([run.activityId]);
     await expect.poll(() => stored(page, ACCOUNT_WALK)).toBeNull();
   });
 
@@ -315,7 +315,7 @@ test.describe("the account's session answers after something was opened", () => 
     await page.getByRole("button", { name: "Remove Public Garden" }).click();
     await save(page).click();
     await expect(page.getByText("Walk saved.")).toBeVisible();
-    expect((await stored(page, "routable-profile")).customWalks.map(walk => walk.title)).toEqual(["River and back"]);
+    expect((await keptHere(page)).customWalks.map(walk => walk.title)).toEqual(["River and back"]);
     expect(sb.db.activities.map(row => [row.user_id, row.name])).toEqual([["acct-1", "River and back"]]);
   });
 
@@ -338,7 +338,7 @@ test.describe("the account's session answers after something was opened", () => 
     await answer();
     await expect(page.getByText("Walk saved.")).toBeVisible();
     await expect(walkTitle(page)).toHaveText("River and back");
-    const [walk, ...more] = (await stored(page, "routable-profile")).customWalks;
+    const [walk, ...more] = (await keptHere(page)).customWalks;
     expect(more).toEqual([]);
     expect(sb.db.activities.map(row => row.id)).toEqual([walk.outingId]);
     await page.waitForTimeout(500);
@@ -390,7 +390,7 @@ test.describe("save and delete, signed in", () => {
     await message.waitFor();
     return message.textContent();
   }
-  const customWalks = page => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).customWalks);
+  const customWalks = page => keptHere(page).then(profile => profile.customWalks);
   const writes = sb => sb.log.filter(entry => entry.method !== "GET" && entry.path.startsWith("/rest/v1/activities"));
 
   test("Save walk on an account makes one row, says Walk saved once, and a double tap makes no second row", async ({ page }) => {

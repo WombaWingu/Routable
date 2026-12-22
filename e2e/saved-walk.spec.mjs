@@ -1,4 +1,4 @@
-import { test, expect, readable } from "./test.mjs";
+import { test, expect, readable, keptHere } from "./test.mjs";
 // X1 (re-review 2026-12-19): a walk you saved, your own version or a friend's walk saved for later, can be walked.
 // Start walk leads its bar as on any walk; Delete walk stays one tap away, with its confirm.
 
@@ -165,7 +165,7 @@ for (const [what, { done, customWalks }] of Object.entries(past)) {
     await page.getByRole("button", { name: "Remove from your history" }).click();
     await page.getByRole("button", { name: /^Remove$/ }).click();
     await expect(page.getByRole("dialog", { name: "You" })).toBeVisible(); // pass 5: back on Profile, where it was opened
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+    const stored = await keptHere(page);
     expect(stored.completions).toEqual([]);
     expect(stored.customWalks.map(walk => walk.id)).toEqual(customWalks.map(walk => walk.id)); // the walk itself stays
   });
@@ -224,7 +224,7 @@ test("a past walk says when you walked it; its confirm names that day; Remove la
   await expect(line).toBeVisible();
   await expect(line).toBeFocused();
   await expect(profile.getByRole("button", { name: "Esplanade Sunset Loop" })).toHaveCount(1); // Dec 5 stays
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+  const stored = await keptHere(page);
   expect(stored.completions.map(item => item.id)).toEqual(["done-05"]);
 });
 
@@ -274,7 +274,7 @@ test("M2: a past walk whose walk no longer exists opens from its record, and can
   await page.getByRole("button", { name: "Remove from your history" }).click();
   await page.getByRole("button", { name: /^Remove$/ }).click();
   await expect(page.getByRole("dialog", { name: "You" }).getByRole("status").filter({ hasText: "Removed your Dec 12 walk from your history." })).toBeVisible();
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+  const stored = await keptHere(page);
   expect(stored.completions).toEqual([]);
   expect(stored.removed).toContain("done-gone");
 });
@@ -323,7 +323,7 @@ test("B2: opened before the walks have loaded, a past walk moves to its own page
   await page.getByRole("button", { name: "Remove from your history" }).click();
   await page.getByRole("button", { name: /^Remove$/ }).click();
   await expect(page.getByRole("dialog", { name: "You" })).toBeVisible(); // still the walk Profile opened
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.map(item => item.id))).toEqual(["done-ft-05"]);
+  expect(await keptHere(page).then(profile => profile.completions.map(item => item.id))).toEqual(["done-ft-05"]);
 });
 
 // B3 (review of pass 5): the map behind that view zoomed to where you walked and drew the nearby catalogue walks there.

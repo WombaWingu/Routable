@@ -2,6 +2,7 @@
 // playwright.config.mjs points its own server at a fake project (e2e.supabase.invalid); requests to it, or to any
 // supabase.co host, are aborted here unless a spec answers them (e2e/fake-supabase.mjs). Google is already the mock.
 import { test as base, expect } from "@playwright/test";
+import { createItemStore } from "../lib/item-store.mjs";
 export const SUPABASE = /supabase\.(co|invalid)/;
 // the fake project playwright.config.mjs gives its server (E2E_SUPABASE_URL lets a run point at another fake)
 export const FAKE_SUPABASE_URL = process.env.E2E_SUPABASE_URL ?? "https://e2e.supabase.invalid";
@@ -48,6 +49,20 @@ export const test = base.extend({
     await use(page);
   },
 });
+/** The build under test keeps one record per walk (E2E_ITEM_SYNC=on): the same specs, asked of the way it saves. */
+export const ITEMS = process.env.E2E_ITEM_SYNC === "on";
+/** What this browser keeps for whoever is using it, in the shape the app reads, on either build. */
+export async function keptHere(page) {
+  const here = await page.evaluate(() => ({ ...localStorage }));
+  const old = JSON.parse(here["routable-profile"] ?? "null");
+  if (!ITEMS) return old ?? {};
+  const user = JSON.parse(Object.entries(here).find(([key]) => /^sb-.+-auth-token$/.test(key))?.[1] ?? "null")?.user;
+  const owner = user && !user.is_anonymous ? user.id : "guest", keys = Object.keys(here);
+  const store = createItemStore({ owner, storage: { length: keys.length, key: i => keys[i], getItem: key => here[key] ?? null } });
+  if (!store.entries().length && old) return old; // not brought over yet
+  const removed = store.entries().filter(([, record]) => record.d).map(([key]) => key.replace(/^(walk|custom|event):/, "")); // as the one row names them
+  return { ...store.load().view, removed, ...(owner !== "guest" && { owner }) };
+}
 /** Whether an element's words can be read where they are: on screen, with nothing (the tab bar, say) over either end. */
 export const readable = locator => locator.evaluate(el => {
   const range = document.createRange();

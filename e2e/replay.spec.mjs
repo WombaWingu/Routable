@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { PAGE_NOW, SUPABASE, test, expect } from "./test.mjs";
-import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { PAGE_NOW, SUPABASE, test, expect, keptHere } from "./test.mjs";
+import { authKey, fakeSupabase, fakeUser, sessionFor, asksForProfile } from "./fake-supabase.mjs";
 
 // Journey Replay: a finished walk plays back from its planned route, stops and photos (lib/replay.mjs). Guest data only.
 async function walkAll(page) {
@@ -155,7 +155,7 @@ async function signedIn(page, id, name) {
 test("a walk shared with friends replays in a friend's Feed from the share alone", async ({ page, browser }) => {
   const pat = await signedIn(page, "acct-1", "Pat");
   await page.goto("/?walk=esplanade-sunset-loop");
-  await expect.poll(() => pat.log.some(entry => entry.method === "GET" && entry.path === "/rest/v1/profile_state")).toBe(true);
+  await expect.poll(() => pat.log.some(asksForProfile)).toBe(true);
   await page.getByRole("button", { name: "Start walk" }).click();
   await page.getByRole("button", { name: /^I’m here$/ }).click(); // at the first stop; skip the second
   await page.getByRole("button", { name: /^Walk to / }).click();
@@ -169,10 +169,7 @@ test("a walk shared with friends replays in a friend's Feed from the share alone
     if (await finish.isVisible()) { await finish.click(); break; }
     await page.getByRole("button", { name: /^Walk to / }).click();
   }
-  const skipped = await page.evaluate(() => {
-    const done = JSON.parse(localStorage.getItem("routable-profile")).completions.at(-1);
-    return { walked: done.walked.map(stop => stop.name), id: done.id };
-  });
+  const done = (await keptHere(page)).completions.at(-1), skipped = { walked: done.walked.map(stop => stop.name), id: done.id };
   await page.locator("#sheet").getByRole("button", { name: "Share with friends" }).click();
   const sheet = page.getByRole("dialog", { name: "Share this walk" });
   await sheet.getByRole("radio", { name: /^Friends Friends see/ }).check();

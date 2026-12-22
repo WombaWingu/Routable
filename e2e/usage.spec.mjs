@@ -3,6 +3,7 @@
 // leaves the machine: every Supabase request is answered on the page.
 import AxeBuilder from "@axe-core/playwright";
 import { authKey, fakeUser, openAsAccount, sessionFor } from "./fake-supabase.mjs";
+import { keptHere } from "./test.mjs";
 import { alreadyTold, expect, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 
 test.use(usagePage);
@@ -178,7 +179,7 @@ test("AC-46: the walks themselves can't be deleted: nothing is, today's error sh
   await expect(page.locator(".settings-page [role=alert]")).toHaveText("Couldn’t delete all of your history, so some of it is still there. Try again.");
   await expect(line(page)).toHaveCount(0);
   expect(server.erases).toHaveLength(0);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.length)).toBe(1);
+  expect(await keptHere(page).then(profile => profile.completions.length)).toBe(1);
 });
 
 // ---- commit 5: Profile's "Usage data" row and its tester code (screens spec §3.2, §3.3; AC-19 to AC-35) ---------------------

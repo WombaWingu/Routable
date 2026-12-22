@@ -38,14 +38,16 @@ const SIGN_OUT_WAIT = 4000; // what isn't in the account by then is asked about,
  * a weak signal, and keeps showing their walks.
  */
 function openOwnThings(userId, { joins }) {
+  const waitingFor = userId || joins ? null : sessionHere();
   let last = storedOwner(); // the account whose copy this browser holds, from before each had its own
-  if (last && (joins || last === userId)) takeGuestThings(last); // one record each: a guest's own stay with the guest
+  if (last && (joins || last === (userId ?? waitingFor))) takeGuestThings(last); // one record each: a guest's own stay with the guest
   if (joins && last && last !== (userId ?? sessionHere())) {
     const earlier = takeBack(last);
     setAside(last, earlier ? mergeProfiles(loadProfile(), earlier.profile) : loadProfile());
     last = null;
   } else if (!last && userId && joins) takeGuestThings(userId);
-  setOwner(userId ?? (joins ? last : null));
+  setOwner(userId ?? (joins ? last : waitingFor));
+  return waitingFor;
 }
 
 /**
@@ -179,10 +181,10 @@ function useItems({ client, userId, guestName, sessionEnded = false, openedAsGue
   const running = useRef(walkingRun);
   running.current = walkingRun;
   const [saved] = useState(() => {
-    openOwnThings(userId, { joins: false });
-    const mine = createSaved({ client, userId: userId ?? null, storage, install: analytics.installId(),
-      onReset: ({ local }) => { if (!local) forgetMemories({ who: userId ?? null, keepRun: running.current() }); },
-      photos: keepPhotosOn ? { here: photosIn(userId ?? null), redraw } : null,
+    const waitingFor = openOwnThings(userId, { joins: false }), who = userId ?? waitingFor ?? null;
+    const mine = createSaved({ client: waitingFor ? null : client, userId: who, storage, install: analytics.installId(),
+      onReset: ({ local }) => { if (!local) forgetMemories({ who, keepRun: running.current() }); },
+      photos: keepPhotosOn ? { here: photosIn(who), redraw } : null,
       forgetAnalytics: event => event.resetAt ? analytics.forgetQueued(event) : null }); // our own delete does this around it
     if (guestName) mine.update({ name: guestName });
     if (openedAsGuest) mine.adopt(openedAsGuest);
@@ -213,7 +215,7 @@ function useItems({ client, userId, guestName, sessionEnded = false, openedAsGue
   };
   return {
     profile: saved.profile(), loaded: true, updateProfile: saved.update, recordWalk: saved.record,
-    accountReady: Boolean(userId) && saved.ready(), accountFailed: !saved.ready() && saved.sync.unreachable(),
+    accountReady: Boolean(userId) && saved.ready(), accountFailed: Boolean(userId) && !saved.ready() && saved.sync.unreachable(),
     whereIs: id => { const where = saved.where(id); return sessionEnded && !["synced", "full"].includes(where) ? "signed_out" : where; }, wasDeleted: saved.wasDeleted,
     retrySave: () => void saved.retry(),
     async unsaved() {
@@ -237,7 +239,7 @@ function useItems({ client, userId, guestName, sessionEnded = false, openedAsGue
     /** Photos in the account (lib/kept-photos.mjs), or null; their answer; and the ones that signing out would lose. */
     photos: saved.photos, keepPhotos: saved.keepPhotos, photosOnlyHere: () => saved.photos ? saved.photos.onlyHere() : photosHere(),
     /** One photo, { at } or { find }: from this browser, and from the account and every phone when it's there. */
-    removePhoto: photo => saved.photos ? saved.photos.remove(photo) : dropPhotos(photosIn(userId ?? null), onePhoto(photo)),
+    removePhoto: photo => saved.photos ? saved.photos.remove(photo) : dropPhotos(photosIn(saved.guest ? saved.owner : null), onePhoto(photo)),
     /** The account is about to go, and its files first: no photo may land behind them. */
     async withPhotosStill(task) {
       await within(Promise.resolve(saved.photos?.stop()), SIGN_OUT_WAIT).catch(() => {});

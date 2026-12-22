@@ -8,7 +8,7 @@ Good enough for one person with one phone. Its limits are why it's being replace
 
 ## Prepared: one record per thing (item mode)
 
-Behind `NEXT_PUBLIC_ITEM_SYNC=on` and migration `20261219190000_profile_items`. Full design: `docs/designs/2026-12-19-p0-sync-foundation.md`.
+Behind `NEXT_PUBLIC_ITEM_SYNC=on` and migration `20261219190000_profile_items`. The main browser tests run on it too: `E2E_ITEM_SYNC=on npx playwright test --project=app` (the helpers in `e2e/test.mjs` and `e2e/fake-supabase.mjs` read what's kept on either build). Full design: `docs/designs/2026-12-19-p0-sync-foundation.md`.
 
 ```
 you change something ─► lib/items.mjs      which records changed

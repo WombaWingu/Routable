@@ -4,7 +4,7 @@
 // on the page, nothing leaves the machine. Every result here is "mocked". The on-screen matrix also runs against the
 // production export (E2E_USAGE_PORT pointed at it), with the same assertions.
 import AxeBuilder from "@axe-core/playwright";
-import { authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { authKey, fakeUser, sessionFor, PROFILE_URL } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
 import { alreadyTold, expect, test, usagePage, usageServer } from "./usage.mjs";
 
@@ -460,7 +460,7 @@ test.describe("1280×800", () => {
 async function signedInUnsynced(page, id) {
   const me = fakeUser(id);
   const usage = await usageServer(page, { account: me });
-  await page.route(/\/rest\/v1\/profile_state/, route => route.request().method() === "GET" ? route.abort() : route.fallback());
+  await page.route(PROFILE_URL, route => route.request().method() === "GET" ? route.abort() : route.fallback());
   await page.addInitScript(([key, session, owner]) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
     localStorage.setItem(key, session); localStorage.setItem("rt2:analytics:told", "1");
     localStorage.setItem("routable-profile", JSON.stringify({ owner, completions: [{ id: "done-1", walkId: "esplanade-sunset-loop", title: "Esplanade Sunset Loop",
@@ -486,7 +486,7 @@ test("R3-W4 signed in while the account's history can't load: the delete opens a
 test("N5 signed in, the account's history not loaded yet: the confirm's promise matches what the delete removes", async ({ page }) => {
   await signedInUnsynced(page, "acct-r3n5");
   const accountWrites = [];
-  page.on("request", request => { if (/\/rest\/v1\/(profile_state|walk_events)/.test(request.url()) && request.method() !== "GET") accountWrites.push(`${request.method()} ${new URL(request.url()).pathname}`); });
+  page.on("request", request => { if ((PROFILE_URL.test(request.url()) || /\/rest\/v1\/(walk_events|rpc\/reset_walk_history)/.test(request.url())) && request.method() !== "GET") accountWrites.push(`${request.method()} ${new URL(request.url()).pathname}`); });
   await page.goto("/");
   await nav(page).getByRole("button", { name: "Settings" }).click();
   await page.locator(".settings-page").getByRole("button", { name: "Delete my walk history" }).click();

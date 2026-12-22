@@ -1,5 +1,5 @@
-import { test, expect } from "./test.mjs";
-import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { test, expect, ITEMS, keptHere } from "./test.mjs";
+import { authKey, fakeSupabase, fakeUser, sessionFor, cantReach } from "./fake-supabase.mjs";
 
 // A guest walks the whole thing: no account, no location, no photo.
 async function walkAll(page) {
@@ -23,13 +23,7 @@ test("a guest finishes a walk with no photo and is told it lives in this browser
 
 test("the finished walk is in history once, and survives a reload", async ({ page }) => {
   await walkAll(page);
-  const count = () => page.evaluate(() => {
-    for (let i = 0; i < localStorage.length; i++) {
-      const value = localStorage.getItem(localStorage.key(i));
-      if (value?.includes('"completions"')) return JSON.parse(value).completions.filter(item => item.walkId === "esplanade-sunset-loop").length;
-    }
-    return -1;
-  });
+  const count = () => keptHere(page).then(profile => profile.completions?.filter(item => item.walkId === "esplanade-sunset-loop").length ?? -1);
   await expect.poll(count).toBe(1);
   await page.reload();
   await expect.poll(count).toBe(1);
@@ -61,7 +55,7 @@ test("a finished walk can be deleted from Me and stays deleted after a reload", 
     if (await del.count()) await del.click();
   }
   await page.reload();
-  const left = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.length);
+  const left = await keptHere(page).then(profile => profile.completions.length);
   expect(left).toBe(0);
 });
 
@@ -78,7 +72,7 @@ test("Download my walks gives readable JSON with the walk; Delete my walk histor
     const del = you.getByRole("button", { name: /Delete/ }).filter({ visible: true }).last();
     if (await del.count()) await del.click();
   }
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.length)).toBe(0);
+  await expect.poll(() => keptHere(page).then(profile => profile.completions.length)).toBe(0);
 });
 
 test("where the walk is kept is said above the fold on a phone", async ({ page }) => {
@@ -91,17 +85,17 @@ test("where the walk is kept is said above the fold on a phone", async ({ page }
 // account…" lasts at most 3 s; while it's still trying, a calm line with nothing to tap; only once its attempts (about
 // 1 s, 4 s and 10 s) have failed, "Couldn't reach your account yet." with Try again.
 test("signed in with the account unreachable: Saving for 3 s at most, still trying with nothing to tap, then Try again", async ({ page }) => {
-  test.setTimeout(45_000);
+  test.setTimeout(ITEMS ? 90_000 : 45_000);
   const me = fakeUser("acct-1");
   await fakeSupabase(page, { account: me });
-  await page.route(/\/rest\/v1\//, route => route.abort("internetdisconnected")); // the account's data can't be reached
+  await page.route(/\/rest\/v1\//, cantReach); // the account's data can't be reached
   await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
   await walkAll(page);
   const saved = page.locator(".finish-saved");
   await expect(saved).toBeVisible();
   await expect(saved).toHaveText("Saved on this phone. Still saving to your account…", { timeout: 3500 });
   await expect(saved.getByRole("button")).toHaveCount(0); // nothing has failed yet
-  await expect(saved).toContainText("Saved on this phone. Couldn’t reach your account yet.", { timeout: 15_000 });
+  await expect(saved).toContainText("Saved on this phone. Couldn’t reach your account yet.", { timeout: ITEMS ? 45_000 : 15_000 });
   await page.unroute(/\/rest\/v1\//); // the account is back: Try again reads it and saves the walk
   await saved.getByRole("button", { name: "Try again" }).click();
   await expect(saved).toContainText("Saved to your Boston", { timeout: 6000 });
@@ -124,7 +118,7 @@ test.describe("on a computer", () => {
   test("signed in with the account unreachable: the walk is in this browser, never on this phone", async ({ page }) => {
     const me = fakeUser("acct-1");
     await fakeSupabase(page, { account: me });
-    await page.route(/\/rest\/v1\//, route => route.abort("internetdisconnected"));
+    await page.route(/\/rest\/v1\//, cantReach);
     await page.addInitScript(([key, session]) => localStorage.setItem(key, session), [authKey, JSON.stringify(sessionFor(me))]);
     await walkAll(page);
     await expect(page.locator(".finish-saved")).toHaveText("Saved in this browser. Still saving to your account…", { timeout: 6000 });

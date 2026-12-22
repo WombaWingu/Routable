@@ -1,12 +1,12 @@
-import { test, expect, PAGE_NOW } from "./test.mjs";
-import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { test, expect, ITEMS, PAGE_NOW, keptHere } from "./test.mjs";
+import { authKey, fakeSupabase, fakeUser, sessionFor, PROFILE_URL } from "./fake-supabase.mjs";
 // What a person is promised about their walks (docs/architecture/journey-data.md): a walk is kept as far as it went, it's one
 // entry however it ends, and nothing leaves this browser unsaid. Saving as production does it today: one row per account.
 test.use({ viewport: { width: 390, height: 844 } });
 
 const ESPLANADE = "esplanade-sunset-loop", HOUR = 3_600_000;
 const shoot = async (page, name) => { if (process.env.LOOK) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.LOOK}/${name}.png` }); } };
-const profile = page => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile") ?? "{}"));
+const profile = page => keptHere(page);
 const walks = async page => (await profile(page)).completions ?? [];
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const panel = page => page.getByRole("group", { name: "End the walk here" });
@@ -152,7 +152,7 @@ test("a full browser never says a walk is saved, and saves it once there's room"
   await page.evaluate(() => {
     const put = Storage.prototype.setItem;
     window.makeRoom = () => { Storage.prototype.setItem = put; };
-    Storage.prototype.setItem = function (key, value) { if (key === "routable-profile") throw new DOMException("full", "QuotaExceededError"); return put.call(this, key, value); };
+    Storage.prototype.setItem = function (key, value) { if (key === "routable-profile" || key.startsWith("rt2:guest:i:walk:")) throw new DOMException("full", "QuotaExceededError"); return put.call(this, key, value); };
   });
   await finish(page);
   const line = page.locator(".finish-saved");
@@ -189,7 +189,7 @@ test("signing out in the middle of a walk keeps it, in the account, as far as it
 test("signing out with a walk the account doesn't have names it, and keeps it until you say", async ({ page }) => {
   const sb = await account(page);
   await start(page, { stops: 1 });
-  await expect.poll(() => sb.log.some(entry => entry.path === "/rest/v1/profile_state")).toBe(true);
+  await expect.poll(() => sb.log.some(entry => PROFILE_URL.test(entry.path))).toBe(true);
   sb.flags.failRest = true;
   await end(page);
   await button(page, "Done").click();
@@ -214,7 +214,8 @@ test("signing out names a comment that never went, and keeps the walk another ta
   const sb = await account(page);
   await page.goto("/");
   await settings(page);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("routable-synced:acct-1"))).not.toBeNull(); // the account has answered
+  if (ITEMS) await expect.poll(() => page.evaluate(() => localStorage.getItem("rt2:acct-1:meta"))).toContain('"legacyImported":true'); // the account has answered
+  else await expect.poll(() => page.evaluate(() => localStorage.getItem("routable-synced:acct-1"))).not.toBeNull();
   await page.evaluate(() => {
     localStorage.setItem("routable.unsent.v1", JSON.stringify({ "share:s-1:acct-1": { draft: "", items: [{ id: "c-1", body: "See you there", created_at: "2026-12-20T10:00:00Z" }] } }));
     localStorage.setItem("routable.walkSession.v1.acct-1", JSON.stringify({ walkId: "esplanade-sunset-loop", step: 2, arrived: false, skipped: [], at: Date.now(),
@@ -247,7 +248,7 @@ test("photos are only in this browser, so signing out offers to save them first"
 test("the next account in this browser sees nothing of the last one's, whose unsaved walk is there when it's back", async ({ page }) => {
   const sb = await account(page);
   await start(page, { stops: 1 });
-  await expect.poll(() => sb.log.some(entry => entry.path === "/rest/v1/profile_state")).toBe(true);
+  await expect.poll(() => sb.log.some(entry => PROFILE_URL.test(entry.path))).toBe(true);
   sb.flags.failRest = true;
   await end(page);
   await page.evaluate(photo => localStorage.setItem("routable.walkPhotos.v1:acct-1", JSON.stringify({ x: { title: "Private", shots: [{ photo, at: "1", run: "r" }] } })), PHOTO);
@@ -288,7 +289,7 @@ const titles = (sb, id) => (sb.db.profile_state.filter(row => row.user_id === id
 test("signed in where someone else's walks are still kept, before the account answers: none of theirs shows, yours stay yours, and signing out leaves theirs", async ({ page }) => {
   const sb = await account(page, "acct-2");
   let answers = false;
-  await page.route(/\/rest\/v1\/profile_state/, route => answers || route.request().method() !== "GET" ? route.fallback() : route.abort("internetdisconnected"));
+  await page.route(PROFILE_URL, route => answers || route.request().method() !== "GET" ? route.fallback() : route.abort("internetdisconnected"));
   await page.evaluate(left => localStorage.setItem("routable-profile", JSON.stringify(left)), LEFT);
   await page.goto("/");
   await openMe(page);
@@ -336,7 +337,9 @@ test("going on as a guest where someone's account walks are still kept: none of 
   await finish(page);
   await button(page, "Done").click();
   expect((await walks(page)).map(walk => walk.title)).toEqual(["Esplanade Sunset Loop"]);
-  expect(JSON.parse(await page.evaluate(() => localStorage.getItem("routable-kept:acct-1"))).completions.map(walk => walk.title)).toEqual(["Their private walk"]);
+  const theirs = await page.evaluate(key => localStorage.getItem(key), ITEMS ? "routable-profile" : "routable-kept:acct-1"); // one record each: the old copy waits where it was, with its owner's name on it
+  expect(JSON.parse(theirs).completions.map(walk => walk.title)).toEqual(["Their private walk"]);
+  if (ITEMS) expect(JSON.parse(theirs).owner).toBe("acct-1");
 });
 
 test("opened with no signal, the account's walks arrive once it's back, with nothing to tap", async ({ page }) => {

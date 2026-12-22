@@ -2,7 +2,7 @@
 // S2, S3, C7; docs/reviews/2026-12-20-qa-analytics.md D1 to D5) and the user's decisions of 20 Dec (decision 28). On the
 // server built with usage data on, opened as ontheway.one on this machine (e2e/usage.mjs): mock Google, a fake Supabase
 // answered on the page, nothing leaves the machine.
-import { asSharedWalk, authKey, fakeUser, openAsAccount, sessionFor } from "./fake-supabase.mjs";
+import { asSharedWalk, authKey, fakeUser, openAsAccount, sessionFor, PROFILE_URL } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
 import { RULES } from "../lib/analytics-allowlist.mjs";
 import { alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
@@ -459,7 +459,7 @@ test.describe("390×844", () => {
   test("W-4: the delete funnel's scope comes from one source: signed in, before the account's history has loaded, it opens as account", async ({ page }) => {
     const me = fakeUser("acct-w4");
     const { server } = await usageServer(page, { account: me });
-    await page.route(/\/rest\/v1\/profile_state/, route => { if (route.request().method() !== "GET") return route.fallback(); });   // its history never loads
+    await page.route(PROFILE_URL, route => { if (route.request().method() !== "GET") return route.fallback(); });   // its history never loads
     await withHistory(page, me);
     await openAsAccount(page);
     await nav(page).getByRole("button", { name: "Settings" }).click();

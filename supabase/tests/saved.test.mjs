@@ -20,9 +20,9 @@ async function account() {
   return id;
 }
 /** One browser. The same `disk` again is the same browser after a reload. */
-function phone(userId, { disk = memoryStorage(), onReset, install = uuid() } = {}) {
+function phone(userId, { disk = memoryStorage(), onReset, install = uuid(), answered = true } = {}) { // answered: the session has
   const net = { up: true };
-  const client = userId ? postgrest({ user: userId, anonymous: false }) : null;
+  const client = userId && answered ? postgrest({ user: userId, anonymous: false }) : null;
   const saved = createSaved({ client, userId, storage: roomy(disk), install, onReset, timers: quiet, locks: null, win: null, doc: null,
     online: () => net.up, serverOffset: () => null });
   if (client) for (const name of ["rpc", "from"]) { // no signal: every request drops, as supabase-js answers it
@@ -199,6 +199,24 @@ test("saved as a guest while a slow sign-in was still answering: that was this a
   await late.sync();
   assert.deepEqual(late.titles(), ["Just now"]);
   assert.equal(late.saved.guestLeft().entries().length, 1);
+});
+
+test("opened before the account's session answers: your walks show, a new one waits for the account, and goes up once it answers", async () => {
+  const disk = memoryStorage(), me = await account(), before = phone(me, { disk });
+  before.saved.record(walk("From before"));
+  await before.sync();
+  const early = phone(me, { disk, answered: false }), now = walk("On a weak signal");
+  assert.deepEqual(early.titles(), ["From before"]);
+  early.saved.record(now);
+  await early.sync();
+  assert.deepEqual([early.titles().length, early.saved.where(now.id), early.saved.sync.unreachable()], [2, "offline", true]);
+  await assert.rejects(early.saved.sync.deleteHistory(), /weren’t deleted|couldn’t|Nothing/i);
+  assert.equal(early.titles().length, 2);
+  assert.equal((await inAccount(me)).length, 1);
+  const late = phone(me, { disk });
+  await late.sync();
+  assert.equal(late.saved.where(now.id), "synced");
+  assert.equal((await inAccount(me)).length, 2);
 });
 
 test("no room in this browser: the walk goes on in the account, and until it's there nothing says saved", async () => {
