@@ -15,6 +15,7 @@ import { useResolvedTheme } from "./theme";
 import { useNavigationCamera } from "./use-navigation-camera";
 import { navMapId } from "../lib/features.mjs";
 import { partOfPath } from "../lib/part-of-path.mjs";
+import { anyInView, covered, FILTERS_DONE, filtering } from "./map-math";
 import { reducedMotion, restsAt } from "./motion";
 
 // Google's logo and "Map data" line, drawn by its SDK on the map's bottom edge. app/page.jsx keeps them above the sheet.
@@ -74,7 +75,7 @@ function fitWalks({ map, maps }, walks) {
   }
   const wide = map.getDiv().clientWidth >= 900;
   map.fitBounds(bounds, wide ? { top: 100, left: 450, right: 80, bottom: 60 }
-    : { top: 120, left: 40, right: 70, bottom: bottomInset(map, 120) });
+    : { top: 120, left: 40, right: 70, bottom: bottomInset(map, 120, covered(0).bottom || undefined) });
   // On a phone downtown is wider than the screen (MIT to East Boston): stay at city level, centered on it.
   if (browsing) maps.event.addListenerOnce(map, "idle", () => { if (map.getZoom() < BROWSE_MIN_ZOOM) map.setZoom(BROWSE_MIN_ZOOM); });
 }
@@ -92,8 +93,15 @@ function sheetInset(map) {
 
 // The bottom margin for a fit: clear of the sheet, but always leaving at least 120 px of map between the margins.
 // With the sheet pulled to full height the raw inset is taller than the map, and fitBounds then shows a blank map.
-function bottomInset(map, top) {
-  return Math.max(40, Math.min(40 + sheetInset(map), map.getDiv().clientHeight - top - 120));
+// `most`: what the sheet covers once it's down again, for a list it was pulled up over.
+function bottomInset(map, top, most = Infinity) {
+  return Math.max(40, Math.min(40 + Math.min(sheetInset(map), most), map.getDiv().clientHeight - top - 120));
+}
+
+// Whether any of these walks shows on the part of the map people see with the sheet at rest.
+function anySeen({ map }, walks) {
+  const { clientWidth: width, clientHeight: height } = map.getDiv(), { lat, lng } = map.getCenter().toJSON();
+  return anyInView(walks, { center: [lat, lng], zoom: map.getZoom(), width, height }, covered(width));
 }
 
 // How far down the turn-by-turn banner reaches over the map, so framing a stretch keeps it below the banner.
@@ -792,6 +800,15 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
 
   const lastPalette = useRef(palette);
   const framed = useRef([]); // the walks the camera was last set for
+  const settled = useRef(false); // the list's first walks have been framed
+  const wasListed = useRef(false);
+  // Done choosing filters, and none of the walks left can be seen: one move brings them in.
+  useEffect(() => {
+    if (!context || !listShown) return;
+    const look = () => { if (framed.current.length && !anySeen(context, framed.current)) fitWalks(context, framed.current); };
+    window.addEventListener(FILTERS_DONE, look);
+    return () => window.removeEventListener(FILTERS_DONE, look);
+  }, [context, listShown]);
   useEffect(() => {
     if (!context) return;
     const { map, maps } = context;
@@ -799,7 +816,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     const recolorOnly = lastPalette.current !== palette;
     lastPalette.current = palette;
     const wasActive = previousActiveWalk.current;
-    const leavingWalk = Boolean(wasActive) && !activeWalkId;
+    const stayed = listShown && wasListed.current, cameBack = listShown && !wasListed.current; // from a walk, or from directions
+    wasListed.current = listShown;
     // A walk with legs by T or bike has its walking pieces in `paths`; the ridden legs are drawn from their routes.
     const lines = walks.flatMap(item => (item.paths ?? [item.path]).flatMap(piece => {
       const path = piece.map(mapPoint);
@@ -841,15 +859,16 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     const last = framed.current, same = wasActive === activeWalkId && walks.length === last.length
       && walks.every((item, i) => item.id === last[i].id && item.path === last[i].path && item.paths === last[i].paths);
     framed.current = walks;
-    if (recolorOnly || same) {
-      // keep the frame
-    } else if (leavingWalk && browseView.current) {
+    if (recolorOnly || same || (stayed && settled.current && (filtering() || anySeen(context, walks)))) {
+      // keep the frame: a list that changed (filters, a search, friends' walks arriving) leaves the map where you left it
+      // for as long as it shows one of the walks
+    } else if (cameBack && browseView.current) {
       map.setCenter(browseView.current.center);
       map.setZoom(browseView.current.zoom);
       putBack.current = true;
     } else {
       putBack.current = false;
-      if (listShown && walks.length) browseView.current = null; // the list shows other walks, and the kept view isn't theirs
+      if (listShown && walks.length) { browseView.current = null; settled.current = true; } // the list shows other walks, and the kept view isn't theirs
       fitWalks(context, walks);
     }
     previousActiveWalk.current = activeWalkId;

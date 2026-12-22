@@ -46,6 +46,19 @@ export async function tap(what) {
   await what.page().touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
 }
 
+/** A finger that goes down, moves and lifts when you say. Playwright only taps. */
+export async function finger(page) {
+  const phone = await page.context().newCDPSession(page), send = (type, ...touchPoints) => phone.send("Input.dispatchTouchEvent", { type, touchPoints });
+  return { down: (x, y) => send("touchStart", { x, y }), move: (x, y) => send("touchMove", { x, y }), up: () => send("touchEnd") };
+}
+
+/** Plays every movement at a tenth of its speed, so a busy machine can still catch one halfway. */
+export async function slowly(page, playbackRate = .1) {
+  const inspector = await page.context().newCDPSession(page);
+  await inspector.send("Animation.enable");
+  await inspector.send("Animation.setPlaybackRate", { playbackRate });
+}
+
 export const button = (page, name) => page.getByRole("button", { name, exact: true });
 export const tab = (page, name) => page.locator(".bottom-nav button", { hasText: name });
 

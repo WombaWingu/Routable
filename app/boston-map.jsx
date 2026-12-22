@@ -5,7 +5,7 @@ import { useResolvedTheme } from "./theme";
 import { restsAt } from "./motion";
 import { ICON_PATHS, POPULAR_ROUTE_HALOS, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, isRealPark, minZoomFor, placesForView } from "../lib/nearby-places.mjs";
-import { clamp, fitRoute, MAX_ZOOM, MIN_ZOOM, project, tileLayout, unproject } from "./map-math";
+import { anyInView, clamp, covered, FILTERS_DONE, filtering, fitRoute, MAX_ZOOM, MIN_ZOOM, project, tileLayout, unproject } from "./map-math";
 
 const baseURL = "https://basemaps.cartocdn.com/rastertiles/voyager";
 const osmURL = "https://tile.openstreetmap.org";
@@ -63,14 +63,22 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     return () => observer.disconnect();
   }, []);
 
+  const [filtered, setFiltered] = useState(0);
+  useEffect(() => {
+    const done = () => setFiltered(count => count + 1);
+    window.addEventListener(FILTERS_DONE, done);
+    return () => window.removeEventListener(FILTERS_DONE, done);
+  }, []);
   useEffect(() => {
     const fitKey = walks.map(item => item.id).sort().join("|");
     const path = walks.flatMap(item => item.path);
     if (size.width && path.length && lastFit.current !== fitKey) {
+      const listChanged = lastFit.current && !activeWalkId && !previousActiveWalk.current;
+      if (listChanged && filtering()) return; // looked at again when they're done
       lastFit.current = fitKey;
-      setView(fitRoute(path, size));
+      if (!listChanged || !anyInView(walks, { ...view, ...size }, covered(size.width))) setView(fitRoute(path, size));
     }
-  }, [size, walks]);
+  }, [size, walks, filtered]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new list moves the map
 
   // A stretch to frame (the leg you're walking, a stop and the next): fit it into the part of the map the turn banner
   // and the sheet leave clear, like the Google map does.

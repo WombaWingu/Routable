@@ -527,6 +527,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setShowProfile(page === "profile"); setShowFeed(page === "feed"); setShowSettings(page === "settings"); setShowLog(page === "log");
   }, []);
   const openPage = showLog ? "log" : showProfile ? "profile" : showFeed ? "feed" : showSettings ? "settings" : null;
+  // The tab under a finger is on at once, before its page is ready: an attribute, not state, so the page isn't rendered
+  // twice. It goes when the page has changed, when the finger leaves, or when no click followed after all.
+  const tabBar = useRef(null), noClick = useRef(0);
+  const untouch = () => { clearTimeout(noClick.current); tabBar.current?.querySelector("[data-touched]")?.removeAttribute("data-touched"); };
+  const tabAt = event => document.elementFromPoint(event.clientX, event.clientY)?.closest(".bottom-nav-button");
+  useLayoutEffect(untouch, [openPage]);
   const closeProfile = useCallback(() => setShowProfile(false), []);
   const closeSettings = useCallback(() => setShowSettings(false), []);
   const [usageOpen, setUsageOpen] = useState(false); // Settings opened from the first-launch line: its row opens
@@ -2815,7 +2821,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     })()}
     <div hidden={!showLog}>{logOpened.current && <LogPage visible={showLog} sharedRoutes={sharedRoutes} onLog={logPreviousExcursion}
       onClose={() => showPage("profile")}/>}</div>
-    <nav className="bottom-nav" aria-label="Primary navigation">
+    <nav ref={tabBar} className="bottom-nav" aria-label="Primary navigation" onPointerCancel={untouch}
+      onPointerDown={event => { if (!event.isPrimary || event.button) return; untouch(); tabAt(event)?.setAttribute("data-touched", ""); }}
+      onPointerUp={event => { if (tabAt(event)?.hasAttribute("data-touched")) noClick.current = setTimeout(untouch, 400); else untouch(); }}>
       <button type="button" className="bottom-nav-button" aria-current={!showProfile && !showLog && !showFeed && !showSettings ? "page" : undefined}
         onClick={openMapScreen}>
         <HugeiconsIcon icon={MapIcon} size={22}/><span className="bottom-nav-label">Map</span>
