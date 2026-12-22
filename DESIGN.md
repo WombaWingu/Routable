@@ -51,6 +51,9 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
 
 ## Motion
 
+- **Every movement is one of four. *Answer*: what you touch says so, at once and in place. *Carry*: you go somewhere, and the one thing you were looking at comes along. *Join*: the walk's own line really changes. *Keep*: something rare has happened, and it's shown once. A movement that is none of these isn't built.**
+  Why: one idea behind every movement makes the app feel made by one hand, and it's the test for saying no to a pretty one (`docs/research/2026-12-21-motion/report.md`).
+  <!-- 2026-12-22: "I approve the Answer, Carry, Join, Keep motion design language" -->
 - **Presses scale to `0.97` over `160ms var(--ease-out)`. Entrances use `var(--ease-out)`, and bottom sheets use `var(--ease-drawer)`. Never use the built-in `ease`, `ease-in` or `ease-in-out` keywords on `transform`.**
   Why: the shared curves give instant feedback and keep the whole app feeling the same. The built-in keywords are too weak and made older presses feel sluggish.
   <!-- 2026-11-29: after /review-animations, "can you apply them" -->
@@ -62,7 +65,7 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   Why: people who turn motion down still get the state changes, just without the movement.
 - **Exits are faster than entrances** (e.g. the place card arrives in 200ms and leaves in 150ms; on phones 340ms in, 200ms out).
   Why: arriving is the moment the user watches, while leaving should get out of the way.
-- **Durations come from the tokens in `:root`: `--dur-instant` / `--dur-exit` 150ms, `--dur-quick` 160ms (presses, small state changes), `--dur-base` 200ms, `--dur-moderate` 280ms (cards, panels), `--dur-large` 340ms (sheets, the replay's arrivals), `--stagger` 50ms. Curves: `--ease-out` to enter, `--ease-in-out` to move something already on screen, `--ease-drawer` for sheets. JavaScript motion reads the same values from `app/motion.js` (`DUR`, `EASE`, `reducedMotion()`, `viewTransition()`); a design-rules test fails if the two drift apart.**
+- **Durations come from the tokens in `:root`: `--dur-instant` / `--dur-exit` 150ms, `--dur-quick` 160ms (presses, small state changes), `--dur-base` 200ms, `--dur-moderate` 280ms (cards, panels), `--dur-large` 340ms (sheets, the replay's arrivals), `--dur-moment` 900ms (once, and kept: the tint on the card you left), `--stagger` 50ms. Curves: `--ease-out` to enter, `--ease-in-out` to move something already on screen, `--ease-drawer` for sheets. JavaScript motion reads the same values from `app/motion.js` (`DUR`, `EASE`, `reducedMotion()`, `viewTransition()`); a design-rules test fails if the two drift apart.**
   Why: one set of numbers keeps CSS, Web Animations and rAF motion feeling like the same app, and a raw `230ms` in a new rule is a sign nobody chose it.
   <!-- 2026-12-20: motion design upgrade brief, "motion system tokens for duration, easing, press, entrance/exit, sheets, shared-element, stagger, reduced-motion" -->
 - **Lists people scroll many times a day (walks, places, stops) never stagger in. Content that arrives once after a wait may: shared walks in the Feed rise 8px over `--dur-moderate`, the first five `--stagger` apart, then all at once; a reduced-motion fade only. Nothing waits on it to be tapped.**
@@ -70,7 +73,10 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
 
 - **Things keep their place when you act on them.** One pattern per relationship, all interruptible, none of them delaying the action:
   - A list row joins, leaves or moves by sliding from where it was (`app/flip-list.jsx`, `--dur-moderate`); while a stop is dragged its neighbours make room. A stop that has just joined glows once.
-  - Opening a walk carries the card's own title to the page's title; Back returns to the same scroll position, with focus on the same card.
+  - Opening a walk carries the card's own title to the page's title, and the page goes from where it is to its place, never by way of the top of the screen; the title takes the focus. Back finds the list where you left it, with focus on the same card, tinted for `--dur-moment`.
+  - A sheet or card on its way can be caught: a finger on it stops it where it is, and it goes on from there.
+  - The place card leaves the way it came, and the page under it is where you were. Its way out plays before the dialog is closed (`leave` in `app/motion.js`), because Safari doesn't play a closed dialog's.
+  - The map moves only when there's something new to look at. A heart leaves it alone, and after All walks it's where you left it.
   - A marker you opened keeps its halo after the place card closes, so the map still shows where you were.
   - A photo opens from its thumbnail and goes back to it (`app/photo-viewer.jsx`); a swipe down, Escape and Back close it, and nothing under it.
   - Active walking gets none of this: only the instruction changes.

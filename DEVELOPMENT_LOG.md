@@ -20,6 +20,50 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ## Operations
 
+### Op (feat/motion, phase 0) · 2026-12-22 · Mended: what moves the wrong way today
+
+**Asked:** the founder approved the motion language and the order of the phases: "begin with Phase 0 and repair the existing defects", in steps, tested and reviewed, nothing live without a yes.
+
+- **Mended,** by the numbers of the research's list: **1** opening a walk goes straight to its place, its name never off the screen; **2** All walks and Back find the list where you left it, on the card you opened, tinted for a moment; **3** the place card's way out plays; **5, half** a heart leaves the live map's camera alone, and after All walks the map is as you left it; **6** the walking sheet stops under a finger, and a flick counts at the end of a slow drag; **7** Start walk only brings the card down; **8** a leg's Options and Cancel after an edit stay where you are; **9** every way to a walk's page, and into the editor and back, ends at rest. The focus goes to the walk's name. New to the patch: the Map tab ends at rest from deep in the list.
+- **Left for later, by plan:** **4** the next place takes two taps (phase 1); the other half of **5**, the live map's lines are still made again (phase 2).
+- **Tests first:** 42 new ones: 35 in `e2e/motion.spec.mjs`, 6 in `e2e/live-map.spec.mjs`, 1 in `e2e/off-route.spec.mjs`. On the version that's live 37 of them fail, each for the fault it's about: opening walk 36 throws its name to −2475 px, Start walk takes the live map from zoom 14 to 3 and back, a walk shows three views of the map where it should show two. The other five guard ways that were already right.
+- **New in the test suite:** `e2e/frames.mjs` reads what every painted frame shows and taps where things stand; `e2e/fake-google-map.js` stands in for Google's map, so production's map component is tested at last (project "map", a made-up key, nothing reaches Google).
+- **Tests and real results:** all automated, in headless Chromium with mock Google. Unit 867 of 867 and 7 of 7. Browser 638 of 638 in one run. The three files with new tests three times more, beside a running build: 147 of 147. The production build passes.
+- **API cost:** none. No new request by design: the live map asks for fewer camera moves, which are free.
+- **Accessibility:** the walk's name takes the focus after you open it, with a ring only for a keyboard; both Less motion settings show everything in its place at once; leaving the route is one dip of light, not three.
+- **Not checked:** a real iPhone or Android phone, Safari with this exact build, the real Google map, a screen reader.
+- **Class:** developed, on `feat/motion`. Not deployed, not observed in the real world, not proven valuable. **Undo:** revert the commit.
+
+### Op (research/motion) · 2026-12-22 · Motion research: how ontheway should move (no product code changed)
+
+**Asked:** the founder's brief "Motion Design, Micro-Interaction & Emotional Experience Research": find the few moments where movement makes the app better, settle on one motion language, prototype and specify it. "Do not immediately start modifying production code."
+
+- **Report, all five parts:** [`docs/research/2026-12-21-motion/report.md`](docs/research/2026-12-21-motion/report.md). **For whoever builds it:** `specifications.md` (18 movements), `decisions.md` (151 interactions, one line each). **Lab:** `prototypes/index.html` in the same folder: 15 scenes, 51 versions, today beside the new one.
+- **Agents:** the lead as researcher and motion designer, and one independent reviewer. The brief allows two roles.
+- **Found, measured on made-up data at `ca8a302`, and the same on the version live since 22 December (`1c0a154`, Op 87):** 28 of 53 kinds of control don't answer a finger. Nine faults in how the app moves today:
+  1. opening a walk from the list sends its name off the screen for 47 of the 54 walks; from further down you see an empty map for 50 to 80 ms, then the page drops in from above;
+  2. All walks loses your place in the list, in Chromium and in Safari's simulator; on an iPhone the browser's Back and the swipe mostly do too;
+  3. the place card's way out never plays;
+  4. the next place takes two taps;
+  5. a heart, a filter or an edit makes the live map drop and redraw its lines, and going back throws away your view (seen against a stand-in for Google);
+  6. the walking sheet ignores a finger while it moves;
+  7. Start walk makes the card jump up and fall;
+  8. a leg's Options throws the page by up to 402 px, and Cancel after an edit throws the card off the top of the screen;
+  9. a friend's shared link opens with the walk's name above the top of the screen; a suggested walk, a reload in the middle of a walk and coming back from directions leave the page over the whole map; Add to walk opens the editor over almost all of it, and Cancel there, or deleting a walk, folds the list down to its bar; on a wide screen, choosing a stop throws the panel to its top.
+
+  After 13 of 25 actions nothing has the keyboard's focus. And a small one: Map from deep in the list stops 33 px too low in Chromium; its cure is in the specifications, not in the patch. Speed isn't the fault: 32 to 88 ms to the next frame on a processor slowed four times. (The controls and the focus were counted on both versions, with the same result.)
+- **Mends for seven of the nine, and half of 5, are written and tried, and not applied.** They're ready as `tools/phase-0.patch` in that folder, for `main` at `1c0a154`: 146 lines in, 64 out, made from the code in `specifications.md`. The obvious one-liner for fault 2 (`history.scrollRestoration = "manual"` for the whole app) loses, on its own, the page under a stop's card and under the editor; the patch brings those back too.
+- **Tests and real results** (Chromium on this Mac, Safari 27.3 in the iPhone simulator, made-up data): the patch in a throwaway copy of the live version: all 874 unit tests, and 590 of 596 browser tests; the other six fail there without the patch too, because a copy without its git history has no commit number to send. Building, reviewing and checking it showed seven mistakes of ours, one caught by two of the app's own tests; they're corrected and listed in the report. The lab: 51 versions and 286 comparisons in Chromium, 150 runs in Safari, nothing broke. Every control pressed by day, at night and with Less motion.
+- **Research:** about fifty products and moments (Mobbin's recordings; stills marked as stills) and the studies on animation, all in `references.md` with how sure we are of each.
+- **Alternatives and decision:** four complete directions (Thread, Quiet hand, Cartographer's table, Living city), played on the same three moments. Recommended: "Answer, carry, join, keep": quiet for what people do often, the drawn line only when a walk really changes. The founder decides.
+- **API cost:** none. No request reached Google. The proposals add no request by design.
+- **Privacy and security:** made-up people only; Supabase blocked in every script.
+- **Independent review:** three looks by the same reviewer: at the research and the lab, at the corrected folder, and at the patch. Every finding was run and corrected, or answered in the report. Its scores, 0 to 4: 3 for reliability, accessibility, looks, relevance and feeling, and 2 for privacy, cost and performance, because battery, a real phone and the live map weren't measured. The patch changed once more after its last look (the editor's part of fault 9): run and tested, not reviewed again.
+- **Not checked:** a real phone, Android, Google's live map, a screen reader, anyone outside this work. How often people do things is estimated. M15 to M19 and M21 have no prototype. The patch has no tests of its own yet.
+- **Class:** researched and prototyped. Not developed, not deployed, not observed in the real world, not proven valuable.
+
+**Decided by the founder, 22 December:** all six yes. The language and the order of the phases are approved; phase 0 first; other places can be tapped while a place's card is open; the walked stretch turns green once; a new neighborhood gets its moment once its prototype has been looked at; a small, capped look at the live Google map. Built on `feat/motion`.
+
 ### Op 87 · 2026-12-22 · Foundation: walks, photos and sign-ins that survive (live)
 
 **Asked:** the founder's brief "Project Foundation: Reliability, Durability & Architectural Excellence". People must never fear losing walks, photos and memories. At most two roles: one engineer, one independent reviewer. No new recommender, motion work or redesign; nothing on production without a yes. Full report: [docs/reviews/2026-12-22-foundation-report.md](docs/reviews/2026-12-22-foundation-report.md).

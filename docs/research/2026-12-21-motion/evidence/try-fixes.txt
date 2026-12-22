@@ -1,0 +1,295 @@
+Phase 0's mends, tried on the running app by editing its script on the way to a test browser (Chromium, 390 x 760, made-up data).
+Tool: tools/try-fixes.mjs. No app file was changed. 22 December 2026. Page errors: none. Requests to Google: none.
+The app's clock says noon next Saturday: the order of the list, and whether a walk says "Start walk" or "Pick a day", depend on the time.
+
+today   the app as it is
+place   M1, the smaller version: the page is put in its place before the name is measured
+carry   M1, the version we recommend: the same, and the card travels from the top edge you could see
+steady  M1: a new height moves nothing on a walk's page (part of place and carry)
+focus   M1 and M2: the walk's name has the focus after every opening, also from a place's card
+back    M1: the browser puts no page back any more. The app does: the list by itself, a walk under its editor with place and carry, whatever
+        lies under a place's card with close
+still   M3: the live map's camera holds still when the walks are the same
+start   M21: the walking card is there in the first frame
+close   M2: the place card plays its way out, then closes
+grab    M5: a moving card is caught, and a flick is believed. It goes out with start, whose shadows it needs
+all     carry, back, focus, close, still, start and grab together
+
+Taps, clicks and keys are real input, as a finger, a mouse or a keyboard gives it, except where it says "by script". After a click made by
+script today's list doesn't lose its place.
+
+
+## Opening walk 2 of 54: the top of its name, frame by frame (above 0 is off the screen)
+  today  465 343 190 0 -139 -191 -189 -140 -41 70 160 227 …; still after 490 ms
+  place  341 372 411 462 499 518 528 535 539 542 545 547 …; still after 228 ms
+  carry  341 366 396 434 475 502 517 526 532 537 540 543 …; still after 276 ms
+
+## Opening walk 5 of 54: the top of its name, frame by frame (above 0 is off the screen)
+  today  809 769 731 652 600 587 580 574 570 566 563 560 …; still after 245 ms
+  place  341 372 411 462 499 518 528 535 539 542 545 547 …; still after 227 ms
+  carry  341 366 396 434 476 502 517 526 532 537 540 543 …; still after 277 ms
+
+## Opening walk 36 of 54: the top of its name, frame by frame (above 0 is off the screen)
+  today  -2475 -1774 -758 13 257 380 453 499 528 546 555 558 …; still after 248 ms
+  place  341 372 412 462 499 518 528 535 539 542 545 547 …; still after 230 ms
+  carry  341 366 396 434 475 502 517 526 532 537 540 543 …; still after 273 ms
+
+## Opening walk 54 of 54: the top of its name, frame by frame (above 0 is off the screen)
+  today  -4466 -3321 -1657 -387 35 248 374 454 505 536 553 560 …; still after 246 ms
+  place  553 552 551 550 …; still after 76 ms
+  carry  553 552 551 550 …; still after 97 ms
+
+## Opening walk 20 on a wide screen, beside the map: the top of its name, and how far its panel is scrolled in the end
+  today  369 247 93 -96 -226 -263 -236 -162 -94 -46 -11 16 37 55 70 82 93 103 111 118 123 127 130 132 133 134; scrolled 0
+  carry  369 341 308 265 218 188 171 161 154 149 145 142 140 138 137 136 135 134; scrolled 0
+
+## Opening a walk from Me: the top of its card, and how far the page is scrolled in the end
+  today  the page was scrolled 266; 64 66 76 98 149 229 290 330 358 379 395 408 417 425 431 436 439 442 443 444; scrolled 0
+  carry  the page was scrolled 266; 334 347 363 383 405 419 426 431 435 437 439 440 441 442 443 444; scrolled 0
+
+## Opening a walk from the Feed: the top of its card, and how far the page is scrolled in the end
+  today  the page was scrolled 266; 64 32 -5 -45 -82 -83 -43 44 142 214 267 307 338 363 384 401 415 428 438 447 455 461 466 470 472 474 476; scrolled 0
+  carry  the page was scrolled 266; 334 351 371 397 425 443 453 460 464 467 469 471 472 473 474 475 476; scrolled 0
+
+## A walk's link opened: the top of its card from the first frame on (part of it is still under the opening)
+  today  64 32 -5 -45 -81 -83 -43 44 142 214 267 307 338 363 384 401 415 428 438 447 455 461 466 470 472 474 476
+  carry  334 351 371 397 425 443 453 460 464 467 469 471 472 473 474 475 476
+
+## Opening walk 5 with less motion, the phone's setting: the top of its card
+  today  476
+  carry  476
+
+## Opening walk 5 with less motion, the app's own: the top of its card
+  today  476
+  carry  476
+
+## Four more ways to a walk's page: the top of its card in the end, of its name (above 0 is off the screen), what has the focus, and is there a ring
+  today  a suggestion near you: 64, 138, nothing; a friend's link: -126, -52, nothing; a reload on the way: 64, 138, nothing; its directions, and back: 64, 138, nothing
+  place  a suggestion near you: 476, 550, walk-title, ring none; a friend's link: 476, 550, nothing; a reload on the way: 476, 550, nothing; its directions, and back: 476, 550, walk-title, ring none
+  carry  a suggestion near you: 476, 550, walk-title, ring none; a friend's link: 476, 550, nothing; a reload on the way: 476, 550, nothing; its directions, and back: 476, 550, walk-title, ring none
+
+## A place found by its name, then X: the top of the sheet, frame by frame. The list, the editor and the directions all rest at 334; at 600 the list is folded to its bar
+  today  X: 334 64 (scrolled 536)
+  all    X: 334 64 (scrolled 536)
+
+## A place found by its name, then Add to walk, then Cancel: the top of the sheet, frame by frame. The list, the editor and the directions all rest at 334; at 600 the list is folded to its bar
+  today  Add to walk: 334 68 (scrolled 266); Cancel: 68 64 600 (scrolled 0)
+  all    Add to walk: 334 (scrolled 0); Cancel: 334 (scrolled 266)
+
+## A place found by its name, then Add to walk, then Back: the top of the sheet, frame by frame. The list, the editor and the directions all rest at 334; at 600 the list is folded to its bar
+  today  Add to walk: 334 68 (scrolled 266); Back: 68 600 (scrolled 0)
+  all    Add to walk: 334 (scrolled 0); Back: 334 (scrolled 266)
+
+## A place found by its name, then Directions, then their own Back: the top of the sheet, frame by frame. The list, the editor and the directions all rest at 334; at 600 the list is folded to its bar
+  today  Directions: 334 (scrolled 238); their own Back: 334 64 (scrolled 536)
+  all    Directions: 334 (scrolled 238); their own Back: 334 (scrolled 266)
+
+## A place found by its name, then Directions, then Back: the top of the sheet, frame by frame. The list, the editor and the directions all rest at 334; at 600 the list is folded to its bar
+  today  Directions: 334 (scrolled 238); Back: 334 64 (scrolled 536)
+  all    Directions: 334 (scrolled 238); Back: 334 (scrolled 266)
+
+## A walk read down to its stops, Modify, Cancel: the top of the sheet, frame by frame
+  today  Modify: -424 51 54 64 91 152 212 248 272 289 302 311 319 324 328 331 333 334 (scrolled 0); Cancel: 334 -836 154 281 385 425 446 457 465 470 473 475 476 (scrolled 0)
+  all    Modify: -424 0 40 88 149 215 257 281 296 306 313 318 322 326 328 330 331 333 334 (scrolled 0); Cancel: 334 -424 (scrolled 900)
+
+## A walk read down to its stops, Modify, a stop taken out, Cancel: the top of the sheet, frame by frame, and can Undo be tapped
+  today  Modify: -424 51 54 64 91 152 212 248 272 289 302 311 319 324 328 331 333 334 (scrolled 0); Cancel: 64 -566 365 409 445 459 465 470 472 474 475 476 (scrolled 0); yes
+  all    Modify: -424 0 40 88 149 215 258 281 296 306 313 318 322 326 328 330 331 333 334 (scrolled 0); Cancel: 64 113 173 247 329 381 411 429 441 450 456 461 465 468 471 472 474 475 476 (scrolled 0); yes
+
+## A walk of your own, deleted from far down its page: the top of the sheet, frame by frame, and what has the focus
+  today  -207 188 600 (scrolled 0); what-now-title
+  all    -207 0 88 148 214 257 281 295 305 313 318 322 325 328 330 331 332 333 334 (scrolled 266); what-now-title
+
+## Walk 36 opened and, 60 ms after it shows, Back, both by script: where its card in the list is (it was at 330)
+  today  302 319 328 330
+  carry  330
+
+## Back on the list after walk 5, 10 and 36: how far down it was, and is
+  today  All walks: 1277 → 880, 1831 → 857, 4654 → 857; Back: 1277 → 1277, 1831 → 1831, 4654 → 4654
+  back   All walks: 1277 → 1277, 1831 → 1831, 4654 → 4654; Back: 1277 → 1277, 1831 → 1831, 4654 → 4654
+
+## The same with All walks on a wide screen, where the panel scrolls: walk 20
+  today  2317 → 2317
+  back   2317 → 2317
+
+## A walk opened from the list, scrolled down to a leg's Options, and Options tapped: the top of that button (760 is off the screen)
+  today  420 433 431 429 427 425 423 422 421 420
+  steady 420
+
+## A walk opened from a link, scrolled down to a leg's Options, and Options tapped: the top of that button (760 is off the screen)
+  today  420 822 774 716 643 564 512 484 466 454 446 439 434 430 427 425 423 422 421 420
+  steady 420
+
+## A walk opened from the list, Modify, a stop taken out, Cancel: the top of the card as each frame begins (0 is the top of the screen), and can Undo in the message be tapped
+  today  64 206 -492 -337 -111 93 223 312 366 401 425 442 454 463 468 471 474 475 476; yes
+  steady 64 206 209 219 247 309 364 398 420 436 447 456 463 468 471 474 475 476; yes
+
+## Opening walk 36 on the live map (Google replaced): every framing, as map height, room kept at the bottom, zoom
+  today  476 236 z13 → 476 236 z13 → 476 68 z14
+  place  476 40 z14 → 476 40 z14 → 476 40 z14
+  carry  476 40 z14 → 476 40 z14 → 476 40 z14
+
+## Opening walk 5, with a tap and with Enter: what has the focus, and is there a ring
+  today  tap: nothing; Enter: nothing
+  focus  tap: walk-title, ring none; Enter: walk-title, ring solid
+
+## The camera on the live map (Google replaced): what is asked of it, and the zoom after
+  today  open: fitBounds fitBounds fitBounds, z14; save: fitBounds, z14; take it back: fitBounds, z14; back: setCenter setZoom fitBounds setZoom, z13; open another: fitBounds fitBounds fitBounds, z14
+  still  open: fitBounds fitBounds fitBounds, z14; save: nothing, z14; take it back: nothing, z14; back: setCenter setZoom, z13; open another: fitBounds fitBounds fitBounds, z14
+  all    open: fitBounds fitBounds fitBounds, z14; save: nothing, z14; take it back: nothing, z14; back: setCenter setZoom, z13; open another: fitBounds fitBounds fitBounds, z14
+
+## The map moved by hand, then a walk opened and closed (Google replaced): what the map shows
+  today  first: z13 at 42.3556; moved: z16 at 42.3655; in the walk: z14 at 42.3565; back: z16 at 42.3655; a second later: z13 at 42.3556
+  still  first: z13 at 42.3556; moved: z16 at 42.3655; in the walk: z14 at 42.3565; back: z16 at 42.3655; a second later: z16 at 42.3655
+
+## The map moved by hand, then a walk opened, its directions looked at, and closed (Google replaced): what the map shows
+  today  first: z13 at 42.3556; moved: z16 at 42.3655; in the walk: z14 at 42.3565; in the directions: z16 at 42.3547; in the walk again: z14 at 42.3565; back: z16 at 42.3547; a second later: z13 at 42.3556
+  still  first: z13 at 42.3556; moved: z16 at 42.3655; in the walk: z14 at 42.3565; in the directions: z16 at 42.3547; in the walk again: z14 at 42.3565; back: z16 at 42.3655; a second later: z16 at 42.3655
+
+## Other ways to the list (Google replaced): what the map shows
+  today  the list opened: z13 at 42.3556; a walk's link, then All walks: z13 at 42.3556; the phone turned and back: z13 at 42.3556; a search without walks, the map moved to z16 at 42.3655, a walk opened from Me and closed: z16 at 42.3655
+  still  the list opened: z13 at 42.3556; a walk's link, then All walks: z13 at 42.3556; the phone turned and back: z13 at 42.3556; a search without walks, the map moved to z16 at 42.3655, a walk opened from Me and closed: z16 at 42.3655
+
+## Start walk: the top of the card
+  today  476 179 272 404 512 554 575 587 594 600 603 605 606 612 611 609 608 607 606
+  start  476 504 545 577 590 596 600 602 604 605 606
+
+## Start walk, on the live map (Google replaced): its height, and its zoom
+  today  476 → 0 → 606 px, zoom 14 → 3 → 14
+  start  476 → 606 px, zoom 14
+
+## then I'm here, on the live map (Google replaced): its height, and its zoom
+  today  606 → 273 px, zoom 14 → 15 → 13
+  start  606 → 273 px, zoom 14 → 13
+
+## Start walk by script, 80 ms after a walk's page shows: the top of the card, frame by frame
+  today  -3197 -2402 -1259 -335 25 204 476 31 155 334 479 535 563 580 590 597 602 604 606 608 607 606
+  all    0 57 126 212 306 367 419 493 553 577 588 595 600 602 604 605 606
+
+## The handle still works, at a stop and on the way
+  today  start 606, shown 328, folded 606; here 273, folded 592, shown 273; next 606
+  start  start 606, shown 328, folded 606; here 273, folded 592, shown 273; next 606
+
+## Unfolded on the way, the walk ended, and started again: the top of the card, folded, unfolded, and after each start
+  today  606, 328, Start over: 606; 606, 328, Resume walk: 606
+  start  606, 328, Start over: 606; 606, 328, Resume walk: 606
+
+## Closing the place card with its button: its top (760 is off the screen; after a slash, its opacity)
+  today  388 gone; then at ?walk=esplanade-sunset-loop
+  close  388 514 612 677 714 736 747 754 757 759 760 gone; then at ?walk=esplanade-sunset-loop
+
+## Closing the place card with Back: its top (760 is off the screen; after a slash, its opacity)
+  today  388 gone; then at ?walk=esplanade-sunset-loop
+  close  388 514 612 676 714 735 747 754 757 759 760 gone; then at ?walk=esplanade-sunset-loop
+
+## Closing the place card with Escape: its top (760 is off the screen; after a slash, its opacity)
+  today  388 gone; then at ?walk=esplanade-sunset-loop
+  close  388 514 612 676 714 735 747 754 757 759 760 gone; then at ?walk=esplanade-sunset-loop
+
+## Closing the place card with a tap beside it: its top (760 is off the screen; after a slash, its opacity)
+  today  388 gone; then at ?walk=esplanade-sunset-loop
+  close  388 514 612 677 714 736 747 754 757 759 760 gone; then at ?walk=esplanade-sunset-loop
+
+## Closing the place card with its button, with less motion: its top (760 is off the screen; after a slash, its opacity)
+  today  388 gone; then at ?walk=esplanade-sunset-loop
+  close  388 388/0.9 388/0.7 388/0.4 388/0.3 388/0.1 388/0.0 gone; then at ?walk=esplanade-sunset-loop
+
+## Closing the place card with its button, with the app's own less motion: its top (760 is off the screen; after a slash, its opacity)
+  today  388 gone; then at ?walk=esplanade-sunset-loop
+  close  388 388/0.9 388/0.7 388/0.4 388/0.3 388/0.1 388/0.0 gone; then at ?walk=esplanade-sunset-loop
+
+## Closing the place card with its button, on a wide screen: its top (760 is off the screen; after a slash, its opacity)
+  today  194 gone; then at ?walk=esplanade-sunset-loop
+  close  194 196/0.9 198/0.7 199/0.4 199/0.3 199/0.1 199/0.0 gone; then at ?walk=esplanade-sunset-loop
+
+## Closing it with its button after opening it from the list of stops: how far down the page is, and the card's top
+  today  was at 861; 0:388  861:gone
+  close  was at 861; 0:388  861:388  861:514  861:612  861:677  861:714  861:736  861:747  861:754  861:757  861:759  861:760  861:gone
+  back   was at 861; 0:388  0:gone
+
+## Closing it with Back after opening it from the list of stops: how far down the page is, and the card's top
+  today  was at 861; 0:388  0:gone
+  close  was at 861; 0:388  861:388  861:514  861:612  861:676  861:714  861:735  861:747  861:754  861:757  861:759  861:760  861:gone
+  back   was at 861; 0:388  0:gone
+
+## Closing it with Escape after opening it from the list of stops: how far down the page is, and the card's top
+  today  was at 861; 0:388  861:gone
+  close  was at 861; 0:388  861:388  861:514  861:612  861:676  861:714  861:735  861:747  861:754  861:757  861:759  861:760  861:gone
+  back   was at 861; 0:388  0:gone
+
+## A stop's card, then Back twice, by script and 80 ms apart: where you are, how far down (it was at the number in brackets), and what has the focus
+  today  the list, 1277 (1277), route-card
+  close  the list, 1277 (1277), route-card
+  all    the list, 1277 (1277), route-card
+
+## On a wide screen, the panel scrolled to the last stop, its card opened and closed: how far the panel is scrolled
+  today  590, with the card 0, closed 0
+  close  590, with the card 590, closed 590
+
+## A stop that has no card (its place id taken away) tapped in the list, then another stop's card opened from its pin and closed: how far down the page is
+  today  968, tapped 0, the other card 0, closed 0
+  close  968, tapped 0, the other card 0, closed 0
+
+## On the way, a stop's card opened from its pin and closed: its top, and whether anything else changed
+  today  358 gone; nothing else changed
+  close  358 495 601 670 711 734 746 753 757 759 760 gone; nothing else changed
+
+## A place found by its name, then North End Evening in its card: where that leaves you, the top of the walk's card on the way, and the list after All walks
+  today  334 746 714 675 625 572 538 519 507 499 493 489 486 483 481 480 478 477 476; "North End Evening" at ?walk=north-end-evening, the card gone, scrolled 0, 4 in the history, the focus on nothing; the list was at 266, is at 266
+  close  334 823 766 694 617 566 539 521 510 501 495 490 483 481 479 478 477 476; "North End Evening" at ?walk=north-end-evening, the card gone, scrolled 0, 4 in the history, the focus on nothing; the list was at 266, is at 266
+  all    334 351 371 397 425 443 453 460 464 467 469 471 473 474 475 476; "North End Evening" at ?walk=north-end-evening, the card gone, scrolled 0, 4 in the history, the focus on walk-title; the list was at 266, is at 266
+
+## A place found by its name, then Start here in its card: where that leaves you
+  today  "Find a walk" at /, the card gone, scrolled 536, 3 in the history, the focus on nothing
+  close  "Find a walk" at /, the card gone, scrolled 536, 3 in the history, the focus on nothing
+  all    "Find a walk" at /, the card gone, scrolled 536, 3 in the history, the focus on sheet
+
+## A place found by its name, then Add to walk in its card: where that leaves you
+  today  "Edit walk" at /, the card gone, scrolled 266, 5 in the history, the focus on nothing
+  close  "Edit walk" at /, the card gone, scrolled 270, 5 in the history, the focus on nothing
+  all    "Edit walk" at /, the card gone, scrolled 0, 5 in the history, the focus on sheet
+
+## Closing it and, by script, opening another one 60 ms later
+  today  open after 0.9 s: Charles River Esplanade
+  close  open after 0.9 s: Charles River Esplanade
+
+## Catching the card on its way down: its top while the finger moves up 12 px a step, then lets go
+  today  caught at 593, then 598 602 604 605 606 592 589 587; rests at 328
+  grab   caught at 593, then 591 589 586 584 581 579 577 574; rests at 328
+
+## Catching it early, high above its place: is there paper below it, down to the edge of the screen?
+  today  caught at 606; 1 of the 94 px below are something else
+  grab   caught at 388; 219 of the 312 px below are something else
+  start+grab caught at 388; 1 of the 312 px below are something else
+
+## A long slow drag down, then a flick down in the last 50 ms: does the card fold?
+  today  springs back (328)
+  grab   folds (606)
+
+## All of them at once, one trip: the top of the card in each step, and where you are in the end
+  today  open walk 36: list -3197 -2397 -1260 -336 26 204 310 377 420 448 465 473 476
+         close a stop's card: 368 gone
+         Start walk: 476 197 286 413 516 556 576 588 595 600 603 605 606 609 608 607 606
+         I'm here: 606 564 513 448 378 333 308 292 282 274 268 264 261 258 256 255 253 252 251
+         End walk: 251 300 370 427 448 459 466 470 473 474 475 476
+         All walks: the list was at 4654, is at 857; the focus is on its card
+  all    open walk 36: list 0 57 125 212 306 367 400 421 435 446 453 459 464 467 470 472 473 475 476
+         close a stop's card: 368 501 604 672 712 734 747 754 757 759 760 gone
+         Start walk: 476 504 545 577 590 596 600 602 604 605 606
+         I'm here: 606 564 512 448 378 333 308 292 282 274 268 264 261 258 256 255 253 252 251
+         End walk: 251 300 370 426 448 459 466 470 473 474 475 476
+         All walks: the list was at 4654, is at 4654; the focus is on its card
+
+## All of them at once, one trip on the live map (Google replaced): the top of the card in each step, and where you are in the end
+  today  open walk 36: list -3197 -2403 -1253 -335 26 204 310 377 420 448 465 473 476
+         close a stop's card: 368 gone
+         Start walk: 476 179 272 404 512 554 574 587 594 600 603 605 606 612 610 609 608 607 606
+         I'm here: 606 584 558 525 489 465 452 444 439 435 432 430 428 427 426 425 424 423
+         End walk: 423 435 451 464 470 472 474 475 476
+         All walks: the list was at 4654, is at 857; the focus is on its card
+  all    open walk 36: list 0 57 125 212 306 367 400 421 435 446 453 459 464 467 470 472 473 475 476
+         close a stop's card: 368 501 604 672 712 734 747 754 757 759 760 gone
+         Start walk: 476 504 545 577 590 596 600 602 604 605 606
+         I'm here: 606 584 558 525 489 465 452 444 439 435 432 430 428 427 426 425 424 423
+         End walk: 423 435 451 464 470 472 474 475 476
+         All walks: the list was at 4654, is at 4654; the focus is on its card

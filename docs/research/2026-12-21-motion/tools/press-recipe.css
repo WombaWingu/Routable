@@ -1,0 +1,34 @@
+/* M4: how everything you can touch answers a finger. It gives a little, by its size, and it darkens a little (at night it
+   lightens). With Less motion only the giving goes. Nothing fades: a faded word can't be read.
+   Tested by: node tools/press-sweep.mjs <base url> <out.json> tools/press-recipe.css [less] [dark] */
+:root { --press: rgb(27 42 74 / .06); --press-dim: brightness(.94);
+  --press-ease: scale var(--dur-quick) var(--ease-out), filter var(--dur-quick) ease, transform var(--dur-quick) var(--ease-out); }
+:root[data-theme="dark"] { --press: rgb(242 243 238 / .1); --press-dim: brightness(1.3); }
+
+/* :where() weighs nothing. A control that needs a transition of its own starts it with var(--press-ease), or its press jumps. */
+:where(button, a[href], summary, select, label.chip) { transition: var(--press-ease); }
+:where(button, a[href], summary, select, label.chip, .activity-open):active:not(:disabled) { scale: var(--give, .97); filter: var(--press-dim); transition-duration: 100ms; }
+
+/* Small and round: 3% of 44 px can't be seen, so they give more. */
+:is(.heart-button, .share-button, .name-edit, .place-close, .page-sheet-close, .sheet-close, .send-button, .right-now-hide, .filter-clear, .editor-controls button, .pin) { --give: .94; }
+/* Cards: 3% of 360 px is a lurch, so they give less. */
+:is(.route-card, .walk-hero-open, .activity-open, .share-media, .suggested-place, .talk-open) { --give: .985; }
+/* Rows and words keep their place. See-through things have no surface to darken, so they get one; selected ones have it already. */
+:is(.settings-row, .plan-stop > button, .shared-stops button, summary, .inline-link, .back-link, .dir-steps-toggle, .filter-more, a:not([class])) { --give: 1; }
+:is(.settings-row, .plan-stop > button, .shared-stops button, summary, .inline-link, .back-link, .dir-steps-toggle, .filter-more, a:not([class]), .bottom-nav-button, .badge, .add-anchor, .end-link, .theme-segments button) { transition: var(--press-ease), background-color var(--dur-quick) ease; }
+:is(.settings-row, .plan-stop > button, .shared-stops button, summary, .inline-link, .back-link, .dir-steps-toggle, .filter-more, a:not([class]), .bottom-nav-button, .badge, .add-anchor, .end-link, .theme-segments button):active:not(:disabled, [aria-pressed="true"], [aria-expanded="true"]) { filter: none; background-color: var(--press); }
+/* Words: the tint is a little wider than they are, with soft corners. */
+:is(.inline-link, .back-link, .dir-steps-toggle, .filter-more, a:not([class])) { border-radius: 4px; transition: var(--press-ease), background-color var(--dur-quick) ease, box-shadow var(--dur-quick) ease; }
+:is(.inline-link, .back-link, .dir-steps-toggle, .filter-more, a:not([class])):active { box-shadow: 0 0 0 4px var(--press); }
+/* Inside a larger target: the chip answers for its menu, the card for its title, and the handle's bar for its handle. */
+:is(label.chip select, .activity-link):active { scale: 1; filter: none; }
+.sheet-handle span { transition: background-color var(--dur-quick) ease; } .sheet-handle:active span { background: var(--muted); }
+/* A walk's card at night: lit up, its white T names couldn't be read, so only its ground lifts. */
+:root[data-theme="dark"] .route-card { transition: var(--press-ease), background-color var(--dur-quick) ease; } :root[data-theme="dark"] .route-card:active { filter: none; background-color: var(--surface-raised); }
+/* At night, what is bright already darkens as it does by day: white words on lagoon, photos and drawings. Pins are dark, so they light up. */
+:root[data-theme="dark"] :is(.plan-primary, .what-now-primary, .nav-recenter, .send-button, .theme-segments [aria-pressed="true"], .walk-hero-open, .hood, .your-map button, .map-photo-card, .share-media) { --press-dim: brightness(.94); }
+.pin { --press-dim: brightness(1.3); }
+
+@media (prefers-reduced-motion: reduce) {
+  :where(button, a[href], summary, select, label.chip, .activity-open):active:not(:disabled) { scale: 1; }
+}

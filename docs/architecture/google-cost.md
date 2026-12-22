@@ -18,7 +18,7 @@ A details call is billed at the dearest field it asks for. Reviews make ours $25
 
 ## Per journey, counted with the mock (22 December)
 
-Each also costs one map load, $0.007, which the mock doesn't draw. `e2e/budget.spec.mjs` fails if a journey goes over its ceiling.
+Each also costs one map load, $0.007, which the mock doesn't draw. The live map's own tests draw it with a stand-in (`e2e/fake-google-map.js`), and nothing reaches Google. `e2e/budget.spec.mjs` fails if a journey goes over its ceiling.
 
 | Journey | Paid calls | About | Ceiling |
 |---|---|---|---|

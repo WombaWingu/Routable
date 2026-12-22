@@ -1,0 +1,6 @@
+today           tap         dark at   136  finger up 92  page changed   136  pale again in between: no  both dark for 0 ms  ends on
+today           slides off  dark at never  finger up 115  page changed never  pale again in between: no  both dark for 0 ms  ends off
+css alone       tap         dark at   331  finger up 98  page changed   141  pale again in between: no  both dark for 0 ms  ends on
+css alone       slides off  dark at never  finger up 115  page changed never  pale again in between: no  both dark for 0 ms  ends off
+css and script  tap         dark at    81  finger up 98  page changed   140  pale again in between: no  both dark for 0 ms  ends on
+css and script  slides off  dark at    82  finger up 116  page changed never  pale again in between: no  both dark for 0 ms  ends off

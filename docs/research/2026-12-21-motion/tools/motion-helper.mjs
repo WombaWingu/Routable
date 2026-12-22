@@ -1,0 +1,65 @@
+// What the specifications ask for in app/motion.js: one way to move something from code, one way for something to leave
+// before or after React has taken it away, one spring for letting go, and the thread curve for lines drawn frame by frame. Copy it all there, below reducedMotion(). Tested by tools/check-helper.mjs.
+import { DUR as TODAY, EASE, reducedMotion } from "../../../../app/motion.js";
+
+const DUR = { ...TODAY, answer: 100, map: 420, moment: 900 }; // the three new lengths; in the app they go into DUR itself
+
+const moving = new WeakMap(); // element → { property: its running animation }
+const TRAVELS = ["transform", "scale", "clipPath", "strokeDashoffset"];
+
+/** Takes `el` to the styles in `to`, starting from what is on screen now, so the next call can take over at any moment.
+ *  `from` counts only when it was at rest. With Less motion, what would travel is simply there (`fade`: it fades in),
+ *  and colour and opacity still change. Resolves when it has arrived or something else took over. */
+export function move(el, to, { from = {}, at = 0, ms = DUR.base, ease = EASE.out, fade = false } = {}) {
+  const seen = getComputedStyle(el), mine = moving.get(el) ?? {}, less = reducedMotion(), runs = [];
+  moving.set(el, mine);
+  for (const [key, end] of Object.entries(to)) {
+    const start = mine[key]?.playState === "running" ? seen[key] : from[key] ?? seen[key]; // read before it's cancelled
+    mine[key]?.cancel();
+    el.style[key] = end;
+    if (less && TRAVELS.includes(key)) continue;
+    const timing = less ? { duration: Math.min(ms, DUR.quick), easing: "ease" } : { duration: ms, delay: at, easing: ease };
+    runs.push(mine[key] = el.animate({ [key]: [start, end] }, { ...timing, fill: "backwards" }));
+  }
+  if (less && fade) runs.push(el.animate({ opacity: [0, seen.opacity] }, { duration: DUR.quick, easing: "ease" }));
+  return Promise.allSettled(runs.map(run => run.finished)); // asked for at once: cancelled first, it would never settle
+}
+
+/** Leaves a picture of `el` where it is, fading, so the real one can be taken away at once. Call it just before that. */
+export function ghost(el, ms = DUR.answer) {
+  const copy = el.cloneNode(true);
+  copy.inert = true;
+  copy.setAttribute("aria-hidden", "true");
+  Object.assign(copy.style, { position: "absolute", left: `${el.offsetLeft}px`, top: `${el.offsetTop}px`, width: `${el.offsetWidth}px`, height: `${el.offsetHeight}px`, margin: "0", pointerEvents: "none" });
+  el.parentNode.append(copy);
+  return move(copy, { opacity: 0 }, { ms, ease: "ease" }).then(() => copy.remove());
+}
+
+/** Plays a thing's way out (its .is-leaving styles), then does the rest. Asked again on the way, it does nothing. */
+export function leave(el, then) {
+  if (!el || el.classList.contains("is-leaving")) return false;
+  el.classList.add("is-leaving");
+  Promise.allSettled(el.getAnimations().map(animation => animation.finished)).then(then);
+  return true;
+}
+
+/** Where something will rest, asked while it may still be on its way there. Undefined when there's nothing to ask. */
+export const restsAt = el => el ? el.getBoundingClientRect().top - new DOMMatrix(getComputedStyle(el).transform).m42 : undefined;
+
+// The thread curve, cubic-bezier(0.35, 0.08, 0.24, 1), for what CSS can't draw: a line on Google's map.
+const along = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+const find = (a, b, value) => { let low = 0, high = 1; for (let i = 0; i < 24; i++) { const t = (low + high) / 2; if (along(a, b, t) < value) low = t; else high = t; } return high; };
+/** How much of the line is there after `time` of its run. Both 0 to 1. */
+export const drawn = time => along(.08, 1, find(.35, .24, time));
+/** When the line reaches `share` of its length, to light a stop as it gets there. Both 0 to 1. */
+export const reaches = share => along(.35, .24, find(.08, 1, share));
+
+/** Where a sheet goes when the finger leaves it at `y` with speed `v` (px per ms, over the last 80 ms), and how it gets there.
+ *  `up` and `low` are its two resting heights. It sets off at the finger's own speed and stops without passing its mark. */
+export function release(y, v, up, low) {
+  const to = y + v * 200 < (up + low) / 2 ? up : low, far = to - y;
+  const ms = Math.min(DUR.map, Math.max(DUR.base, Math.abs(far) * 1.5));
+  const start = far ? Math.max(-3, Math.min(14, v * ms / far)) : 0, w = 8; // speed in lengths per run
+  const at = t => 1 - Math.exp(-w * t) * (1 + (w - start) * t);
+  return { to, ms, ease: `linear(${Array.from({ length: 33 }, (_, i) => i === 32 ? 1 : +at(i / 32).toFixed(4)).join(",")})` };
+}

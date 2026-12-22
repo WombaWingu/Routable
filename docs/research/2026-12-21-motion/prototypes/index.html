@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ontheway motion lab</title>
+<meta name="claude:search" content="Fifteen interactive motion prototypes for ontheway, a walking app for Boston: adding a stop, choosing a place, opening a walk, saving, finishing. Each scene puts today's app beside the proposed version on a drawn phone. Pick a scene and a version, tap in the phone, slow it down, scrub through the movement, or switch on Less motion and Night. Also called: animation playground, micro-interaction lab, motion study.">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="scenes.css">
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#language" aria-label="ontheway motion lab"><svg id="mark" aria-hidden="true"></svg><span>Motion lab</span></a>
+  <label class="pick-scene"><span class="sr-only">Prototype</span><select id="scene-select"></select></label>
+  <details class="controls" id="controls"><summary>Settings</summary><div class="controls-in">
+    <fieldset class="speed"><legend>Speed</legend><div id="speed"></div></fieldset>
+    <label class="length">Length <output id="length-out">100%</output><input id="length" type="range" min="50" max="250" step="10" value="100"></label>
+    <label class="feel">Curve <select id="feel"></select></label>
+    <button type="button" class="toggle" id="calm" aria-pressed="false">Less motion</button>
+    <button type="button" class="toggle" id="night" aria-pressed="false">Night</button>
+  </div></details>
+</header>
+<div class="body">
+  <nav class="rail" id="rail" aria-label="Prototypes"></nav>
+  <main class="stage">
+    <div class="phones" id="phones"></div>
+    <div class="time">
+      <div class="time-do"><button type="button" class="go" id="demo">Play the sequence</button><button type="button" class="again" id="replay">Replay last</button></div>
+      <label class="scrub"><span class="sr-only">Moment, in milliseconds</span><input id="scrub" type="range" min="0" max="400" step="1" value="0"><output id="moment">0 ms</output></label>
+      <div class="tracks" id="tracks"></div>
+    </div>
+  </main>
+  <aside class="notes" id="notes" aria-label="About this prototype" tabindex="0"></aside>
+</div>
+<script src="data.js"></script>
+<script src="lab.js"></script>
+<script src="parts.js"></script>
+<script src="scenes/pins.js"></script>
+<script src="scenes/open.js"></script>
+<script src="scenes/filters.js"></script>
+<script src="scenes/tabs.js"></script>
+<script src="scenes/save.js"></script>
+<script src="scenes/press.js"></script>
+<script src="scenes/sheet.js"></script>
+<script src="scenes/edit.js"></script>
+<script src="scenes/suggest.js"></script>
+<script src="scenes/arrive.js"></script>
+<script src="scenes/post.js"></script>
+<script src="scenes/finish.js"></script>
+<script src="scenes/discover.js"></script>
+<script src="scenes/language.js"></script>
+<script src="shell.js"></script>
+</body>
+</html>

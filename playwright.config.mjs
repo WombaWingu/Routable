@@ -24,15 +24,18 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
   use: { baseURL: `http://localhost:${PORT}`, ...devices["iPhone 13"], browserName: "chromium", trace: "retain-on-failure" },
-  // Four builds of the app: the one everything else is tested on has the switches production has today (friends' walks,
+  // Five builds of the app: the one everything else is tested on has the switches production has today (friends' walks,
   // photos on shares, events; checked 20 Dec 2026) and sends no usage data (e2e/analytics.spec.mjs); a second sends it; and
   // "social" (its own port and build folder) has the social features on too, over the real migrations (e2e/social-db.mjs);
   // "items" saves one record per walk (NEXT_PUBLIC_ITEM_SYNC, off in production until its migration is live), over them too.
+  // "map" shows production's Google map with a made-up key: the spec answers for Google (e2e/fake-google-map.js).
   projects: [
-    { name: "app", testIgnore: /(social|items)\.spec/ },
+    { name: "app", testIgnore: /(social|items|live-map)\.spec/ },
     { name: "social", testMatch: /social\.spec/, use: { baseURL: `http://localhost:${PORT + 2}` } },
     { name: "items", testMatch: /items\.spec/, use: { baseURL: `http://localhost:${PORT + 3}` } },
+    { name: "map", testMatch: /live-map\.spec/, use: { baseURL: `http://localhost:${PORT + 4}` } },
   ],
   webServer: [server(PORT, ".next-e2e", LIVE), server(USAGE_PORT, ".next-e2e-usage", { ...LIVE, NEXT_PUBLIC_ANALYTICS: "on" }),
-    server(PORT + 2, ".next-e2e-social", LIVE), server(PORT + 3, ".next-e2e-items", { ...LIVE, NEXT_PUBLIC_ITEM_SYNC: "on" })],
+    server(PORT + 2, ".next-e2e-social", LIVE), server(PORT + 3, ".next-e2e-items", { ...LIVE, NEXT_PUBLIC_ITEM_SYNC: "on" }),
+    server(PORT + 4, ".next-e2e-map", { ...LIVE, NEXT_PUBLIC_GOOGLE_MODE: "live", NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "not-a-real-key" })],
 });

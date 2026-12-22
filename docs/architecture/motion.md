@@ -1,0 +1,34 @@
+# How things move
+
+What may move, for how long and why is in `DESIGN.md` › Motion. This is how the code does it, and what breaks when it's done differently. The research behind it, with every movement specified: [docs/research/2026-12-21-motion](../research/2026-12-21-motion/README.md).
+
+| Where | What it does |
+|---|---|
+| `:root` in `app/styles.css`, `DUR` and `EASE` in `app/motion.js` | Lengths and curves, once for each. `lib/design-rules.test.mjs` fails if the two differ |
+| `reducedMotion()` | The phone's setting or the app's own (`data-motion`). The app's setting also switches the stylesheet's reduced-motion rules on (`lib/motion-choice.mjs`), so CSS needs nothing extra |
+| `restsAt(el)` | Where something will rest, asked while it's still moving |
+| `leave(el, then)` | Plays a thing's way out (its `.is-leaving` styles), then does the rest |
+| `placeSheet(at)` in `app/page.jsx` | Another page is about to show in the sheet. Before the first frame of it, the page is put in its place and the sheet sets off from the edge you could see |
+| `scrollSheetTo(y, instant)` | Every scroll the app makes. It rests the page's snap points while it moves |
+| `useLayer(close, open)` in `app/layers.js` | What Back closes. A layer on its way out isn't one any more |
+| `app/google-boston-map.jsx`, `app/boston-map.jsx` | The live map, and the one development and most tests draw. A rule about the camera goes into both |
+
+## Rules that each broke at least once
+
+1. The state changes first. Movement explains it afterwards, and nothing waits for it.
+2. Read where a thing is before cancelling its animation, and start the next from there. Ask for an animation's `.finished` before cancelling it, or it never settles.
+3. A finger and an animation never write the same `transform`.
+4. A `<dialog>` plays its way out first and is closed after. Safari shows nothing once `close()` was called.
+5. What travels is no resting place: `scroll-snap-align: none` while it moves, or Safari takes the page along.
+6. Whatever watches for a new height must ask where the sheet *was*, not where it was when it last looked.
+7. **The map holds still** unless a different walk is shown. The list it shows is a new array every time a heart changes, so compare the walks and their paths. The view you left is the one on which the map last came to rest with the list on it.
+8. Never make a second map: Google bills a map, not a camera move.
+9. After opening something the focus goes to its name, with `preventScroll`. Not after a link or a reload: nobody has touched the page yet.
+
+## How it's tested
+
+`e2e/frames.mjs` reads what's on the screen in every painted frame and taps where things stand. A click made by script hid two faults, and a test that only looks at the end sees none of them. Lengths aren't measured, because a busy machine stretches them; the tokens are.
+
+`e2e/live-map.spec.mjs` runs the live map against `e2e/fake-google-map.js`, which draws lines and markers and writes down what it's asked to do. It proves what we ask of Google, not how Google's own camera looks. Nothing reaches Google.
+
+Tests: `e2e/motion`, `live-map`, `craft`, `off-route`; `lib/design-rules`, `motion-choice`.

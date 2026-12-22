@@ -1,0 +1,74 @@
+The 64 rules in app/styles.css (at ca8a302) that give a control a transition of its own. The press recipe weighs nothing, so each of them would win over it.
+
+DELETE THE TRANSITION: it was only there for the old press (38 rules)
+
+    581  .walk-hero-open
+    641  .nav-here-button
+    648  .nav-compass-ask
+    809  button.editor-add
+    872  .bottom-nav-button
+   1105  .people-stepper button
+   1561  .nav-camera-button
+   1624  .map-photo-card
+   1710  .plan-secondary
+   1732  .finds-toggle
+   1744  .find-take
+   1786  .replay-hero-label
+   1953  .snap-take
+   1987  .plan-swap
+   2104  .confirm-step-actions button
+   2119  .share-photo-pick
+   2157  .scope-switch button
+   2204  .event-after
+   2206  .event-remove
+   2207  .event-more
+   2229  .lobby-people button
+   2234  .lobby-actions .chip
+   2237  .with-friends-link
+   2243  .with-friends-open
+   2263  .lobby-invite-list .chip, .lobby-link .chip
+   2312  .keep-going-list button
+   2324  .day-chips .chip
+   2331  .today-walk
+   2483  .nav-lost-next
+   2497  .sheet-close
+   2516  .editor-add-list button
+   2539  .photo-viewer-bar button
+   2785  .your-map-art
+   2808  .hood, .ahead
+   2847  .walk-row, .remembered
+   2873  .page-sheet-close
+   2940  .feed-people
+   3028  .talk-open
+
+START IT WITH var(--press-ease): it also moves a colour, an edge or a shadow (23 rules)
+
+    683  .what-now-actions button  ·  transform var(--dur-quick) var(--ease-out), background-color var(--dur-quick) ease, color var(--dur-quick) ease
+    733  .keep-going button  ·  transform var(--dur-quick) var(--ease-out), border-color var(--dur-instant) ease
+    925  .log-page-action  ·  transform var(--dur-quick) var(--ease-out), box-shadow var(--dur-instant) ease
+   1171  .activity-open  ·  border-color var(--dur-instant) ease, box-shadow var(--dur-instant) ease, transform var(--dur-quick) var(--ease-out)
+   1456  .plan-detail .directions-start  ·  transform var(--dur-quick) var(--ease-out), border-color var(--dur-instant) ease
+   1526  .heart-button  ·  color .15s, border-color .15s, background .15s
+   1539  .share-button  ·  color .15s, border-color .15s, transform var(--dur-quick) var(--ease-out)
+   1564  .nav-recenter  ·  transform var(--dur-quick) var(--ease-out), opacity var(--dur-base) var(--ease-out)
+   1709  .plan-primary  ·  transform var(--dur-quick) var(--ease-out), background-color var(--dur-quick) ease
+   1810  .finish-ask button  ·  transform var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out)
+   2116  .share-photo-none, .share-photo-add  ·  transform var(--dur-quick) var(--ease-out), border-color var(--dur-exit) var(--ease-out)
+   2251  .with-friends-delete  ·  transform var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out)
+   2302  .from-here-walks button  ·  transform var(--dur-quick) var(--ease-out), border-color var(--dur-instant) ease
+   2363  .routable-picks button  ·  transform var(--dur-quick) var(--ease-out), border-color var(--dur-instant) ease
+   2386  .right-now-list button  ·  transform var(--dur-quick) var(--ease-out), border-color var(--dur-instant) ease
+   2408  .list-sheet-lists button  ·  border-color var(--dur-instant) ease, transform var(--dur-quick) var(--ease-out)
+   2460  .badge  ·  transform var(--dur-quick) var(--ease-out), background-color var(--dur-quick) var(--ease-out)
+   2665  .replay-icon  ·  transform var(--dur-quick) var(--ease-out), background-color var(--dur-instant) ease
+   2691  .replay-actions button  ·  transform var(--dur-quick) var(--ease-out), background-color var(--dur-instant) ease
+   2737  .replay-open  ·  transform var(--dur-quick) var(--ease-out), border-color var(--dur-instant) ease
+   2914  .theme-segments button  ·  transform var(--dur-quick) var(--ease-out), background-color var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out)
+   2966  .share-quick button, .share-count  ·  transform var(--dur-quick) var(--ease-out), background-color var(--dur-quick) ease
+   3020  .send-button, .talk-suggest  ·  transform var(--dur-quick) var(--ease-out), background-color var(--dur-quick) ease
+
+THE SAME, INSIDE THE HOVER BLOCK (3 rules)
+
+   2030  .plan-primary, .plan-secondary, .catalog-button, .what-now-actions button (each :not(:disabled)), .snap-take, .welcome-card .plan-primary, .nav-here-button  ·  transform var(--dur-exit) var(--ease-out), background-color var(--dur-instant) ease, border-color var(--dur-instant) ease
+   2035  .route-card, .keep-going li > button, .activity-open  ·  transform 180ms var(--ease-out), border-color var(--dur-instant) ease, box-shadow 180ms ease
+   2039  .inline-link  ·  background-size var(--dur-exit) var(--ease-out)

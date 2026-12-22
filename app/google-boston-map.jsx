@@ -15,7 +15,7 @@ import { useResolvedTheme } from "./theme";
 import { useNavigationCamera } from "./use-navigation-camera";
 import { navMapId } from "../lib/features.mjs";
 import { partOfPath } from "../lib/part-of-path.mjs";
-import { reducedMotion } from "./motion";
+import { reducedMotion, restsAt } from "./motion";
 
 // Google's logo and "Map data" line, drawn by its SDK on the map's bottom edge. app/page.jsx keeps them above the sheet.
 export const GOOGLE_CREDITS = '.gm-style .gm-style-cc, .gm-style a[href*="maps.google.com/maps"]';
@@ -85,7 +85,7 @@ function sheetInset(map) {
   // the location / map notice floats above the sheet: keep framed points above it too
   // this map's own notice (the hidden Log page has another map, with its own)
   const tops = [document.querySelector(".bottom-sheet"), map.getDiv().parentElement?.querySelector(".map-notice")]
-    .map(el => el?.getBoundingClientRect().top).filter(top => top != null);
+    .map(restsAt).filter(top => top != null);
   const sheetTop = tops.length ? Math.min(...tops) : null;
   return sheetTop == null ? 0 : Math.max(0, Math.round(map.getDiv().getBoundingClientRect().bottom - sheetTop));
 }
@@ -327,6 +327,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const palette = routeTheme(theme);
   const stops = useRef([]);
   const browseView = useRef(null);
+  const putBack = useRef(false); // the list is as you left it
   const previousActiveWalk = useRef(activeWalkId);
   const centerOnNextLocation = useRef(false);
   const [context, setContext] = useState(null);
@@ -442,7 +443,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       // a walk's stretch or stop keeps its frame when the card under the map grows, shrinks or is dragged down
       timer = setTimeout(() => {
         if (cameraOwned.current) return; // the walking camera re-aims itself
-        if (focusRef.current?.length) fitPoints(context, focusRef.current); else fitWalks(context, walksRef.current);
+        if (focusRef.current?.length) fitPoints(context, focusRef.current);
+        else if (!putBack.current) fitWalks(context, walksRef.current);
       }, 150);
     });
     observer.observe(container.current);
@@ -779,7 +781,17 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     };
   }, [context, transit, walkOpen]);
 
+  // The view to come back to is where the map last came to rest with the list on it.
+  const listShown = !activeWalkId && !directions;
+  useEffect(() => {
+    if (!context || !listShown) return;
+    const { map } = context;
+    const idle = map.addListener("idle", () => { browseView.current = { center: map.getCenter().toJSON(), zoom: map.getZoom() }; });
+    return () => idle.remove();
+  }, [context, listShown]);
+
   const lastPalette = useRef(palette);
+  const framed = useRef([]); // the walks the camera was last set for
   useEffect(() => {
     if (!context) return;
     const { map, maps } = context;
@@ -787,12 +799,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     const recolorOnly = lastPalette.current !== palette;
     lastPalette.current = palette;
     const wasActive = previousActiveWalk.current;
-    const enteringWalk = !wasActive && Boolean(activeWalkId);
     const leavingWalk = Boolean(wasActive) && !activeWalkId;
-    if (enteringWalk && !recolorOnly) {
-      const center = map.getCenter();
-      browseView.current = center ? { center: center.toJSON(), zoom: map.getZoom() } : null;
-    }
     // A walk with legs by T or bike has its walking pieces in `paths`; the ridden legs are drawn from their routes.
     const lines = walks.flatMap(item => (item.paths ?? [item.path]).flatMap(piece => {
       const path = piece.map(mapPoint);
@@ -831,13 +838,18 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       marker.addListener("click", () => onSelect(index));
       return marker;
     });
-    if (recolorOnly) {
+    const last = framed.current, same = wasActive === activeWalkId && walks.length === last.length
+      && walks.every((item, i) => item.id === last[i].id && item.path === last[i].path && item.paths === last[i].paths);
+    framed.current = walks;
+    if (recolorOnly || same) {
       // keep the frame
     } else if (leavingWalk && browseView.current) {
       map.setCenter(browseView.current.center);
       map.setZoom(browseView.current.zoom);
-      browseView.current = null;
+      putBack.current = true;
     } else {
+      putBack.current = false;
+      if (listShown && walks.length) browseView.current = null; // the list shows other walks, and the kept view isn't theirs
       fitWalks(context, walks);
     }
     previousActiveWalk.current = activeWalkId;
