@@ -273,15 +273,16 @@ Template for each entry: requirements · agents · research and sources · alter
 
 (Op 83 is the release hardening, on `feat/hardening`. This branch starts from its `6fe0696`.)
 
-**Asked:** put the founder's recommendation algorithm in the app without changing its maths, map its inputs to what we have, make it fast, test it, and document every change.
+**Asked:** put the founder's recommendation algorithm in the app without changing its maths unasked, map its inputs to what we have, make it fast, test it, and document every change.
 
 - **Built:** `lib/itinerary.mjs` (the algorithm, all its numbers in `DEFAULTS`), `lib/itinerary-data.mjs` (the app's places in, cards out), `NEXT_PUBLIC_RECOMMENDER` (off) for "Walks from here", and `scripts/recommend-report.mjs`. The mapping, every change and its effect: [`docs/designs/2026-12-21-itinerary-recommender.md`](docs/designs/2026-12-21-itinerary-recommender.md).
 - **Fast and exact:** the same picks as trying every order, in 600 random towns and on up to 16 real places. 3 to 13 ms a start on the real catalogue, on a Mac.
 - **Missing data:** what each place is like, what it costs and how long people stay. It runs on one placeholder row per kind, four of the six guessed. 53 of 125 places have no kind it knows.
 - **Proposed, not applied:** `20261222050000_place_facts`, our own numbers for each place. Nothing reads it yet.
-- **Before it goes on:** the walk to the first stop isn't counted (median 29 minutes, against 7 with today's engine) and the Near me card doesn't show it, and the numbers are placeholders. Eight questions for the founder are in the document, section 6.
+- **Decided 21 Dec: "Count it".** The walk to the first stop now counts in the score, the time limit and the walking limit. Its median fell from 29 to 11 minutes (7 with today's engine), and no suggestion runs past 120 minutes.
+- **Before it goes on:** the Near me card doesn't show the walk to the first stop (up to 37 minutes for a first pick), and the numbers are placeholders. The open questions for the founder are in the document, section 6.
 - **R3, R4, R5, R12:** none is closed by this. Google's hours, types and prices still can't be stored; `place_facts` would be a way out.
-- **Tests (mocked):** `npm test` 825/825 (38 new), hook guards 7/7, the browser suite with the switch off 517 passed, 0 failed, with it on 2/2, production build passes.
+- **Tests (mocked):** `npm test` 828/828 (41 new), hook guards 7/7, the browser suite with the switch off 516 of 517 (N3 in `e2e/analytics.spec.mjs` fails now and then: 12 of 45 on `6fe0696` too, without this work), with it on 2/2, production build passes.
 - **Production:** read only (column names, row counts, applied migrations). No live Google, no push, no deploy.
 - **Not checked:** a phone, real people, an independent review.
 - **Class:** developed. Not deployed, not observed in the real world, not proven valuable.
