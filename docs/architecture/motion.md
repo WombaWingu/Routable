@@ -8,7 +8,9 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 | "The press" in `app/styles.css` | How every control answers a finger: `--give` is how much it shrinks, `--press-dim` how it darkens, `--press` the tint behind rows and words. It weighs nothing (`:where`), so any `transition` of a control's own wins over it and must start with `var(--press-ease)` |
 | `reducedMotion()` | The phone's setting or the app's own (`data-motion`). The app's setting also switches the stylesheet's reduced-motion rules on (`lib/motion-choice.mjs`), so CSS needs nothing extra |
 | `move(el, to, { from, at, ms, ease, fade })` | Takes something to its styles from what is on screen now. The next call takes over half-way. With Less motion what would travel is simply there |
-| `ghost(el)` | Leaves a fading picture where something stood, so React can take the real one away at once |
+| `ghost(el)` | Leaves a fading picture where something stood, as it looked, so React can take the real one away at once. The parent must be positioned |
+| `slide(els, change)` | Runs `change`, then lets each of `els` travel from where it stood to where it stands now: what's below a panel makes room or closes up. With `flushSync`, `change` can be a state |
+| `Count` in `app/count.jsx` | A line with numbers in it: only those that changed cross. `--at` says what the old and the new one share, the start of the slot or its middle |
 | `release(y, v, up, low)` | Where a sheet goes when a finger lets it go, and a curve that sets off at the finger's speed |
 | `drawn(time)`, `reaches(share)` | The thread's curve for a line drawn frame by frame, and when it gets to a stop |
 | `FlipList` | Rows that slide to their new places. With `as="div"` it holds several lists, and a row can travel from one to another (friend requests) |
@@ -27,10 +29,11 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 4. A `<dialog>` plays its way out first and is closed after. Safari shows nothing once `close()` was called.
 5. What travels is no resting place: `scroll-snap-align: none` while it moves, or Safari takes the page along.
 6. Whatever watches for a new height must ask where the sheet *was*, not where it was when it last looked.
-7. **The map holds still** unless a different walk is shown. The list it shows is a new array every time a heart changes, so compare the walks and their paths. The view you left is the one on which the map last came to rest with the list on it.
+7. **The map holds still** unless a different walk is shown. The list it shows is a new array every time a heart changes, so compare the walks and their paths. The view you left is the one on which the map last came to rest with the list on it. When the list shows other walks (filters, a search, friends' walks arriving), the map stays as long as one of them can be seen above the resting sheet (`anyInView` in `app/map-math.js`), and it waits while the filters are open: `FILTERS_DONE` says when they aren't.
 8. Never make a second map: Google bills a map, not a camera move.
 9. `scale` for a press, never `transform`: many controls are already moved by one. Something centred with `transform: translate(-50%)` drifts when it's pressed; centre it with `translate`.
-10. After opening something the focus goes to its name, with `preventScroll`. Not after a link or a reload: nobody has touched the page yet.
+10. An attribute may show what a finger touched before React knows (`data-touched` on a tab): the page isn't rendered twice for it. Whoever sets it takes it away again, on every way out.
+11. After opening something the focus goes to its name, with `preventScroll`. Not after a link or a reload: nobody has touched the page yet.
 
 ## How it's tested
 

@@ -4,6 +4,7 @@
 
 import { Icon } from "./icons";
 import { useEffect, useRef, useState } from "react";
+import { Count } from "./count";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { PlaceArt } from "./boston-art";
 import { CARD_PHOTOS_MAX } from "../lib/api-budget.mjs";
@@ -325,7 +326,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     {!placesOnly && <>
     {friendsSlot}
     <div className="list-head">
-      <h2 id="more-walks" className="list-title" tabIndex={-1}>{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} {!loading && <span>{walks.length} {walks.length === 1 ? "walk" : "walks"}{companyNote && ` · ${companyNote}`}</span>}</h2>
+      <h2 id="more-walks" className="list-title" tabIndex={-1}>{tab === "favorites" ? "Favorites" : tab === "friends" ? "Friends’ walks" : "Walks in Boston"} {!loading && <span><Count>{`${walks.length} ${walks.length === 1 ? "walk" : "walks"}${companyNote && ` · ${companyNote}`}`}</Count></span>}</h2>
       {listControl}
     </div>
     {/* under the Day picker it answers to: the start time and what the hours mean on another day, and that day's events */}

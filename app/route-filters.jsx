@@ -4,8 +4,12 @@
 // and removable chips for what's active. The page applies the same filters to the map.
 // onChange takes an updater (f => next) so quick taps never overwrite each other.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { Count } from "./count";
 import { Icon } from "./icons";
+import { FILTERS_DONE } from "./map-math";
+import { DUR, ghost, slide } from "./motion";
 import { LINES } from "./route-list";
 import { CATEGORIES, FILTER_GROUPS, activeChips, emptyFilters, panelCount, toggleOption } from "../lib/route-filters.mjs";
 
@@ -20,6 +24,22 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
   const [searching, setSearching] = useState(false); // the field has focus: an empty field shows recent searches
   const [open, setOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const bar = useRef(null), panel = useRef(null), toggle = useRef(null);
+  /** The panel comes in and the list below makes room; or it fades where it stood and the list closes up. */
+  function unfold(next) {
+    if (next === open) return;
+    const top = () => bar.current.getBoundingClientRect().top, was = top(), focus = document.activeElement;
+    const below = [panel.current, bar.current].flatMap(from => { const all = []; for (let el = from; (el = el.nextElementSibling);) all.push(el); return all; });
+    slide(below, () => {
+      const gone = open && ghost(panel.current);
+      flushSync(() => setOpen(next));
+      if (!gone) return;
+      if (focus === document.body || panel.current.contains(focus)) toggle.current.focus({ preventScroll: true });
+      bar.current.scrollIntoView({ block: "nearest", behavior: "instant" }); // far down the panel, the walks would show from their sixth
+      gone.style.top = `${gone.offsetTop - top() + was}px`; // what fades stays where it was
+    }, { ms: next ? DUR.base : DUR.exit });
+    if (!next) window.dispatchEvent(new Event(FILTERS_DONE));
+  }
   const morePicked = filters.categories.length + MORE.reduce((sum, group) => sum + filters[group.id].length, 0);
   const showMore = moreOpen || morePicked > 0; // a filter that's on never hides
   const chips = [...filters.categories.map(value => ({ group: "categories", value, label: value })), ...activeChips(filters)];
@@ -34,7 +54,7 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
         return <button key={option} type="button" className="chip chip-tag" aria-pressed={on}
           disabled={count === 0 && !on} onClick={() => onChange(f => toggleOption(f, group.id, option))}>
           {group.id === "line" && <span className="line-dot" style={{ background: lineColor(option) }}/>}
-          {group.labels?.[option] ?? option}{count != null && <span className="chip-count">{count}</span>}
+          {group.labels?.[option] ?? option}{count != null && <span className="chip-count"><Count>{count}</Count></span>}
         </button>;
       })}
     </div>
@@ -43,7 +63,7 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
   // Categories live in the panel, so the first screen shows search, Filters, then walks.
   const picked = inPanel + filters.categories.length;
   // Escape closes from the toggle too, not only from inside the panel
-  return <div className="route-filter-bar" onKeyDown={event => { if (event.key === "Escape" && open) setOpen(false); }}>
+  return <div ref={bar} className="route-filter-bar" onKeyDown={event => { if (event.key === "Escape") unfold(false); }}>
     <div className="filter-top">
       <div className="filter-search">
         <Icon name="search" size={17}/>
@@ -53,9 +73,9 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
         {filters.query && <button type="button" aria-label="Clear search" onClick={() => onChange(f => ({ ...f, query: "" }))}><Icon name="close" size={15}/></button>}
       </div>
       {beside}
-      <button type="button" className={`filter-toggle ${picked ? "active" : ""}`} aria-expanded={open} aria-controls="filter-panel"
-        onClick={() => { if (!open) onExpand?.(); setOpen(value => !value); }}>
-        <Icon name="sliders" size={16}/>Filters{picked > 0 && <span className="filter-badge">{picked}</span>}
+      <button ref={toggle} type="button" className={`filter-toggle ${picked ? "active" : ""}`} aria-expanded={open} aria-controls="filter-panel"
+        onClick={() => { if (!open) onExpand?.(); unfold(!open); }}>
+        <Icon name="sliders" size={16}/>Filters{picked > 0 && <span className="filter-badge"><Count>{picked}</Count></span>}
       </button>
     </div>
 
@@ -71,14 +91,14 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
       </li>)}</ul>
     </section>}
 
-    <div className="filter-panel" id="filter-panel" hidden={!open}>
+    <div ref={panel} className="filter-panel" id="filter-panel" hidden={!open}>
       <div className="filter-panel-head">
         <strong>Find a walk</strong>
       </div>
       {MAIN.map(groupFieldset)}
       <button type="button" className="filter-more" aria-expanded={showMore} aria-controls="filter-more"
         onClick={() => setMoreOpen(value => !value)}>
-        More filters{morePicked > 0 && <span className="filter-badge">{morePicked}</span>}
+        More filters{morePicked > 0 && <span className="filter-badge"><Count>{morePicked}</Count></span>}
         {morePicked === 0 && <Icon name={showMore ? "chevronUp" : "chevronDown"} size={15}/>}{/* locked open while one of its filters is on */}
       </button>
       <div id="filter-more" hidden={!showMore}>
@@ -88,7 +108,7 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
             {CATEGORIES.map(category => <button key={category} type="button" className="chip chip-tag" aria-pressed={filters.categories.includes(category)}
               disabled={!counts[category] && !filters.categories.includes(category)}
               onClick={() => onChange(f => toggleOption(f, "categories", category))}>
-              {category}<span className="chip-count">{counts[category]}</span>
+              {category}<span className="chip-count"><Count>{counts[category]}</Count></span>
             </button>)}
           </div>
         </fieldset>
@@ -97,8 +117,8 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
       {/* pinned to the bottom while the panel is open (the nav steps aside), so it's never scrolled away */}
       <div className="filter-footer">
         {picked > 0 && <button type="button" className="clear-filters" onClick={() => onChange(f => ({ ...emptyFilters, query: f.query }))}>Clear all</button>}
-        <button type="button" className="plan-primary filter-show" onClick={() => setOpen(false)}>
-          {resultCount === 0 ? "No walks match" : `Show ${resultCount} ${resultCount === 1 ? "walk" : "walks"}`}
+        <button type="button" className="plan-primary filter-show" onClick={() => unfold(false)}>
+          <Count>{resultCount === 0 ? "No walks match" : `Show ${resultCount} ${resultCount === 1 ? "walk" : "walks"}`}</Count>
         </button>
       </div>
     </div>

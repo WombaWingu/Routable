@@ -106,3 +106,42 @@ test("a place you pick is framed on the live map without a billed search around 
   await page.waitForTimeout(1800); // longer than the map waits before it searches (SETTLE_MS)
   expect(await nearby()).toBe(before);
 });
+
+const filters = async page => { await bring(button(page, "Filters")); await tap(button(page, "Filters")); await expect(page.locator("#filter-panel")).toBeVisible(); await still(page); };
+const chip = (page, name) => page.locator("#filter-panel .chip", { hasText: name });
+test("choosing filters leaves the camera alone, and so does Show, when what's left can be seen", async ({ page }) => {
+  await ready(page, "/");
+  await filters(page);
+  await camera(page);
+  for (const name of ["Free", "1½–2½ h", "$$", "Free"]) { await tap(chip(page, name).first()); expect(await camera(page, 400)).toEqual([]); }
+  await tap(page.locator(".filter-show"));
+  expect(await camera(page)).toEqual([]);
+});
+test("when none of what's left can be seen, Show brings it in once, and not before", async ({ page }) => {
+  await ready(page, "/");
+  await page.evaluate(() => { const map = window.__map.live; map.setZoom(16); map.setCenter({ lat: 42.21, lng: -71.12 }); }); // the Blue Hills: no walk there
+  await filters(page);
+  await camera(page);
+  await tap(chip(page, "Free"));
+  expect(await camera(page)).toEqual([]);
+  await tap(page.locator(".filter-show"));
+  expect((await camera(page)).filter(call => call.startsWith("fitBounds"))).toHaveLength(1);
+});
+test("back from directions the list has its map as you left it", async ({ page }) => {
+  await ready(page, "/");
+  await move(page);
+  await page.waitForTimeout(300);
+  const left = await view(page);
+  await page.evaluate(() => { const map = window.__map.live; map.fire("click", { placeId: "mock-place-1", latLng: { lat: () => 42.352, lng: () => -71.07 }, stop() {} }); }); // one of Google's own icons
+  const directions = page.getByRole("dialog").getByRole("button", { name: "Directions", exact: true });
+  await expect(directions).toBeVisible();
+  await still(page);
+  await tap(directions);
+  await expect(page.locator(".directions-panel")).toBeVisible();
+  await still(page);
+  await expect.poll(() => view(page)).not.toBe(left);
+  await tap(page.locator(".back-link").first());
+  await expect(page.locator(".route-card").first()).toBeVisible();
+  await page.waitForTimeout(600);
+  expect(await view(page)).toBe(left);
+});

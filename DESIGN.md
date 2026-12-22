@@ -54,10 +54,12 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
 - **Every movement is one of four. *Answer*: what you touch says so, at once and in place. *Carry*: you go somewhere, and the one thing you were looking at comes along. *Join*: the walk's own line really changes. *Keep*: something rare has happened, and it's shown once. A movement that is none of these isn't built.**
   Why: one idea behind every movement makes the app feel made by one hand, and it's the test for saying no to a pretty one (`docs/research/2026-12-21-motion/report.md`).
   <!-- 2026-12-22: "I approve the Answer, Carry, Join, Keep motion design language" -->
-- **Everything you can touch answers at once: it gives a little by its size (`.97`; `.94` for things under about 50 px; `.985` for cards) and darkens a little, on in `--dur-answer`, off in `--dur-quick`. Rows and words keep their size and get a tint behind them. At night surfaces light up instead. With less motion only the shrinking goes. One recipe in `app/styles.css` does all of it and is the only place with `:active`; a control that needs a transition of its own starts it with `var(--press-ease)`. A control that can't be used doesn't answer.**
+- **Everything you can touch answers at once: it gives a little by its size (`.97`; `.94` for things under about 50 px; `.985` for cards) and darkens a little, on in `--dur-answer`, off in `--dur-quick`. Rows and words keep their size and get a tint behind them. At night surfaces light up instead. With less motion only the shrinking goes. One recipe in `app/styles.css` does all of it and is the only place with `:active`; a control that needs a transition of its own starts it with `var(--press-ease)`. A control that can't be used doesn't answer. A tab is on from the touch, before its page is ready.**
   Why: 28 of 53 kinds of control did nothing under a finger, all 54 walk cards among them, and on a slow phone a tap gave no sign until the page changed. `e2e/answer.spec.mjs` finds a control that forgets.
 - **A button that has to wait says so at once ("Accepting…"), and says it's done only when it is. If it fails, the button comes back with the reason beside it.**
   Why: a person shouldn't have to wonder whether a tap arrived, nor read "Friends" about someone who isn't yet.
+- **When a choice changes numbers, only those numbers move: the new one crosses the old where it stands (`app/count.jsx`), from below when it grew and from above when it fell. Nothing counts up.**
+  Why: it shows what the choice did, and a number that runs up has to be waited for.
 - **Entrances use `var(--ease-out)`, and bottom sheets use `var(--ease-drawer)`. Never use the built-in `ease`, `ease-in` or `ease-in-out` keywords on `transform`.**
   Why: the shared curves give instant feedback and keep the whole app feeling the same. The built-in keywords are too weak and feel sluggish.
   <!-- 2026-11-29: after /review-animations, "can you apply them" -->
@@ -80,7 +82,8 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   - Opening a walk carries the card's own title to the page's title, and the page goes from where it is to its place, never by way of the top of the screen; the title takes the focus. Back finds the list where you left it, with focus on the same card, tinted for `--dur-moment`.
   - A sheet or card on its way can be caught: a finger on it stops it where it is, and it goes on from there.
   - The place card leaves the way it came, and the page under it is where you were. Its way out plays before the dialog is closed (`leave` in `app/motion.js`), because Safari doesn't play a closed dialog's.
-  - The map moves only when there's something new to look at. A heart leaves it alone, and after All walks it's where you left it.
+  - A panel comes from its button while what's below makes room. On the way out it fades where it stood and the rest closes up (`slide` and `ghost` in `app/motion.js`).
+  - The map moves only when there's something new to look at. A heart leaves it alone, so do filters while one of the walks left can still be seen, and after All walks it's where you left it.
   - A marker you opened keeps its halo after the place card closes, so the map still shows where you were.
   - A photo opens from its thumbnail and goes back to it (`app/photo-viewer.jsx`); a swipe down, Escape and Back close it, and nothing under it.
   - Active walking gets none of this: only the instruction changes.

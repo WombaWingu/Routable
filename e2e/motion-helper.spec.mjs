@@ -27,9 +27,9 @@ test("a delayed arrival waits at its start, not at its end", async ({ page }) =>
 test("something taken away at once still fades where it stood, can't be reached, and leaves nothing behind", async ({ page }) => {
   const [there, left] = await run(page, `
     document.body.innerHTML = '<ol style="position:relative;margin:40px"><li id="a">one</li><li id="b">two</li></ol>'; const b = document.getElementById("b"), place = b.getBoundingClientRect().top;
-    const gone = ghost(b, 200); b.remove(); await wait(50); const copy = document.querySelector("ol").lastElementChild, now = +getComputedStyle(copy).opacity;
-    tell.push([copy.textContent, Math.abs(copy.getBoundingClientRect().top - place) < 1, copy.inert, now > 0 && now < 1]); await gone; tell.push(document.querySelectorAll("li").length);`);
-  expect(there).toEqual(["two", true, true, true]);
+    const copy = ghost(b, 200); b.remove(); await wait(50); const now = +getComputedStyle(copy).opacity;
+    tell.push([copy.textContent, Math.abs(copy.getBoundingClientRect().top - place) < 1, copy.inert, copy.id, now > 0 && now < 1]); await wait(300); tell.push(document.querySelectorAll("li").length);`);
+  expect(there).toEqual(["two", true, true, "", true]);
   expect(left).toBe(1);
 });
 test("letting a sheet go: the nearer height after a slow drag, where a flick points, never past its mark", async ({ page }) => {
