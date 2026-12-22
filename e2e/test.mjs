@@ -26,6 +26,11 @@ export function nextBostonSaturdayNoon(now) {
   }
   throw new Error("no Saturday noon within a week"); // unreachable
 }
+/** Only the date stands still. page.clock would also replace the browser's frames, timers and the time an event carries
+ *  with its own, and then what the app does "before the next paint" comes after it (1 frame in 60, measured). */
+export const pinDate = page => page.addInitScript(now => {
+  globalThis.Date = new Proxy(Date, { construct: (Real, given) => new Real(...given.length ? given : [now]), get: (Real, key) => key === "now" ? () => now : Real[key] });
+}, PAGE_NOW.getTime());
 // Map tiles are answered here too: OpenStreetMap's volunteer-run server started refusing this many runs (HTTP 429), and
 // the map then says its tiles are unavailable. Only a run that refreshes the tracked screenshots loads real ones.
 const TILES = /^https:\/\/(tile\.openstreetmap\.org|basemaps\.cartocdn\.com)\//;
@@ -34,9 +39,9 @@ const TILE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQV
 const LOCAL = /^(localhost|127\.0\.0\.1)(:\d+)?$|^ontheway\.one:\d+$/;
 export const test = base.extend({
   page: async ({ page }, use) => {
-    await page.clock.setFixedTime(PAGE_NOW); // Date only; timers run as usual
+    await pinDate(page);
     // refused first, so a route added later (the ones below, or a spec's) still answers: nothing but this machine is asked
-    if (!process.env.UPDATE_SHOTS) await page.route(url => Boolean(url.host) && !LOCAL.test(url.host), route => route.abort());
+    await page.route(url => Boolean(url.host) && !LOCAL.test(url.host) && !(process.env.UPDATE_SHOTS && TILES.test(url.href)), route => route.abort());
     await page.route(SUPABASE, route => route.abort());
     await page.routeWebSocket(SUPABASE, ws => ws.close());
     if (!process.env.UPDATE_SHOTS) await page.route(TILES, route => route.fulfill({ contentType: "image/png", body: TILE }));

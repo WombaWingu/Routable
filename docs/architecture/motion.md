@@ -16,11 +16,13 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 | `FlipList` | Rows that slide to their new places. With `as="div"` it holds several lists, and a row can travel from one to another (friend requests) |
 | `restsAt(el)` | Where something will rest, asked while it's still moving |
 | `leave(el, then)` | Plays a thing's way out (its `.is-leaving` styles), then does the rest |
+| `heedSwipe(event)`, `swiped()` | On an iPhone a swipe back slides the page itself, and the event says so (`hasUAVisualTransition`: true for a swipe, false for the Back button, seen in Safari 27.3 in the simulator). `onPop` notes it, and for a third of a second whatever would move is simply there: ask `swiped()` before anything that plays on the way back or forward. The one blank frame at the end of the slide is Safari's; an empty page has it too |
 | `placeSheet(at)` in `app/page.jsx` | Another page is about to show in the sheet. Before the first frame of it, the page is put in its place and the sheet sets off from the edge you could see |
 | `scrollSheetTo(y, instant)` | Every scroll the app makes. It rests the page's snap points while it moves |
 | `useSheet(onClose, first)`, `Sheet` in `app/sheet-head.jsx` | A small sheet over the page (Share, Invite, a list, a day, a time). Every way out calls `sheet.close`: it plays the way down, hands the focus back and lets the page scroll at once, and `onClose` takes it away at the end. `first` is what gets the focus |
 | `useNeverShorter()` in `app/never-shorter.js` | For a list you search in: while it's open it keeps the height it had. At the end of a page a shorter one moves everything you see |
 | `useLayer(close, open)`, `openLayers()` in `app/layers.js` | What Back closes. A layer on its way out isn't one any more, and the history is counted after a render, not in it: what closed may have opened something in its place |
+| `closers(close, leaving)` in `app/layers.js` | The keys of a `<dialog>` that is a layer. Android sends its Back to an open dialog as a "cancel" that can be refused only once: the first closes it, and one that comes while it's still leaving is for the page under it. A second Escape does nothing |
 | `app/google-boston-map.jsx`, `app/boston-map.jsx` | The live map, and the one development and most tests draw. A rule about the camera goes into both |
 
 ## Rules that each broke at least once
@@ -35,11 +37,16 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 8. Never make a second map: Google bills a map, not a camera move.
 9. `scale` for a press, never `transform`: many controls are already moved by one. Something centred with `transform: translate(-50%)` drifts when it's pressed; centre it with `translate`.
 10. An attribute may show what a finger touched before React knows (`data-touched` on a tab): the page isn't rendered twice for it. Whoever sets it takes it away again, on every way out.
-11. After opening something the focus goes to its name, with `preventScroll`. Not after a link or a reload: nobody has touched the page yet.
+11. After opening something the focus goes to its name, with `preventScroll`. Not after a link or a reload: nobody has touched the page yet. In the editor it goes to the sheet, which is called "Edit walk" then.
+12. A finger is timed by its own events (`event.timeStamp`), never by when the code hears of them: a busy page hears late, or of all of it at once. A touch the phone takes away (`pointercancel`) has no speed.
+13. Paper stays solid; fade what's written on it. A bar that is half there shows what's behind it. What travels goes on top: the walk's name passes over the bar, and the bar's buttons come once it has passed.
+14. A question inside a dialog (`ConfirmStep`) takes Escape for itself with `preventDefault`. Stopping the event isn't enough: the browser closes the dialog anyway.
 
 ## How it's tested
 
-`e2e/frames.mjs` reads what's on the screen in every painted frame and taps where things stand. A click made by script hid two faults, and a test that only looks at the end sees none of them. Lengths aren't measured, because a busy machine stretches them; the tokens are.
+`e2e/frames.mjs` reads what's on the screen in every painted frame, at its very end: after layout and the app's own observers, just before it's painted. It taps where things stand. A click made by script hid two faults, and a test that only looks at the end sees none of them. Lengths aren't measured, because a busy machine stretches them; the tokens are.
+
+The suite pins only the date (`pinDate` in `e2e/test.mjs`). Playwright's own clock also replaces the browser's frames, timers and event times, and then "before the next paint" isn't: 1 frame in 60 instead of 60.
 
 `e2e/live-map.spec.mjs` runs the live map against `e2e/fake-google-map.js`, which draws lines and markers and writes down what it's asked to do. It proves what we ask of Google, not how Google's own camera looks. Nothing reaches Google.
 

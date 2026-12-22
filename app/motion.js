@@ -22,9 +22,15 @@ export function viewTransition(update) {
 /** Where something will rest, asked while it may still be on its way there. Undefined when there's nothing to ask. */
 export const restsAt = el => el ? el.getBoundingClientRect().top - new DOMMatrix(getComputedStyle(el).transform).m42 : undefined;
 
+let slid = -Infinity;
+/** Safari slides the page itself when you swipe back, and says so in the event. For a moment, what we would move is then simply there. */
+export const heedSwipe = event => { if (event.hasUAVisualTransition) slid = performance.now(); };
+export const swiped = () => performance.now() - slid < 300;
+
 /** Plays a thing's way out (its .is-leaving styles), then does the rest. Asked again on the way, it does nothing. */
 export function leave(el, then) {
   if (!el || el.classList.contains("is-leaving")) return false;
+  if (swiped()) { then(); return true; }
   el.classList.add("is-leaving");
   Promise.allSettled(el.getAnimations().map(animation => animation.finished)).then(then);
   return true;

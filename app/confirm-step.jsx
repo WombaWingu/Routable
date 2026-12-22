@@ -20,7 +20,7 @@ export function ConfirmStep({ title = null, text, action, stay = "Cancel", calm 
     });
   }, [home, calm]);
   return <div ref={root} className={`confirm-step ${calm ? "is-calm" : ""}`} role="group" aria-label={title ?? action}
-    onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); onCancel(); } }}>
+    onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onCancel(); } }} /* prevented too, or the browser closes the <dialog> it's in */>
     {title && <strong>{title}</strong>}
     <p>{text}</p>
     {children}

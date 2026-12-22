@@ -1,5 +1,5 @@
 import { test, expect } from "./test.mjs";
-import { bring, button, frames, list, oneWay, steps, still, tab, tap, walk } from "./frames.mjs";
+import { bring, button, finger, frames, list, oneWay, slowly, steps, still, swiping, tab, tap, walk } from "./frames.mjs";
 
 // The approved motion language (docs/research/2026-12-21-motion/specifications.md), phase 0: opening a walk and coming
 // back (M1), the place card's way out (M2), catching the sheet (M5) and setting off (M21). What is on the screen in every
@@ -22,8 +22,18 @@ for (const nth of [1, 4, 35, 53]) test(`opening walk ${nth + 1} of the list, its
   const card = page.locator(".route-card").nth(nth);
   await bring(card);
   const from = await card.locator("[data-walk-title]").evaluate(el => Math.round(el.getBoundingClientRect().top));
-  const seen = (await frames(page, nameTop, () => tap(card))).filter(top => top !== null);
-  oneWay([from, ...seen]);
+  const seen = await frames(page, () => {
+    const name = document.querySelector("#walk-title"), bar = document.querySelector(".plan-detail > .plan-bar");
+    if (!name) return null;
+    const box = name.getBoundingClientRect(), clear = el => Number(getComputedStyle(el).opacity);
+    const meets = el => { const other = el.getBoundingClientRect(); return other.top < box.bottom && other.bottom > box.top; };
+    return { top: Math.round(box.top), solid: clear(name) === 1 && clear(bar) === 1,
+      covered: !name.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)), crowded: [...bar.children].some(el => clear(el) > 0 && meets(el)) };
+  }, () => tap(card)), opened = seen.slice(seen.findIndex(Boolean));
+  oneWay([from, ...opened.map(({ top }) => top)]);
+  expect(opened.filter(({ solid }) => !solid), "its name and its bar are never see-through").toEqual([]);
+  expect(opened.filter(({ covered }) => covered), "nothing passes in front of its name").toEqual([]);
+  expect(opened.filter(({ crowded }) => crowded), "and no button stands behind it").toEqual([]);
   expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
@@ -106,22 +116,26 @@ for (const [whose, less] of [["the phone's setting", page => page.emulateMedia({
     await list(page);
     const card = page.locator(".route-card").nth(4);
     await bring(card);
-    const seen = await frames(page, () => document.querySelector("#walk-title") ? [".bottom-sheet", "#walk-title"].map(at => Math.round(document.querySelector(at).getBoundingClientRect().top)).join() : null, () => tap(card));
+    const seen = await frames(page, () => document.querySelector("#walk-title") ? [".bottom-sheet", "#walk-title"].map(at => Math.round(document.querySelector(at).getBoundingClientRect().top)).join() : null, async () => {
+      await page.evaluate(() => { window.waits = []; const play = Element.prototype.animate; Element.prototype.animate = function (frames, timing) { if (this.closest(".plan-detail")) waits.push(timing.delay ?? 0); return play.call(this, frames, timing); }; });
+      await tap(card);
+    });
     expect(steps(seen.filter(Boolean))).toHaveLength(1);
+    expect(new Set(await page.evaluate(() => waits)), "and the rest fades in without waiting for anything").toEqual(new Set([0]));
   });
 
 test("Start walk tapped while a walk is still opening: the card goes on from where it is", async ({ page }) => {
   await list(page);
   const card = page.locator(".route-card").nth(35);
   await bring(card);
+  await slowly(page, .2); // or the test's finger comes too late
   const seen = await frames(page, () => [document.querySelector(".app").dataset.walk ?? "", Math.round(document.querySelector(".bottom-sheet").getBoundingClientRect().top)], async () => {
     await tap(card);
-    await page.evaluate(async () => { // by script: a tap from the test comes too late
-      const button = () => [...document.querySelectorAll("button")].find(el => el.textContent.trim() === "Start walk");
-      while (!document.querySelector("#walk-title") || !button()) await new Promise(requestAnimationFrame);
-      setTimeout(() => button().click(), 80);
-    });
-  });
+    await expect(button(page, "Start walk")).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await page.locator(".bottom-sheet").evaluate(el => el.getAnimations().length), "still opening").toBeGreaterThan(0);
+    await tap(button(page, "Start walk"));
+  }, 2500);
   const from = seen.findIndex(([phase]) => phase === "walking");
   expect(from).toBeGreaterThan(0);
   oneWay(seen.slice(from - 1).map(([, top]) => top), 6);
@@ -145,6 +159,12 @@ async function cardUp(page) {
   await still(page);
 }
 
+async function openStop(page) {
+  await bring(page.locator(".plan-stop button").first());
+  await tap(page.locator(".plan-stop button").first());
+  await cardUp(page);
+}
+
 for (const leave of ["Cancel", "Back"]) test(`Add to walk on a place opens the editor with the map above it, and ${leave} brings the list to rest`, async ({ page }) => {
   await list(page);
   const rest = await page.evaluate(sheetTop);
@@ -154,10 +174,12 @@ for (const leave of ["Cancel", "Back"]) test(`Add to walk on a place opens the e
   await expect(page.locator("dialog.place-profile")).toHaveCount(0);
   await still(page);
   expect(await page.evaluate(sheetTop)).toBeGreaterThan(await page.evaluate(() => innerHeight * 0.4));
+  await expect(page.locator("#sheet")).toBeFocused();
   if (leave === "Cancel") await tap(cancel(page)); else await page.goBack();
   await expect(page.locator(".editor-stops")).toHaveCount(0);
   await still(page);
   expect(await page.evaluate(sheetTop)).toBe(rest);
+  await expect(page.locator("#sheet")).toBeFocused();
 });
 
 test("Modify, then Cancel with nothing changed: the walk is where you tapped Modify", async ({ page }) => {
@@ -167,6 +189,7 @@ test("Modify, then Cancel with nothing changed: the walk is where you tapped Mod
   await tap(button(page, "Modify"));
   await expect(page.locator(".editor-stops")).toBeVisible();
   await still(page);
+  await expect(page.locator("#sheet")).toBeFocused(); // it's called "Edit walk" now
   await tap(cancel(page));
   await expect(button(page, "Modify")).toBeVisible();
   await still(page);
@@ -261,6 +284,107 @@ test("Back twice, quickly, leaves the card and then its walk", async ({ page }) 
   await still(page);
   await expect(page.locator("dialog.place-profile")).toHaveCount(0);
   expect(await page.evaluate(() => scrollY)).toBe(y);
+  await expect(page.locator(`.route-card[data-walk="${id}"]`)).toBeFocused(); // and it keeps it
+});
+
+for (const how of ["a tap", "Enter"]) test(`a walk chosen in a place's card with ${how}: its name has the focus`, async ({ page }) => {
+  await list(page);
+  await found(page);
+  const chosen = page.locator(".place-walks button").first();
+  await bring(chosen);
+  if (how === "a tap") await tap(chosen); else { await chosen.focus(); await page.keyboard.press("Enter"); }
+  await expect(page.locator("dialog.place-profile")).toHaveCount(0);
+  await still(page);
+  await expect(page.locator("#walk-title")).toBeFocused();
+});
+
+test("a place found by searching: its card closed, the page is where you were", async ({ page }) => {
+  await list(page);
+  const field = page.locator("input[type=search]").first();
+  await bring(field);
+  await field.fill("Old North Church");
+  const place = page.locator("button", { hasText: /^Old North Church/ }).first();
+  await expect(place).toBeVisible();
+  await bring(place);
+  const y = await page.evaluate(() => scrollY);
+  expect(y).toBeGreaterThan(0);
+  await tap(place);
+  await cardUp(page);
+  await tap(button(page, "Close place"));
+  await expect(page.locator("dialog.place-profile")).toHaveCount(0);
+  await still(page);
+  expect(await page.evaluate(() => scrollY)).toBe(y);
+});
+
+// Android sends its Back to an open <dialog> itself, as a "cancel" the page can't refuse twice in a row
+test("the phone's own Back, twice and quickly, leaves the card and then its walk", async ({ page }) => {
+  await list(page);
+  const card = page.locator(".route-card").nth(4), id = await card.getAttribute("data-walk");
+  await bring(card);
+  await tap(card);
+  await still(page);
+  await openStop(page);
+  await page.evaluate(() => {
+    const card = document.querySelector("dialog.place-profile"), back = refusable => { if (card.dispatchEvent(new Event("cancel", { cancelable: refusable }))) card.close(); };
+    back(true);
+    setTimeout(() => back(false), 80);
+  });
+  await expect(page.locator(".route-card").first()).toBeVisible();
+  await still(page);
+  await expect(page.locator(`.route-card[data-walk="${id}"]`)).toBeFocused();
+});
+test("a second Escape while the card is leaving does nothing: it goes on down, and the walk stays", async ({ page }) => {
+  await walk(page);
+  await openStop(page);
+  await slowly(page, .3);
+  const way = steps(await frames(page, cardAt, async () => { await page.keyboard.press("Escape"); await page.waitForTimeout(150); await page.keyboard.press("Escape"); }, 1200));
+  expect(way.at(-1)).toBe("gone");
+  expect(way.at(-2)).toBeGreaterThan(await page.evaluate(() => innerHeight - 60));
+  await expect(button(page, "Start walk")).toBeVisible();
+});
+
+// ---------- a swipe back: Safari has slid the page itself ----------
+test("swiped back out of the editor, nothing moves a second time", async ({ page }) => {
+  await walk(page);
+  await tap(button(page, "Modify"));
+  await expect(page.locator(".editor-stops")).toBeVisible();
+  await still(page);
+  await swiping(page);
+  const seen = steps(await frames(page, sheetTop, () => page.goBack(), 700));
+  await expect(button(page, "Modify")).toBeVisible();
+  expect(seen.length, seen.join(" ")).toBeLessThanOrEqual(2);
+});
+test("swiped back from a stop's card, it's simply gone", async ({ page }) => {
+  await walk(page);
+  await openStop(page);
+  await swiping(page);
+  expect(steps(await frames(page, cardAt, () => page.goBack(), 700))).toHaveLength(2);
+});
+test("swiped forward to a walk again, its name is simply there", async ({ page }) => {
+  await list(page);
+  const card = page.locator(".route-card").nth(4);
+  await bring(card);
+  await tap(card);
+  await still(page);
+  await page.goBack();
+  await expect(card).toBeFocused();
+  await still(page);
+  await swiping(page);
+  const seen = await frames(page, nameTop, () => page.goForward(), 700);
+  expect(steps(seen.filter(top => top !== null))).toHaveLength(1);
+});
+
+test("Back while a walk is still opening: the list is where you left it, and nothing goes on moving", async ({ page }) => {
+  await list(page);
+  const card = page.locator(".route-card").nth(12);
+  await bring(card);
+  const y = await page.evaluate(() => scrollY), top = await page.evaluate(sheetTop);
+  await slowly(page, .1);
+  await tap(card);
+  await expect(page.locator("#walk-title")).toBeVisible();
+  expect(await page.locator(".bottom-sheet").evaluate(el => el.getAnimations().length), "still opening").toBeGreaterThan(0);
+  const seen = steps(await frames(page, () => document.querySelector("#walk-title") ? null : [scrollY, Math.round(document.querySelector(".bottom-sheet").getBoundingClientRect().top)].join(), () => page.goBack(), 900));
+  expect(seen.filter(Boolean)).toEqual([[y, top].join()]);
 });
 
 // ---------- M5: the sheet can be caught ----------
@@ -316,6 +440,63 @@ test("a flick at the end of a slow drag folds the sheet", async ({ page }) => {
   await page.mouse.up();
   await still(page);
   expect(await page.evaluate(sheetTop)).toBeGreaterThan(up + 60);
+});
+
+// A busy page hears of a finger late, or of all it did at once. The event says when it was; here the test says it for it.
+for (const [what, apart, heard, folds] of [["a flick", 15, 140, true], ["a slow drag", 120, 0, false]])
+  test(`${what} is told by when the finger moved, not by when the page hears of it`, async ({ page }) => {
+    await onTheWay(page);
+    const up = await page.evaluate(sheetTop), [x, y] = await handleAt(page), hand = await finger(page);
+    await page.evaluate(([y, apart]) => Object.defineProperty(PointerEvent.prototype, "timeStamp", { get() { return 1000 + (this.clientY - y) / 10 * apart + (this.type === "pointerup" ? apart : 0); } }), [y, apart]);
+    await hand.down(x, y);
+    for (let i = 1; i <= 4; i++) { await hand.move(x, y + i * 10); await page.waitForTimeout(heard); }
+    await hand.up();
+    await still(page);
+    if (folds) expect(await page.evaluate(sheetTop)).toBeGreaterThan(up + 60); else expect(await page.evaluate(sheetTop)).toBe(up);
+  });
+
+test("a touch the phone takes away isn't a flick: the sheet goes back up", async ({ page }) => {
+  await onTheWay(page);
+  const up = await page.evaluate(sheetTop), [x, y] = await handleAt(page), hand = await finger(page);
+  await hand.down(x, y);
+  for (let i = 1; i <= 10; i++) { await hand.move(x, y + i * 3); await page.waitForTimeout(30); }
+  for (let i = 1; i <= 3; i++) await hand.move(x, y + 30 + i * 9);
+  await hand.taken();
+  await still(page);
+  expect(await page.evaluate(sheetTop)).toBe(up);
+});
+
+test("a finger that only touches the moving sheet, beside its handle: it goes on to its place", async ({ page }) => {
+  await onTheWay(page);
+  const up = await page.evaluate(sheetTop);
+  await slowly(page, .1);
+  await page.locator(".sheet-handle").click(); // folding…
+  await page.waitForTimeout(500);
+  await page.locator(".sheet-handle").click(); // …and up again
+  await page.waitForTimeout(500);
+  const spot = await page.evaluate(() => { // where a finger can hold it, away from its buttons
+    const at = [...document.querySelectorAll("[data-sheet-drag]")].map(el => el.getBoundingClientRect()).filter(box => box.width && box.top < innerHeight - 10);
+    for (const box of at) for (let x = box.left + 6; x < box.right; x += 12) { const el = document.elementFromPoint(x, box.top + box.height / 2); if (el?.closest("[data-sheet-drag]") && !el.closest("button, a, input, label")) return [x, box.top + box.height / 2]; }
+  });
+  expect(spot, "somewhere to hold it").toBeTruthy();
+  await page.touchscreen.tap(...spot);
+  await slowly(page, 1);
+  await still(page);
+  expect(await page.evaluate(sheetTop)).toBe(up);
+});
+
+test.describe("with less motion", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+  test("the sheet follows a finger, and let go it's simply back", async ({ page }) => {
+    await onTheWay(page);
+    const up = await page.evaluate(sheetTop), [x, y] = await handleAt(page), hand = await finger(page);
+    await hand.down(x, y);
+    for (let i = 1; i <= 10; i++) { await hand.move(x, y + i * 3); await page.waitForTimeout(30); }
+    const held = await page.evaluate(sheetTop);
+    expect(held).toBeGreaterThan(up + 20);
+    await page.waitForTimeout(120);
+    expect(steps(await frames(page, sheetTop, () => hand.up(), 700))).toEqual([held, up]);
+  });
 });
 
 // ---------- M21: setting off ----------

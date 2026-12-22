@@ -573,7 +573,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .route-list { margin-top: 0; padding-top: 0; border-top: 0; }
 .back-link { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px -4px; padding: 4px; border: 0; background: none; color: var(--muted); font-weight: 500; font-size: var(--text-sm); }
 .plan-label { color: var(--accent-dark); font-weight: 600; font-size: var(--text-sm); }
-.plan-detail h2 { margin: 4px 0 4px; font-size: var(--text-xl); }
+.plan-detail h2 { position: relative; margin: 4px 0 4px; font-size: var(--text-xl); } /* placed, so on its way here it can pass over the bar */
 .plan-theme { margin: 2px 0 0; color: var(--ink); font-size: var(--text-sm); font-weight: 500; }
 .plan-meta { color: var(--muted); font-size: var(--text-sm); margin: 2px 0 14px; }
 .plan-link-note { margin: 0 0 4px; color: var(--warning); font-size: var(--text-sm); }
@@ -1648,7 +1648,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
   .app[data-walk] .bottom-sheet { position: fixed; left: 0; right: 0; bottom: 0; min-height: 0; max-height: calc(100svh - 160px);
     overflow-y: auto; overscroll-behavior: contain; padding-top: 18px; padding-bottom: 0; scroll-snap-align: none; }
   /* a short card on its way down from where a tall one stood shows more of itself below, not bare ground */
-  .app[data-walk] .bottom-sheet { box-shadow: 0 120px var(--paper), 0 240px var(--paper), 0 360px var(--paper), 0 480px var(--paper), 0 -6px 24px rgb(40 34 32 / .15); }
+  .app[data-walk] .bottom-sheet { box-shadow: 0 120px var(--paper), 0 240px var(--paper), 0 360px var(--paper), 0 480px var(--paper), 0 600px var(--paper), 0 720px var(--paper), 0 -6px 24px rgb(40 34 32 / .15); }
   .app[data-walk="arrived"] .bottom-sheet { max-height: 72svh; padding-top: 0; } /* the map keeps at least a quarter */
   .app[data-walk="finished"] .bottom-sheet { max-height: calc(100svh - 48px); padding-top: 0; }
   .app[data-walk] .map-panel { bottom: calc(var(--sheet-h, 236px) - var(--sheet-tuck)); }

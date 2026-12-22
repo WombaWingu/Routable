@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { frames, steps } from "./frames.mjs";
+import { frames, steps, swiping } from "./frames.mjs";
 import { ANA, BEN, CY, dialog, expect, nav, NORTH_END, openFeed, phone, seeWalks, test, town } from "./social-town.mjs";
 
 // The approved motion language, "Answer", between people (docs/research/2026-12-21-motion/specifications.md, M4): a button
@@ -149,4 +149,47 @@ test("joined from a link, the sheet goes down over the walk you're now in", asyn
   await expect(page.locator(".editor-stops")).toBeVisible();
   await page.goBack();
   await expect(page.locator(".route-card").first()).toBeVisible(); // one Back, out of the walk
+});
+
+// ---------- a page over the page, and the ways out of it ----------
+async function bensPage(browser) { // Ana, on Ben's page, which she opened from Friends
+  const { page } = await phone(browser, await town(), ANA);
+  await openFeed(page);
+  await page.locator(".feed-people").click();
+  const friends = dialog(page, "Friends"), ben = dialog(page, "Ben");
+  await friends.locator(".person", { hasText: "Ben" }).locator(".person-open").click();
+  await expect(ben.getByRole("button", { name: "Remove friend" })).toBeVisible();
+  await expect.poll(() => ben.evaluate(el => el.getAnimations().length)).toBe(0);
+  await page.waitForTimeout(300); // the browser's own steps through its history
+  return { page, friends, ben };
+}
+const benSeen = () => { const ben = document.querySelector("dialog.person-page"); return ben?.open ? `${getComputedStyle(ben).opacity} ${Math.round(ben.getBoundingClientRect().top)}` : "gone"; };
+
+test("Escape at a question takes the question away, not the page it's on", async ({ browser }) => {
+  const { page, ben } = await bensPage(browser);
+  await ben.getByRole("button", { name: "Remove friend" }).click();
+  await expect(ben.locator(".confirm-step")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(ben.locator(".confirm-step")).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await expect(ben).toBeVisible();
+  await expect(ben.getByRole("button", { name: "Remove friend" })).toBeFocused();
+});
+test("swiped back from someone's page: it's gone at once, and Friends is there", async ({ browser }) => {
+  const { page, friends } = await bensPage(browser);
+  await swiping(page);
+  expect(steps(await frames(page, benSeen, () => page.goBack(), 500))).toEqual(["1 0", "gone"]);
+  await expect(friends).toBeVisible();
+});
+test("the phone's own Back, twice and quickly, leaves someone's page and then Friends", async ({ browser }) => {
+  const { page, friends, ben } = await bensPage(browser);
+  await page.evaluate(() => {
+    const ben = document.querySelector("dialog.person-page"), back = refusable => { if (ben.dispatchEvent(new Event("cancel", { cancelable: refusable }))) ben.close(); };
+    back(true);
+    setTimeout(() => back(false), 60);
+  });
+  await expect(ben).toHaveCount(0);
+  await expect(friends).toHaveCount(0);
+  await expect(dialog(page, "Feed")).toBeVisible();
+  await expect(page.locator(".feed-people")).toBeFocused();
 });

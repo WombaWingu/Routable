@@ -1,4 +1,4 @@
-import { test, expect, PAGE_NOW } from "./test.mjs";
+import { test, expect, pinDate } from "./test.mjs";
 import { socialDb } from "./social-db.mjs";
 import { ids } from "../supabase/tests/pglite.mjs";
 export { test, expect };
@@ -22,7 +22,7 @@ export async function phone(browser, sb, id, options = {}) {
   const context = await browser.newContext({ ...test.info().project.use, ...options });
   contexts.push(context);
   const page = await context.newPage();
-  await page.clock.setFixedTime(PAGE_NOW);
+  await pinDate(page);
   await page.route(/^https:\/\/(tile\.openstreetmap\.org|basemaps\.cartocdn\.com)\//, route => route.abort());
   const net = await sb.open(page, id);
   await page.goto("/");

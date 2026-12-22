@@ -7,8 +7,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
-import { useLayer } from "./layers";
-import { DUR, EASE, reducedMotion } from "./motion";
+import { closers, useLayer } from "./layers";
+import { DUR, EASE, reducedMotion, swiped } from "./motion";
 
 /** The transform that puts `box` (where the big photo sits) over `thumb`, cropped alike: scale to cover, then move. */
 export function towards(thumb, box) {
@@ -22,14 +22,14 @@ const REST = { transform: "none", clipPath: "inset(0px 0px round 0px)" };
 
 export function PhotoViewer({ photos, start = 0, thumbs, onClose }) {
   const dialog = useRef(null), picture = useRef(null), closing = useRef(false);
-  const [index, setIndex] = useState(start);
+  const [index, setIndex] = useState(start), [leaving, setLeaving] = useState(false);
   const many = photos.length > 1, photo = photos[index];
   const thumbBox = i => { // the thumbnail, if it's still on screen to go back to
     const box = thumbs?.()[i]?.getBoundingClientRect();
     return box?.width && box.bottom > 0 && box.top < window.innerHeight ? box : null;
   };
 
-  useLayer(close);
+  useLayer(close, !leaving);
   useEffect(() => {
     dialog.current.showModal();
     const el = picture.current, thumb = thumbBox(start);
@@ -47,19 +47,21 @@ export function PhotoViewer({ photos, start = 0, thumbs, onClose }) {
   function close() {
     if (closing.current) return;
     closing.current = true;
+    setLeaving(true);
     const el = picture.current, thumb = thumbBox(index), now = getComputedStyle(el).transform;
     dialog.current.classList.add("is-leaving");
     el.style.transform = "";
     const back = reducedMotion() || !thumb
       ? el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.exit, fill: "forwards" })
       : el.animate([{ ...REST, transform: now }, towards(thumb, el.getBoundingClientRect())], { duration: DUR.base, easing: EASE.out, fill: "forwards" });
+    if (swiped()) back.finish();
     back.finished.catch(() => {}).then(() => { dialog.current?.close(); onClose(index); }); // closed first: the page under it can't take focus until then
   }
   const step = by => setIndex(i => Math.min(photos.length - 1, Math.max(0, i + by)));
 
   function drag(event) {
     if (!event.isPrimary || closing.current) return;
-    const el = picture.current, x0 = event.clientX, y0 = event.clientY, t0 = performance.now();
+    const el = picture.current, x0 = event.clientX, y0 = event.clientY;
     el.setPointerCapture(event.pointerId);
     let dx = 0, dy = 0;
     const move = e => {
@@ -67,9 +69,9 @@ export function PhotoViewer({ photos, start = 0, thumbs, onClose }) {
       const down = Math.abs(dy) > Math.abs(dx);
       el.style.transform = down ? `translate(${dx * .4}px, ${dy > 0 ? dy : dy * .2}px) scale(${1 - Math.max(0, dy) / 1600})` : `translateX(${many ? dx : dx * .2}px)`;
     };
-    const end = () => {
+    const end = e => {
       el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", end); el.removeEventListener("pointercancel", end);
-      const speed = Math.max(Math.abs(dx), Math.abs(dy)) / Math.max(1, performance.now() - t0), flick = speed > .3;
+      const speed = Math.max(Math.abs(dx), Math.abs(dy)) / Math.max(1, e.timeStamp - event.timeStamp), flick = speed > .3 && e.type !== "pointercancel";
       if (dy > Math.abs(dx) && (dy > 90 || flick && dy > 24)) return close();
       const from = getComputedStyle(el).transform;
       el.style.transform = "";
@@ -80,8 +82,7 @@ export function PhotoViewer({ photos, start = 0, thumbs, onClose }) {
   }
 
   return createPortal(<dialog ref={dialog} className="photo-viewer" aria-label={photo.alt || "Photo"}
-    onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }}
-    onKeyDown={event => { event.stopPropagation(); if (event.key === "ArrowRight") step(1); if (event.key === "ArrowLeft") step(-1); if (event.key === "Escape") { event.preventDefault(); close(); } }}
+    {...closers(close, leaving)} onKeyDownCapture={event => { if (event.key === "ArrowRight") step(1); if (event.key === "ArrowLeft") step(-1); }}
     onClick={event => { event.stopPropagation(); if (event.target === dialog.current || event.target.classList.contains("photo-viewer-stage")) close(); }}>
     <div className="photo-viewer-stage">
       <img ref={picture} src={photo.src} alt={photo.alt ?? ""} draggable={false} onLoad={event => fit(event.currentTarget)} onPointerDown={drag}/>
