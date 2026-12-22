@@ -321,7 +321,7 @@ function drawRoute(maps, map, path, { active, draft, popular, favorite, complete
 
 const DRAW_MS = 1100; // as the finish card's drawing (app/styles.css › .walk-drawing)
 
-export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, marked = null, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null, justMade = null }) {
+export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, marked = null, anchors = [], doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, highlight, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null, justMade = null }) {
   const container = useRef(null);
   const theme = useResolvedTheme();
   const palette = routeTheme(theme);
@@ -945,6 +945,17 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     const marker = addHtmlMarker(context, { point: marked, content: halo, transform: "none", zIndex: 1 });
     return () => marker.setMap(null);
   }, [context, marked]);
+
+  // The places you're planning around keep their numbers from the moment you pick them, as in the list.
+  useEffect(() => {
+    if (!context) return;
+    const pins = anchors.map((place, i) => {
+      const pin = stopMarker(i + 1, { selected: true, theme });
+      const content = Object.assign(new Image(pin.width, pin.height), { src: pin.url, alt: "", className: "anchor-pin" });
+      return addHtmlMarker(context, { point: place.point, content, transform: `translate(-${pin.anchor[0]}px, -${pin.anchor[1]}px)`, zIndex: 32 });
+    });
+    return () => { for (const pin of pins) pin.setMap(null); };
+  }, [context, anchors, theme]);
 
   // Legs of the open walk that you ride or bike.
   useEffect(() => {

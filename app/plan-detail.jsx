@@ -13,6 +13,8 @@ import { LEG_MODES, LONG_WALK_M, bikeNotQuicker, navSteps } from "../lib/legs.mj
 import { LINES, RouteSketch, lineChipColors, lineFamily, duration, costLabel } from "./route-list";
 import { groupOf, suggestRoutes, walkMinutes } from "../lib/suggest.mjs";
 import { onTheme } from "../lib/suggest-data.mjs";
+import { walksFromStart } from "../lib/itinerary-data.mjs";
+import { recommenderOn } from "../lib/features.mjs";
 import { ActivityPhotos, walkedOn } from "./profile";
 import { RoutePicture } from "./your-map";
 import { ReplayButton } from "./replay-button";
@@ -264,7 +266,7 @@ function ShareButton({ onShare, title, url }) {
 }
 
 export function PlanDetail({ walkSession = null, walk, when = undefined, now = when, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
-  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, record = null, endWords, madeHere, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, onSignInAgain, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
+  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, record = null, endWords, madeHere, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, likes = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, onSignInAgain, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
   favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null,
   milestone = null, onSeeBoston = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, runId = null }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
@@ -279,12 +281,14 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
   const last = record?.walked?.at(-1) ?? (early ? null : walk.stops.at(-1)); // where you are when it ends
   const keepGoing = useMemo(() => {
     if (!suggestData?.places?.length || !last) return [];
+    if (recommenderOn) return complete ? walksFromStart({ ...last, stay: 0 }, suggestData, now,
+      { saved: likes, today: { company }, add: 2, exclude: walk.stops.map(stop => stop.placeId).filter(Boolean), constraints: { maxLeg: 15 } }) : [];
     const routes = suggestRoutes({
       lat: last.point[0], lng: last.point[1], afterPlaceId: last.placeId ?? null,
       exclude: walk.stops.map(stop => stop.placeId).filter(Boolean), maxWalkMin: 15,
     }, suggestData.places, suggestData.transitions, { length: 2, routes: 6 });
     return onTheme(routes, walk.stops.map(stop => stop.placeId).filter(Boolean), suggestData.places, { maxWalkMin: 15 });
-  }, [walk, last, suggestData]);
+  }, [walk, last, suggestData, complete]); // eslint-disable-line react-hooks/exhaustive-deps -- picked once, when it ends: they don't change under your finger
 
   // The walk as an outing: a "best so far" pick among visited stops, for the ending.
   const [pick, setPick] = useState(null);
@@ -457,7 +461,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
                   <span className="keep-going-path">{route.stops.map((stop, index) => <span key={stop.placeId}>
                     {index > 0 && <Icon name="arrow" size={13}/>}{stop.name}
                   </span>)}</span>
-                  <small>+{route.walkMin} min walk · {reasonFor(route, id => placeTypes.get(id))}</small>
+                  <small>+{route.walkMin} min walk · {route.why ? route.why[0].toLowerCase() + route.why.slice(1) : reasonFor(route, id => placeTypes.get(id))}</small>
                 </button>
               </li>)}
             </ul>

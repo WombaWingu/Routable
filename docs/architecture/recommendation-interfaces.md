@@ -1,54 +1,85 @@
-# What a recommender gets, and returns
+# The recommender: what it takes, what it does, what it returns
 
-The model itself is the founder's, on `feat/recommend` (`lib/itinerary.mjs`, off by default behind `NEXT_PUBLIC_RECOMMENDER`). This note is about the edges: what the app can hand it today, and what's missing. Nothing here changes its utility function.
+The model is the founder's (`lib/itinerary.mjs`). It's behind `NEXT_PUBLIC_RECOMMENDER` (`recommenderOn` in `lib/features.mjs`), **off in production**. With it off, the older ranking (`lib/suggest.mjs`) does the same jobs with the same cards.
 
-## In
+```
+utility(place)  = Σ attribute × preference / Σ preference
+score(walk)     = Σ utility(stop) + λ Σ compatibility(stop, next stop) − μ Σ minutes(leg) / maxWalkingTime
+each later pick = score − γ × likeness to the closest walk already picked
+```
 
-| Input | Where it comes from | State |
+λ .3, μ .2, γ .5 and α .7 are the founder's and pinned by a test. Nothing below changes them.
+
+| File | Its one job |
+|---|---|
+| `lib/itinerary.mjs` | The maths and the search. Knows nothing of Boston, Google or the page |
+| `lib/place-facts.mjs` | One row per place: kind, eight attributes, dollars, minutes. **A draft by Claude that nobody has checked** |
+| `lib/outing.mjs` | What you like and today's choices, turned into weights and limits |
+| `lib/itinerary-data.mjs` | The app's places in, cards out: hours, chosen stops, reasons, what to do when nothing fits |
+| `app/outing.jsx` | The controls beside the suggestions, and the What you like page |
+
+## In: weights and limits are different things
+
+| Input | Kind | Effect |
 |---|---|---|
-| Candidate places | `public/routes.json`: 65 walks' stops with position, Google place id, type, price level, usual hours | Ready. 53 of 125 places have no kind |
-| Walking time | `walkMinutes` (straight line × 1.3 at 80 m a minute) | An estimate. Real street times cost $0.005 a leg: ask only for the walk someone opens |
-| Opening hours | `atArrival` / `stopStatus` ([temporal-data.md](temporal-data.md)) | Ready. Pass each stop's own arrival |
-| Time and distance limits | The page's filters (minutes, walking distance) | Ready |
-| Budget | `priceLevel` 0–4, from Google | A level, not dollars, and we may not be allowed to keep it ([google-cost.md](google-cost.md)). Needs our own numbers |
-| What someone likes | `tasteDetail(profile, walks)`: hearts count double, finished walks once, forgotten kinds left out | Ready, by category. Per-person weights could live in `profile.preferences`: an unknown profile key already syncs as a setting |
-| Who they're with | `routable.company.v1` (date, friends, family, solo) | Ready; the model doesn't read it yet |
-| Already done, hidden | `profile.completions`, `profile.hidden` | Ready |
-| A place they must pass | "Pick a place" anchors in the page | The page has them; the model doesn't take them |
-| Our facts per place (attributes, cost, stay) | Proposed table `place_facts` | **Not applied.** Today's values are placeholders and say so |
+| What you like (`profile.preferences.likes`) | Weight | A picked attribute counts 1, the others half their usual. **Nothing picked means no opinion, never a dislike** |
+| Mood today, who you're with | Weight, for this page only | Same arithmetic, on top. Never written to the profile |
+| Time | Limit | Whole walk with its stays. 2 hours unless you say |
+| Cost | Limit | Dollars a person, from our rough figures. $20 unless you say |
+| How far you like to walk | Limit | Walking in all, and the longest single stretch: 12, 20 or 40 minutes |
+| Pace | Changes the stay at each stop | Slow or quick visits, to five minutes |
+| Hours | Limit | Judged at each stop's **own** arrival: walk there, stays before it, across midnight. Closed rules a stop out; unknown doesn't, and is said to be unknown |
+| Stops you chose | Fixed | Kept, first, in your order. Never dropped: a closed one is named and a swap is offered |
+| Places already on the walk | Left out | When adding a stop or keeping going |
+
+If you set no limit, the usual ones stretch to hold the stops you chose. A limit you set doesn't stretch: then it says nothing fits, and one button names the smallest change that would (`whatWouldHelp`).
+
+## The four ways in
+
+| | You have | You get | Function |
+|---|---|---|---|
+| A | Nothing in mind | Three walks from where you are | `walksFromStart` |
+| B | A first place | Three walks that begin there | `walksFromStart` with one stop chosen |
+| C | A first and a second | A third stop, three to pick from | `thirdStopsFor` |
+| D | A whole walk | One more place, put where it adds least walking; the rest keeps its order | `addToWalk` |
+
+After the last stop, "Keep going" asks for one or two more from there.
 
 ## Out
 
-A list, best first, of:
-
 ```
-{ stops: [{ placeId, name, group, lat, lng, walkMin }],  // walkMin: minutes from the stop before
-  walkMin, durationMin, why }                            // of the whole walk
+{ stops: [{ placeId, name, group, lat, lng, walkMin, arriveMin, status }],
+  walkMin, durationMin, cost, score, why, check }
 ```
 
-All but `why` is what the "Walks from here" cards already read, so the page needs one line changed (as `feat/recommend` does). `why` is new: at most one reason, made from a real input ("open until 6 pm", "you like museums"). A score is never shown as a percentage or a match.
+- `why` is made only from inputs the model used ("mostly history, as you asked", "the least walking", "open when you'd get there"). `score` is for tests and is never shown.
+- `check` is a caution ("one stop closes soon after you'd get there").
+- Any two of the three walks share at most one place (`maxShared: 1`), because the likeness penalty alone let 34 of 130 starts repeat most of a walk.
 
-**Rules for any model here**
+## Rules
 
-- Same inputs, same answer. Pass the time in; don't read the clock.
-- No Google call while ranking. Rank on what we have; look up one walk when it's opened.
-- `closed` at its own arrival rules a stop out; `unknown` doesn't.
-- If there's nothing good, return fewer, or none. The page says so.
-- It must work signed out, with nothing known about the person.
+- Same inputs, same answer. The time is passed in, ties go to the first found.
+- **No Google call while ranking or while someone changes a choice** (`e2e/recommender.spec.mjs` counts them).
+- Nothing good: fewer walks, or none, and the page says so.
+- Works signed out, with nothing known about the person.
+
+## Exact, or nearly
+
+The search is exact on everything it's given: 800 made-up towns agree with trying every order. To stay quick it's given the 40 best-liked places that can fit, for at most 10,000 steps a pick. In every start tested the first walk was still the best possible. The second and third can be a little worse when someone asks for four hours. Numbers: [measurements](../reviews/2026-12-22-recommender-measurements.md).
+
+## Not done
+
+- **The facts are unchecked.** Most suggestions lean on a few rows (Charles Street, Omni Parker House, Chinatown Gate), so those first.
+- Walking times are estimates: straight line × 1.3 at 80 m a minute. Street times cost $0.005 a leg, so they're asked only for the walk someone opens.
+- The table `place_facts` (`supabase/proposed/`) is for editing facts without a deploy. Nothing reads it and it isn't applied.
+- 20 of 130 starts at three hours get fewer than three walks: far places have few neighbours.
+- Nobody outside the team has said whether the walks are good.
 
 ## Later: things that happen at a time
 
 For concerts, bookings and other fixed times (none built; the `events` table and its import exist for "On this day"):
 
 - A stop will need `fixedAt: { starts, ends?, arriveBy? }`. Then a walk has two parts: before it, which must end by `arriveBy`, and after.
-- That's a constraint for the search, not a bonus in the score.
+- That's a limit for the search, not a bonus in the score.
 - An event needs its source, when it was checked, and a link for tickets. Times change, so it's asked again before being shown for today.
 - Ticketmaster: nothing until access and terms are approved.
-
-## Joining the branches
-
-Checked with a trial merge on 22 December, nothing written: `feat/recommend` clashes with this branch in three places, `PROGRESS.md` (keep both), `app/page.jsx` (its one line in `startRoutes`) and `lib/features.mjs` (its switch). Everything it imports from `lib/availability.mjs` is still there with the same meaning. Before it's switched on: hours at each stop's own arrival, real numbers in place of placeholders, and the walk to the first stop shown on the card.
-
-## Motion
-
-`research/motion` has only notes so far. What it needs from here: the walk's state (`step`, `arrived`, `finished`) and record are plain data, so motion can follow them and must never delay them. A finish is saved before any animation starts.

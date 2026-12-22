@@ -133,6 +133,16 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   Why: glance and know where you are and which way to go, without fighting the map (New features/Routable_Navigation_Camera_Design_and_Build_Report.docx).
 - **Orange and Silver T badges keep near-black text: white fails contrast on those exact colors.**
 
+## Suggestions and What you like (`app/outing.jsx`, `StartHere` in `app/route-list.jsx`; only with the recommender on)
+
+- **Show walks first, ask second. Near me gives three walks at once; time, cost and mood sit beside them as picker chips that already say what holds ("About 2 hours", "About $20", "Any mood"). No wizard, no made-up wait.**
+  Why: the trip planners we studied ask up to 20 screens before showing anything (`docs/reviews/2026-12-22-recommender-sources.md`); a person can only judge a question by what its answer changes.
+- **A choice for today is today's: a set chip has the `--accent-dark` edge, and reloading clears it. What you like is a page of its own, always optional, says what it changes, and is cleared where it was set. Not picking something is silence, never a dislike, and the page says so ("What you don’t pick still turns up").**
+- **A place you picked keeps one number everywhere: in the heading, in the list, on the map and in the walk it becomes. Yours come first, in your order; nothing we suggest moves or drops them.**
+- **When nothing fits, say what's in the way and offer one button with the smallest change that helps ("Make it 2 hours"). When a place you chose is closed at the time you'd get there, say so and offer one swap. Never change it for them.**
+- **Each walk says its time in all, how far the first stop is, and at most one line of reasons, made only from what the choice was really based on. Never a score, a percentage or "for you".** Hours are said when known; a caution ("one stop closes soon after you’d get there") goes on its own line.
+- **A new set takes the old one's place as one group (`Swap`): the old fades where it stood, nothing staggers, and the focus stays on the chip.**
+
 ## Me, Your Boston and Settings (`app/profile.jsx`, `app/your-boston.jsx`, `app/settings.jsx`)
 - **Me is a journal of the city, not an account page. The drawn city map comes first (`app/your-map.jsx`), then neighborhoods, photographs, journeys, what's next. Anything about the account, data or appearance is in Settings.**
   Why: the page has to be worth opening when nothing needs managing (experience brief, 2026-12-20).

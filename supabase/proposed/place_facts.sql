@@ -1,4 +1,5 @@
--- PROPOSED, not applied anywhere, and nothing in the app reads it yet: the recommender's inputs, in our own words
+-- PROPOSED, in this folder so that nothing applies it by accident. The app reads the same facts from lib/place-facts.mjs, a
+-- file; this table is for when they should change without a deploy. The recommender's inputs, in our own words
 -- (docs/designs/2026-12-21-itinerary-recommender.md). One complete row per place the founder has described; a place
 -- without one falls back to its kind's placeholders. Google's hours, prices, types and ratings may not be stored
 -- (docs/research/2026-12-19-r2-photography-and-cost.md, section 5), so nothing here may be copied from Google:
@@ -13,6 +14,10 @@ create table public.place_facts (
   nature             numeric(3, 2) not null check (nature between 0 and 1),
   food               numeric(3, 2) not null check (food between 0 and 1),
   culture            numeric(3, 2) not null check (culture between 0 and 1),
+  entertainment      numeric(3, 2) not null check (entertainment between 0 and 1),
+  history            numeric(3, 2) not null check (history between 0 and 1),
+  shopping           numeric(3, 2) not null check (shopping between 0 and 1),
+  lively             numeric(3, 2) not null check (lively between 0 and 1),
   typical_cost_cents integer not null check (typical_cost_cents >= 0), -- a person, as popular_routes.budget_per_person_cents
   visit_minutes      integer not null check (visit_minutes between 1 and 600),
   hours              jsonb check (hours is null or jsonb_typeof(hours -> 'periods') is not distinct from 'array'), -- { periods: [{ open, close }] } as lib/suggest.mjs reads it; null: unknown

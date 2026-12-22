@@ -11,6 +11,7 @@ import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
 import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
 import { analytics } from "../lib/analytics.mjs";
+import { LikesRow, NothingFits, OutingPickers, ShutStop, Swap } from "./outing";
 import { useOnScreen } from "./usage";
 
 export const LINES = [
@@ -31,6 +32,7 @@ export function lineChipColors(lineId) {
 export const lineFamily = id => id?.split("-")[0];
 const lineInfo = id => LINES.find(line => line.id === lineFamily(id));
 
+const capitalize = text => text && text[0].toUpperCase() + text.slice(1);
 export function duration(min) {
   if (!Number.isFinite(min)) return null;
   if (min < 60) return `about ${min} min`;
@@ -166,7 +168,7 @@ function CompanyPicker({ company, onCompany }) {
 
 const INTENTS = [["eat", "Eat"], ["hang", "Hang out"], ["explore", "Explore"]];
 
-// The planner's known stops, numbered: A (where you start) and an optional B you already know.
+// A stop you already know, with the number it keeps on the map and in the walk (the start's own is beside the title).
 function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
   return <li className="anchor-row">
     <span className="anchor-badge" aria-hidden="true">{number}</span>
@@ -176,7 +178,7 @@ function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
 }
 
 export function StartHere({ start, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
-  popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me" }) {
+  popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me", fit = null }) {
   const [slow, setSlow] = useState(false);
   // usage data: the walks offered from this start (Near me, Pick a place), whichever list shows, once per start and app
   // open; every one of them opens as a suggestion (review M2)
@@ -193,24 +195,29 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
   if (!start) return null; // until a start is picked, "What now?" above asks for one
   return <section ref={box} className="keep-going start-here" aria-labelledby="start-here-title">
     <div className="start-here-head">
-      <h3 id="start-here-title">Walks from {start.name}</h3>
+      {/* a place you picked is stop 1 from this moment, here and on the map; where you're standing is no stop */}
+      <h3 id="start-here-title">{start.placeId && <span className="anchor-badge" aria-hidden="true">1</span>}<span>Walks from {start.name}</span></h3>
       <button type="button" className="start-here-clear" aria-label="Clear starting point" onClick={onClear}><Icon name="close" size={16}/></button>
     </div>
     {error && <p className="start-here-error" role="alert">{error}</p>}
     {note && <p className="day-note">{note}</p>}
     {/* Known stops first. B is optional: one place is enough to start, and a second known place makes the third pick
         fit the whole outing. Nothing here ever swaps a place you chose. */}
-    {(next || (onAddNext && routes.length > 0)) && <ol className="anchors" aria-label="Your stops so far">
-      <AnchorRow number={1} name={start.placeId ? start.name : "Your location"}/>
-      {next && <AnchorRow number={2} name={next.name} detail={nextMin ? `${nextMin} min walk from stop 1` : null}
-        onRemove={onRemoveNext} label={`Remove ${next.name}`}/>}
+    {next && <ol className="anchors" aria-label="Your next stop">
+      <AnchorRow number={start.placeId ? 2 : 1} name={next.name} detail={nextMin ? `${nextMin} min walk from ${start.placeId ? "stop 1" : "you"}` : null}
+        onRemove={onRemoveNext} label={`Remove ${next.name}`}/>
     </ol>}
+    {fit?.shut && <ShutStop shut={fit.shut} onSwap={fit.onSwap}/>}
     {!next && onAddNext && routes.length > 0 && <button type="button" className="add-anchor" onClick={onAddNext}>
       <Icon name="plus" size={16}/>Add a place you already know</button>}
+    {fit && <OutingPickers today={fit.today} limits={fit.limits} onToday={fit.onToday}/>}
+    {fit?.today.budget != null && <p className="outing-note">Costs here are rough figures for each person, so check before you go.</p>}
+    <Swap busy={fit?.busy} set={next ? `2:${thirds.map(stop => stop.placeId)}` : routes.map(routeKey).join("|") || "none"}>
     {next ? <ThirdStops thirds={thirds} next={next} onPick={route => { shown(); onPick(route); }} building={building} buildError={buildError} slow={slow}
         onStartTwo={start.placeId ? onStartTwo : null}/>
     : routes.length
-      ? <><p className="what-now-line">{lead ? `${lead}.` : ""} Tap one to start it.</p>
+      ? <><p className="what-now-line" role={fit ? "status" : undefined}>{fit ? <>{lead && `${lead}. `}{["One walk fits", "Two walks fit", "Three walks fit"][routes.length - 1]}<span className="sr-only">: {routes.map(route => `to ${route.stops.at(-1).name}`).join(", ")}</span>.</>
+          : lead ? `${lead}.` : ""} Tap one to start it.</p>
         <ul>
           {routes.map(route => { const key = routeKey(route); const busy = building === key; return <li key={key}>
             <button type="button" className={busy ? "is-building" : ""} aria-busy={busy} disabled={Boolean(building) && !busy}
@@ -227,12 +234,20 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
                 <StopThumb stop={stop}/>
                 <small><b>{index + (start.placeId ? 2 : 1)}</b>{stop.name}</small>
               </span>)}</span>
+              {route.why && <span className="route-why">
+                <small>{capitalize(duration(route.durationMin))}{start.placeId ? " in all · next" : " · first"} stop {Math.max(1, route.stops[0].walkMin)} min away</small>
+                <strong>{route.why}</strong>
+                {route.check && <small>{route.check}</small>}
+              </span>}
               {busy && <span className="sr-only" role="status">{slow ? "Still building your walk" : "Building your walk"}</span>}
               {buildError === key && <small className="keep-going-error" role="alert">Couldn’t build this walk. Tap to try again.</small>}
             </button>
           </li>; })}
         </ul></>
+      : fit?.help ? <NothingFits help={fit.help} name={start.placeId ? start.name : "you"} onToday={fit.onToday}/>
       : <BuildFromHere start={start} build={build} onBuild={onBuild} popular={popular} onOpenWalk={id => { shown(); onOpenWalk(id); }}/>}
+    </Swap>
+    {fit && offered > 0 && <LikesRow saved={fit.saved} onOpen={fit.onLikes}/>}
   </section>;
 }
 

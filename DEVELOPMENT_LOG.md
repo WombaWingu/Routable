@@ -16,9 +16,50 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 88.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 89.**
 
 ## Operations
+
+### Op 88 · 2026-12-22 · One branch for everything, and the recommender finished (still switched off)
+
+**Asked:** the founder's convergence brief: bring the separate branches together so the app "feels designed together", finish the recommendation work on the founder's own mathematics, and leave a closed-beta candidate. Nothing pushed, merged to `main` or applied to production.
+
+**What was joined, on `feat/convergence` from `1f41155`:**
+
+| Stream | Commit | Conflicts | Kept from both sides |
+|---|---|---|---|
+| The recommender (`feat/recommend`) | `3edca53` | `app/page.jsx`, `lib/features.mjs`, the log and the register | Its ranking and its switch; the foundation's opening hours and saving |
+| Motion, phase 0 | `40954e0` | None | |
+| Motion, first part of phase 1 | `3938a88` | None | One press for every control, the recommender's new ones too |
+
+- `compass` and `feat/lobbies` hold early versions of things that are live: not merged. Item sync, usage data and the catalogue limits were in the foundation already, each behind its own switch or an unapplied database change.
+- `place_facts` was a migration in `feat/recommend`. It is a proposal now (`supabase/proposed/`): the app reads the same facts from a file, so no release waits for it.
+
+**The recommender:**
+
+- **The founder's formula is unchanged:** what you like, how well stops go together, less the walking; and for the second and third walk, less what they share with the first. The weights are the same and a test pins them. What's new is what goes in.
+- **Four ways to start:** nothing chosen, one place, two or more places, or a walk of yours. Places you chose always stay, in your order.
+- **What you like** (ten kinds, how far, how brisk) is asked only after the first three walks are on screen, can be skipped, and can be changed in Settings. A kind you leave alone is halved, never treated as a dislike.
+- **Today's choices** (time, budget, company, mood) are separate and don't change what you like. Time, budget and walking are limits. If nothing fits, the app says which limit to loosen and by how much.
+- **Opening hours** count at the minute you'd reach each stop. Unknown hours are said to be unknown. A closed stop gets a reason and one that's open.
+- **Three walks that differ:** they share at most one stop you didn't choose.
+- **Rejected:** a learning model (no data to learn from); showing the score; "for you" percentages.
+
+**Found on the way, and fixed:**
+
+- On the app's own map, picking a place set off up to 8 nearby searches ($0.26 at list price). That map is used in tests and when Google's fails. The live map never searches by itself, and a test now holds it to that.
+- The same map opened close enough to look for places before the walks had arrived, so a slow start cost the same 8 searches. A busy test machine showed it. Now it opens further out. The fault is older than this branch.
+- Suggestion cards drew the wrong picture for some stops (a lighthouse for a ballpark).
+
+**Tests and real results** (all automated, mock Google, made-up data): unit 672 of 672, database 282 of 282, Postgres 17 11 of 11, guard rails 7 of 7. Browser, the files this touches: 126 of 129 in one run on a very busy machine. Two of the three were the 8 searches above; the third, a flick timed in milliseconds, missed its speed there. After the fix, those three and the other cost tests: 8 of 8. Whole suite on the merge commits: 638 of 638 on `40954e0`; on `3938a88` 667 passed and 2 failed, both 10 of 10 when repeated.
+
+**An intermittent fault, open:** `social.spec.mjs:35` (Back returns to your place in the Feed) fails 3 times in 24 on a very busy machine, always 129 px off.
+
+**Privacy:** what you like is a setting. It stays in this browser for a guest and goes to your own account once you sign in; "Delete my walk history" keeps it, deleting the account removes it. The privacy draft says so. **Cost:** no new Google request. **Accessibility:** no A or AA faults by axe at 320 and 390 px, day and night; every control at least 42 px.
+
+**Not checked:** a real phone, live Google, whether anyone finds the suggestions useful. The facts behind them (how long to stay, what it costs, how lively) are drafted by Claude and nobody has checked them against the places.
+
+**Class:** developed, on `feat/convergence`. Not deployed, not observed in the real world, not proven valuable. **Undo:** nothing to undo in production; the switch is `NEXT_PUBLIC_RECOMMENDER`.
 
 ### Op (feat/motion, phase 1) · 2026-12-22 · Every touch answers (under way)
 

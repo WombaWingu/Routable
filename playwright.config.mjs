@@ -18,24 +18,28 @@ const server = (port, dist, flags = {}) => ({
 });
 
 const LIVE = { NEXT_PUBLIC_LOBBIES: "on", NEXT_PUBLIC_SHARE_PHOTOS: "on", NEXT_PUBLIC_EVENTS: "on", NEXT_PUBLIC_SOCIAL: "on",
-  ...(process.env.E2E_ITEM_SYNC === "on" && { NEXT_PUBLIC_ITEM_SYNC: "on" }) }; // every build saving record by record: run before that switch goes on
+  // every build with a switch that's still off in production: run before that switch goes on
+  ...(process.env.E2E_ITEM_SYNC === "on" && { NEXT_PUBLIC_ITEM_SYNC: "on" }), ...(process.env.E2E_RECOMMENDER === "on" && { NEXT_PUBLIC_RECOMMENDER: "on" }) };
 
 export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
   use: { baseURL: `http://localhost:${PORT}`, ...devices["iPhone 13"], browserName: "chromium", trace: "retain-on-failure" },
-  // Five builds of the app: the one everything else is tested on has the switches production has today (friends' walks,
+  // Six builds of the app: the one everything else is tested on has the switches production has today (friends' walks,
   // photos on shares, events; checked 20 Dec 2026) and sends no usage data (e2e/analytics.spec.mjs); a second sends it; and
   // "social" (its own port and build folder) has the social features on too, over the real migrations (e2e/social-db.mjs);
   // "items" saves one record per walk (NEXT_PUBLIC_ITEM_SYNC, off in production until its migration is live), over them too.
+  // "picks" suggests walks with the founder's algorithm (NEXT_PUBLIC_RECOMMENDER, off in production until its numbers are looked over).
   // "map" shows production's Google map with a made-up key: the spec answers for Google (e2e/fake-google-map.js).
   projects: [
-    { name: "app", testIgnore: /(social|items|live-map)\.spec/ },
+    { name: "app", testIgnore: /(social|items|live-map|recommender)\.spec/ },
     { name: "social", testMatch: /social\.spec/, use: { baseURL: `http://localhost:${PORT + 2}` } },
     { name: "items", testMatch: /items\.spec/, use: { baseURL: `http://localhost:${PORT + 3}` } },
     { name: "map", testMatch: /live-map\.spec/, use: { baseURL: `http://localhost:${PORT + 4}` } },
+    { name: "picks", testMatch: /recommender\.spec/, use: { baseURL: `http://localhost:${PORT + 5}` } },
   ],
   webServer: [server(PORT, ".next-e2e", LIVE), server(USAGE_PORT, ".next-e2e-usage", { ...LIVE, NEXT_PUBLIC_ANALYTICS: "on" }),
     server(PORT + 2, ".next-e2e-social", LIVE), server(PORT + 3, ".next-e2e-items", { ...LIVE, NEXT_PUBLIC_ITEM_SYNC: "on" }),
-    server(PORT + 4, ".next-e2e-map", { ...LIVE, NEXT_PUBLIC_GOOGLE_MODE: "live", NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "not-a-real-key" })],
+    server(PORT + 4, ".next-e2e-map", { ...LIVE, NEXT_PUBLIC_GOOGLE_MODE: "live", NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "not-a-real-key" }),
+    server(PORT + 5, ".next-e2e-picks", { ...LIVE, NEXT_PUBLIC_RECOMMENDER: "on" })],
 });

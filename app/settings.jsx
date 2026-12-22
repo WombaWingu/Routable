@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmStep } from "./confirm-step";
 import { savePhotos, signOutWords } from "../lib/sign-out.mjs";
 import { Icon } from "./icons";
+import { LikesPage } from "./outing";
 import { PageSheet } from "./page-sheet";
 import { usePageDialog } from "./profile";
 import { UsageRow } from "./usage";
@@ -14,6 +15,7 @@ import { analytics, usageBuild } from "../lib/analytics.mjs";
 import { tasteDetail } from "../lib/discover.mjs";
 import { legalOn, socialOn, supportEmail } from "../lib/features.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
+import { likesLine } from "../lib/outing.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { blockedPeople, unblockPerson } from "../lib/social.mjs";
 import { openReports } from "../lib/moderation.mjs";
@@ -138,7 +140,7 @@ const Credits = ({ onClose }) => <PageSheet title="Credits" onClose={onClose}>
 </PageSheet>;
 
 export function SettingsPage({ client, email, signedIn, profile, walks, onClose, theme, onTheme, motion, onMotion, onSignOut, photosHere, onExitGuest, savingOuting, sharedCount = null,
-  onOpenFeed, onDownload, onDeleteHistory, savedWhere, onRetrySave, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, onDeleteAccount = null, buzzOn = null, onBuzz, usageOpen = false, notice = null }) {
+  onOpenFeed, onDownload, onDeleteHistory, savedWhere, onRetrySave, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, onLikes = null, onDeleteAccount = null, buzzOn = null, onBuzz, usageOpen = false, notice = null }) {
   const page = useRef(null), heading = useRef(null), clearButton = useRef(null), noticeLine = useRef(null);
   const [open, setOpen] = useState(null); // password | blocked | learned | location | credits | reports
   const [reports, setReports] = useState(null); // how many are waiting; null for everyone who doesn't look after Community
@@ -198,6 +200,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
         {sharedCount != null && onOpenFeed && <Row opens icon="share" label="Walks you’ve shared" note={sharedCount ? `${sharedCount} shared` : "None shared"} onClick={onOpenFeed}/>}
         {signedIn && <Row opens icon="block" label="Blocked people" note="And how to report someone" onClick={() => setOpen("blocked")}/>}
         <Row opens icon="arrive" label="Your location" note="When it’s used, and what’s kept" onClick={() => setOpen("location")}/>
+        {onLikes && <Row opens icon="heart" label="What you like" note={likesLine(profile.preferences) ?? "Nothing picked"} onClick={() => setOpen("likes")}/>}
         <Row opens icon="sliders" label="What ontheway has learned" note="And how to make it forget" onClick={() => setOpen("learned")}/>
         <UsageRow openAtStart={usageOpen} signedIn={signedIn} hasHistory={hasHistory}/>
       </Group>
@@ -212,7 +215,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
         <Row icon="download" label="Download my walks" note="History, lists and plans, without photos" disabled={Boolean(busy)}
           onClick={() => run("download", "data", onDownload, "Couldn’t make the download. Try again.")}/>
         {hasHistory && (clearing
-          ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk, list, event you added and planned day ${signedIn ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). ${signedIn ? "Walks you shared stop showing for everyone. " : ""}${usageBuild ? "It also deletes the usage data sent about you so far. " : ""}It can’t be undone.`}
+          ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk, list, event you added and planned day ${signedIn ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). ${likesLine(profile.preferences) ? "What you like stays. " : ""}${signedIn ? "Walks you shared stop showing for everyone. " : ""}${usageBuild ? "It also deletes the usage data sent about you so far. " : ""}It can’t be undone.`}
               action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
               onConfirm={() => { setClearing(false); run("history", "data", onDeleteHistory, "Couldn’t delete your history. Try again."); }}/>
           : <span ref={node => { clearButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="trash" label="Delete my walk history" disabled={Boolean(busy)} onClick={() => {
@@ -240,6 +243,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
     </div>
     {open === "password" && <Password client={client} onClose={close}/>}
     {open === "blocked" && <Blocked client={client} onClose={close} onChanged={onChangedPeople}/>}
+    {open === "likes" && <LikesPage saved={profile.preferences} signedIn={signedIn} onChange={onLikes} onClose={close}/>}
     {open === "learned" && <Learned {...{ profile, walks, onForgetTaste, onUnhideAll }} onClose={close}/>}
     {open === "location" && <LocationPage onClose={close}/>}
     {open === "reports" && <ReportsPage client={client} onCount={setReports} onClose={close}/>}

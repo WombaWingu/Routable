@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-21 · **Branch:** `feat/recommend`, from `feat/hardening` at `6fe0696` · **Status:** built and tested, switched off, not deployed. The database table is a proposal and isn't applied.
 
+> **Update, 22 December 2026 (Op 88).** On `feat/convergence` the model now has a drafted row of facts for each of the catalogue's places, hours at each stop's own arrival, preferences and today's limits, chosen stops, and screens. What it takes and gives now is in [recommendation-interfaces.md](../architecture/recommendation-interfaces.md); the measurements are in [the 22 December review](../reviews/2026-12-22-recommender-measurements.md). The text below is the design as it was on the 21st. Still switched off.
+
 The founder's algorithm is in the app and gives the same answers as trying every possible walk, in about 3 to 13 ms on the real catalogue. The one change to its maths, counting the walk to the first stop, was the founder's decision (section 6). It isn't ready to switch on: the numbers it needs about each place don't exist yet, so it runs on placeholders.
 
 | Where | What |
@@ -9,7 +11,7 @@ The founder's algorithm is in the app and gives the same answers as trying every
 | `lib/itinerary.mjs` | The algorithm. Every number that changes the results is in `DEFAULTS` at the top |
 | `lib/itinerary-data.mjs` | Turns the app's places into inputs, and its picks into the cards under "Walks from here". Holds the placeholders |
 | `NEXT_PUBLIC_RECOMMENDER=on` | Uses it for "Walks from here". Off, the app behaves as before |
-| `supabase/migrations/20261222050000_place_facts.sql` | The proposed table |
+| `supabase/proposed/place_facts.sql` | The proposed table, kept out of `migrations/` so nothing applies it by accident |
 | `node scripts/recommend-report.mjs` | Reruns section 5, and the "Now" figures in section 6. It reads one file and writes nothing |
 
 To see it: `NEXT_PUBLIC_RECOMMENDER=on npm run dev`, then Near me or Pick a place. It uses mock Google and costs nothing.

@@ -17,7 +17,7 @@ ontheway is run by [legal name of the operator], who decides how your informatio
 
 **If you use ontheway without an account.** Your walks, hearts and photos stay in your browser. When you save, start, finish or log a walk, a record of it is also stored on our server under a random guest identity with no name or email.
 
-**If you make an account.** Your email address, your name and username, your profile picture if you add one, and your walks: their stops, planned route, dates, notes, ratings, lists and plans.
+**If you make an account.** Your email address, your name and username, your profile picture if you add one, your walks (their stops, planned route, dates, notes, ratings, lists and plans), and what you told us you like, if you did.
 
 **Photos.** Photos you take on the way stay in your browser, with the place and time they were taken. Photos you add to a logged or shared walk are uploaded. Before that, they are redrawn, which removes the location, time and camera details hidden in the file.
 

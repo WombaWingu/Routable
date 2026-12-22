@@ -152,7 +152,7 @@ function useRows({ client, userId, guestName, sessionEnded = false }) {
     async deleteWalks({ guestId = null, keepRun = null }) {
       const resetAt = await deleteHistory(userId || guestId ? client : null, userId ?? guestId, { account: Boolean(userId), keepRun });
       if (userId) inAccount(accountMark({ resetAt }));
-      setProfile(old => ({ ...emptyProfile(), name: old.name, owner: old.owner, avatarPath: old.avatarPath, resetAt }));
+      setProfile(old => ({ ...emptyProfile(), name: old.name, owner: old.owner, avatarPath: old.avatarPath, ...(old.preferences && { preferences: old.preferences }), resetAt }));
       return resetAt;
     },
     claim: null, // a guest's walks join the account by themselves (above)

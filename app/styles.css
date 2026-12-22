@@ -736,14 +736,43 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .keep-going button:disabled:not(.is-building) { opacity: .55; }
 .keep-going button.is-building { border-color: var(--accent-dark); }
 .keep-going .keep-going-error { color: var(--danger); font-weight: 500; }
-.start-here li { transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
-@starting-style { .start-here li { opacity: 0; transform: translateY(6px); } }
-.start-here li:nth-child(2) { transition-delay: 40ms; }
-.start-here li:nth-child(3) { transition-delay: 75ms; }
-@media (prefers-reduced-motion: reduce) {
-  .start-here li { transition-property: opacity; transition-delay: 0ms; }
-  @starting-style { .start-here li { transform: none; } }
-}
+/* the suggestions arrive as one group, and a new set takes the old one's place (app/outing.jsx Swap): you're choosing between them */
+.outing-swap { position: relative; }
+.outing-swap > div { transition: opacity var(--dur-quick) ease; }
+@starting-style { .outing-swap > div { opacity: 0; } }
+.outing-swap p { margin: 4px 0 10px; color: var(--muted); font-size: var(--text-md); line-height: 1.45; }
+.start-here-head h3 { display: flex; align-items: center; gap: 10px; }
+.start-here-head h3 span { color: inherit; font: inherit; }
+.start-here-head h3 .anchor-badge { color: var(--accent-ink); font-size: var(--text-sm); font-weight: 600; }
+.anchor-pin { position: absolute; z-index: 3; pointer-events: none; transition: scale var(--dur-quick) var(--ease-out); }
+@starting-style { .anchor-pin { scale: .8; } }
+@media (prefers-reduced-motion: reduce) { .anchor-pin { transition: none; } }
+/* today's walk, beside the suggestions it changes: chips, never a form to get through */
+.outing-pickers { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.outing-pickers select { field-sizing: content; }
+@media (max-width: 359px) { .outing-pickers .company-picker > svg:first-child { display: none; } .outing-pickers .company-picker select { padding-left: 12px; } } /* two to a row */
+.keep-going .outing-once { display: inline-flex; width: auto; min-height: 44px; padding: 0 12px; border-color: var(--accent-dark); border-radius: 12px; background: var(--accent-soft); color: var(--accent-dark); box-shadow: inset 0 0 0 1px var(--accent-dark); }
+.keep-going > .outing-note { margin: -4px 0 10px; font-size: var(--text-sm); }
+.keep-going-photos > :only-child .keep-going-thumb { aspect-ratio: 3 / 1; } /* one stop: a strip, not a poster */
+.outing-shut .plan-hours { flex-wrap: nowrap; align-items: flex-start; }
+.outing-shut .plan-hours svg { flex: none; margin-top: 3px; }
+.outing-shut { display: grid; gap: 8px; margin: 10px 0 0; }
+.keep-going .outing-shut .plan-swap, .keep-going .outing-none .plan-secondary { display: inline-flex; align-items: center; justify-content: center; width: auto; min-height: 44px; padding: 0 16px; border-radius: 12px; justify-self: start; }
+.outing-none { display: grid; padding-bottom: 4px; }
+.keep-going .outing-none p { color: var(--ink); }
+.route-why { display: grid; gap: 2px; }
+.route-why strong { font-size: var(--text-md); font-weight: 500; line-height: 1.35; text-wrap: pretty; }
+.keep-going .route-why small { color: var(--muted); font-size: var(--text-sm); line-height: 1.35; }
+.keep-going .likes-row { display: flex; align-items: center; gap: 12px; min-height: 60px; margin-top: 10px; padding: 9px 14px; border-color: var(--line); border-radius: 18px; }
+.likes-row > span { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.likes-row strong { font-size: var(--text-md); font-weight: 500; }
+.keep-going .likes-row small { font-size: var(--text-sm); line-height: 1.35; }
+.likes-row > svg { flex: none; color: var(--muted); }
+.likes-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.likes-clear { justify-self: start; min-height: 44px; }
+.likes-clear:disabled { color: var(--muted); text-decoration: none; }
+.likes-chips .chip { min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: var(--text-md); }
+.likes-chips .chip[aria-pressed="true"] { border-color: var(--accent-dark); background: var(--accent-soft); color: var(--accent-dark); box-shadow: inset 0 0 0 1px var(--accent-dark); }
 /* Fork / Do this plan: on phones the bar keeps clear of the floating nav (66px tall, 14px up) with a white band behind it */
 /* keyboard focus scrolls clear of the sticky bar (WCAG 2.4.11): the page on phones, the sheet on desktop and mid-walk */
 html, .bottom-sheet { scroll-padding-bottom: var(--plan-bar-clear, 0px); }
@@ -1989,12 +2018,13 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .keep-going-time { display: inline-flex; flex: none; align-items: center; gap: 4px; color: var(--muted); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .keep-going-time .spinner { width: 14px; height: 14px; border-width: 2px; }
 .keep-going-photos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-.keep-going-stop { display: grid; gap: 4px; min-width: 0; }
+.keep-going-stop { display: grid; align-content: start; gap: 4px; min-width: 0; }
 .keep-going-thumb { position: relative; display: block; overflow: hidden; aspect-ratio: 1; border-radius: 12px; background: var(--map-land); }
 .keep-going-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity var(--dur-base) var(--ease-out); }
 @starting-style { .keep-going-thumb img { opacity: 0; } }
 .keep-going .keep-going-stop small { display: flex; gap: 4px; min-width: 0; color: var(--ink); font-size: var(--text-xs); font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
 .keep-going-stop small b { flex: none; color: var(--accent-dark); }
+@media (max-width: 359px) { .keep-going .keep-going-stop small { display: block; } .keep-going-stop small b { display: block; } } /* the name gets the whole width, so "Chinatown" stays one word */
 
 /* "Who's with you?": three chips above the suggestions; the picked one fills */
 

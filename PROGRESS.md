@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 22 December 2026 (Op 87; `feat/motion`, phase 1 under way). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 22 December 2026 (Op 88: everything is being joined on `feat/convergence`). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -22,7 +22,8 @@ A push or merge to `main` goes live by itself in about 90 seconds.
 | Branch | Holds | State |
 |---|---|---|
 | **`feat/foundation`** | Op 87, live, and the notes about its release | **Live.** Only notes are ahead of `main` |
-| `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Another session's. Joins with three small conflicts |
+| **`feat/convergence`** | Everything below in one place: the foundation, the recommender, motion as it lands. The closed-beta candidate grows here | Under way (Op 88). Not pushed, not live |
+| `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
 | **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase, on top of `feat/foundation`; the research is in `docs/research/2026-12-21-motion` | Phase 0 (mending) is built: 867 of 867 unit and 638 of 638 browser tests. Phase 1 (every touch answers) is under way. Seen once on Google's own map, from this Mac. Not live, never tried on a real phone |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
 | `feat/p0-sync`, `fix/settings-closes`, `feat/hardening`, `feat/journey-replay`, `fix/late-deletes`, `hotfix/common-hours` | Nothing that isn't in `feat/foundation` | Finished |
@@ -45,7 +46,7 @@ A push or merge to `main` goes live by itself in about 90 seconds.
 | Friends, Community, comments, reports | Deployed | Verified against the real access rules |
 | Delete my walk history, delete account | Deployed | Verified |
 | Usage data (R11) | Off | Verified. **Blocked** on a database change and a yes |
-| Recommender (R3) | – | Partially implemented, on `feat/recommend` |
+| Recommender (R3): four ways to start, what you like, today's limits, hours at each stop | – | Verified, on `feat/convergence`, switched off. The facts about places are drafts nobody has checked |
 | Opening without a signal | – | **Deferred** ([why](docs/architecture/offline.md)) |
 
 ## Latest test evidence
@@ -98,11 +99,11 @@ Decided, not to be asked again: guests don't sync; Community stays open; testers
 
 ## Now, and next
 
-**Now:** Op 87 is live. Nothing is being built. Next is the founder's walk with it.
+**Now:** Op 87 is live. The closed-beta candidate is being built (Op 88). Next is the founder's walk with it.
 
 1. The founder's 16 steps on a real iPhone ([beta.md](docs/operations/beta.md)). Nothing else tells us as much.
 2. The sync release, with the two-device check.
-3. `feat/recommend` joined, with hours checked at each stop's own arrival.
+3. The closed-beta candidate on `feat/convergence`: the recommender is in; motion, lasting photos and the independent review are left.
 4. About ten outside testers. The date that matters is 31 January ([what we'll decide](docs/memos/go-no-go-measurement.md)).
 5. Then the walking bar (decision 14: a walk in progress stays in reach while you browse) and the motion work.
 

@@ -40,7 +40,7 @@ function PopularPin({ stop, number = null, x, y, selected = false, done = false,
   </button>;
 }
 
-export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null, marked = null, justMade = null }) {
+export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null, marked = null, anchors = [], justMade = null }) {
   const element = useRef(null);
   const theme = useResolvedTheme();
   const ROUTE_THEME = routeTheme(theme); // day or night route colors
@@ -50,7 +50,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   const pointers = useRef(new Map());
   const moved = useRef(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [view, setView] = useState({ center: walk.stops[0]?.point ?? bostonCenter, zoom: 15 });
+  const [view, setView] = useState({ center: walk.stops[0]?.point ?? bostonCenter, zoom: PLACES_MIN_ZOOM - 1 }); // until the walks arrive and are framed: too far out to look for places
   const [loadedTile, setLoadedTile] = useState(false);
   const [failedTile, setFailedTile] = useState(false);
 
@@ -76,7 +76,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   // and the sheet leave clear, like the Google map does.
   const focusKey = focusPath?.map(point => point.join(",")).join("|") ?? "";
   useEffect(() => {
-    if (!focusPath || focusPath.length < 2 || !size.width || !element.current) return;
+    if (!focusPath?.length || !size.width || !element.current) return;
     // the banner mounts a beat after the leg starts (its directions load): frame now, and again once it's there
     fitFocus();
     // and whenever the banner or sheet changes height (directions arriving, a longer instruction, larger text)
@@ -93,12 +93,14 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     const banner = document.querySelector(".nav-banner")?.getBoundingClientRect();
     // the location / tiles notice floats above the sheet: frame above it too, so it never covers the leg
     const noticeTop = element.current.querySelector(".map-notice")?.getBoundingClientRect().top ?? Infinity; // this map's own: the hidden Log page has another
-    const sheetTop = Math.min(restsAt(document.querySelector(".bottom-sheet")) ?? box.bottom, noticeTop + 52);
+    const sheet = document.querySelector(".bottom-sheet"), beside = sheet && sheet.offsetWidth < box.width * .8; // wide screens: a panel at the side covers no band
+    const sheetTop = Math.min(beside ? box.bottom : restsAt(sheet) ?? box.bottom, noticeTop + 52);
     // clear of the banner (or the Map key and buttons at the top right), and of the route key above the sheet
     const top = banner ? Math.max(12, banner.bottom - box.top + 16) : 64;
     const bottom = Math.min(size.height, Math.max(top + 120, sheetTop - box.top - 52));
     // 64 px down / 96 px across: a stop marker and its ring stay whole inside the clear band
     const fit = fitRoute(focusPath, { width: size.width, height: bottom - top }, { x: 96, y: 64 });
+    if (focusPath.length === 1) fit.zoom = Math.min(fit.zoom, 15); // one place: with the streets around it
     const [x, y] = project(fit.center, fit.zoom);
     setView({ zoom: fit.zoom, center: unproject([x, y + (size.height / 2 - (top + bottom) / 2)], fit.zoom) });
   }
@@ -199,11 +201,11 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     const timer = setTimeout(() => {
       const [north, west] = unproject([left, top], view.zoom), [south, east] = unproject([left + size.width, top + size.height], view.zoom);
       // shortcut: searches every unsearched cell on screen (no "Search this area" here); this map only runs on mock data or when Google's map failed
-      placesForView({ north, south, east, west }, view.center, { maxNew: MAX_NEW_CELLS })
+      placesForView({ north, south, east, west }, view.center, { maxNew: anchors.length ? 0 : MAX_NEW_CELLS }) // framing a place you picked shows what is known, and asks for nothing
         .then(({ places }) => { if (!stale) setNearby(places); }).catch(() => {});
     }, SETTLE_MS);
     return () => { stale = true; clearTimeout(timer); };
-  }, [exploring, view, size.width, size.height, left, top]);
+  }, [exploring, view, size.width, size.height, left, top, anchors.length]);
   const stopIds = new Set(walks.flatMap(item => item.stops.map(stop => stop.placeId)).filter(Boolean));
   const places = exploring ? nearby.filter(place => place.icon !== "train" && view.zoom >= minZoomFor(place)
     && !(place.icon === "park" && !isRealPark(place)) && !stopIds.has(place.placeId)) : [];
@@ -243,6 +245,10 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
       })}
     </svg>
     {marked && <span key={marked.join()} className="place-halo" aria-hidden="true" style={{ left: screen(marked)[0], top: screen(marked)[1] }}><i/></span>}
+    {anchors.map((place, i) => {
+      const pin = stopMarker(i + 1, { selected: true, theme }), [x, y] = screen(place.point);
+      return <img key={i} className="anchor-pin" src={pin.url} width={pin.width} height={pin.height} alt="" style={{ left: x - pin.anchor[0], top: y - pin.anchor[1] }}/>;
+    })}
     {gps && <span className="gps" style={{ left: gps[0], top: gps[1] }} title="Your location" />}
     {places.map(place => {
       const [x, y] = screen(place.point);

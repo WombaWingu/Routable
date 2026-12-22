@@ -11,6 +11,8 @@
 | Finished and ended-early walks | Browser, then account | Newest edit per walk; a delete beats an edit | Its page; Delete my walk history | Kept, sent later | Yes, signed in |
 | The walk you're on | Browser only (`routable.walkSession.v1.<owner>`) | This browser | Finishing, or 12 h: then it's kept as ended early | Works | No, on purpose |
 | Hearts, planned days, lists, hidden picks, forgotten tastes, ranking | Browser, then account | Row mode: newest per kind. Item mode: per item, and list members one by one | Where they're shown | Kept, sent later | Yes, signed in |
+| What you like (`profile.preferences`: likes, walking, pace, when set) | Browser, then account, as the item `setting:preferences` | Newest `at`. When a guest's walks join an account, the account's own answer stays | What you like › Clear all. **Not** by Delete my walk history: it's a setting, and Settings says it stays | Works | Yes, signed in |
+| Today's time, cost and mood on the suggestions | Nowhere: this page, until it's closed | – | Reloading | Works | No, on purpose: a one-off choice never becomes a preference |
 | Your own and logged walks | Browser and account (`activities`, `activity_stops`) | The account | Delete this walk | Making one works; logging one needs a signal | Yes, signed in |
 | Photos on a logged walk | Account (`activity-photos`, private) | The account | With the walk | No | Yes, signed in |
 | Photos and color finds on the way | **Browser only** | This browser | Photo page; Delete my walk history | Works | **No.** The location page in Settings and the sign-out step say so |

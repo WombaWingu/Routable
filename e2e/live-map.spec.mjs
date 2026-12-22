@@ -94,3 +94,15 @@ test("setting off and arriving never throw the map out or take its height", asyn
     await still(page);
   }
 });
+
+test("a place you pick is framed on the live map without a billed search around it", async ({ page }) => {
+  await ready(page, "/");
+  const nearby = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("routable.googleCalls.v2") ?? "null")?.counts?.nearby ?? 0);
+  const before = await nearby();
+  await button(page, "Pick a place").click();
+  await page.getByPlaceholder("Where are you now?").fill("Old North Church");
+  await page.locator(".place-results button").first().click();
+  await expect(page.getByRole("heading", { name: "Walks from Old North Church" })).toBeVisible();
+  await page.waitForTimeout(1800); // longer than the map waits before it searches (SETTLE_MS)
+  expect(await nearby()).toBe(before);
+});

@@ -39,6 +39,17 @@ for (const hour of [7, 22]) test(`discover at ${String(hour).padStart(2, "0")}:0
   expect(counts.photos ?? 0).toBeLessThanOrEqual(12);
 });
 
+// The app's own map used to open close enough to look for places, so when the walks took longer to arrive than it waits
+// before a search, it searched a view nobody chose: 8 searches, $0.26. A busy machine found it on 22 Dec 2026.
+test("discover on a slow connection: the map searches for nothing while the walks are on their way", async ({ page }) => {
+  await page.route("**/routes.json*", async route => { await new Promise(done => setTimeout(done, 2500)); await route.continue(); });
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click();
+  await expect(page.getByRole("region", { name: /Interactive Boston map/ })).toBeVisible();
+  await page.waitForTimeout(2000); // the map waits 0.7 s before a search
+  expect((await calls(page)).nearby ?? 0).toBe(0);
+});
+
 test("browsing every walk in the list still loads at most 12 card photos", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "See the walks" }).click();
