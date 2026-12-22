@@ -12,6 +12,7 @@ Short, current notes for whoever works on it next. Written 22 December 2026 on `
 | [temporal-data.md](temporal-data.md) | Opening hours and time: the contract for the walk page and the recommender |
 | [recommendation-interfaces.md](recommendation-interfaces.md) | What a recommender gets and returns; what events and motion need later |
 | [social-access.md](social-access.md) | Who can see and change what, and where that's enforced |
+| [motion.md](motion.md) | How things move, what breaks when it's done differently, and how it's tested |
 | [google-cost.md](google-cost.md) | What Google bills, what we count, and what we may keep |
 | [deploy-and-rollback.md](deploy-and-rollback.md) | Going live, the database changes that wait, and undoing each |
 

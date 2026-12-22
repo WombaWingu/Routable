@@ -105,6 +105,7 @@
   --dur-base: 200ms;      /* routine entrances: cards, toasts, menus */
   --dur-moderate: 280ms;  /* larger moves: panels, swapped views */
   --dur-large: 340ms;     /* sheets and full-screen layers */
+  --dur-moment: 900ms;    /* kept moments; the tint on the card you left */
   --dur-thread: 1500ms;   /* the logo's line, drawn in full (the approved opening is 1.8 s with its name) */
   --stagger: 50ms;        /* between siblings that arrive together */
   /* the replay is always lit at night on the harbor, whatever the theme (app/journey-replay.jsx) */
@@ -1307,12 +1308,10 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .place-profile { width: min(440px, 100vw); max-width: 100vw; max-height: min(88svh, 760px); margin: auto; padding: 0; border: 0; border-radius: 22px; background: var(--surface-raised); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .27); overflow: hidden; }
 .place-profile::backdrop { background: rgb(33 35 32 / .40); }
 /* Place card: fades and settles in as a centered modal; leaves faster than it arrives. */
-.place-profile { transition: opacity var(--dur-instant) ease, transform var(--dur-exit) var(--ease-out), overlay 150ms allow-discrete, display 150ms allow-discrete; }
+.place-profile { transition: opacity var(--dur-instant) ease, transform var(--dur-exit) var(--ease-out); }
 .place-profile[open] { transition-duration: 200ms; }
-.place-profile:not([open]) { opacity: 0; transform: scale(.97); }
 @starting-style { .place-profile[open] { opacity: 0; transform: scale(.97); } }
-.place-profile::backdrop { transition: background-color 200ms ease, overlay 200ms allow-discrete, display 200ms allow-discrete; }
-.place-profile:not([open])::backdrop { background-color: transparent; }
+.place-profile::backdrop { transition: background-color 200ms ease; }
 @starting-style { .place-profile[open]::backdrop { background-color: transparent; } }
 .place-profile-inner { max-height: inherit; overflow-y: auto; overscroll-behavior: contain; }
 .place-photos { position: relative; display: flex; gap: 4px; height: 190px; overflow-x: auto; scroll-snap-type: x mandatory; background: var(--sunk); scrollbar-width: none; }
@@ -1388,19 +1387,25 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 @media (max-width: 600px) {
   .place-profile { margin: auto 0 0; width: 100vw; border-radius: 22px 22px 0 0; max-height: 90svh; }
   /* On phones it's a bottom sheet: slides up from the edge, drops away quicker. */
-  .place-profile { transition: transform var(--dur-base) var(--ease-out), overlay 200ms allow-discrete, display 200ms allow-discrete; }
+  .place-profile { transition: transform var(--dur-base) var(--ease-out); }
   .place-profile[open] { transition-duration: 340ms; transition-timing-function: var(--ease-drawer); }
-  .place-profile:not([open]) { opacity: 1; transform: translateY(100%); }
   @starting-style { .place-profile[open] { opacity: 1; transform: translateY(100%); } }
 }
 @media (prefers-reduced-motion: reduce) {
   /* Keep the gray placeholders, drop the sweep; the place card fades without moving. */
   .google-map[data-loaded="false"], .place-photos.loading, .place-loading span { animation: none; }
-  .place-profile, .place-profile:not([open]) { transform: none; }
-  .place-profile { transition-property: opacity, overlay, display; }
-  .place-profile:not([open]) { opacity: 0; }
+  .place-profile { transform: none; }
+  .place-profile { transition-property: opacity; }
   @starting-style { .place-profile[open] { opacity: 0; transform: none; } }
 }
+/* The place card's way out, played before the dialog is closed (app/motion.js leave) */
+.place-profile[open].is-leaving { opacity: 0; transform: scale(.97); transition: opacity var(--dur-exit) ease, transform var(--dur-exit) var(--ease-out); }
+.place-profile[open].is-leaving::backdrop { background-color: transparent; transition: background-color var(--dur-exit) ease; }
+@media (max-width: 600px) {
+  .place-profile[open].is-leaving, .place-profile[open].is-leaving::backdrop { transition-duration: var(--dur-base); }
+  .place-profile[open].is-leaving { opacity: 1; transform: translateY(100%); }
+}
+@media (prefers-reduced-motion: reduce) { .place-profile[open].is-leaving { opacity: 0; transform: none; transition-duration: var(--dur-exit); } }
 .directions-button { width: 100%; margin: 0 0 12px; }
 
 /* in-app directions */
@@ -1631,6 +1636,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
   .app[data-walk] .sheet-spacer, .app[data-walk] .sheet-handle { display: none; }
   .app[data-walk] .bottom-sheet { position: fixed; left: 0; right: 0; bottom: 0; min-height: 0; max-height: calc(100svh - 160px);
     overflow-y: auto; overscroll-behavior: contain; padding-top: 18px; padding-bottom: 0; scroll-snap-align: none; }
+  /* a short card on its way down from where a tall one stood shows more of itself below, not bare ground */
+  .app[data-walk] .bottom-sheet { box-shadow: 0 120px var(--paper), 0 240px var(--paper), 0 360px var(--paper), 0 480px var(--paper), 0 -6px 24px rgb(40 34 32 / .15); }
   .app[data-walk="arrived"] .bottom-sheet { max-height: 72svh; padding-top: 0; } /* the map keeps at least a quarter */
   .app[data-walk="finished"] .bottom-sheet { max-height: calc(100svh - 48px); padding-top: 0; }
   .app[data-walk] .map-panel { bottom: calc(var(--sheet-h, 236px) - var(--sheet-tuck)); }
@@ -1674,7 +1681,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .walk-stops li.is-here > span:first-child { border-color: var(--stop); background: var(--stop); color: var(--on-accent); }
 
 /* the turn-by-turn banner comes in once the sheet has made room */
-.nav-banner { animation: nav-in 240ms var(--ease-out) both; }
+.nav-banner { animation: nav-in var(--dur-base) var(--ease-out) 100ms both; }
 @keyframes nav-in { from { opacity: 0; transform: translateY(-8px); } }
 
 /* arrival card: the place leads (Postcard, picked in /prototype) */
@@ -1754,7 +1761,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 
 
 @media (prefers-reduced-motion: reduce) {
-  .nav-banner, .arrival-toast { animation-name: walk-fade; animation-delay: 0ms; }
+  .nav-banner, .arrival-toast { animation-name: walk-fade; animation-duration: var(--dur-quick); animation-delay: 0ms; }
   .arrival-toast { transform: translateX(-50%); }
   .stop-hero.is-ready img { animation-name: walk-fade; animation-delay: 0ms; }
   .finds-toggle:active, .find-take:active, .plan-primary:not(:disabled):active, .plan-secondary:not(:disabled):active { transform: none; }

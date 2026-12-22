@@ -19,7 +19,7 @@ Research, prototypes and specifications for how ontheway moves. Nothing here shi
 ## For whoever builds it
 
 - [tools/try-fixes.mjs](tools/try-fixes.mjs): phase 0's mends, as edits to the running app's script (`FIXES`) and stylesheet (`STYLES`). They look for the text React and Next serve at commit `ca8a302`; the [specifications](specifications.md) have the same code as it would stand in the source. What they did: [Chromium](evidence/try-fixes.txt), [Safari, frame by frame](evidence/safari-fixes.txt), [Safari, by hand](evidence/safari-by-hand.txt).
-- [tools/phase-0.patch](tools/phase-0.patch): phase 0 as a patch for the version that's live since 22 December (`main` at `1c0a154`), built from the [specifications](specifications.md). [What it does](evidence/phase-0-newest.txt), beside today. On a new branch of `main`, in the repository's root: `git apply <this folder>/tools/phase-0.patch`. Its tests are still to be written, and it hasn't been on a real phone.
+- [tools/phase-0.patch](tools/phase-0.patch): phase 0 as a patch for the version that's live since 22 December (`main` at `1c0a154`), built from the [specifications](specifications.md). [What it does](evidence/phase-0-newest.txt), beside today. On a new branch of `main`, in the repository's root: `git apply <this folder>/tools/phase-0.patch`. **It's in `feat/motion` since 22 December, with its tests** ([how it's built](../../architecture/motion.md)). It hasn't been on a real phone.
 - [tools/press-recipe.css](tools/press-recipe.css): how every control answers (M4). Tried on the running app, [53 kinds of control](evidence/press-recipe.txt).
 - [tools/motion-helper.mjs](tools/motion-helper.mjs): what `app/motion.js` should gain, with its tests in [tools/check-helper.mjs](tools/check-helper.mjs).
 
@@ -55,7 +55,7 @@ From this folder. They block and count anything addressed to Google; every run c
 | `tools/audit-social.mjs` | The same for the Feed, shared walks and the conversation, with made-up people | ~25 s |
 | `tools/press-sweep.mjs [address] [out.json] [recipe.css] [less] [dark]` | Which controls answer a press, today or with a new stylesheet; by day or at night, with or without Less motion | ~10 s |
 | `tools/where-focus-goes.mjs` | What has the keyboard's focus after each of 25 presses | ~40 s |
-| `tools/audit-live-map.mjs` | What the app asks of Google's map: camera calls, lines made and removed. Uses `fake-google-map.js`, a local stand-in, never Google | ~30 s |
+| `tools/audit-live-map.mjs` | What the app asks of Google's map: camera calls, lines made and removed. Uses `e2e/fake-google-map.js`, a local stand-in, never Google | ~30 s |
 | `tools/latency.mjs <address> 4` | Touch to the next frame on a processor slowed 4×, on a production build | ~60 s |
 | `tools/film-today.mjs` | The frame strips | ~20 s |
 | `tools/sheet-grab.mjs` | What the walking sheet does when it's caught while it moves | ~5 s |

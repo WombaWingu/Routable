@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { leave } from "./motion";
 import { useLayer } from "./layers";
 import { PhotoCredit } from "./photo-credit";
 import { fetchPlaceProfile, todaysHours } from "../lib/place-profile.mjs";
@@ -39,7 +40,7 @@ function Review({ review }) {
  */
 // onWalks: our walks this place is a stop on (shown up top, each opens its walk). editing: a walk is being edited,
 // so Add to walk leads; otherwise Start here leads when there is one, else Directions.
-export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDirections, onStart, onWalk, onWalks = [], onOpenWalk, editing = false }) {
+export function PlaceProfile({ placeId, fallback, onClose, onLeave, addLabel, onAdd, onDirections, onStart, onWalk, onWalks = [], onOpenWalk, editing = false }) {
   const dialog = useRef(null);
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
@@ -47,7 +48,10 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
   const [attempt, setAttempt] = useState(0); // Try again after a failed load
 
   useEffect(() => { dialog.current?.showModal(); }, []);
-  useLayer(() => dialog.current?.close());
+  const [leaving, setLeaving] = useState(false);
+  const close = () => { if (leave(dialog.current, () => dialog.current?.close())) { setLeaving(true); onLeave?.(); } };
+  const stay = event => { event.preventDefault(); close(); }; // the X is a form, Escape a "cancel": both would close it at once
+  useLayer(close, !leaving); // so a second, quick Back leads to the list, as it does today
   useEffect(() => {
     let active = true;
     setProfile(null); setError(""); setShowHours(false);
@@ -72,15 +76,15 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
       ? <button key="directions" type="button" className={lead === "directions" ? "is-lead" : ""} onClick={() => onDirections({ ...p })}><span><Icon name="route" size={18}/></span>Directions</button>
       : <a key="directions" className={lead === "directions" ? "is-lead" : ""} href={directions} target="_blank" rel="noreferrer"><span><Icon name="route" size={18}/></span>Directions</a> },
     startable && { id: "start", node: <button key="start" type="button" className={lead === "start" ? "is-lead" : ""}
-      onClick={() => { onStart({ name: p.name, point: p.point, placeId }); dialog.current.close(); }}><span><Icon name="walk" size={18}/></span>Start here</button> },
+      onClick={() => { onStart({ name: p.name, point: p.point, placeId }); close(); }}><span><Icon name="walk" size={18}/></span>Start here</button> },
     onAdd && { id: "add", node: <button key="add" type="button" className={lead === "add" && canAdd ? "is-lead" : ""} disabled={!canAdd}
-      onClick={() => { onAdd(profile ?? fallback); dialog.current.close(); }}><span><Icon name={canAdd ? "plus" : "check"} size={18}/></span>{canAdd ? "Add to walk" : addLabel}</button> },
+      onClick={() => { onAdd(profile ?? fallback); close(); }}><span><Icon name={canAdd ? "plus" : "check"} size={18}/></span>{canAdd ? "Add to walk" : addLabel}</button> },
     p.website && { id: "web", node: <a key="web" href={p.website} target="_blank" rel="noreferrer"><span><Icon name="external" size={18}/></span>Website</a> },
     p.phone && { id: "call", node: <a key="call" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}><span><Icon name="phone" size={18}/></span>Call</a> },
   ].filter(Boolean).sort((x, y) => (y.id === lead) - (x.id === lead)); // the lead action goes first
 
-  return <dialog ref={dialog} className="place-profile" aria-labelledby="place-profile-name" onClose={onClose}
-    onClick={event => { if (event.target === dialog.current) dialog.current.close(); }}>
+  return <dialog ref={dialog} className="place-profile" aria-labelledby="place-profile-name" onClose={onClose} onSubmit={stay} onCancel={stay}
+    onClick={event => { if (event.target === dialog.current) close(); }}>
     <div className="place-profile-inner">
       <form method="dialog" className="place-close-form"><button className="place-close" aria-label="Close place"><Icon name="close" size={18}/></button></form>
       {(p.photos.length > 0 || (!profile && !error)) && <div className={`place-photos ${profile ? "" : "loading"}`}>
@@ -115,7 +119,7 @@ export function PlaceProfile({ placeId, fallback, onClose, addLabel, onAdd, onDi
         {!onWalk && onWalks.length > 0 && <div className="place-walks">
           <span>On {onWalks.length} {onWalks.length === 1 ? "walk" : "walks"}</span>
           <ul>{onWalks.slice(0, 3).map(item => <li key={item.id}>
-            <button type="button" className="inline-link" onClick={() => { dialog.current.close(); onOpenWalk?.(item.id); }}>{item.title}</button>
+            <button type="button" className="inline-link" onClick={() => { onOpenWalk?.(item.id); close(); }}>{item.title}</button>
           </li>)}</ul>
         </div>}
 

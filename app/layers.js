@@ -12,13 +12,14 @@ const watchers = new Set();
 const set = next => { stack = next; for (const watch of watchers) watch(); };
 export const useLayers = () => useSyncExternalStore(watch => { watchers.add(watch); return () => watchers.delete(watch); }, () => stack, () => none);
 
-/** This component is a layer while it's mounted. `close` is what Back does to it. */
-export function useLayer(close) {
+/** This component is a layer while it's mounted, and `open`: one that's on its way out isn't any more. `close` is what Back does to it. */
+export function useLayer(close, open = true) {
   const latest = useRef(close);
   latest.current = close;
   useEffect(() => {
+    if (!open) return;
     const layer = { close: () => latest.current() };
     set([...stack, layer]);
     return () => set(stack.filter(item => item !== layer));
-  }, []);
+  }, [open]);
 }

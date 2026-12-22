@@ -20,6 +20,20 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ## Operations
 
+### Op (feat/motion, phase 0) · 2026-12-22 · Mended: what moves the wrong way today
+
+**Asked:** the founder approved the motion language and the order of the phases: "begin with Phase 0 and repair the existing defects", in steps, tested and reviewed, nothing live without a yes.
+
+- **Mended,** by the numbers of the research's list: **1** opening a walk goes straight to its place, its name never off the screen; **2** All walks and Back find the list where you left it, on the card you opened, tinted for a moment; **3** the place card's way out plays; **5, half** a heart leaves the live map's camera alone, and after All walks the map is as you left it; **6** the walking sheet stops under a finger, and a flick counts at the end of a slow drag; **7** Start walk only brings the card down; **8** a leg's Options and Cancel after an edit stay where you are; **9** every way to a walk's page, and into the editor and back, ends at rest. The focus goes to the walk's name. New to the patch: the Map tab ends at rest from deep in the list.
+- **Left for later, by plan:** **4** the next place takes two taps (phase 1); the other half of **5**, the live map's lines are still made again (phase 2).
+- **Tests first:** 42 new ones: 35 in `e2e/motion.spec.mjs`, 6 in `e2e/live-map.spec.mjs`, 1 in `e2e/off-route.spec.mjs`. On the version that's live 37 of them fail, each for the fault it's about: opening walk 36 throws its name to −2475 px, Start walk takes the live map from zoom 14 to 3 and back, a walk shows three views of the map where it should show two. The other five guard ways that were already right.
+- **New in the test suite:** `e2e/frames.mjs` reads what every painted frame shows and taps where things stand; `e2e/fake-google-map.js` stands in for Google's map, so production's map component is tested at last (project "map", a made-up key, nothing reaches Google).
+- **Tests and real results:** all automated, in headless Chromium with mock Google. Unit 867 of 867 and 7 of 7. Browser 638 of 638 in one run. The three files with new tests three times more, beside a running build: 147 of 147. The production build passes.
+- **API cost:** none. No new request by design: the live map asks for fewer camera moves, which are free.
+- **Accessibility:** the walk's name takes the focus after you open it, with a ring only for a keyboard; both Less motion settings show everything in its place at once; leaving the route is one dip of light, not three.
+- **Not checked:** a real iPhone or Android phone, Safari with this exact build, the real Google map, a screen reader.
+- **Class:** developed, on `feat/motion`. Not deployed, not observed in the real world, not proven valuable. **Undo:** revert the commit.
+
 ### Op (research/motion) · 2026-12-22 · Motion research: how ontheway should move (no product code changed)
 
 **Asked:** the founder's brief "Motion Design, Micro-Interaction & Emotional Experience Research": find the few moments where movement makes the app better, settle on one motion language, prototype and specify it. "Do not immediately start modifying production code."

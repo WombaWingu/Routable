@@ -1,4 +1,4 @@
-// What the app asks Google's live map to do, action by action, with Google itself replaced by fake-google-map.js.
+// What the app asks Google's live map to do, action by action, with Google itself replaced by e2e/fake-google-map.js.
 // Needs the app running in live mode with a fake key (see README). Usage: node audit-live-map.mjs [base url] [out.json]
 import { writeFileSync } from "node:fs";
 import { atNoon, launch, openPage, standInForGoogle } from "./motion-recorder.mjs";

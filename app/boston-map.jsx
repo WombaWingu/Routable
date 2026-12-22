@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useResolvedTheme } from "./theme";
+import { restsAt } from "./motion";
 import { ICON_PATHS, POPULAR_ROUTE_HALOS, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, isRealPark, minZoomFor, placesForView } from "../lib/nearby-places.mjs";
 import { clamp, fitRoute, MAX_ZOOM, MIN_ZOOM, project, tileLayout, unproject } from "./map-math";
@@ -92,7 +93,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     const banner = document.querySelector(".nav-banner")?.getBoundingClientRect();
     // the location / tiles notice floats above the sheet: frame above it too, so it never covers the leg
     const noticeTop = element.current.querySelector(".map-notice")?.getBoundingClientRect().top ?? Infinity; // this map's own: the hidden Log page has another
-    const sheetTop = Math.min(document.querySelector(".bottom-sheet")?.getBoundingClientRect().top ?? box.bottom, noticeTop + 52);
+    const sheetTop = Math.min(restsAt(document.querySelector(".bottom-sheet")) ?? box.bottom, noticeTop + 52);
     // clear of the banner (or the Map key and buttons at the top right), and of the route key above the sheet
     const top = banner ? Math.max(12, banner.bottom - box.top + 16) : 64;
     const bottom = Math.min(size.height, Math.max(top + 120, sheetTop - box.top - 52));

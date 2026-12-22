@@ -68,10 +68,10 @@ function tapInPlace(page) {
   };
 }
 
-/** Answers the app's request for Google's map script with fake-google-map.js. For the app in live mode with a made-up key. */
+/** Answers the app's request for Google's map script with e2e/fake-google-map.js. For the app in live mode with a made-up key. */
 export async function standInForGoogle(page) {
   const read = path => readFileSync(new URL(path, import.meta.url), "utf8"), mock = read("../../../../lib/google-mock.mjs").replace(/^export /gm, "").replace(/^import .*$/gm, "");
-  await page.route(/^https:\/\/maps\.googleapis\.com\/maps\/api\/js/, route => route.fulfill({ contentType: "text/javascript", body: `(() => { ${mock}\nwindow.__mockLibraries = LIBRARIES; })();\n${read("./fake-google-map.js")}` }));
+  await page.route(/^https:\/\/maps\.googleapis\.com\/maps\/api\/js/, route => route.fulfill({ contentType: "text/javascript", body: `(() => { ${mock}\nwindow.__mockLibraries = LIBRARIES; })();\n${read("../../../../e2e/fake-google-map.js")}` }));
 }
 
 /** A phone-sized page with the recorder in it. Anything that would reach Google is refused and counted. */

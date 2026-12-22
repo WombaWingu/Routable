@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
-import { reducedMotion } from "./motion";
+import { DUR, reducedMotion } from "./motion";
 import { CompassDial, useCompass } from "./compass-dial";
 import { distanceLabel, timeLabel } from "../lib/directions.mjs";
 import { maneuverIcon } from "../lib/legs.mjs";
@@ -32,7 +32,7 @@ function playCue(el, name) {
     return;
   }
   const [frames, options] = CUE_MOTION[name] ?? [];
-  if (frames) el.animate(reduce ? BLINK : frames, { ...options, easing });
+  if (frames) el.animate(reduce ? BLINK : frames, { ...options, ...(reduce && { duration: DUR.base, iterations: 1 }), easing });
 }
 
 export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex, onHide, onRetry, compass = null, cue = null, buzz = null, onBuzz, here = null, lost = null, off = null, nextBelow = false }) {

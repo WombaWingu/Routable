@@ -1,0 +1,55 @@
+// Movement as facts, for the specs about it: what is on the screen in every painted frame, and a finger that taps where
+// things stand. Lengths aren't tested here, a busy machine stretches them; the tokens are (lib/design-rules.test.mjs).
+import { readFileSync } from "node:fs";
+
+/** What `see` (it runs in the page) answers in every painted frame, from just before `action` until `ms` after it.
+ *  Asked after the frame's own layout and observers have run, as an eye would see it; `early` asks as the frame begins,
+ *  for a page that glides by scrolling: asked later, Chromium cuts that glide short. */
+export async function frames(page, see, action, ms = 900, early = false) {
+  await page.evaluate(([see, early]) => new Promise(ready => { // ready once the first frame is in: how it was before the action
+    const look = (0, eval)(`(${see})`), seen = window.__frames = [];
+    window.__watching = true;
+    const read = () => { if (!window.__watching) return; seen.push(look()); ready(); requestAnimationFrame(step); };
+    const step = () => { if (early) return read(); const after = new MessageChannel(); after.port1.onmessage = read; after.port2.postMessage(0); };
+    requestAnimationFrame(step);
+  }), [String(see), early]);
+  await action();
+  await page.waitForTimeout(ms);
+  return page.evaluate(() => { window.__watching = false; return window.__frames; });
+}
+
+/** The same without repeats: each value once, in order. */
+export const steps = seen => seen.filter((value, i) => value !== seen[i - 1]);
+
+/** Waits until the page's scroll and the sheet have both stood still for a third of a second. */
+export const still = page => page.evaluate(() => new Promise(done => {
+  let last = "", same = 0;
+  const look = () => {
+    const now = `${scrollY} ${document.querySelector(".bottom-sheet")?.getBoundingClientRect().top}`;
+    same = now === last ? same + 1 : 0;
+    last = now;
+    if (same > 20) done(); else requestAnimationFrame(look);
+  };
+  look();
+}));
+
+/** Scrolls something to the middle of the screen, as a person would before touching it. */
+export async function bring(what) {
+  await what.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await still(what.page());
+}
+
+/** A finger where the thing stands. Playwright's own tap() may scroll it first, and that hid faults from us. */
+export async function tap(what) {
+  const box = await what.boundingBox();
+  await what.page().touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/** The live map without Google: the app's request for Google's script is answered by a stand-in that draws lines and
+ *  markers and notes what it's asked to do (window.__map), with the mock's places. test.mjs refuses everything else. */
+export async function standInForGoogle(page) {
+  const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+  const mock = read("../lib/google-mock.mjs").replace(/^export /gm, "").replace(/^import .*$/gm, "");
+  await page.route(/^https:\/\/maps\.googleapis\.com\/maps\/api\/js/, route => route.fulfill({ contentType: "text/javascript",
+    body: `(() => { ${mock}\nwindow.__mockLibraries = LIBRARIES; })();\n${read("./fake-google-map.js")}` }));
+}

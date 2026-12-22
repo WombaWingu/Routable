@@ -505,7 +505,7 @@ test("AC-2: from a walk link the line is on the walk's page, and the walk's titl
     await expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop");
     if (!told) await expect(sentenceBox(page)).toBeVisible();
     else await expect(notice(page)).toHaveCount(0);
-    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);           // the sheet has come to rest
+    await expect.poll(() => page.evaluate(() => scrollY + document.querySelector(".bottom-sheet").getAnimations().length)).toBe(0); // the sheet has come to rest
     const y = (await page.locator("#walk-title").boundingBox()).y;
     await context.close();
     return y;

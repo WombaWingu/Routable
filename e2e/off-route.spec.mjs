@@ -52,6 +52,20 @@ test("off the route: said in words after a few good fixes, with nothing asked of
   await expect(banner(page)).toContainText("Head toward the next stop");
 });
 
+test("with less motion, leaving the route is shown once, as one short dip of light", async ({ page }) => { // three flashes in a third of a second is what this setting is there to prevent
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    window.cues = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) { if (this.closest(".nav-banner")) window.cues.push([Object.keys(frames[0]).join(), options.duration, options.iterations ?? 1]); return animate.call(this, frames, options); };
+  });
+  await onTheWay(page);
+  await page.evaluate(() => { window.cues = []; });
+  await wander(page);
+  await expect(off(page)).toBeVisible();
+  expect(await page.evaluate(() => window.cues)).toEqual([["opacity", 200, 1]]);
+});
+
 test("Keep going is quiet for the rest of the detour, and the next one is said again", async ({ page }) => {
   await onTheWay(page);
   await wander(page);
