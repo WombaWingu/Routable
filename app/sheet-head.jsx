@@ -6,7 +6,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./icons";
-import { useLayer } from "./layers";
+import { pressed, useLayer } from "./layers";
 import { leave } from "./motion";
 
 /** `close` is for every way out, a button inside it included: the sheet goes down, then `onClose` takes it away. The focus
@@ -19,7 +19,7 @@ export function useSheet(onClose, first = "h2") {
   latest.current = close;
   useLayer(close, !leaving);
   useEffect(() => {
-    opener.current = document.activeElement;
+    opener.current = pressed();
     box.current.querySelector(first)?.focus({ preventScroll: true });
     const onKey = event => { if (event.key === "Escape") latest.current(); };
     document.addEventListener("keydown", onKey);

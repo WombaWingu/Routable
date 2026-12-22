@@ -2,7 +2,7 @@
 // Back to where it was opened from, and the choices in Settings hold.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./test.mjs";
-import { frames, steps, swiping } from "./frames.mjs";
+import { bring, frames, likeSafari, slowly, steps, swiping, tap } from "./frames.mjs";
 
 const stop = (name, point) => ({ id: name, name, point });
 const completion = (id, title, area, walked, day, extra = {}) => ({ id, walkId: id, title, area, category: "Sights", completedAt: `${day}T17:00:00.000Z`, miles: 1.2, minutes: 40, stops: walked.length,
@@ -88,6 +88,36 @@ test("Your Boston holds only the neighborhoods walked, and a neighborhood's page
   await expect(picture).toBeFocused();
 });
 
+// A neighborhood's page grows out of its picture and goes back into it, whatever shape that has (DESIGN.md › Motion, Carry).
+for (const [where, name] of [["the row", ".hood"], ["its round picture on the map", ".your-map li button"]]) test(`a neighborhood opened from ${where}: its picture comes along, and goes home when you leave`, async ({ page }) => {
+  const me = await open(page, { completions: [harbor, back], photos: album }), thumb = me.locator(name).first();
+  await thumb.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await settled(page);
+  const home = await thumb.evaluate(el => {
+    const { left, top, right, bottom, width } = el.querySelector("svg").getBoundingClientRect(), round = getComputedStyle(el.querySelector("svg").parentElement).borderTopLeftRadius;
+    return [left, top, right, bottom, round.endsWith("%") ? width / 2 : parseFloat(round)].map(Math.round);
+  });
+  const seen = () => { // the window the picture is seen through: left, top, right, bottom, corners
+    const page = document.querySelector("dialog.page-sheet[open]"), hero = page?.querySelector(".page-sheet-hero");
+    if (!hero) return null;
+    const at = hero.getBoundingClientRect(), clip = getComputedStyle(hero).clipPath, k = at.width / hero.offsetWidth, [cut, round = "0"] = (/inset\((.*)\)/.exec(clip)?.[1] ?? "0").split(" round ");
+    const [t, r = t, b = t, l = r] = cut.split(" ").map(parseFloat);
+    return [at.left + l * k, at.top + t * k, at.right - r * k, at.bottom - b * k, parseFloat(round) * k].map(Math.round);
+  };
+  const off = (a, b) => Math.max(...a.map((value, i) => Math.abs(value - b[i])));
+  await slowly(page, .25);
+  const there = (await frames(page, seen, () => tap(thumb), 2000)).filter(Boolean), { width } = page.viewportSize();
+  expect(off(there[0], home), JSON.stringify([home, there[0]])).toBeLessThanOrEqual(8); // the finger still holds it a little smaller
+  expect(there.at(-1).slice(0, 3)).toEqual([0, 0, width]);
+  expect(there.at(-1)[4]).toBe(0);
+  expect(new Set(there.map(String)).size, "it travels").toBeGreaterThan(6);
+  await expect(page.locator(".page-sheet h2")).toBeVisible();
+  const homeward = (await frames(page, seen, () => page.keyboard.press("Escape"), 1400)).filter(Boolean);
+  expect(off(homeward.at(-1), home), JSON.stringify([home, homeward.at(-1)])).toBeLessThanOrEqual(3);
+  await expect(page.locator(".page-sheet")).toHaveCount(0);
+  await expect(thumb).toBeFocused();
+});
+
 test("a stop skipped is not a neighborhood walked", async ({ page }) => {
   const me = await open(page, { completions: [{ ...harbor, stops: 3 }] });
   await expect(me.locator(".hood strong")).toHaveText(["North End"]);
@@ -148,4 +178,45 @@ test("By month sits right under the neighborhoods, and Settings is five panels t
   await page.setViewportSize({ width: 320, height: 700 });
   await page.addStyleTag({ content: "html { font-size: 200% }" });
   expect(await settings.evaluate(page => [...page.querySelectorAll("*")].filter(item => item.getClientRects().length && item.getBoundingClientRect().right > 321 && !item.closest(".sr-only")).length)).toBe(0);
+});
+
+// ---------- what closes gives the focus back to what you tapped, also on an iPhone, where a tap leaves it elsewhere ----------
+const town = completion("w-town", "Around the State House", "Beacon Hill", [stop("State House", [42.3582, -71.0637]), stop("Acorn Street", [42.3577, -71.0692])], "2026-10-03");
+const tab = (page, name) => page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name, exact: true });
+for (const [what, open, opener, opened] of [
+  ["the Me tab", null, page => tab(page, "Me"), ".profile-page"],
+  ["a neighborhood", "Me", page => page.locator(".hood").first(), ".neighborhood-page"],
+  ["a replay", "Me", page => page.locator(".activity-replay button").first(), "[aria-label^='Replay of']"],
+  ["How a walk works", "Settings", page => page.getByRole("button", { name: "How a walk works" }), ".how-it-works"],
+  ["a sheet", "/?walk=esplanade-sunset-loop", page => page.getByRole("button", { name: "Pick a day" }), ".share-sheet"],
+]) test(`on an iPhone ${what} gives the focus back to the button you tapped`, async ({ page }) => {
+  await page.addInitScript(completions => { localStorage.setItem("routable-guest-mode", "1"); localStorage.setItem("routable-profile", JSON.stringify({ completions, ranking: [] })); }, [harbor, back, town]);
+  await page.goto(open?.startsWith("/") ? open : "/");
+  await expect(page.locator(".opening")).toBeHidden();
+  if (open && !open.startsWith("/")) await tab(page, open).click();
+  const button = opener(page);
+  await bring(button);
+  await likeSafari(page);
+  await tap(button);
+  await expect(page.locator(opened)).toBeVisible();
+  await expect(button).not.toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(opened)).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
+test("the ring around what has the focus is for keys: a finger never draws it", async ({ page }) => {
+  await open(page, { completions: [harbor, back] });
+  const hood = page.locator(".hood").first(), close = page.getByRole("button", { name: /^Close / });
+  await bring(hood);
+  await tap(hood);
+  await expect(close).toBeFocused();
+  // Chromium keeps :focus-visible to itself after a tap, where Safari gives it to whatever a script focuses: so it's forced here
+  const browser = await page.context().newCDPSession(page);
+  await browser.send("DOM.enable"); await browser.send("CSS.enable");
+  const { root } = await browser.send("DOM.getDocument"), { nodeId } = await browser.send("DOM.querySelector", { nodeId: root.nodeId, selector: "[data-close]" });
+  await browser.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["focus-visible"] });
+  await expect(close).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Shift");
+  await expect(close).toHaveCSS("outline-style", "solid");
 });

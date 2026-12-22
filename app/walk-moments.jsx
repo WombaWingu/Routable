@@ -9,6 +9,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
 import { KeepPhotos } from "./keep-photos";
+import { pressed } from "./layers";
 import { reducedMotion } from "./motion";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { googlePhotosOn } from "../lib/features.mjs";
@@ -36,9 +37,9 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false, canSta
   // closed by Back the dialog unmounts without close(), so focus goes back to what opened it by hand, as the other sheets do
   const opener = useRef(null); // a ref, so React's dev double-mount doesn't record the dialog's own title as the opener
   useEffect(() => {
-    opener.current ??= document.activeElement;
+    opener.current ??= pressed();
     if (!dialog.current?.open) dialog.current?.showModal(); dialog.current?.querySelector("h2")?.focus(); if (dialog.current) dialog.current.scrollTop = 0;
-    return () => { if (opener.current?.isConnected) opener.current.focus(); };
+    return () => { if (opener.current?.isConnected) opener.current.focus({ preventScroll: true }); };
   }, []);
   function start() {
     markSeenHowItWorks();

@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { ConfirmStep } from "./confirm-step";
+import { pressed } from "./layers";
 import { UsageRow } from "./usage";
 import { analytics, usageBuild } from "../lib/analytics.mjs";
 import { walkStats } from "./walks";
@@ -392,9 +393,9 @@ function EditProfile({ profile, avatarPath, avatarUrl, canUploadAvatar, onSavePr
 /** Me, Settings: a full page with the tab bar under it. Escape goes back to the map; focus starts on its heading and returns to the tab. */
 export function usePageDialog({ first, onClose }) {
   useEffect(() => {
-    const opener = document.activeElement;
+    const opener = pressed();
     first()?.focus({ preventScroll: true });
-    const onKey = event => { if (event.key === "Escape") onClose(); };
+    const onKey = event => { if (event.key === "Escape" && !event.target.closest?.("dialog")) onClose(); }; // a dialog over the page has its own
     document.addEventListener("keydown", onKey);
     document.documentElement.classList.add("profile-open");
     return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open");

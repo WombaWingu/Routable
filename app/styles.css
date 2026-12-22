@@ -193,6 +193,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; cursor: pointer; }
 a { color: inherit; }
 button:focus-visible, a:focus-visible, .map:focus-visible { outline: 3px solid var(--accent-dark); outline-offset: 3px; }
+:root[data-tapped] :is(:focus-visible:not(input, textarea, select), .activity-open, .your-map-art) { outline: none; } /* the ring is for keys, app/layers.js */
 [hidden] { display: none !important; }
 
 /* Sign-in: every walk drawn on the dark harbor leads (app/welcome-scene.jsx), the card rises over it like the app's own sheet (phones) or stands beside it */
@@ -2074,7 +2075,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 /* Small and round: 3% of 44 px can't be seen, so they give more. */
 :is(.heart-button, .share-button, .name-edit, .place-close, .page-sheet-close, .sheet-close, .send-button, .right-now-hide, .filter-clear, .editor-controls button, .pin) { --give: .94; }
 /* Cards: 3% of 360 px is a lurch, so they give less. */
-:is(.route-card, .walk-hero-open, .activity-open, .share-media, .suggested-place, .talk-open) { --give: .985; }
+:is(.route-card, .walk-hero-open, .activity-open, .share-media, .page-sheet-hero .photo-open, .suggested-place, .talk-open) { --give: .985; }
 /* Rows and words keep their place. See-through things have no surface to darken, so they get one; selected ones have it. */
 :is(.settings-row, .plan-stop > button, .shared-stops button, summary, .inline-link, .back-link, .dir-steps-toggle, .filter-more, a:not([class])) { --give: 1; }
 :is(.settings-row, .plan-stop > button, .shared-stops button, summary, .badge, .add-anchor, .end-link, .theme-segments button) { transition: var(--press-ease), background-color var(--dur-quick) ease; }
@@ -2164,11 +2165,11 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 @media (hover: hover) and (pointer: fine) { .share-more summary:hover { background: var(--sunk); color: var(--ink); } }
 .share-menu { position: absolute; right: 0; top: 46px; z-index: 3; display: grid; min-width: 180px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 30px rgb(33 35 32 / .16); transform-origin: top right; }
 .share-more[open] .share-menu { animation: share-menu-in var(--dur-quick) var(--ease-out); }
-/* shared walks arrive once, after "Loading shared walks…": a short rise, the first few a beat apart, never blocking a tap */
+/* a shared walk rises into the Feed once, the first time it's there (app/feed.jsx): the first few a beat apart, never blocking a tap */
 /* backwards, never both: an animation that keeps hold of its last frame keeps each card on a layer of its own, and the next card covered this one's open menu */
-.feed-shares .feed-list > li { animation: feed-arrive var(--dur-moderate) var(--ease-out) calc(min(var(--i, 0), 4) * var(--stagger)) backwards; }
+.feed-list > .rises { animation: feed-arrive var(--dur-moderate) var(--ease-out) calc(var(--i) * var(--stagger)) backwards; }
 @keyframes feed-arrive { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .feed-shares .feed-list > li { animation: walk-fade var(--dur-base) ease backwards; } }
+@media (prefers-reduced-motion: reduce) { .feed-list > .rises { animation: walk-fade var(--dur-quick) ease backwards; } }
 @keyframes share-menu-in { from { opacity: 0; transform: scale(.96); } }
 .share-menu button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; font: inherit; font-weight: 500; text-align: left; }
 .share-menu > button.is-danger { color: var(--danger); } /* menu items only; a confirm step inside keeps its own filled button */
@@ -2926,18 +2927,21 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 
 /* ---------- a page over the page (app/page-sheet.jsx) ---------- */
 .page-sheet { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--canvas); color: var(--ink); overflow: hidden; }
-.page-sheet::backdrop { background: rgb(6 34 43 / .5); }
-.page-sheet-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding-bottom: max(32px, env(safe-area-inset-bottom)); }
+.page-sheet::backdrop { background: none; } /* on a phone the page covers it all: dimmed, the screen would only flash dark on the way */
+.page-sheet-scroll { height: 100%; overflow: hidden auto; overscroll-behavior: contain; padding-bottom: max(32px, env(safe-area-inset-bottom)); }
 .page-sheet-close { position: sticky; z-index: 3; top: max(12px, env(safe-area-inset-top)); display: grid; place-items: center; width: 44px; height: 44px; margin: max(12px, env(safe-area-inset-top)) 0 0 12px; border: 0; border-radius: 50%; background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgb(6 34 43 / .22); }
-.page-sheet-hero { position: relative; height: min(38svh, 300px); margin-top: calc(-56px - max(0px, env(safe-area-inset-top) - 12px)); overflow: hidden; background: var(--art-sky-lagoon); }
-.page-sheet-hero svg { display: block; width: 100%; height: 100%; }
+.page-sheet-hero { position: relative; z-index: 1; height: min(38svh, 300px); margin-top: calc(-56px - max(0px, env(safe-area-inset-top) - 12px)); overflow: hidden; clip-path: inset(0); background: var(--art-sky-lagoon); } /* the clip is its window while it travels (app/page-sheet.jsx) */
+.page-sheet-hero svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .page-sheet-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; max-width: 640px; margin: 0 auto; padding: 22px 16px 0; }
-.page-sheet-body h2 { margin: 0; font-size: clamp(var(--text-xl), 9vw, var(--text-2xl)); line-height: 1.05; overflow-wrap: anywhere; }
+.page-sheet-body h2 { z-index: 2; margin: 0; font-size: clamp(var(--text-xl), 9vw, var(--text-2xl)); line-height: 1.05; overflow-wrap: anywhere; transform-origin: 0 0; }
 .page-sheet-body h3 { margin: 0 0 8px; font-size: var(--text-md); }
 .page-sheet-body p { margin: 0; line-height: 1.5; }
 .page-sheet-lede { margin: -18px 0 0 !important; color: var(--muted); font-size: var(--text-md); }
 @media (min-width: 720px) {
   .page-sheet { width: min(640px, 100vw - 48px); height: min(860px, 100dvh - 48px); margin: auto; border-radius: 24px; }
+  .page-sheet::backdrop { background-color: rgb(6 34 43 / .5); transition: background-color var(--dur-base) ease; }
+  .page-sheet.is-leaving::backdrop { background-color: transparent; transition-duration: var(--dur-exit); }
+  @starting-style { .page-sheet[open]::backdrop { background-color: transparent; } }
 }
 
 /* ---------- Settings (app/settings.jsx) ---------- */
@@ -3010,7 +3014,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .share-media img, .share-media .route-picture, .page-sheet-hero .photo-open img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .share-media-route { position: absolute; left: 10px; bottom: 10px; display: grid; padding: 3px; border-radius: 13px; background: var(--surface); }
 .share-words { display: grid; gap: 6px; }
-.share-words h3 { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 400; line-height: 1.12; letter-spacing: 0; overflow-wrap: anywhere; }
+.share-words h3 { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 400; line-height: 1.12; letter-spacing: -.01em; overflow-wrap: anywhere; } /* spaced like the page's title, which it becomes */
 .share-words h3 button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .share-place { margin: 0; color: var(--accent-dark); font-size: var(--text-sm); font-weight: 600; }
 .share-caption-text { margin: 0; font-size: var(--text-md); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
@@ -3019,10 +3023,15 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .share-quick button, .share-count { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: var(--ink); font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; transition: var(--press-ease), background-color var(--dur-quick) ease; }
 .share-quick .share-save { margin-left: auto; }
 .share-quick button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-dark); }
-.share-quick .share-save[aria-pressed="true"] svg { fill: currentColor; }
-.share-quick button[aria-pressed="true"] svg { animation: share-mark var(--dur-base) var(--ease-out); }
-@keyframes share-mark { from { transform: translateY(-5px); opacity: .3; } }
-.share-react span { animation: walk-fade var(--dur-quick) ease; }
+.share-quick .editor-error { flex-basis: 100%; margin: 0; padding-left: 10px; }
+.share-save svg { fill: transparent; transition: fill var(--dur-answer) ease; } .share-save[aria-pressed="true"] svg { fill: currentColor; }
+/* "I'd walk this": the walker steps off, left foot, right foot. Transitions, so a second tap turns them round, and a walk you'd already said it of just shows them. */
+.share-steps { display: grid; } .share-steps > svg { grid-area: 1 / 1; transition: opacity var(--dur-answer) ease; }
+.share-steps g { opacity: 0; transform: translateY(3px) scale(.8); transform-box: fill-box; transform-origin: center; transition: opacity var(--dur-answer) ease, transform var(--dur-answer) var(--ease-out); }
+.share-react[aria-pressed="true"] .share-steps > svg:first-child { opacity: 0; }
+.share-react[aria-pressed="true"] .share-steps g { opacity: 1; transform: none; transition-delay: var(--stagger); }
+.share-react[aria-pressed="true"] .share-steps g + g { transition-delay: calc(3 * var(--stagger)); }
+.share-number { transition: opacity var(--dur-quick) ease; } .share-number[aria-hidden="true"] { opacity: 0; transition-duration: var(--dur-answer); }
 @media (hover: hover) and (pointer: fine) { .share-quick button:hover { background: var(--sunk); } .share-quick button[aria-pressed="true"]:hover { background: var(--accent-soft); } }
 .share-report { align-items: center; } .share-report .chip, .share-report .inline-link { min-height: 44px; } .share-report .inline-link { padding: 0 8px; }
 .share-report p { flex-basis: 100%; }
@@ -3051,8 +3060,9 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .page-sheet-action { position: sticky; z-index: 3; top: max(12px, env(safe-area-inset-top)); width: 44px; height: 44px; margin: -44px 12px 0 auto; border-radius: 50%; background: var(--surface); box-shadow: 0 2px 8px rgb(33 35 32 / .16); }
 .page-sheet-action .share-more summary { color: var(--ink); }
 .page-sheet-hero .photo-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; }
+.page-sheet-hero .photo-open:focus-visible { outline-offset: -3px; } /* the hero cuts off what's outside it */
 .shared-walk .page-sheet-body { gap: 20px; } .shared-walk .page-sheet-hero { height: min(46svh, 380px); background: var(--art-land); }
-.shared-walk .page-sheet-hero .share-media-route { bottom: 14px; left: 16px; }
+.shared-walk .page-sheet-hero .share-media-route { bottom: 14px; left: 16px; transform-origin: 0 100%; }
 .page-sheet-body .shared-caption { font-size: var(--text-lg); line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
 .shared-do { display: grid; gap: 10px; } .shared-do .plan-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .shared-stops { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
@@ -3117,7 +3127,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .talk-suggest { border: 1px solid var(--line-strong); background: var(--surface); color: var(--accent-dark); } .talk-suggest[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent-dark); }
 .talk-pick { scroll-padding-top: 52px; max-height: min(46dvh, 380px); margin-bottom: 10px; overflow-y: auto; } .talk-pick .editor-add-panel { margin: 0; padding: 0; border: 0; background: none; scroll-margin-top: 52px; } .talk-pick-head { position: sticky; top: 0; z-index: 1; background: var(--canvas); display: flex; justify-content: space-between; min-height: 44px; align-items: center; }
 @media (prefers-reduced-motion: reduce) {
-  .share-quick button[aria-pressed="true"] svg { animation: walk-fade var(--dur-base) ease; }
+  .share-steps > svg, .share-steps g { transition: none; }
   .talk-plan li { transition: opacity var(--dur-base) ease; @starting-style { transform: none; } }
 }
 

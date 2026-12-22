@@ -14,6 +14,18 @@ const set = next => { stack = next; for (const watch of watchers) watch(); };
 export const openLayers = () => stack.length;
 export const useLayers = () => useSyncExternalStore(watch => { watchers.add(watch); return () => watchers.delete(watch); }, () => stack, () => none);
 
+// What someone last touched, and whether with a finger. Safari gives a tapped button no focus (iOS 27.3): the first thing
+// around it that can have the focus gets it, or nothing does. And around what we then focus it draws the keyboard's ring;
+// app/styles.css leaves that out while the page is worked by hand (data-tapped).
+let touched = null;
+if (typeof document !== "undefined") {
+  document.addEventListener("click", event => { touched = event.target.closest?.("button, a, summary"); }, true);
+  document.addEventListener("pointerdown", () => { document.documentElement.dataset.tapped = ""; }, true);
+  document.addEventListener("keydown", () => { delete document.documentElement.dataset.tapped; }, true);
+}
+/** What a thing that opens gives the focus back to: the button just pressed, or else whatever has the focus. */
+export const pressed = () => document.activeElement?.contains(touched) ? touched : document.activeElement;
+
 /** Escape and the phone's own Back, for a <dialog> that is a layer. Android sends its Back to an open dialog ("cancel"), not
  *  to the page: the first one closes it, and one that comes while it's still leaving is for what's under it. */
 export const closers = (close, leaving) => ({
