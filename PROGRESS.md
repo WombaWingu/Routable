@@ -15,7 +15,7 @@ The living record for the programme in [`docs/plan/2026-12-19-sky-programme.md`]
 | Code | Live: `main`, level with `feat/ontheway` (Ops 79 to 81): `main` (`d59b99b`: sync groundwork and usage data, both off), Journey Replay, and the experience branch: craft, Your Boston, Me, Settings, the redesigned Feed, the social layer (on since Op 81, Community since Op 82, hardened since Op 84), and the City Thread logo with its opening. `85fc25d` adds one test change. **`main` on GitHub has all of it since Op 80, and Cloudflare publishes every push or merge there by itself.** The newer analytics fixes on `feat/p0-sync` (`626edd0..01dc341`) aren't in it. |
 | On a branch, not live | `feat/p0-sync`: the fourth analytics pass (Op 72). In the live code but switched off: the legal drafts (`NEXT_PUBLIC_LEGAL`), usage data (`NEXT_PUBLIC_ANALYTICS`); two migrations wait, unapplied (`20261219190000`, `190100`) |
 | Tests | On the live code (Op 83): `npm test` 795/795, hook guards 7/7, browser suite 475 (one needed a rerun) and 43 social, real Postgres 17 11/11. Before it: `npm test` 756/756, hook guards 7/7, browser suite 475 and 18 social, all mocked, with social on (lead, 21 Dec, Op 81; run in parts, the failures fixed and rerun, not once more as a whole). Earlier runs are in the operations log |
-| Deployed | **https://ontheway.one**: `main` at `ca8a302`, built by Cloudflare (21 Dec, version `02502c7d-8803-43e3-9769-1b8a4ea98195`), with social on for accounts, Community included (a database switch, on since Op 82); legal and usage data off. Undo to Op 81: `wrangler rollback 08dc2795-76c4-4feb-bbd1-a6bbc2244660`; the next push to `main` publishes again. Database: 27 migrations. The old address stays off (decision 26) |
+| Deployed | **https://ontheway.one**: `main` at `42c7972`, built by Cloudflare (22 Dec UTC, version `6830c9c8-4ae2-4697-890d-f8d96ccffeb0`, Op 86), with social on for accounts, Community included (a database switch, on since Op 82); legal and usage data off. Undo to Op 84: `wrangler rollback 02502c7d-8803-43e3-9769-1b8a4ea98195`; the next push to `main` publishes again. Database: 27 migrations. The old address stays off (decision 26) |
 | Real world | The user opened ontheway.one on their phone after the deploy, and Google's map showed, with its logo (20 Dec, Op 55). No physical-device walk, no real walk in Boston, no outside testers, no human pilot |
 | User value | Not demonstrated. Production, after the scripted burst was deleted (Op 8): 19 auth users (11 anonymous, 8 accounts), 1 synced profile, 15 `walk_events` from two users (14 from one guest, 1 from an account), created 02:00–06:00 UTC 19 Dec, probably manual testing. No usable usage data yet |
 
@@ -269,14 +269,14 @@ Template for each entry: requirements · agents · research and sources · alter
 
 **Numbering:** two sessions wrote here at once on 20–21 December, so Op 69, 70 and 71 were each used twice: once for Journey Replay and once for analytics. The titles say which. The five entries of the experience branch were written as Op 72 to 76 and became 73 to 77 when it was merged.
 
-### Op 86 · 2026-12-21 · What you have open stays open when the account's session answers late (developed, not live)
+### Op 86 · 2026-12-21 · What you have open stays open when the account's session answers late (live)
 
 (Op 85 is the walk recommender, on `feat/recommend`.)
 
 **Asked:** find out why Settings sometimes closes just after the page loads, and fix the cause. Seen as test N3 failing now and then. Then "Keep those too": an open walk and an edit as well as the pages.
 
 - **Cause:** `AuthGate` can show the app as a guest before a stored account's session has answered. When it answers, the app starts over as the account, so nothing of a guest's mixes with it, and whichever page was open closed. With the answer held for 1.5 seconds, Settings closed every time.
-- **Who meets it:** mostly someone on a weak signal. Accounts take more than 5 seconds, they go in as a guest, open Settings, the Feed, Me or Log a past walk, and then the session answers. A browser that has signed in waits for the answer, so it isn't affected. The live app (Op 84) has this fault.
+- **Who meets it:** mostly someone on a weak signal. Accounts take more than 5 seconds, they go in as a guest, open Settings, the Feed, Me or Log a past walk, and then the session answers. A browser that has signed in waits for the answer, so it isn't affected. The live app had this fault until this went out.
 - **Worse than a page:** a walk being walked vanished too. It was kept under the guest's name, so the account never offered to resume it.
 - **Fix:** the account's app starts from what the guest had open (`guestOpen` in `app/auth-gate.jsx`, `useCarried` in `app/page.jsx`): the page; the open walk, or the finish card; a walk being walked, at its stop, or one just ended with its Resume; an edit with its stops, name and Undo. One Back closes it, as before. Tapping Sign in still lands on the walks.
 - **One account's data under another:** if the walks in this browser belong to a different account from the one that answers, only the page's name crosses over.
@@ -285,8 +285,11 @@ Template for each entry: requirements · agents · research and sources · alter
 - **Not carried:** directions (they close to the walk they came from), a walk being edited with friends (already saved for the group), small sheets, search and filters. Someone typing at that moment has to tap the field again.
 - **N3 also had its own gap:** its browser was signed in but lacked the mark signing in leaves (`routable-guest-mode` 0), so its taps could land while the app still took it for a guest. It has the mark now.
 - **Tests (mocked):** 16 hold the answer back until something is open, or check that nothing of another account's crosses and that ordinary sign-in is as it was. The 3 for the pages failed before the first fix and the 11 for walks and edits before the second; the other two guard what already held. 12 deliberate breaks of the second fix were each caught. N3: 12 of 45 failed before, 45 of 45 pass now. `npm test` 795/795, hook guards 7/7, production build passes, browser suite 534 of 534. S3 in `e2e/analytics-review.spec.mjs` (Back, then Forward onto a Right now pick) passed this time, but failed 1 of 30 with the first fix and 1 of 30 without it: its cause isn't known.
-- **Not checked:** a real phone on a weak signal, the live site.
-- **Class:** developed. Not deployed, not observed in the real world.
+- **Live:** "Put it live", in answer to "Put this fix live?". Pushed `ca8a302..42c7972` to `main` at 03:48 UTC on 22 December; live 90 seconds later as version `6830c9c8-4ae2-4697-890d-f8d96ccffeb0`. No database change. **Undo:** `wrangler rollback 02502c7d-8803-43e3-9769-1b8a4ea98195`.
+- **What the push held:** the fix and its tests only, put on top of the live version. The Op 84 log and the moderator notes (`bd07f99`, `14d804d`) had been held back from the public repository, so they and this entry still are. The release copy's app code differed from the tested one by two comments; there, `npm test`, the build and 86 browser tests passed.
+- **On the live site:** Settings, an open walk, a walk in progress and an edit each stayed open through a late answer, with no app errors. A made-up account in a test browser, with accounts, usage data and Google blocked, so nothing reached the project and nothing was billed.
+- **Not checked:** a real phone on a weak signal; a real account; saving on the live site.
+- **Class:** deployed. Not observed in the real world, not proven valuable.
 
 ### Op 84 · 2026-12-21 · The hardened version goes live
 
