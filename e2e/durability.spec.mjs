@@ -108,7 +108,8 @@ test("ended before the first stop with nothing made: End says so, nothing is kep
   await expect(page.locator("#walk-title")).toBeFocused(); // at the head of the walk's page, not down at its last button
   await expect(page.locator("#walk-title")).toBeInViewport();
   expect(await walks(page)).toEqual([]);
-  await page.locator(".arrival-toast").getByRole("button", { name: "Resume" }).click(); // in reach: the page hasn't gone over it
+  expect(await page.evaluate(() => scrollY)).toBe(0); // the message is over the map: a page moved up would hide it
+  await page.locator(".arrival-toast").getByRole("button", { name: "Resume" }).click();
   await expect(button(page, "I’m here")).toBeVisible();
 });
 

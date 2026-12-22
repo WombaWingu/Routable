@@ -427,18 +427,19 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const tookWalk = loggedWalk ? null : selectedCompletion; // what this page's delete takes out of your history, if not the walk itself
   const recordId = tookWalk?.id ?? walk?.id ?? null;
   // B2: a past walk opened from its record, and its walk is here now (the walks were still loading): on to its own page,
-  // as the same past walk. Focus goes along when it was on that view, once the new page is there: a frame later may be sooner.
-  const pastWalkArrived = view === "past" && allWalks.some(item => item.id === selectedCompletion?.walkId);
+  // as the same past walk. Focus goes along when it was on that view.
   const focusGoesAlong = useRef(false);
+  const pastWalkArrived = view === "past" && allWalks.some(item => item.id === selectedCompletion?.walkId);
   useEffect(() => {
     if (!pastWalkArrived) return;
     focusGoesAlong.current = sheet.current?.contains(document.activeElement);
     setSelectedWalkId(selectedCompletion.walkId);
     setView("detail");
   }, [pastWalkArrived]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => {
-    if (focusGoesAlong.current) document.querySelector("#walk-title")?.focus({ preventScroll: true });
+  useLayoutEffect(() => { // as the page is drawn: a frame later could still be a frame too early, on the heading that's about to go
+    if (view !== "detail" || !focusGoesAlong.current) return;
     focusGoesAlong.current = false;
+    document.querySelector("#walk-title")?.focus({ preventScroll: true });
   }, [view]);
   const stats = walk ? walkStats(walk) : null;
   // While editing, the map shows the draft (straight lines between stops) so reordering is visible right away.
@@ -1642,8 +1643,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // the card to the head of its page, and Back finds the list where you left it, on the same card.
   const listPlace = useRef(null); // { id, y, top }
   const titleFrom = useRef(null);
-  const opened = useRef(null);
-  function placeSheet(at) { markSheet(); opened.current = at ?? {}; } // another page is about to show. at: a place to go back to; without one, the page's own
+  const [opened, setOpened] = useState(null); // state, so it's drawn with the page it's for: a redraw in between once used it up on the page before
+  function placeSheet(at) { markSheet(); setOpened(at ?? {}); } // another page is about to show. at: a place to go back to; without one, the page's own
   function shownTitle(id) {
     return [...document.querySelectorAll(`[data-walk="${CSS.escape(id)}"] [data-walk-title]`)]
       .map(el => ({ box: el.getBoundingClientRect(), size: parseFloat(getComputedStyle(el).fontSize) }))
@@ -1651,9 +1652,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }
   // Before anything is measured or painted: the page in its place, and the sheet on its way there from the top edge you could see.
   useLayoutEffect(() => {
-    const to = opened.current;
+    const to = opened;
     if (!to) return;
-    opened.current = null;
     const old = Math.max(0, sheetTopBefore.current ?? 0); // the top edge you could see
     scrollSheetTo(to.y ?? peekY(), true); // on a phone the page scrolls…
     sheet.current.scrollTop = to.top ?? 0; // …on a wide screen the panel does
@@ -1665,7 +1665,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     // the page you came from is gone, and the focus with it: on to the new one's name. After a link or a reload nobody has touched the page yet, and the focus stays where a page starts
     const name = view === "list" ? "#what-now-title, #more-walks" : "#walk-title";
     if (navigator.userActivation?.hasBeenActive) requestAnimationFrame(() => (document.querySelector(name) ?? sheet.current)?.focus({ preventScroll: true })); // the sheet is called "Edit walk" while you plan
-  });
+  }, [opened]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const from = titleFrom.current, title = document.querySelector("#walk-title");
     titleFrom.current = null;
