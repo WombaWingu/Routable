@@ -247,3 +247,130 @@ test("a chip leaves the map where it was", async ({ page }) => {
   await expect.poll(async () => (await lines()).length).toBeLessThan(was.length);
   expect((await lines()).filter(line => !was.includes(line))).toEqual([]);
 });
+
+// ---------- M15: search ----------
+const slowGoogle = page => page.evaluate(() => { globalThis.routableMockScenario = "slow"; }); // 2.5 s to answer
+const tops = "() => [...document.querySelectorAll('.place-results li')].map(row => Math.round(row.getBoundingClientRect().top + scrollY)).join(' ')";
+test("picking a place, your own places stay where they are while Google's names load, and the rows are kept", async ({ page }) => {
+  await list(page);
+  await slowGoogle(page);
+  await tap(button(page, "Pick a place"));
+  await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+  const rows = page.locator(".place-results li");
+  await expect(rows.first()).toContainText("Boston Common");
+  await still(page);
+  const own = await rows.locator("button").count();
+  await expect(rows).toHaveCount(own + 2);
+  const kept = await rows.evaluateAll(all => all.map(row => ({ top: Math.round(row.getBoundingClientRect().top), tall: Math.round(row.getBoundingClientRect().height) })));
+  await expect(page.locator(".place-results")).toContainText("Mock Boston Common", { timeout: 6000 });
+  const now = await rows.evaluateAll(all => all.map(row => ({ top: Math.round(row.getBoundingClientRect().top), tall: Math.round(row.getBoundingClientRect().height) })));
+  expect(now.slice(0, own + 1)).toEqual(kept.slice(0, own + 1)); // yours, and the first of Google's in the first grey row
+});
+test("searching the list, what you're about to tap doesn't move when Google's names come", async ({ page }) => {
+  await list(page);
+  await slowGoogle(page);
+  await page.getByRole("searchbox", { name: "Search walks and places" }).fill("Boston Common");
+  await expect(page.locator(".place-results li").first()).toBeVisible();
+  const before = (await page.evaluate(`(${tops})()`)).split(" ");
+  await expect(page.locator(".place-results")).toContainText("Mock Boston Common", { timeout: 6000 });
+  expect((await page.evaluate(`(${tops})()`)).split(" ").slice(0, before.length)).toEqual(before);
+});
+test("a search nobody can answer says so once, and only when Google has answered", async ({ page }) => {
+  await list(page);
+  await page.evaluate(() => { globalThis.routableMockScenario = "empty"; });
+  await tap(button(page, "Pick a place"));
+  const search = page.getByRole("searchbox", { name: "Where are you now?" });
+  const said = await frames(page, "() => document.querySelector('.route-list')?.textContent.includes('No places match') ?? false", () => search.fill("Zzyzx"), 1200);
+  expect(steps(said)).toEqual([false, true]);
+  expect(said.indexOf(true)).toBeGreaterThan(10); // not before it has been asked
+  await expect(page.locator(".route-list")).toContainText("Try a street or a landmark nearby."); // and a way on
+});
+test("adding a stop, the planner doesn't say there's nothing while it's still asking", async ({ page }) => {
+  await walk(page);
+  await slowGoogle(page);
+  await tap(button(page, "Modify"));
+  const add = page.locator("button.editor-add");
+  await bring(add);
+  await tap(add);
+  await page.locator(".editor-add-search input").fill("Zzyzx cafe");
+  const list = page.locator(".editor-add-list");
+  await expect(list.locator("li")).toHaveCount(2); // two grey rows
+  await expect(list).not.toContainText("No places match");
+  const tall = () => list.locator("li > *").first().evaluate(row => row.clientHeight), kept = await tall();
+  await expect(list).toContainText("Mock Zzyzx cafe", { timeout: 6000 });
+  expect(await tall()).toBe(kept);
+});
+test("in the planner, at the end of the page, nothing you see moves when Google's answer is a short one", async ({ page }) => {
+  await walk(page);
+  await tap(button(page, "Modify"));
+  await bring(page.locator("button.editor-add"));
+  await tap(page.locator("button.editor-add"));
+  await expect(page.locator(".editor-add-panel")).toBeVisible();
+  await still(page);
+  await slowGoogle(page);
+  const top = "() => Math.round(document.querySelector('.editor-add-search').getBoundingClientRect().top)";
+  await page.evaluate(() => scrollTo({ top: 1e6, behavior: "instant" }));
+  await still(page);
+  const seen = await frames(page, top, () => page.locator(".editor-add-search input").pressSequentially("Public", { delay: 40 }), 3600);
+  await expect(page.locator(".editor-add-list")).toContainText("Mock Public");
+  expect(steps(seen)).toHaveLength(1); // the field you type in, from the first letter to the last answer
+});
+
+// ---------- M3: saving a walk ----------
+const heart = page => page.locator(".heart-button").first();
+const fill = `() => { const fill = document.querySelector(".heart-fill"); if (!fill) return "no fill"; const { opacity, scale } = getComputedStyle(fill); return [Number(opacity).toFixed(2), scale === "none" ? 1 : Number(scale).toFixed(3), document.querySelector(".heart-button").getAnimations({ subtree: true }).filter(a => a.animationName).length].join(" "); }`;
+const read = seen => steps(seen).map(look => look.split(" ").map(Number));
+test("saving fills the heart, and nothing bursts or shoots past", async ({ page }) => {
+  await walk(page);
+  await slowly(page, .3);
+  const seen = read(await frames(page, fill, () => tap(heart(page)), 1200));
+  expect(seen[0]).toEqual([0, .86, 0]);
+  expect(seen.at(-1)).toEqual([1, 1, 0]);
+  expect(seen.length).toBeGreaterThan(5);
+  oneWay(seen.map(([shows]) => shows), 0);
+  oneWay(seen.map(([, size]) => size), 0); // from .86 up to its own size, never past it
+  expect(seen.filter(([, , keyframes]) => keyframes)).toEqual([]);
+});
+test("tapped again on the way, the heart turns round from where it is", async ({ page }) => {
+  await walk(page);
+  await slowly(page, .1);
+  const seen = read(await frames(page, fill, async () => { await tap(heart(page)); await page.waitForTimeout(400); await tap(heart(page)); }, 2500)).map(([shows]) => shows);
+  const most = Math.max(...seen);
+  expect(most).toBeGreaterThan(.1);
+  expect(most).toBeLessThan(1);
+  oneWay(seen.slice(0, seen.indexOf(most) + 1), 0);
+  oneWay(seen.slice(seen.indexOf(most)), 0);
+  expect(seen.at(-1)).toBe(0);
+});
+const heard = page => page.locator(".plan-title-row [role=status]").last();
+test("a screen reader hears where a saved walk went, and there it is", async ({ page }) => {
+  await walk(page);
+  await expect(heard(page)).toHaveText("");
+  await tap(heart(page));
+  await expect(heard(page)).toHaveText("Saved. It’s in Me, under Saved and next.");
+  await tap(heart(page));
+  await expect(heard(page)).toHaveText("");
+  await tap(heart(page));
+  await tap(button(page, "All walks"));
+  await expect(page.locator(".route-card").first()).toBeVisible();
+  await still(page);
+  await tap(tab(page, /^Me$/));
+  await expect(page.locator(".coming-up")).toContainText("Esplanade Sunset Loop");
+});
+test("a walk you've taken before isn't under Saved and next, so nobody is told it is", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("routable-profile", JSON.stringify({ ranking: [], completions: [{ id: "c1", walkId: "esplanade-sunset-loop",
+    title: "Esplanade Sunset Loop", completedAt: "2026-12-12T17:00:00.000Z", miles: 2.2, minutes: 90, stops: 4 }] })));
+  await walk(page);
+  await tap(heart(page));
+  await expect(heard(page)).toHaveText("Saved to your favorites.");
+});
+test.describe("with Less motion", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+  test("the heart fades in its place", async ({ page }) => {
+    await walk(page);
+    await slowly(page, .3);
+    const seen = read(await frames(page, fill, () => tap(heart(page)), 1200));
+    expect(new Set(seen.map(([, size]) => size)).size).toBe(1);
+    expect(seen.filter(([shows]) => shows > 0 && shows < 1).length).toBeGreaterThan(3);
+  });
+});

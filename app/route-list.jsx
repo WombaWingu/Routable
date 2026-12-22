@@ -8,11 +8,13 @@ import { Count } from "./count";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { PlaceArt } from "./boston-art";
 import { CARD_PHOTOS_MAX } from "../lib/api-budget.mjs";
+import { MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
 import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
 import { analytics } from "../lib/analytics.mjs";
 import { useOnScreen } from "./usage";
+import { useNeverShorter } from "./never-shorter";
 
 export const LINES = [
   { id: "Red", color: "#DA291C" },
@@ -56,12 +58,13 @@ export function summary(walk) {
 
 // Places whose name matches the search: our walks' stops first, then Google's. Tapping one opens its place card.
 // limit: under the walks while searching, a few places and a "More places", so the walks stay the answer
+// While Google's are on their way two grey rows keep their room, so nothing moves under a finger.
 function PlaceResults({ places, loading, onPick, limit = Infinity }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(false), box = useNeverShorter();
   if (!places.length && !loading) return null;
-  const shown = all ? places : places.slice(0, limit);
-  return <section className="place-results" aria-labelledby="place-results-title">
-    <h2 id="place-results-title">Places{loading && <span className="spinner" aria-label="Searching places"/>}</h2>
+  const shown = all ? places : places.slice(0, limit), coming = loading ? Math.min(2, limit - shown.length) : 0;
+  return <section ref={box} className="place-results" aria-labelledby="place-results-title">
+    <h2 id="place-results-title">Places</h2>
     <ul>
       {shown.map(place => <li key={place.placeId}>
         <button type="button" onClick={() => onPick(place)}>
@@ -72,6 +75,8 @@ function PlaceResults({ places, loading, onPick, limit = Infinity }) {
           </span>
         </button>
       </li>)}
+      {Array.from({ length: coming }, (_, i) => <li key={i} className="place-coming" aria-hidden="true"><div>
+        <span className="place-result-icon"/><span className="place-result-text"><strong>&nbsp;</strong><small>&nbsp;</small></span></div></li>)}
     </ul>
     {shown.length < places.length && <button type="button" className="inline-link place-results-more" onClick={() => setAll(true)}>More places</button>}
   </section>;
@@ -306,7 +311,10 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     {scopeBar}
     {filterBar}
     {!searching && startSlot}
+    <span className="sr-only" role="status">{placesLoading ? "Searching places" : ""}</span>
     {!searching && <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace}/>}
+    {placesOnly && !places.length && !placesLoading && query.trim().length >= MIN_GOOGLE_CHARS && <div className="route-empty search-empty" role="status">
+      <p>No places match <b>“{query}”</b>. Try a street or a landmark nearby.</p></div>}
 
     {!placesOnly && <>
     {friendsSlot}
@@ -352,7 +360,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
       <p>No shared walks yet. When friends share a walk, it shows up here and on the map.</p>
       <button type="button" className="plan-secondary" onClick={onExplorePublic}>Explore public walks</button>
     </div>}
-    {!walks.length && tab === "friends" && query && <p className="route-empty">No friends’ walks match <b>“{query}”</b>.</p>}
+    {!walks.length && tab === "friends" && query && <div className="route-empty search-empty"><p>No friends’ walks match <b>“{query}”</b>.</p></div>}
     {!walks.length && !loading && tab === "favorites" && !filtered && <p className="route-empty">No favorites yet. Open a walk and tap the heart to save it here.</p>}
     {!walks.length && !loading && tab !== "friends" && !(tab === "favorites" && !filtered) && (query && !filterCount && !hiddenByFilters
       // a search with no filters on: say what was searched, and offer a way on (never "filters" when there are none)
@@ -387,26 +395,29 @@ export function RouteSketch({ walk, favorite }) {
 }
 
 // Logged excursions show a photo the user uploaded. Premade walks show their first stop's Google photo: one per card,
-// loaded only when the card nears the screen (each one is billed). Until it loads, or when there's no photo, the card
-// shows the route drawing.
-const cardCovers = new Set(); // the places whose photo a card has asked for, this page load (CARD_PHOTOS_MAX)
+// loaded only when the card nears the screen (each one is billed). The route drawing keeps its place: the photo fades in
+// over it, once, and is simply there when you come back to the list.
+const cardCovers = new Map(); // this page load: the places whose photo a card has asked for (CARD_PHOTOS_MAX), and those it has shown
 /** Whether a card may ask Google for this place's photo: yes if one already has (cached), or the allowance isn't spent. */
 function claimCover(placeId) {
-  if (!cardCovers.has(placeId) && cardCovers.size >= CARD_PHOTOS_MAX) return false;
-  cardCovers.add(placeId);
+  if (cardCovers.has(placeId)) return true;
+  if (cardCovers.size >= CARD_PHOTOS_MAX) return false;
+  cardCovers.set(placeId, null);
   return true;
 }
 function CardPhoto({ walk, favorite }) {
   const box = useRef(null);
-  const [photo, setPhoto] = useState(null);
   const userExcursion = walk.category === "Logged excursion" || String(walk.id).startsWith("logged:");
   const coverId = (walk.stops ?? []).find(stop => stop.placeId)?.placeId ?? null;
   const photoPaths = walk.photoPaths ?? [];
   const key = userExcursion ? `uploaded:${walk.activityId ?? ""}:${photoPaths.join(",")}` : coverId;
+  const known = (!userExcursion && cardCovers.get(coverId)) || null; // shown before: no wait, no fade
+  const [photo, setPhoto] = useState(known), [ready, setReady] = useState(Boolean(known));
 
   useEffect(() => {
-    setPhoto(null);
-    if ((userExcursion ? !photoPaths.length && !walk.activityId : !coverId) || !box.current) return;
+    setPhoto(known);
+    setReady(Boolean(known));
+    if (known || (userExcursion ? !photoPaths.length && !walk.activityId : !coverId) || !box.current) return;
     let active = true;
     const observer = new IntersectionObserver(async entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
@@ -436,11 +447,13 @@ function CardPhoto({ walk, favorite }) {
   }, [key, userExcursion]);
 
   return <span className="route-card-media" ref={box}>
-    {photo ? <>
+    <RouteSketch walk={walk} favorite={favorite}/>
+    {photo && <>
       {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
-      <img className="route-card-photo" src={photo.src} alt="" loading="lazy" onError={() => setPhoto(null)}/>
+      <img className="route-card-photo" data-ready={ready || undefined} src={photo.src} alt="" loading="lazy" onError={() => setPhoto(null)}
+        onLoad={() => { setReady(true); if (!userExcursion) cardCovers.set(coverId, photo); }}/>
       {/* visible credit (Google requires it), but kept out of the card's name so a screen reader hears the walk first */}
       {photo.author && <span className="route-card-credit" aria-hidden="true">{photo.author.name}</span>}
-    </> : <RouteSketch walk={walk} favorite={favorite}/>}
+    </>}
   </span>;
 }

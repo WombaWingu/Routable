@@ -4,12 +4,12 @@
 // that day and said in words; a closed stop is a warning, never a block. "Add to calendar" hands the phone a .ics file.
 // Saving without a day keeps the walk saved, as before.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { planDays, planWhen } from "../lib/plan-day.mjs";
 import { availabilityLabel, walkAvailability } from "../lib/availability.mjs";
 import { START_TIMES, WITH_OPTIONS, walkIcs } from "../lib/walk-days.mjs";
 import { walkLink } from "../lib/share-link.mjs";
-import { SheetHead } from "./sheet-head";
+import { Sheet, useSheet } from "./sheet-head";
 
 export function WalkDaySheet({ walk, plan = null, company = null, onSave, onRemove, onClose }) {
   // a time already gone (by more than half an hour) can't be picked for today; past 6:30 pm today drops out entirely
@@ -22,14 +22,7 @@ export function WalkDaySheet({ walk, plan = null, company = null, onSave, onRemo
   const [day, setDay] = useState(plan?.day ?? days.find(item => /^Sat/.test(item.label))?.key ?? days[0].key);
   const [startMin, setStartMin] = useState(plan?.startMin ?? 720);
   const [who, setWho] = useState(plan?.with ?? company);
-  const box = useRef(null);
-  useEffect(() => {
-    const opener = document.activeElement;
-    box.current?.querySelector("[aria-pressed='true']")?.focus();
-    const onKey = event => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); opener?.focus?.(); };
-  }, [onClose]);
+  const sheet = useSheet(onClose, "[aria-pressed='true']");
 
   const now = new Date();
   const isToday = day === planDays(now)[0].key;
@@ -44,10 +37,8 @@ export function WalkDaySheet({ walk, plan = null, company = null, onSave, onRemo
     setTimeout(() => URL.revokeObjectURL(link.href), 4000);
   }
 
-  return <div className="share-sheet-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <form ref={box} className="share-sheet day-sheet" role="dialog" aria-modal="true" aria-labelledby="day-sheet-title"
-      onSubmit={event => { event.preventDefault(); onSave({ walkId: walk.id, day, startMin, with: who }); onClose(); }}>
-      <SheetHead id="day-sheet-title" onClose={onClose}>A day for {walk.title}</SheetHead>
+  return <Sheet sheet={sheet} title={`A day for ${walk.title}`} className="day-sheet"
+      onSubmit={event => { event.preventDefault(); onSave({ walkId: walk.id, day, startMin, with: who }); sheet.close(); }}>
       <fieldset className="day-chips">
         <legend>Day</legend>
         <div className="chip-scroll">
@@ -78,7 +69,6 @@ export function WalkDaySheet({ walk, plan = null, company = null, onSave, onRemo
         <button type="button" className="plan-secondary" onClick={calendar}>Add to calendar</button>
         <button type="submit" className="plan-primary">Save the day</button>
       </div>
-      {plan?.day && <button type="button" className="inline-link day-sheet-clear" onClick={() => { onRemove(walk.id); onClose(); }}>Clear the day</button>}
-    </form>
-  </div>;
+      {plan?.day && <button type="button" className="inline-link day-sheet-clear" onClick={() => { onRemove(walk.id); sheet.close(); }}>Clear the day</button>}
+  </Sheet>;
 }

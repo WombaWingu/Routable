@@ -1,5 +1,5 @@
 import { test, expect } from "./test.mjs";
-import { bring, frames, standInForGoogle, steps, still, tap } from "./frames.mjs";
+import { bring, frames, oneWay, slowly, standInForGoogle, steps, still, tap } from "./frames.mjs";
 
 // The live map (app/google-boston-map.jsx), which production shows: what the app asks of it, with a stand-in in Google's
 // place (e2e/fake-google-map.js). Its own server runs in live mode with a made-up key; nothing reaches Google. How the
@@ -51,6 +51,21 @@ test("the heart leaves the camera alone, on and off", async ({ page }) => {
     await tap(page.locator(".heart-button").first());
     expect(await camera(page)).toEqual([]);
   }
+});
+
+test("ten quick taps on the heart: it and the line agree, and no line is ever between blue and rose", async ({ page }) => {
+  await ready(page, "/");
+  await open(page, 4);
+  const lines = `() => [...new Set([...document.querySelectorAll(".map polyline")].map(line => line.getAttribute("stroke")))].sort().join(" ")`;
+  const heart = page.locator(".heart-button").first(), blue = await page.evaluate(`(${lines})()`);
+  const seen = steps(await frames(page, lines, async () => { for (let i = 0; i < 9; i++) await tap(heart); }, 700));
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  const rose = seen.at(-1);
+  expect(rose).not.toBe(blue);
+  expect([...new Set(seen)].sort()).toEqual([blue, rose].sort());
+  await tap(heart);
+  await expect(heart).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => page.evaluate(`(${lines})()`)).toBe(blue);
 });
 
 for (const via of ["", ", its directions looked at,"]) test(`after a walk${via} All walks shows the map as you left it, and it stays there`, async ({ page }) => {
@@ -132,4 +147,39 @@ test("back from directions the list has its map as you left it", async ({ page }
   await expect(page.locator(".route-card").first()).toBeVisible();
   await page.waitForTimeout(600);
   expect(await view(page)).toBe(left);
+});
+
+// ---------- M18: photos over their drawing ----------
+/** Photos that come over the network, as Google's do; the mock's are there at once. */
+async function photosFromAfar(page) {
+  const host = "https://lh3.googleusercontent.com/";
+  await standInForGoogle(page, mock => mock.replace("data:image/svg+xml,", host));
+  await page.route(url => url.href.startsWith(host), async route => {
+    await new Promise(resolve => setTimeout(resolve, 250));
+    await route.fulfill({ contentType: "image/svg+xml", body: decodeURIComponent(route.request().url().slice(host.length)) });
+  });
+  await ready(page, "/");
+}
+/** A card's cover in each frame: whether its drawing is there, then how much its photo and the credit show ("" none yet). */
+const cover = i => `() => { const card = document.querySelectorAll(".route-cards .route-card")[${i}], shows = el => el ? Number(getComputedStyle(el).opacity) : "";
+  return card ? [Boolean(card.querySelector(".route-sketch")), shows(card.querySelector(".route-card-photo")), shows(card.querySelector(".route-card-credit"))].join(" ") : "no card"; }`;
+test("a card's photo fades in over its drawing, its credit with it", async ({ page }) => {
+  await photosFromAfar(page);
+  await slowly(page, .2);
+  const seen = steps(await frames(page, cover(9), () => page.locator(".route-card").nth(9).evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" })), 2500));
+  expect(seen[0]).toBe("true  ");
+  expect(seen.at(-1)).toBe("true 1 1");
+  expect(seen.filter(look => !look.startsWith("true"))).toEqual([]); // the drawing never goes
+  const shown = seen.map(look => look.split(" ").slice(1)).filter(([photo]) => photo).map(both => both.map(Number)), photo = shown.map(([photo]) => photo);
+  expect(photo.filter(shows => shows > 0 && shows < 1).length, photo.join(" ")).toBeGreaterThan(5);
+  oneWay(photo, 0);
+  for (const [photo, credit] of shown) expect(credit).toBeCloseTo(photo, 1);
+});
+test("back on the list, its photos are simply there", async ({ page }) => {
+  await photosFromAfar(page);
+  await bring(page.locator(".route-card").nth(2));
+  await expect.poll(() => page.evaluate(`(${cover(2)})()`)).toBe("true 1 1");
+  await open(page, 2);
+  const seen = steps(await frames(page, cover(2), () => page.goBack(), 1200)).filter(look => look !== "no card");
+  expect(seen).toEqual(["true 1 1"]);
 });

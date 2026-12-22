@@ -18,7 +18,9 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 | `leave(el, then)` | Plays a thing's way out (its `.is-leaving` styles), then does the rest |
 | `placeSheet(at)` in `app/page.jsx` | Another page is about to show in the sheet. Before the first frame of it, the page is put in its place and the sheet sets off from the edge you could see |
 | `scrollSheetTo(y, instant)` | Every scroll the app makes. It rests the page's snap points while it moves |
-| `useLayer(close, open)` in `app/layers.js` | What Back closes. A layer on its way out isn't one any more |
+| `useSheet(onClose, first)`, `Sheet` in `app/sheet-head.jsx` | A small sheet over the page (Share, Invite, a list, a day, a time). Every way out calls `sheet.close`: it plays the way down, hands the focus back and lets the page scroll at once, and `onClose` takes it away at the end. `first` is what gets the focus |
+| `useNeverShorter()` in `app/never-shorter.js` | For a list you search in: while it's open it keeps the height it had. At the end of a page a shorter one moves everything you see |
+| `useLayer(close, open)`, `openLayers()` in `app/layers.js` | What Back closes. A layer on its way out isn't one any more, and the history is counted after a render, not in it: what closed may have opened something in its place |
 | `app/google-boston-map.jsx`, `app/boston-map.jsx` | The live map, and the one development and most tests draw. A rule about the camera goes into both |
 
 ## Rules that each broke at least once
@@ -41,4 +43,4 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 
 `e2e/live-map.spec.mjs` runs the live map against `e2e/fake-google-map.js`, which draws lines and markers and writes down what it's asked to do. It proves what we ask of Google, not how Google's own camera looks. Nothing reaches Google.
 
-Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `live-map`, `craft`, `off-route`; `lib/design-rules`, `motion-choice`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.
+Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `sheets`, `live-map`, `me` (nothing moves), `craft`, `off-route`; `lib/design-rules`, `motion-choice`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.

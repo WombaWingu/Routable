@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { frames, steps } from "./frames.mjs";
-import { ANA, BEN, CY, dialog, expect, NORTH_END, openFeed, phone, seeWalks, test, town } from "./social-town.mjs";
+import { ANA, BEN, CY, dialog, expect, nav, NORTH_END, openFeed, phone, seeWalks, test, town } from "./social-town.mjs";
 
 // The approved motion language, "Answer", between people (docs/research/2026-12-21-motion/specifications.md, M4): a button
 // that has to wait says so at once, and nothing claims what the server hasn't said yet.
@@ -76,4 +77,76 @@ test("Invite says it's asking, then Invited when the server has said yes", async
   await expect(ben.getByText("Invited")).toHaveCount(0);
   go();
   await expect(ben.getByText("Invited")).toBeVisible();
+});
+
+// ---------- M19: sheets with people in them go down the way they came ----------
+const FREEDOM = JSON.parse(readFileSync(new URL("../plans.enriched.json", import.meta.url), "utf8")).plans.find(plan => plan.slug === "freedom-trail-lite");
+const stops = FREEDOM.stops.map(({ placeId, name, lat, lng }) => ({ id: placeId, placeId, name, point: [lat, lng] }));
+const walked = { id: "done-1", walkId: FREEDOM.slug, title: "Freedom Trail Lite", area: "Downtown", category: "Sights", completedAt: "2026-12-20T17:00:00.000Z",
+  miles: 1.1, minutes: 45, stops: stops.length, walked: stops, path: stops.map(stop => stop.point) };
+const sheetTop = () => { const sheet = document.querySelector(".share-sheet"); return sheet ? Math.round(sheet.getBoundingClientRect().top) : "gone"; };
+async function goesDown(page, close) {
+  await expect.poll(() => page.locator(".share-sheet").evaluate(el => el.getAnimations().length)).toBe(0); // up, and at rest
+  const way = steps(await frames(page, sheetTop, close, 1500));
+  expect(way.at(-1)).toBe("gone");
+  expect(way.length, way.join(" ")).toBeGreaterThan(5);
+  way.slice(1, -1).forEach((at, i) => expect(at, way.join(" ")).toBeGreaterThanOrEqual(way[i] - 1));
+}
+async function walkedOnce(browser) { // Ana, on the page of a walk she took
+  const sb = await town();
+  await sb.db.query("insert into public.profile_state (user_id, data) values ($1, $2)", [ANA, JSON.stringify({ completions: [walked] })]);
+  const { page } = await phone(browser, sb, ANA);
+  await nav(page, "Me").click();
+  await page.locator(".profile-page").getByRole("button", { name: /Freedom Trail Lite/ }).first().click();
+  await expect(page.locator(".share-open")).toBeVisible();
+  return page;
+}
+test("sharing done, the sheet goes back down", async ({ browser }) => {
+  const page = await walkedOnce(browser);
+  await page.locator(".share-open").click();
+  const sheet = dialog(page, "Share this walk");
+  await sheet.getByRole("radio", { name: /^Friends/ }).first().check();
+  await goesDown(page, () => sheet.getByRole("button", { name: "Share with friends" }).click());
+  await expect(page.locator(".share-open")).toBeFocused();
+});
+test("from the replay's Share, Back closes the sheet, and the next Back the walk", async ({ browser }) => {
+  const page = await walkedOnce(browser);
+  await page.getByRole("button", { name: "Replay your journey" }).click();
+  await page.getByRole("slider", { name: "Replay position" }).focus();
+  await page.keyboard.press("End");
+  await page.getByRole("button", { name: "Share with friends" }).last().click();
+  await expect(dialog(page, "Share this walk")).toBeVisible();
+  await page.waitForTimeout(500); // the browser's own steps through its history
+  await page.goBack();
+  await expect(dialog(page, "Share this walk")).toHaveCount(0);
+  await expect(page.locator(".share-open")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator(".share-open")).toHaveCount(0);
+  await expect(nav(page, "Me")).toBeVisible(); // still in the app
+});
+test("Back closes Invite, and not the walk being planned under it", async ({ browser }) => {
+  const sb = await town();
+  await sb.as(ANA, "select public.create_lobby($1, null, $2)", ["Saturday in the North End", JSON.stringify(NORTH_END.slice(0, 2))]);
+  const { page } = await phone(browser, sb, ANA);
+  await seeWalks(page);
+  await page.locator(".with-friends-open").first().click();
+  await page.locator(".lobby-invite").first().click();
+  await expect(dialog(page, "Invite people")).toBeVisible();
+  await goesDown(page, () => page.goBack());
+  await expect(page.locator(".editor-stops")).toBeVisible();
+  await expect(page.locator(".lobby-invite").first()).toBeFocused();
+});
+test("joined from a link, the sheet goes down over the walk you're now in", async ({ browser }) => {
+  const sb = await town();
+  const id = (await sb.as(ANA, "select (public.create_lobby($1, null, $2)).id", ["Saturday in the North End", JSON.stringify(NORTH_END.slice(0, 2))])).rows[0].id;
+  const token = (await sb.as(ANA, "select (public.set_lobby_link($1, true)).token", [id])).rows[0].token;
+  const { page } = await phone(browser, sb, CY);
+  await page.goto(`/?lobby=${token}`);
+  const sheet = dialog(page, "Saturday in the North End");
+  await expect(sheet).toBeVisible();
+  await expect(page.locator(".opening")).toBeHidden();
+  await goesDown(page, () => sheet.getByRole("button", { name: "Join", exact: true }).click());
+  await expect(page.locator(".editor-stops")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator(".route-card").first()).toBeVisible(); // one Back, out of the walk
 });

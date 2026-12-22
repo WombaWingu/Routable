@@ -265,7 +265,7 @@ function ShareButton({ onShare, title, url }) {
 
 export function PlanDetail({ walkSession = null, walk, when = undefined, now = when, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, record = null, endWords, madeHere, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, onSignInAgain, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
-  favorite = false, onFavorite, onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null,
+  favorite = false, onFavorite, savedWords = "", onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null,
   milestone = null, onSeeBoston = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, runId = null }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
@@ -371,7 +371,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
           <div className="plan-title-row">
             <h2 id="walk-title" tabIndex={-1} aria-describedby={walkedNote ? "walk-walked" : undefined}>{walk.title}</h2>
             {onShare && <ShareButton onShare={onShare} title={walk.title} url={typeof window === "undefined" ? "" : walkLink(window.location.origin, walk.id)}/>}
-            {onFavorite && <HeartButton on={favorite} onToggle={onFavorite} label={walk.title}/>}
+            {onFavorite && <HeartButton on={favorite} onToggle={onFavorite} label={walk.title} saved={savedWords}/>}
           </div>
           {/* what kind of walk and where, under the title (not a shouting label above it) */}
           {label && <p className="plan-theme">{label}</p>}

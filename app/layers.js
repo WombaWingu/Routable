@@ -10,6 +10,8 @@ let stack = [];
 const none = [];
 const watchers = new Set();
 const set = next => { stack = next; for (const watch of watchers) watch(); };
+/** How many are open right now, which inside an effect may be more than the last render saw. */
+export const openLayers = () => stack.length;
 export const useLayers = () => useSyncExternalStore(watch => { watchers.add(watch); return () => watchers.delete(watch); }, () => stack, () => none);
 
 /** This component is a layer while it's mounted, and `open`: one that's on its way out isn't any more. `close` is what Back does to it. */

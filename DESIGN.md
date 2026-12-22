@@ -82,12 +82,18 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   - Opening a walk carries the card's own title to the page's title, and the page goes from where it is to its place, never by way of the top of the screen; the title takes the focus. Back finds the list where you left it, with focus on the same card, tinted for `--dur-moment`.
   - A sheet or card on its way can be caught: a finger on it stops it where it is, and it goes on from there.
   - The place card leaves the way it came, and the page under it is where you were. Its way out plays before the dialog is closed (`leave` in `app/motion.js`), because Safari doesn't play a closed dialog's.
+  - A sheet over the page (Share, Invite, a list, a day) goes back down the way it came. As it sets off, the focus returns to what opened it and the page takes the next tap.
   - A panel comes from its button while what's below makes room. On the way out it fades where it stood and the rest closes up (`slide` and `ghost` in `app/motion.js`).
   - The map moves only when there's something new to look at. A heart leaves it alone, so do filters while one of the walks left can still be seen, and after All walks it's where you left it.
   - A marker you opened keeps its halo after the place card closes, so the map still shows where you were.
+  - A walk's photo fades in over its drawing, once. When you come back to the list it's simply there.
+  - Rows still on their way keep their room: two grey ones, the size of a row, and no spinner. A list you search in never gets shorter while it's open, so the field you type in stays under your eyes. "No … match" is said when everyone who was asked has answered.
   - A photo opens from its thumbnail and goes back to it (`app/photo-viewer.jsx`); a swipe down, Escape and Back close it, and nothing under it.
   - Active walking gets none of this: only the instruction changes.
   Why: the eye follows the object, so nobody has to work out where they are.
+- **A heart fills where it stands: no pop, no burst. The walk turning rose on the map is the reward.** A screen reader hears where to find it again.
+  Why: people save many walks in a row, and a small firework is fun twice. The colour on the map is still there tomorrow.
+- **Me stands still. A map of all you've walked that draws itself at every visit makes a new neighborhood look like any Tuesday.**
 - **A finish is saved before anything moves.** The walk is written first, in the same tap; the card, the drawing and the shared-route count come after. A second tap finds nothing left to finish.
 - **On phones the map runs under the sheet's rounded corners (`--sheet-tuck`), never up to its edge.** Why: a corner with nothing behind it shows the page's own colour as a dark notch.
 

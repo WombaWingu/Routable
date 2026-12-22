@@ -3,30 +3,16 @@
 // Inviting people to edit a walk with you (friends directly; anyone, by a link only the starter can turn on), and the
 // sheet a shared link opens: what it is and who's on it, and Join. Nothing is joined without the tap.
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { shareWalk } from "../lib/share-link.mjs";
 import { inviteFriend, joinByLink, linkLine, loadLobby, loadLobbyLink, lobbyError, lobbyLink, previewLine, previewLobby, setLobbyLink } from "../lib/lobby.mjs";
-import { SheetHead } from "./sheet-head";
+import { Sheet, useSheet } from "./sheet-head";
 import { CopyFallback } from "./copy-fallback";
-
-function Sheet({ title, children, onClose }) {
-  const id = useId();
-  useEffect(() => {
-    const onKey = event => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return <div className="share-sheet-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="share-sheet lobby-sheet" role="dialog" aria-modal="true" aria-labelledby={id}>
-      <SheetHead id={id} onClose={onClose}>{title}</SheetHead>
-      {children}
-    </div>
-  </div>;
-}
 
 /** friends: [{ id, name }] (accepted friends). people: who's already in it. */
 export function InviteSheet({ client, lobby, people, friends, isOwner, onClose, onEditing = null }) {
+  const sheet = useSheet(onClose);
   const [invited, setInvited] = useState(() => new Set());
   const [busy, setBusy] = useState(null);
   const [link, setLink] = useState(null);
@@ -60,7 +46,7 @@ export function InviteSheet({ client, lobby, people, friends, isOwner, onClose, 
   const allow = (person, allowed) => run(person.user_id, async () => { await onEditing(person, allowed); setRights(old => ({ ...old, [person.user_id]: allowed })); });
   const turnOff = () => run("link", async () => { await setLobbyLink(client, lobby.id, false); setLink(null); setStatus(""); });
 
-  return <Sheet title="Invite people" onClose={onClose}>
+  return <Sheet sheet={sheet} title="Invite people">
     {friends.length === 0 ? <p className="share-what">Add friends in the Feed to invite them here.</p>
       : open.length === 0 ? <p className="share-what">All your friends are in it already.</p>
       : <ul className="lobby-invite-list">{open.map(friend => <li key={friend.id}>
@@ -90,12 +76,13 @@ export function InviteSheet({ client, lobby, people, friends, isOwner, onClose, 
       {status?.copy ? <CopyFallback text={status.copy} onDone={() => setStatus("")}/> : <p className="share-what" role="status">{status}</p>}
     </section>}
     {error && !open.some(friend => friend.id === error.key) && <p className="editor-error" role="alert">{error.text}</p>}
-    <div className="share-sheet-actions"><button type="button" className="plan-primary" onClick={onClose}>Done</button></div>
+    <div className="share-sheet-actions"><button type="button" className="plan-primary" onClick={sheet.close}>Done</button></div>
   </Sheet>;
 }
 
 /** What a shared link opens. session(): a session to ask with (guests get an anonymous one). */
 export function JoinSheet({ client, token, session, onJoined, onClose }) {
+  const sheet = useSheet(onClose);
   const [preview, setPreview] = useState(undefined); // undefined: loading, null: no longer works
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -113,6 +100,7 @@ export function JoinSheet({ client, token, session, onJoined, onClose }) {
     try {
       const id = await joinByLink(client, token);
       onJoined(await loadLobby(client, id));
+      sheet.close();
     } catch (failure) {
       // full, expired or reset since the preview, or you can't join: say so and offer nothing else
       if (["42501", "23514"].includes(failure?.code)) setPreview(null);
@@ -121,18 +109,18 @@ export function JoinSheet({ client, token, session, onJoined, onClose }) {
     }
   }
 
-  if (preview === undefined) return <Sheet title="Opening the link…" onClose={onClose}>
-    <div className="share-sheet-actions"><button type="button" className="plan-secondary" onClick={onClose}>Close</button></div>
+  if (preview === undefined) return <Sheet sheet={sheet} title="Opening the link…">
+    <div className="share-sheet-actions"><button type="button" className="plan-secondary" onClick={sheet.close}>Close</button></div>
   </Sheet>;
-  if (!preview) return <Sheet title={error ? "Can’t join this walk" : "This link doesn’t work any more"} onClose={onClose}>
+  if (!preview) return <Sheet sheet={sheet} title={error ? "Can’t join this walk" : "This link doesn’t work any more"}>
     <p className="share-what">{error || "This link has expired or was turned off. Ask for a new one."}</p>
-    <div className="share-sheet-actions"><button type="button" className="plan-primary" onClick={onClose}>Close</button></div>
+    <div className="share-sheet-actions"><button type="button" className="plan-primary" onClick={sheet.close}>Close</button></div>
   </Sheet>;
-  return <Sheet title={preview.title} onClose={onClose}>
+  return <Sheet sheet={sheet} title={preview.title}>
     <p className="share-what">{previewLine(preview)}. Join to see the stops and change them together.</p>
     {error && <p className="editor-error" role="alert">{error}</p>}
     <div className="share-sheet-actions">
-      <button type="button" className="plan-secondary" onClick={onClose}>Not now</button>
+      <button type="button" className="plan-secondary" onClick={sheet.close}>Not now</button>
       <button type="button" className="plan-primary" disabled={busy} onClick={join}>{busy ? "Joining…" : "Join"}</button>
     </div>
   </Sheet>;
