@@ -79,7 +79,7 @@ function Case({ item, photos, client, decided }) {
       {item.person_hidden ? <button type="button" className="inline-link" disabled={busy} onClick={letBack}>Let {who} post again</button>
         : <button ref={hold} type="button" className="inline-link" disabled={busy} aria-expanded={holding} onClick={() => setHolding(true)}>Hold {who} back</button>}
     </div>
-    {holding && <ConfirmStep text="Nothing of theirs shows to anyone else, and they can’t share, comment or send messages until you let them." action={`Hold ${who} back`} busy={busy} home={hold}
+    {holding && <ConfirmStep text="Nothing of theirs shows to anyone else, and they can’t share, comment, send messages or add people until you let them." action={`Hold ${who} back`} busy={busy} home={hold}
       onCancel={() => setHolding(false)} onConfirm={() => run(() => holdBack(client, item, true, note), `${who} is held back.`)}/>}
     {error && <p className="editor-error" role="alert">{error}</p>}
   </li>;

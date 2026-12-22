@@ -26,7 +26,7 @@ For each one you see what was reported, as it was when it was reported, plus wha
 |---|---|---|
 | Dismiss a report | Keep the walk / comment / message | It stays, or comes back if reports had hidden it. More reports on the same words can't hide it again; if it changes, they can |
 | Take something down | Hide the walk / comment / message | Everyone else stops seeing it at once. Its author still sees it; a walk says it was reported. The same walk can't be shared again |
-| Stop a person | Hold them back | Nothing of theirs shows to others, and they can't share, comment or send messages. They can still use walks, and nothing is deleted |
+| Stop a person | Hold them back | Nothing of theirs shows to others, and they can't share, comment, send messages, ask to be friends or invite anyone. A request or invitation they had already sent stays. They can still use walks, and nothing is deleted |
 | Undo any of it | Decided › Put it back, or Let them post again | As it was |
 
 Write a short note each time. It's kept with the decision, and it's how you stay consistent.

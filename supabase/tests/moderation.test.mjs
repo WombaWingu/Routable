@@ -109,6 +109,17 @@ test("a person can be held back and let go; what nobody reported can't be touche
   assert.equal((await inCommunity(R2)).length, 2);
 });
 
+test("someone held back can't go looking for people either: no new friend requests, no invitations", async () => {
+  await sql("insert into public.friendships (requester, addressee, status) values ($1, $2, 'accepted') on conflict do nothing", [A, B]);
+  const plan = (await as(A, "select (public.create_lobby('Saturday', null, $1)).id", [JSON.stringify([PLACE])])).rows[0].id;
+  await report(R1, { share: await share(A) }); await decide({ kind: "person", target: A }, true);
+  await refused(as(A, "insert into public.friendships (addressee) values ($1)", [R2]), /can’t add or invite people right now/);
+  await refused(as(A, "select public.invite_to_lobby($1, $2)", [plan, B]), /can’t add or invite people right now/);
+  await decide({ kind: "person", target: A }, false);
+  await as(A, "insert into public.friendships (addressee) values ($1)", [R2]); await as(A, "select public.invite_to_lobby($1, $2)", [plan, B]);
+  await sql("delete from public.friendships where addressee = $1", [R2]);
+});
+
 test("three accounts hide something until it's looked at, but new accounts, guests and one person repeating don't", async () => {
   const walk = await share(A);
   await report(R1, { share: walk }); await report(R1, { share: walk }, "spam"); await report(R1, { share: walk });

@@ -237,10 +237,22 @@ $$;
 create policy "Moderators see a photo that was reported" on storage.objects for select to authenticated
   using (bucket_id = 'share-photos' and private.reported_photo(name));
 
+-- Someone held back can't reach new people by asking or inviting them: a request carries their name, an invitation a title
+-- they chose. The friends and walks they have stay as they are.
+create function private.not_held_back()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if private.is_hidden('person', auth.uid()) then raise exception 'You can’t add or invite people right now.' using errcode = 'insufficient_privilege'; end if;
+  return new;
+end;
+$$;
+create trigger held_back_cannot_ask before insert on public.friendships for each row execute function private.not_held_back();
+create trigger held_back_cannot_invite before insert on public.lobby_members for each row when (new.status = 'invited') execute function private.not_held_back();
+
 revoke all on private.moderators, private.moderation_log from public, anon, authenticated;
 revoke all on function private.is_moderator(), private.about(text, uuid), private.share_now(text), private.says_now(text, uuid, text),
   private.settle(text, uuid, boolean, text, uuid, timestamptz), private.moderate(text, uuid, boolean, text), private.fill_report(), private.report_counts(uuid),
-  private.hide_when_reported(), private.moderators_only(), private.reported_photo(text) from public, anon, authenticated;
+  private.hide_when_reported(), private.moderators_only(), private.reported_photo(text), private.not_held_back() from public, anon, authenticated;
 revoke all on function public.open_reports(), public.report_cases(text), public.decide_report(text, uuid, boolean, text, timestamptz) from public, anon;
 grant execute on function private.reported_photo(text) to authenticated; -- asked by the photo policy
 grant execute on function public.open_reports(), public.report_cases(text), public.decide_report(text, uuid, boolean, text, timestamptz) to authenticated;
