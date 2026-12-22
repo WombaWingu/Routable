@@ -1,7 +1,7 @@
 // Usage data in a build without NEXT_PUBLIC_ANALYTICS=on, as every dev, preview and e2e build is (playwright.config.mjs's
 // first server): nothing is ever sent (docs/designs/2026-12-19-p0-analytics-foundation.md §5). The build that sends is
 // e2e/usage.spec.mjs's.
-import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { authKey, fakeSupabase, fakeUser, openAsAccount, sessionFor } from "./fake-supabase.mjs";
 import { expect, test } from "./test.mjs";
 
 const USAGE = /\/rest\/v1\/(rpc\/(log_events|forget_my_analytics)|analytics_installs)/;
@@ -88,7 +88,7 @@ test("N3: on a build that sends no usage data, an erase that fails leaves the do
     localStorage.setItem("routable-guest-mode", "0"); // as signing in leaves it; without it the taps can land while the app still takes them for a guest
     localStorage.setItem(key, session); localStorage.setItem("routable-profile", profile); },
   [authKey, JSON.stringify(sessionFor(me)), JSON.stringify({ owner: me.id, completions: [WALKED] })]);
-  await page.goto("/");
+  await openAsAccount(page);
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Settings" }).click();
   await page.locator(".settings-page").getByRole("button", { name: "Delete my walk history" }).click();
   await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();

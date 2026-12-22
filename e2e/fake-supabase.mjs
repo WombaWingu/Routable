@@ -101,3 +101,13 @@ export async function fakeSupabase(page, { account = null, rpcs = {} } = {}) {
   });
   return { db, log, flags };
 }
+
+/**
+ * Opens the app signed in, and waits until the page is the account's (it asks for the account's history): app/page.jsx
+ * starts the page again once the session is read, and a tap before that goes with the old one.
+ */
+export async function openAsAccount(page) {
+  const asked = page.waitForRequest(/\/rest\/v1\/profile_state/);
+  await page.goto("/");
+  await asked;
+}

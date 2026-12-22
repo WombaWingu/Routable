@@ -202,11 +202,11 @@ const sum2 = Object.fromEntries((await db.query(`select * from analytics.metric_
 ok("memory retrieval 1 / 2 with 1 not yet observed; social conversion 1 / 2 with 1 not yet observed",
   JSON.stringify(sum2.memory_retrieval_30d) === "[1,2,1]" && JSON.stringify(sum2.social_conversion_14d) === "[1,2,1]", JSON.stringify(sum2));
 const spend = (await db.query(`select count(*)::int n from analytics.api_spend_weekly`)).rows[0].n;
-await seedEvents(db, [{ event_id: dayUuidV7(dayMinus(25)), install_id: uuid(), session_id: uuid(), seq: 9, name: "api_usage", props: { details: 10, photos: 20, routes: 4 }, occurred_on: dayMinus(25), app_version: "t" }]);
+await seedEvents(db, [{ event_id: dayUuidV7(dayMinus(25)), install_id: uuid(), session_id: uuid(), seq: 9, name: "api_usage", props: { maps: 3, details: 10, photos: 20, routes: 4 }, occurred_on: dayMinus(25), app_version: "t" }]);
 const others = await fails(async () => { await db.query(`select * from analytics.recommendation_acceptance_weekly`); await db.query(`select * from analytics.decision_time_weekly`); });
 const perWalk = (await db.query(`select usd, completed_walks, usd_per_completed_walk from analytics.api_spend_weekly where usd > 0`)).rows[0];
-ok("the weekly views run; spend per completed walk uses the api-budget prices (10 details + 20 photos + 4 routes = $0.33)",
-  spend > 0 && others === null && Number(perWalk.usd) === 0.33, others ?? JSON.stringify(perWalk));
+ok("the weekly views run; spend per completed walk uses the api-budget prices (3 maps + 10 details + 20 photos + 4 routes = $0.431)",
+  spend > 0 && others === null && Number(perWalk.usd) === 0.431, others ?? JSON.stringify(perWalk));
 const priv = await fails(() => as(A, `select * from analytics.north_star_30d`));
 ok("metric views aren't reachable with client roles", Boolean(priv), priv ?? "");
 const pruned = (await db.query(`select private.analytics_prune() n`)).rows[0].n;

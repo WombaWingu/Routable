@@ -54,7 +54,7 @@ test("without NEXT_PUBLIC_ANALYTICS=on, a whole walk and everything around it se
 // database doesn't have yet (PostgREST 404, PGRST202) is nothing to erase: no failure sentence, no retry.
 test("without NEXT_PUBLIC_ANALYTICS=on, a signed-in history delete still asks the erase once; the confirm doesn't mention usage data", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
-  const { authKey, fakeUser, sessionFor } = await import("./fake-supabase.mjs");
+  const { authKey, fakeUser, openAsAccount, sessionFor } = await import("./fake-supabase.mjs");
   const me = fakeUser("acct-1"), erases = [], other = [];
   await fakeSupabase(page, { account: me });
   page.on("request", request => { if (/log_events|analytics_installs/.test(request.url())) other.push(request.url()); });
@@ -64,7 +64,7 @@ test("without NEXT_PUBLIC_ANALYTICS=on, a signed-in history delete still asks th
     localStorage.setItem(key, session); localStorage.setItem("routable-profile", profile); },
   [authKey, JSON.stringify(sessionFor(me)), JSON.stringify({ owner: me.id, completions: [{ id: "done-1", walkId: "esplanade-sunset-loop",
     title: "Esplanade Sunset Loop", area: "Back Bay", completedAt: "2026-12-12T17:00:00.000Z", miles: 1.2, minutes: 30, stops: 3, path: [] }] })]);
-  await page.goto("/");
+  await openAsAccount(page);
   const nav = page.getByRole("navigation", { name: "Primary navigation" });
   await nav.getByRole("button", { name: "Settings" }).click();
   await page.locator(".settings-page").getByRole("button", { name: "Delete my walk history" }).click();

@@ -38,8 +38,8 @@ const setHidden = (page, hidden) => page.evaluate(h => { window.__hidden = h; do
 /**
  * How much of the first element matching `selector` is on screen, as the rule reads it: clipped by the window, by any
  * scrolling ancestor (Right now's row, the sheet) and by the bars fixed at the bottom (app/usage.jsx's bottomCover:
- * .bottom-nav or .plan-bar in the window's lower half, cut across the whole width). `seen` cuts the bar only where it is
- * over the element (on desktop the tabs don't reach the panel). null: not in the page.
+ * .bottom-nav or .plan-bar in the window's lower half) where they are over the element (on desktop the tabs don't reach
+ * the panel; N8, V-4). null: not in the page.
  */
 const onScreen = (page, selector) => page.evaluate(selector => {
   const el = document.querySelector(selector);
@@ -59,7 +59,7 @@ const onScreen = (page, selector) => page.evaluate(selector => {
     return Math.round(h * w / (r.height * r.width) * 100) / 100;
   };
   const overIt = bars.filter(b => b.left < r.right && b.right > r.left);
-  return { rule: part(bars.length ? Math.min(...bars.map(b => b.top)) : innerHeight), seen: part(overIt.length ? Math.min(...overIt.map(b => b.top)) : innerHeight),
+  return { rule: part(overIt.length ? Math.min(...overIt.map(b => b.top)) : innerHeight),
     top: Math.round(r.top), height: Math.round(r.height) };
 }, selector);
 /** Scrolls the page (the sheet scrolls with it) so `fraction` of the first `selector` is above the tab bar; snap off, as a held finger. */
@@ -114,7 +114,7 @@ test("R3-M1 Start with 2 stops: opened and started as made under one walk_id; th
   expect(opens).toEqual([{ walk_id: expect.stringMatching(/^preview:[a-p]{16}$/), source: "made" }]);
   expect(named(events, "walk_started")[0]).toEqual(expect.objectContaining({ walk_id: opens[0].walk_id, origin: "made" }));
   expect(accepted(events)).toEqual([]);                                             // not in the numerator
-  expect(named(events, "suggestions_shown")).toContainEqual({ surface: "pick_a_place", count: thirds });   // still in the denominator
+  expect(named(events, "suggestions_shown")).toContainEqual({ surface: "pick_a_place", count: thirds, via: "view" });   // still in the denominator
 });
 
 test("R3-M1b the control: a third stop added instead is a suggestion taken, joined from open to start", async ({ page }) => {
@@ -130,7 +130,7 @@ test("R3-M1b the control: a third stop added instead is a suggestion taken, join
   expect(named(events, "walk_opened")).toEqual([{ walk_id: expect.stringMatching(/^preview:[a-p]{16}$/), source: "suggestion" }]);
   expect(named(events, "walk_started")[0]).toEqual(expect.objectContaining({ walk_id: named(events, "walk_opened")[0].walk_id, origin: "suggestion" }));
   expect(accepted(events)).toHaveLength(1);
-  expect(named(events, "suggestions_shown")).toContainEqual({ surface: "pick_a_place", count: thirds });
+  expect(named(events, "suggestions_shown")).toContainEqual({ surface: "pick_a_place", count: thirds, via: "view" });
 });
 
 // W-3 with M-1: a made walk has no address of its own, so only the saved walk session can bring its origin back
@@ -181,7 +181,6 @@ test("R3-N4 a list walk, Modify, an edit, Cancel, 'Edits discarded' brought back
 // N6 (new; older than this range, 8052da2): "Edits discarded" brings a Modify edit back, but the editor takes the restored
 // draft as its starting point, so Save reads "No changes yet" and is off: the undo can't be finished without a new change.
 test("N6 Modify, an edit, Cancel, then 'Edits discarded' brought back: the edit can be saved as it is", async ({ page }) => {
-  test.fail(process.env.QA_SHOW_DEFECTS !== "1", "N6: after the restore the editor compares the draft with itself: No changes yet");
   await usageServer(page);
   await alreadyTold(page);
   await guest(page);
@@ -295,11 +294,12 @@ for (const viewport of SIZES) {
       expect(await onScreen(page, walks), `${surface} hasn't moved`).toEqual(rest);
       const shown = async () => named(await recorded(page, server), "suggestions_shown").filter(props => props.surface === surface);
       test.info().annotations.push({ type: surface, description: JSON.stringify({ rest, offered, recordedAtRest: (await shown()).length === 1 }) });
-      if (rest.rule >= 0.37) expect(await shown(), `${surface} at ${rest.rule}`).toEqual([{ surface, count: offered }]);
+      if (rest.rule >= 0.37) expect(await shown(), `${surface} at ${rest.rule}`).toEqual([{ surface, count: offered, via: "view" }]);
       if (rest.rule <= 0.30) expect(await shown(), `${surface} at ${rest.rule}`).toEqual([]);
+      const via = (await shown()).length ? "view" : "tap";                            // whichever came first (V-1)
       await page.locator(walks).first().locator("button").first().evaluate(el => el.click());
       await expect(page.locator("#walk-title")).toBeVisible({ timeout: 15_000 });
-      expect(await shown(), `${surface} after a tap`).toEqual([{ surface, count: offered }]);
+      expect(await shown(), `${surface} after a tap`).toEqual([{ surface, count: offered, via }]);
       await context.close();
     }
   });
@@ -327,9 +327,9 @@ test.describe("390×844", () => {
     expect(browsed.seq).toBeLessThan(opened.seq);
   });
 
-  // The lead's rule judges the list on its first card. A person who scrolls past it within the second and reads the cards
-  // below is not recorded as browsing until they tap one. A consequence of the rule, for the lead; this asserts today's.
-  test("R3-S2c scrolled past the first walk card within its second, reading the cards below: walks_browsed waits for a tap (the rule's consequence)", async ({ page }) => {
+  // C1, decided: the list counts as browsed once a third of any of its cards has been on screen for a second. A person who
+  // scrolls past the first within the second and reads the cards below is browsing, before any tap.
+  test("R3-S2c scrolled past the first walk card within its second, reading the cards below: walks_browsed goes without a tap, once", async ({ page }) => {
     const { server } = await usageServer(page);
     await alreadyTold(page);
     await guest(page);
@@ -345,9 +345,10 @@ test.describe("390×844", () => {
     expect(fourth.rule).toBe(1);
     await page.waitForTimeout(3000);
     test.info().annotations.push({ type: "cards", description: JSON.stringify({ first, fourth }) });
-    expect(named(await recorded(page, server), "walks_browsed")).toEqual([]);      // today's rule; the lead may want it counted
+    expect(named(await recorded(page, server), "walks_browsed")).toHaveLength(1);
     await page.locator(".route-cards > li:nth-child(4) button").first().click();
-    await expect.poll(async () => named(await recorded(page, server), "walks_browsed")).toHaveLength(1);
+    await expect(page.locator("#walk-title")).toBeVisible();
+    expect(named(await recorded(page, server), "walks_browsed")).toHaveLength(1);
   });
 
   // W-1: the tab bar measured again when the window changes. Here it grows (as with larger text) while the first walk card's
@@ -402,7 +403,7 @@ test.describe("390×844", () => {
     expect(await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).exclude(".leaflet-tile-pane").exclude(".map-tiles").exclude(".log-place-search input").analyze()
       .then(r => r.violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")}`))).toEqual([]);
     await nav(page).getByRole("button", { name: "Map" }).click();
-    await expect.poll(async () => named(await recorded(page, server), "suggestions_shown")).toEqual([{ surface: "right_now", count: expect.any(Number) }]);
+    await expect.poll(async () => named(await recorded(page, server), "suggestions_shown")).toEqual([{ surface: "right_now", count: expect.any(Number), via: "view" }]);
     const events = await recorded(page, server);
     const second = events.filter(event => event.name === "app_opened")[1].session_id;
     expect(events.find(event => event.name === "suggestions_shown").session_id).toBe(second);
@@ -440,7 +441,6 @@ test.describe("1280×1000", () => {
 test.describe("1280×800", () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
   test("N8 desktop with a Next up: the first walk card, over half in view with no bar over it, is shown at rest", async ({ page }) => {
-    test.fail(process.env.QA_SHOW_DEFECTS !== "1", "N8: bottomCover() cuts the tab bar's height across the whole window; on desktop the bar isn't over the panel");
     const { server } = await usageServer(page);
     await alreadyTold(page);
     await guest(page);
@@ -450,7 +450,7 @@ test.describe("1280×800", () => {
     await page.waitForTimeout(3500);
     const card = await onScreen(page, ".route-cards > li");
     test.info().annotations.push({ type: "first walk card", description: JSON.stringify(card) });
-    test.skip(card.seen < 0.37, `the card isn't in plain view here: ${JSON.stringify(card)}`);
+    test.skip(card.rule < 0.37, `the card isn't in plain view here: ${JSON.stringify(card)}`);
     expect(named(await recorded(page, server), "walks_browsed")).toHaveLength(1);
   });
 });
@@ -572,7 +572,6 @@ test("R3-W7b switched Off, a Pick a place walk opened and started: nothing is re
 // N7 (new; older than this work, in the initial commit): the Log page's place fields are text boxes with aria-expanded, which
 // a text box can't have (axe aria-allowed-attr, WCAG 4.1.2), and aria-controls naming a list that exists only with results.
 test("N7 Log a past walk: its place fields pass axe (aria-expanded belongs to a combobox, not a text box)", async ({ page }) => {
-  test.fail(process.env.QA_SHOW_DEFECTS !== "1", "N7: <input type=text aria-expanded aria-controls> in app/log-page.jsx PlaceField");
   await usageServer(page);
   await alreadyTold(page);
   await guest(page);

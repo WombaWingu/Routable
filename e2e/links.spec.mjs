@@ -97,6 +97,26 @@ test("a link's failure line stays when the walks finish loading after it", async
   await expect(page.getByText("Couldn’t open that walk link. Here are all the walks.")).toBeVisible();
 });
 
+// The cause of S3's rare failure (e2e/analytics-review.spec.mjs): the list started with the two built-in walks, which the
+// real walks replaced. One opened, or started, in those first seconds on a slow phone was gone when they arrived.
+test("until the walks load there's none to open, and nothing says there are none; if they can't load, the built-in ones show", async ({ page }) => {
+  let answer;
+  const held = new Promise(done => { answer = done; });
+  await page.route("**/routes.json", async route => { await held; await route.abort(); });
+  await page.addInitScript(() => { localStorage.setItem("routable-guest-mode", "1"); localStorage.setItem("routable-profile", JSON.stringify({ favorites: ["freedom-trail-lite"] })); });
+  await page.goto("/");
+  await expect(page.getByText("Loading premade walks…")).toBeVisible();
+  await expect(page.locator(".route-card, .right-now-list li")).toHaveCount(0);
+  const says = page.locator("#more-walks, .route-empty");   // the closed Filters panel has a count of its own
+  await expect(says).toHaveText(["Walks in Boston"]);
+  await page.getByRole("button", { name: /^Favorites only/ }).click();
+  await expect(says).toHaveText(["Favorites"]);   // there's one, still loading: not "No favorites yet"
+  await page.getByRole("button", { name: /^Favorites only/ }).click();
+  answer();
+  await expect(page.locator("#sheet")).toContainText("Showing built-in walks.");
+  await expect(page.locator(".route-card")).toHaveCount(2);
+});
+
 // L1 (re-check of pass 4): while a slow account was still bringing your walk, nothing said a link was pending, and when
 // it came the walk took over from whatever you'd opened or started meanwhile. The account's answer is held back here
 // until the test lets it go, so "slow" never depends on a timer.

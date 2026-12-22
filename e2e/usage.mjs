@@ -13,7 +13,9 @@ export const usagePage = {
   serviceWorkers: "block",
   // the name stays on this machine; http there counts as secure, as https://ontheway.one is (crypto.randomUUID needs it).
   // Chromium's own headless mode: the headless shell ignores the secure-origin switch
-  launchOptions: { channel: "chromium", args: ["--host-resolver-rules=MAP ontheway.one 127.0.0.1", `--unsafely-treat-insecure-origin-as-secure=${LIVE}`] },
+  // no other name resolves, so a page a spec opens itself (browser.newContext) can't load real map tiles either
+  launchOptions: { channel: "chromium", args: ["--host-resolver-rules=MAP ontheway.one 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
+    `--unsafely-treat-insecure-origin-as-secure=${LIVE}`] },
 };
 export const SENTENCE = "ontheway sends its team usage data, like which walks you finish. You can turn that off in Settings.";
 
@@ -55,12 +57,14 @@ export async function usageServer(page, options = {}) {
 
 /**
  * Scrolls the sheet with the wheel, as a finger would, until the first walk card is wholly above the tab bar: the walk
- * list is seen once a third of that card has been on screen for a second (review S-2 and W-2), and at the sheet's rest
- * it is below Right now.
+ * list is seen once a third of a walk card has been on screen for a second (review S-2 and W-2; QA C1), and at the
+ * sheet's rest they are below Right now. Snap is off from here on, as under a held finger: at 390×844 it can take each
+ * wheel step back to the sheet's rest.
  */
 export async function seeWalks(page) {
   const card = page.locator(".route-cards > li").first();
   await expect(card).toBeAttached();
+  await page.evaluate(() => { document.documentElement.style.scrollSnapType = "none"; });
   for (let step = 0; step < 40; step++) {
     const { done, x, y } = await card.evaluate(el => {
       if (!el.isConnected) return { done: false };                      // re-rendered as it was read: read the new one

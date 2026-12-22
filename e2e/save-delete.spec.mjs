@@ -724,3 +724,28 @@ for (const [what, kind] of Object.entries(kinds)) for (const [device, size] of [
     await expect.poll(() => readable(line)).toBe(true); // in view, with nothing over it
   });
 }
+
+// QA N6: the restored draft is still judged against the walk it was made from, so what Cancel threw away can be saved at once
+test("a Modify edit cancelled and brought back with Edits discarded saves as it was; undone by hand, it's No changes yet again", async ({ page }) => {
+  await fakeSupabase(page);
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Modify" }).click();
+  const bar = page.locator("#sheet .plan-bar"), save = bar.locator("button").last();
+  await expect(save).toHaveText("No changes yet");
+  await page.getByRole("button", { name: "Move Hatch Shell up" }).click();
+  const restore = async () => {
+    await bar.getByRole("button", { name: "Cancel" }).click();
+    await page.locator(".arrival-toast").filter({ hasText: "Edits discarded" }).getByRole("button").first().click();
+  };
+  await restore();
+  await expect(save).toHaveText("Save walk");
+  await page.getByRole("button", { name: "Move Hatch Shell down" }).click();        // back to the walk's own order
+  await expect(save).toHaveText("No changes yet");
+  await page.getByRole("button", { name: "Remove Public Garden" }).click();
+  await restore();
+  await restore();                                                                   // cancelled again, untouched: still offered back
+  await save.click();
+  await page.getByText(SAVED).first().waitFor();
+  const [saved] = await walksOnPhone(page);
+  expect(saved.stops.map(stop => stop.name)).not.toContain("Public Garden");
+});

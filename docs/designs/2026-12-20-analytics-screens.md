@@ -326,7 +326,7 @@ The refusal line is words only. It stays where the sync work puts it.
 | AC-11 | See what’s sent: Profile opens, the row is open, focus is on its summary, and the whole state sentence is above the tabs (390, and 320 at 200%). Back on the map there's no line, and focus is on the heading | yes |
 | AC-12 | Someone with 3 finished walks sees the line once too | yes |
 | AC-13 | `/?walk=no-such-walk`: the status line shows, the usage line doesn't, and nothing is sent | yes |
-| AC-14 | No line, and nothing queued or sent, with `Europe/Paris`, with the switch off, and with storage that refuses writes | yes |
+| AC-14 | No line, and nothing queued or sent, with `Europe/Paris`, with the switch off, and with storage that refuses writes. In those cases, and before the line was seen, opening and starting a suggested walk keeps no new key in the browser (analytics spec §3; review V-3) | yes |
 | AC-15 | The sentence is added to a `role="status"` element that was already in the page. One region is named "Usage data" and the sentence is there once | yes |
 | AC-16 | Keyboard: See what’s sent, then Close, then the list, each with a visible ring. Enter on Close removes the line at once | yes |
 | AC-17 | Reduced motion: only opacity changes on the line, and the chevron turns without a transition | yes |

@@ -56,15 +56,13 @@ function PlaceField({ fieldId, location, number, onChange }) {
     }
   }
 
-  const listId = `${fieldId}-results`;
   return <div className="log-place-search">
     <input id={fieldId} type="text" value={location.label}
       onChange={event => onChange({ label: event.target.value, address: "", point: null, placeId: null })}
-      placeholder="Search for a real place or address" autoComplete="off"
-      aria-expanded={search.results.length > 0} aria-controls={listId}/>
+      placeholder="Search for a real place or address" autoComplete="off"/>
     {search.loading && <span className="log-place-search-status" role="status">Searching places…</span>}
     {search.error && <span className="log-place-search-status error" role="status">{search.error}</span>}
-    {search.results.length > 0 && <ul id={listId} className="log-place-results">
+    {search.results.length > 0 && <ul className="log-place-results">
       {search.results.map(result => <li key={result.placeId}>
         <button type="button" onClick={() => choosePlace(result)}>
           <strong>{result.name}</strong>

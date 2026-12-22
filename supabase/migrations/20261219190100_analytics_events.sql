@@ -15,7 +15,7 @@ returns boolean language sql immutable set search_path = '' as $$
       "app_opened": ["entry", "first_on_device", "condition"],
       "walks_browsed": ["surface", "result_count", "filters_on"],
       "walk_opened": ["walk_id", "source", "rank"],
-      "suggestions_shown": ["surface", "count"],
+      "suggestions_shown": ["surface", "count", "via"],
       "walk_created": ["anchors", "stops"],
       "walk_started": ["walk_session", "walk_id", "source_kind", "origin", "prompt", "ms_since_open", "condition"],
       "walk_resume_offered": ["walk_session", "where"],
@@ -39,7 +39,7 @@ returns boolean language sql immutable set search_path = '' as $$
       "prompt_shown": ["prompt", "where", "browser"],
       "prompt_acted": ["prompt", "where", "browser"],
       "feedback_given": ["item", "value"],
-      "api_usage": ["nearby", "details", "photos", "routes", "autocomplete"],
+      "api_usage": ["maps", "nearby", "details", "photos", "routes", "autocomplete"],
       "error_shown": ["area", "kind", "where"],
       "sync_recovered": ["after_seconds", "attempts"],
       "signout_started": ["unsynced_items", "browser_only_photos", "online"],
@@ -61,12 +61,13 @@ returns boolean language sql immutable set search_path = '' as $$
     }'::jsonb as allowed,
     -- enums for every prop a metric reads (review F31), the walking bar's (docs/designs/2026-12-19-walking-bar.md §14) and
     -- decision 17's; a maximum for every count. origin and source_kind match walk_events and lib/profile-sync.mjs walkSource,
-    -- plus origin made, a walk made in the editor (decision 3, 20 Dec), which walk_events never had.
+    -- plus origin made, a walk made in the editor (decision 28.3), which walk_events never had. walk_opened's source takes the
+    -- same nine (V-2). via: a surface shown counted by the on-screen rule or as it opened (view), or by a tap first (tap; V-1).
     '{
       "app_opened": {"entry": ["direct", "share_link", "invite", "home_screen"]},
       "walks_browsed": {"result_count": 1000},
-      "walk_opened": {"rank": 1000},
-      "suggestions_shown": {"count": 50},
+      "walk_opened": {"source": ["catalogue", "suggestion", "from_here", "discover", "saved", "today", "link", "feed", "made"], "rank": 1000},
+      "suggestions_shown": {"count": 50, "via": ["view", "tap"]},
       "walk_created": {"anchors": 50, "stops": 50},
       "walk_started": {"source_kind": ["premade", "custom", "shared_copy"],
                        "origin": ["catalogue", "suggestion", "from_here", "discover", "saved", "today", "link", "feed", "made"],
@@ -87,7 +88,7 @@ returns boolean language sql immutable set search_path = '' as $$
       "prompt_shown": {"prompt": ["next_up", "finish_suggestion", "guest_durability"]},
       "prompt_acted": {"prompt": ["next_up", "finish_suggestion", "guest_durability"]},
       "feedback_given": {"value": 5},
-      "api_usage": {"nearby": 1000, "details": 1000, "photos": 1000, "routes": 1000, "autocomplete": 1000},
+      "api_usage": {"maps": 1000, "nearby": 1000, "details": 1000, "photos": 1000, "routes": 1000, "autocomplete": 1000},
       "sync_recovered": {"after_seconds": 2592000, "attempts": 1000},
       "signout_started": {"unsynced_items": 5000, "browser_only_photos": 5000},
       "signout_completed": {"removed_items": 5000, "removed_photos": 5000},
@@ -567,7 +568,10 @@ comment on view analytics.social_conversion_14d is 'v1 2026-12-19 (decided): fir
 -- Right now's picks (source discover; decision 28, 20 Dec). Each walk counts once per app open, however often it was
 -- opened before its start. A walk made from a start (Start with 2 stops) is origin made, never source suggestion (review
 -- M-1). Shown: each surface's count, the picks it offered, recorded once a third of its first card has been on screen
--- for a second (review W-2, the lead's definition, 20 Dec).
+-- for a second (review W-2, the lead's definition, 20 Dec), or at once by a tap on it. So it reads high where the layout
+-- hides the picks (a small phone, or a Next up above them): people who only look add nothing to the denominator, people who
+-- tap add the full count. suggestions_shown.via says which it was: leaving out the app opens (session_id) that have a
+-- suggestions_shown with via tap, on both sides of the ratio, compares only app opens whose picks were seen (review V-1).
 create or replace view analytics.recommendation_acceptance_weekly as
 select date_trunc('week', e.occurred_on)::date as week,
   count(distinct (e.session_id, e.props ->> 'walk_id')) filter (where e.name = 'walk_opened' and e.props ->> 'source' in ('suggestion', 'discover') and exists (
@@ -575,7 +579,7 @@ select date_trunc('week', e.occurred_on)::date as week,
       and s.props ->> 'walk_id' = e.props ->> 'walk_id' and s.seq > e.seq)) as numerator,
   coalesce(sum((e.props ->> 'count')::int) filter (where e.name = 'suggestions_shown'), 0) as denominator
 from analytics.events_eligible e where e.name in ('walk_opened', 'suggestions_shown') group by 1;
-comment on view analytics.recommendation_acceptance_weekly is 'v1 2026-12-20 (decided): per Boston week, recommended walks (Near me, Pick a place, Find stops after it and Build from here suggestions, and Right now picks: decision 28, 20 Dec) opened and started in the same app open, each once per app open, over the picks offered on every surface shown (shown: a third of its first card on screen for a second; review W-2). Forgeable (re-check L5, P4-10): anyone with the publishable key can add the events it reads, so read it as a lower bound on trouble, never as evidence.';
+comment on view analytics.recommendation_acceptance_weekly is 'v1 2026-12-20 (decided): per Boston week, recommended walks (Near me, Pick a place, Find stops after it and Build from here suggestions, and Right now picks: decision 28, 20 Dec) opened and started in the same app open, each once per app open, over the picks offered on every surface shown (shown: a third of its first card on screen for a second, or a tap on it; review W-2). It reads high where the layout hides the picks: there only people who tap are counted. suggestions_shown.via says how each was counted, so leave the app opens with a via tap out on both sides of the ratio to compare layouts (review V-1). Forgeable (re-check L5, P4-10): anyone with the publishable key can add the events it reads, so read it as a lower bound on trouble, never as evidence.';
 
 -- decision time: the first start of each app open, ms since the app opened (median and range, no target)
 create or replace view analytics.decision_time_weekly as
@@ -589,7 +593,7 @@ comment on view analytics.decision_time_weekly is 'v1 2026-12-19 (decided): per 
 -- Google spend per completed walk, per Boston week. Prices must match PRICE_USD in lib/api-budget.mjs.
 create or replace view analytics.api_spend_weekly as
 with spend as (select date_trunc('week', occurred_on)::date as week,
-  sum(coalesce((props ->> 'nearby')::numeric, 0) * 0.032 + coalesce((props ->> 'details')::numeric, 0) * 0.017
+  sum(coalesce((props ->> 'maps')::numeric, 0) * 0.007 + coalesce((props ->> 'nearby')::numeric, 0) * 0.032 + coalesce((props ->> 'details')::numeric, 0) * 0.025
     + coalesce((props ->> 'photos')::numeric, 0) * 0.007 + coalesce((props ->> 'autocomplete')::numeric, 0) * 0.00283
     + coalesce((props ->> 'routes')::numeric, 0) * 0.005) as usd
   from analytics.events_eligible where name = 'api_usage' group by 1),
@@ -598,7 +602,7 @@ walks as (select date_trunc('week', completed_on)::date as week, count(*) as com
 select coalesce(s.week, w.week) as week, coalesce(s.usd, 0) as usd, coalesce(w.completed, 0) as completed_walks,
   round(coalesce(s.usd, 0) / nullif(w.completed, 0), 4) as usd_per_completed_walk
 from spend s full join walks w using (week);
-comment on view analytics.api_spend_weekly is 'v1 2026-12-19 (decided): per Boston week, Google spend at lib/api-budget.mjs prices per completed walk. Forgeable (re-check L5, P4-10): one publishable-key call adds about $6,383; check spend on Google''s billing page, never here.';
+comment on view analytics.api_spend_weekly is 'v1 2026-12-19 (decided): per Boston week, Google spend at lib/api-budget.mjs prices per completed walk. Forgeable (re-check L5, P4-10): one publishable-key call adds about $7,883; check spend on Google''s billing page, never here.';
 
 -- The 31 January 2027 gate (docs/memos/go-no-go-measurement.md; founder, D2 and D3; decision 17): by that day, enrolled
 -- testers who finished a walk, and of them who then started a different walk (a walk_id other than every walk finished

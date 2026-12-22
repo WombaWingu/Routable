@@ -168,7 +168,7 @@ async function settledCalls(page) {
   let last = null;
   for (;;) {
     const now = await page.evaluate(() => sessionStorage.getItem("routable.googleCalls.v2"));
-    if (now === last) return JSON.parse(now ?? "{}").counts ?? {};
+    if (now === last) { const { ids, ...billed } = JSON.parse(now ?? "{}").counts ?? {}; return billed; } // photo-only lookups (ids) are free: not reported
     last = now;
     await page.waitForTimeout(1000);
   }
@@ -497,14 +497,14 @@ test("E1 an account's erase that failed is never asked with another account's to
   await page.getByRole("button", { name: "Sign out", exact: true }).click();                     // tried once more first, still 503
   const signIn = async user => {
     current = user;
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0, { timeout: 15_000 });
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByLabel("Email").fill(`${user.id}@example.test`);
     await page.getByLabel("Password").fill("test-password-1");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(nav(page).getByRole("button", { name: "Settings" })).toBeVisible({ timeout: 30_000 });   // the account's walks load first
   };
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0, { timeout: 15_000 });   // signed out, that try over
+  // signed out, that try over. Its button says "Signing out…" meanwhile, so the button being gone isn't the end of it
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible({ timeout: 15_000 });
   server.eraseStatus = null;                                                         // the server is back
   await signIn(b);
   await page.locator(".route-card").first().click();

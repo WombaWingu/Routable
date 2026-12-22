@@ -45,7 +45,7 @@ test("M2-1 Right now: shown once on screen, a pick opens as discover, and its st
   await page.goto("/");
   await expect(page.locator(".right-now-list > li").first()).toBeVisible();
   const count = await page.locator(".right-now-list > li").count();
-  await expect.poll(async () => named(await recorded(page, server), "suggestions_shown")).toEqual([{ surface: "right_now", count }]);
+  await expect.poll(async () => named(await recorded(page, server), "suggestions_shown")).toEqual([{ surface: "right_now", count, via: "view" }]);
   await page.locator(".right-now-list li > button").first().click();
   await startWalk(page);
   await started(page, server);
@@ -79,7 +79,7 @@ for (const [surface, reach] of [
     await startWalk(page);
     await started(page, server);
     const events = await recorded(page, server);
-    expect(named(events, "suggestions_shown").filter(props => props.surface === surface)).toEqual([{ surface, count }]);
+    expect(named(events, "suggestions_shown").filter(props => props.surface === surface)).toEqual([{ surface, count, via: expect.stringMatching(/^(view|tap)$/) }]);
     const [opened] = named(events, "walk_opened");
     expect(opened).toEqual({ walk_id: expect.stringMatching(/^preview:[a-p]{16}$/), source: "suggestion" });
     expect(named(events, "walk_started")[0]).toEqual(expect.objectContaining({ walk_id: opened.walk_id, origin: "suggestion" }));
@@ -103,7 +103,7 @@ test("M2-3 Build from here, where no walk is near: count 1 as its walk opens, th
   await startWalk(page);
   await started(page, server);
   const events = await recorded(page, server);
-  expect(named(events, "suggestions_shown")).toEqual([{ surface: "build_from_here", count: 1 }]);
+  expect(named(events, "suggestions_shown")).toEqual([{ surface: "build_from_here", count: 1, via: "view" }]);
   const [opened] = named(events, "walk_opened");
   expect(opened).toEqual({ walk_id: expect.stringMatching(/^preview:[a-p]{16}$/), source: "suggestion" });
   expect(named(events, "walk_started")[0]).toEqual(expect.objectContaining({ walk_id: opened.walk_id, origin: "suggestion", source_kind: "custom" }));

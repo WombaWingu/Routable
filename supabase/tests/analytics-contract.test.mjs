@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { webcrypto } from "node:crypto";
 import { boot, actor, ok, ids, migrationSql } from "./pglite.mjs";
 import { ALLOWED, NEEDS_SESSION, REQUIRED, RULES } from "../../lib/analytics-allowlist.mjs";
+import { PRICE_USD } from "../../lib/api-budget.mjs";
 import { analyticsWalkId, bostonDay, checkProps, createAnalytics, DEVICE_ONLY } from "../../lib/analytics.mjs";
 
 const db = await boot();
@@ -19,6 +20,12 @@ const lists = { allowed: [literal("allowed"), ALLOWED], rules: [literal("rules")
 const differ = Object.entries(lists).filter(([, [db_, device]]) => !isDeepStrictEqual(db_, device)).map(([k]) => k);
 ok("the device's lists are the migration's: events and their props, values and maximums, required props, events that need a session",
   differ.length === 0, differ.join());
+
+// the weekly spend is worked out at the device's own prices, every billed kind and no free one
+const priced = Object.fromEntries([...sql.match(/create or replace view analytics\.api_spend_weekly[^;]*;/)[0].matchAll(/props ->> '(\w+)'\)::numeric, 0\) \* ([\d.]+)/g)].map(m => [m[1], Number(m[2])]));
+const billed = Object.fromEntries(Object.entries(PRICE_USD).filter(([, usd]) => usd > 0));
+ok("the weekly spend uses lib/api-budget.mjs's prices, and api_usage carries every billed kind",
+  isDeepStrictEqual(priced, billed) && isDeepStrictEqual([...ALLOWED.api_usage].sort(), Object.keys(billed).sort()), JSON.stringify({ priced, billed }));
 
 // ---- every shape the device builds, through the real log_events ------------------------------------------------------------
 // each listed value at least once, each maximum and 0, and an unruled prop as a token, a boolean and a whole number

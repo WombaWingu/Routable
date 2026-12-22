@@ -51,6 +51,9 @@ const comments = (await db.query(`select c.relname, obj_description(c.oid, 'pg_c
 const settled = c => `v1 ${c.relname === "recommendation_acceptance_weekly" ? "2026-12-20" : "2026-12-19"} (decided)`;
 ok("F5: every metric view's comment says 'v1 <the day it was settled> (decided)'", comments.length === 13 && comments.every(c => c.d?.startsWith(settled(c))),
   comments.filter(c => !c.d?.startsWith(settled(c))).map(c => c.relname).join() || `${comments.length} views`);
+const acceptance = comments.find(c => c.relname === "recommendation_acceptance_weekly")?.d ?? "";
+ok("V-1: acceptance's own comment says it reads high where the layout hides the picks, and that via (tap) finds those app opens, to leave out on both sides",
+  /reads high where the layout hides the picks/.test(acceptance) && /via tap/.test(acceptance) && /both sides of the ratio/.test(acceptance), acceptance);
 
 // --- D4: switching analytics off is "not observed", never "not returning" -------------------------------------------------
 const off = await (async () => {
