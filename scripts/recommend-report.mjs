@@ -41,7 +41,7 @@ for (const maxDistance of [2, 1, 0.75, 0.5]) {
     + ` the commonest first pick is the same for ${same[0].length}; ${all.filter(walk => walk.durationMin > DEFAULTS.constraints.maxTime).length} of ${all.length} run past ${DEFAULTS.constraints.maxTime} min counted from the start`);
 }
 
-console.log("Looser limits from Boston Common (placeholder numbers):");
+console.log("Looser limits from Boston Common:");
 for (const constraints of [{ maxTime: 240 }, { maxTime: 240, maxBudget: 60 }, { maxTime: 480, maxBudget: 1000 }]) {
   const run = () => recommendItineraries(inputs, walking, { constraints });
   const { itineraries, exact } = run();
