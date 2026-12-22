@@ -1,5 +1,5 @@
 // Ways round the social rules found by the release-hardening audit of 21 Dec 2026, each asked of the database itself as
-// separate accounts (PGlite, every migration applied). Every one of these failed before 20261222020000_social_safety.sql.
+// separate accounts (PGlite, every migration applied). Every one of these failed before 20261222024448_social_safety.sql.
 import test, { before } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID as uuid } from "node:crypto";

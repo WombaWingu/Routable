@@ -31,8 +31,8 @@ They describe the app **with the social features on**, which the live site has h
 | Comments and "I'd walk this" | `share_comments`, `share_reactions` | Whoever can see that walk | You or the walk's owner; delete account |
 | Walks planned with friends, and their conversation | `lobbies`, `lobby_members`, `lobby_messages`, `lobby_links` | People on that walk; the operator | Remove a message; end the walk; delete account |
 | Reports, with a copy of the words reported | `reports` | The operator; moderators see everything but who reported it | With either person's account |
-| What was decided about a report, by whom, with a note and that copy (not live yet) | `private.moderation_log`, `private.moderators` | The operator; moderators | With the account it's about |
-| Who was taken off a walk being planned (not live yet) | `private.lobby_removed` | Nobody through the app | With the walk, or their account |
+| What was decided about a report, by whom, with a note and that copy | `private.moderation_log`, `private.moderators` | The operator; moderators | With the account it's about |
+| Who was taken off a walk being planned | `private.lobby_removed` | Nobody through the app | With the walk, or their account |
 | Counts used for limits | `private.action_counts` | Nobody through the app | After two days, on your next counted action |
 | Recent searches, who you walk with, theme, motion, buzz, walk in progress, last message read | This browser | You | Clearing site data |
 
@@ -57,14 +57,14 @@ The T data ships with the app, so nothing goes to the MBTA. Links to Google Maps
 - **Open:** a guest's logged walks sit under an anonymous session. If the guest clears the browser, nobody can reach or delete those rows from the app. A cleanup of old anonymous users would need the owner's decision.
 - **Open:** a report is deleted with the account of the person it is about, so someone can delete their account to clear a report. Keeping reports longer needs a stated reason and a time limit.
 - **Open, from earlier (R12):** the route catalogue stores Google route lines, coordinates and price levels for longer than Google's terms appear to allow. That needs its own review before a public launch.
-- **Open:** nobody is assigned to read reports. The page to do it on is built ([how it works](../operations/community.md)) but not live. Three separate reporters hide something automatically; nothing else happens until a person looks.
+- **Open:** nobody is assigned to read reports. The page to do it on is live ([how it works](../operations/community.md)), but nobody is a moderator yet. Three separate reporters hide something automatically; nothing else happens until a person looks.
 
 ## Checked against the app again, 21 December 2026
 
 Corrected in the drafts, which described something the app doesn't do:
 
 - **Blocking.** They said two people on the same walk stop seeing each other's messages. In fact one of them leaves: the blocked person if you started the walk, you otherwise.
-- **Who can report.** Guests can report a message once the new version is live. Until then they see Report and it fails.
+- **Who can report.** Guests can report a message, and nothing else.
 - **Reported messages.** The policy didn't say that a moderator reads the reported message, or that decisions are kept.
 
 True today, and worth your attention before publishing:

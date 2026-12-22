@@ -239,7 +239,7 @@ test("the shared pools' overshoot, measured: (calls - 1) x what was left at wors
   }
 });
 
-// ---------- looking after Community (20261222030000_moderation_workflow.sql) ----------
+// ---------- looking after Community (20261222024546_moderation_workflow.sql) ----------
 /** A walk anyone can see, and people old enough for their reports to count. */
 async function reported(people) {
   const [owner, ...rest] = await Promise.all(Array.from({ length: people + 1 }, () => newUser()));

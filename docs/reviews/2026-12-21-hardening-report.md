@@ -1,6 +1,6 @@
 # Release hardening: what was checked, fixed and left open
 
-21 December 2026. Branch `feat/hardening`, from `f4515d1`. **Nothing here is live:** not pushed, not deployed, no database change applied to production.
+21 December 2026. Branch `feat/hardening`, from `f4515d1`. **Live since the evening of 21 December**, app and database, at the founder's word (PROGRESS, Op 84). The rest of this report is as it was written just before that, so "on this branch" and "not live" below mean then.
 
 **The words used here.** *Verified*: a named test or a direct observation shows it. *Partially verified*: tested, with the gap named. *Not tested*: said plainly. *Deferred*: left out on purpose, with the reason. All testing used made-up people, a pretend Google and the real database rules running on this computer. No phone, no second real account and no walk outside was part of it.
 
@@ -83,7 +83,7 @@ In dark mode the stops on route thumbnails, the edge of message bubbles and the 
 
 ## 4. What was changed
 
-- **Three database files, not applied:** `20261222020000_social_safety`, `20261222030000_moderation_workflow`, `20261222040000_feed_cost`. They delete nothing.
+- **Three database files:** `20261222024448_social_safety`, `20261222024546_moderation_workflow`, `20261222024601_feed_cost`. They delete nothing.
 - **App:** Feed, friends, a person's page, a shared walk, a planned walk and its conversation, Settings, and the new Reports page. Same design, no redesign.
 - **For you:** [looking after Community](../operations/community.md), a runbook. Every SQL command in it was run on a scratch copy, and one of the tests runs its "put everything back" line straight from the page.
 - **Legal drafts** corrected to match the app. Still drafts.
@@ -256,7 +256,7 @@ The commit after these adds this report and the entry in `PROGRESS.md`. All on `
 ## 13. Decisions for you
 
 1. ~~Community: close it for now, or keep it open?~~ **Decided 21 December: "Keep it open".** I had recommended closing it until the four conditions in the summary were met. Until this version is live, reports show only in the SQL editor: [what that asks of you](../operations/community.md#community-stays-open).
-2. **Put this version live?** App first, then the three database files. I'll prepare it and wait for your yes.
+2. ~~Put this version live?~~ **Decided 21 December: "Put it live".** Done the same evening.
 3. **Who looks at reports, and how often?** Two people if you can: nobody decides a report about themselves.
 4. **A contact address** for privacy and safety messages.
 5. **The legal drafts:** a lawyer, and the facts only you know.

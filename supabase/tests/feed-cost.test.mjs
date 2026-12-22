@@ -1,4 +1,4 @@
-// The Feed's rule about who sees what, written for speed (20261222040000_feed_cost.sql), against the helpers it's made of.
+// The Feed's rule about who sees what, written for speed (20261222024601_feed_cost.sql), against the helpers it's made of.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { actor, boot } from "./pglite.mjs";

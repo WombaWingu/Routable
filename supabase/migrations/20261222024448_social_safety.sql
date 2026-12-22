@@ -1,6 +1,6 @@
 -- Ways round the social rules found by the release-hardening audit (docs/reviews/2026-12-21-hardening-report.md).
--- Needs the four 20261221 files. Not applied to production yet. Put the app that goes with it live first: it works with
--- the database either way, but an older open tab won't notice someone being taken off a walk until it's reopened.
+-- Needs the four 20261221 files. Live since 22 Dec 2026 (UTC), after the app that goes with it: an
+-- older open tab won't notice someone being taken off a walk until it's reopened.
 -- Tests: supabase/tests/hardening.test.mjs.
 
 begin;

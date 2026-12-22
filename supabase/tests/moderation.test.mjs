@@ -1,5 +1,5 @@
 // Looking after Community: who may, what they see, what reports can and can't do by themselves, and undoing it
-// (20261222030000_moderation_workflow.sql), asked of the database as separate accounts.
+// (20261222024546_moderation_workflow.sql), asked of the database as separate accounts.
 import test, { before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID as uuid } from "node:crypto";

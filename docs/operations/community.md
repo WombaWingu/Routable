@@ -2,7 +2,7 @@
 
 For the founder, or whoever you ask to do it. Written 21 December 2026.
 
-**Status: built and tested here, not live yet.** The Reports page needs the app from `feat/hardening` and three database files, in exactly this order: the app, then `20261222020000_social_safety.sql`, `20261222030000_moderation_workflow.sql` and `20261222040000_feed_cost.sql`. Until then, use [the old way](#before-the-new-version-is-live).
+**Status: live since the evening of 21 December 2026.** Nobody is a moderator yet, so the Reports page shows to no one until you do the step below.
 
 SQL below goes in Supabase › SQL Editor. Each block is complete as it stands; change only what's in `<angle brackets>`.
 
@@ -93,7 +93,9 @@ update private.app_switches set is_on = true  where name = 'community';  -- open
 - **Put everything back at once:** `select private.settle(kind, id, false, 'put everything back', null, '-infinity') from private.hidden_content;` Reports nobody has decided stay on the list, and more of them can hide something again. (`private.moderate` would close them all as dismissed.)
 - **Can't be undone:** a photo file deleted in Storage, or an account deleted by its owner. Deleting an account also deletes the reports and decisions about it.
 
-## Before the new version is live
+## Without the app
+
+If the Reports page can't be opened, the same decisions can be made here:
 
 ```sql
 select * from private.moderation_queue;                                          -- what's waiting
@@ -101,16 +103,16 @@ select private.moderate('share', '<id>', true, 'why');                          
 select private.moderate('share', '<id>', false);                                 -- keep, or put back
 ```
 
-This doesn't keep a record of who decided what, or bring dismissed cases back up.
+Each one is recorded, without a name. It decides every report on that thing, also one that came in a moment ago.
 
 ## Community stays open
 
-**Decided by the founder, 21 December 2026: "Keep it open".** The recommendation had been to close it until the new version was live, someone looked at reports every day, the app had a contact address, and the Community Guidelines were published. None of the four was true yet that day, so they're what to do next, in that order.
+**Decided by the founder, 21 December 2026: "Keep it open".** The recommendation had been to close it until the new version was live, someone looked at reports every day, the app had a contact address, and the Community Guidelines were published. The new version went live the same evening. The other three are still to do.
 
 What keeping it open asks of you:
 
-- **Until the new version is live:** run `select * from private.moderation_queue;` once a day. It's the only way to know that a report came in.
-- **After that:** do the setup at the top of this page, then open Reports once a day.
+- **Until someone is a moderator:** run `select * from private.moderation_queue;` once a day. It's the only way to know that a report came in.
+- **After [the setup](#set-it-up-once):** open Reports once a day.
 - **Any stretch you can't look:** close it with the SQL under [Turn things off](#turn-things-off), and open it again when you're back. Nothing is lost either way.
 
 On the day this was decided there were 8 accounts, 5 shared walks, none of them public, and no reports.

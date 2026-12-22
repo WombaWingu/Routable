@@ -1,6 +1,6 @@
 -- The Feed's queries on a filled database. Who may see what doesn't change; supabase/tests/feed-cost.test.mjs holds the
 -- rule below to the helpers it used to be written with.
--- Apply after 20261222020000_social_safety.sql, whose shared_walks this replaces. The app needs no change.
+-- Apply after 20261222024448_social_safety.sql, whose shared_walks this replaces. The app needs no change.
 begin;
 
 -- Asked for every row of a list, every comment and every photo. The same rule as before in one query: each nested helper

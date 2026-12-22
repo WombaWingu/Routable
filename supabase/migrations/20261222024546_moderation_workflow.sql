@@ -1,5 +1,5 @@
 -- Looking after Community from the app: who may, what they're shown, and what's written down. Needs
--- 20261222020000_social_safety.sql. Not applied to production yet; the app works with or without it (no Reports row
+-- 20261222024448_social_safety.sql. Live since 22 Dec 2026 (UTC); the app works with or without it (no Reports row
 -- without it). How to use it: docs/operations/community.md. Tests: supabase/tests/moderation.test.mjs.
 --
 -- Nobody can be made a moderator from the app, only from the SQL editor:
