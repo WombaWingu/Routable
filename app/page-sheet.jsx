@@ -4,17 +4,17 @@
 // the middle of a larger screen. Escape, Back and its close button step out of it alone, and focus returns to what
 // opened it. With `from` (the thumbnail that was pressed), its hero picture grows out of that thumbnail.
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
-import { useLayer } from "./layers";
-import { DUR, EASE, reducedMotion } from "./motion";
+import { closers, useLayer } from "./layers";
+import { DUR, EASE, reducedMotion, swiped } from "./motion";
 import { towards } from "./photo-viewer";
 
 // `heroLive`: the hero can be pressed. `action` sits opposite the close button, `lead` above the title, and `foot` stays at the bottom.
 export function PageSheet({ title, hero = null, heroLive = false, lead = null, action = null, foot = null, from = null, onClose, className = "", children }) {
   const titleId = useId(); // pages open over pages: each names itself
-  const dialog = useRef(null), closing = useRef(false);
+  const dialog = useRef(null), closing = useRef(false), [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     const opener = document.activeElement, box = dialog.current;
@@ -33,14 +33,15 @@ export function PageSheet({ title, hero = null, heroLive = false, lead = null, a
   function close() {
     if (closing.current) return;
     closing.current = true;
-    dialog.current.animate(reducedMotion() ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(16px)" }], { duration: DUR.exit, easing: EASE.out, fill: "forwards" })
-      .finished.catch(() => {}).then(() => { dialog.current?.close(); onClose(); });
+    setLeaving(true);
+    const out = dialog.current.animate(reducedMotion() ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(16px)" }], { duration: DUR.exit, easing: EASE.out, fill: "forwards" });
+    if (swiped()) out.finish();
+    out.finished.catch(() => {}).then(() => { dialog.current?.close(); onClose(); });
   }
-  useLayer(close);
+  useLayer(close, !leaving);
 
   return createPortal(<dialog ref={dialog} className={`page-sheet ${hero ? "has-hero" : ""} ${className}`} aria-labelledby={titleId}
-    onCancel={event => { if (event.target !== dialog.current) return; event.preventDefault(); close(); }}
-    onKeyDown={event => { event.stopPropagation(); }} // the page underneath listens for Escape too
+    {...closers(close, leaving)}
     onClick={event => { event.stopPropagation(); if (event.target === dialog.current) close(); }}>
     <div className="page-sheet-scroll">
       <button type="button" className="page-sheet-close" data-close="" aria-label={`Close ${title}`} onClick={close}><Icon name="arrowLeft" size={20}/></button>

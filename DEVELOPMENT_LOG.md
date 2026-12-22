@@ -117,6 +117,20 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 - **Tests first:** 18 in `e2e/answer.spec.mjs` (every control on nine screens has the press in its own transition; four kinds held down; both Less motion settings; a disabled one stays still), 5 in `e2e/answer.social.spec.mjs`, 8 in `e2e/motion-helper.spec.mjs`. 23 of the 26 that could fail on the old code did, and the 5 for friends. For the sheets 12 in `e2e/sheets.spec.mjs` and 4 with friends, for photos 2 on the live map's side, for search 5, for the heart 6, for Me 1: 27 of these 30 fail on the code before them; the others guard what was already right.
 - **Every control pressed,** 53 kinds, 357 controls on nine screens, by day, at night, with Less motion and both: none that does nothing, none without easing, no words under 4.5:1.
 
+### Op (feat/motion, phase 0's review) · 2026-12-22 · What the independent reviewer found, mended
+
+**Asked:** "Implement the phases incrementally, with appropriate testing, independent review and Git checkpoints." The reviewer (`routable-critical-reviewer`, fresh context, given the requirement and the commits, not our reasons) looked at phase 0, `bff8ab6..97ba976`.
+
+- **Its verdict:** nothing loses data and no journey breaks. One P1, four P2, six P3. It planted 24 faults in the code to see whether our tests would notice; 13 were caught. Scores, 0 to 4: 3 for reliability, accessibility, looks, and privacy, cost and performance; 2 for code quality.
+- **P1, swiping back on an iPhone.** Safari slides the page itself, and then our movement played on top of it. Now the app heeds what Safari says about the slide, and everything is simply there: the list, a walk, a place's card, a photo, someone's page.
+- **P2.** Android's Back pressed twice quickly lost the second one to a card that was already leaving; it's now for the page under it. A flick is timed by the finger's own clock, not by when a busy page hears of it. The focus was lost after Modify, Add to walk and Undo; it's on the sheet, "Edit walk". Six visible faults that every test let through now each fail at least one.
+- **P3.** A touch the phone takes away no longer folds the sheet. With Less motion the sheet doesn't travel when you let go, and a walk's details no longer wait before they fade in. The bar with Start walk was see-through while a walk opened: now the name travels alone, over clean paper, and the rest comes once it has passed. The paper under a caught sheet reaches the bottom of a tall phone. Refreshing the screenshots no longer opens the network to more than map pictures. The frame reader reads only what is really painted.
+- **Found on the way:** Escape at a question ("Remove Ben?") closed the whole page behind it too, since before this work. And the test suite's fixed clock had also replaced the browser's own frames: it now fixes only the date.
+- **Tests:** 19 of the new checks fail on the code before; each of the six planted faults now fails.
+- **Checked in Safari 27.3 in the iPhone simulator, not on a phone:** the flag is true for a swipe and false for the Back button; swiping back out of the editor, nothing moves a second time. Safari itself shows one blank frame as its slide ends, on an empty test page too.
+- **Not checked:** a real iPhone's swipe, a real Android phone's double Back.
+- **Class:** developed, on `feat/motion`. Not deployed, not observed in the real world. **Undo:** revert the commit.
+
 ### Op (feat/motion, live map) · 2026-12-22 · The real Google map, watched once, with a cap
 
 **Asked:** "conduct a limited live Google Maps test. Establish a conservative cost cap before testing and report the actual requests generated."

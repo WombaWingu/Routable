@@ -2,6 +2,7 @@
 // Back to where it was opened from, and the choices in Settings hold.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./test.mjs";
+import { frames, steps, swiping } from "./frames.mjs";
 
 const stop = (name, point) => ({ id: name, name, point });
 const completion = (id, title, area, walked, day, extra = {}) => ({ id, walkId: id, title, area, category: "Sights", completedAt: `${day}T17:00:00.000Z`, miles: 1.2, minutes: 40, stops: walked.length,
@@ -47,6 +48,21 @@ test("Your Boston before any walk: the city, a way to a first walk, and no claim
   await expect(me.locator(".hoods")).toHaveCount(0);
   await me.getByRole("button", { name: "Find a walk" }).click();
   await expect(me).toHaveCount(0);
+});
+
+test("swiped back from a photo, then from the neighborhood it's in: each is gone at once", async ({ page }) => {
+  const me = await open(page, { completions: [harbor, back], photos: album });
+  await settled(page);
+  await me.locator(".your-map").getByRole("button", { name: "North End" }).click();
+  const hood = page.getByRole("dialog", { name: "North End" });
+  await hood.locator(".photo-open").first().click();
+  await expect(page.locator(".photo-viewer")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.querySelectorAll("dialog[open]").length && document.getAnimations().filter(item => item.playState === "running").length)).toBe(0);
+  await page.waitForTimeout(300); // the browser's own steps through its history
+  await swiping(page);
+  const seen = () => [".photo-viewer", ".neighborhood-page"].map(name => { const box = document.querySelector(name), moved = box?.open && (box.querySelector("img[style], .photo-viewer-stage img") ?? box); return box?.open ? `${getComputedStyle(moved).opacity} ${getComputedStyle(moved).transform}` : "gone"; }).join(", ");
+  expect(steps(await frames(page, seen, () => page.goBack(), 500))).toEqual(["1 none, 1 none", "gone, 1 none"]);
+  expect(steps(await frames(page, seen, () => page.goBack(), 500))).toEqual(["gone, 1 none", "gone, gone"]);
 });
 
 test("Your Boston holds only the neighborhoods walked, and a neighborhood's page has its walks and photographs", async ({ page }) => {

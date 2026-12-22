@@ -85,7 +85,7 @@ import { canReplay, shotsForCompletion } from "../lib/replay.mjs";
 
 // Journey Replay: its own chunk, fetched when a "Replay the walk" button shows (app/replay-button.jsx)
 import { loadReplay, loadedReplay, ReplayBoundary } from "./replay-button";
-import { DUR, EASE, reducedMotion, restsAt } from "./motion";
+import { DUR, EASE, heedSwipe, reducedMotion, restsAt, swiped } from "./motion";
 const RIDES_SHEET = `.transit-toggle, ${GOOGLE_CREDITS}`; // what stays above the sheet as it moves
 import { discoverPicks, tasteDetail, tasteOf } from "../lib/discover.mjs";
 import { addList, listsWith, removeList, toggleInList } from "../lib/lists.mjs";
@@ -1240,13 +1240,18 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Drag it by the handle, the arrival photo or the stop's name: it follows the finger 1:1 down (damped up, where there's
   // nothing above it), and on release a flick or 64px picks the other height. A tap on the handle toggles.
   const dragging = useRef(false);
+  /** The sheet goes from `from` px off its place to its place. With less motion it's there, and the light dips. */
+  function settle(el, from, duration = DUR.base) {
+    return reducedMotion() ? el.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: DUR.quick, easing: "ease" })
+      : el.animate([{ transform: `translateY(${from}px)` }, { transform: "none" }], { duration, easing: EASE.drawer });
+  }
   function dragWalkSheet(event) {
     const el = sheet.current;
     if (!el || dragging.current || !event.isPrimary || !event.target.closest("[data-sheet-drag]")) return;
     if (event.target.closest("button:not(.sheet-handle), a, input, label")) return;
     dragging.current = true;
     const startY = event.clientY, peek = sheetPeek, held = new DOMMatrix(getComputedStyle(el).transform).m42;
-    const trail = [[performance.now(), startY]]; // the finger's last 80 ms
+    const trail = [[event.timeStamp, startY]]; // the finger's last 80 ms, by its own clock: a busy page hears of it late
     for (const animation of el.getAnimations()) animation.cancel();
     if (held) el.style.transform = `translateY(${held}px)`;
     let dy = 0, moved = false;
@@ -1258,8 +1263,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const move = e => {
       if (e.pointerId !== event.pointerId) return;
       dy = e.clientY - startY;
-      trail.push([performance.now(), e.clientY]);
-      while (trail.length > 2 && trail[0][0] < performance.now() - 80) trail.shift();
+      trail.push([e.timeStamp, e.clientY]);
+      while (trail.length > 2 && trail[0][0] < e.timeStamp - 80) trail.shift();
       if (!moved && Math.abs(dy) < 6) return;
       moved = true;
       el.style.transform = `translateY(${shift(dy)}px)`;
@@ -1272,11 +1277,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       dragging.current = false;
       if (!moved) { // a tap: the handle's own click toggles
         el.style.transform = "";
-        if (held) el.animate([{ transform: `translateY(${held}px)` }, { transform: "none" }], { duration: DUR.base, easing: EASE.drawer });
+        if (held) settle(el, held);
         return;
       }
       e.preventDefault();
-      const velocity = (e.clientY - trail[0][1]) / Math.max(1, performance.now() - trail[0][0]); // px per ms, down positive
+      const velocity = e.type === "pointercancel" ? 0 : (e.clientY - trail[0][1]) / Math.max(1, e.timeStamp - trail[0][0]); // px per ms, down positive. A touch the phone took away isn't a flick
       const toPeek = !peek && (dy > 64 || velocity > 0.11);
       const toCard = peek && (dy < -24 || velocity < -0.11);
       const from = shift(dy);
@@ -1286,7 +1291,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         setSheetPeek(toPeek);
       } else {
         el.style.transform = "";
-        el.animate([{ transform: `translateY(${from}px)` }, { transform: "none" }], { duration: DUR.base, easing: EASE.drawer });
+        settle(el, from);
       }
       // swallow the click that follows a drag (if one comes), so the handle doesn't toggle back
       const swallow = stop => stop.stopPropagation();
@@ -1312,12 +1317,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       const fitMap = () => app.style.setProperty("--sheet-h", `${Math.round(el.offsetHeight)}px`); // the map ends where the sheet starts
       const delta = before == null ? 0 : before - top;
       if (Math.abs(delta) < 2) { fitMap(); return; }
-      const reduce = reducedMotion();
       for (const animation of el.getAnimations()) animation.cancel(); // one journey at a time
-      const move = el.animate(reduce ? [{ opacity: 0.6 }, { opacity: 1 }] : [{ transform: `translateY(${delta}px)` }, { transform: "none" }],
-        { duration: delta > 0 ? DUR.large : DUR.base, easing: EASE.drawer });
+      const move = settle(el, delta, delta > 0 ? DUR.large : DUR.base);
       // rising, the map waits for the sheet to land: shortened first, it left bare ground above the sheet on its way up
-      if (delta > 0 && !reduce) move.finished.then(fitMap, fitMap); else fitMap();
+      if (delta > 0 && !reducedMotion()) move.finished.then(fitMap, fitMap); else fitMap();
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -1678,19 +1681,21 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     sheetTopBefore.current = sheetTopLast.current = null; // or the observer replays the list's place
     const rests = restsAt(sheet.current), shift = rests < 0 ? 0 : old - rests; // back far down a page its top edge isn't on the screen: nothing to carry
     const still = { scrollSnapAlign: "none" }; // while it travels the page mustn't rest on it
-    if (shift && !reducedMotion()) sheet.current.animate([{ transform: `translateY(${shift}px)`, ...still }, { transform: "none", ...still }],
+    if (shift && !reducedMotion() && !swiped()) sheet.current.animate([{ transform: `translateY(${shift}px)`, ...still }, { transform: "none", ...still }],
       { duration: DUR.large, easing: EASE.drawer });
     // the page you came from is gone, and the focus with it. After a link or a reload nobody has touched the page yet, and the focus stays where a page starts
-    if (navigator.userActivation?.hasBeenActive) requestAnimationFrame(() => document.querySelector("#walk-title")?.focus({ preventScroll: true }));
+    if (navigator.userActivation?.hasBeenActive) requestAnimationFrame(() => (document.querySelector("#walk-title") ?? sheet.current)?.focus({ preventScroll: true })); // the sheet is called "Edit walk" while you plan
   });
   useLayoutEffect(() => {
     const from = titleFrom.current, title = document.querySelector("#walk-title");
     titleFrom.current = null;
-    if (view !== "detail" || !from || !title) return;
+    if (view !== "detail" || !from || !title || swiped()) return;
     const page = title.closest(".plan-detail"), to = title.getBoundingClientRect(), scale = from.size / parseFloat(getComputedStyle(title).fontSize);
-    for (const part of page?.children ?? []) if (!part.contains(title)) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.quick, delay: DUR.quick, fill: "backwards", easing: EASE.out }); // once the title has passed over
-    if (!reducedMotion()) title.animate([{ transformOrigin: "0 0", transform: `translate(${from.box.left - to.left}px, ${from.box.top - to.top}px) scale(${scale})` },
-      { transformOrigin: "0 0", transform: "none" }], { duration: DUR.large, easing: EASE.drawer });
+    const less = reducedMotion(), bar = page?.querySelector(".plan-bar");
+    // the rest comes once the title has passed over it; of the bar only its line and its buttons: half-shown itself, what's behind it shows through
+    for (const part of [...page?.children ?? [], ...bar?.children ?? []]) if (!part.contains(title)) part.animate(part === bar ? [{ boxShadow: "none" }, {}] : [{ opacity: 0 }, { opacity: 1 }], { duration: DUR.quick, delay: less ? 0 : DUR.quick, fill: "backwards", easing: EASE.out });
+    if (!less) title.animate([{ transformOrigin: "0 0", zIndex: 4, transform: `translate(${from.box.left - to.left}px, ${from.box.top - to.top}px) scale(${scale})` },
+      { transformOrigin: "0 0", zIndex: 4, transform: "none" }], { duration: DUR.large, easing: EASE.drawer }); // 4: over the bar
   }, [view, selectedWalkId]);
   function backToList() {
     const place = listPlace.current;
@@ -2512,7 +2517,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   };
   useEffect(() => {
     window.history.scrollRestoration = "manual"; // the app puts every page back itself
-    const onPop = () => {
+    const onPop = event => {
+      heedSwipe(event);
       if (ignorePop.current) { // our own step back: the entry it lands on gets what's open now (after Save, your version: P3-5)
         ignorePop.current = false;
         if (layerHref.current && layerHref.current !== window.location.pathname + window.location.search + window.location.hash)

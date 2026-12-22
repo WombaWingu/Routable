@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { leave } from "./motion";
-import { useLayer } from "./layers";
+import { closers, useLayer } from "./layers";
 import { PhotoCredit } from "./photo-credit";
 import { fetchPlaceProfile, todaysHours } from "../lib/place-profile.mjs";
 
@@ -50,7 +50,6 @@ export function PlaceProfile({ placeId, fallback, onClose, onLeave, addLabel, on
   useEffect(() => { dialog.current?.showModal(); }, []);
   const [leaving, setLeaving] = useState(false);
   const close = () => { if (leave(dialog.current, () => dialog.current?.close())) { setLeaving(true); onLeave?.(); } };
-  const stay = event => { event.preventDefault(); close(); }; // the X is a form, Escape a "cancel": both would close it at once
   useLayer(close, !leaving); // so a second, quick Back leads to the list, as it does today
   useEffect(() => {
     let active = true;
@@ -83,7 +82,8 @@ export function PlaceProfile({ placeId, fallback, onClose, onLeave, addLabel, on
     p.phone && { id: "call", node: <a key="call" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}><span><Icon name="phone" size={18}/></span>Call</a> },
   ].filter(Boolean).sort((x, y) => (y.id === lead) - (x.id === lead)); // the lead action goes first
 
-  return <dialog ref={dialog} className="place-profile" aria-labelledby="place-profile-name" onClose={onClose} onSubmit={stay} onCancel={stay}
+  return <dialog ref={dialog} className="place-profile" aria-labelledby="place-profile-name" onClose={onClose} {...closers(close, leaving)}
+    onSubmit={event => { event.preventDefault(); close(); }} // the X is a form, which would close it at once
     onClick={event => { if (event.target === dialog.current) close(); }}>
     <div className="place-profile-inner">
       <form method="dialog" className="place-close-form"><button className="place-close" aria-label="Close place"><Icon name="close" size={18}/></button></form>

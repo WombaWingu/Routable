@@ -4,14 +4,15 @@ import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 
 /** What `see` (it runs in the page) answers in every painted frame, from just before `action` until `ms` after it.
- *  Asked after the frame's own layout and observers have run, as an eye would see it; `early` asks as the frame begins,
- *  for a page that glides by scrolling: asked later, Chromium cuts that glide short. */
+ *  Asked at the end of the frame, once layout and the app's own observers have run and just before it's painted: the
+ *  newest observer hears last. `early` asks as the frame begins, for a page that glides by scrolling: asked later,
+ *  Chromium cuts that glide short. */
 export async function frames(page, see, action, ms = 900, early = false) {
   await page.evaluate(([see, early]) => new Promise(ready => { // ready once the first frame is in: how it was before the action
     const look = (0, eval)(`(${see})`), seen = window.__frames = [];
     window.__watching = true;
     const read = () => { if (!window.__watching) return; seen.push(look()); ready(); requestAnimationFrame(step); };
-    const step = () => { if (early) return read(); const after = new MessageChannel(); after.port1.onmessage = read; after.port2.postMessage(0); };
+    const step = () => { if (early) return read(); const last = new ResizeObserver(() => { last.disconnect(); read(); }); last.observe(document.body); };
     requestAnimationFrame(step);
   }), [String(see), early]);
   await action();
@@ -49,8 +50,11 @@ export async function tap(what) {
 /** A finger that goes down, moves and lifts when you say. Playwright only taps. */
 export async function finger(page) {
   const phone = await page.context().newCDPSession(page), send = (type, ...touchPoints) => phone.send("Input.dispatchTouchEvent", { type, touchPoints });
-  return { down: (x, y) => send("touchStart", { x, y }), move: (x, y) => send("touchMove", { x, y }), up: () => send("touchEnd") };
+  return { down: (x, y) => send("touchStart", { x, y }), move: (x, y) => send("touchMove", { x, y }), up: () => send("touchEnd"), taken: () => send("touchCancel") };
 }
+
+/** From now on every Back is one the browser has already shown sliding, as Safari's swipe is. */
+export const swiping = page => page.evaluate(() => Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", { get: () => true }));
 
 /** Plays every movement at a tenth of its speed, so a busy machine can still catch one halfway. */
 export async function slowly(page, playbackRate = .1) {
