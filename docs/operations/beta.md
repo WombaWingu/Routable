@@ -22,7 +22,7 @@ For each step: write *worked*, *odd* or *broke*, and one line. If it broke, take
 | 10 | **Finish the walk** | The finish card: stops you reached, and about how long you were out | A stop you skipped is listed; the time is wrong by more than a few minutes | Screenshot, your own watch's time |
 | 11 | **Replay your journey** | Your stops in order, your photos where you took them | Photos in the wrong place; it says you walked somewhere you didn't | Recording |
 | 12 | Me › Your Boston | The neighborhoods you were in | One you weren't in | Screenshot |
-| 13 | On the Mac, sign in to the same account | The walk is there. The photos aren't: they're on the phone, and Settings says so | The walk is missing after a reload | Time it took |
+| 13 | On the Mac, sign in to the same account | The walk is there. The photos aren't: they're on the phone, and the sign-out step says so | The walk is missing after a reload | Time it took |
 | 14 | On the Mac heart a walk; on the phone, in Airplane Mode, heart another. Signal back on, open both again | Both hearts on both | One is missing | Which one |
 | 15 | Share the walk with friends from the finish card or Me | It's in Feed. No time of day, nobody's location | It shows more than you chose | Screenshot |
 | 16 | As the second account: be friends, open the shared walk, comment. Then block the first account | The comment arrives. After the block, neither finds the other | Anything still visible after the block | Screenshots of both |

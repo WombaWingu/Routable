@@ -9,9 +9,10 @@
 | Guest's first Start, Save or Log | – | A random guest id is made for the rows on the server |
 | App opens for someone with an account | The guest view shows at once; the account's takes over when the session answers | The account's walks are merged in |
 | **…and the answer comes late** | **Carried over:** the walk you're on (stop, photos, start time), the finish card, a page such as Me or Settings, an edit you're making and its undo, search and filters. **Closes on purpose:** directions go back to their walk (the route was still loading, or is stale), small sheets close, a group edit is saved to the group | – |
-| Guest signs in to an account | Lands on the walks | Row mode: the guest's walks are merged into the account. Item mode: they're shown first and the person chooses |
+| Guest signs in to an account | Lands on the walks | Row mode: the guest's walks are merged into the account. Item mode: they're shown first and the person chooses, unless the account is empty: then they're added and it says so |
 | Guest makes an account | – | Item mode keeps the guest's id, so nothing moves. Row mode makes a new one (see the photo gap in [persistence.md](persistence.md)) |
-| Sign out | Welcome | Checked first: anything not in the account yet is named, and photos that exist only here are said. Then this account's things leave the browser |
+| Sign out | Welcome | A walk that's on, in this tab or another, is kept as far as it went. Then a check: walks and changes that aren't in the account yet are named, a comment that never arrived too, and photos that exist only here are said. Then this account's things leave the browser, and nobody else's |
+| **Someone else signs in, or goes on as a guest, where an account's walks are still kept** | Theirs only | The other account's copy is set aside under its id before anything shows. It joins its account when that person signs in here again |
 | The session ends by itself | A walk in progress carries on. When it's over, sign-in is asked for | Kept in the browser, marked as that account's |
 | Signed out in another tab | This tab goes to Welcome too | That account's edit is dropped here |
 | Delete account | Welcome | Everything, files first |

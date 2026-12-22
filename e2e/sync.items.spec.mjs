@@ -176,3 +176,16 @@ test("signing out with a walk that can't reach the account names it; signed in a
   await me(page);
   await expect(seen(page, "Esplanade Sunset Loop")).toBeVisible();
 });
+
+test("a guest's photos stay the guest's in a browser where an old account's walks are still kept", async ({ browser }) => {
+  const { page } = await phone(browser, await socialDb(), null);
+  await page.goto("/");
+  await page.evaluate(() => {
+    localStorage.setItem("routable-guest-mode", "1");
+    localStorage.setItem("routable-profile", JSON.stringify({ owner: "acct-old", name: "You", completions: [] }));
+    localStorage.setItem("routable.walkPhotos.v1", JSON.stringify({ w: { title: "Guest's own", shots: [{ photo: "data:image/gif;base64,R0lGODlhAQABAAAAACw=", at: "2026-12-20T10:00:00Z", run: "r" }] } }));
+  });
+  await page.goto("/");
+  await expect(nav(page, "Me")).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.includes("walkPhotos")))).toEqual(["routable.walkPhotos.v1"]);
+});

@@ -21,7 +21,12 @@ git push origin HEAD:main
 
 **Go back:** `npx wrangler@4 rollback <version id>`. Live now: `6830c9c8-4ae2-4697-890d-f8d96ccffeb0`. The one before: `02502c7d-8803-43e3-9769-1b8a4ea98195`. The next push publishes again, so revert the commit too.
 
-**This branch, `feat/foundation`:** no database change is needed first. Going back loses nothing: the storage keys are the same, and the old version keeps fields it doesn't know. One blemish: a walk ended early on the new version shows on the old one as a "0 mi route", because the old one has no such thing.
+**This branch, `feat/foundation`:** no database change is needed first. Going back loses nothing, but the old version **won't show** two things until you go forward again:
+
+- **Photos and finds from the way, recent searches and "walking with" of people who are signed in.** The new version keeps them per account, under keys the old one doesn't read. They stay in the browser. Delete my walk history on the old version doesn't reach them.
+- **A copy set aside for another account in the same browser.** It waits there for that person.
+
+A walk ended early on the new version shows on the old one as a "0 mi route", because the old one has no such thing. So prefer a fix over going back, unless the app doesn't open.
 
 ## The database: three changes wait
 

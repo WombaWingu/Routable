@@ -2,6 +2,8 @@
 
 **One function answers "is it open?":** `atArrival(hours, when, plusMin)` in `lib/availability.mjs`. The list, the walk page, Right now, directions and the recommender all read it. Don't compare hours anywhere else.
 
+**One exception, and it's a fault:** the "Open now" on a place suggested on a walk's page comes from `lib/suggest.mjs`, which checks the hours at your arrival. A place that opens in ten minutes, twelve minutes away, says "Open now". That file is generated from another project (`lib/suggest.ts`), so the fix belongs there.
+
 ```js
 atArrival(hours, when, 25)
 // → { state, openNow, closes }
@@ -33,6 +35,6 @@ Good now · Closes soon · A stop is closed · Hours unknown. On the way: "Its l
 2. Judge each stop at **its own** arrival in the walk: pass the minutes from setting off, stays included. `feat/recommend` checks every place as if you went straight there, so a third stop can be shut by the time you reach it. That fix is in its search, so it belongs to that branch (its note §6, item 7).
 3. Score is the model's business; hours aren't. Use them as a limit, and show `closes-soon` to the person instead of quietly lowering a score.
 4. Return the arrival minutes you assumed. The page shows the same ones.
-5. Whoever calls passes `when`. Nothing in `lib/` reads the clock, so the same question always has the same answer.
+5. Whoever calls passes `when`. `atArrival` never reads the clock (`walkAvailability` does only if you leave `when` out), so the same question always has the same answer.
 
 Tests: `lib/availability`, `what-now`, `plan-day`; `e2e/hours`.

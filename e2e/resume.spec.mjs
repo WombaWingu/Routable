@@ -37,6 +37,24 @@ test("a suggested walk (Pick a place) in progress comes back after a reload, and
   expect((await session(page)).walk.title).toBe(title);
 });
 
+test("a premade walk in progress is offered back at once, while the list of walks is still on its way", async ({ page }) => {
+  await page.goto("/?walk=esplanade-sunset-loop");
+  const stop2 = await walkToStop2(page);
+  let answer;
+  const late = new Promise(done => { answer = done; });
+  await page.route("**/routes.json", async route => { await late; await route.continue(); });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Resume walk" }).click({ timeout: 5000 });
+  await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible();
+  const came = page.waitForResponse("**/routes.json");
+  answer();
+  await (await came).finished(); // the list came, behind the walk
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("button", { name: "I’m here" })).toBeVisible(); // and the walk goes on where it was
+  await expect(page.getByText(stop2).first()).toBeAttached();
+  expect(await session(page)).toMatchObject({ walkId: "esplanade-sunset-loop", step: 1 });
+});
+
 const SHARE = "8a6f0c2e-1b7d-4c55-9a3e-2f4d6b8c0e11";
 const share = { id: SHARE, title: "Harbor afternoon", area: "Downtown", minutes: 25,
   stops: [{ placeId: "ChIJszVjRqJw44kR4cN4jvmDeEg", name: "Long Wharf", point: [42.3601, -71.0505] },

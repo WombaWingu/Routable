@@ -358,12 +358,10 @@ test.describe("the account's session answers after something was opened", () => 
 
   test("nothing of another account's comes along", async ({ page }) => {
     const { answer } = await asGuest(page, "/", { profile: { owner: "acct-2", customWalks: [{ ...harbor, title: "Pier loop" }] } });
-    await page.getByRole("button", { name: /^Pier loop Your walk/ }).click();
-    await page.getByRole("button", { name: "Modify" }).click();
-    await expect(page.getByLabel("Walk name")).toHaveValue(/Pier loop/);
+    await expect(page.locator(".route-card").first()).toBeVisible();
+    await expect(page.locator("main.app")).not.toContainText("Pier loop"); // not before the answer (it was, until 22 Dec)
     await answer();
     await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
-    await expect(page.getByLabel("Walk name")).toHaveCount(0);
     await expect(page.locator("main.app")).not.toContainText("Pier loop");
   });
 

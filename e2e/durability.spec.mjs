@@ -207,6 +207,23 @@ test("signing out with a walk the account doesn't have names it, and keeps it un
   expect(inAccount(sb)).toEqual(["ended_early"]);
 });
 
+test("signing out names a comment that never went, and keeps the walk another tab was on", async ({ page }) => {
+  const sb = await account(page);
+  await page.goto("/");
+  await settings(page);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("routable-synced:acct-1"))).not.toBeNull(); // the account has answered
+  await page.evaluate(() => {
+    localStorage.setItem("routable.unsent.v1", JSON.stringify({ "share:s-1:acct-1": { draft: "", items: [{ id: "c-1", body: "See you there", created_at: "2026-12-20T10:00:00Z" }] } }));
+    localStorage.setItem("routable.walkSession.v1.acct-1", JSON.stringify({ walkId: "esplanade-sunset-loop", step: 2, arrived: false, skipped: [], at: Date.now(),
+      run: { activityId: "00000000-0000-4000-8000-0000000000aa", startedAt: new Date().toISOString() } }));
+  });
+  await button(page, "Sign out").click();
+  await expect(page.getByText("Your latest changes haven’t reached your account yet, so signing out now would remove them from this browser.")).toBeVisible();
+  await expect.poll(() => inAccount(sb), { timeout: 8000 }).toEqual(["ended_early"]); // the other tab's walk, as far as it went
+  await button(page, "Sign out and remove them").click();
+  await expect(page.getByText("Signed out.", { exact: true })).toBeVisible();
+});
+
 test("photos are only in this browser, so signing out offers to save them first", async ({ page }) => {
   await account(page);
   await page.goto("/");
@@ -250,6 +267,73 @@ test("the next account in this browser sees nothing of the last one's, whose uns
   await signIn(page, fakeUser("acct-1"));
   await page.goto("/");
   await expect.poll(() => inAccount(again), { timeout: 8000 }).toEqual(["ended_early"]);
+});
+
+// Someone's session ended here by itself, or they signed out on a version that left their copy behind: whoever comes next
+// must see none of it, from the first moment, whether or not their own account has answered.
+const LEFT = { owner: "acct-1", completions: [{ id: "a-1", walkId: "cannoli-showdown", title: "Their private walk", area: "North End", category: "Food",
+  path: [], stops: 3, miles: 1.1, minutes: 50, completedAt: "2026-12-10T15:00:00.000Z" }], lists: [{ id: "l-1", name: "Their list", walkIds: ["cannoli-showdown"] }] };
+const openMe = page => page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
+const back = async page => { // the first account signs in here again
+  const again = await fakeSupabase(page, { account: fakeUser("acct-1") });
+  await signIn(page, fakeUser("acct-1"));
+  await page.goto("/");
+  return again;
+};
+const titles = (sb, id) => (sb.db.profile_state.filter(row => row.user_id === id).at(-1)?.data.completions ?? []).map(item => item.title);
+
+test("signed in where someone else's walks are still kept, before the account answers: none of theirs shows, yours stay yours, and signing out leaves theirs", async ({ page }) => {
+  const sb = await account(page, "acct-2");
+  let answers = false;
+  await page.route(/\/rest\/v1\/profile_state/, route => answers || route.request().method() !== "GET" ? route.fallback() : route.abort("internetdisconnected"));
+  await page.evaluate(left => localStorage.setItem("routable-profile", JSON.stringify(left)), LEFT);
+  await page.goto("/");
+  await openMe(page);
+  await page.waitForTimeout(1000);
+  await expect(page.locator(".profile-page").getByText("Their private walk")).toHaveCount(0);
+  await expect(page.getByText("Their list")).toHaveCount(0);
+  // yours, walked before the account answered
+  await start(page, { stops: 0 });
+  await finish(page);
+  await button(page, "Done").click();
+  expect((await walks(page)).map(walk => walk.title)).toEqual(["Esplanade Sunset Loop"]);
+  answers = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => titles(sb, "acct-2"), { timeout: 15_000 }).toEqual(["Esplanade Sunset Loop"]);
+  await settings(page);
+  await button(page, "Sign out").click();
+  await expect(page.getByText("Signed out. Your walks are in your account.")).toBeVisible({ timeout: 10_000 });
+  // and theirs are there when they're back, without yours
+  const again = await back(page);
+  await expect.poll(() => titles(again, "acct-1"), { timeout: 10_000 }).toEqual(["Their private walk"]);
+});
+
+test("your own walks still show when your account is slow to answer and you go on without it", async ({ page }) => {
+  await account(page);
+  await page.evaluate(([key, left]) => {
+    localStorage.setItem("routable-profile", JSON.stringify(left));
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), expires_at: 1 }));
+  }, [authKey, LEFT]);
+  await page.route(/\/auth\/v1\//, () => {}); // never answers
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the walks" }).click({ timeout: 10_000 });
+  await openMe(page);
+  await expect(page.locator(".profile-page").getByText("Their private walk").first()).toBeVisible();
+});
+
+test("going on as a guest where someone's account walks are still kept: none of theirs shows, and a guest's walk isn't put with them", async ({ page }) => {
+  await fakeSupabase(page);
+  await page.goto("/");
+  await page.evaluate(left => { localStorage.setItem("routable-profile", JSON.stringify(left)); localStorage.setItem("routable-guest-mode", "1"); }, LEFT);
+  await page.goto("/");
+  await openMe(page);
+  await page.waitForTimeout(500);
+  await expect(page.locator(".profile-page").getByText("Their private walk")).toHaveCount(0);
+  await start(page, { stops: 0 });
+  await finish(page);
+  await button(page, "Done").click();
+  expect((await walks(page)).map(walk => walk.title)).toEqual(["Esplanade Sunset Loop"]);
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem("routable-kept:acct-1"))).completions.map(walk => walk.title)).toEqual(["Their private walk"]);
 });
 
 test("opened with no signal, the account's walks arrive once it's back, with nothing to tap", async ({ page }) => {

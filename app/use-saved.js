@@ -10,7 +10,7 @@ import { analytics } from "../lib/analytics.mjs";
 import { itemSyncOn } from "../lib/features.mjs";
 import { addGuestWalks, claimPreview, guestSession, GUEST_SESSION } from "../lib/guest-claim.mjs";
 import { moveNamespace } from "../lib/item-store.mjs";
-import { clearPerson, forgetMemories, loadMark, photosHere, saveMark, setAside, setOwner, takeBack, takeGuestThings } from "../lib/own-storage.mjs";
+import { clearPerson, forgetMemories, loadMark, photosHere, saveMark, sessionHere, setAside, setOwner, takeBack, takeGuestThings } from "../lib/own-storage.mjs";
 import { emptyProfile, loadProfile, saveProfile, storedOwner, withCompletion } from "../lib/profile-store.mjs";
 import { accountMark, deleteHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, remoteShape, sameProfile, unsavedIn, withRetries } from "../lib/profile-sync.mjs";
 import { roomy } from "../lib/roomy-storage.mjs";
@@ -19,11 +19,20 @@ import { backToProfile, createSaved } from "../lib/saved.mjs";
 const within = (promise, ms) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error("Took too long.")), ms))]);
 const SIGN_OUT_WAIT = 4000; // what isn't in the account by then is asked about, never dropped
 
-/** Whose photos, finds and searches these are, before anything reads them (lib/own-storage.mjs). */
+/**
+ * Whose things these are, before anything reads them (lib/own-storage.mjs). joins: the one shared copy of the walks too
+ * ("rows"). Another account's is set aside before any of it shows or is added to: this person is another account, or a
+ * guest where that account's session is gone. While its session is still here, a guest's view is its own owner waiting for
+ * a weak signal, and keeps showing their walks.
+ */
 function openOwnThings(userId, { joins }) {
-  const last = storedOwner(); // the account whose copy this browser holds, from before each had its own
-  if (last) takeGuestThings(last);
-  else if (userId && joins) takeGuestThings(userId);
+  let last = storedOwner(); // the account whose copy this browser holds, from before each had its own
+  if (last && (joins || last === userId)) takeGuestThings(last); // one record each: a guest's own stay with the guest
+  if (joins && last && last !== (userId ?? sessionHere())) {
+    const earlier = takeBack(last);
+    setAside(last, earlier ? mergeProfiles(loadProfile(), earlier.profile) : loadProfile());
+    last = null;
+  } else if (!last && userId && joins) takeGuestThings(userId);
   setOwner(userId ?? (joins ? last : null));
 }
 
@@ -48,10 +57,11 @@ function useRows({ client, userId, guestName, sessionEnded = false }) {
       if (saveProfile(stored)) back.clear();
     }
     const kept = userId ? takeBack(userId) : null; // set aside when someone else signed in here
-    if (kept && (!stored.owner || stored.owner === userId)) {
+    if (kept) {
       stored = mergeProfiles(stored, kept.profile);
       if (saveProfile(stored)) kept.clear();
     }
+    if (userId) stored = { ...stored, owner: userId }; // from the first moment: a guest's walks are this account's now, and stay so if it never answers
     setProfile(guestName === null ? stored : { ...stored, name: guestName }); // browser-only, so after the first render
     setLoaded(true);
   }, [guestName, userId]);
@@ -78,17 +88,7 @@ function useRows({ client, userId, guestName, sessionEnded = false }) {
       if (!active) return;
       inAccount(accountMark(result));
       if (!historySynced) {
-        // A browser that last held someone else's history starts from this account's instead of mixing the two (theirs is
-        // set aside for them); a guest's walks (no owner yet) join the first account that signs in. The merged profile goes up next.
-        const before = latest.current;
-        if (before.owner && before.owner !== userId) {
-          setAside(before.owner, before);
-          const kept = takeBack(userId); // and what was set aside for this account, the last time someone else signed in here
-          const own = { ...emptyProfile(), ...result, owner: userId }; // nothing of the last person's, their name included
-          const next = kept ? { ...mergeProfiles(own, kept.profile), owner: userId } : own;
-          if (kept && saveProfile(next)) kept.clear();
-          setProfile(next);
-        } else setProfile(old => ({ ...mergeProfiles(old, result ?? {}), owner: userId }));
+        setProfile(old => ({ ...mergeProfiles(old, result ?? {}), owner: userId })); // it goes up next
         setHistorySynced(true);
         return;
       }
@@ -143,7 +143,6 @@ function useRows({ client, userId, guestName, sessionEnded = false }) {
     /** Signing out: one more try, then what the account still doesn't have ({ walks: titles, others: how many }). */
     async unsaved() {
       const mine = latest.current;
-      if (mine.owner && mine.owner !== userId) return { walks: [], others: 0 }; // another account's copy, never this one's to save
       if (!hasHistory(mine)) return { walks: [], others: 0 };
       try { inAccount(accountMark(await within(pushProfile(client, userId, mine), SIGN_OUT_WAIT))); } catch { return unsavedIn(mine, loadMark(userId)); }
       return { walks: [], others: 0 }; // it's all there now

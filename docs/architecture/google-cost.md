@@ -10,7 +10,7 @@ Prices read from Google's list on 22 December 2026. **Everything below is an est
 | Photo | `photos` | $7 | 1,000 | List cards (12 at most per load), place pages |
 | Nearby search | `nearby` | $32 | 5,000 | "Search this area", and building a walk; 4 at most per tap |
 | Autocomplete | `autocomplete` | $2.83 | 10,000 | Typing in search |
-| Directions | `routes` | $5 | 10,000 | A walk's legs, and New directions, once per tap |
+| Directions | `routes` | $5 | 10,000 | A walk's legs, and New directions, once per tap. A leg that failed is asked for once more each time the signal comes back |
 
 A details call is billed at the dearest field it asks for. Reviews make ours $25; without reviews and the summary it would be $20.
 

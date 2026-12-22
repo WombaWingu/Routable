@@ -13,7 +13,7 @@
 | Hearts, planned days, lists, hidden picks, forgotten tastes, ranking | Browser, then account | Row mode: newest per kind. Item mode: per item, and list members one by one | Where they're shown | Kept, sent later | Yes, signed in |
 | Your own and logged walks | Browser and account (`activities`, `activity_stops`) | The account | Delete this walk | Making one works; logging one needs a signal | Yes, signed in |
 | Photos on a logged walk | Account (`activity-photos`, private) | The account | With the walk | No | Yes, signed in |
-| Photos and color finds on the way | **Browser only** | This browser | Photo page; Delete my walk history | Works | **No.** Settings and sign-out say so |
+| Photos and color finds on the way | **Browser only** | This browser | Photo page; Delete my walk history | Works | **No.** The location page in Settings and the sign-out step say so |
 | Your Boston, replay | Nowhere: worked out from the walks each time | – | – | Works from what's here | Same walks, same picture (bar the photos) |
 | Name, username, picture | Account (`profiles`, `profile-avatars`) | The account | Delete account | Reading only | Yes |
 | Friends, blocks | Account | The database | Remove, unblock | No | Yes |
@@ -32,8 +32,8 @@ A guest has the browser half. Starting, saving and logging also write under a ra
 | 3 | A delete that didn't reach the account isn't shown as done, and a deleted walk never comes back from another device | `e2e/save-delete`, `lib/profile-sync`, `supabase/tests/interleave` (90 orders of events per case) |
 | 4 | Two devices changing different things keep both changes | `supabase/tests/saved`, `interleave`, `supabase/pg17` (two real connections) |
 | 5 | Retrying a save never makes a second copy | `supabase/tests/profile-items`, `e2e/save-delete` |
-| 6 | Nothing of one account shows to, or is sent by, another account or guest in the same browser | `e2e/accounts`, `e2e/sync.items`, `supabase/tests/access-matrix` |
-| 7 | A guest's walks go to an account only when the person says so (item mode), and stay put if the hand-over fails | `lib/guest-claim`, `e2e/sync.items` |
+| 6 | Nothing of one account shows to, is sent by, or is deleted by another account or guest in the same browser. Its copy is set aside before the next person's planner shows anything | `e2e/durability` ("still kept here"), `e2e/accounts`, `e2e/sync.items`, `lib/own-storage`, `supabase/tests/access-matrix` |
+| 7 | A guest's walks stay put if the hand-over to an account fails. Item mode asks first, unless the account is empty: then they're added and it says so. Row mode adds them without asking | `lib/guest-claim`, `e2e/sync.items` |
 | 8 | Delete my walk history removes the server's rows, uploaded files and shares, and a phone that was offline applies it when it's back | `supabase/tests/hardening`, `profile-items`, `e2e/sync.items` |
 | 9 | "Saved" is said only for what's saved where it says | `e2e/save-delete`, `lib/save-outing` |
 | 10 | A full or blocked browser never stops a walk; what's only in memory is said | `lib/roomy-storage`, `e2e/durability` |
@@ -51,5 +51,8 @@ A guest has the browser half. Starting, saving and logging also write under a ra
 2. **Safari may clear a site's storage after 7 days without a visit.** Guests in Safari are told. An account is the fix.
 3. **Two tabs walking at once** share one walk in progress: the last one to move wins. Rare, and both walks' finishes are kept.
 4. **Log a past walk** needs a signal, and its half-filled form goes with the tab.
-5. **Row mode, after a session ends by itself:** choosing to go on as a guest in that browser still shows that account's walks. Signing out properly clears them.
-6. **Free Supabase projects have no backups we can restore.** See the backup step in [deploy-and-rollback.md](deploy-and-rollback.md).
+5. **On a weak signal, before the session answers,** the guest view shows the walks of the account whose session this browser holds. They're that person's own. Once the session is gone, they're set aside.
+6. **Settings says "your walks are on every phone you sign in on"** without saying that photos from the way aren't. The words are for the founder to choose.
+7. **Signing out drops an edit left open and a comment half typed**, without a question. A comment or a change that was sent and never arrived is named.
+8. **Row mode keeps the last 500 deletions.** Past that, a phone that's been away since could bring one back.
+9. **Free Supabase projects have no backups we can restore.** See the backup step in [deploy-and-rollback.md](deploy-and-rollback.md).

@@ -11,7 +11,8 @@ ontheway keeps working on a page that's already open. **It can't be opened from 
 
 ## Rules
 
-- Nothing waits forever. A save gives up asking after 8 s and keeps the walk here; the session after 5 s; directions show the next stop at once and fill in.
+- **What you're doing never waits for the network.** A save to the account is cancelled after 8 s and tried three times, about 35 s in all; then it says it couldn't reach the account and offers Try again. The session is given 5 s. Directions show the next stop at once and fill in. A walk in progress is offered back without waiting for the walk list.
+- The walk list itself has no limit of its own: on a signal that hangs, it says it's loading until the browser gives up.
 - Something that failed can be tried again where it failed.
 - A walk in progress is never replaced without asking, or without keeping what was walked.
 - Words you typed (a comment, half a message, a change to a shared walk) stay in the browser until sent. After an hour they wait for you to press Send.

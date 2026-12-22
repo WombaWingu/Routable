@@ -212,7 +212,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
         <Row icon="download" label="Download my walks" note="History, lists and plans, without photos" disabled={Boolean(busy)}
           onClick={() => run("download", "data", onDownload, "Couldn’t make the download. Try again.")}/>
         {hasHistory && (clearing
-          ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk and planned day ${signedIn ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). ${signedIn ? "Walks you shared stop showing for everyone. " : ""}${usageBuild ? "It also deletes the usage data sent about you so far. " : ""}It can’t be undone.`}
+          ? <ConfirmStep text={`This deletes every finished walk, favorite, ranking, saved walk, list, event you added and planned day ${signedIn ? "from your account and this browser" : "from this browser"}, and removes your walk photos from ontheway (not from your camera roll). ${signedIn ? "Walks you shared stop showing for everyone. " : ""}${usageBuild ? "It also deletes the usage data sent about you so far. " : ""}It can’t be undone.`}
               action="Delete my walk history" home={clearButton} onCancel={() => setClearing(false)}
               onConfirm={() => { setClearing(false); run("history", "data", onDeleteHistory, "Couldn’t delete your history. Try again."); }}/>
           : <span ref={node => { clearButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="trash" label="Delete my walk history" disabled={Boolean(busy)} onClick={() => {

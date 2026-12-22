@@ -1297,9 +1297,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const resumable = ended && !endedGone && walk?.id === ended.walkId && step === null && view === "detail" && clock - ended.at < RESUME_MS ? ended : null;
   const lastReached = resumable ? walk.stops[reached(resumable).at(-1)]?.name ?? null : null;
   const finishRecord = complete ? profile.completions.find(item => item.id === finishId) ?? null : null;
-  // A walk that isn't in the catalogue or your walks (a suggestion, a friend's link) is kept whole, so it can come back
-  const keptWith = item => catalogWalks.some(other => other.id === item.id) || customWalks.some(other => other.id === item.id)
-    ? {} : { walk: sessionWalk(item) };
+  // Kept whole, so it comes back at once: before the premade walks have loaded, or for one in no list (a suggestion, a
+  // friend's link). Your own are in this browser anyway.
+  const keptWith = item => customWalks.some(other => other.id === item.id) ? {} : { walk: sessionWalk(item) };
   const sessionNow = () => ({ walkId: walk.id, step, arrived, skipped, run: walkRun.current, at: Date.now(), origin: walkOrigin.current, ...keptWith(walk) });
   // what was made on this time through a walk: its photos and its finds
   const madeOn = (item, run) => !run ? 0 : shotsFor(loadWalkPhotos(), item.id, run.activityId).length
@@ -1318,9 +1318,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     return milestoneFor({ count: earlier.length + 1, added: newAreas(record, earlier, allWalks) });
   };
   // An ended or interrupted walk makes way (another starts, this one starts over, or you sign out): never dropped unseen.
-  function keepLeftBehind(reason) {
-    const item = ended && !ended.kept ? allWalks.find(other => other.id === ended.walkId) ?? (ended.walk ? restoredWalk(ended.walk) : null) : null;
-    if (item && ended.step < item.stops.length) keepEnded(item, ended, reason);
+  function keepLeftBehind(reason, left = ended) {
+    const item = left && !left.kept ? allWalks.find(other => other.id === left.walkId) ?? (left.walk ? restoredWalk(left.walk) : null) : null;
+    if (item && left.step < item.stops.length) keepEnded(item, left, reason);
   }
   function endWalk() {
     const snapshot = sessionNow();
@@ -2364,9 +2364,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   async function leaveAccount({ anyway = false } = {}) {
     if (!anyway) {
       if (step != null) keepEnded(walk, sessionNow(), "user"); // a walk that's on is kept as far as it's gone; Stay signed in goes on with it
-      else keepLeftBehind("user");
+      else keepLeftBehind("user", loadWalkSession(sessionKey) ?? ended); // the one another tab is on, too
       await new Promise(done => setTimeout(done)); // that record is in the profile before it's compared with the account
       const left = await saved.unsaved(), photos = photosHere().length;
+      // a change to a shared walk, or a comment, that was sent and never got there
+      left.others += keptOf("walk", userId).length + ["talk", "share"].flatMap(kind => keptOf(kind, userId)).filter(([, words]) => words.items?.length).length;
       if (left.walks.length || left.others || photos) return { ...left, photos, offline: navigator.onLine === false };
     }
     await onSignOut({ said: anyway ? "Signed out." : "Signed out. Your walks are in your account." });
