@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Logo, Opening, openingDrawn } from "./logo";
 import { WelcomeScene } from "./welcome-scene";
-import { hasStoredProfile, storedOwner } from "../lib/profile-store.mjs";
+import { hasAccountCopy, hasStoredProfile } from "../lib/profile-store.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { normalUsername, usernameAvailable } from "../lib/social.mjs";
 import { shareIdFromSearch, walkIdFromSearch } from "../lib/share-link.mjs";
@@ -124,7 +124,7 @@ export function AuthGate({ children }) {
           if (usedBy.current.has(answeredFor.current)) loadLink.current = null; // the planner that opened it stays
         }
         // (at load, only the copy of an account's walks still kept here says there was one)
-        if (!account && event === "SIGNED_OUT" && (accountOpen.current || (guestPreference() === "0" && storedOwner()))) {
+        if (!account && event === "SIGNED_OUT" && (accountOpen.current || (guestPreference() === "0" && hasAccountCopy()))) {
           const asked = Date.now() - Number(readLeft()) < 60_000; // here, or in another tab
           if (!asked && walkOn.current) { setSessionEnded(true); return; }
           if (!asked) { sessionOver(); setReady(true); return; }

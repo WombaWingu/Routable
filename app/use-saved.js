@@ -190,9 +190,10 @@ function useItems({ client, userId, guestName, sessionEnded = false, openedAsGue
   });
   useSyncExternalStore(saved.subscribe, saved.version, saved.version);
   useEffect(() => {
+    if (!userId) saved.store.setMeta({}); // a guest's first visit leaves its mark, so the next one skips Welcome (auth-gate.jsx)
     void saved.start();
     return () => { void saved.stop(); };
-  }, [saved]);
+  }, [saved, userId]);
 
   const claiming = Boolean(userId && saved.ready() && saved.guestLeft());
   const add = async () => {

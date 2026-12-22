@@ -65,6 +65,7 @@ import { completionFor, guestDisplayName, toggleFavorite } from "../lib/profile-
 import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "../lib/profile-avatar.mjs";
 import { nearestArea, withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
 import { endedAs, endedEarly, endPanel, keepable, reached, walkRecord } from "../lib/walk-record.mjs";
+import { nameAfter, nameFromEnds } from "../lib/walk-name.mjs";
 import { loadWalkSession, restoredWalk, RESUME_MS, saveWalkSession, sessionWalk, walkSessionKey } from "../lib/walk-session.mjs";
 import { eventsOn, feedOn, lobbiesOn, navCameraOn, recommenderOn, socialOn } from "../lib/features.mjs";
 import { acceptInvite, createLobby, isRefused, leaveLobby, loadLobby, loadMyLobbies, loadPeople, lobbyError, lobbyKey, lobbyStops, mergeWalk, placesFromLobby, remoteChange, removePerson, saveLate, saveLobby, saveOutcome, subscribeLobby, walkedLobby } from "../lib/lobby.mjs";
@@ -762,7 +763,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (token !== buildToken.current) return; // you went elsewhere while it built: don't pull you back
     // Named after where it goes, so Profile isn't a column of "From …". straightEstimate: time it the way its
     // suggestion card did, so the card's minutes and the walk page's agree.
-    const walk = { ...built, id: `preview:${crypto.randomUUID()}`, title: `${stops[0].name} to ${stops.at(-1).name}`, area: "Suggested for you",
+    const walk = { ...built, id: `preview:${crypto.randomUUID()}`, title: nameFromEnds(stops), area: "Suggested for you",
       category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops, straightEstimate: true,
       ...(startWhen && { afterEventAt: startWhen.toISOString() }), ...meta }; // its hours are judged when the event lets out
     walkOrigin.current = origin; // its own, never the walk opened before it (P3-8)
@@ -1912,9 +1913,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const addPlaceRef = useRef(addPlace);
   addPlaceRef.current = addPlace;
 
+  // a walk called after its ends stays called after them (lib/walk-name.mjs)
+  const rename = next => setDraftTitle(nameAfter(draftTitle, [...editHistory.map(edit => edit.places), draftPlaces], next));
+
   // Every edit can be undone, one step at a time; the message says what the last change was.
   function changeDraft(next, message) {
     setEditHistory(history => [...history.slice(-19), { places: draftPlaces, message }]);
+    rename(next);
     setDraftPlaces(next);
   }
 
@@ -1952,6 +1957,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   function undoEdit() {
     const last = editHistory.at(-1);
     if (!last) return;
+    rename(last.places);
     setDraftPlaces(last.places);
     setEditHistory(history => history.slice(0, -1));
   }
@@ -2273,7 +2279,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       const last = walk.stops.at(-1);
       startEditing([last, ...withDetails(extra)].map(asPlace), `After ${walk.title}`, `Continue from ${last.name}`);
     } else {
-      startEditing(walk.stops.map(asPlace), `${walk.title}, your version`, `Modifying ${walk.title}`);
+      // a suggestion isn't kept anywhere yet, so there's no other version of it
+      startEditing(walk.stops.map(asPlace), walk.id === previewWalk?.id ? walk.title : `${walk.title}, your version`, `Modifying ${walk.title}`);
     }
   }
 
@@ -2326,7 +2333,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const stops = draftPlaces.map(place => ({
       id: place.osm_id, placeId: place.placeId ?? null, name: place.name, point: [Number(place.latitude), Number(place.longitude)],
       address: place.address || [place.tags?.["addr:housenumber"], place.tags?.["addr:street"]].filter(Boolean).join(" "),
-      note: place.tags?.description || "A stop on your custom walk.",
+      // a walk planned with friends carries only names and places; what we know of a stop comes back here
+      note: place.tags?.description || suggestData.places.find(known => known.placeId === place.placeId)?.note || "A stop on your custom walk.",
     }));
     setBuilding(true);
     setRouteError("");
@@ -2814,7 +2822,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onEditing={socialOn ? async (person, allowed) => { await setEditing(client, lobby.id, person.user_id, allowed); reloadPeople(); } : null}/>}
     {talkOpen && lobby && <WalkTalk client={client} talk={talk} lobby={lobby} stops={draftPlaces} people={lobbyPeople} me={lobbyMe} canEdit={canEditLobby}
       search={{ nearby: draftNearby, places: suggestData.places, canSearchGoogle: googleMapsConfigured, resolve: placeToSuggest }}
-      beforeDecide={flushLobby} onBlock={signedIn ? blockFromTalk : null} onDecide={row => { if (Number(row?.version) > Number(lobbyRef.current?.version)) takeIn(row); }}
+      beforeDecide={flushLobby} onBlock={signedIn ? blockFromTalk : null} onDecide={row => {
+        const before = lobbyRef.current;
+        if (!(Number(row?.version) > Number(before?.version))) return;
+        takeIn(row);
+        // whoever adds the place renames the walk, so two phones never both do
+        setDraftTitle(title => nameAfter(title, [placesFromLobby(before)], placesFromLobby(row)));
+      }}
       onPlace={place => setPlaceProfile({ placeId: place.placeId, fallback: { name: place.name, point: place.point, address: "" } })} onClose={() => setTalkOpen(false)}/>}
     {joinToken && <JoinSheet client={client} token={joinToken} session={lobbySession} onClose={() => setJoinToken(null)}
       onJoined={openLobby}/>}

@@ -20,6 +20,24 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ## Operations
 
+### Op 90 · 2026-12-22 · One outing, tested end to end with every beta switch on
+
+**Asked** (the convergence brief, §13): follow one person from the first question to the last delete, across everything that was built apart, and then with every step interrupted. The point is the faults between the pieces, not in them.
+
+**What changed:** `e2e/whole-journey.items.spec.mjs`, two journeys over the real migrations. The first walks the brief's 23 steps: a guest's likes, a suggested walk, a change, an account, a second device, a friend's suggestion, a lost location, a photo with no signal, a reload, a skipped stop, the finish, Your Boston, the replay, sharing, taking it back, and a delete that stays deleted on a device that was away. The second does it badly: double taps, reloads mid-walk, a sign-up that fails, late answers, a delete with no signal. The suite's "items" build now has all three switches on, as the beta would. `e2e/social-db.mjs` can now start as a guest who signs up.
+
+**Found by them, and fixed:**
+
+- **With item saving on, the app forgot a guest.** Someone who came by a walk link, started walking and reloaded got Welcome, with no sign of their walk. "Have you been here?" looked only for the old storage key. The same question decided whether someone whose session had run out is told so. Production isn't affected: it still uses the old key. The day item saving went on, it would have been. Three tests (`e2e/coming-back.items.spec.mjs`), all failing before.
+- **A double tap on Start walk also said "I'm here".** The new button appears under the same thumb. It now takes no tap for its first 350 ms (CSS, so keys and screen readers aren't held up). This one is in production today.
+- **A walk named after its ends kept the old name** when a friend's place became the last stop. Such a name now follows the walk; a typed one never changes (`lib/walk-name.mjs`). A changed suggestion is no longer called "your version": there's no other one.
+- A walk planned with friends lost what we know about each stop: every line read "A stop on your custom walk."
+- With no signal, the map key covered the message saying so.
+
+**Looked like a fault and wasn't:** the walk seeming to vanish after Resume (the picture was of the test's second device), and one walk saved twice (two clicks in the same instant from a script; a real double tap saves one).
+
+**Not covered:** Google's own map, Supabase's own sign-in and storage, a real phone. **Not deployed.**
+
 ### Op 89 · 2026-12-22 · Walk photos can be kept in the account (switched off)
 
 **Asked** (the convergence brief, §7): photos taken on a walk live only in the browser that took them. Map every kind of picture, say what's lost, and build lasting storage, without ever sending a private photo nobody agreed to.

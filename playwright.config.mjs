@@ -39,7 +39,7 @@ export default defineConfig({
     { name: "picks", testMatch: /recommender\.spec/, use: { baseURL: `http://localhost:${PORT + 5}` } },
   ],
   webServer: [server(PORT, ".next-e2e", LIVE), server(USAGE_PORT, ".next-e2e-usage", { ...LIVE, NEXT_PUBLIC_ANALYTICS: "on" }),
-    server(PORT + 2, ".next-e2e-social", LIVE), server(PORT + 3, ".next-e2e-items", { ...LIVE, NEXT_PUBLIC_ITEM_SYNC: "on", NEXT_PUBLIC_KEEP_PHOTOS: "on" }),
+    server(PORT + 2, ".next-e2e-social", LIVE), server(PORT + 3, ".next-e2e-items", { ...LIVE, NEXT_PUBLIC_ITEM_SYNC: "on", NEXT_PUBLIC_KEEP_PHOTOS: "on", NEXT_PUBLIC_RECOMMENDER: "on" }),
     server(PORT + 4, ".next-e2e-map", { ...LIVE, NEXT_PUBLIC_GOOGLE_MODE: "live", NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "not-a-real-key" }),
     server(PORT + 5, ".next-e2e-picks", { ...LIVE, NEXT_PUBLIC_RECOMMENDER: "on" })],
 });

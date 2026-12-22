@@ -529,10 +529,10 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
         {nextStop && endButton}
         {nextStop
           // a long name would cut off mid-word; the Next line above already names it
-          ? <button type="button" className="plan-primary" aria-label={`Walk to ${nextStop.name}`} onClick={onAdvance}>
+          ? <button type="button" className="plan-primary is-under-thumb" aria-label={`Walk to ${nextStop.name}`} onClick={onAdvance}>
               {nextStop.name.length > 18 ? "Walk to next stop" : `Walk to ${nextStop.name}`}</button>
           // the one tap that saves the walk: its own words and mark, never the same button as every Here
-          : <button type="button" className="plan-primary is-finish" onClick={onAdvance}>
+          : <button type="button" className="plan-primary is-finish is-under-thumb" onClick={onAdvance}>
               <Icon name="check" size={18}/>Finish the walk</button>}
       </div>
     </div>}
@@ -558,7 +558,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
         : closedFirst
         ? <><button type="button" className="plan-secondary" onClick={onAdvance}>Start now</button>
             <button type="button" className="plan-primary" onClick={onPickDay}>Pick a day</button></>
-        : <button type="button" className="plan-primary" onClick={onAdvance}>
+        : <button type="button" className={walking ? "plan-primary is-under-thumb" : "plan-primary"} onClick={onAdvance}>
             {walking ? hereLabel(company) : onDeleteActivity ? "Walk it again" : "Start walk"}
           </button>}
     </div>}

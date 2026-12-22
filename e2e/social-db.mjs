@@ -36,6 +36,10 @@ function where(params, args) {
   return parts.length ? ` where ${parts.join(" and ")}` : "";
 }
 
+const GUEST = "00000000-0000-4000-9000-";
+let guests = 0;
+/** Whose request it is, by the session it carries. */
+const tokenOf = request => { try { return JSON.parse(Buffer.from(request.headers().authorization.split(".")[1], "base64url")).sub ?? null; } catch { return null; } };
 const PHOTO = readFileSync(new URL("../public/profile-avatars/swan-boats.png", import.meta.url)); // any picture: what's tested is who gets it
 
 export async function socialDb({ community = true } = {}) {
@@ -107,10 +111,12 @@ export async function socialDb({ community = true } = {}) {
   }
 
   /** Answer this page's requests as `id`. flags.offline: every request drops, as with no signal. flags.failWrites: only changes do.
-   *  flags.lateAnswer: the change is made at once and its answer comes that many ms later. */
-  async function open(page, id) {
+   *  flags.lateAnswer: the change is made at once and its answer comes that many ms later.
+   *  guest: nobody is signed in. The first save makes a guest id, as the app does; signing up or in makes them `id`. */
+  async function open(page, account, { guest = false } = {}) {
+    let id = guest ? null : account;
     const log = [], sent = [], flags = { offline: false, slow: 0, failWrites: false, lateAnswer: 0 };
-    await page.addInitScript(([key, session]) => {
+    if (!guest) await page.addInitScript(([key, session]) => {
       if (sessionStorage.getItem("seeded")) return;
       sessionStorage.setItem("seeded", "1");
       localStorage.setItem(key, session);
@@ -121,8 +127,17 @@ export async function socialDb({ community = true } = {}) {
       const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: body === undefined ? "" : JSON.stringify(body) });
       if (flags.offline || (flags.failWrites && method !== "GET" && path.startsWith("/rest/"))) return route.abort("internetdisconnected");
       if (flags.slow) await new Promise(done => setTimeout(done, flags.slow));
-      if (path === "/auth/v1/user") return json(200, fakeUser(id));
-      if (path === "/auth/v1/token") return json(200, sessionFor(fakeUser(id)));
+      const from = tokenOf(request), anonymous = who => who.startsWith(GUEST);
+      if (path === "/auth/v1/signup") {
+        if (JSON.parse(request.postData() || "{}").email) id = account;
+        else await db.query("insert into auth.users (id, is_anonymous) values ($1, true)", [id = `${GUEST}${String(++guests).padStart(12, "0")}`]);
+        return json(200, sessionFor(fakeUser(id, anonymous(id))));
+      }
+      if (path === "/auth/v1/user") return json(200, fakeUser(from ?? id, anonymous(from ?? id)));
+      if (path === "/auth/v1/token") {
+        if (url.searchParams.get("grant_type") === "password") id = account;
+        return json(200, sessionFor(fakeUser(id, anonymous(id))));
+      }
       if (path.startsWith("/auth/v1/")) return json(204);
       if (path.startsWith("/storage/v1/object/sign/") && method === "GET") return route.fulfill({ contentType: "image/png", body: PHOTO });
       if (path.startsWith("/storage/v1/object/sign/") && method === "POST") { // a link only for the files this account may read
@@ -146,11 +161,12 @@ export async function socialDb({ community = true } = {}) {
         } catch (error) { return json(400, { statusCode: "403", error: "Unauthorized", message: error.message }); }
       }
       if (path.startsWith("/storage/v1/")) return json(200, []);
+      const asked = from ?? id; // a guest's own token, while their walks move to the account
       const body = JSON.parse(request.postData() || "null"), name = path.replace(/^\/rest\/v1\/(rpc\/)?/, "");
       log.push({ method, path, body });
       try {
         const single = (request.headers().accept ?? "").includes("vnd.pgrst.object"), prefer = request.headers().prefer ?? "";
-        const [status, answer] = path.startsWith("/rest/v1/rpc/") ? await rpc(id, name, body) : await rest(id, name, { method, params: url.searchParams, body, single, prefer });
+        const [status, answer] = path.startsWith("/rest/v1/rpc/") ? await rpc(asked, name, body) : await rest(asked, name, { method, params: url.searchParams, body, single, prefer });
         if (flags.lateAnswer && method !== "GET") await new Promise(done => setTimeout(done, flags.lateAnswer));
         return await json(status, answer).catch(() => {}); // the page may have gone while it waited
       } catch (error) {

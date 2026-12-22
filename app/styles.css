@@ -328,6 +328,7 @@ h1 { font-size: var(--text-2xl); line-height: 1; }
 .map-key { z-index: 3; display: flex; align-items: center; gap: 8px; bottom: 22px; left: 12px; padding: 6px 10px; font-size: var(--text-xs); font-weight: 500; pointer-events: none; }
 .map-key > span { display: inline-block; height: 4px; width: 17px; border-radius: 8px; background: var(--route); box-shadow: 0 0 0 1.5px var(--route-casing); }
 .map-notice-action { min-height: 44px; margin: -12px 0 -12px 8px; }
+.map-panel:has(.map-notice) .map-key { display: none; } /* they share the corner, and what went wrong matters more */
 .map-notice { z-index: 3; right: 12px; bottom: 12px; max-width: calc(100% - 84px); padding: 8px 12px; font-size: var(--text-sm); } /* right of the map buttons, never over them */
 .attribution { position: absolute; z-index: 3; right: 0; bottom: 0; background: var(--glass); font-size: var(--text-xs); padding: 4px 8px; }
 
@@ -3165,3 +3166,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .usage-notice p { margin: 0; color: var(--ink); font-size: var(--text-md); line-height: 1.4; text-wrap: pretty; }
 .usage-notice-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 18px; border-bottom: 1px solid var(--line); }
 .usage-notice .inline-link { min-height: 44px; text-align: left; }
+/* Start walk, I'm here and Walk to … take each other's place: for a moment the new one takes no tap, so a double tap on Start
+   doesn't also say you've arrived. Keys and screen readers aren't held up. */
+@keyframes under-thumb { from, to { pointer-events: none; } }
+.is-under-thumb { animation: under-thumb 350ms; }
