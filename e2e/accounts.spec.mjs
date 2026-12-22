@@ -86,7 +86,7 @@ test("going on without an account that's slow to answer, and then it says no: yo
   await walkOn(page);
   await finish(page);
   const card = page.locator(".finish");
-  await expect(card.locator(".finish-saved")).toContainText("Saved on this phone");
+  await expect(card.locator(".finish-saved")).toContainText(ITEMS ? "Saved on this phone" : "Saved, and only this browser can open it");
   sb.flags.sessionOver = true;
   answer();
   await expect.poll(() => page.evaluate(key => localStorage.getItem(key), authKey)).toBeNull();
