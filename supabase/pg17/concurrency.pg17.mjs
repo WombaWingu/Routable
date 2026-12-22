@@ -238,3 +238,40 @@ test("the shared pools' overshoot, measured: (calls - 1) x what was left at wors
     assert.ok(natural >= 0 && natural <= (N - 1) * LEFT, `${pool.name}: ${natural}`);
   }
 });
+
+// ---------- looking after Community (20261222030000_moderation_workflow.sql) ----------
+/** A walk anyone can see, and people old enough for their reports to count. */
+async function reported(people) {
+  const [owner, ...rest] = await Promise.all(Array.from({ length: people + 1 }, () => newUser()));
+  await admin.query("update auth.users set created_at = now() - interval '9 days'");
+  await admin.query("update public.profiles set username = 'u' || left(replace(id::text, '-', ''), 12) where username is null");
+  await admin.query("update private.app_switches set is_on = true where name = 'community'");
+  const { rows: [{ id: walk }] } = await once(await connect(), owner, `insert into public.walk_shares (source_key, title, stops, audience) values ('k', 'Copley loop', $1, 'public') returning id`,
+    [JSON.stringify([{ name: "Copley Square", placeId: "p-copley", point: [42.3499, -71.0765] }])]);
+  const report = (c, who) => open(c, who, "insert into public.reports (reported_user, share_id, reason) values ($1, $2, 'spam')", [owner, walk]);
+  const hidden = async () => (await admin.query("select 1 from private.hidden_content where id = $1", [walk])).rows.length === 1;
+  return { walk, people: rest, report, hidden };
+}
+
+test("the second and third report at the same moment count each other, so the walk is hidden", async () => {
+  const { people: [R1, R2, R3], report, hidden } = await reported(3);
+  const [a, b] = [await connect(), await connect()];
+  await report(a, R1); await commit(a);
+  await report(a, R2);
+  const pending = report(b, R3), waited = await waits(b, pending);
+  await commit(a); await pending; await commit(b);
+  assert.deepEqual({ waited, hidden: await hidden() }, { waited: true, hidden: true });
+});
+
+test("two moderators deciding at the same moment: the first counts, the second is told it changed", async () => {
+  const { walk, people: [R1, M1, M2], report, hidden } = await reported(3);
+  await admin.query("insert into private.moderators (user_id) values ($1), ($2)", [M1, M2]);
+  const [a, b] = [await connect(), await connect()], decide = (c, who, hide) => open(c, who, "select public.decide_report('share', $1, $2)", [walk, hide]);
+  await report(a, R1); await commit(a);
+  await decide(a, M1, true);
+  const pending = decide(b, M2, false).then(() => "decided", error => error.code), waited = await waits(b, pending);
+  await commit(a);
+  const second = await pending;
+  await b.query("rollback");
+  assert.deepEqual({ waited, second, hidden: await hidden() }, { waited: true, second: "PT409", hidden: true });
+});

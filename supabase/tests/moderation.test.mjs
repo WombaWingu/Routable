@@ -3,6 +3,7 @@
 import test, { before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID as uuid } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { actor, boot, ids } from "./pglite.mjs";
 
 const { A, B, G } = ids, id = n => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
@@ -17,7 +18,10 @@ const share = async (who, { title = "Copley loop", audience = "public", key = uu
 const report = (who, about, reason = "offensive") => as(who, "insert into public.reports (reported_user, share_id, comment_id, message_id, reason) values ($1, $2, $3, $4, $5)",
   [about.user ?? A, about.share ?? null, about.comment ?? null, about.message ?? null, reason]);
 const cases = async (which = "open", who = MOD) => (await as(who, "select * from public.report_cases($1)", [which])).rows;
-const decide = (what, hide, { who = MOD, note = null, seen = null } = {}) => as(who, "select public.decide_report($1, $2, $3, $4, $5)", [what.kind, what.target, hide, note, seen]);
+const last = async what => (await one("select max(id) as id from private.moderation_log where about = private.about($1, $2)", [what.kind, what.target])).id;
+/** decision: the last one you'd seen, as the app sends it; left out, you're up to date. */
+const decide = async (what, hide, { who = MOD, note = null, seen = null, decision } = {}) =>
+  as(who, "select public.decide_report($1, $2, $3, $4, $5, $6)", [what.kind, what.target, hide, note, seen, decision === undefined ? await last(what) : decision]);
 const inCommunity = async who => (await as(who, "select title from public.shared_walks('community')")).rows.map(row => row.title);
 
 before(async () => {
@@ -61,7 +65,7 @@ test("a case says what was reported, why, by how many, and where; never who repo
   await report(R1, { user: B, comment }, "harassment"); await report(R2, { user: B, comment }, "spam");
   const [found, ...rest] = await cases();
   assert.equal(rest.length, 0);
-  assert.deepEqual([found.kind, found.target, found.person, found.username, Number(found.reporters), found.reasons, found.content, found.place, found.hidden, found.state], ["comment", comment, B, "bob_b", 2, ["harassment", "spam"], { body: "cruel" }, "Reported walk", false, "same"]);
+  assert.deepEqual([found.kind, found.target, found.person, found.username, Number(found.reporters), found.reasons, found.content, found.place, found.hidden, found.state], ["comment", comment, B, "bob_b", 2, ["harassment", "spam"], [{ body: "cruel" }], "Reported walk", false, "same"]);
   assert.ok(!JSON.stringify(found).includes(R1) && !JSON.stringify(found).includes("rep_1"));
 });
 
@@ -73,7 +77,7 @@ test("of a conversation, only the reported message is shown, also to a moderator
   await as(A, "select public.send_lobby_message($1, $2, 'cruel')", [bad, lobby]); await as(A, "select public.send_lobby_message($1, $2, 'my address is private')", [other, lobby]);
   await report(B, { message: bad });
   const found = await cases();
-  assert.deepEqual([found.length, found[0].kind, found[0].content.body, found[0].place], [1, "message", "cruel", null]);
+  assert.deepEqual([found.length, found[0].kind, found[0].content[0].body, found[0].place], [1, "message", "cruel", null]);
   assert.ok(!JSON.stringify(found).includes("address"));
   assert.equal((await as(MOD, "select * from public.lobby_messages")).rows.length, 0);
   assert.equal((await as(MOD, "select * from public.lobbies")).rows.length, 0);
@@ -86,7 +90,7 @@ test("hiding it hides it for everyone else, says so to its owner, and is written
   assert.deepEqual([await inCommunity(B), await cases()], [[], []]);
   assert.equal((await as(A, "select held from public.shared_walks('one', $1)", [walk])).rows[0].held, true);
   const [done] = await cases("decided");
-  assert.deepEqual([done.action, done.note, done.hidden, done.content.title], ["hidden", "Someone’s home address", true, "Copley loop"]);
+  assert.deepEqual([done.action, done.note, done.hidden, done.content[0].title], ["hidden", "Someone’s home address", true, "Copley loop"]);
   assert.equal((await one("select outcome from public.reports")).outcome, "hidden");
   await decide({ kind: "share", target: walk }, false, { note: "Looked again" });
   assert.deepEqual(await inCommunity(B), ["Copley loop"]);
@@ -109,15 +113,48 @@ test("a person can be held back and let go; what nobody reported can't be touche
   assert.equal((await inCommunity(R2)).length, 2);
 });
 
-test("someone held back can't go looking for people either: no new friend requests, no invitations", async () => {
+test("someone held back can't reach anyone new: no requests, invitations, links or walks planned with others, and nobody finds them", async () => {
   await sql("insert into public.friendships (requester, addressee, status) values ($1, $2, 'accepted') on conflict do nothing", [A, B]);
-  const plan = (await as(A, "select (public.create_lobby('Saturday', null, $1)).id", [JSON.stringify([PLACE])])).rows[0].id;
+  const NOT_NOW = /can’t add people or edit walks with friends right now/, STOPS = JSON.stringify([PLACE]);
+  const start = async who => (await as(who, "select (public.create_lobby('Saturday', null, $1)).id", [STOPS])).rows[0].id;
+  const link = async (who, plan) => (await as(who, "select token from public.set_lobby_link($1, true)", [plan])).rows[0].token;
+  const rename = (who, plan) => as(who, "select public.edit_lobby($1, (select version from public.lobbies where id = $1), 'A cruel name', null, $2)", [plan, STOPS]);
+  const plan = await start(A), theirs = await start(R1), posted = await link(A, plan), open = await link(R1, theirs);
+  await as(R2, "insert into public.friendships (addressee) values ($1)", [A]);
+  const picture = `${A}/me.jpg`, sees = async who => (await as(who, "select 1 from storage.objects where name = $1", [picture])).rows.length;
+  await sql("insert into storage.objects (bucket_id, name) values ('profile-avatars', $1)", [picture]); await sql("update public.profiles set avatar_path = $2 where id = $1", [A, picture]);
   await report(R1, { share: await share(A) }); await decide({ kind: "person", target: A }, true);
-  await refused(as(A, "insert into public.friendships (addressee) values ($1)", [R2]), /can’t add or invite people right now/);
-  await refused(as(A, "select public.invite_to_lobby($1, $2)", [plan, B]), /can’t add or invite people right now/);
+
+  await refused(as(A, "insert into public.friendships (addressee) values ($1)", [R3]), NOT_NOW);
+  await refused(as(A, "update public.friendships set status = 'accepted' where requester = $1", [R2]), NOT_NOW);
+  await refused(as(A, "select public.invite_to_lobby($1, $2)", [plan, B]), NOT_NOW);
+  await refused(as(A, "select public.join_lobby_by_link($1)", [open]), NOT_NOW);
+  await refused(start(A), NOT_NOW); await refused(rename(A, plan), NOT_NOW); await refused(link(A, plan), NOT_NOW);
+  assert.equal((await as(R3, "select * from public.lobby_preview($1)", [posted])).rows.length, 0, "a link they'd posted no longer shows their title and name");
+  assert.equal((await as(R3, "select * from public.search_people('alice_a')")).rows.length, 0);
+  assert.deepEqual([await sees(A), await sees(B)], [1, 0], "their picture shows to them alone");
+  assert.equal((await as(B, "select username from public.person_page($1)", [A])).rows[0].username, "alice_a", "a friend still finds the page, to block or unfriend from");
+
   await decide({ kind: "person", target: A }, false);
-  await as(A, "insert into public.friendships (addressee) values ($1)", [R2]); await as(A, "select public.invite_to_lobby($1, $2)", [plan, B]);
-  await sql("delete from public.friendships where addressee = $1", [R2]);
+  await rename(A, plan); await link(A, plan); await as(A, "select public.invite_to_lobby($1, $2)", [plan, B]); await as(A, "select public.join_lobby_by_link($1)", [open]);
+  await as(A, "update public.friendships set status = 'accepted' where requester = $1", [R2]); await as(A, "insert into public.friendships (addressee) values ($1)", [R3]);
+  assert.deepEqual([(await as(R3, "select * from public.search_people('alice_a')")).rows.length, await sees(B)], [1, 1]);
+  await sql("delete from public.friendships where $1 in (requester, addressee)", [R2]); await sql("delete from public.friendships where addressee = $1", [R3]);
+  await sql("update public.profiles set avatar_path = null"); await sql("delete from storage.objects");
+});
+
+test("being held back doesn't stop you leaving: your account still deletes, and so does one that shares a walk with you", async () => {
+  const [HELD, FRIEND] = [id(11), id(12)];
+  for (const [who, username] of [[HELD, "held_h"], [FRIEND, "friend_f"]]) await sql("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [who, `${username}@example.invalid`, JSON.stringify({ username })]);
+  await sql("insert into public.friendships (requester, addressee, status) values ($1, $2, 'accepted')", [HELD, FRIEND]);
+  const plan = (await as(FRIEND, "select (public.create_lobby('Saturday', null, $1)).id", [JSON.stringify([PLACE])])).rows[0].id;
+  await as(FRIEND, "select public.invite_to_lobby($1, $2)", [plan, HELD]); await as(HELD, "select public.accept_lobby_invite($1)", [plan]);
+  await as(HELD, "select public.edit_lobby($1, 1, 'Sunday', null, $2)", [plan, JSON.stringify([PLACE])]); // the walk now names them as the last to change it
+  await sql("select private.moderate('person', $1, true, 'x')", [HELD]);
+  await as(HELD, "select public.delete_my_account()");
+  assert.equal((await one("select count(*)::int as n from auth.users where id = $1", [HELD])).n, 0);
+  assert.equal((await one("select updated_by from public.lobbies where id = $1", [plan])).updated_by, null);
+  await as(FRIEND, "select public.delete_my_account()");
 });
 
 test("three accounts hide something until it's looked at, but new accounts, guests and one person repeating don't", async () => {
@@ -184,7 +221,7 @@ test("a report that came in while you were deciding stays open, and a case says 
   await report(R2, { share: walk });
   await decide({ kind: "share", target: walk }, false, { seen: seen.at });
   const [left] = await cases();
-  assert.deepEqual([Number(left.reporters), left.content.caption], [1, "now it is worse"]);
+  assert.deepEqual([Number(left.reporters), left.content[0].caption], [1, "now it is worse"]);
 });
 
 test("a guest planning with you can report a message, and nothing else; it never counts toward hiding", async () => {
@@ -240,4 +277,92 @@ test("the SQL editor's own commands still work, and are written down too", async
   assert.equal((await sql("select * from private.moderation_queue")).rows.length, 0);
   await sql("select private.moderate('share', $1, false)", [walk]);
   assert.equal((await inCommunity(B)).length, 1);
+});
+
+// ---------- found by the independent review, 2026-12-21 ----------
+test("words that were reported can't be buried: a case and its record keep every version, the latest last", async () => {
+  const walk = await share(A), comment = (await as(B, "insert into public.share_comments (share_id, body) values ($1, 'a threat') returning id", [walk])).rows[0].id;
+  await report(R1, { user: B, comment }, "harassment");
+  await as(B, "update public.share_comments set body = 'lovely walk' where id = $1", [comment]);
+  await report(R2, { user: B, comment }, "spam"); await report(R3, { user: B, comment }, "spam");
+  const [found] = await cases();
+  assert.deepEqual([found.content, found.state, found.now_says], [[{ body: "a threat" }, { body: "lovely walk" }], "same", null]);
+  await decide({ kind: "comment", target: comment }, true);
+  assert.deepEqual((await cases("decided"))[0].content, [{ body: "a threat" }, { body: "lovely walk" }]);
+  assert.deepEqual((await one("select content from private.moderation_log order by id desc limit 1")).content, [{ body: "a threat" }, { body: "lovely walk" }]);
+});
+
+test("keeping something because it was edited doesn't vouch for what it said before", async () => {
+  const walk = await share(A, { title: "Fine" });
+  await as(A, "update public.walk_shares set caption = 'a home address' where id = $1", [walk]);
+  await report(R1, { share: walk });
+  await as(A, "update public.walk_shares set caption = 'nothing here' where id = $1", [walk]);
+  await decide({ kind: "share", target: walk }, false);
+  await as(A, "update public.walk_shares set caption = 'a home address' where id = $1", [walk]);
+  for (const who of [R1, R2, R3]) await report(who, { share: walk });
+  assert.deepEqual(await inCommunity(B), []);
+});
+
+test("a decision made from an old page is refused, and changes nothing", async () => {
+  const MOD2 = R4, walk = await share(A);
+  await sql("insert into private.moderators (user_id) values ($1)", [MOD2]);
+  await report(R1, { share: walk });
+  const [seen] = await cases("open", MOD2);
+  assert.deepEqual([seen.decision, seen.person_decision], [null, null]);
+  await decide({ kind: "share", target: walk }, true, { note: "Home address" });
+  await assert.rejects(decide({ kind: "share", target: walk }, false, { who: MOD2, decision: seen.decision }), error => error.code === "PT409" && /changed while you were looking/.test(error.message));
+  assert.deepEqual([await inCommunity(B), (await sql("select action from private.moderation_log")).rows.length], [[], 1]);
+  const [now] = await cases("decided", MOD2);
+  await decide({ kind: "share", target: walk }, false, { who: MOD2, decision: now.decision });
+  assert.equal((await inCommunity(B)).length, 1);
+  // the same for a person, asked from something they wrote
+  await decide({ kind: "person", target: A }, true, { decision: now.person_decision });
+  await refused(decide({ kind: "person", target: A }, false, { who: MOD2, decision: now.person_decision }), /changed while you were looking/);
+  assert.notEqual((await cases("decided", MOD2)).find(item => item.kind === "share").person_decision, null);
+  await sql("delete from private.moderators where user_id = $1", [MOD2]);
+});
+
+test("nobody decides on a report about themselves, and it isn't on their list or in their count", async () => {
+  const walk = await share(MOD, { title: "Mine" });
+  await report(R1, { user: MOD });
+  for (const who of [R1, R2, R3]) await report(who, { user: MOD, share: walk });
+  assert.deepEqual([await cases(), (await as(MOD, "select public.open_reports() as n")).rows[0].n], [[], 0]);
+  await refused(decide({ kind: "share", target: walk }, false), /Someone else has to decide/);
+  await refused(decide({ kind: "person", target: MOD }, false), /Someone else has to decide/);
+  await sql("insert into private.moderators (user_id) values ($1)", [R4]);
+  assert.equal((await cases("open", R4)).length, 2);
+  await decide({ kind: "share", target: walk }, true, { who: R4 });
+  assert.deepEqual([await cases("decided"), (await cases("decided", R4)).length], [[], 1]);
+  await sql("delete from private.moderators where user_id = $1", [R4]);
+});
+
+test("'hidden before' counts what's still hidden, not what was put back", async () => {
+  const [one, two, now] = [await share(A, { title: "One" }), await share(A, { title: "Two" }), await share(A, { title: "Now" })];
+  for (const walk of [one, two, now]) await report(R1, { share: walk });
+  await decide({ kind: "share", target: one }, true); await decide({ kind: "share", target: two }, true); await decide({ kind: "share", target: two }, false);
+  assert.equal(Number((await cases())[0].hidden_before), 1);
+});
+
+test("putting everything back leaves the reports waiting and nobody's reports dismissed", async () => {
+  const walk = await share(A);
+  for (const who of [R1, R2, R3]) await report(who, { share: walk });
+  await sql("select private.moderate('person', $1, true, 'x')", [B]);
+  await sql(readFileSync(new URL("../../docs/operations/community.md", import.meta.url), "utf8").match(/`(select private\.[^`]* from private\.hidden_content;)`/)[1]);
+  assert.equal((await one("select count(*)::int as n from private.hidden_content")).n, 0);
+  assert.deepEqual((await one("select count(*) filter (where outcome is not null)::int as closed, count(*)::int as n from public.reports")), { closed: 0, n: 3 });
+  assert.equal((await cases()).length, 1);
+  await report(R4, { share: walk });
+  assert.deepEqual(await inCommunity(B), [], "nobody looked, so reports can still hide it");
+});
+
+test("the owner of a hidden walk still sees the comments under it, and can take one off", async () => {
+  const walk = await share(A), comment = (await as(B, "insert into public.share_comments (share_id, body) values ($1, 'cruel') returning id", [walk])).rows[0].id;
+  for (const target of [{ kind: "share", id: walk }, { kind: "person", id: A }]) {
+    await sql("select private.moderate($1, $2, true, 'x')", [target.kind, target.id]);
+    assert.deepEqual([(await as(A, "select body from public.share_talk($1)", [walk])).rows, Number((await as(A, "select comments from public.shared_walks('one', $1)", [walk])).rows[0].comments)], [[{ body: "cruel" }], 1]);
+    assert.equal((await as(R1, "select body from public.share_talk($1)", [walk])).rows.length, 0);
+    await sql("select private.moderate($1, $2, false)", [target.kind, target.id]);
+  }
+  await sql("select private.moderate('share', $1, true, 'x')", [walk]);
+  assert.equal((await as(A, "delete from public.share_comments where id = $1", [comment])).affectedRows, 1);
 });

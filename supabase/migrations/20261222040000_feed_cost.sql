@@ -22,7 +22,9 @@ $$;
 
 create or replace function private.comment_shows(comment uuid, share uuid, author uuid, who uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
-  select author = who or (private.can_see_share(share, author)
+  select author = who or ((private.can_see_share(share, author)
+      or exists (select 1 from public.walk_shares s join private.hidden_content h on (h.kind = 'share' and h.id = s.id) or (h.kind = 'person' and h.id = s.owner)
+        where s.id = share and s.owner = who))
     and not exists (select 1 from private.hidden_content h where (h.kind = 'comment' and h.id = comment) or (h.kind = 'person' and h.id = author))
     and not exists (select 1 from public.blocks b where (b.blocker = author and b.blocked = who) or (b.blocker = who and b.blocked = author)));
 $$;

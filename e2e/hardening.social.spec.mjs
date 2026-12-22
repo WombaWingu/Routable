@@ -132,7 +132,7 @@ test("taking someone off a walk asks first, and the list follows at once", async
   await seeWalks(page);
   await page.locator(".with-friends-open").first().click();
   await page.getByRole("button", { name: "Remove Ben" }).click();
-  await expect(page.getByText("They won’t see this walk or its conversation. Only you can invite them back.")).toBeVisible();
+  await expect(page.getByText("They won’t see this walk or its conversation, and can’t join it again unless you invite them.")).toBeVisible();
   await shot(page, "lobby-remove");
   await page.locator(".lobby-bar .confirm-step").getByRole("button", { name: "Remove Ben" }).click();
   await expect(page.locator(".lobby-people li")).toHaveCount(1);

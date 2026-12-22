@@ -153,7 +153,7 @@ test("release matrix: two friends, a stranger and a moderator, from the first re
   });
   await step("14. Dee looks and hides it", async () => {
     const comment = (await sb.db.query("select id from public.share_comments")).rows[0].id;
-    await refused(CY, "select public.decide_report('comment', $1, false, null, null)", [comment]);
+    await refused(CY, "select public.decide_report('comment', $1, false)", [comment]);
     await nav(dee, "Settings").click();
     await dee.getByRole("button", { name: /^Reports/ }).click();
     const reports = dialog(dee, "Reports");
@@ -194,6 +194,9 @@ test("release matrix: two friends, a stranger and a moderator, from the first re
     await openFeed(cy).catch(() => {}); await wake(cy); await expect(card(cy, "Cy’s loop")).toHaveCount(1);
     await sb.as(BEN, "insert into public.friendships (addressee) values ($1)", [CY]);
     await dee.getByRole("dialog", { name: "Reports" }).getByRole("button", { name: "Decided" }).click();
-    await expect(dialog(dee, "Reports").getByText(/isn’t|Couldn’t/)).toHaveCount(1); // "Who reported it isn't shown", and no error
+    const decided = dialog(dee, "Reports").locator(".report-cases > li"); // the record of Cy's comment outlives the walk it was on
+    await expect(decided).toHaveCount(1);
+    await expect(decided).toContainText("Something cruel"); await expect(decided).toContainText("They’ve deleted it since.");
+    await expect(dialog(dee, "Reports").getByRole("alert")).toHaveCount(0);
   });
 });

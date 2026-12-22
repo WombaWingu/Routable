@@ -61,9 +61,43 @@ test("someone can be held back from one of their comments, and let back", async 
   await item.locator(".confirm-step").getByRole("button", { name: "Hold Cy back" }).click();
   await expect(reports.getByText("Cy is held back.")).toBeVisible();
   await expect(sb.as(CY, "insert into public.share_comments (share_id, body) values ($1, 'Again')", [id])).rejects.toThrow();
+  const { page: cy } = await phone(browser, sb, CY); // what they read when they go looking for people
+  await openFeed(cy);
+  await dialog(cy, "Feed").getByRole("button", { name: /^(Friends ·|Add friends|Find friends|Friends, )/ }).first().click();
+  await cy.getByPlaceholder("Search by username").fill("alice_a");
+  await cy.getByRole("button", { name: /^Add/ }).first().click();
+  await expect(cy.getByText("You can’t add people or edit walks with friends right now.")).toBeVisible();
   await item.getByRole("button", { name: "Let Cy post again" }).click(); // the comment itself is still waiting
   await expect(reports.getByText("Cy can post again.")).toBeVisible();
   await sb.as(CY, "insert into public.share_comments (share_id, body) values ($1, 'Sorry')", [id]);
+});
+
+test("a case shows every version that was reported, and a decision from an old page is refused and shown as it stands", async ({ browser }) => {
+  const sb = await town(); await MODERATOR(sb);
+  await sb.db.query("insert into private.moderators (user_id) values ($1)", [ANA]);
+  const id = await sb.share(ANA, { title: "Cannoli", area: "North End", stops: NORTH_END, audience: "public" });
+  const comment = (await sb.as(CY, "insert into public.share_comments (share_id, body) values ($1, 'A threat') returning id", [id])).rows[0].id;
+  await sb.as(ANA, "insert into public.reports (reported_user, comment_id, reason) values ($1, $2, 'harassment')", [CY, comment]);
+  await sb.as(CY, "update public.share_comments set body = 'Lovely walk' where id = $1", [comment]);
+  await sb.as(ANA, "insert into public.reports (reported_user, comment_id, reason) values ($1, $2, 'other')", [CY, comment]);
+  await sb.as(CY, "insert into public.reports (reported_user, share_id, reason) values ($1, $2, 'spam')", [ANA, id]);
+
+  const ana = await phone(browser, sb, ANA), ben = await phone(browser, sb, BEN);
+  const anas = await openReports(ana.page), bens = await openReports(ben.page), item = caseOf(bens, "Cy’s comment");
+  await expect(item.locator("blockquote")).toHaveText(["A threat", "Lovely walk"]);
+  await expect(item).toContainText("They changed it, and it was reported again:");
+  await expect(anas.locator(".report-cases > li")).toHaveCount(1); // the one about her own walk is for someone else
+  await expect(bens.locator(".report-cases > li")).toHaveCount(2);
+  await shot(ben.page, "reports-versions");
+
+  await caseOf(anas, "Cy’s comment").getByRole("button", { name: "Hide the comment" }).click();
+  await expect(anas.getByText("Nothing is waiting.")).toBeVisible();
+  await item.getByRole("button", { name: "Keep the comment" }).click(); // Ben's page is from before
+  await expect(bens.getByText("This changed while you were looking. Here’s how it stands now.")).toBeFocused();
+  await expect(item).toHaveCount(0);
+  expect((await sb.db.query("select action from private.moderation_log")).rows).toEqual([{ action: "hidden" }]);
+  await bens.getByRole("button", { name: "Decided" }).click();
+  await expect(caseOf(bens, "Cy’s comment").locator("blockquote")).toHaveText(["A threat", "Lovely walk"]);
 });
 
 test("nobody else sees Reports, and a failed decision says so and loses nothing", async ({ browser }) => {

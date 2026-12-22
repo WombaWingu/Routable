@@ -237,7 +237,7 @@ function Comments({ share, me, client, actions, onCount }) {
             {(row.author === me || share.owner === me) && <button type="button" className="inline-link" onClick={() => setActing({ id: row.id, kind: "delete" })}>Delete</button>}</>}
       </div>
       {acting?.id === row.id && (acting.kind === "report" ? <ReportReasons onDone={() => setActing(null)} onReport={reason => report(client, { userId: row.author, commentId: row.id, reason })}
-          block={{ name: row.display_name || row.username, text: "You won’t see each other’s walks, and they can’t find or add you.", run: async () => { await actions.block(row.author); count.current(await load()); } }}/>
+          block={{ name: row.display_name || row.username, text: "You won’t see each other’s walks, and they can’t find or add you.", run: async () => { await actions.block(row.author); setRows(old => old.filter(item => item.author !== row.author)); load().then(n => count.current(n), () => {}); } }}/>
         : <ConfirmStep text="This comment goes for everyone." action="Delete comment" onCancel={() => setActing(null)} onConfirm={() => remove(row)}/>)}
     </li>)}</ol>}
     <form className="comment-form" onSubmit={submit}>

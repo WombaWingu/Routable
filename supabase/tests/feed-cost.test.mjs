@@ -39,7 +39,8 @@ for (const community of [true, false]) test(`who sees which walk and comment is 
     count(*) filter (where ${RULE} is distinct from private.can_see_share(s.id, u.id))::int as wrong from public.walk_shares s, auth.users u`)).rows[0];
   assert.equal(walks.wrong, 0);
   assert.ok(walks.seen > 50 && walks.seen < walks.pairs - 50, `both answers happen: ${walks.seen} of ${walks.pairs}`);
-  const comments = (await db.query(`select count(*) filter (where (c.author = u.id or (private.can_see_share(c.share_id, c.author) and not private.blocked_between(c.author, u.id)
+  const comments = (await db.query(`select count(*) filter (where (c.author = u.id or ((private.can_see_share(c.share_id, c.author)
+      or exists (select 1 from public.walk_shares s where s.id = c.share_id and s.owner = u.id and (private.is_hidden('share', s.id) or private.is_hidden('person', s.owner)))) and not private.blocked_between(c.author, u.id)
     and not private.is_hidden('comment', c.id) and not private.is_hidden('person', c.author))) is distinct from private.comment_shows(c.id, c.share_id, c.author, u.id))::int as wrong from public.share_comments c, auth.users u`)).rows[0];
   assert.equal(comments.wrong, 0);
 

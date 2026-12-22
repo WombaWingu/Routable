@@ -3,14 +3,14 @@
 // Someone else's page: their name and picture, how you stand, and the walks they've shared that you may see. It's built
 // only from what the database hands to you (public.person_page), never from their history; Me has no public version.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConfirmStep } from "./confirm-step";
 import { avatarOf } from "./friends";
 import { PageSheet } from "./page-sheet";
 import { Avatar } from "./profile";
 import { ReportReasons } from "./shared-walk";
 import { friendlyError } from "../lib/friendly-error.mjs";
-import { personPage, relationship, report, sharedWalks } from "../lib/social.mjs";
+import { personPage, relationship, report, sameAgain, sharedWalks } from "../lib/social.mjs";
 
 const list = new Intl.ListFormat("en-US", { type: "conjunction" });
 
@@ -19,10 +19,12 @@ export function PersonPage({ id, me, client, social, avatars, wantAvatar, walks,
   const [asking, setAsking] = useState(null); // remove | block | report
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const had = useRef(0); // walks shown so far: coming back asks for as many
+  had.current = state.ids.length;
   const stand = id === me ? "me" : relationship(social.friendships, me, id);
   useEffect(() => {
     let live = true;
-    Promise.all([personPage(client, id), sharedWalks(client, "person", { which: id })]).then(([person, { items, next }]) => {
+    Promise.all([personPage(client, id), sameAgain(after => sharedWalks(client, "person", { which: id, after }), had.current)]).then(([person, { items, next }]) => {
       if (!live) return;
       if (person) wantAvatar(person.avatar_path);
       onWalks(items);

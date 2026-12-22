@@ -26,7 +26,7 @@ export function LobbyBar({ lobby, people, me, now, notice, onRetry = null, onInv
       </li>)}
     </ul>
     {removing && people.some(person => person.user_id === removing.user_id) && <ConfirmStep action={`Remove ${nameOf(removing)}`}
-      text={`They won’t see this walk or its conversation${removing.username ? ". Only you can invite them back." : ", and can’t join it again."}`}
+      text={`They won’t see this walk or its conversation${removing.username ? ", and can’t join it again unless you invite them." : ", and can’t join it again."}`}
       onConfirm={() => { setRemoving(null); onRemove(removing); }} onCancel={() => setRemoving(null)}/>}
     {talkSlot}
     {edited && <p className="lobby-edited">{edited}</p>}

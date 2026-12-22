@@ -112,13 +112,13 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
     const turn = ++asked.current[scope], set = change => { if (turn === asked.current[scope]) setLists(old => ({ ...old, [scope]: change(old[scope]) })); };
     const page = after => scope === "community" ? sharedWalks(client, scope, { after, limit: PAGE }) : loadFeed(client, { after, limit: PAGE });
     const { ids, next } = latest.current.lists[scope];
-    adding.current[scope] = more;
+    if (more) adding.current[scope] = true;
     try {
       const found = more ? await page(next) : await sameAgain(page, ids.length);
       put(found.items);
       set(old => ({ status: "ready", ids: [...new Set([...(more ? old.ids : []), ...found.items.map(share => share.id)])], next: found.next }));
     } catch (error) { set(old => ({ ...old, status: problem(error) })); }
-    finally { adding.current[scope] = false; }
+    finally { if (more) adding.current[scope] = false; } // a refresh that ends meanwhile leaves "Show more" its turn
   }, [client, guest, put]);
   // A walk that's open: is it still yours to see? If not, its page says so.
   const lookAgain = useCallback(async id => {

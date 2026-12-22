@@ -8,10 +8,13 @@ begin;
 -- ---------- comments ----------
 -- A comment shows only while the person who wrote it can still see the walk. Blocking someone used to hide their
 -- comments from the blocker alone: everyone else went on reading them under that person's walk, where the owner could no
--- longer see or remove them. The same after a public walk was made friends-only, or a friend was unfriended.
+-- longer see or remove them. The same after a public walk was made friends-only, or a friend was unfriended. A walk that's
+-- hidden is still its owner's to look after, so they go on seeing what's written under it.
 create function private.comment_shows(comment uuid, share uuid, author uuid, who uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
-  select author = who or (private.can_see_share(share, author) and not private.blocked_between(author, who)
+  select author = who or ((private.can_see_share(share, author)
+      or exists (select 1 from public.walk_shares s where s.id = share and s.owner = who and (private.is_hidden('share', s.id) or private.is_hidden('person', s.owner))))
+    and not private.blocked_between(author, who)
     and not private.is_hidden('comment', comment) and not private.is_hidden('person', author));
 $$;
 revoke all on function private.comment_shows(uuid, uuid, uuid, uuid) from public, anon, authenticated;
