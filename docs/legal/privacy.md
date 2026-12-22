@@ -23,7 +23,7 @@ ontheway is run by [legal name of the operator], who decides how your informatio
 
 **What you do with others.** Friends and requests, people you block, walks you share, comments, "I'd walk this", walks you plan with friends, and the messages on them. Messages are private to the people on that walk, but they are not end-to-end encrypted: we can access them, and we look only when a message is reported, to fix a fault, or when the law requires it.
 
-**Reports.** Who reported what, the reason, and a copy of the words reported.
+**Reports.** Who reported what, the reason, a copy of what was reported (a photo stays where it was), and what we decided.
 
 **Basic technical records.** Which walks are started and finished, and counts that stop spam. Our hosts also keep ordinary server logs, which include IP addresses, for [period].
 
@@ -44,7 +44,7 @@ A finished walk keeps its planned route and the stops you reached, not the path 
 | A walk you share by link | Anyone with the link. It doesn't show your name |
 | A walk you share with everyone | Anyone with an account, with your name, username and picture |
 | Comments on a shared walk, and who would walk it | Anyone who can see that walk |
-| Messages on a walk | The people on that walk, except between two people where one has blocked the other |
+| Messages on a walk | The people on that walk. If one of them is reported, whoever looks after reports sees that message and not the rest |
 | Your name, username and picture | People who search for your username, friends, and anyone who can see something you shared |
 
 A shared walk shows its title, your words, its named stops, about how long it took, the day, and one photo if you add it. It never shows your location, the time of day you walked or shared it, or who you were with. If you add a photo, the technical details of the photo file can show when it was uploaded. Think about whether the places themselves say more than you want to.

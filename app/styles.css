@@ -2919,6 +2919,15 @@ button.settings-row:active:not(:disabled), a.settings-row:active { background: v
 .settings-people { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .settings-people li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
 .settings-people .plan-secondary { flex: none; min-height: 44px; padding: 0 16px; }
+/* Reports: one case after another, a hairline between them; the reported words on their own ground */
+.report-cases { display: grid; margin: 0; padding: 0; list-style: none; }
+.report-cases li { display: grid; gap: 10px; padding: 20px 0; } .report-cases li + li { border-top: 1px solid var(--line); }
+.report-cases h3, .report-cases p { margin: 0; }
+.report-cases blockquote { display: grid; gap: 6px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--sunk); line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
+.report-cases img { max-width: 100%; max-height: 320px; border-radius: 8px; justify-self: start; }
+.report-note { display: grid; gap: 6px; color: var(--muted); font-size: var(--text-sm); }
+.report-note input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-md); }
+.report-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; } .report-do .plan-secondary { flex: none; min-height: 44px; padding: 0 16px; } .report-do .inline-link { min-height: 44px; }
 .settings-credits { display: grid; gap: 16px; margin: 0; }
 .settings-credits dt { font-weight: 500; } .settings-credits dd { margin: 2px 0 0; color: var(--muted); }
 

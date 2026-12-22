@@ -15,6 +15,8 @@ import { legalOn, socialOn, supportEmail } from "../lib/features.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { blockedPeople, unblockPerson } from "../lib/social.mjs";
+import { openReports } from "../lib/moderation.mjs";
+import { ReportsPage } from "./reports";
 
 /** One panel of rows. `status` is what just happened there, `note` the plain fact under it. */
 function Group({ title, note, status, children }) {
@@ -72,7 +74,7 @@ function Blocked({ client, onChanged, onClose }) {
   }
   return <PageSheet title="Blocked people" onClose={onClose}>
     <p className="page-sheet-lede">Someone you block can’t find you, send you a request, or see anything you share. They aren’t told.</p>
-    <p>{socialOn ? "To report or block someone, open the menu on their walk, or their page. You can report a single comment or message where it is." : "To report a walk or the person who shared it, open the menu on that walk in the Feed."}</p>
+    <p>{socialOn ? "To report or block someone, open the menu on their walk, or their page. For a comment or a message, it’s right under it." : "To report a walk or the person who shared it, open the menu on that walk in the Feed."}</p>
     {error && <p className="editor-error" role="alert">{error}</p>}
     {!people && !error && <p role="status">Loading…</p>}
     {people && !people.length && <p>You haven’t blocked anyone.</p>}
@@ -126,7 +128,9 @@ const Credits = ({ onClose }) => <PageSheet title="Credits" onClose={onClose}>
 export function SettingsPage({ client, email, signedIn, profile, walks, onClose, theme, onTheme, motion, onMotion, onSignOut, onExitGuest, savingOuting, sharedCount = null,
   onOpenFeed, onDownload, onDeleteHistory, savedToAccount, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, onDeleteAccount = null, buzzOn = null, onBuzz, usageOpen = false, notice = null }) {
   const page = useRef(null), heading = useRef(null), clearButton = useRef(null), noticeLine = useRef(null);
-  const [open, setOpen] = useState(null); // password | blocked | learned | location | credits
+  const [open, setOpen] = useState(null); // password | blocked | learned | location | credits | reports
+  const [reports, setReports] = useState(null); // how many are waiting; null for everyone who doesn't look after Community
+  useEffect(() => { if (socialOn && signedIn) openReports(client).then(setReports); }, [client, signedIn]);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState({}); // { account | data: text }
   const [clearing, setClearing] = useState(false), [leaving, setLeaving] = useState(false);
@@ -202,6 +206,10 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
           : <span ref={node => { leaveButton.current = node?.querySelector("button") ?? null; }}><Row danger icon="person" label="Delete my account" disabled={Boolean(busy)} onClick={() => setLeaving(true)}/></span>)}
       </Group>
 
+      {reports != null && <Group title="Looking after Community">
+        <Row opens icon="people" label="Reports" note={reports ? `${reports} waiting` : "Nothing waiting"} onClick={() => setOpen("reports")}/>
+      </Group>}
+
       <Group title="Help and about">
         <Row opens icon="walk" label="How a walk works" onClick={onHowItWorks}/>
         {supportEmail && <Row icon="mail" label="Contact" note={supportEmail} href={`mailto:${supportEmail}`}/>}
@@ -214,6 +222,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
     {open === "blocked" && <Blocked client={client} onClose={close} onChanged={onChangedPeople}/>}
     {open === "learned" && <Learned {...{ profile, walks, onForgetTaste, onUnhideAll }} onClose={close}/>}
     {open === "location" && <LocationPage onClose={close}/>}
+    {open === "reports" && <ReportsPage client={client} onCount={setReports} onClose={close}/>}
     {open === "credits" && <Credits onClose={close}/>}
   </div>;
 }

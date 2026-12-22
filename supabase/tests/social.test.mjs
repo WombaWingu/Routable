@@ -141,6 +141,7 @@ test("a block closes everything both ways, and the blocker can list and undo it"
 
 test("reports keep a copy, only of what you can see; three people hide it, and the owner decides", async () => {
   const open = await share(A, "public", { title: "Reported" }), hidden = await share(A, "friends");
+  await sql("update auth.users set created_at = now() - interval '9 days'"); // accounts made today no longer count toward hiding (20261222030000)
   const report = (who, extra) => as(who, "insert into public.reports (reported_user, share_id, comment_id, reason) values ($1, $2, $3, 'offensive')", [extra.user ?? A, extra.share ?? null, extra.comment ?? null]);
   await refused(report(C, { share: hidden.id }), /can’t be reported/);
   await refused(report(C, { share: open.id, user: B }), /can’t be reported/); // not theirs: can't pin it on someone else

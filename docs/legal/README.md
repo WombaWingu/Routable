@@ -30,7 +30,9 @@ They describe the app **with the social features on**, which the live site has h
 | A shared walk: title, words, named stops, rough minutes, day, one photo | `walk_shares`, `share-photos` | Whoever you chose: friends, link holders or every account | Stop sharing; both |
 | Comments and "I'd walk this" | `share_comments`, `share_reactions` | Whoever can see that walk | You or the walk's owner; delete account |
 | Walks planned with friends, and their conversation | `lobbies`, `lobby_members`, `lobby_messages`, `lobby_links` | People on that walk; the operator | Remove a message; end the walk; delete account |
-| Reports, with a copy of the words reported | `reports` | The operator | With either person's account |
+| Reports, with a copy of the words reported | `reports` | The operator; moderators see everything but who reported it | With either person's account |
+| What was decided about a report, by whom, with a note and that copy (not live yet) | `private.moderation_log`, `private.moderators` | The operator; moderators | With the account it's about |
+| Who was taken off a walk being planned (not live yet) | `private.lobby_removed` | Nobody through the app | With the walk, or their account |
 | Counts used for limits | `private.action_counts` | Nobody through the app | After two days, on your next counted action |
 | Recent searches, who you walk with, theme, motion, buzz, walk in progress, last message read | This browser | You | Clearing site data |
 
@@ -55,7 +57,24 @@ The T data ships with the app, so nothing goes to the MBTA. Links to Google Maps
 - **Open:** a guest's logged walks sit under an anonymous session. If the guest clears the browser, nobody can reach or delete those rows from the app. A cleanup of old anonymous users would need the owner's decision.
 - **Open:** a report is deleted with the account of the person it is about, so someone can delete their account to clear a report. Keeping reports longer needs a stated reason and a time limit.
 - **Open, from earlier (R12):** the route catalogue stores Google route lines, coordinates and price levels for longer than Google's terms appear to allow. That needs its own review before a public launch.
-- **Open:** nobody is assigned to read reports. `private.moderation_queue` has to be checked in the Supabase dashboard. Three separate reporters hide something automatically; nothing else happens until a person looks.
+- **Open:** nobody is assigned to read reports. The page to do it on is built ([how it works](../operations/community.md)) but not live. Three separate reporters hide something automatically; nothing else happens until a person looks.
+
+## Checked against the app again, 21 December 2026
+
+Corrected in the drafts, which described something the app doesn't do:
+
+- **Blocking.** They said two people on the same walk stop seeing each other's messages. In fact one of them leaves: the blocked person if you started the walk, you otherwise.
+- **Who can report.** Guests can report a message once the new version is live. Until then they see Report and it fails.
+- **Reported messages.** The policy didn't say that a moderator reads the reported message, or that decisions are kept.
+
+True today, and worth your attention before publishing:
+
+- [ ] **Usage data is built but off** (`NEXT_PUBLIC_ANALYTICS`). The Privacy Policy describes the app without it. Turning it on needs a new section first.
+- [ ] **"We will tell you why when we can"** (Terms, If something goes wrong). The app tells the owner of a hidden walk that it was reported. It says nothing about a hidden comment or message, and gives no reason. Keep the promise by email, or drop it.
+- [ ] **"Something that several people report is hidden".** Three, not counting accounts made that day, guests, or people whose reports are mostly dismissed. Decide whether to say so.
+- [ ] **Deletion clears the record.** A person's reports and the decisions about them go with their account, so they can start again under a new one. Keeping them longer needs a stated reason and a time limit: your lawyer's call.
+- [ ] **No age question** at sign-up, and no link to any of the three texts there.
+- [ ] **No contact address** in the app, though all three texts rely on one.
 
 ## Questions for the owner and the lawyer
 
@@ -64,6 +83,6 @@ The T data ships with the app, so nothing goes to the MBTA. Links to Google Maps
 3. Which law and courts apply, and where the service is offered. That decides which privacy laws apply.
 4. Which region the Supabase project runs in, and whether data-processing terms are signed with Supabase, Cloudflare and Google.
 5. How long backups and provider logs are kept.
-6. Who reads reports, how quickly, and how someone appeals.
+6. Who reads reports, how quickly, and how someone appeals. The [operations page](../operations/community.md) assumes one person, once a day.
 7. Whether a copyright (DMCA) agent is registered. Sharing photos publicly makes this matter.
 8. The licence people give for walks shared with everyone. The draft asks for the narrowest that works.

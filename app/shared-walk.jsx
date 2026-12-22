@@ -25,7 +25,7 @@ const nameOf = (share, me) => share.owner === me ? "You" : sharerName(share);
 const factsOf = share => [`${share.stops.length} ${share.stops.length === 1 ? "stop" : "stops"}`, duration(share.minutes)].filter(Boolean).join(", ");
 
 // harassment and private need the newer reports table (NEXT_PUBLIC_SOCIAL)
-const REASONS = [["spam", "Spam"], ["offensive", "Offensive"], ...(socialOn ? [["harassment", "Harassment"], ["private", "Someone’s private details"]] : []),
+export const REASONS = [["spam", "Spam"], ["offensive", "Offensive"], ...(socialOn ? [["harassment", "Harassment"], ["private", "Someone’s private details"]] : []),
   ["unsafe", "Unsafe place"], ["other", "Something else"]];
 /**
  * Why you're reporting it. onReport(reason) sends it; the answer replaces the reasons.
@@ -125,7 +125,7 @@ export function ShareCard({ share, me = null, look = "friends", photo = null, av
     <Actions share={share} me={me} saved={saved} actions={actions} onTalk={() => open("talk")}/>
   </article>;
 }
-const Held = () => <p className="feed-status share-held" role="status">Someone reported this walk, so nobody else sees it until we’ve looked.</p>;
+const Held = () => <p className="feed-status share-held" role="status">This walk was reported, so nobody else sees it for now.</p>;
 
 /** The page a card grows into. `focus` "talk" starts at the comments. */
 export function SharedWalkPage({ share, me, from, focus = null, photo = null, avatars = {}, saved, isFriend, community, client, actions, onClose }) {
