@@ -57,7 +57,7 @@ The T data ships with the app, so nothing goes to the MBTA. Links to Google Maps
 - **Open:** a guest's logged walks sit under an anonymous session. If the guest clears the browser, nobody can reach or delete those rows from the app. A cleanup of old anonymous users would need the owner's decision.
 - **Open:** a report is deleted with the account of the person it is about, so someone can delete their account to clear a report. Keeping reports longer needs a stated reason and a time limit.
 - **Open, from earlier (R12):** the route catalogue stores Google route lines, coordinates and price levels for longer than Google's terms appear to allow. That needs its own review before a public launch.
-- **Open:** nobody is assigned to read reports. The page to do it on is live ([how it works](../operations/community.md)), but nobody is a moderator yet. Three separate reporters hide something automatically; nothing else happens until a person looks.
+- **Who reads reports:** the founder, since 21 December 2026 ([how it works](../operations/community.md)). There's no second moderator yet, for reports about the founder. Three separate reporters hide something automatically; nothing else happens until a person looks.
 
 ## Checked against the app again, 21 December 2026
 

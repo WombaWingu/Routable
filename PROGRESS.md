@@ -283,7 +283,9 @@ Template for each entry: requirements · agents · research and sources · alter
 - **Not pushed:** this entry and the new file names. No app code changed.
 - **Class:** deployed. Not observed in the real world, not proven valuable.
 
-**Next, the founder's:** name a moderator (nobody is one yet); two phones, the 17 steps; a contact address and the Guidelines.
+- **First moderator, the same evening:** the founder's account, at their word ("My account"). Asked as each of the 19 users, only that one can open Reports; 18 are refused.
+
+**Next, the founder's:** a second moderator, for reports about the first; two phones, the 17 steps; a contact address and the Guidelines.
 
 ### Op 83 · 2026-12-21 · Release hardening on `feat/hardening` (developed; live since Op 84)
 

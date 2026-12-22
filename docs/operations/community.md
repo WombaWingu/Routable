@@ -2,7 +2,7 @@
 
 For the founder, or whoever you ask to do it. Written 21 December 2026.
 
-**Status: live since the evening of 21 December 2026.** Nobody is a moderator yet, so the Reports page shows to no one until you do the step below.
+**Status: live since the evening of 21 December 2026.** The founder's account is the first moderator, since the same evening. The step below adds another.
 
 SQL below goes in Supabase › SQL Editor. Each block is complete as it stands; change only what's in `<angle brackets>`.
 
@@ -111,8 +111,8 @@ Each one is recorded, without a name. It decides every report on that thing, als
 
 What keeping it open asks of you:
 
-- **Until someone is a moderator:** run `select * from private.moderation_queue;` once a day. It's the only way to know that a report came in.
-- **After [the setup](#set-it-up-once):** open Reports once a day.
+- **Every day:** open Reports in the app. Nothing tells you when one arrives.
+- **Now and then:** look for [reports about yourself](#every-day-community-is-open) in the SQL editor. The app doesn't show you those, and there's no second moderator yet.
 - **Any stretch you can't look:** close it with the SQL under [Turn things off](#turn-things-off), and open it again when you're back. Nothing is lost either way.
 
 On the day this was decided there were 8 accounts, 5 shared walks, none of them public, and no reports.
