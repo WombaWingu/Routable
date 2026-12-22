@@ -16,9 +16,50 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 90.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 94.**
 
 ## Operations
+
+### Op 93 · 2026-12-22 · The independent review, and the main tests on the beta's own setup
+
+**Asked** (the convergence brief, §13 and §14): somebody who hadn't built it reviews the candidate as if meeting it for the first time; verified critical and high findings are fixed; then the whole regression on the final code.
+
+**The review** (`routable-critical-reviewer`, on `6235bac`) found eight things. Two high, three medium, three low. Each was checked before anything was changed. One doesn't happen: the extra photos after "Clear starting point" are of two other places, whose cards come into view further down. We looked at which places were asked for, not only how many; a page asks for a place once.
+
+| What a person would have met | Cause | Now |
+|---|---|---|
+| Two places chosen, one search or another tab, and the choice was gone | The start of a walk was cleared whenever the list changed | Kept until you take it off, also when you add a place from its card |
+| The card says open when you'd arrive, the walk's page says closed | The page counted from the plain route, the card from the recommender's own timetable | One timetable, carried on the walk. A test compares them over more than 300 walks |
+| Closing times missing after starting from a saved walk | Saved walks don't carry hours | Added from our own places when the walk opens |
+| "Walks from here" offered the walk just finished | It only knew the walk's id | Left out when half or more of the stops are the same |
+| The founder's memo left out choices we made around the formula | – | Decisions 1, 3, 11 and 16 rewritten |
+
+**The other high finding: the beta's setup was barely tested.** The main browser tests ran only on the way of saving that's live. They now run on both: `E2E_ITEM_SYNC=on`. Specs ask `keptHere(page)` what this browser keeps, and the made-up server speaks both languages and refuses a visitor without a session, as the real one does. Five faults came out:
+
+| What a person would have met, with item saving on | Cause | Now |
+|---|---|---|
+| Account slow to answer, "See the walks", and their own walks weren't there | Without an answered session they were treated as a guest | Their own copy opens; what they do waits here for the account |
+| A walk's address opened while the account answers "busy": "Opening…" for 20 seconds and more | Only no network counted as out of reach at once | A busy answer has been asked four times already, and counts too |
+| "Saving…" stuck where "Still saving" should come after 3 seconds, if the device's clock jumps | Two readings of the clock were compared | A timer says it |
+| A full browser forgot who was signed in | The sign-in couldn't be written | The other things give up room for it |
+| A guest deleted their history, was told so, and the walks stayed on screen until a reload | Without an account nobody told the page | The page hears it at once |
+
+**Also joined:** `feat/motion` to `96cb629`. A friend's walk and a neighborhood open out of their picture, and four faults that are live today are mended on the branch, among them the focus and the keyboard's ring on an iPhone.
+
+**The recheck** (on `01b2f93`): nothing serious left. Two more, both mended with a test first:
+
+| | Cause | Now |
+|---|---|---|
+| Went on without a slow account, took a walk, and then the account said no: nothing was said, and after a reload the walk seemed gone (it was waiting in the account's copy) | Only someone who had been let in was told their session ended | The finish card says to sign in again, and so does Welcome. The live version has this fault too |
+| "Couldn't reach your account yet" took 22 seconds with item saving on, 9.5 without | It waited for three rounds of four tries | One round counts |
+
+**What the tests ask differently on the two builds.** No line is asked less of the live build. On the beta's: how often the app asks the account for news is "between n and n + 3", not exactly n, because there it also asks when something here changed; and where the live build must send its copy again after a reload, the beta's must send nothing. "Can't reach the account" is a busy server there, not a dropped line: a dropped line has its own words, tested in `lib/sync.test.mjs` and `e2e/sync.items.spec.mjs`.
+
+**An open fault, closed:** the Feed's Back "129 px off" (Op 90) was the test, not the app. In every failing try the page was at the same place when the tap arrived and after Back; the test had noted it earlier, before Playwright scrolled once more to reach the button. Noted at the tap: 30 of 30 under the load that failed 7 of 30.
+
+@@OP93TESTS@@
+
+**Not done:** a real phone, live Google, the real Supabase, two people planning with the recommender in a browser, a screen reader. Not pushed, not deployed. Undo: `git revert` of the commits named here; nothing outside this branch changed.
 
 ### Op 92 · 2026-12-22 · What only showed with everything switched on
 

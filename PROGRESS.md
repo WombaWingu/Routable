@@ -88,8 +88,8 @@ Each touches production, real people or money, so each needs a yes. **All sixtee
 
 1. **Now, free:** a backup we know we can restore (one command, with the database password); a real walk with the live app; an address people can write to.
 2. **Then, one at a time:** publish the candidate with its new switches off; the sync release; the limits on places and "Walked by"; the recommender, once its facts are read.
-3. **Before the first outside tester:** the paid database plan with leaked-password protection ($25 a month); the words testers agree to; a second moderator; Google's budget and daily limits.
-4. **After the first week:** walk photos in the account; usage data; a separate project for tests; the two old pictures.
+3. **Before the first outside tester:** the paid database plan with leaked-password protection ($25 a month); the words testers agree to; a second moderator; Google's budget and daily limits; the two old pictures.
+4. **After the first week:** walk photos in the account; usage data; a separate project for tests.
 
 Decided, not to be asked again: guests don't sync; Community stays open; testers stay guests; the old address stays off; the walk to the first stop counts in the recommender. The rest are in the log's appendix.
 

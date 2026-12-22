@@ -10,7 +10,7 @@ Six streams of work that were built apart are now one app: the reliable foundati
 |---|---|
 | **Implemented** | Yes, except the later parts of motion (section 5) |
 | **Automatically verified** | Yes, on made-up data in a desktop browser and test databases (section 13) |
-| **Independently reviewed** | @@REVIEW_LINE@@ |
+| **Independently reviewed** | Yes, twice (section 14). Nothing serious left |
 | **Deployed** | **No.** ontheway.one is still `1c0a154` |
 | **Seen on a real phone** | **No.** You opened the live app on an iPhone once. No walk has been taken with it |
 | **Useful to real people** | **Not known.** No outside tester has used it |
@@ -79,7 +79,7 @@ The recommender's own screens use the same movements; there's no second motion s
 
 ## 7. Photos and memories
 
-A photo taken on a walk lives only in the browser that took it. Now it can be kept in the account: asked once, after the first walk with photos, and **nothing is sent before a yes**. The hidden place and time are never sent; the spot on the map is rounded away. Deleting the photo, the walk or the account deletes the file too.
+A photo taken on a walk lives only in the browser that took it. Now it can be kept in the account: asked once, after the first walk with photos, and **nothing is sent before a yes**. The hidden place and time are taken out first, and where exactly it was taken stays in the browser: another phone places the photo by the two stops it was taken between. Deleting the photo, the walk or the account deletes the file too.
 
 | Walkers | Photos in a year | A month |
 |---|---|---|
@@ -107,7 +107,18 @@ One test follows one person through the brief's 23 steps, with every beta switch
 
 ## 9. How it looks
 
-@@VISUAL@@
+No redesign. The new parts were drawn with what the app already has: the same cards, chips, sheets, type and colors ([DESIGN.md](../../DESIGN.md), held to by a test).
+
+Looked at with every beta switch on: the list, Near me, a walk, walking it, the finish and Me, on a phone in light and dark and on a computer. It reads as one app. What I'd still change, none of it in the way of a beta:
+
+| | Since |
+|---|---|
+| A suggested walk's heading says "Custom walk · Suggested for you", which is the same thing twice | Live today |
+| "In the mood for" drops to a second row of its own on a phone | The recommender |
+| On a wide screen the list doesn't move to the suggestions after Near me, though the map does | The recommender |
+| Two bakeries in one short walk is possible, because your compatibility numbers allow it after a park | The recommender |
+
+**Not looked at:** a real phone's screen, text at 200% on the new screens, a screen reader. The automatic accessibility check is clean at 320 and 390 wide.
 
 ## 10. Privacy and safety
 
@@ -141,11 +152,37 @@ Counted with the mock, priced from Google's list. **Not compared with an invoice
 
 ## 14. The independent review
 
-@@REVIEW@@
+Somebody who hadn't built it (a separate reviewer agent, reading and using the app but changing nothing) was asked to meet the candidate for the first time. It found eight things. Seven were true and are dealt with; the last we measured, and it doesn't happen:
+
+| | Found | Now |
+|---|---|---|
+| High | Two places chosen for a walk, then one search or a tap on another tab: the choice was gone, without a word | They stay until you take them off |
+| High | The beta's own setup was tested far less than the setup that's live | The same main tests now run on both (section 13). Five more faults came out, all mended |
+| Medium | A card said a stop is open when you'd arrive; the walk's own page could say it's closed | One answer, held to by a test over hundreds of walks |
+| Medium | Closing times known on the card were missing after you started from a saved walk | Carried along |
+| Medium | The memo to you left out choices we made around your formula | Listed in decisions 1, 3 and 11, among them two-hour walks starting at 9:15 pm |
+| Low | The memo made the two old pictures sound harmless | It says what's probably inside them |
+| Low | "Walks from here" offered the walk you had just finished | Half or more of the same stops: left out |
+| Low | Near me, then cleared, seemed to ask for the same photos again | They're photos of other places, further down the list. A page asks for a place once |
+
+It also noticed a walk that goes from one bakery through the Greenway to another. Your compatibility numbers allow that; section 9 has it.
+
+**Then it looked again at the fixes:** nothing serious left. It found two more small ones, both mended: a walk taken while the account was slow seemed gone if the account then refused the sign-in (it was safe, but nobody said so), and with item saving on it took 22 seconds to admit an account can't be reached. It also asked for five more of our choices around your formula to be named in decision 11, and they are.
+
+**Its scores after that, out of 4:** suggestions 3, the whole experience 3, privacy 3, accessibility 3, originality 3, reliability 2, how easy it is to keep up 2. Reliability waited for a complete test run on both setups, which section 13 now has. It gave none for emotional value or speed, because it can't judge the first and hadn't measured the second.
 
 ## 15. What's still wrong
 
-@@DEFECTS@@
+**In the live app today, mended in the candidate:** a double tap on Start walk also says "I'm here"; a full browser says you're signed out; a photo taken on a walk lives in one browser only. The rest of the live list, with what mends each, is in [PROGRESS.md](../../PROGRESS.md).
+
+**In the candidate itself:**
+
+| | How bad |
+|---|---|
+| The facts behind the suggestions are unchecked drafts | The most likely reason a suggestion disappoints |
+| With a plan for four hours, the second and third walk aren't proven best | Low. The first one was, everywhere tested |
+| Opening without a signal | Known limit, put off on purpose |
+@@MOREDEFECTS@@
 
 ## 16. What only you can decide
 

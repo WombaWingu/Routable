@@ -8,8 +8,8 @@
 |---|---|---|
 | **First, an afternoon** | [1. A backup](#1-a-backup-we-know-we-can-restore) · [13. Walk with it](#13-walk-with-the-app-that-is-live) · [6. An address people can write to](#6-an-address-people-can-write-to) | $0 |
 | **Then the release** | [2. Publish the candidate](#2-publish-the-candidate) · [3. One record for each walk](#3-one-record-for-each-walk-the-sync-release) · [4. Limits on places and "Walked by"](#4-limits-on-places-and-walked-by) · [11. The new recommender](#11-the-new-recommender) | $0 |
-| **Before the first outside tester** | [5. The paid database plan](#5-the-paid-database-plan) (with [7. leaked passwords](#7-leaked-password-protection)) · [8. The words people agree to](#8-the-words-people-agree-to) · [9. A second moderator](#9-a-second-moderator) · [12. Google's budget](#12-googles-budget-and-what-we-keep) | $25 a month |
-| **After the first week** | [14. Keep walk photos](#14-keep-walk-photos-in-the-account) · [10. Usage data](#10-usage-data) · [15. A place for our own tests](#15-a-separate-place-for-tests) · [16. The two old pictures](#16-the-two-old-pictures) | $0 |
+| **Before the first outside tester** | [5. The paid database plan](#5-the-paid-database-plan) (with [7. leaked passwords](#7-leaked-password-protection)) · [8. The words people agree to](#8-the-words-people-agree-to) · [9. A second moderator](#9-a-second-moderator) · [12. Google's budget](#12-googles-budget-and-what-we-keep) · [16. The two old pictures](#16-the-two-old-pictures) | $25 a month |
+| **After the first week** | [14. Keep walk photos](#14-keep-walk-photos-in-the-account) · [10. Usage data](#10-usage-data) · [15. A place for our own tests](#15-a-separate-place-for-tests) | $0 |
 
 Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/deploy-and-rollback.md). They aren't repeated here.
 
@@ -186,7 +186,11 @@ What we chose around your formula. Say no to any of them and it's a small change
 | About one stop for every 45 minutes, two to five in all | Your score adds up stops, so with room for five it fills two hours with ten-minute visits. Our own walks run at about 46 minutes a stop |
 | Four more things to like: history, shopping, things to do, lively places | People ask for them, and your four don't cover them |
 | When someone picks what they like, those count fully and the rest count half | Not picking something is silence, not a no |
-| Who's coming nudges the start, up to your own strongest weight (0.9): a date leans to food and nature, friends to food and lively, family to culture and nature, alone to culture and shops | So the first three walks differ by company before anyone sets anything |
+| Who's coming nudges the start, up to your own strongest weight (0.9): a date leans to food and nature; friends to food, things to do and lively; family to culture, nature and things to do; alone to culture, nature and shops | So the first three walks differ by company before anyone sets anything |
+| With family, bars are left out altogether | A lean would only make them rarer |
+| Walking: 60 minutes in all, as you set, and 20 at one go. "Short" is 30 and 12, "long" is 90 and 40. A stop added at the end is at most 15 minutes away | Your 60 minutes alone allowed one walk of an hour between two stops |
+| "Slow" stays a quarter longer at each stop, "quick" a quarter shorter | Your visit times are for the usual pace |
+| Our own limits stretch around places you've already chosen: up to 75 minutes, $20 and 15 minutes of walking more. A limit you set never does | So what you chose stays, with room for one more |
 | It looks at the 40 best-liked places in reach, and stops after 10,000 steps | A phone never waits. Up to three hours the answer is exact; at four hours the three walks score about 1% under a full search |
 | A park with no listed hours counts as open until 9 pm | Otherwise it would suggest parks at midnight |
 | Late in the evening it still offers whole walks: at 9:15 pm, two hours of them, if every stop is open | "Right now" stops at 9 pm, "Near me" doesn't. We left the difference for you to decide |
@@ -258,10 +262,10 @@ What we chose around your formula. Say no to any of them and it's a small change
 | Problem | Four files are stored. Two of them, a walk photo and a profile picture from before 20 December, still have the name the phone gave them, and most likely the place and time hidden inside. The other two were cleaned when they were shared |
 | Why it matters | We say a photo loses those before it's sent |
 | Change | Clean both the way the app does now, or delete them |
-| Touches | Two files. Only their owners can open the walk photo |
+| Touches | Two files. Only its owner can open the walk photo. **The profile picture can be opened by anyone signed in who can see that person**, so by testers too |
 | Costs | Nothing |
 | Needs | Yes, and the word of whoever they belong to: someone on the team, as far as we can tell |
 | Steps | The owner deletes that logged walk and logs it again with the photo, and picks the profile picture again. The app cleans both on the way in |
 | How we know | The file's new name is one the app gave it |
 | Going back | None: keep the originals on your own phone |
-| **We recommend** | **Yes, this way.** Nobody has to open somebody else's photo. If they'd rather not, delete the two files |
+| **We recommend** | **Yes, this way, before the first outside tester.** Nobody has to open somebody else's photo. If they'd rather not, delete the two files |

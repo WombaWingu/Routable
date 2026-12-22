@@ -218,7 +218,7 @@ test("opened before the account's session answers: your walks show, a new one wa
   assert.deepEqual(early.titles(), ["From before"]);
   early.saved.record(now);
   await early.sync();
-  assert.deepEqual([early.titles().length, early.saved.where(now.id), early.saved.sync.unreachable()], [2, "offline", true]);
+  assert.deepEqual([early.titles().length, early.saved.where(now.id), early.saved.sync.unreachable()], [2, "trying", true]);
   await assert.rejects(early.saved.sync.deleteHistory(), /weren’t deleted|couldn’t|Nothing/i);
   assert.equal(early.titles().length, 2);
   assert.equal((await inAccount(me)).length, 1);

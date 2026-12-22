@@ -65,7 +65,7 @@ const surfaces = {
   // The lead's N9 call (Op 18): within 3 s a line that says it's still saving, with nothing to tap; "Couldn't reach your
   // account yet." with Try again only once its tries are spent, about 9.5 s after the finish. Both states are scanned.
   "finish, account unreachable": async (page, scan) => {
-    test.setTimeout(ITEMS ? 90_000 : 60_000);
+    test.setTimeout(60_000);
     await signIn(page);
     await page.route(/\/rest\/v1\//, cantReach);
     await walkAll(page);
@@ -75,9 +75,9 @@ const surfaces = {
     expect(Date.now() - finishedAt, "the still-saving line by about 3 s").toBeLessThan(4000);
     await expect(saved.getByRole("button")).toHaveCount(0);
     await scan();
-    await expect(saved).toHaveText("Saved on this phone. Couldn’t reach your account yet.Try again", { timeout: ITEMS ? 45_000 : 12_000 }); // one record each: three times four tries (cantReach)
+    await expect(saved).toHaveText("Saved on this phone. Couldn’t reach your account yet.Try again", { timeout: ITEMS ? 15_000 : 12_000 });
     const failedAfter = Date.now() - finishedAt;
-    expect(failedAfter, "the failure once the tries are spent, about 9.5 s").toBeGreaterThan(8000);
+    expect(failedAfter, "the failure once the tries are spent, about 9.5 s (one record each: 7 s)").toBeGreaterThan(ITEMS ? 6000 : 8000);
     await expect(saved.getByRole("button", { name: "Try again" })).toBeVisible();
   },
   "Log page, a HEIC refused": async page => {

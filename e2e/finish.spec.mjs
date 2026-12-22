@@ -85,7 +85,7 @@ test("where the walk is kept is said above the fold on a phone", async ({ page }
 // account…" lasts at most 3 s; while it's still trying, a calm line with nothing to tap; only once its attempts (about
 // 1 s, 4 s and 10 s) have failed, "Couldn't reach your account yet." with Try again.
 test("signed in with the account unreachable: Saving for 3 s at most, still trying with nothing to tap, then Try again", async ({ page }) => {
-  test.setTimeout(ITEMS ? 90_000 : 45_000);
+  test.setTimeout(45_000);
   const me = fakeUser("acct-1");
   await fakeSupabase(page, { account: me });
   await page.route(/\/rest\/v1\//, cantReach); // the account's data can't be reached
@@ -95,7 +95,7 @@ test("signed in with the account unreachable: Saving for 3 s at most, still tryi
   await expect(saved).toBeVisible();
   await expect(saved).toHaveText("Saved on this phone. Still saving to your account…", { timeout: 3500 });
   await expect(saved.getByRole("button")).toHaveCount(0); // nothing has failed yet
-  await expect(saved).toContainText("Saved on this phone. Couldn’t reach your account yet.", { timeout: ITEMS ? 45_000 : 15_000 });
+  await expect(saved).toContainText("Saved on this phone. Couldn’t reach your account yet.", { timeout: 15_000 });
   await page.unroute(/\/rest\/v1\//); // the account is back: Try again reads it and saves the walk
   await saved.getByRole("button", { name: "Try again" }).click();
   await expect(saved).toContainText("Saved to your Boston", { timeout: 6000 });

@@ -150,7 +150,11 @@ async function loseAnswer(page, sb, rowGone) {
   return async () => { await reached; await page.unroute(/\/rest\/v1\/activities/, hold); };
 }
 const pulls = sb => sb.log.filter(asksForProfile).length;
-const pulledTimes = (sb, n) => ITEMS ? expect.poll(() => pulls(sb)).toBeGreaterThanOrEqual(n) : expect.poll(() => pulls(sb)).toBe(n); // one record each: it asks again whenever something changed
+async function pulledTimes(sb, n) { // one record each: it also asks when something here changed, a few times at most
+  if (!ITEMS) return expect.poll(() => pulls(sb)).toBe(n);
+  await expect.poll(() => pulls(sb)).toBeGreaterThanOrEqual(n);
+  expect(pulls(sb)).toBeLessThanOrEqual(n + 3);
+}
 for (const who of ["signed in", "a guest"]) for (const rowGone of [true, false]) {
   test(`O6 (${who}): a reload before Delete walk's answer shows the walk again, and deleting it again works${rowGone ? ", its row already gone" : ""}`, async ({ page }) => {
     const sb = await withHarbor(page, who === "signed in");
@@ -688,7 +692,8 @@ for (const [what, kind] of Object.entries(kinds)) test(`${what}: a delete that f
   const [pulled, saved] = [pulls(sb), saves()];
   await page.reload();
   await expect.poll(() => pulls(sb)).toBeGreaterThan(pulled);
-  if (!ITEMS) await expect.poll(saves, { timeout: 10_000 }).toBeGreaterThan(saved); // this browser's copy has gone up again (one record each: nothing changed, so nothing goes)
+  if (!ITEMS) await expect.poll(saves, { timeout: 10_000 }).toBeGreaterThan(saved); // this browser's copy has gone up again
+  else { await page.waitForTimeout(2500); expect(saves(), "one record each: nothing changed, so nothing goes up").toBe(saved); }
   expect([await inBrowser(page), inAccount(sb)], "after the reload").toEqual([before, before]);
   await openKind(page, kind);
 });

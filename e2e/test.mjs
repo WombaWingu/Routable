@@ -54,12 +54,10 @@ export const ITEMS = process.env.E2E_ITEM_SYNC === "on";
 /** What this browser keeps for whoever is using it, in the shape the app reads, on either build. */
 export async function keptHere(page) {
   const here = await page.evaluate(() => ({ ...localStorage }));
-  const old = JSON.parse(here["routable-profile"] ?? "null");
-  if (!ITEMS) return old ?? {};
+  if (!ITEMS) return JSON.parse(here["routable-profile"] ?? "null") ?? {};
   const user = JSON.parse(Object.entries(here).find(([key]) => /^sb-.+-auth-token$/.test(key))?.[1] ?? "null")?.user;
   const owner = user && !user.is_anonymous ? user.id : "guest", keys = Object.keys(here);
   const store = createItemStore({ owner, storage: { length: keys.length, key: i => keys[i], getItem: key => here[key] ?? null } });
-  if (!store.entries().length && old && (old.owner ?? owner) === owner) return old; // not brought over yet
   const removed = store.entries().filter(([, record]) => record.d).map(([key]) => key.replace(/^(walk|custom|event):/, "")); // as the one row names them
   return { ...store.load().view, removed, ...(owner !== "guest" && { owner }) };
 }
