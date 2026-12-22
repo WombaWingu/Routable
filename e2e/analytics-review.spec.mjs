@@ -586,6 +586,6 @@ test("N5: a guest's confirm promises this browser only", async ({ page }) => {
   await nav(page).getByRole("button", { name: "Settings" }).click();
   await page.locator(".settings-page").getByRole("button", { name: "Delete my walk history" }).click();
   const confirm = page.getByRole("group", { name: "Delete my walk history" });
-  await expect(confirm).toContainText("saved walk and planned day from this browser, and removes");
+  await expect(confirm).toContainText("saved walk, list, event you added and planned day from this browser, and removes");
   await expect(confirm).not.toContainText("account");
 });

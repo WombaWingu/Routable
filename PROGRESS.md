@@ -40,7 +40,7 @@ A push or merge to `main` goes live by itself in about 90 seconds.
 | Opening hours at the time you'd arrive (R4) | Partially implemented | Verified, holidays named |
 | Finish card, Your Boston, Journey Replay (R7, R9) | Deployed | Verified: stops reached, not stops planned |
 | Saving to an account (R1.7, R1.8) | Deployed: whole profile, newest wins | Same, hardened. **One record per thing: Verified, Blocked** on a database change |
-| Sign-in, sign-out, guests | Deployed | Verified, including late, lost and ended sessions |
+| Sign-in, sign-out, guests | Deployed. **Known fault:** in a browser two people share, the second can see the first one's walks until their own load | Fixed, Verified, including late, lost and ended sessions |
 | Friends, Community, comments, reports | Deployed | Verified against the real access rules |
 | Delete my walk history, delete account | Deployed | Verified |
 | Usage data (R11) | Off | Verified. **Blocked** on a database change and a yes |
@@ -53,10 +53,11 @@ On `feat/foundation`, 22 Dec 2026, made-up data and mock Google:
 
 | Suite | Result |
 |---|---|
-| Unit | 864 of 864, and 7 of 7 for the team's own guard rails |
+| Unit | 867 of 867, and 7 of 7 for the team's own guard rails |
 | Database, in the order production got its changes | 279 of 279 |
 | Real Postgres 17, two connections at once | 11 of 11 |
-| Browser: app, usage data, social, item saving | 587 of 589 at `9e751cf`. The two failures were real, are fixed (`8d12df8`, `809399d`) and pass since |
+| Browser: app, usage data, social | 595 of 595. In the full run 7 failed: 6 because of the copy they ran in, 1 looking for words that changed on purpose. All pass since |
+| Social and item saving, with item saving on | 52 of 52 |
 | Google cost per journey, limits | 9 of 9 |
 | Accessibility (WCAG A and AA by axe, 320 px, light and dark) | In the browser suite |
 | Production build | Passes |
@@ -96,7 +97,7 @@ Decided, not to be asked again: guests don't sync; Community stays open; testers
 
 ## Now, and next
 
-**Now:** Op 87, on its branch: built and tested, the independent review is under way.
+**Now:** Op 87, on its branch: built, tested, reviewed independently, and the review's findings fixed. It waits for a yes.
 
 1. The founder's 16 steps on a real iPhone ([beta.md](docs/operations/beta.md)). Nothing else tells us as much.
 2. The sync release, with the two-device check.
