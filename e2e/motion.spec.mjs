@@ -179,7 +179,7 @@ for (const leave of ["Cancel", "Back"]) test(`Add to walk on a place opens the e
   await expect(page.locator(".editor-stops")).toHaveCount(0);
   await still(page);
   expect(await page.evaluate(sheetTop)).toBe(rest);
-  await expect(page.locator("#sheet")).toBeFocused();
+  await expect(page.locator("#more-walks")).toBeFocused(); // no card to go back to: the list's own name
 });
 
 test("Modify, then Cancel with nothing changed: the walk is where you tapped Modify", async ({ page }) => {

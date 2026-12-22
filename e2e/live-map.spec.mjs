@@ -172,26 +172,31 @@ async function photosFromAfar(page) {
   });
   await ready(page, "/");
 }
-/** A card's cover in each frame: whether its drawing is there, then how much its photo and the credit show ("" none yet). */
-const cover = i => `() => { const card = document.querySelectorAll(".route-cards .route-card")[${i}], shows = el => el ? Number(getComputedStyle(el).opacity) : "";
-  return card ? [Boolean(card.querySelector(".route-sketch")), shows(card.querySelector(".route-card-photo")), shows(card.querySelector(".route-card-credit"))].join(" ") : "no card"; }`;
+/** Every card's cover in a frame: whether its drawing is there, then how much its photo and the credit show ("" none yet). */
+const covers = () => [...document.querySelectorAll(".route-cards .route-card")].map(card => [".route-sketch", ".route-card-photo", ".route-card-credit"]
+  .map((part, i) => { const el = card.querySelector(part); return i ? el && Number(getComputedStyle(el).opacity) : Boolean(el); }).join(" "));
 test("a card's photo fades in over its drawing, its credit with it", async ({ page }) => {
   await photosFromAfar(page);
   await slowly(page, .2);
-  const seen = steps(await frames(page, cover(9), () => page.locator(".route-card").nth(9).evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" })), 2500));
-  expect(seen[0]).toBe("true  ");
-  expect(seen.at(-1)).toBe("true 1 1");
-  expect(seen.filter(look => !look.startsWith("true"))).toEqual([]); // the drawing never goes
-  const shown = seen.map(look => look.split(" ").slice(1)).filter(([photo]) => photo).map(both => both.map(Number)), photo = shown.map(([photo]) => photo);
-  expect(photo.filter(shows => shows > 0 && shows < 1).length, photo.join(" ")).toBeGreaterThan(5);
-  oneWay(photo, 0);
-  for (const [photo, credit] of shown) expect(credit).toBeCloseTo(photo, 1);
+  const seen = await frames(page, covers, () => page.locator(".route-card").nth(9).evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" })), 2500);
+  expect(seen.flat().every(look => look.startsWith("true"))).toBe(true); // the drawing never goes
+  // more cards came on the screen than may ask for a photo, and which of them do isn't the same every time
+  const arrived = seen.at(-1).map((_, i) => steps(seen.map(cards => cards[i]))).filter(way => way[0] === "true  " && way.length > 1);
+  expect(arrived.length).toBeGreaterThan(3);
+  for (const way of arrived) {
+    expect(way.at(-1)).toBe("true 1 1");
+    const shown = way.slice(1).map(look => look.split(" ").slice(1).map(Number)), photo = shown.map(([photo]) => photo);
+    expect(photo.filter(shows => shows > 0 && shows < 1).length, photo.join(" ")).toBeGreaterThan(5);
+    oneWay(photo, 0);
+    for (const [photo, credit] of shown) expect(credit).toBeCloseTo(photo, 1);
+  }
 });
+
 test("back on the list, its photos are simply there", async ({ page }) => {
   await photosFromAfar(page);
   await bring(page.locator(".route-card").nth(2));
-  await expect.poll(() => page.evaluate(`(${cover(2)})()`)).toBe("true 1 1");
+  await expect.poll(async () => (await page.evaluate(covers))[2]).toBe("true 1 1");
   await open(page, 2);
-  const seen = steps(await frames(page, cover(2), () => page.goBack(), 1200)).filter(look => look !== "no card");
+  const seen = steps((await frames(page, covers, () => page.goBack(), 1200)).filter(cards => cards.length).map(cards => cards[2]));
   expect(seen).toEqual(["true 1 1"]);
 });

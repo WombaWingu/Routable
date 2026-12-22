@@ -105,6 +105,8 @@ test("ended before the first stop with nothing made: End says so, nothing is kep
   await expect(panel(page)).toContainText("You haven’t reached a stop yet, so this walk won’t go to your Boston.");
   await button(page, "End walk").click();
   await expect(page.locator(".arrival-toast")).toContainText("Walk ended before the first stop");
+  await expect(page.locator("#walk-title")).toBeFocused(); // at the head of the walk's page, not down at its last button
+  await expect(page.locator("#walk-title")).toBeInViewport();
   expect(await walks(page)).toEqual([]);
   expect(await page.evaluate(() => scrollY)).toBe(0); // the message is over the map: a page moved up would hide it
   await page.locator(".arrival-toast").getByRole("button", { name: "Resume" }).click();

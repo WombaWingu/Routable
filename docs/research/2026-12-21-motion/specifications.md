@@ -125,6 +125,8 @@ Someone with a keyboard or a screen reader has a place on the page, as a finger 
 | Opening a walk | Its name, `#walk-title` | Lost, unless you came from Me or the Feed |
 | A walk, or Start here, chosen in a place's card | The walk's name; the sheet. Once the card is gone: while it is open, nothing behind it can have the focus | Lost |
 | All walks, Back | The card you left | Right |
+| Back on the list with no card to go to: a deleted walk, a place's card, directions | The list's heading | Right after a delete, lost after the others |
+| Ending a walk before its first stop | The walk's name | "Resume walk", far down: the page jumped to it and covered the note that offers Resume |
 | Opening a place; closing it | The card's name; what you opened it with | The X; right |
 | Show the walks | Filters | Lost |
 | Modify | The sheet, which is called "Edit walk" while you plan (`#sheet`) | Lost |
