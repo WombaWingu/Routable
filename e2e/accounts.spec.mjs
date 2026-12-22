@@ -155,3 +155,14 @@ test("one account's edit never opens for the next", async ({ page }) => {
   await expect(page.locator('input[value="My loop"]')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain("My loop");
 });
+
+test("a browser with no room left still knows who's signed in", async ({ page }) => {
+  await account(page);
+  await page.addInitScript(() => { // full: what's there can be written over, nothing new fits
+    const put = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) { if (this === localStorage && this.getItem(key) === null) throw new DOMException("full", "QuotaExceededError"); return put.call(this, key, value); };
+  });
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByText("Me", { exact: true }).click();
+  await expect(page.getByText("Pat", { exact: true }).first()).toBeVisible();
+});
