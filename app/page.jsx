@@ -1899,6 +1899,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (socialOn) unreadTalk(client, lobbyMe).then(setLobbyUnread).catch(() => {});
   }, [lobbyReady, client, lobbyMe]);
   useEffect(() => { refreshLobbies(); }, [refreshLobbies, view]);
+  useEffect(() => { // "I've invited you" is said somewhere else: coming back here shows it
+    const onFocus = () => { if (document.visibilityState === "visible") refreshLobbies(); };
+    document.addEventListener("visibilitychange", onFocus);
+    return () => document.removeEventListener("visibilitychange", onFocus);
+  }, [refreshLobbies]);
 
   function showLobby(row) {
     putLobby(row);

@@ -236,3 +236,16 @@ test("the Feed fetches photos as they come near, not a page of them at once", as
   await last.scrollIntoViewIfNeeded();
   await expect.poll(() => last.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
 });
+
+for (const reducedMotion of ["no-preference", "reduce"]) test(`the menu on a walk in Community lies over the walk after it, motion ${reducedMotion}`, async ({ browser }) => {
+  const sb = await town();
+  await sb.share(BEN, { title: "Second", area: "North End", stops: NORTH_END, audience: "public" });
+  await sb.share(CY, { title: "First", area: "Back Bay", stops: BACK_BAY, audience: "public" });
+  const { page } = await phone(browser, sb, ANA, { reducedMotion });
+  await openFeed(page); await community(page);
+  await page.getByLabel("More for First").click();
+  await page.getByRole("button", { name: "Block", exact: true }).click();
+  await page.getByRole("button", { name: "Block Cy" }).click({ timeout: 4000 }); // the walk below covered it: blocking wasn't possible
+  await expect(page.locator(".share-card")).toHaveCount(1);
+  expect((await sb.db.query("select count(*)::int as n from public.blocks")).rows[0].n).toBe(1);
+});

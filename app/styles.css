@@ -2089,9 +2089,10 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .share-menu { position: absolute; right: 0; top: 46px; z-index: 3; display: grid; min-width: 180px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 30px rgb(33 35 32 / .16); transform-origin: top right; }
 .share-more[open] .share-menu { animation: share-menu-in var(--dur-quick) var(--ease-out); }
 /* shared walks arrive once, after "Loading shared walks…": a short rise, the first few a beat apart, never blocking a tap */
-.feed-shares .feed-list > li { animation: feed-arrive var(--dur-moderate) var(--ease-out) calc(min(var(--i, 0), 4) * var(--stagger)) both; }
+/* backwards, never both: an animation that keeps hold of its last frame keeps each card on a layer of its own, and the next card covered this one's open menu */
+.feed-shares .feed-list > li { animation: feed-arrive var(--dur-moderate) var(--ease-out) calc(min(var(--i, 0), 4) * var(--stagger)) backwards; }
 @keyframes feed-arrive { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .feed-shares .feed-list > li { animation: walk-fade var(--dur-base) ease both; } }
+@media (prefers-reduced-motion: reduce) { .feed-shares .feed-list > li { animation: walk-fade var(--dur-base) ease backwards; } }
 @keyframes share-menu-in { from { opacity: 0; transform: scale(.96); } }
 .share-menu button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; font: inherit; font-weight: 500; text-align: left; }
 .share-menu > button.is-danger { color: var(--danger); } /* menu items only; a confirm step inside keeps its own filled button */

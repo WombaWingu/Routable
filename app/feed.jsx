@@ -41,16 +41,20 @@ export function useSocial(client, me) {
       setState(old => ({ ...old, status: problem(error) }));
     }
   }, [client, me]);
+  // who asked you, who said yes: also asked for as the Feed opens, where you'd look for them
+  const askFriendships = useCallback(async () => {
+    if (!me || !client) return;
+    try { const friendships = await loadFriendships(client); setState(old => ({ ...old, friendships })); } catch { /* the next look says so */ }
+  }, [client, me]);
   useEffect(() => {
     void reload();
     const onFocus = () => { if (document.visibilityState === "visible") void reload(); };
     document.addEventListener("visibilitychange", onFocus);
     // a friend request sent while the app is open still reaches the Feed tab's count within a minute; the rest can wait
-    const requests = () => loadFriendships(client).then(friendships => setState(old => ({ ...old, friendships })), () => {});
-    const timer = setInterval(() => { if (me && client && document.visibilityState === "visible") void requests(); }, 60_000);
+    const timer = setInterval(() => { if (document.visibilityState === "visible") void askFriendships(); }, 60_000);
     return () => { document.removeEventListener("visibilitychange", onFocus); clearInterval(timer); };
-  }, [reload, client, me]);
-  return { ...state, reload, setState, friends: friendIds(state.friendships, me) };
+  }, [reload, askFriendships]);
+  return { ...state, reload, askFriendships, setState, friends: friendIds(state.friendships, me) };
 }
 
 // ---------- the page ----------
@@ -121,6 +125,8 @@ export function FeedPage({ client, me, social, guest, onClose, onSignIn, onWalkT
     const { items } = await sharedWalks(client, "one", { which: id });
     if (items.length) put(items); else drop(share => share.id === id);
   }, [client, put, drop]);
+  const { askFriendships } = social;
+  useEffect(() => { void askFriendships(); }, [askFriendships]);
   useEffect(() => {
     void load(look);
     const onFocus = () => {
