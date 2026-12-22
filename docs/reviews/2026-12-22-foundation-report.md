@@ -2,6 +2,8 @@
 
 22 December 2026 · branch `feat/foundation` · Op 87
 
+> **Live since 22 December, 12:08 UTC**, on the founder's yes: `main` at `1c0a154`, version `ee15a3b2`. The report below is from just before, so "live today" in it means the version before this one.
+
 ## 1. Summary
 
 Walks, edits, deletes and sign-ins now survive the ordinary accidents we could think of and stage: a refresh, a lost signal, a server that's down, a full browser, a second tab, a late or ended session, another person signing in. **None of this is live yet.** It's on its own branch and needs a yes.
@@ -265,7 +267,7 @@ The sync release is different: once people have saved on it, go back within hour
 
 ## 21. For the founder to decide
 
-The ten items, in order, are in [PROGRESS.md](../../PROGRESS.md) under "Waiting for the founder". The first three: put this branch live; the paid database plan; the sync release.
+The items, in order, are in [PROGRESS.md](../../PROGRESS.md) under "Waiting for the founder". The first three: put this branch live; the paid database plan; the sync release.
 
 ## 22. On a real phone
 

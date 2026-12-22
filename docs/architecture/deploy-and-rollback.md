@@ -16,12 +16,13 @@ git fetch origin && git log --oneline origin/main..HEAD
 git push origin HEAD:main
 ```
 
-4. Check: ontheway.one opens; its files match the build; Welcome, Map, Feed and Settings open signed out.
-5. Write the version in `PROGRESS.md` (`npx wrangler@4 deployments list`).
+4. Wait a minute after the new version shows up. On 22 December a page opened within seconds of the switch stayed blank; 20 of 20 opened right after that. The likely cause is files from two versions at once, not confirmed; a reload would fix that.
+5. Check: ontheway.one opens; its files match the build; Welcome, Map, Feed and Settings open signed out.
+6. Write the version in `PROGRESS.md` (`npx wrangler@4 deployments list`).
 
-**Go back:** `npx wrangler@4 rollback <version id>`. Live now: `6830c9c8-4ae2-4697-890d-f8d96ccffeb0`. The one before: `02502c7d-8803-43e3-9769-1b8a4ea98195`. The next push publishes again, so revert the commit too.
+**Go back:** `npx wrangler@4 rollback <version id>`. Live now: `ee15a3b2-77e4-48e0-9678-287d8e248433`. The one before: `6830c9c8-4ae2-4697-890d-f8d96ccffeb0`. The next push publishes again, so revert the commit too.
 
-**This branch, `feat/foundation`:** no database change is needed first. Going back loses nothing, but the old version **won't show** two things until you go forward again:
+**Going back past `feat/foundation`** (live since 22 December) loses nothing, but the old version **won't show** two things until you go forward again:
 
 - **Photos and finds from the way, recent searches and "walking with" of people who are signed in.** The new version keeps them per account, under keys the old one doesn't read. They stay in the browser. Delete my walk history on the old version doesn't reach them.
 - **A copy set aside for another account in the same browser.** It waits there for that person.

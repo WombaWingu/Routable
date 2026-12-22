@@ -20,7 +20,7 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ## Operations
 
-### Op 87 · 2026-12-22 · Foundation: walks, photos and sign-ins that survive (`feat/foundation`, developed, not live)
+### Op 87 · 2026-12-22 · Foundation: walks, photos and sign-ins that survive (live)
 
 **Asked:** the founder's brief "Project Foundation: Reliability, Durability & Architectural Excellence". People must never fear losing walks, photos and memories. At most two roles: one engineer, one independent reviewer. No new recommender, motion work or redesign; nothing on production without a yes. Full report: [docs/reviews/2026-12-22-foundation-report.md](docs/reviews/2026-12-22-foundation-report.md).
 
@@ -41,8 +41,11 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 - **Tests**, on the final code (`4c9997b`): unit 867 and hooks 7; browser 596 in one run; social and item saving with item saving on 52; the build passes. On `8fc5df9`, unchanged since for them: database 279 in production's order; Postgres 17 11.
 - **Not checked:** a real phone, a real walk, two real devices, a signed-in account on the real service, live Google, an invoice. The database changes were not rehearsed on production again.
 - **Decided on the way:** a walk in progress isn't sent to the account; directions close on a late sign-in; no automatic rerouting; no app shell for opening offline; photos on the way stay in the browser.
-- **Undo:** nothing to undo: nothing is live. Before a release, see [deploy-and-rollback.md](docs/architecture/deploy-and-rollback.md).
-- **Class:** implemented and verified by tests. Not deployed, not observed on a physical device, no user value shown.
+- **Released** on the founder's "Put it live": `42c7972..1c0a154` pushed to `main` at 12:06 UTC, live at 12:08 as `ee15a3b2-77e4-48e0-9678-287d8e248433`. No database change, same switches. No keys in what went out; the one address the scan flagged is the email service's shared sender, public before.
+- **Checked on ontheway.one**, signed out, with Google, the database and every other host blocked: it carries this commit's number; all 35 public files match; `/dev` pages are 404; Welcome, the list (54 walks), Feed and Me open, with no page errors. Someone else's walks left in a browser don't show to a guest and are set aside; a walk ended early is kept. 20 of 20 fresh opens, the slowest 0.8 s.
+- **Seen once:** a page opened within seconds of the switch stayed blank for 40 s. It didn't happen again. Likely files from two versions at once; not confirmed. The release steps now say to wait a minute.
+- **Undo:** `npx wrangler@4 rollback 6830c9c8-4ae2-4697-890d-f8d96ccffeb0`. It hides signed-in people's walk photos and finds until going forward again ([more](docs/architecture/deploy-and-rollback.md)).
+- **Class:** implemented, verified by tests, deployed. Not observed on a physical device, no user value shown.
 
 **Next, the founder's:** the yes or no to each line under "Waiting for the founder" in [PROGRESS.md](PROGRESS.md), and the 16 steps on a real iPhone.
 
