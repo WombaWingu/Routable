@@ -36,7 +36,7 @@ export function ClaimStep({ claim, onAdded }) {
     </ul>
     {(error || claim.notice) && <p className="editor-error" role="alert">{error || claim.notice}</p>}
     <div className="share-sheet-actions">
-      <button type="button" className="plan-secondary" disabled={busy} onClick={() => { claim.leave(); setClosed(true); }}>Leave them on this browser</button>
+      <button type="button" className="plan-secondary" disabled={busy} onClick={() => { claim.leave(); setClosed(true); }}>Leave them in this browser</button>
       <button type="button" className="plan-primary" disabled={busy} onClick={add}>{busy ? "Adding…" : "Add them to my account"}</button>
     </div>
     <p>If you leave them, they stay in this browser, separate from your account.</p>

@@ -21,6 +21,7 @@ you change something ─► lib/items.mjs      which records changed
 - **A write says which version it was based on.** If someone else got there first, the server sends its row back, the device merges once (`merge3`) and tries again. List members are merged one by one, so both additions stay.
 - **Pull is "everything after number N"**, 500 at a time. **Send is** up to 100 records or 512 KB, in the order they were changed.
 - **A delete is a state of the record**, not a missing row, so an old phone can't bring it back.
+- **A mark about the records lives beside the records.** How far this browser has read, and that the old profile was read, are only written if the copy they describe is still there. If it's wiped meanwhile (signed out in another tab, storage cleared by the browser), the next sign-in starts from the beginning instead of hiding walks.
 - **Trying again:** after 1, 4, 10, 30, then every 60 seconds, with the signal, and when the app comes to the front. A record the server refuses for good is set aside and named, and never blocks the rest.
 - **Limits per account:** 5,000 things, 10 MB. A person walking daily for ten years stays under both.
 
