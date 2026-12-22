@@ -17,6 +17,8 @@
 | Signed out in another tab | This tab goes to Welcome too | That account's edit is dropped here |
 | Delete account | Welcome | Everything, files first |
 
+**Has anyone been here?** Without a session, `hasStoredProfile()` says a guest has walks here, so they skip Welcome, and `hasAccountCopy()` says an account's walks are still here, so an ended session asks them to sign in again. Both look in both modes' storage (`lib/profile-store.mjs`): item mode once looked only at row mode's, and sent returning guests to Welcome.
+
 **Whose is it?** Each browser copy carries its owner. A planner takes a handed-over view only if the owner matches, and the guest's own keys have no owner, so an account's edit can't open for a guest, or for the next account.
 
 ## What we decided, and why

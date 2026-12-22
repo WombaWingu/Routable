@@ -214,6 +214,29 @@ test("no room in this browser: the walk goes on in the account, and until it's t
   assert.equal((await inAccount(me)).length, 1);
 });
 
+test("a guest with no room makes some and tries again: the walk is written, and still there when the browser is opened again", async () => {
+  const disk = memoryStorage(), guest = phone(null, { disk }), put = disk.setItem, done = walk("Kept after all");
+  disk.setItem = () => { throw Object.assign(new Error("full"), { name: "QuotaExceededError" }); };
+  guest.saved.record(done);
+  await guest.saved.retry();
+  assert.equal(guest.saved.where(done.id), "full", "still no room");
+  disk.setItem = put;
+  await guest.saved.retry();
+  assert.equal(guest.saved.where(done.id), "device");
+  assert.deepEqual(phone(null, { disk }).titles(), ["Kept after all"]);
+});
+
+test("an account that can't be reached is known to be, with nothing waiting to go up; and not any more once it answers", async () => {
+  const iphone = phone(await account());
+  iphone.net.up = false;
+  await iphone.sync();
+  assert.equal(iphone.saved.ready(), false);
+  assert.equal(iphone.saved.sync.unreachable(), true);
+  iphone.net.up = true;
+  await iphone.sync();
+  assert.deepEqual([iphone.saved.ready(), iphone.saved.sync.unreachable()], [true, false]);
+});
+
 test("an ended walk deleted on the laptop can't be picked back up on the phone; one that only ran out of room can", async () => {
   const me = await account(), iphone = phone(me), laptop = phone(me), at = Date.now();
   const one = walk("Deleted", { status: "ended_early" }), two = walk("In the history that went", { status: "ended_early" });

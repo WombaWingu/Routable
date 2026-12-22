@@ -16,7 +16,7 @@ export function ConfirmStep({ title = null, text, action, stay = "Cancel", calm 
     return () => requestAnimationFrame(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
       const target = home?.current?.isConnected ? home.current : parent?.isConnected ? parent.querySelector("button:not(:disabled), summary") : null;
-      target?.focus();
+      target?.focus({ preventScroll: calm }); // calm: the page stays where it was, or its message (Resume) ends up under the sheet
     });
   }, [home, calm]);
   return <div ref={root} className={`confirm-step ${calm ? "is-calm" : ""}`} role="group" aria-label={title ?? action}

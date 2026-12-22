@@ -22,6 +22,9 @@ test("one outing, from what you like to a delete that stays deleted", async ({ b
   const sb = await town(), step = (name, fn) => test.step(name, fn);
   const { page, flags } = await phone(browser, sb, ANA, { guest: true, geolocation: { latitude: 42.3641, longitude: -71.0542 }, permissions: ["geolocation"] });
   page.setDefaultTimeout(10_000);
+  const asked = []; // every request this phone makes to the account's server; the first page load isn't in it
+  page.on("request", request => { const url = new URL(request.url()); if (/supabase/.test(url.hostname) && request.method() !== "OPTIONS")
+    asked.push(`${request.method()} ${url.pathname.replace(/^\/(rest|auth|storage)\/v1\//, "$1/").replace(/^(storage\/object\/(sign\/)?[a-z-]+).*/, "$1")}`); });
   const kept = async (kind, who = ANA) => (await sb.db.query("select value from public.profile_items where user_id = $1 and kind = $2 and not deleted", [who, kind])).rows.map(row => row.value);
   const walks = async () => (await kept("walk")).map(walk => walk.title);
   const card = on => on.locator(".route-card").filter({ hasText: title }).first(); // walks you made are in the list with the rest
@@ -174,6 +177,13 @@ await expect(page.locator(".finish")).toContainText("2 stops"); // the skipped o
     const paid = await google(page);
     expect(paid.nearby ?? 0, "nothing searches around by itself").toBe(0);
     expect(paid.routes).toBeLessThanOrEqual(6);
+    const counts = Object.entries(Object.groupBy(asked, what => what)).map(([what, all]) => `${all.length} × ${what}`).sort((a, b) => parseInt(b) - parseInt(a));
+    await test.info().attach("requests", { body: JSON.stringify({ paid, asked: asked.length, counts }, null, 1), contentType: "application/json" });
+    if (process.env.SHOW) console.log(JSON.stringify({ paid, asked: asked.length, counts }, null, 1));
+    // sitting still asks for nothing: no polling in someone's pocket
+    const still = asked.length;
+    await page.waitForTimeout(5000);
+    expect(asked.slice(still)).toEqual([]);
   });
 
   await step("18. Your Boston has the places they were at, not the one they skipped", async () => {

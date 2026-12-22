@@ -20,6 +20,46 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ## Operations
 
+### Op 92 · 2026-12-22 · What only showed with everything switched on
+
+**Asked** (the convergence brief, §13): "detect failures between independently developed systems", and keep every existing assertion.
+
+**How:** the whole browser suite on the last merge (`72aec2e`): 759 of 766. Then the main tests once more with item saving and the recommender on: 549 passed, 118 failed. Nearly all of those read the old storage or need an account that has the old table, so they can't pass there; the ones that weren't plainly that were read one by one.
+
+**Found and fixed. None is in the live app:**
+
+| What a person would have met | Cause | With |
+|---|---|---|
+| Ended a walk before its first stop, and the message with Resume was under the page | The focus went back to a button and pulled the page up over the map | The motion merge |
+| Deleted a walk by keyboard, and the focus was on the whole sheet, not on the list's heading | The motion merge gave the sheet the focus wherever there's no walk title | The motion merge |
+| A past walk moved to its own page and the focus was lost | The focus moved a frame later, sometimes a frame too early | Timing |
+| Reloaded in the middle of a walk, and the page covered the map | A redraw in between used up the page's place before the page was there | Item saving |
+| No room in the browser: made some, pressed Try again, still "isn't kept yet". Closed the tab: walk gone | Try again asked only the account; for a guest it did nothing | Item saving |
+| Opened the address of a walk that isn't there, with the account out of reach: "Opening your walk link…" for good | With nothing waiting to go up, "can't be reached" was never said | Item saving |
+| Tapped Near me, and saw the choices but only the edge of the first walk | The new choices push it under the tabs. Usage data would have counted no suggestions either | The recommender |
+
+**Tests:** 4 new browser tests and 2 on the real database functions; Resume's test now also checks the page stays put. One test changed how it measures, not what it asks: "nothing is sent before the line has been on screen for a second" was timed from outside, and on a busy computer the test itself was a second late. It is timed inside the page now.
+
+**The outing's requests, counted** (one phone, made-up data): 6 directions, 16 photos and 14 free look-ups with Google by the finish, about 15 cents, the same before and after the motion merge. 128 requests to the account's server, a third of them the walk planned with a friend. Five seconds of standing still: none.
+
+**Unit and database:** 983 of 983, 7 of 7, Postgres 17 17 of 17.
+
+### Op 91 · 2026-12-22 · A backup that has been restored, and the release rehearsed on it
+
+**Asked** (the convergence brief, §6 and §10): production recovery with exact commands, "Do not assume that exporting data is equivalent to having a verified restorable backup", and a decision package for everything only the founder can approve.
+
+**Found:** the backup command in our release guide could never have worked here. Supabase's `db dump` needs Docker, which this Mac doesn't have, and `--remote` isn't one of its options. Nobody had run it.
+
+**What changed:** `supabase/pg17/backup.mjs`. It reads the whole database in one moment, writes a private file, restores it into a real Postgres 17 on this Mac, and compares every table. `rehearse` then runs the whole waiting release on that copy: the four database changes, every account's import through the app's own code, the switch, going back, and going forward again. `put-back` returns rows that are gone, never touches one that's there, counts first, and refuses half a restore. The founder runs it: it needs the database password.
+
+**Rejected:** installing Docker for one command; a plain export with nothing to say it can be restored; bringing back rows automatically, because some were deleted on purpose.
+
+**Tests and real results:** Postgres 17, 17 of 17 (6 new, made-up people): every row the same after restoring, a changed row and a missing row noticed, a damaged file refused, a server ahead of this checkout refused, counters never go backwards, and the rehearsal says no when one account has something too big to bring over. **Production, read-only:** all 29 of our tables have exactly the shape our files make, and the 27 applied changes are the same. That look also found a column type only Supabase has, on which the first real restore would have failed; fixed, with a test.
+
+**Not done:** the first real run, which needs the password. A new project rebuilt from the file. Photo files aren't in it, or in any Supabase backup.
+
+**Decisions for the founder:** 16, each with what it costs, how to check it and how to go back: [docs/memos/2026-12-22-founder-decisions.md](docs/memos/2026-12-22-founder-decisions.md). The two old pictures in the register are now known: one walk photo and one profile picture still have the name the phone gave them.
+
 ### Op 90 · 2026-12-22 · One outing, tested end to end with every beta switch on
 
 **Asked** (the convergence brief, §13): follow one person from the first question to the last delete, across everything that was built apart, and then with every step interrupted. The point is the faults between the pieces, not in them.

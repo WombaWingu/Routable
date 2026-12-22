@@ -213,9 +213,9 @@ function useItems({ client, userId, guestName, sessionEnded = false, openedAsGue
   };
   return {
     profile: saved.profile(), loaded: true, updateProfile: saved.update, recordWalk: saved.record,
-    accountReady: Boolean(userId) && saved.ready(), accountFailed: saved.sync.state() === "failed" || saved.sync.state() === "offline",
+    accountReady: Boolean(userId) && saved.ready(), accountFailed: !saved.ready() && saved.sync.unreachable(),
     whereIs: id => { const where = saved.where(id); return sessionEnded && !["synced", "full"].includes(where) ? "signed_out" : where; }, wasDeleted: saved.wasDeleted,
-    retrySave: () => void saved.sync.syncOnce(),
+    retrySave: () => void saved.retry(),
     async unsaved() {
       const send = async () => {
         await saved.sync.syncOnce();

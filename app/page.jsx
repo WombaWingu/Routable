@@ -438,14 +438,19 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const recordId = tookWalk?.id ?? walk?.id ?? null;
   // B2: a past walk opened from its record, and its walk is here now (the walks were still loading): on to its own page,
   // as the same past walk. Focus goes along when it was on that view.
+  const focusGoesAlong = useRef(false);
   const pastWalkArrived = view === "past" && allWalks.some(item => item.id === selectedCompletion?.walkId);
   useEffect(() => {
     if (!pastWalkArrived) return;
-    const focused = sheet.current?.contains(document.activeElement);
+    focusGoesAlong.current = sheet.current?.contains(document.activeElement);
     setSelectedWalkId(selectedCompletion.walkId);
     setView("detail");
-    if (focused) requestAnimationFrame(() => document.querySelector("#walk-title")?.focus({ preventScroll: true }));
   }, [pastWalkArrived]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { // as the page is drawn: a frame later could still be a frame too early, on the heading that's about to go
+    if (view !== "detail" || !focusGoesAlong.current) return;
+    focusGoesAlong.current = false;
+    document.querySelector("#walk-title")?.focus({ preventScroll: true });
+  }, [view]);
   const stats = walk ? walkStats(walk) : null;
   // While editing, the map shows the draft (straight lines between stops) so reordering is visible right away.
   const draftWalk = useMemo(() => {
@@ -655,7 +660,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setAfterEvent(null);
     try {
       beginAt({ name: "your location", point: location ?? await getLocationOnce() });
-      scrollSheetTo(sheetTop()); // the answer comes up, not left under the nav
+      showAnswer(); // it comes up, not left under the nav
     } catch {
       setLocationOff(true);
     } finally {
@@ -716,7 +721,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     beginAt(place);
     setFilters(old => old.query ? { ...old, query: "" } : old); // the search has done its job; while it's on, it hides the walks from here
     setView("list");
-    scrollSheetTo(sheetTop());
+    showAnswer();
   }
   // "Find stops after it": suggestions start at the venue, timed for when the event lets out
   function planAround(event) {
@@ -1167,6 +1172,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     else if (y > peek + 20) collapseSheet();
     else scrollSheetTo(sheetTop());
   }
+  // Near me and Pick a place bring up their walks. With the recommender's choices above them the top of the sheet isn't
+  // far enough: the first walk stayed under the tabs. Drawn first, then measured, so it's an effect.
+  const [answerDue, setAnswerDue] = useState(null);
+  const showAnswer = () => { if (recommenderOn) setAnswerDue({}); else scrollSheetTo(sheetTop()); };
+  useLayoutEffect(() => {
+    if (answerDue) scrollSheetTo(() => { const box = document.querySelector(".start-here"); return box ? box.getBoundingClientRect().top + window.scrollY - 76 : sheetTop(); });
+  }, [answerDue]);
   // Coming back to the list (or first load) rests at peek, not closed.
   useLayoutEffect(() => {
     if (view === "list" && window.scrollY < 2) scrollSheetTo(peekY, true);
@@ -1663,8 +1675,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // the card to the head of its page, and Back finds the list where you left it, on the same card.
   const listPlace = useRef(null); // { id, y, top }
   const titleFrom = useRef(null);
-  const opened = useRef(null);
-  function placeSheet(at) { markSheet(); opened.current = at ?? {}; } // another page is about to show. at: a place to go back to; without one, the page's own
+  const [opened, setOpened] = useState(null); // state, so it's drawn with the page it's for: a redraw in between once used it up on the page before
+  function placeSheet(at) { markSheet(); setOpened(at ?? {}); } // another page is about to show. at: a place to go back to; without one, the page's own
   function shownTitle(id) {
     return [...document.querySelectorAll(`[data-walk="${CSS.escape(id)}"] [data-walk-title]`)]
       .map(el => ({ box: el.getBoundingClientRect(), size: parseFloat(getComputedStyle(el).fontSize) }))
@@ -1672,9 +1684,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }
   // Before anything is measured or painted: the page in its place, and the sheet on its way there from the top edge you could see.
   useLayoutEffect(() => {
-    const to = opened.current;
+    const to = opened;
     if (!to) return;
-    opened.current = null;
     const old = Math.max(0, sheetTopBefore.current ?? 0); // the top edge you could see
     scrollSheetTo(to.y ?? peekY(), true); // on a phone the page scrolls…
     sheet.current.scrollTop = to.top ?? 0; // …on a wide screen the panel does
@@ -1684,8 +1695,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (shift && !reducedMotion() && !swiped()) sheet.current.animate([{ transform: `translateY(${shift}px)`, ...still }, { transform: "none", ...still }],
       { duration: DUR.large, easing: EASE.drawer });
     // the page you came from is gone, and the focus with it. After a link or a reload nobody has touched the page yet, and the focus stays where a page starts
-    if (navigator.userActivation?.hasBeenActive) requestAnimationFrame(() => (document.querySelector("#walk-title") ?? sheet.current)?.focus({ preventScroll: true })); // the sheet is called "Edit walk" while you plan
-  });
+    if (navigator.userActivation?.hasBeenActive) requestAnimationFrame(() => (document.querySelector("#walk-title") ?? (view === "edit" ? sheet.current : null))?.focus({ preventScroll: true })); // the sheet is called "Edit walk" while you plan; on the list, the heading or the card you came from has it
+  }, [opened]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const from = titleFrom.current, title = document.querySelector("#walk-title");
     titleFrom.current = null;

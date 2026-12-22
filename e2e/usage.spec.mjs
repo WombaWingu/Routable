@@ -456,13 +456,17 @@ test("AC-1, AC-15: a new guest's list: the line comes first under the handle, wh
 });
 
 test("AC-3, AC-6: nothing goes until the whole sentence has been on screen for a second, then what waited goes; after a reload, no line", async ({ page }) => {
-  const { server, names } = await usageServer(page);
+  const { names } = await usageServer(page);
+  // timed in the page, both ends: on a busy computer this test can be a second late in seeing the sentence itself
+  await page.addInitScript(sentence => { const { fetch } = window; window.__shown = window.__sent = null;
+    new MutationObserver(() => { if (window.__shown === null && document.querySelector(".usage-notice")?.textContent.includes(sentence)) window.__shown = performance.now(); }).observe(document, { childList: true, subtree: true });
+    window.fetch = (...all) => { if (/log_events/.test(all[0]?.url ?? all[0])) window.__sent ??= performance.now(); return fetch(...all); }; }, SENTENCE);
   await newGuest(page);
   await expect(sentenceBox(page)).toBeVisible();
-  await page.waitForTimeout(600);
-  expect(logged(server)).toBe(0);
-  expect(server.calls).toEqual([]);
   await expect.poll(names, { timeout: 4000 }).toContain("app_opened");
+  const { shown, sent } = await page.evaluate(() => ({ shown: window.__shown, sent: window.__sent }));
+  expect(shown).toBeGreaterThan(0);
+  expect(sent - shown).toBeGreaterThanOrEqual(1000);
   expect(await page.evaluate(() => localStorage.getItem("rt2:analytics:told"))).toBe("1");
   await page.reload();
   await expect(page.locator("#what-now-title")).toBeVisible();

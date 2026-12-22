@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 22 December 2026 (Op 89: everything is being joined on `feat/convergence`). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 22 December 2026 (Op 92: the closed-beta candidate is joined on `feat/convergence`; its last review is under way). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -58,7 +58,7 @@ On the live code, 22 Dec 2026, made-up data and mock Google:
 |---|---|
 | Unit | 867 of 867, and 7 of 7 for the team's own guard rails |
 | Database, in the order production got its changes | 279 of 279 |
-| Real Postgres 17, two connections at once | 11 of 11 |
+| Real Postgres 17: two connections at once; a backup restored, and the release rehearsed on it (on `feat/convergence`) | 17 of 17 |
 | Browser: app, usage data, social | 596 of 596, in one run on `4c9997b` |
 | Social and item saving, with item saving on | 52 of 52 |
 | Google cost per journey, limits | 9 of 9 |
@@ -71,7 +71,7 @@ Not tested by anything: a real phone, a real walk, two real devices, a signed-in
 
 | | What | Where | What fixes it |
 |---|---|---|---|
-| 1 | No restorable backup of people's walks | Live | Paid database plan, or an export before each change |
+| 1 | No restorable backup of people's walks | Live | One command, tried on made-up data ([how](docs/architecture/deploy-and-rollback.md)); then the paid plan |
 | 2 | A guest who logged walks with photos, then makes an account, can't open those photos | Live | The sync release |
 | 3 | Two devices saving at the same moment can drop one change; the newest clock wins | Live | The sync release |
 | 4 | Google's opening hours, prices and positions are stored in `routes.json`; their terms, as we read them, don't allow it (R12) | Live | The founder's choice, after someone qualified confirms ([options](docs/architecture/google-cost.md)) |
@@ -84,17 +84,12 @@ Not tested by anything: a real phone, a real walk, two real devices, a signed-in
 
 ## Waiting for the founder
 
-Each touches production, so each needs a yes. Steps, checks and undo for all of them: [deploy-and-rollback.md](docs/architecture/deploy-and-rollback.md).
+Each touches production, real people or money, so each needs a yes. **All sixteen, with costs, steps, checks and the way back: [what only you can decide](docs/memos/2026-12-22-founder-decisions.md).** The order we suggest:
 
-1. **Apply `catalogue_limits`.** "Walked by" drops on 6 walks, because guests stop counting.
-2. **The sync release:** apply `profile_items`, switch it on, stop the old way of saving.
-3. **Paid database plan** (backups, no pausing, leaked-password protection). Before outside testers.
-4. **Usage data:** apply `analytics_events`, the team's list, the privacy text, then on.
-5. **Google's stored data** (row 4 above).
-6. **Two test accounts** for checks on two real devices, deleted afterwards.
-7. **A separate project for tests**, so made-up people never reach production.
-8. **Clean up:** old guests nobody can reach, and the two uploads in row 9. After 2.
-9. **Delete only my usage data**, as a button. Once usage data is on.
+1. **Now, free:** a backup we know we can restore (one command, with the database password); a real walk with the live app; an address people can write to.
+2. **Then, one at a time:** publish the candidate with its new switches off; the sync release; the limits on places and "Walked by"; the recommender, once its facts are read.
+3. **Before the first outside tester:** the paid database plan with leaked-password protection ($25 a month); the words testers agree to; a second moderator; Google's budget and daily limits.
+4. **After the first week:** walk photos in the account; usage data; a separate project for tests; the two old pictures.
 
 Decided, not to be asked again: guests don't sync; Community stays open; testers stay guests; the old address stays off; the walk to the first stop counts in the recommender. The rest are in the log's appendix.
 
