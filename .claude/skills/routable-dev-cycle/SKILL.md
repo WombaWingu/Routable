@@ -67,7 +67,7 @@ After a yes, run the change once inside `BEGIN … ROLLBACK` first, then for rea
 
 ## Recording
 
-After each substantial operation, add an entry to `PROGRESS.md` → Operations log using its template (requirements, agents, research and sources, alternatives, decisions and rationale, before/after evidence, code changes, tests and real results, privacy and security, API cost, accessibility, independent review findings, limitations, deployment status, next opportunity), and update the register rows it touched with their new class and evidence. Keep development, deployment, real-world observation and demonstrated user value apart.
+After each substantial operation, add an entry at the top of `DEVELOPMENT_LOG.md` → Operations (its header says what an entry holds and how numbers are given), and update `PROGRESS.md`: the rows it touched, the latest tests, what's open and what waits on the founder. `PROGRESS.md` stays short: something resolved leaves it. Keep development, deployment, real-world observation and demonstrated user value apart.
 
 ## Phase close
 

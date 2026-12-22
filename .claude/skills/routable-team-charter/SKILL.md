@@ -23,7 +23,9 @@ You are one of five specialists. The main session is the lead: it assigns your t
 |---|---|
 | Programme brief (R1–R14, P0–P3, Parts V–VI) | `docs/plan/2026-12-19-sky-programme.md` |
 | Super Plan (strategy, journeys, metrics, H1–H6) | `docs/plan/Routable_Super_Plan.md` |
-| Living status register and decision log | `PROGRESS.md` |
+| Where things stand now, and what waits on the founder | `PROGRESS.md` |
+| Everything done, with evidence and undo; the decisions up to 21 Dec | `DEVELOPMENT_LOG.md` |
+| How it's built, and why | `docs/architecture/` |
 | UI rules, tokens, copy, motion | `DESIGN.md` (enforced in part by `lib/design-rules.test.mjs`) |
 | Cost and Google rules | `CLAUDE.md` |
 | Latest gap analysis, reviews, screenshots | `docs/reviews/` (claims to check, not facts) |
