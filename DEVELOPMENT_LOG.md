@@ -16,7 +16,7 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** is on `feat/recommend` and arrives with that branch. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 88.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 88.**
 
 ## Operations
 
@@ -51,8 +51,6 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ### Op 86 · 2026-12-21 · What you have open stays open when the account's session answers late (live)
 
-(Op 85 is the walk recommender, on `feat/recommend`.)
-
 **Asked:** find out why Settings sometimes closes just after the page loads, and fix the cause. Seen as test N3 failing now and then. Then "Keep those too": an open walk and an edit as well as the pages.
 
 - **Cause:** `AuthGate` can show the app as a guest before a stored account's session has answered. When it answers, the app starts over as the account, so nothing of a guest's mixes with it, and whichever page was open closed. With the answer held for 1.5 seconds, Settings closed every time.
@@ -70,6 +68,24 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 - **On the live site:** Settings, an open walk, a walk in progress and an edit each stayed open through a late answer, with no app errors. A made-up account in a test browser, with accounts, usage data and Google blocked, so nothing reached the project and nothing was billed.
 - **Not checked:** a real phone on a weak signal; a real account; saving on the live site.
 - **Class:** deployed. Not observed in the real world, not proven valuable.
+
+### Op 85 · 2026-12-21 · The founder's walk recommender on `feat/recommend` (developed, switched off)
+
+(Op 83 and 84, the release hardening and its release, are on `feat/hardening`. This branch starts from its `6fe0696`.)
+
+**Asked:** put the founder's recommendation algorithm in the app without changing its maths unasked, map its inputs to what we have, make it fast, test it, and document every change.
+
+- **Built:** `lib/itinerary.mjs` (the algorithm, all its numbers in `DEFAULTS`), `lib/itinerary-data.mjs` (the app's places in, cards out), `NEXT_PUBLIC_RECOMMENDER` (off) for "Walks from here", and `scripts/recommend-report.mjs`. The mapping, every change and its effect: [`docs/designs/2026-12-21-itinerary-recommender.md`](docs/designs/2026-12-21-itinerary-recommender.md).
+- **Fast and exact:** the same picks as trying every order, in 600 random towns and on up to 16 real places. 3 to 13 ms a start on the real catalogue, on a Mac.
+- **Missing data:** what each place is like, what it costs and how long people stay. It runs on one placeholder row per kind, four of the six guessed. 53 of 125 places have no kind it knows.
+- **Proposed, not applied:** `20261222050000_place_facts`, our own numbers for each place. Nothing reads it yet.
+- **Decided 21 Dec: "Count it".** The walk to the first stop now counts in the score, the time limit and the walking limit. Its median fell from 29 to 11 minutes (7 with today's engine), and no suggestion runs past 120 minutes.
+- **Before it goes on:** the Near me card doesn't show the walk to the first stop (up to 37 minutes for a first pick), and the numbers are placeholders. The open questions for the founder are in the document, section 6.
+- **R3, R4, R5, R12:** none is closed by this. Google's hours, types and prices still can't be stored; `place_facts` would be a way out.
+- **Tests (mocked):** `npm test` 828/828 (41 new), hook guards 7/7, the browser suite with the switch off 516 of 517 (N3 in `e2e/analytics.spec.mjs` fails now and then: 12 of 45 on `6fe0696` too, without this work), with it on 2/2, production build passes.
+- **Production:** read only (column names, row counts, applied migrations). No live Google, no push, no deploy.
+- **Not checked:** a phone, real people, an independent review.
+- **Class:** developed. Not deployed, not observed in the real world, not proven valuable.
 
 ### Op 84 · 2026-12-21 · The hardened version goes live
 

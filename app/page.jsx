@@ -56,6 +56,7 @@ import { closedLast, mostlyClosed, walkAvailability } from "../lib/availability.
 import { bostonDayKey, DEFAULT_START_MIN, hoursNote, keepDay, planDays, planWhen } from "../lib/plan-day.mjs";
 import { loadEvents } from "../lib/events.mjs";
 import { bestInsertIndex, buildSuggestData, chainNearby, nearbyForDraft, nextStopIdeas, routesFromStart, thirdStops } from "../lib/suggest-data.mjs";
+import { walksFromStart } from "../lib/itinerary-data.mjs";
 import { placesForView } from "../lib/nearby-places.mjs";
 import { sharedWalk, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
 import { addRecent, loadRecent, removeRecent, saveRecent } from "../lib/recent-searches.mjs";
@@ -64,7 +65,7 @@ import { presetAvatarSource, resolveProfileAvatar, saveAccountProfile } from "..
 import { nearestArea, withExcursionCardMeta, withNearestTStop } from "../lib/excursion-card-meta.mjs";
 import { endedAs, endedEarly, endPanel, keepable, reached, walkRecord } from "../lib/walk-record.mjs";
 import { loadWalkSession, restoredWalk, RESUME_MS, saveWalkSession, sessionWalk, walkSessionKey } from "../lib/walk-session.mjs";
-import { eventsOn, feedOn, lobbiesOn, navCameraOn, socialOn } from "../lib/features.mjs";
+import { eventsOn, feedOn, lobbiesOn, navCameraOn, recommenderOn, socialOn } from "../lib/features.mjs";
 import { acceptInvite, createLobby, isRefused, leaveLobby, loadLobby, loadMyLobbies, loadPeople, lobbyError, lobbyKey, lobbyStops, mergeWalk, placesFromLobby, remoteChange, removePerson, saveLate, saveLobby, saveOutcome, subscribeLobby, walkedLobby } from "../lib/lobby.mjs";
 import { LobbyBar, WithFriends } from "./lobby-bar";
 import { InviteSheet, JoinSheet } from "./lobby-sheets";
@@ -599,7 +600,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [build, setBuild] = useState(null); // { intent, status: "building" | "none" | "error", mapsLink }
   useEffect(() => { setBuild(null); }, [start]);
   useEffect(() => { if (!start) setAfterEvent(null); }, [start]);
-  const startRoutes = useMemo(() => routesFromStart(start, suggestData, startWhen ?? when, company), [start, suggestData, startWhen, when, company]);
+  const startRoutes = useMemo(() => recommenderOn ? walksFromStart(start, suggestData, startWhen ?? when)
+    : routesFromStart(start, suggestData, startWhen ?? when, company), [start, suggestData, startWhen, when, company]);
   // The Near me error belongs to that tap: it goes after a few seconds, or with the next search or tab.
   useEffect(() => {
     if (!startError) return;
