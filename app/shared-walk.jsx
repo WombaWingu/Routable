@@ -75,10 +75,11 @@ function ShareMenu({ share, me, isFriend, actions, onReport }) {
 
 const sentence = text => `${text[0].toUpperCase()}${text.slice(1)}.`;
 /** The walk's picture: the photo with the route in its corner, else the route on the paper city. One shape either way. */
-function Picture({ share, photo, w = 400, h = 300 }) {
+function Picture({ share, photo, w = 400, h = 300, lazy = false }) { // lazy: a card in a long list, loaded as it comes near
   const [failed, setFailed] = useState(null); // the link that didn't load: a new one is tried
   if (!photo || failed === photo) return <RoutePicture stops={share.stops} w={w} h={h}/>;
-  return <><img src={photo} alt="" onError={() => setFailed(photo)} ref={image => { if (image?.complete && !image.naturalWidth) setFailed(photo); }}/>
+  return <><img src={photo} alt="" loading={lazy ? "lazy" : undefined} onError={() => setFailed(photo)}
+      ref={image => { if (!lazy && image?.complete && !image.naturalWidth) setFailed(photo); }}/>
     <span className="share-media-route"><RouteSketch walk={{ path: [], stops: share.stops }}/></span></>;
 }
 
@@ -112,7 +113,7 @@ export function ShareCard({ share, me = null, look = "friends", photo = null, av
   const menu = <ShareMenu share={share} me={me} isFriend={isFriend} actions={actions} onReport={() => setReporting(true)}/>;
   return <article className={`share-card is-${look}`}>
     {look === "friends" && <header>{by}{menu}</header>}
-    <button type="button" className="share-media" aria-label={`Open ${share.title}`} onClick={() => open()}><span ref={media}><Picture share={share} photo={photo}/></span></button>
+    <button type="button" className="share-media" aria-label={`Open ${share.title}`} onClick={() => open()}><span ref={media}><Picture share={share} photo={photo} lazy/></span></button>
     <div className="share-words">
       {look === "community" && <p className="share-place">{[share.area ?? "Boston", factsOf(share)].join(", ")}</p>}
       <h3><button type="button" onClick={() => open()}>{share.title}</button></h3>

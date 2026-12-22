@@ -102,7 +102,7 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
 
 ## Walking
 
-- **Bottom nav is Map | Feed | Me | Settings, and each is one page over the map; they never stack. Starting a walk is Map's (Near me, Pick a place); logging a past walk is in Me, beside Journeys ("Log a past walk").**
+- **Bottom nav is Map | Feed | Me | Settings, and each is one page over the map; they never stack. It’s glass over the map and solid over a page, so no words show through its labels. Starting a walk is Map's (Near me, Pick a place); logging a past walk is in Me, beside Journeys ("Log a past walk").**
   Why: one canonical start; the old center Log button asked people to choose between two starts before they knew which fit.
 - **Who's coming is one control, "Walking with" (Solo / Date / Friends / Family): a single picker chip on the "Find a walk" heading's line, before Near me / Pick a place. It ranks the walk list and the suggestions; it is never also a filter.**
 - **The day is one "Today" picker chip beside Open now in the walk list's header, not a row of day chips. Another day's start time and hours note sit right under it. Above the first walk card: the heading, Near me / Pick a place, search with Filters, and the list header; nothing else, with two exceptions: on the day you picked for a walk, one "Today" row above the heading; and "Right now", one swipeable row of at most three walks under Near me / Pick a place, each with its label and the reason it's there (from a real signal: company, what you've liked, hours), never shown when nothing fits. And, first in the sheet, one line at a time about what just happened (a deleted walk, a link that didn't open) or, once per browser, the usage data line. What just happened goes first.**

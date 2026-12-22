@@ -524,6 +524,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .route-sketch-casing { stroke: var(--surface); stroke-width: 5.5; }
 .route-sketch-line { stroke: var(--route); stroke-width: 3; }
 .route-sketch-stop { fill: var(--stop); stroke: var(--surface); stroke-width: 1.6; }
+:where(:root[data-theme="dark"]) .route-sketch-stop:not(.replay-open-art *) { stroke: var(--stop-ring); } /* as on the pins: navy vanishes on the dark land */
 .route-sketch.is-favorite .route-sketch-line { stroke: var(--favorite); }
 .route-sketch.is-favorite .route-sketch-stop { stroke: var(--favorite); }
 
@@ -855,6 +856,7 @@ button.editor-add[aria-expanded="true"] { border-style: solid; border-color: var
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
+.app[data-page] .bottom-nav { background: var(--surface); } /* over the map it's glass; over a page the words under it showed through its labels */
 .bottom-nav-button {
   display: grid;
   place-items: center;
@@ -3009,7 +3011,8 @@ button.settings-row:active:not(:disabled), a.settings-row:active { background: v
 .comments li { display: grid; gap: 2px; } .comments p { overflow-wrap: anywhere; white-space: pre-line; } .comments [data-state] > p { opacity: .6; }
 .comment-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; } .comment-foot:empty { display: none; }
 .comment-foot small { color: var(--muted); font-size: var(--text-xs); } .comment-foot small.is-failed { color: var(--danger); font-weight: 500; }
-.comment-foot .inline-link { min-height: 32px; font-size: var(--text-xs); }
+/* quiet beside the words, in comments and conversations alike; one that didn't send asks for you */
+.comment-foot .inline-link { min-height: 32px; color: var(--muted); font-size: var(--text-xs); font-weight: 400; } [data-state] > .comment-foot .inline-link { color: var(--accent-dark); font-weight: 500; }
 @media (pointer: coarse) { .comment-foot .inline-link { min-height: 44px; margin: -6px 0; } }
 .comment-form { display: flex; align-items: flex-end; gap: 8px; }
 .comment-form textarea { flex: 1; min-width: 0; min-height: 48px; max-height: 132px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 24px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-md); line-height: 1.4; resize: none; field-sizing: content; }
@@ -3045,8 +3048,8 @@ button.settings-row:active:not(:disabled), a.settings-row:active { background: v
 .talk .talk-day { justify-self: center; margin: 8px 0; color: var(--muted); font-size: var(--text-xs); font-weight: 500; }
 .talk-name { color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
 .talk .talk-words { max-width: 84%; padding: 9px 14px; border-radius: 18px 18px 18px 5px; background: var(--sunk); overflow-wrap: anywhere; white-space: pre-line; }
+:where(:root[data-theme="dark"]) :is(.talk .talk-words, .report-cases blockquote) { background: var(--surface); } /* sunk is the canvas, near enough, at night */
 .talk .is-mine .talk-words { border-radius: 18px 18px 5px; background: var(--accent-soft); }
-.talk .comment-foot .inline-link { color: var(--muted); font-weight: 400; } .talk [data-state] .comment-foot .inline-link { color: var(--accent-dark); font-weight: 500; }
 .talk .talk-removed { color: var(--muted); font-size: var(--text-sm); }
 .suggested { display: grid; gap: 10px; width: min(100%, 360px); padding: 10px; border: 1.5px dashed var(--line-strong); border-radius: 18px; background: var(--surface); }
 .suggested[data-status="added"] { border: 1.5px solid var(--accent-dark); } .suggested[data-status="declined"] { border-style: solid; border-color: var(--line); background: none; }

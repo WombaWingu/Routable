@@ -221,3 +221,18 @@ test("a dropped connection in the Feed keeps what you were reading, says so, and
   await expect(page.locator(".share-card")).toHaveCount(2);
   await expect(page.getByText("Couldn’t load shared walks.")).toHaveCount(0);
 });
+
+test("the Feed fetches photos as they come near, not a page of them at once", async ({ browser }) => {
+  const sb = await town();
+  for (let n = 1; n <= 16; n += 1) await sb.photograph(BEN, await sb.share(BEN, { title: `Walk ${n}`, area: "Back Bay", stops: BACK_BAY }));
+  const { page } = await phone(browser, sb, ANA), photos = new Set();
+  page.on("request", request => { if (request.method() === "GET" && request.url().includes("/object/sign/share-photos/")) photos.add(request.url()); });
+  await openFeed(page);
+  await expect(page.locator(".share-card")).toHaveCount(16);
+  await expect.poll(() => photos.size).toBeGreaterThan(0);
+  await page.waitForTimeout(400);
+  expect(photos.size).toBeLessThan(12); // how near is near is the browser's choice
+  const last = page.locator(".share-card .share-media img").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect.poll(() => last.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+});
