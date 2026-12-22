@@ -2014,6 +2014,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onLobby,
       onPeople: reloadPeople,
       onGone: () => closeLobby("That walk was ended."),
+      seats: () => peopleRef.current.map(person => person.seat).filter(Boolean),
     });
   }, [lobby?.id, client, reloadPeople]);
 
