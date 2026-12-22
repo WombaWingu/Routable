@@ -2,7 +2,7 @@
 
 // The walking camera's one owner (policy: lib/nav-camera.mjs). While a walking leg is followed, only this moves the
 // map: one requestAnimationFrame loop eases toward the latest target and writes with moveCamera, capped at ~30 Hz,
-// and stops when settled. A pan, pinch, wheel or arrow key hands the map to the walker (manual) until Recenter.
+// and stops when settled. A pan, pinch, double tap, wheel or arrow key hands the map to the walker (manual) until Recenter.
 // GPS fixes and the eased camera live in refs; React only hears about coarse state (mode, status).
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -155,7 +155,7 @@ export function useNavigationCamera({ context, nav, view, fit, palette }) {
     const { map } = context;
     const div = map.getDiv();
     const takeOver = () => { if (modeRef.current === "follow") { stop(); setMode("manual"); } };
-    const drag = map.addListener("dragstart", takeOver);
+    const drag = map.addListener("dragstart", takeOver), twice = map.addListener("dblclick", takeOver); // a double tap zooms
     const pinch = event => { if (event.touches?.length > 1) takeOver(); };
     const keys = event => { if (/^(Arrow|\+|-|=|PageUp|PageDown|Home|End)/.test(event.key)) takeOver(); };
     div.addEventListener("wheel", takeOver, { passive: true });
@@ -168,7 +168,7 @@ export function useNavigationCamera({ context, nav, view, fit, palette }) {
     const visible = () => { if (document.visibilityState === "hidden") stop(); };
     document.addEventListener("visibilitychange", visible);
     return () => {
-      drag.remove();
+      drag.remove(); twice.remove();
       div.removeEventListener("wheel", takeOver);
       div.removeEventListener("touchstart", pinch);
       div.removeEventListener("keydown", keys);
