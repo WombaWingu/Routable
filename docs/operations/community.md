@@ -103,10 +103,14 @@ select private.moderate('share', '<id>', false);                                
 
 This doesn't keep a record of who decided what, or bring dismissed cases back up.
 
-## Should Community be open now
+## Community stays open
 
-**Recommendation: close it until four things are true.** The new version is live; someone looks at Reports every day; the app has a contact address; and the Community Guidelines are approved and published, so people know the rules they're held to.
+**Decided by the founder, 21 December 2026: "Keep it open".** The recommendation had been to close it until the new version was live, someone looked at reports every day, the app had a contact address, and the Community Guidelines were published. None of the four was true yet that day, so they're what to do next, in that order.
 
-Closing costs nothing today: on 21 December there were 8 accounts, 5 shared walks, none of them public, and no reports. Friends, planning together and links keep working. It's your decision, and nothing was changed.
+What keeping it open asks of you:
 
-If you keep it open instead: do the setup above first, look every day, and close it for any stretch you can't.
+- **Until the new version is live:** run `select * from private.moderation_queue;` once a day. It's the only way to know that a report came in.
+- **After that:** do the setup at the top of this page, then open Reports once a day.
+- **Any stretch you can't look:** close it with the SQL under [Turn things off](#turn-things-off), and open it again when you're back. Nothing is lost either way.
+
+On the day this was decided there were 8 accounts, 5 shared walks, none of them public, and no reports.

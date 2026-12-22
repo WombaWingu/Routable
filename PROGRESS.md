@@ -284,7 +284,9 @@ Template for each entry: requirements · agents · research and sources · alter
 - **Not touched:** production, feature switches, Community (still open and empty), usage data, legal pages. The itinerary recommendation algorithm runs in its own session.
 - **Class:** developed. Not deployed, not observed in the real world, not proven valuable.
 
-**Next, the founder's:** put this version live or not; close Community until someone reads reports or not; two phones, the 17 steps.
+**Next, the founder's:** put this version live or not; two phones, the 17 steps.
+
+**Decided 21 Dec: Community stays open** ("Keep it open"; the lead had recommended closing it until this version is live and someone reads reports). Until then reports show only in `private.moderation_queue`, to be looked at once a day.
 
 ### Op 82 · 2026-12-21 · Community opened
 

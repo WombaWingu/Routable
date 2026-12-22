@@ -14,7 +14,7 @@ The social features were in better shape than most first releases: who can see w
 - **The Feed's lists load faster** at every size measured, and going back to it from a walk asks for nothing again. A walk's comments cost a little more, for safety (section 8).
 - **The 17-step journey in your brief passes** on four separate phones, from the first friend request to a deleted account, with a direct database attempt behind each "can't".
 
-**My recommendation:** put this version live, go through the same journey on two real phones, and only then invite friends and testers. **Keep Community closed until** this version is live, someone looks at reports every day, there is a contact address, and the guidelines are approved. It is open today, with nothing in it. The switch is yours; I didn't touch it.
+**My recommendation:** put this version live, go through the same journey on two real phones, and only then invite friends and testers. **Keep Community closed until** this version is live, someone looks at reports every day, there is a contact address, and the guidelines are approved. It is open today, with nothing in it. The switch is yours; I didn't touch it. *You decided to keep it open (section 13).*
 
 ## 2. Where it started
 
@@ -255,7 +255,7 @@ The commit after these adds this report and the entry in `PROGRESS.md`. All on `
 
 ## 13. Decisions for you
 
-1. **Community: close it for now, or keep it open?** I recommend closing it until the four conditions in the summary are met. It's one line of SQL, it's instant, and it deletes nothing.
+1. ~~Community: close it for now, or keep it open?~~ **Decided 21 December: "Keep it open".** I had recommended closing it until the four conditions in the summary were met. Until this version is live, reports show only in the SQL editor: [what that asks of you](../operations/community.md#community-stays-open).
 2. **Put this version live?** App first, then the three database files. I'll prepare it and wait for your yes.
 3. **Who looks at reports, and how often?** Two people if you can: nobody decides a report about themselves.
 4. **A contact address** for privacy and safety messages.
@@ -279,4 +279,4 @@ The commit after these adds this report and the entry in `PROGRESS.md`. All on `
 2. Before inviting anyone: two phones, one evening, the 17 steps. It's the largest gap and the cheapest to close.
 3. Tell the moderator when a report arrives. An email a day would do.
 4. Limits on username search and photo uploads, before Community grows.
-5. Then the legal pages, and Community again.
+5. Then the legal pages.
