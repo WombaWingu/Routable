@@ -168,17 +168,17 @@ test("signing out asks about photos only this browser has, never about ones the 
   expect(await album(page)).toBe(0);
 });
 
-test("a walk deleted says its photos go with it, and they do", async ({ browser }) => {
+for (const [answer, sent] of [["Keep them", 1], ["Not now", 0]]) test(`a walk deleted says its photos go with it, and they do (${answer})`, async ({ browser }) => {
   const sb = await socialDb(), { page } = await phone(browser, sb, ME);
   await walkWithPhotos(page);
-  await button(page, "Keep them").click();
-  await expect.poll(() => files(sb), { timeout: 10_000 }).toHaveLength(1);
+  await button(page, answer).click();
+  await expect.poll(() => files(sb), { timeout: 10_000 }).toHaveLength(sent);
   await button(page, "Done").click();
   await nav(page, "Me").click();
   await page.locator(".profile-page .feed-list").getByRole("button", { name: /Esplanade Sunset Loop/ }).first().click();
   await button(page, "Remove from your history").click();
-  await expect(page.locator(".confirm-step, .activity-delete-confirm").first()).toContainText("Photos taken on the way go with it.");
+  await expect(page.locator(".confirm-step, .activity-delete-confirm").first()).toContainText("Photos taken on the way are deleted too.");
   await button(page, "Remove").click();
   await expect.poll(() => files(sb), { timeout: 10_000 }).toEqual([]);
-  expect(await album(page)).toBe(0);
+  await expect.poll(() => album(page)).toBe(0);
 });

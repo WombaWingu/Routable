@@ -16,9 +16,25 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 95.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 96.**
 
 ## Operations
+
+### Op 95 · 2026-12-22 · A deleted walk takes its photos with it
+
+**Reported by the founder, trying the app:** take pictures on a walk, finish it, delete the walk, and the pictures are still under Photographs.
+
+**Cause: a rule, not an accident.** Photos taken on the way stayed when their walk went, and the question said so ("Photos taken on the way stay in Your Boston"). Only photos kept in the account went with it, and that switch is off. Live, those leftovers can't be deleted one by one either. The rule protected photos that exist once; it also kept what someone had asked to be rid of.
+
+**Now:** a walk you took is deleted with the photos from that time through it, in every setup, and the question says it plainly: "Photos taken on the way are deleted too. This can't be undone." It happens in the one place every delete goes through (`runDelete`, `app/page.jsx`), after the server has agreed.
+
+**What stays, on purpose:** another time through the same walk keeps its photos; so does the walk you're on. A find stays, because it belongs to the city. Deleting a walk you *saved* still leaves the times you walked it, with their photos. A delete that fails takes nothing.
+
+**Rejected:** clearing the photos of walks deleted earlier, or on another device. Those people were told the photos stay, or weren't told anything, and it's the only copy. In the candidate each can be deleted by itself (open it, **Delete photo**).
+
+**Tests** (made-up data, mock Google): written first, and 4 failed on the old code. An older test caught a mistake in the first version of the mend: photos from before walks had an id of their own would have stayed. **Every browser test:** 806 of 807 in one run. The one still looked for the old words of the question; put right, it passes. The app's code is the same in both runs. **On the beta's setup:** the delete, photo, walk, finish, replay and Me tests, 198 of 198. **Unit and database** 989 of 989, guard rails 7 of 7, **Postgres 17** 17 of 17.
+
+**Privacy:** better: what's deleted is gone from the phone. **Cost:** none. **Not checked:** a real iPhone. **Not deployed:** ontheway.one still leaves the photos behind until the candidate is published. Undo: revert the commit.
 
 ### Op 94 · 2026-12-22 · The first real backup, restored and compared
 

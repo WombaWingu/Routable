@@ -15,7 +15,7 @@
 | Today's time, cost and mood on the suggestions | Nowhere: this page, until it's closed | – | Reloading | Works | No, on purpose: a one-off choice never becomes a preference |
 | Your own and logged walks | Browser and account (`activities`, `activity_stops`) | The account | Delete this walk | Making one works; logging one needs a signal | Yes, signed in |
 | Photos on a logged walk | Account (`activity-photos`, private) | The account | With the walk | No | Yes, signed in |
-| Photos and color finds on the way | **Browser only** today. Prepared, switched off: the account too, once the person says yes ([photos.md](photos.md)) | This browser. Kept: a delete anywhere wins | The photo itself; its walk (kept photos only); Delete my walk history | Works; kept ones are sent later | **No** today. Kept: yes, signed in |
+| Photos and color finds on the way | **Browser only** today. Prepared, switched off: the account too, once the person says yes ([photos.md](photos.md)) | This browser. Kept: a delete anywhere wins | The photo itself; its walk (on the phone that took it, or everywhere once kept); Delete my walk history | Works; kept ones are sent later | **No** today. Kept: yes, signed in |
 | Your Boston, replay | Nowhere: worked out from the walks each time | – | – | Works from what's here | Same walks, same picture (bar the photos) |
 | Name, username, picture | Account (`profiles`, `profile-avatars`) | The account | Delete account | Reading only | Yes |
 | Friends, blocks | Account | The database | Remove, unblock | No | Yes |

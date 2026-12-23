@@ -247,7 +247,7 @@ await expect(page.locator(".finish")).toContainText("2 stops"); // the skipped o
     await nav(page, "Me").click();
     await page.locator(".profile-page .feed-list").getByRole("button", { name: new RegExp(title) }).first().click();
     await button(page, "Remove from your history").click();
-    await expect(page.getByRole("alertdialog")).toContainText("Photos taken on the way go with it.");
+    await expect(page.getByRole("alertdialog")).toContainText("Photos taken on the way are deleted too.");
     await button(page, "Remove").click();
     await expect.poll(walks).toEqual([]);
     await expect.poll(files).toBe(0);

@@ -22,6 +22,8 @@ git push origin HEAD:main
 
 **Go back:** `npx wrangler@4 rollback <version id>`. Live now: `ee15a3b2-77e4-48e0-9678-287d8e248433`. The one before: `6830c9c8-4ae2-4697-890d-f8d96ccffeb0`. The next push publishes again, so revert the commit too.
 
+**Going back past `feat/convergence`** (not live yet) to `ee15a3b2` loses nothing and hides nothing, while its three new switches are off: it saves nothing the older version doesn't know, and asks the database for nothing new.
+
 **Going back past `feat/foundation`** (live since 22 December) loses nothing, but the old version **won't show** two things until you go forward again:
 
 - **Photos and finds from the way, recent searches and "walking with" of people who are signed in.** The new version keeps them per account, under keys the old one doesn't read. They stay in the browser. Delete my walk history on the old version doesn't reach them.

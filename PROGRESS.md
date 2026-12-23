@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 22 December 2026 (Op 94: the first real backup is saved, restored and compared; the closed-beta candidate is joined, reviewed and tested on `feat/convergence`. It isn't live). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 22 December 2026 (Op 95: a deleted walk takes its photos with it, in the candidate; Op 94: the first real backup is saved, restored and compared; the closed-beta candidate is joined, reviewed and tested on `feat/convergence`. It isn't live). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -22,7 +22,7 @@ A push or merge to `main` goes live by itself in about 90 seconds.
 | Branch | Holds | State |
 |---|---|---|
 | **`feat/foundation`** | Op 87, live, and the notes about its release | **Live.** Only notes are ahead of `main` |
-| **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Built and tested (Op 88 to 93; [report](docs/reviews/2026-12-22-convergence-report.md)). Not pushed, not live |
+| **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Built and tested (Op 88 to 95; [report](docs/reviews/2026-12-22-convergence-report.md)). Not pushed, not live |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
 | **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase, on top of `feat/foundation`; the research is in `docs/research/2026-12-21-motion` | The mending and the first milestone (every touch answers, sheets close the way they opened, a friend's walk and a neighborhood open out of their picture) are built and in `feat/convergence`. Being built: the place card and both maps. Then the city thread. Seen once on Google's own map, from this Mac. Not live, never tried on a real phone |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
@@ -71,8 +71,8 @@ On the live code, 22 Dec 2026, made-up data and mock Google:
 |---|---|
 | Unit and database | 989 of 989 |
 | Real Postgres 17 | 17 of 17 |
-| Every browser test, live way of saving | 804 of 805 in one run; the one was the test's own fault, mended since (Op 93) |
-| The app's browser tests with item saving and the recommender on | 677 of 677 |
+| Every browser test, live way of saving | 806 of 807 in one run; the one looked for a sentence we'd changed, and passes since (Op 95) |
+| The app's browser tests with item saving and the recommender on | 677 of 677 before Op 95; 198 of 198 of the ones it touches after |
 
 Not tested by anything: a real phone, a real walk, two real devices, a signed-in account on the real service, live Google.
 
@@ -91,6 +91,7 @@ Not tested by anything: a real phone, a real walk, two real devices, a signed-in
 | 9 | Two uploads from before 20 Dec keep their hidden place and time | Live | Re-encode or remove (a yes) |
 | 10 | In a browser with no room left, a signed-in person lands on Welcome with no reason given | Live | Mended in the candidate |
 | 11 | Someone who goes on without a slow account isn't told if it then refuses the sign-in. Their walk is safe | Live | Mended in the candidate |
+| 12 | A walk you delete leaves its photos under Photographs, and they can't be deleted there (found by the founder, 22 Dec) | Live | Mended in the candidate (Op 95) |
 
 ## Waiting for the founder
 
@@ -116,7 +117,7 @@ Decided, not to be asked again: guests don't sync; Community stays open; testers
 ## Known limits
 
 - It can't be opened without a signal, and the map can't be drawn without one.
-- Photos taken on the way live only in the browser that took them, until photo keeping is released.
+- Photos taken on the way live only in the browser that took them, until photo keeping is released. So a walk deleted on another device leaves them where they were taken.
 - No backup covers photo files, on any Supabase plan.
 - A walk in progress stays on the phone it started on.
 - Two tabs walking at once share one walk in progress.

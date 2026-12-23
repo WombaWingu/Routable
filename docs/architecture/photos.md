@@ -42,7 +42,9 @@ finish a walk ─► "Keep your walk photos in your account?"  Keep them / Not n
 | You delete | What goes |
 |---|---|
 | One photo | That photo: account, file, every phone |
-| A walk | Its photos, everywhere, while photos are kept. While they're not, they stay in Your Boston, and the question says which |
+| A walk you took | Its photos, here, and everywhere while photos are kept. The question says so. Another time through the same walk keeps its own. A find stays: it belongs to the city, not to one walk |
+| A walk you saved | Nothing: the times you walked it stay, and so do their photos. The question says so |
+| A walk, on another device, while photos aren't kept | Its record. The photos stay in the browser that took them: the other device can't know about them, so it can't ask |
 | Your walk history | All of them |
 | Your account | All of them. The account isn't closed until its folder is empty |
 | Turn keeping off | The account's copies. Each browser keeps the ones taken on it. Photos that exist only in the account are offered to save first |

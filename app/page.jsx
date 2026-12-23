@@ -78,7 +78,7 @@ import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
 import { excursionSession } from "../lib/log-excursion.mjs";
 import { deleteWalkHistory, exportHistory, guestOwner, hasHistory, walkSource, withTombstone } from "../lib/profile-sync.mjs";
 import { COMPANY, keepEdit, ownKey } from "../lib/own-storage.mjs";
-import { useSaved } from "./use-saved";
+import { removeShots, useSaved } from "./use-saved";
 import { ClaimStep } from "./claim-step";
 import { newAreas, routablePicks, walkedAreas, walksFromHere } from "../lib/your-boston.mjs";
 import { canReplay, shotsForCompletion } from "../lib/replay.mjs";
@@ -1728,6 +1728,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Deletes what this page is about. The walk is marked deleted and goes only once the server has confirmed: a mark made
   // sooner reaches the account, and the walk is lost even when the delete fails. A reload before the answer shows it again.
   // The answer may come after you've left the page, so it's dealt with by the page as it is then.
+  /** The photos taken on these times through a walk. The walk that's on keeps its own (the oldest photos say no run). */
+  const photosFrom = times => {
+    const album = loadWalkPhotos();
+    return times.flatMap(done => shotsForCompletion(album, done, profile.completions)).filter(shot => !shot.run || shot.run !== walkRun.current?.activityId);
+  };
   async function runDelete(remove) {
     const id = recordId;
     const failed = tookWalk ? `Couldn’t remove ${tookWalk.title} (${walkedOn(tookWalk.completedAt)}) from your history. Try again.`
@@ -1735,7 +1740,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setDeletion(old => ({ ...old, [id]: "busy" }));
     let answer;
     try { answer = await remove(); } catch { answer = { text: failed, failed: true }; }
-    if (answer.change) updateProfile(answer.change);
+    if (answer.change) {
+      const left = new Set(answer.change(profile).completions.map(done => done.id));
+      const shots = photosFrom(profile.completions.filter(done => !left.has(done.id)));
+      updateProfile(answer.change);
+      removeShots(shots); // only now: a delete that failed takes no photo
+    }
     deleteAnswered.current({ id, ...answer });
   }
   const deleteAnswered = useRef(null);
@@ -2410,9 +2420,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       taken: !selectedCompletion && profile.completions.some(done => done.walkId === walkId),
       shared: shareId ? (social.myAudiences.get(shareId) ?? "friends") : ["loading", "error"].includes(social.status) ? "unknown" : null,
       goes: Boolean(selectedCompletion?.activityId),
-      // kept in the account, a finished walk's photos go with it; a saved walk's stay with the times you walked it
-      photos: selectedCompletion && saved.photos?.wanted() ? shotsForCompletion(loadWalkPhotos(), selectedCompletion, profile.completions).length > 0 && "go"
-        : shotsFor(loadWalkPhotos(), walkId).length > 0,
+      // a finished walk's photos go with it; a saved walk's stay with the times you walked it
+      photos: selectedCompletion ? photosFrom([selectedCompletion]).length > 0 && "go" : shotsFor(loadWalkPhotos(), walkId).length > 0,
     });
   };
   const keeping = sessionEnded ? null : saved.photos; // photos kept in the account: nothing to say of them without a session

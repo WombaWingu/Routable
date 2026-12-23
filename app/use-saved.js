@@ -26,6 +26,8 @@ const photosIn = who => ({ // this browser's photos, for lib/kept-photos.mjs
   saveAlbum: album => { saveWalkPhotos(album); photosChanged(); }, saveFound: found => { keepFound(found); photosChanged(); },
   show: photos => showAccountPhotos(photos, who),
 });
+/** Photos whose walk was just deleted, out of this browser. The account's go with the walk's record (lib/kept-photos.mjs). */
+export const removeShots = shots => dropPhotos(photosIn(null), { times: new Set(shots.map(shot => Date.parse(shot.at))) });
 /** What the account keeps of a photo: the full one while this page still has it, else the small copy; no place or camera in the file. */
 const KEPT_SIZE = { max: 1080, maxBytes: 600 * 1024 };
 const redraw = item => { const full = originalOf(item.run, item.value.at); return full ? cleanSharePhoto(full, KEPT_SIZE).catch(() => cleanSharePhoto(item.photo, KEPT_SIZE)) : cleanSharePhoto(item.photo, KEPT_SIZE); };
