@@ -31,6 +31,24 @@ test.describe("on a computer, with the map beside the list", () => {
     }
   });
 
+  // A slow phone still has plenty to do after your tap, before it can draw the first frame. The line's clock starts with that frame, as the
+  // browser's own movements do, or most of the way would be gone before anyone sees it move.
+  /** From the next change on the map the page is busy for that long, once. */
+  const busy = (page, ms) => page.evaluate(ms => new MutationObserver((_, first) => { first.disconnect(); for (const till = performance.now() + ms; performance.now() < till;); })
+    .observe(document.querySelector(".map-panel"), { subtree: true, childList: true, attributes: true, attributeFilter: ["points"] }), ms);
+  /** How far along something is in the first frame it has moved, of the whole way it goes. */
+  const setsOff = values => Math.abs(values.find(value => Math.abs(value - values[0]) > 1) - values[0]) / Math.abs(values.at(-1) - values[0]);
+  test("on a slow phone the line still sets off from the shape it had, and a walk's path from your place, with its pins", async ({ page }) => {
+    await editing(page);
+    await busy(page, 250);
+    expect(setsOff((await frames(page, strung, change(page, "Remove Louisburg Square"), 1200)).map(({ line }) => lengthOf(line)))).toBeLessThan(.3);
+    await button(page, "Cancel").click();
+    await button(page, "All walks").click();
+    await plan(page, "Old North Church");
+    await busy(page, 450);
+    runsOut(await opened(page, () => suggestion(page).click()), ["Old North Church"]);
+  });
+
   test("the arrows: the line lets go of the stop you moved and of no other, though both ways lead to the same order", async ({ page }) => {
     await editing(page);
     const start = "Charles Street", end = "Massachusetts State House";

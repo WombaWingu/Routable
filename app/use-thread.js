@@ -10,11 +10,21 @@ import { drawn, DUR, EASE, reaches, reducedMotion } from "./motion";
 
 export const isDraft = walk => String(walk?.id).startsWith("draft:");
 
-/** Runs `step(time)` with 0 to 1 over `ms`, frame by frame, from `at` on. Returns how to stop it. */
+/** Runs `step(time)` with 0 to 1 over `ms`, frame by frame, from `at` on. Its clock starts with its first frame, as the browser's own movements'
+ *  do: what a slow phone still has to do before that would eat into the way. Returns how to stop it. */
 export function run(ms, step, at = performance.now()) {
-  let frame = 0;
-  const next = () => { const time = Math.min(1, Math.max(0, (performance.now() - at) / ms)); frame = time < 1 ? requestAnimationFrame(next) : 0; step(time); };
+  const called = performance.now();
+  let frame = 0, late = 0;
+  const next = () => {
+    const time = Math.min(1, Math.max(0, (performance.now() - late - at) / ms));
+    frame = time < 1 ? requestAnimationFrame(next) : 0;
+    step(time);
+  };
   next();
+  if (frame) {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => { late = performance.now() - called; frame = requestAnimationFrame(next); });
+  }
   return () => cancelAnimationFrame(frame);
 }
 
