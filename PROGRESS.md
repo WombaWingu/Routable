@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 22 December 2026 (Op 99: the founder has checked what the algorithm knows about 38 places; not live yet). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 23 December 2026 (Op 101: a speed fix, built and not live; what's live is Op 100). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -8,20 +8,20 @@ Updated 22 December 2026 (Op 99: the founder has checked what the algorithm know
 
 | | |
 |---|---|
-| Site | https://ontheway.one, `main` at `9b86b8c`, version `ee30b609-3967-43f7-bffc-0c64f9b8268b` (23 Dec, 01:55 UTC) |
-| Undo | `npx wrangler@4 rollback 5d5a561f-84c4-4a64-9ec7-5b41441490e2`. Loses nothing; what people like is kept, unused ([more](docs/architecture/deploy-and-rollback.md)) |
+| Site | https://ontheway.one, `main` at `0a2ec67`, version `7e362f0e-7b7b-4462-937c-b89981de43a0` (23 Dec, 02:39 UTC) |
+| Undo | `npx wrangler@4 rollback ee30b609-3967-43f7-bffc-0c64f9b8268b`. Loses nothing ([more](docs/architecture/deploy-and-rollback.md)) |
 | Database | 27 changes applied, latest `20261222024601`. Free plan, which keeps no backups. Ours: one from 22 Dec, 19:19 Boston time, restored and compared, on the founder's Mac |
 | On | Friends, sharing, Community, comments, walks planned together, events, walks picked with the founder's algorithm |
 | Off | Usage data, legal pages, one-record-per-thing sync, walk photos in the account |
 | People | 8 accounts and 11 guests on 22 Dec, mostly the team. No outside testers |
 
-A push or merge to `main` goes live by itself: after 85 seconds and after two and a half minutes, the last two times.
+A push or merge to `main` goes live by itself, one and a half to two and a half minutes later the last three times.
 
 ## Branches
 
 | Branch | Holds | State |
 |---|---|---|
-| **`feat/personal`** | The founder's algorithm switched on, and a first screen that's visibly yours (Op 97), on top of the candidate | **Live: it is `main`,** since 23 Dec, 01:55 UTC (Op 97, 98). **Not live:** the founder's check of 38 places (Op 99), on the founder's Mac, waiting for a yes |
+| **`feat/personal`** | The founder's algorithm switched on, and a first screen that's visibly yours (Op 97), on top of the candidate | **Live: it is `main`,** since 23 Dec, 01:55 UTC (Op 97, 98), with the founder's check of 38 places since 02:39 (Op 99, 100). **Not live yet:** the list's opening hours worked out faster (Op 101), and notes |
 | `feat/foundation` | Op 87 and the notes about its release | Finished, all of it in `feat/convergence` |
 | **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Live since 23 Dec, 00:52 UTC, and part of `main` (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
@@ -53,18 +53,16 @@ A push or merge to `main` goes live by itself: after 85 seconds and after two an
 
 ## Latest test evidence
 
-On the live code, `9b86b8c`, 22 Dec 2026, made-up data and mock Google:
+On the live code, `0a2ec67`, 22 Dec 2026, made-up data and mock Google. The two rows with item saving, which is off on the live site, are from the releases before:
 
 | Suite | Result |
 |---|---|
 | Unit and database | 1003 of 1003, and 7 of 7 for the team's own guard rails |
 | Real Postgres 17: two connections at once; a backup restored, and the release rehearsed on it | 17 of 17 |
 | Every browser test, the live way of saving. Accessibility (axe, 320 px, light and dark) and Google cost per journey are in it | 820 of 820, in one run |
-| With item saving on, the tests this release touches | 130 of 131; the one looked in the old storage place, and passes since |
+| With item saving on, the first screen, recommender, Me and delete tests (`9b86b8c`) | 130 of 131; the one looked in the old storage place, and passes since |
 | With item saving on, all the app's browser tests | 677 of 677, on the last release's code before Op 95 |
 | Production build | Passes, and opens |
-
-The founder's check of 38 places (Op 99, not live): the same unit, database and browser tests on it, all passing (1003, 7 and 820), and the production build opens.
 
 Not tested by anything: a real phone, a real walk, two real devices, a signed-in account on the real service, live Google.
 

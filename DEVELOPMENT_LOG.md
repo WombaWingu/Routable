@@ -16,9 +16,33 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 99.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 102.**
 
 ## Operations
+
+### Op 101 · 2026-12-23 · The list's opening hours are worked out in 1 ms, not 16
+
+**Asked by** the session doing the motion work, which measured it: a date helper was a fifth of the work left after choosing a place.
+
+**Cause:** `bostonClock` (`lib/suggest.mjs`) built a new date formatter each time it was asked what time it is in Boston. One look at the list's 54 walks built 356. **Now** it's built once, when the app loads.
+
+**The file said "generated, do not edit here".** It isn't any more: the only copy of its source we have is from November, without a function the app needs and without the fixes made here since, so building it again would break the app. The header and [temporal-data.md](docs/architecture/temporal-data.md) say so now. That note's known fault ("Open now" said at your arrival) turned out to show only with the recommender switched off, so nobody sees it today; it isn't mended.
+
+**Tests:** a new one that fails on the old code (it builds two) and passes now. Old and new clock give the same answer at all 268,663 moments compared: every 7 minutes for three years, and every second around four clock changes. One look at the list: 16 ms before, 1 ms now, on this Mac at full speed. Unit and database 1004 of 1004, guard rails 7 of 7.
+
+**Not checked:** the browser tests and a production build, which the next release runs anyway; the motion session measures it in the browser. **Cost, privacy, database:** nothing changed. **Not deployed:** on `feat/personal`, waiting for a yes. **Undo:** revert the commit.
+
+### Op 100 · 2026-12-22 · The founder's check of 38 places is published
+
+**The founder said yes to publishing it.** `0a2ec67` pushed to `main` at 02:37:48 UTC on 23 December (22 December in Boston): a plain fast-forward of two commits, Op 99 and the notes about the release before it. Cloudflare built it, and ontheway.one served it from 02:39:30, about 100 seconds later. Version `7e362f0e-7b7b-4462-937c-b89981de43a0`. Before the push, on top of Op 99's results: the Postgres 17 tests, 17 of 17, and every changed line read for keys and personal details.
+
+**What people get:** early in the morning (until about 9) and from about 4:30 to 7:30 pm, someone who likes history is offered MIT Corridor and Smoot Bridge, a walk they can do then. Nothing else in the app changed.
+
+**Correction to Op 99,** found after the push: it looked at 11 am, 3 pm and 7 pm only, so it says evenings, and that the walk only ever stood in for one "for tomorrow". Looked at every half hour from 6 am to midnight on six days, for every company (1,080 history screens): 401 change. What gave way was a mostly-history walk that's only open later (280 times) or an open one with, like this one, some history, such as Chinatown Dessert Run (121 times). **Never a mostly-history walk that's open then.**
+
+**Checked on the real site, as a guest on an iPhone-sized screen, with Google, the database and every other outside address refused (no bill, no made-up people):** the files carry `0.1.0-0a2ec67`; at 7 pm one tap on History puts MIT Corridor and Smoot Bridge first, which the version before didn't have at all; the first screen still asks a stranger, follows a tap, leads the list and is kept for the next visit; Feed, Me, Settings and a walk's page open; `/dev/*`, `/terms` and `/privacy` are 404; 20 of 20 fresh opens, slowest 282 ms; no page errors, no missing files.
+
+**Not checked:** a real iPhone, signing in, Google's own map and photos. **Database:** nothing changed. **Undo:** `npx wrangler@4 rollback ee30b609-3967-43f7-bffc-0c64f9b8268b`, and revert `0a2ec67` on `main`. Loses nothing.
 
 ### Op 99 · 2026-12-22 · The founder checked 38 places, and put one right
 

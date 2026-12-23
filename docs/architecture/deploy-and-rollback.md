@@ -20,7 +20,7 @@ git push origin HEAD:main
 5. Check: ontheway.one opens; its files match the build; Welcome, Map, Feed and Settings open signed out.
 6. Write the version in `PROGRESS.md` (`npx wrangler@4 deployments list`).
 
-**Go back:** `npx wrangler@4 rollback <version id>`. Live now: `ee30b609-3967-43f7-bffc-0c64f9b8268b`. The one before: `5d5a561f-84c4-4a64-9ec7-5b41441490e2`, and before that `ee15a3b2-77e4-48e0-9678-287d8e248433`. The next push publishes again, so revert the commit too.
+**Go back:** `npx wrangler@4 rollback <version id>`. Live now: `7e362f0e-7b7b-4462-937c-b89981de43a0`. The one before: `ee30b609-3967-43f7-bffc-0c64f9b8268b` (the same app, except what it knows about Harvard Bridge), then `5d5a561f-84c4-4a64-9ec7-5b41441490e2`, then `ee15a3b2-77e4-48e0-9678-287d8e248433`. The next push publishes again, so revert the commit too.
 
 **Going back past `feat/personal`** (live since 23 December, 01:55 UTC) to `5d5a561f` loses nothing. What people said they like stays in their profile; that version doesn't use or show it.
 

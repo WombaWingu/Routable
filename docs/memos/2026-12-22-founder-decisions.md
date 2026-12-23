@@ -1,6 +1,6 @@
 # What only you can decide
 
-22 December 2026, for the closed beta. Everything here is ready on our side. Nothing here has been done. Each needs your yes, because it touches the live app, real people or money.
+22 December 2026, for the closed beta. Everything here is ready on our side. **Done so far: 1, 2 and 11.** Each of the others needs your yes, because it touches the live app, real people or money.
 
 **If you only read one part: the order.** Say yes to a line and it gets done and checked, then the next.
 
@@ -178,7 +178,7 @@ Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/d
 | How we know | The tests hold the formula to the best possible answer on small sets. Only a person can say if a walk is a good idea |
 | Going back | The switch |
 | **We recommend** | **Yes for the beta, once you've read the facts for twenty places you know** |
-| **Since** | **22 December:** you asked for it to run the app, and for people to notice. It's built that way (Op 97), first screen included, and live since the same evening as `9b86b8c`. **You've read the facts for 38 places** (Op 99), about four in five of those the first screen shows, and put Harvard Bridge right. The other 79 are still our guesses |
+| **Since** | **22 December:** you asked for it to run the app, and for people to notice. It's built that way (Op 97), first screen included, and live since the same evening as `9b86b8c`. **You've read the facts for 38 places** (Op 99), about four in five of those the first screen shows, and put Harvard Bridge right; that's live too (Op 100). The other 79 are still our guesses |
 
 What we chose around your formula. Say no to any of them and it's a small change:
 
