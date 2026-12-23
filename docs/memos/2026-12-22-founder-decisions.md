@@ -26,7 +26,7 @@ Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/d
 | Steps | "A backup we know we can restore" in the release guide. Once: install the tool and download Supabase's certificate. Then three commands: your password, `save`, `rehearse` |
 | How we know | It says "every row the same". The rehearsal then says `ok` on every line |
 | Going back | Delete the file |
-| **We recommend** | **Yes, first.** Tried with made-up people on the same version of the database; not yet on the real one |
+| **Done** | **22 December.** 34 tables, 569 rows, every row the same; the rehearsal said `ok` on all 14 lines. Take a new one on the day of each database change (3, 4, 10 and 14) |
 
 ## 2. Publish the candidate
 

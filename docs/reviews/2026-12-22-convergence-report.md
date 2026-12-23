@@ -17,7 +17,7 @@ Six streams of work that were built apart are now one app: the reliable foundati
 
 **What joining them taught us:** almost every serious fault was *between* two pieces that each passed their own tests. With item saving on, the app forgot a guest in the middle of a walk. With the recommender on, the walks it suggested were hidden under the tab bar. Neither could be seen in either piece alone.
 
-**What stands between this and ten testers** isn't more building. It's a backup, a walk on a real phone, somebody who knows Boston reading the facts behind the suggestions, and a few yeses (section 16).
+**What stands between this and ten testers** isn't more building. It's a walk on a real phone, somebody who knows Boston reading the facts behind the suggestions, and a few yeses (section 16).
 
 ## 2. Where it started
 
@@ -73,7 +73,7 @@ The recommender's own screens use the same movements; there's no second motion s
 
 **Built and tested:** each walk, heart, list and plan is its own record, numbered by the server. Old accounts are brought over the first time they open the app; a guest who makes an account is asked, and nothing is added twice; a deleted thing stays deleted on a phone that was away; one person's things never reach another's.
 
-**The backup comes first.** One command now saves the whole database in one moment, restores it into a real Postgres 17 on this Mac and compares every row; a second one rehearses the release on that copy, including going back. Both work on made-up people. **Neither has run on the real data**, because only you can type the password. So today there's still no backup we know we can restore.
+**The backup comes first.** One command now saves the whole database in one moment, restores it into a real Postgres 17 on this Mac and compares every row; a second one rehearses the release on that copy, including going back. Both work on made-up people, and **both have now run on the real data** (22 December): 34 tables, 569 rows, every row the same, and all 14 lines of the rehearsal `ok`. One account has saved walks to bring over so far, so that part has met real data once.
 
 **Two sources of truth?** Never both writing: at the switch, the database stops taking the old kind of save. The old copies stay readable for 90 days, then go with a yes of their own. Steps, checks and the way back: [deploy-and-rollback.md](../architecture/deploy-and-rollback.md).
 
@@ -208,7 +208,7 @@ It also noticed a walk that goes from one bakery through the Greenway to another
 
 Sixteen, each with why, what it touches, what it costs, how we'd know and the way back: **[what only you can decide](../memos/2026-12-22-founder-decisions.md)**. The first four:
 
-1. **A backup** (free, one command, your password).
+1. **A backup** (free, one command, your password). **Done on 22 December**, after this report was first written.
 2. **Your walk with the live app** (free, 90 minutes). Nothing else tells us as much.
 3. **Publishing the candidate, with its new switches off.** Pushing also makes the code and these notes public.
 4. **The sync release**, in one sitting, after 1.
@@ -235,9 +235,9 @@ One switch at a time, never two on one day: if something goes wrong, we know wha
 
 ## 19. Ready for a closed beta?
 
-**Not yet, and the code isn't what's holding it.** Still needed: the backup; your 16 steps with no *broke*; the paid plan, a second moderator and an address; words that testers agree to.
+**Not yet, and the code isn't what's holding it.** Still needed: your 16 steps with no *broke*; the paid plan, a second moderator and an address; words that testers agree to.
 
-**For you and two or three people you know:** yes, once the candidate is live and the backup has restored.
+**For you and two or three people you know:** yes, once the candidate is live.
 
 **For the public:** no. That needs ten people who used it for weeks, and answers we don't have.
 

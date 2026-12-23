@@ -33,15 +33,13 @@ A walk ended early on the new version shows on the old one as a "0 mi route", be
 
 The project is on Supabase's free plan, which keeps no backup. Supabase's own export (`supabase db dump`) needs Docker, which this Mac doesn't have, and an export nobody has restored isn't a backup. So we have our own tool, `supabase/pg17/backup.mjs`. It reads everything in one moment, writes a file only you can open, restores it into a real Postgres 17 on this Mac, and compares every table. If one row differs, it says so.
 
-**The founder runs it, because it needs the database password.** Once: `npm --prefix supabase/pg17 ci --ignore-scripts`, and Supabase's certificate from the dashboard (Database › Settings › SSL). Host and user are under Connect › Session pooler. Then, in Terminal, from the project's folder:
+**The founder runs it, because it needs the database password** (the one set when the project was made, not the Supabase login; Database › Settings sets a new one, and the app doesn't use it). Once: `npm --prefix supabase/pg17 ci --ignore-scripts`, and Supabase's certificate, `prod-ca-2021.crt`, in Downloads (Database › Settings › SSL). Then, from the project's folder. The password is gone when the command ends:
 
 ```bash
-read -rs "PGPASSWORD?Database password: "; export PGPASSWORD PGHOST=<pooler host> PGUSER=postgres.<project id> PGSSLROOTCERT=~/Downloads/prod-ca-2021.crt
+(read -rs "PGPASSWORD?Type or paste the database password, then press Return (nothing shows as you type): " && echo "\nGot it." && export PGPASSWORD PGHOST=db.<project id>.supabase.co PGUSER=postgres PGSSLROOTCERT=~/Downloads/prod-ca-2021.crt && node supabase/pg17/backup.mjs save)
 ```
 
-```bash
-node supabase/pg17/backup.mjs save
-```
+That address needs IPv6. On a network without it, take host and user from Connect › Session pooler (`postgres.<project id>`).
 
 It ends with "every row the same", or the file can't be relied on. Then rehearse the whole waiting release on that copy. Nothing leaves the Mac:
 
@@ -51,7 +49,7 @@ node supabase/pg17/backup.mjs rehearse ~/ontheway-backups/<file>
 
 Every line must say `ok`: each database change applies and touches nobody's rows; every account opens the new version with nothing missing; a second device sees the same; an old tab can't save the old way; going back works; going forward again loses nothing.
 
-**If something is lost later:**
+**If something is lost later** (`compare` and `put-back` ask the live database, so they need the password: the same line as `save`, with the other command at its end)**:**
 
 | What happened | Do |
 |---|---|
@@ -62,7 +60,7 @@ Every line must say `ok`: each database change applies and touches nobody's rows
 
 **In the file:** walks, words, emails and password hashes. Keep it off GitHub and shared drives; delete it when the release has settled. **Not in it:** photo files (no Supabase backup has them, on any plan) and sign-in sessions, so a guest can't be brought back.
 
-**Tried:** all of it, on Postgres 17 with made-up people (`supabase/pg17/release.pg17.mjs`), and on 22 December production's 29 tables had exactly the shape our files make. **Not tried:** the first run against production, which needs the password.
+**Tried:** all of it, on Postgres 17 with made-up people (`supabase/pg17/release.pg17.mjs`), and on 22 December production's 29 tables had exactly the shape our files make. **On production, 22 December:** the founder saved it (34 tables, 569 rows, every row the same after restoring), and the rehearsal on that copy said `ok` on all 14 lines. **Not tried:** putting rows back into production, or rebuilding a new project from the file.
 
 ## The database: four changes wait
 

@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 22 December 2026 (Op 93: the closed-beta candidate is joined, reviewed and tested on `feat/convergence`. It isn't live). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 22 December 2026 (Op 94: the first real backup is saved, restored and compared; the closed-beta candidate is joined, reviewed and tested on `feat/convergence`. It isn't live). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -10,7 +10,7 @@ Updated 22 December 2026 (Op 93: the closed-beta candidate is joined, reviewed a
 |---|---|
 | Site | https://ontheway.one, `main` at `1c0a154`, version `ee15a3b2-77e4-48e0-9678-287d8e248433` (22 Dec, 12:08 UTC) |
 | Undo | `npx wrangler@4 rollback 6830c9c8-4ae2-4697-890d-f8d96ccffeb0`. Hides signed-in people's walk photos and finds until going forward again ([more](docs/architecture/deploy-and-rollback.md)) |
-| Database | 27 changes applied, latest `20261222024601`. Free plan: no backup we can restore |
+| Database | 27 changes applied, latest `20261222024601`. Free plan, which keeps no backups. Ours: one from 22 Dec, 19:19 Boston time, restored and compared, on the founder's Mac |
 | On | Friends, sharing, Community, comments, walks planned together, events |
 | Off | Usage data, legal pages, one-record-per-thing sync, the founder's recommender |
 | People | 8 accounts and 11 guests on 22 Dec, mostly the team. No outside testers |
@@ -80,7 +80,7 @@ Not tested by anything: a real phone, a real walk, two real devices, a signed-in
 
 | | What | Where | What fixes it |
 |---|---|---|---|
-| 1 | No restorable backup of people's walks | Live | One command, tried on made-up data ([how](docs/architecture/deploy-and-rollback.md)); then the paid plan |
+| 1 | Only one backup of people's walks, from 22 Dec. Anything since then exists once | Live | The same command again before each database change ([how](docs/architecture/deploy-and-rollback.md)); then the paid plan, which does it daily |
 | 2 | A guest who logged walks with photos, then makes an account, can't open those photos | Live | The sync release |
 | 3 | Two devices saving at the same moment can drop one change; the newest clock wins | Live | The sync release |
 | 4 | Google's opening hours, prices and positions are stored in `routes.json`; their terms, as we read them, don't allow it (R12) | Live | The founder's choice, after someone qualified confirms ([options](docs/architecture/google-cost.md)) |
@@ -96,7 +96,7 @@ Not tested by anything: a real phone, a real walk, two real devices, a signed-in
 
 Each touches production, real people or money, so each needs a yes. **All sixteen, with costs, steps, checks and the way back: [what only you can decide](docs/memos/2026-12-22-founder-decisions.md).** The order we suggest:
 
-1. **Now, free:** a backup we know we can restore (one command, with the database password); a real walk with the live app; an address people can write to.
+1. **Now, free:** ~~a backup we know we can restore~~ (done 22 Dec); a real walk with the live app; an address people can write to.
 2. **Then, one at a time:** publish the candidate with its new switches off; the sync release; the limits on places and "Walked by"; the recommender, once its facts are read.
 3. **Before the first outside tester:** the paid database plan with leaked-password protection ($25 a month); the words testers agree to; a second moderator; Google's budget and daily limits; the two old pictures.
 4. **After the first week:** walk photos in the account; usage data; a separate project for tests.

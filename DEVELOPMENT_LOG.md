@@ -16,9 +16,23 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 94.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 95.**
 
 ## Operations
+
+### Op 94 · 2026-12-22 · The first real backup, restored and compared
+
+**Asked:** "Start the backup" (decision 1 of the founder's memo).
+
+**What happened.** The founder typed the password and ran `backup.mjs save` against production. It only reads. **Production DB, read-only:** 34 tables, 569 rows, taken 2026-12-23 00:19:55 UTC (22 December, 19:19 in Boston); restored into Postgres 17 on this Mac, every row the same. Then `rehearse` on that copy, which never touches the server: 14 of 14 lines `ok`. The four waiting database changes apply in 8 to 22 ms each and change nobody's rows; the import, the switch, going back and going forward again lose nothing.
+
+**Its limit:** one account has a saved profile today, so the import has met real data once. The made-up people cover the rest.
+
+**Changed:** only the guide. This Mac reaches the database directly, so looking up the pooler's address isn't needed; the whole thing is one line, and it says that nothing shows while you type (two tries were closed at the silent prompt).
+
+**Privacy:** the file is in the founder's home folder, readable only by them, outside the project. It holds emails and password hashes. It is one moment, not a routine: a new one is needed on the day of each database change.
+
+**Not done:** putting rows back into production, a new project rebuilt from the file, photo files. Nothing deployed, no database change. Undo: delete the file.
 
 ### Op 93 · 2026-12-22 · The independent review, and the main tests on the beta's own setup
 
