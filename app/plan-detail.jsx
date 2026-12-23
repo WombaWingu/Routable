@@ -345,7 +345,8 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
   const [ending, setEnding] = useState(null);
   const endStep = ending?.at === `${step}:${arrived}` && <ConfirmStep calm title="End the walk here" text={ending.words} action="End walk" stay="Keep walking"
     onConfirm={() => { setEnding(null); onEndWalk(); }} onCancel={() => setEnding(null)}/>;
-  const endButton = !endStep && <button type="button" className="plan-secondary end-link"
+  // once it has asked it waits in its place, so the buttons beside it stay where they are
+  const endButton = <button type="button" className="plan-secondary end-link" disabled={Boolean(endStep)}
     onClick={() => setEnding({ at: `${step}:${arrived}`, words: endWords(madeHere()) })}>End</button>;
 
   const nearby = fromHere.length > 0 && onOpenWalk && <ul className="from-here-walks">
@@ -405,11 +406,12 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
         </div>
         {onHowItWorks && <button type="button" className="walk-strip-help" aria-label="Help: how a walk works" onClick={onHowItWorks}><span>Help</span></button>}
       </div>
-      {firstWalk && step === 0 && <p className="walk-hint">Follow the map to the first stop, then tap {hereLabel(company)}.</p>}
+      {/* the note right under the name: folded to its strip, the card shows these two and its buttons (use-walk-sheet.js) */}
       {skipNote && <p className="walk-skip-note" role="status">Skipped {skipNote.name}.
         <button type="button" className="inline-link" onClick={() => onGoBack(skipNote.at)}>Undo</button></p>}
       {!skipNote && hoursAhead && <p className="walk-skip-note" role="status">{hoursAhead}
         {onSkip && <button type="button" className="inline-link" onClick={onSkip} aria-label={`Skip ${here.name}`}>Skip it</button>}</p>}
+      {firstWalk && step === 0 && <p className="walk-hint">Follow the map to the first stop, then tap {hereLabel(company)}.</p>}
       <StopList stops={walk.stops} step={step} skipped={skipped} onGoBack={onGoBack} onSkip={onSkip}/>
       {step === 0
         ? <button type="button" className="inline-link" onClick={() => onDirections(stopTarget(here))}><Icon name="walk" size={14}/>Directions from where you are</button>

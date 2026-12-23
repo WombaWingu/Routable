@@ -52,7 +52,7 @@ test("End says what's kept before it ends, Keep walking is the safe choice, and 
   await button(page, "End").click();
   await expect(panel(page)).toContainText(/^End the walk here.+ and .+ go to your Boston\./);
   await expect(button(page, "Keep walking")).toBeFocused();
-  await expect(button(page, "End")).toHaveCount(0); // one way to end at a time
+  await expect(button(page, "End")).toBeDisabled(); // one way to end at a time, and the row under the question stays as it was
   await shoot(page, "end-panel");
   await page.keyboard.press("Escape");
   await expect(panel(page)).toHaveCount(0);

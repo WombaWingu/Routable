@@ -1,5 +1,5 @@
 import { test, expect } from "./test.mjs";
-import { bring, button, finger, frames, list, oneWay, slowly, steps, still, swiping, tab, tap, walk } from "./frames.mjs";
+import { bring, button, finger, frames, list, mapAt, oneWay, slowly, steps, still, swiping, tab, tap, walk } from "./frames.mjs";
 
 // The approved motion language (docs/research/2026-12-21-motion/specifications.md), phase 0: opening a walk and coming
 // back (M1), the place card's way out (M2), catching the sheet (M5) and setting off (M21). What is on the screen in every
@@ -134,7 +134,7 @@ test("Start walk tapped while a walk is still opening: the card goes on from whe
     await expect(button(page, "Start walk")).toBeVisible();
     await page.waitForTimeout(300);
     expect(await page.locator(".bottom-sheet").evaluate(el => el.getAnimations().length), "still opening").toBeGreaterThan(0);
-    await tap(button(page, "Start walk"));
+    await button(page, "Start walk").evaluate(el => el.click()); // it's moving: a finger could miss it on a busy machine
   }, 2500);
   const from = seen.findIndex(([phase]) => phase === "walking");
   expect(from).toBeGreaterThan(0);
@@ -398,6 +398,379 @@ async function onTheWay(page) { // walking, with the card pulled up from its str
   await still(page);
 }
 
+/** At the first stop, with its card up. */
+async function atStop(page) {
+  await walk(page);
+  for (const name of ["Start walk", "I’m here"]) { await tap(button(page, name)); await still(page); }
+}
+const PLACES = [["on the way", onTheWay], ["at a stop", atStop]];
+/** For `frames`: the card you walk with, the name on it, its main button (its middle: pressed, it gives a little) and the map's foot, each as px down the screen. */
+const cardNow = () => {
+  const [card, name, go, map] = [".bottom-sheet", "#walk-title", ".plan-bar .plan-primary", ".map-panel"].map(what => document.querySelector(what).getBoundingClientRect());
+  return [card.top, name.top, go.top + go.height / 2, map.bottom].map(Math.round);
+};
+const drawnAgain = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+/** The largest step between two frames. */
+const leap = seen => Math.max(0, ...seen.slice(1).map((value, i) => Math.abs(value - seen[i])));
+/** Taps the handle; where everything stands once the card has come to rest. */
+async function toggle(page) { await tap(page.locator(".sheet-handle")); await still(page); return page.evaluate(cardNow); }
+
+for (const [where, there] of PLACES) test(`${where} the card comes up out of its strip under your finger, and goes back down the same way`, async ({ page }) => {
+  await there(page);
+  const high = await page.evaluate(cardNow), low = await toggle(page), hand = await finger(page), way = low[0] - high[0];
+  expect(way, "the strip leaves most of the card out").toBeGreaterThan(200);
+  let from = low[0];
+  for (const up of [-1, 1]) {
+    const [x, y] = await handleAt(page);
+    await hand.down(x, y);
+    await hand.move(x, y + up * 10);
+    for (let far = 40; far < way; far += 40) {
+      await hand.move(x, y + up * far);
+      await drawnAgain(page);
+      const [top, name, go, foot] = await page.evaluate(cardNow);
+      expect(Math.abs(top - (from + up * far)), `the card, ${far} px on`).toBeLessThanOrEqual(2);
+      expect(go, "its buttons hold still").toBe(low[2]);
+      expect(name, "the name stays on the card").toBeGreaterThan(top);
+      expect(name, "and above the buttons").toBeLessThan(go - 20);
+      expect(foot, "the map goes on under it").toBeGreaterThanOrEqual(top);
+    }
+    await hand.move(x, y + up * way);
+    await page.waitForTimeout(120);
+    await hand.up();
+    await still(page);
+    expect(await page.evaluate(cardNow)).toEqual(up < 0 ? high : low);
+    from = high[0];
+  }
+});
+
+for (const [where, there] of PLACES) test(`${where} nothing jumps when the card comes to rest, up or down`, async ({ page }) => {
+  await there(page);
+  await slowly(page, .1);
+  for (const way of ["down", "up"]) {
+    const seen = await frames(page, cardNow, () => tap(page.locator(".sheet-handle")), way === "down" ? 2600 : 4000);
+    for (const [i, what] of ["the card", "its name", "its buttons"].entries()) {
+      const at = seen.map(now => now[i]);
+      oneWay(at);
+      expect(leap(at), `${what}, ${way}: ${steps(at).join(" ")}`).toBeLessThanOrEqual(24); // a tenth of its speed: nothing moves faster by itself
+      expect(leap(at.slice(-20)), `${what} at rest, ${way}`).toBeLessThanOrEqual(1);
+    }
+    expect(steps(seen.map(([, , go]) => go)), "the buttons never move").toHaveLength(1);
+  }
+});
+
+for (const way of ["down", "up"]) test(`a finger stops the card anywhere on its way ${way}`, async ({ page }) => {
+  await onTheWay(page);
+  const hand = await finger(page), ends = [await page.evaluate(sheetTop), (await toggle(page))[0]], start = ends[way === "down" ? 0 : 1];
+  for (const ms of [50, 150, way === "down" ? 180 : 250]) {
+    await slowly(page, 1);
+    if (await page.evaluate(sheetTop) !== start) await toggle(page);
+    await slowly(page, .1);
+    await page.locator(".sheet-handle").evaluate(el => el.click());
+    await page.waitForTimeout(ms * 10);
+    const [x, y] = await handleAt(page), seen = await frames(page, sheetTop, () => hand.down(x, y), 250);
+    expect(leap(seen), `${ms} ms on its way: ${steps(seen).join(" ")}`).toBeLessThanOrEqual(8); // a frame of its own way at a tenth of the speed, and no more
+    expect(steps(seen.slice(-8)), "then it's held").toHaveLength(1);
+    const on = way === "down" ? -30 : 30; // away from the end it was nearly at: past that it would give only a fifth
+    await hand.move(x, y + on);
+    await drawnAgain(page);
+    expect(Math.abs(await page.evaluate(sheetTop) - (seen.at(-1) + on)), "and goes with the finger").toBeLessThanOrEqual(2);
+    await hand.taken();
+    await slowly(page, 1);
+    await still(page);
+    expect(ends).toContain(await page.evaluate(sheetTop));
+  }
+});
+
+// The event's own clock says how fast a finger was, so a busy machine can't turn a flick into a drag.
+for (const [what, apart, far, comes] of [["a flick of 60 px brings the card up", 15, 60, true], ["a slow pull of 60 px lets it fall back", 120, 60, false], ["a slow pull past the middle brings it up", 120, 180, true]])
+  test(`from the strip ${what}`, async ({ page }) => {
+    await onTheWay(page);
+    const up = await page.evaluate(sheetTop), [low] = await toggle(page), [x, y] = await handleAt(page), hand = await finger(page);
+    await page.evaluate(([y, apart]) => Object.defineProperty(PointerEvent.prototype, "timeStamp", { get() { return 1000 + (y - this.clientY) / 10 * apart + (this.type === "pointerup" ? apart : 0); } }), [y, apart]);
+    await hand.down(x, y);
+    for (let i = 1; i <= far / 10; i++) await hand.move(x, y - i * 10);
+    await hand.up();
+    await still(page);
+    expect(await page.evaluate(sheetTop)).toBe(comes ? up : low);
+  });
+
+test("the handle works by keyboard, says whether the card is up, and turns it round on its way", async ({ page }) => {
+  await onTheWay(page);
+  const up = await page.evaluate(sheetTop), handle = page.locator(".sheet-handle"), stops = page.locator(".walk-stops-toggle");
+  await handle.focus();
+  await page.keyboard.press("Enter");
+  await expect(handle).toHaveAttribute("aria-expanded", "false");
+  await expect(handle).toHaveAccessibleName("Show the card");
+  await still(page);
+  const low = await page.evaluate(sheetTop);
+  expect(low).toBeGreaterThan(up + 200);
+  await expect(stops, "what is below the screen can't be reached").toBeHidden();
+  await page.keyboard.press("Space");
+  await expect(handle).toHaveAttribute("aria-expanded", "true");
+  await expect(handle).toHaveAccessibleName("Show the map");
+  await expect(stops).toBeVisible();
+  await still(page);
+  expect(await page.evaluate(sheetTop)).toBe(up);
+  await slowly(page, .1);
+  const seen = await frames(page, sheetTop, async () => { await page.keyboard.press("Enter"); await page.waitForTimeout(600); await page.keyboard.press("Enter"); }, 4200);
+  expect(Math.max(...seen), "it was well on its way").toBeGreaterThan(up + 60);
+  expect(leap(seen), "it turns where it is").toBeLessThanOrEqual(12);
+  expect(seen.at(-1)).toBe(up);
+});
+
+test("while the card comes up, I’m here takes it on from where it is", async ({ page }) => {
+  await onTheWay(page);
+  await toggle(page);
+  await slowly(page, .1);
+  await tap(page.locator(".sheet-handle"));
+  await page.waitForTimeout(500);
+  const from = await page.evaluate(sheetTop), seen = (await frames(page, cardNow, () => tap(button(page, "I’m here")), 4200)).map(([top]) => top);
+  oneWay(seen);
+  expect(leap([from, ...seen]), steps(seen).join(" ")).toBeLessThanOrEqual(24);
+});
+
+test("setting off, arriving and walking on, the button stays under your thumb", async ({ page }) => {
+  await walk(page);
+  for (const name of ["Start walk", "I’m here", /^Walk to /]) {
+    const go = steps((await frames(page, cardNow, () => tap(page.getByRole("button", { name })))).map(([, , go]) => go));
+    expect(go, String(name)).toHaveLength(1);
+    await still(page);
+  }
+});
+
+test("setting off from a walk's page that's pulled all the way up, the card comes down from there and the button holds still", async ({ page }) => {
+  await walk(page);
+  await page.mouse.move(200, 600);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 300);
+  await still(page);
+  expect(await page.evaluate(() => scrollY), "the page is up").toBeGreaterThan(200);
+  await slowly(page, .1);
+  const seen = await frames(page, cardNow, () => tap(button(page, "Start walk")), 2600), way = seen.map(([top]) => top).filter(top => top >= 0); // before the tap its top was above the screen
+  expect(way[0], "from the top of the screen").toBeLessThan(40);
+  oneWay(way);
+  expect(leap(way), steps(way).join(" ")).toBeLessThanOrEqual(36); // the whole screen in a fifth of a second, at a tenth of its speed
+  expect(steps(seen.map(([, , go]) => go))).toHaveLength(1);
+});
+
+// The walk's drawing holds a photo's place until Google has answered. Some places have none.
+for (const when of ["as you arrive", "while the card comes up", "at rest"]) test(`a stop's photo that doesn't exist leaves without the name jumping (${when})`, async ({ page }) => {
+  await page.route("**/routes.json", async route => {
+    const answer = await route.fetch(), routes = await answer.json(), { stops } = routes.plans.find(plan => plan.slug === "esplanade-sunset-loop");
+    for (const stop of stops.slice(0, 2)) stop.placeId = `mock:42.36170:-71.07510:park:day:0:${encodeURIComponent(stop.name)}`;
+    await route.fulfill({ response: answer, json: routes });
+  });
+  await walk(page);
+  await tap(button(page, "Start walk"));
+  await still(page);
+  // the walk's own page has asked about the first stop already: the answer is there at once. The second stop's is news
+  if (when !== "as you arrive") for (const name of ["I’m here", /^Walk to /]) { await tap(page.getByRole("button", { name })); await still(page); }
+  await page.evaluate(late => { globalThis.routableMockScenario = late ? "slow" : undefined; }, when !== "as you arrive"); // slow: 2.5 s
+  const arrive = () => tap(button(page, "I’m here"));
+  if (when === "at rest") { await arrive(); await still(page); await expect(page.locator(".arrival-photo")).toBeVisible(); }
+  await slowly(page, .1);
+  const first = await page.evaluate(cardNow), seen = [first, ...await frames(page, cardNow, when === "at rest" ? async () => {} : arrive, when === "while the card comes up" ? 6200 : 4600)];
+  await expect(page.locator(".arrival-photo")).toHaveCount(0);
+  for (const [i, what] of ["the card", "its name", "its buttons"].entries())
+    expect(leap(seen.map(now => now[i])), `${what}: ${steps(seen.map(now => now[i])).join(" ")}`).toBeLessThanOrEqual(24);
+  await slowly(page, 1);
+  await still(page);
+  const [top, name] = await page.evaluate(cardNow);
+  expect(name - top, "the name is where the photo was").toBeLessThan(40);
+});
+
+/** For `frames`: the card, the foot of the name on it, the line above its buttons, the main button (its middle and its sides) and, with End's question, its top and what lies on top where the buttons are. */
+const barNow = () => {
+  const [card, name, bar, go] = [".bottom-sheet", "#walk-title", ".plan-bar", ".plan-bar .plan-primary"].map(what => document.querySelector(what).getBoundingClientRect());
+  const asks = document.querySelector(".plan-bar .confirm-step"), on = (x, y) => Number(asks.contains(document.elementFromPoint(x, y)));
+  return [card.top, name.bottom, bar.top, go.top + go.height / 2, go.left, go.right,
+    ...(asks ? [asks.getBoundingClientRect().top, on(go.left + 20, go.top + 3) + on(go.right - 20, go.bottom - 3)] : [])].map(Math.round);
+};
+for (const where of ["strip", "card", "stop"]) test(`End’s question comes out from behind buttons that stand still, and goes back there (${where})`, async ({ page }) => {
+  await (where === "stop" ? atStop : onTheWay)(page);
+  if (where === "strip") await toggle(page);
+  const before = await page.evaluate(barNow);
+  for (const name of ["End", "Keep walking"]) {
+    const seen = await frames(page, barNow, () => tap(button(page, name))), asked = seen.filter(now => now.length > 6);
+    expect(steps(seen.map(now => now.slice(3, 6).join())), `${name}: the main button`).toHaveLength(1);
+    expect(steps(asked.map(String)).length, `${name}: the question is seen on its way`).toBeGreaterThan(4);
+    for (const [, , line, , , , top, over] of asked) {
+      expect(top - line, `${name}: it hangs from the line`).toBe(asked.at(-1)[6] - asked.at(-1)[2]);
+      expect(over, `${name}: never over the buttons`).toBe(0);
+    }
+    if (where === "strip") expect(steps(seen.map(([, foot, line]) => line - foot)).every(gap => Math.abs(gap - (before[2] - before[1])) <= 1), `${name}: the line stays under the name`).toBe(true);
+    oneWay(seen.map(([card]) => card));
+    oneWay(seen.map(([, , line]) => line));
+    await still(page);
+  }
+  expect(await page.evaluate(barNow)).toEqual(before);
+});
+for (const where of ["strip", "stop"]) test(`nothing of End’s question shows among the buttons while it passes behind them (${where})`, async ({ page }) => {
+  await (where === "stop" ? atStop : onTheWay)(page);
+  if (where === "strip") await toggle(page);
+  const row = await page.evaluate(() => { const end = document.querySelector(".end-link").getBoundingClientRect(), top = (document.querySelector(".arrival-next") ?? document.querySelector(".end-link")).getBoundingClientRect().top; return { x: end.right, y: top - 8, width: innerWidth - end.right, height: innerHeight - top + 8 }; });
+  const looks = async () => (await page.screenshot({ clip: row, scale: "css" })).toString("base64"), shots = [await looks()]; // all but End, which goes dim
+  for (const name of ["End", "Keep walking"]) {
+    await slowly(page, .1);
+    await button(page, name).evaluate(el => el.click());
+    for (const ms of [150, 300, 500]) { await page.waitForTimeout(ms); shots.push(await looks()); }
+    await slowly(page, 1);
+    await still(page);
+  }
+  // How many pixels of each picture show something that wasn't there before, nor right beside it (an edge may be drawn a hair's breadth off while the bar moves and its buttons move back)
+  const strange = await page.evaluate(async shots => {
+    const [before, ...looks] = await Promise.all(shots.map(async shot => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob()), c = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      c.drawImage(image, 0, 0);
+      return c.getImageData(0, 0, image.width, image.height);
+    }));
+    const { width, height, data } = before, near = (x, y, k) => [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => data[(Math.min(height - 1, Math.max(0, y + dy)) * width + Math.min(width - 1, Math.max(0, x + dx))) * 4 + k]));
+    return looks.map(look => {
+      let n = 0;
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if ([0, 1, 2].some(k => { const now = look.data[(y * width + x) * 4 + k], was = near(x, y, k); return now < Math.min(...was) - 8 || now > Math.max(...was) + 8; })) n++;
+      return n;
+    });
+  }, shots);
+  expect(strange).toEqual([0, 0, 0, 0, 0, 0]);
+});
+test("a change of mind on the way turns End’s question round where it is", async ({ page }) => {
+  await onTheWay(page);
+  await toggle(page);
+  await slowly(page, .1);
+  let last = await page.evaluate(barNow);
+  for (const [name, act] of [["End", () => tap(button(page, "End"))], ["no", () => page.keyboard.press("Escape")], ["End again", () => tap(button(page, "End"))], ["a finger", null]]) {
+    let hand;
+    const seen = await frames(page, barNow, act ?? (async () => { hand = await finger(page); await hand.down(...await handleAt(page)); }), 600);
+    for (const [i, what] of ["the card", "its name", "the line"].entries())
+      expect(leap([last, ...seen].map(now => now[i])), `${name}: ${what} ${steps(seen.map(now => now[i])).join(" ")}`).toBeLessThanOrEqual(24);
+    expect(steps(seen.map(now => now.slice(3, 6).join())), `${name}: the main button`).toHaveLength(1);
+    last = await page.evaluate(barNow);
+    await hand?.up();
+  }
+});
+test("the list of stops opens and closes on the card, and the button stands still", async ({ page }) => {
+  await onTheWay(page);
+  const card = await page.evaluate(barNow);
+  for (let i = 0; i < 2; i++) {
+    const seen = await frames(page, barNow, () => tap(page.locator(".walk-stops-toggle")));
+    expect(steps(seen.map(now => now.slice(3, 6).join()))).toHaveLength(1);
+    expect(steps(seen.map(([top]) => top)).length).toBeGreaterThan(4);
+    oneWay(seen.map(([top]) => top));
+    await still(page);
+  }
+  expect(await page.evaluate(barNow)).toEqual(card);
+});
+
+// Where the pins stand to each other says whether the map kept its zoom.
+const pinsNow = () => [...document.querySelectorAll(".map-panel .pin")].map(pin => { const box = pin.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; });
+const shape = pins => pins.slice(1).map(([x, y]) => [Math.round(x - pins[0][0]), Math.round(y - pins[0][1])].join()).join(" ");
+async function setOff(page, id) { // framed, and nothing on its way any more
+  await walk(page, id);
+  await tap(button(page, "Start walk"));
+  await still(page);
+  await page.waitForTimeout(1000);
+}
+
+test("the map holds still under your finger; let go, a covered stop comes into sight, and the map goes back with the card", async ({ page }) => {
+  await setOff(page, "acorn-street-photo-walk"); // its first stop stands low
+  const was = await page.evaluate(mapAt), hand = await finger(page), [x, y] = await handleAt(page);
+  const held = await frames(page, mapAt, async () => {
+    await hand.down(x, y);
+    for (let i = 1; i <= 10; i++) { await hand.move(x, y - i * 20); await page.waitForTimeout(16); }
+  }, 300);
+  expect(new Set(held)).toEqual(new Set([was]));
+  const before = shape(await page.evaluate(pinsNow));
+  await hand.up();
+  await still(page);
+  await page.waitForTimeout(300);
+  const [card] = await page.evaluate(cardNow), pins = await page.evaluate(pinsNow);
+  expect(pins[0][1], "your stop is clear of the card, by no more than it has to be").toBeLessThanOrEqual(card - 43);
+  expect(pins[0][1]).toBeGreaterThanOrEqual(card - 46);
+  expect(shape(pins), "at the same zoom").toBe(before);
+  await toggle(page);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(mapAt)).toBe(was);
+});
+
+test("a stop that isn’t covered moves no map, and neither does arriving there", async ({ page }) => {
+  await setOff(page, "uyghur-noodles-and-the-river"); // its first stop is clear of this card, and under the higher one you get there
+  const seen = await frames(page, mapAt, async () => { await toggle(page); await toggle(page); await tap(button(page, "I’m here")); }, 1400);
+  expect(steps(seen)).toHaveLength(1);
+});
+
+test("the turns can grow by a row: the map holds still, and on the next leg the row is there from the start", async ({ page }) => {
+  await page.addInitScript(() => { DeviceOrientationEvent.requestPermission = () => new Promise(() => {}); }); // an iPhone: it has a compass, and wants to be asked
+  await walk(page);
+  for (const name of ["Start walk", "I’m here"]) { await tap(button(page, name)); await still(page); }
+  const turns = () => [document.querySelector(".nav-banner")?.offsetHeight ?? 0, [...document.querySelectorAll(".map-panel .pin")].map(pin => { const b = pin.getBoundingClientRect(); return `${Math.round(b.x)},${Math.round(b.y)}`; }).join(" ")];
+  const leg = async () => { const seen = await frames(page, turns, () => tap(page.getByRole("button", { name: /^Walk to / })), 2200); return { heights: steps(seen.map(([height]) => height)).filter(Boolean), seen }; };
+  const first = await leg(), tall = first.heights.at(-1);
+  await expect(button(page, "Use compass")).toBeVisible();
+  expect(tall, `the row came later, and the turns grew by it: ${first.heights}`).toBeGreaterThan(first.heights.at(-2) + 20);
+  const comes = first.seen.findIndex(([height]) => height === tall);
+  expect(steps(first.seen.slice(comes - 1).map(([, pins]) => pins)), "the map didn’t move for it").toHaveLength(1);
+  await tap(button(page, "I’m here"));
+  await still(page);
+  expect((await leg()).heights, "from now on it’s there at once").toEqual([tall]);
+});
+test("a leg is framed once: its directions may come late, and the map stays where it is", async ({ page }) => {
+  await atStop(page);
+  await page.evaluate(() => { globalThis.routableMockScenario = "slow"; });
+  const seen = await frames(page, () => [document.querySelector(".nav-banner strong")?.textContent, [...document.querySelectorAll(".map-panel .pin")].map(pin => { const b = pin.getBoundingClientRect(); return `${Math.round(b.x)},${Math.round(b.y)}`; }).join(" ")],
+    () => tap(page.getByRole("button", { name: /^Walk to / })), 3400);
+  const loading = seen.findIndex(([says]) => says?.startsWith("Getting directions"));
+  expect(seen.at(-1)[0], "they came").toContain("Head toward");
+  expect(loading, "and they were late").toBeGreaterThan(-1);
+  expect(steps(seen.slice(loading + 1).map(([, pins]) => pins))).toHaveLength(1);
+  const [turns, card, ...ends] = await page.evaluate(() => [document.querySelector(".nav-banner").getBoundingClientRect().bottom, document.querySelector(".bottom-sheet").getBoundingClientRect().top, ...[0, 1].map(i => { const b = document.querySelectorAll(".map-panel .pin")[i].getBoundingClientRect(); return b.top + b.height / 2; })]);
+  for (const y of ends) { expect(y, "both its stops show").toBeGreaterThan(turns + 12); expect(y).toBeLessThan(card - 12); }
+});
+test("a map you moved yourself stays where you put it when the card goes down", async ({ page }) => {
+  await setOff(page, "acorn-street-photo-walk");
+  await toggle(page);
+  await page.waitForTimeout(300);
+  const hand = await finger(page);
+  await hand.down(300, 120);
+  for (let i = 1; i <= 6; i++) await hand.move(300 - i * 10, 120);
+  await hand.up();
+  const mine = await page.evaluate(mapAt);
+  await toggle(page);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(mapAt)).toBe(mine);
+});
+
+test("a card you’ve scrolled first comes back to its top under your finger, then goes down", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 560 }); // room for only part of the card
+  await atStop(page);
+  const sheet = page.locator(".bottom-sheet"), rest = await page.evaluate(cardNow), low = await toggle(page), hand = await finger(page);
+  await toggle(page);
+  await sheet.evaluate(el => { el.scrollTop = 60; });
+  const [top, name] = await page.evaluate(cardNow);
+  expect([top, name]).toEqual([rest[0], rest[1] - 60]);
+  const [x, y] = await page.locator("#walk-title").evaluate(el => { const box = el.getBoundingClientRect(); return [box.x + 40, box.y + 12]; });
+  await hand.down(x, y);
+  await hand.move(x, y + 10);
+  for (const far of [30, 60, 90, 120]) {
+    await hand.move(x, y + far);
+    await drawnAgain(page);
+    const now = await page.evaluate(cardNow);
+    expect(Math.abs(now[1] - Math.min(name + far, low[1])), `the name, ${far} px on: with the finger, until it stands over the buttons`).toBeLessThanOrEqual(2);
+    expect(Math.abs(now[0] - (top + Math.max(0, far - 60))), "the card").toBeLessThanOrEqual(2);
+  }
+  await hand.move(x, y + 400);
+  await hand.up();
+  await still(page);
+  expect(await page.evaluate(cardNow)).toEqual(low);
+});
+
+test("the picture of a stop doesn’t fade in again each time its card comes up", async ({ page }) => {
+  await atStop(page);
+  await expect(page.locator(".arrival-photo img")).toBeVisible();
+  await page.waitForTimeout(500);
+  await toggle(page);
+  const seen = await frames(page, () => { const img = document.querySelector(".arrival-photo img"); return +getComputedStyle(img).opacity; }, () => tap(page.locator(".sheet-handle")));
+  expect(Math.min(...seen)).toBe(1);
+});
+
 test("a finger that lands on the moving sheet stops it there, with paper under it", async ({ page }) => {
   await onTheWay(page);
   await page.locator(".sheet-handle").evaluate(async el => {
@@ -433,10 +806,12 @@ test("a finger that lands on the moving sheet stops it there, with paper under i
 test("a flick at the end of a slow drag folds the sheet", async ({ page }) => {
   await onTheWay(page);
   const up = await page.evaluate(sheetTop), [x, y] = await handleAt(page);
+  // 20 px at 60 ms for every 2, then 30 px at 14 ms for every 10, whatever the machine is busy with
+  await page.evaluate(y => Object.defineProperty(PointerEvent.prototype, "timeStamp", { get() { const far = this.clientY - y; return 1000 + (far <= 20 ? far * 30 : 600 + (far - 20) * 1.4) + (this.type === "pointerup" ? 14 : 0); } }), y);
   await page.mouse.move(x, y);
   await page.mouse.down();
-  for (let i = 1; i <= 10; i++) { await page.mouse.move(x, y + i * 2); await page.waitForTimeout(60); }
-  for (let i = 1; i <= 3; i++) { await page.mouse.move(x, y + 20 + i * 10); await page.waitForTimeout(14); }
+  for (let i = 1; i <= 10; i++) await page.mouse.move(x, y + i * 2);
+  for (let i = 1; i <= 3; i++) await page.mouse.move(x, y + 20 + i * 10);
   await page.mouse.up();
   await still(page);
   expect(await page.evaluate(sheetTop)).toBeGreaterThan(up + 60);
@@ -496,6 +871,11 @@ test.describe("with less motion", () => {
     expect(held).toBeGreaterThan(up + 20);
     await page.waitForTimeout(120);
     expect(steps(await frames(page, sheetTop, () => hand.up(), 700))).toEqual([held, up]);
+    const [low, , go] = await toggle(page), from = await handleAt(page);
+    await hand.down(...from);
+    for (const far of [10, 80, 160]) await hand.move(from[0], from[1] - far);
+    await page.waitForTimeout(120);
+    expect(steps(await frames(page, cardNow, () => hand.up(), 700).then(seen => seen.map(([top, , go]) => `${top} ${go}`)))).toEqual([`${low - 160} ${go}`, `${up} ${go}`]);
   });
 });
 

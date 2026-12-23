@@ -19,8 +19,10 @@ export function viewTransition(update) {
   return document.startViewTransition(update);
 }
 
+/** How far down a transform has taken something from its place, at this moment. */
+export const shifted = el => new DOMMatrix(getComputedStyle(el).transform).m42;
 /** Where something will rest, asked while it may still be on its way there. Undefined when there's nothing to ask. */
-export const restsAt = el => el ? el.getBoundingClientRect().top - new DOMMatrix(getComputedStyle(el).transform).m42 : undefined;
+export const restsAt = el => el ? el.getBoundingClientRect().top - shifted(el) : undefined;
 
 let slid = -Infinity;
 /** Safari slides the page itself when you swipe back, and says so in the event. For a moment, what we would move is then simply there. */
@@ -107,12 +109,12 @@ export const drawer = curve(.32, .72, 0, 1);
 /** When the line reaches `share` of its length, to light a stop as it gets there. Both 0 to 1. */
 export const reaches = share => along(.35, .24, find(.08, 1, share));
 
-/** Where a sheet goes when the finger leaves it at `y` with speed `v` (px per ms, over the last 80 ms), and how it gets there.
- *  `up` and `low` are its two resting heights. It sets off at the finger's own speed and stops without passing its mark. */
+/** Where a sheet goes when the finger leaves it at `y` with speed `v` (px per ms, over the last 80 ms), and how it gets there: `at` says
+ *  how much of the way is done after `t` of the time, both 0 to 1. `up` and `low` are its two resting heights.
+ *  It sets off at the finger's own speed and stops without passing its mark. */
 export function release(y, v, up, low) {
-  const to = y + v * 200 < (up + low) / 2 ? up : low, far = to - y;
+  const to = y + v * 300 < (up + low) / 2 ? up : low, far = to - y;
   const ms = Math.min(DUR.map, Math.max(DUR.base, Math.abs(far) * 1.5));
   const start = far ? Math.max(-3, Math.min(14, v * ms / far)) : 0, w = 8; // speed in lengths per run
-  const at = t => 1 - Math.exp(-w * t) * (1 + (w - start) * t);
-  return { to, ms, ease: `linear(${Array.from({ length: 33 }, (_, i) => i === 32 ? 1 : +at(i / 32).toFixed(4)).join(",")})` };
+  return { to, ms, at: t => t < 1 ? 1 - Math.exp(-w * t) * (1 + (w - start) * t) : 1 };
 }

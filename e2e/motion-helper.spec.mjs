@@ -34,9 +34,9 @@ test("something taken away at once still fades where it stood, can't be reached,
 });
 test("letting a sheet go: the nearer height after a slow drag, where a flick points, never past its mark", async ({ page }) => {
   const [near, flick, resting, over, speed] = await run(page, `
-    const values = ease => ease.slice(7, -1).split(",").map(Number), near = release(350, 0, 286, 604), flick = release(420, -.9, 286, 604), resting = release(286, 0, 286, 604);
-    const over = Math.max(...[near, flick, release(500, 2, 286, 604)].flatMap(r => values(r.ease)));
-    tell.push(near.to, [flick.to, flick.ms], resting.to, over, values(flick.ease)[1] * (flick.to - 420) / (flick.ms / 32));`);
+    const near = release(350, 0, 286, 604), flick = release(420, -.9, 286, 604), resting = release(286, 0, 286, 604);
+    const over = Math.max(...[near, flick, release(500, 2, 286, 604)].flatMap(r => Array.from({ length: 33 }, (_, i) => r.at(i / 32))));
+    tell.push(near.to, [flick.to, flick.ms], resting.to, over, flick.at(1 / 32) * (flick.to - 420) / (flick.ms / 32));`);
   expect([near, flick[0], resting]).toEqual([286, 286, 286]);
   expect(flick[1]).toBeGreaterThanOrEqual(200); expect(flick[1]).toBeLessThanOrEqual(420);
   expect(over).toBeLessThanOrEqual(1);

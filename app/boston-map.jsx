@@ -5,7 +5,7 @@ import { useResolvedTheme } from "./theme";
 import { drawer, DUR, reducedMotion, restsAt } from "./motion";
 import { ICON_PATHS, POPULAR_ROUTE_HALOS, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, colorFor, isRealPark, minZoomFor, placesForView } from "../lib/nearby-places.mjs";
-import { anyInView, cardBeside, clamp, covered, FILTERS_DONE, filtering, fitRoute, project, roomFor, sheetEdge, tileLayout, unproject, zoomAt } from "./map-math";
+import { allClear, anyInView, cardBeside, clamp, covered, FILTERS_DONE, filtering, fitRoute, messageTop, project, roomFor, roomWithCard, screenOf, sheetEdge, tileLayout, TURNS_FOOT, unproject, WALK_CARD, walkCard, zoomAt } from "./map-math";
 
 const baseURL = "https://basemaps.cartocdn.com/rastertiles/voyager";
 const osmURL = "https://tile.openstreetmap.org";
@@ -40,7 +40,7 @@ function Pin({ stop, number = null, x, y, popular = false, selected = false, don
   </button>;
 }
 
-export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, onMapClick, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null, marked = null, cardFor = null, picking = false, justMade = null }) {
+export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, onMapClick, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null, focusOf = null, marked = null, cardFor = null, picking = false, justMade = null }) {
   const element = useRef(null);
   const theme = useResolvedTheme();
   const ROUTE_THEME = routeTheme(theme); // day or night route colors
@@ -82,43 +82,46 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
 
   // A stretch to frame (the leg you're walking, a stop and the next): fit it into the part of the map the turn banner
   // and the sheet leave clear, like the Google map does.
-  const focusKey = focusPath?.map(point => point.join(",")).join("|") ?? "";
+  const focusKey = focusPath?.map(point => point.join(",")).join("|") ?? "", framedFor = useRef(null);
   useEffect(() => {
     if (picking || !focusPath?.length || !size.width || !element.current) return;
-    fitFocus();
-    if (focusPath.length < 2) return; // a place picked in the search: framed once
-    // the banner mounts a beat after the leg starts (its directions load): frame now, and again once it's there
-    // and whenever the banner or sheet changes height (directions arriving, a longer instruction, larger text)
-    const chrome = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => fitFocus());
-    const watch = () => [document.querySelector(".nav-banner"), document.querySelector(".bottom-sheet"), element.current?.querySelector(".map-notice")]
+    // A stretch is framed once. After that the map moves only if something now covers part of it: the turns grown taller
+    // (directions arriving, a longer instruction, larger text), a message. Under a raised card it holds still.
+    const again = () => { if (walkCard.edge >= walkCard.low && !allClear(focusPath.map(screenNow.current), clearing())) fitFocus(); };
+    if (focusOf && focusOf === framedFor.current) again(); else fitFocus(); // the same stretch: its directions have come
+    framedFor.current = focusOf;
+    if (focusPath.length < 2) return; // a place picked in the search
+    const chrome = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(again);
+    const watch = () => [document.querySelector(".nav-banner"), element.current?.querySelector(".map-notice")]
       .forEach(el => { if (el) chrome?.observe(el); });
     watch();
-    const timers = [setTimeout(() => { fitFocus(); watch(); }, 350), setTimeout(() => { fitFocus(); watch(); }, 900)];
+    const timers = [setTimeout(() => { again(); watch(); }, 350), setTimeout(() => { again(); watch(); }, 900)];
     return () => { timers.forEach(clearTimeout); chrome?.disconnect(); };
   }, [focusKey, picking, size.width, size.height]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The part of the map that shows, in px from its left and top: right of a wide screen's panel; below the turns; above the sheet, a place's card and a message. */
+  function clearing() {
+    const box = element.current.getBoundingClientRect(), turns = document.querySelector(".nav-banner")?.getBoundingClientRect(), card = cardBeside();
+    const { left = 0 } = covered(size.width); // wide screens: the sheet stands beside the map, not over its foot
+    const sheet = left ? box.bottom : (card ? restsAt(card) : sheetEdge()) ?? box.bottom, message = messageTop(element.current, walkCard.low); // this map's own message: the hidden Log page has another
+    return { left, width: size.width, top: turns ? turns.bottom - box.top : 0, bottom: Math.min(sheet, message) - box.top, sheet: sheet - box.top };
+  }
   function fitFocus() {
-    const card = cardBeside();
-    if (!element.current || (card && focusPath.length > 1)) return; // beside a place's card the map is yours
-    const box = element.current.getBoundingClientRect();
-    const banner = document.querySelector(".nav-banner")?.getBoundingClientRect();
-    // the location / tiles notice floats above the sheet: frame above it too, so it never covers the leg
-    const noticeTop = element.current.querySelector(".map-notice")?.getBoundingClientRect().top ?? Infinity; // this map's own: the hidden Log page has another
-    const { left: panel = 0 } = covered(size.width); // wide screens: the sheet stands beside the map, not over its foot
-    const sheetTop = Math.min(panel ? box.bottom : (card ? restsAt(card) : sheetEdge()) ?? box.bottom, noticeTop + 52);
-    // clear of the banner (or the Map key and buttons at the top right), and of the route key above the sheet
-    const top = banner ? Math.max(12, banner.bottom - box.top + 16) : 64;
-    const bottom = Math.min(size.height, Math.max(top + 120, sheetTop - box.top - 52));
+    if (!element.current || (cardBeside() && focusPath.length > 1)) return; // beside a place's card the map is yours
+    const clear = clearing(), { left } = clear;
+    // clear of the turns, as tall as they'll be (or the Map key and buttons at the top right), and of the route key above the sheet
+    const top = clear.top ? Math.max(left ? 0 : TURNS_FOOT, clear.top) + 16 : 64;
+    const bottom = Math.min(size.height, Math.max(top + 120, Math.min(clear.sheet - 52, clear.bottom)));
     // 64 px down / 96 px across: a stop marker and its ring stay whole inside the clear band
-    const fit = fitRoute(focusPath, { width: size.width - panel, height: bottom - top }, { x: 96, y: 64 });
+    const fit = fitRoute(focusPath, { width: size.width - left, height: bottom - top }, { x: 96, y: 64 });
     const zoom = focusPath.length > 1 ? fit.zoom : LABEL_ZOOM, [x, y] = project(fit.center, zoom);
-    setView({ zoom, center: unproject([x - panel / 2, y + (size.height / 2 - (top + bottom) / 2)], zoom) });
+    setView({ zoom, center: unproject([x - left / 2, y + (size.height / 2 - (top + bottom) / 2)], zoom) });
   }
   // Picking a place for your walk: close enough in to see some, about the middle of the map you see.
   useEffect(() => { if (picking) setView(old => zoomAt(old, Math.max(0, LABEL_ZOOM - old.zoom), (covered(size.width).left ?? 0) / 2)); }, [picking]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Beside a place's card (roomFor, map-math.js): the map makes room for the walk's pins once, as the card comes; after
   // that only a covered pin moves it.
-  const glide = useRef(0), made = useRef(false), screenNow = useRef(null);
+  const glide = useRef(0), aim = useRef(null), made = useRef(false), screenNow = useRef(null); // aim: the view it's gliding to
   useEffect(() => {
     if (!cardFor) { made.current = false; return; }
     const timer = setTimeout(() => {
@@ -130,7 +133,20 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     }, reducedMotion() ? 0 : 50); // the card sets off first, unless nothing travels
     return () => clearTimeout(timer);
   }, [cardFor]); // eslint-disable-line react-hooks/exhaustive-deps -- only a place chosen moves the map
-  useEffect(() => () => cancelAnimationFrame(glide.current), []);
+  // The card you walk with has come up over your next stop, or gone down again.
+  const lent = useRef(null), cardRests = useRef(null);
+  cardRests.current = () => {
+    const next = walk?.stops[doneStops]?.point, turns = document.querySelector(".nav-banner")?.getBoundingClientRect();
+    if (!next || (following && location) || cardBeside()) return;
+    const at = where => screenOf({ ...where, ...size })(next);
+    const [right, down] = roomWithCard(lent, walkCard, { width: size.width, roof: turns ? turns.bottom + 16 : 0, zoom: view.zoom }, at(view), at(glide.current ? aim.current : view));
+    if (right || down) go(right, down);
+  };
+  useEffect(() => {
+    const onCard = event => { if (event.detail === "rests") cardRests.current(); };
+    window.addEventListener(WALK_CARD, onCard);
+    return () => { window.removeEventListener(WALK_CARD, onCard); cancelAnimationFrame(glide.current); };
+  }, []);
   /** The map goes that far by itself, unless a finger takes it. */
   function go(right, down) {
     cancelAnimationFrame(glide.current);
@@ -138,6 +154,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     if (!right && !down) return;
     const pan = share => setView(old => zoomAt(old, 0, 0, 0, -right * share, -down * share)), from = performance.now();
     if (reducedMotion()) return pan(1);
+    aim.current = zoomAt(view, 0, 0, 0, -right, -down);
     let gone = 0;
     const step = now => {
       const time = clamp((now - from) / DUR.map, 0, 1), at = time < 1 ? drawer(time) : 1;

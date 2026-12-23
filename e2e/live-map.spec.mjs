@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "./test.mjs";
-import { addressBar, asked, bareMap, bring, card, cardAt, edgeAt, frames, likeSafari, mapAt, nameOf, oneWay, pin, ringOff, slowly, standInForGoogle, steps, still, tap, title, up } from "./frames.mjs";
+import { addressBar, asked, bareMap, bring, card, cardAt, edgeAt, finger, frames, likeSafari, mapAt, nameOf, oneWay, pin, ringOff, slowly, standInForGoogle, steps, still, tap, title, up } from "./frames.mjs";
 
 // The live map (app/google-boston-map.jsx), which production shows: what the app asks of it, with a stand-in in Google's
 // place (e2e/fake-google-map.js). Its own server runs in live mode with a made-up key; nothing reaches Google. How the
@@ -554,6 +554,99 @@ test.describe("where you are", () => {
     await up(page);
     expect((await asks(page, 500)).filter(call => !call.startsWith("moveCamera"))).toEqual([]);
     await expect(title(page)).toHaveText(await nameOf(page, 3));
+  });
+});
+
+test.describe("while you walk", () => {
+  test.use({ permissions: ["geolocation"], geolocation: { latitude: STOPS[0].lat, longitude: STOPS[0].lng, accuracy: 8 } });
+  const handle = page => page.locator(".sheet-handle"), high = page => page.evaluate(() => document.querySelector(".map-panel").offsetHeight);
+  const cardTop = page => page.locator(".bottom-sheet").evaluate(el => el.getBoundingClientRect().top);
+  /** What stands on the map and shows, each as [what, its top, its foot], and between what: the turns, or the screen's top, and the card. */
+  const onMap = page => page.evaluate(() => {
+    const box = el => el.getBoundingClientRect(), roof = document.querySelector(".nav-banner");
+    const things = [...document.querySelectorAll(".map-panel :is(.transit-toggle, .nav-camera button, .map-notice, .gm-style-cc, a[href*='maps.google.com/maps'])")].filter(el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    return { roof: roof ? box(roof).bottom : 0, card: box(document.querySelector(".bottom-sheet")).top, things: things.map(el => [el.textContent.trim() || el.title || el.className, Math.round(box(el).top), Math.round(box(el).bottom)]) };
+  });
+
+  test("the card up and down again: the map keeps its size and zoom, a covered stop comes into sight, and the map goes back", async ({ page }) => {
+    await page.context().clearPermissions(); // nobody to follow
+    await ready(page, "/?walk=acorn-street-photo-walk");
+    await tap(button(page, "Start walk"));
+    await still(page);
+    await camera(page, 1300);
+    const was = await view(page), tall = await high(page), [, low] = (await page.evaluate(pinsAt))[0];
+    await tap(handle(page));
+    await still(page);
+    const up = await camera(page), top = await cardTop(page), [, y] = (await page.evaluate(pinsAt))[0];
+    expect(low, "it would be covered").toBeGreaterThan(top - 40);
+    expect(up.map(call => call.split(" ").slice(0, 2).join(" "))).toEqual([`panBy ${was.split(" ")[0]}`]);
+    expect(Math.abs(top - 44 - y)).toBeLessThanOrEqual(2);
+    await tap(handle(page));
+    await still(page);
+    expect(await camera(page)).toHaveLength(1);
+    expect(await view(page)).toBe(was);
+    expect(await high(page)).toBe(tall);
+  });
+
+  test("a leg is framed once, clear of the turns as tall as they get: its directions come later, and the map stays", async ({ page }) => {
+    await page.context().clearPermissions(); // nobody to follow
+    await page.addInitScript(() => { DeviceOrientationEvent.requestPermission = () => new Promise(() => {}); }); // an iPhone: after a second, "Use compass" joins the turns
+    await ready(page, WALK);
+    await page.evaluate(() => { // Google answers after a second and a half, with a straight line in two steps
+      const was = google.maps.importLibrary, along = (a, b, t) => ({ lat: a.lat() + (b.lat() - a.lat()) * t, lng: a.lng() + (b.lng() - a.lng()) * t }), point = p => new google.maps.LatLng(p);
+      const Route = { async computeRoutes({ origin, destination }) {
+        const [a, b] = [origin, destination].map(point), step = (from, to, instructions) => ({ travelMode: "WALKING", distanceMeters: 300, staticDurationMillis: 2e5, path: [along(a, b, from), along(a, b, to)], navigationInstruction: { maneuver: "STRAIGHT", instructions } });
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        return { routes: [{ durationMillis: 4e5, distanceMeters: 600, path: [a, b], legs: [{ steps: [step(0, .5, "Head along the river to the next stop"), step(.5, 1, "Go on to the stop")] }] }] };
+      } };
+      google.maps.importLibrary = async (name, ...rest) => name === "routes" ? { Route } : was.call(google.maps, name, ...rest);
+    });
+    for (const name of ["Start walk", "I’m here"]) { await tap(button(page, name)); await still(page); }
+    await camera(page, 1300);
+    await tap(page.getByRole("button", { name: /^Walk to / }));
+    await expect(page.locator(".nav-banner")).toContainText("Getting directions");
+    await expect(page.locator(".nav-banner")).toContainText("Head along the river");
+    await expect(button(page, "Use compass")).toBeVisible();
+    expect((await camera(page)).map(call => call.split(" ")[0])).toEqual(["fitBounds"]);
+    const turns = await page.locator(".nav-banner").evaluate(el => el.getBoundingClientRect().bottom), card = await cardTop(page);
+    for (const [, y] of (await page.evaluate(pinsAt)).slice(0, 2)) { expect(y, "both its stops show").toBeGreaterThan(turns + 12); expect(y).toBeLessThan(card - 12); }
+  });
+
+  test("the map's buttons and Google's name stand clear of the turns and of the card, in the strip, on the way up and with the card up", async ({ page }) => {
+    await ready(page, WALK);
+    for (const name of ["Start walk", "I’m here", /^Walk to /]) { await tap(page.getByRole("button", { name })); await still(page); }
+    await expect(page.locator(".nav-banner")).toBeVisible();
+    await expect(page.locator(".nav-camera")).toBeVisible();
+    await page.waitForTimeout(600);
+    for (const when of ["strip", "card", "strip again"]) {
+      const { roof, card, things } = await onMap(page), names = things.map(([name]) => name).join(" · ");
+      for (const [name, top, foot] of things) {
+        expect(top, `${when}: ${name} under the turns`).toBeGreaterThanOrEqual(Math.floor(roof));
+        expect(foot, `${when}: ${name} under the card`).toBeLessThanOrEqual(Math.ceil(card));
+      }
+      expect(names, when).toMatch(/Map data/);
+      if (when !== "card") expect(names, when).toMatch(/Overview/);
+      await tap(handle(page));
+      await still(page);
+      await page.waitForTimeout(300);
+    }
+  });
+
+  test("the walking camera aims again as the card sets off by itself, never while it's in your hand", async ({ page }) => {
+    await ready(page, WALK);
+    for (const name of ["Start walk", "I’m here", /^Walk to /]) { await tap(page.getByRole("button", { name })); await still(page); }
+    await expect.poll(async () => (await camera(page)).some(call => call.startsWith("moveCamera")), { timeout: 15000 }).toBe(true);
+    await expect.poll(() => camera(page), { timeout: 15000 }).toEqual([]);
+    const [x, y] = await handle(page).evaluate(el => { const box = el.getBoundingClientRect(); return [box.x + box.width / 2, box.y + 14]; }), hand = await finger(page);
+    await hand.down(x, y);
+    for (let i = 1; i <= 10; i++) { await hand.move(x, y - i * 20); await page.waitForTimeout(16); }
+    expect(await camera(page, 500)).toEqual([]);
+    await hand.up();
+    await still(page);
+    const calls = await camera(page, 1500), dot = await page.locator(".map-panel .walker").evaluate(el => { const box = el.getBoundingClientRect(); return box.y + box.height / 2; });
+    expect(calls.length).toBeGreaterThan(0);
+    expect(new Set(calls.map(call => call.split(" ")[0]))).toEqual(new Set(["moveCamera"]));
+    expect(dot, "you can still see yourself").toBeLessThan(await cardTop(page));
   });
 });
 

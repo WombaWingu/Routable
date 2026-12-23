@@ -6,6 +6,7 @@
 // GPS fixes and the eased camera live in refs; React only hears about coarse state (mode, status).
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { WALK_CARD } from "./map-math";
 import { reducedMotion } from "./motion";
 import {
   cameraHeading, easeCamera, followZoom, lookAheadCenter, markerAngle, nextQuality, settled, walkerCourse, FOLLOW_ZOOMS,
@@ -164,6 +165,8 @@ export function useNavigationCamera({ context, nav, view, fit, palette }) {
     // the sheet or banner changing size moves the clear area: re-aim (never refits the whole leg)
     const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => retarget());
     resize?.observe(div);
+    const onCard = event => { if (event.detail === "goes") retarget(); }; // the card you walk with goes up or down over the map
+    window.addEventListener(WALK_CARD, onCard);
     // hidden: stop drawing; back: wait for a fresh fix (old ones are stale by then)
     const visible = () => { if (document.visibilityState === "hidden") stop(); };
     document.addEventListener("visibilitychange", visible);
@@ -173,6 +176,7 @@ export function useNavigationCamera({ context, nav, view, fit, palette }) {
       div.removeEventListener("touchstart", pinch);
       div.removeEventListener("keydown", keys);
       resize?.disconnect();
+      window.removeEventListener(WALK_CARD, onCard);
       document.removeEventListener("visibilitychange", visible);
     };
   }, [active, context, stop, retarget]);

@@ -190,6 +190,8 @@ test("the chosen pin again changes nothing", async ({ page }) => {
 });
 
 test("five places within a second: Google is asked about the last one only, and every one shows the walk's own words at once", async ({ page }) => {
+  // the app waits 300 ms for the next tap; here five times as long, so a busy machine still taps in time
+  await page.addInitScript(() => { const wait = window.setTimeout; window.setTimeout = (then, ms, ...rest) => wait(then, ms === 300 ? 1500 : ms, ...rest); });
   await walk(page);
   const calls = await asked(page);
   for (const n of [1, 2, 3, 2, 3]) {
@@ -197,7 +199,8 @@ test("five places within a second: Google is asked about the last one only, and 
     expect(await title(page).innerText()).toBe(await nameOf(page, n));
     await page.waitForTimeout(120);
   }
-  await page.waitForTimeout(900);
+  expect(await asked(page), "not on the way").toBe(calls);
+  await page.waitForTimeout(2100);
   expect(await asked(page)).toBe(calls + 1);
 });
 

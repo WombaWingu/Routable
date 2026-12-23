@@ -9,18 +9,19 @@ import { deviceHeading, shortestDelta, smoothHeading } from "../lib/heading.mjs"
 
 const ASK_AFTER_MS = 1000; // iOS: no events this long means permission hasn't been given yet
 const GIVE_UP_MS = 2000;   // elsewhere: no compass on this device
+let learnt = "waiting";    // what this phone answered last: the next leg starts from there, so its banner doesn't grow a second later
 
 /** Listen to the compass while `enabled`. `bearing` (true degrees, or null) is where the needle should point. */
 export function useCompass(enabled, bearing) {
   const needle = useRef(null);
   const target = useRef(bearing);
   target.current = bearing;
-  const [status, setStatus] = useState("waiting");
+  const [status, setStatus] = useState(() => learnt);
   const [calibrate, setCalibrate] = useState(false);
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
-    setStatus("waiting");
+    setStatus(learnt);
     let smooth = null, shown = null, live = false, frame = 0, last = 0;
     const screenAngle = () => globalThis.screen?.orientation?.angle ?? window.orientation ?? 0;
 
@@ -28,7 +29,7 @@ export function useCompass(enabled, bearing) {
       const heading = deviceHeading(event, screenAngle());
       if (heading == null) return;
       smooth = smoothHeading(smooth, heading);
-      if (!live) { live = true; setStatus("live"); }
+      if (!live) { live = true; learnt = "waiting"; setStatus("live"); }
       const accuracy = event.webkitCompassAccuracy;
       setCalibrate(typeof accuracy === "number" && (accuracy < 0 || accuracy > 25)); // same value: React skips the render
     }
@@ -49,7 +50,7 @@ export function useCompass(enabled, bearing) {
     window.addEventListener(type, onEvent);
     frame = requestAnimationFrame(draw);
     const askable = typeof globalThis.DeviceOrientationEvent?.requestPermission === "function";
-    const timer = setTimeout(() => { if (!live) setStatus(askable ? "ask" : "off"); }, askable ? ASK_AFTER_MS : GIVE_UP_MS);
+    const timer = setTimeout(() => { if (!live && learnt !== "off") setStatus(learnt = askable ? "ask" : "off"); }, askable ? ASK_AFTER_MS : GIVE_UP_MS);
     return () => {
       window.removeEventListener(type, onEvent);
       cancelAnimationFrame(frame);
@@ -59,9 +60,10 @@ export function useCompass(enabled, bearing) {
 
   // Must run straight from the tap: iOS refuses the prompt after an await.
   const request = useCallback(() => {
+    const refused = () => setStatus(learnt = "off");
     DeviceOrientationEvent.requestPermission()
-      .then(answer => { if (answer !== "granted") setStatus("off"); })
-      .catch(() => setStatus("off"));
+      .then(answer => { if (answer !== "granted") refused(); })
+      .catch(refused);
   }, []);
 
   return { needle, status: enabled ? status : "off", calibrate, request };

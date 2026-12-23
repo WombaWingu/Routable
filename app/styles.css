@@ -1598,6 +1598,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .plan-bar.is-resume .plan-primary { flex: 999 1 auto; max-width: 100%; }
 .plan-bar.is-resume .plan-secondary { flex: 1 0 auto; max-width: 100%; }
 .plan-secondary.end-link { padding: 0 14px; border-color: transparent; background: none; color: var(--muted); } /* stepping out is there, but never louder than the next stop */
+.plan-secondary.end-link:disabled { border-color: transparent; background: none; color: color-mix(in srgb, var(--muted) 45%, var(--paper)); }
 .plan-secondary.is-confirming { border-color: var(--danger); color: var(--danger); }
 .share-wrap { position: relative; flex: 0 0 42px; margin-top: 2px; }
 .share-button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
@@ -1686,31 +1687,44 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .map-photo-card[data-chosen] { translate: 0 -15px; } /* clear of the ring */
 
 /* ---------- walking a walk (round 3): the walk strip, arrival card, finds ---------- */
-/* Phones, while walking: the sheet is pinned to the bottom at its content's height, so it can never grow over the
-   turn-by-turn banner, and the map ends where the sheet starts (--sheet-h, set from the sheet's size in page.jsx). */
+/* Phones, while walking: the sheet is pinned to the foot of the screen at its content's height, so it can never grow over the
+   turn-by-turn banner. Folded to its strip it's the same card, only further down (app/use-walk-sheet.js moves it, and says how
+   much of it shows: --sheet-h). The map lies under all of it, always the same size, so nothing on it moves with the card. */
 @media (max-width: 899px) {
   .app[data-walk] .sheet-spacer, .app[data-walk] .sheet-handle { display: none; }
-  .app[data-walk] .bottom-sheet { position: fixed; left: 0; right: 0; bottom: 0; min-height: 0; max-height: calc(100svh - 160px);
+  /* its foot measured from the top, as the map is: Safari's address bar opens as you set off, and nothing moves with it */
+  .app[data-walk] .bottom-sheet { position: fixed; left: 0; right: 0; bottom: max(0px, 100% - 100svh); min-height: 0; max-height: calc(100svh - 160px);
     overflow-y: auto; overscroll-behavior: contain; padding-top: 18px; padding-bottom: 0; scroll-snap-align: none; }
-  /* a short card on its way down from where a tall one stood shows more of itself below, not bare ground */
-  .app[data-walk] .bottom-sheet { box-shadow: 0 120px var(--paper), 0 240px var(--paper), 0 360px var(--paper), 0 480px var(--paper), 0 600px var(--paper), 0 720px var(--paper), 0 -6px 24px rgb(40 34 32 / .15); }
+  /* more of itself below, not bare ground: pulled up past its end, and under that bar */
+  .app[data-walk] .bottom-sheet { box-shadow: 0 120px var(--paper), 0 -6px 24px rgb(40 34 32 / .15); }
+  .app[data-walk] .plan-bar { box-shadow: 0 -1px 0 var(--line), 0 60px var(--paper), 0 120px var(--paper), 0 180px var(--paper); }
+  /* End's question comes out from behind the buttons, and goes back there (use-walk-sheet.js). So meanwhile they stand on a
+     ground of their own. A clip would do too, but Safari moves that a frame or two after the rest */
+  .app[data-walk] .plan-bar > .confirm-step { transition: none; }
+  .app[data-walk] .plan-bar > .confirm-step[inert] { position: absolute; inset: 12px 18px auto; }
+  .app[data-walk] .plan-bar:has(> .confirm-step) .end-link, .app[data-walk] .plan-bar:has(> .confirm-step) .next-turn, .app[data-walk] .plan-bar:has(> .confirm-step) .plan-primary,
+  .app[data-walk] .plan-bar:has(> .confirm-step) .arrival-next, .app[data-walk] .plan-bar:has(> .confirm-step) .arrival-actions { position: relative; z-index: 1; }
+  .app[data-walk] .plan-bar:has(> .confirm-step) > .end-link::before, .app[data-walk] .plan-bar:has(> .confirm-step) .arrival-next::before, .app[data-walk] .plan-bar:has(> .confirm-step) .arrival-actions::before {
+    content: ""; position: absolute; z-index: -1; left: -18px; top: -10px; bottom: calc(-1 * max(14px, env(safe-area-inset-bottom))); width: 100vw; background: var(--paper); box-shadow: 0 2px var(--paper); pointer-events: none; }
+  .app[data-walk] .plan-bar:has(> .confirm-step) .arrival-next::before { bottom: -10px; }
+  .app[data-walk] .plan-bar:has(> .confirm-step) .arrival-actions::before { top: 0; }
   .app[data-walk="arrived"] .bottom-sheet { max-height: 72svh; padding-top: 0; } /* the map keeps at least a quarter */
   .app[data-walk="finished"] .bottom-sheet { max-height: calc(100svh - 48px); padding-top: 0; }
-  .app[data-walk] .map-panel { height: auto; bottom: calc(var(--sheet-h, 236px) - var(--sheet-tuck)); }
-  /* Walking and at a stop: a grabber you can drag or tap (page.jsx), between the card and a slim strip over the map */
+  .app[data-walk] .map-panel { height: 100svh; }
+  .app[data-walk] .map-panel[data-credits="unknown"] { height: calc(100svh - var(--sheet-h, 236px)); } /* nothing to lift, so nothing may be covered */
+  /* Walking and at a stop: a grabber you can drag or tap, between the card and its strip */
   .app[data-walk="walking"] .bottom-sheet { padding-top: 24px; }
   /* 44px to grab (the bar it draws stays 5px), the middle half only, so the ? button beside it stays its own */
   .app:is([data-walk="walking"], [data-walk="arrived"]) .sheet-handle { display: grid; place-items: start center; position: absolute; z-index: 3; top: 0; left: 25%; right: 25%;
     width: auto; height: 44px; margin: 0; padding-top: 12px; touch-action: none; }
-  .app[data-walk="arrived"] .sheet-handle span { background: rgb(255 255 255 / .92); box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
+  .app[data-walk="arrived"]:has(.arrival-photo) .sheet-handle span { background: rgb(255 255 255 / .92); box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
   .app[data-walk="arrived"][data-sheet="peek"] .sheet-handle span { background: var(--line-strong); box-shadow: none; }
   .app[data-walk] [data-sheet-drag] { touch-action: none; }
-  .app[data-sheet="peek"] .walk-strip > :not(.walk-strip-head, .walk-skip-note), .app[data-sheet="peek"] .arrival .stop-hero, .app[data-sheet="peek"] .arrival .stop-progress,
-  .app[data-sheet="peek"] .arrival .stop-progress-text, .app[data-sheet="peek"] .arrival-note, .app[data-sheet="peek"] .walk-hint,
-  .app[data-sheet="peek"] .plan-detail > .route-warning, .app[data-sheet="peek"] .plan-detail > .plan-notice { display: none; }
-  .app[data-sheet="peek"] .arrival-body { padding: 28px 18px 8px; }
-  .app[data-sheet="peek"] .arrival h2 { font-size: var(--text-lg); }
-  .app[data-sheet="peek"] .walk-strip { margin-bottom: 8px; }
+  /* at rest as its strip, the rest of the card is out of sight: out of the keyboard's and the screen reader's way, too */
+  .app[data-sheet="peek"] .bottom-sheet { overflow-y: hidden; }
+  .app[data-sheet="peek"] .walk-hint, .app[data-sheet="peek"] .walk-stops, .app[data-sheet="peek"] .walk-strip > .inline-link, .app[data-sheet="peek"] .walk-strip > .finds,
+  .app[data-sheet="peek"] .walk-strip-actions, .app[data-sheet="peek"] .arrival .stop-hero, .app[data-sheet="peek"] .arrival .stop-progress, .app[data-sheet="peek"] .arrival .stop-progress-text,
+  .app[data-sheet="peek"] .arrival-note, .app[data-sheet="peek"] .plan-detail > .route-warning, .app[data-sheet="peek"] .plan-detail > .plan-notice { visibility: hidden; }
 }
 
 .walk-strip { display: grid; gap: 10px; justify-items: start; margin-bottom: 14px; }
@@ -1744,13 +1758,12 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 /* arrival card: the place leads (Postcard, picked in /prototype) */
 .arrival { margin: 0 -18px; }
 .stop-hero { position: relative; height: 210px; margin: 0; overflow: hidden; border-radius: 22px 22px 0 0; background: var(--map-land); }
-.arrival-photo { height: 180px; }
+.arrival-photo { height: 170px; }
 .stop-hero .route-sketch { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; } /* while the photo loads */
 .stop-hero img { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; }
 .stop-hero.is-ready img { animation: arrival-photo-in var(--dur-moderate) var(--ease-out) 60ms both; }
 @keyframes arrival-photo-in { from { opacity: 0; transform: scale(1.04); } }
-.arrival-body { padding: 18px 18px 20px; }
-.arrival:not(:has(.arrival-photo)) .arrival-body { padding-top: 26px; }
+.arrival-body { position: relative; z-index: 1; padding: 28px 18px 20px; background: var(--paper); } /* over the photo: folding the card, it slides up over it. 28: room for the handle, once the photo is covered */
 .arrival h2 { margin: 0; font-size: var(--text-xl); line-height: 1.1; text-wrap: balance; }
 .arrival-note { margin: 6px 0 0; color: var(--muted); }
 .stop-progress ol { display: flex; align-items: center; margin: 12px 0 0; padding: 0; list-style: none; }
@@ -2074,10 +2087,11 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 @keyframes nav-details-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .nav-bottom { animation: none; } }
 
-/* the map's bottom buttons ride up with the sheet; once it covers most of the map they fade out instead of
-   poking out above it (page.jsx sets data-controls). Their press without its transform: page.jsx moves them by it, frame by frame */
-.map-panel .transit-toggle, .map-panel .map-notice { transition: opacity var(--dur-exit) var(--ease-out), scale var(--dur-quick) var(--ease-out), filter var(--dur-quick) ease; }
-.map-panel[data-controls="hidden"] .transit-toggle, .map-panel[data-controls="hidden"] .map-notice { opacity: 0; pointer-events: none; }
+/* what stands along the map's foot rides up with the sheet, and what has no room left there fades out instead of poking out
+   above it (mapFoot, app/use-walk-sheet.js). The press without its transform: the page moves them by it, frame by frame */
+.map-panel .nav-camera, .map-panel .map-notice { transition: opacity var(--dur-exit) var(--ease-out), visibility var(--dur-exit); }
+.map-panel .transit-toggle { transition: opacity var(--dur-exit) var(--ease-out), visibility var(--dur-exit), scale var(--dur-quick) var(--ease-out), filter var(--dur-quick) ease; }
+.map-panel .transit-toggle[data-aside], .map-panel .nav-camera[data-aside], .map-panel .map-notice[data-aside] { opacity: 0; visibility: hidden; }
 
 /* ---------- the press: how everything you can touch answers a finger (DESIGN.md › Motion) ----------
    It gives a little, by its size, and it darkens a little; at night it lights up. With Less motion only the giving goes.
@@ -2201,7 +2215,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .confirm-step.is-calm p { font-size: var(--text-md); text-wrap: pretty; overflow-wrap: anywhere; }
 .confirm-step-actions .is-go { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
 .confirm-step > .plan-secondary, .confirm-step > .inline-link { justify-self: start; flex: none; min-height: 44px; }
-.plan-bar:has(> .confirm-step) { flex-wrap: wrap; }
+.plan-bar:has(> .confirm-step:not([inert])) { flex-wrap: wrap; }
 .plan-bar > .confirm-step { flex: 1 0 100%; transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out); }
 @starting-style { .plan-bar > .confirm-step { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .plan-bar > .confirm-step { transition: opacity var(--dur-base) linear; transform: none !important; } }
@@ -2576,7 +2590,6 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .nav-lost-next.is-main { border-color: transparent; background: var(--on-accent); color: var(--nav-deep); }
 /* on a walk the line is the only route on the map: its "Walking route" key would only sit on the location notices */
 .app:is([data-walk], :has(.place-profile:not(:modal))) .map-key { opacity: 0; visibility: hidden; transition-duration: var(--dur-answer); }
-.app:has(.place-profile:not(:modal)) .nav-camera { display: none; } /* no room between the turns and the card */
 /* phones: the sheet covers the map's bottom edge, so the OSM credit (required) moves to the top left, where nothing sits */
 @media (max-width: 899px) { .attribution { top: var(--status-edge); bottom: auto; right: auto; left: 0; border-bottom-right-radius: 8px; } }
 /* Pick a day and Add to a list side by side: a clear gap, so the bookmark never touches "day" */

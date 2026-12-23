@@ -11,11 +11,11 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 | `ghost(el)` | Leaves a fading picture where something stood, as it looked, so React can take the real one away at once. The parent must be positioned |
 | `slide(els, change)` | Runs `change`, then lets each of `els` travel from where it stood to where it stands now: what's below a panel makes room or closes up. With `flushSync`, `change` can be a state |
 | `Count` in `app/count.jsx` | A line with numbers in it: only those that changed cross. `--at` says what the old and the new one share, the start of the slot or its middle |
-| `release(y, v, up, low)` | Where a sheet goes when a finger lets it go, and a curve that sets off at the finger's speed |
+| `release(y, v, up, low)` | Where a sheet goes when a finger lets it go (`to`), how long that takes (`ms`), and the share of the way it has gone at each moment (`at`): it sets off at the finger's speed |
 | `drawn(time)`, `reaches(share)` | The thread's curve for a line drawn frame by frame, and when it gets to a stop |
 | `drawer(time)` | The same for something that goes somewhere and that only a script can move: our own map under a card |
 | `FlipList` | Rows that slide to their new places. With `as="div"` it holds several lists, and a row can travel from one to another (friend requests) |
-| `restsAt(el)` | Where something will rest, asked while it's still moving |
+| `restsAt(el)`, `shifted(el)` | Where something will rest, asked while it's still moving; how far down it is moved at this moment |
 | `leave(el, then)`, `stay(el)` | `leave` plays a thing's way out (its `.is-leaving` styles), then does the rest. `stay` calls it back: it turns round where it is. `leave` waits for the element's own animations, not for its children's. It shows each of its transitions by a script's copy: Safari can end the transition itself half-way (rule 22) |
 | `heedSwipe(event)`, `swiped()` | On an iPhone a swipe back slides the page itself, and the event says so (`hasUAVisualTransition`: true for a swipe, false for the Back button, seen in Safari 27.3 in the simulator). `onPop` notes it, and for a third of a second whatever would move is simply there: ask `swiped()` before anything that plays on the way back or forward. The one blank frame at the end of the slide is Safari's; an empty page has it too |
 | `placeSheet(at)` in `app/page.jsx` | Another page is about to show in the sheet. Before the first frame of it, the page is put in its place and the sheet sets off from the edge you could see |
@@ -54,6 +54,8 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 22. **When its window changes its height, Safari ends every transition that is running**, a fade as well; what moved jumps to its end. Keyframes and a script's animations go on. What may be under way while the page goes to its top is moved by script (`move`, `leave`).
 23. Asking for a computed style, an offset or `getAnimations()` right after changing something makes the browser work out the whole page's styles again. In a loop that's once per item: a chip changed 25 numbers and took 24 passes. Ask only for what is moving (`Count` keeps the running animation and looks at its `playState`), or ask for everything first and change it after.
 24. A rule whose last part is one `:is()` or `:where()` of several is tried on every element, each time. Write the list out (`lib/design-rules.test.mjs`).
+25. **Safari moves a `clip-path` a frame or two after the transforms that run beside it.** What has to pass behind something passes behind a ground of its own colour, not under a moving clip.
+26. **A stretch of a walk is framed once,** for the turns as tall as they'll be (`TURNS_FOOT`). When its directions come, the turns grow or a message shows, the map moves only if one of them now covers part of the stretch (`allClear` in `app/map-math.js`). It used to jump three or four times on every leg.
 
 ## Places on the map
 
@@ -79,6 +81,29 @@ What each of these got wrong once:
 - **The pin grows and its ring comes up where it stands** (`::after` and `scale` on its face). The pin itself never moves for it: a name beside it steps 12 to 16 px aside. A neighborhood's or a river's name that would lie on one of the walk's pins, or where its ring comes, waits for a closer zoom: it used to hide the stop's number.
 - **The focus is on the place's name** after every tap, and on the pin or the row again once the card sets off. The ring for keys is drawn inside the name's box, because the card cuts off what's outside.
 - **Behind a curtain the list still stands where it stood.** Whoever asks how much of the map is covered counts the card alone (`cardEdge` in `app/google-boston-map.jsx`), and whoever remembers the page for the way back asks `pageAt()`, not the window: Cancel in the editor once brought back a list pulled up over the map.
+
+## The card you walk with
+
+On a phone it's folded to a strip on the way, so the map leads, and it's up at a stop. **The strip is the same card, further down.** `app/use-walk-sheet.js` keeps one number, `y`: 0 with all of it showing, `far` with only the strip. A finger, a tap and the walk going on all move that number, each from where it is at that moment, and everything that goes with the card is worked out from it. While it moves nothing is measured, laid out or rendered; only transforms change.
+
+| Where | What it does |
+|---|---|
+| `useWalkSheet({ sheet, before, phase, step, lift })` | Gives `grab` (the finger), `toggle` (the handle, by a tap or the keyboard) and `folded`. Each part of the card has a function of `y`; `go` runs them all on one clock, as 33 samples of one curve |
+| `mapFoot(panel)` | What stands along the map's foot (our buttons, Google's name and credits, a message) and how far it rides up. What would come under the turns steps aside (`data-aside`), and a message does as soon as the card leaves its strip. Google's credits never do |
+| `walkCard`, `WALK_CARD` in `app/map-math.js` | Where the card's edge is as a strip, and where it rests or is going. The event says "goes" and "rests", after a tap or a finger only: when a stop is reached or left, the map has its own word |
+| `roomWithCard(...)` in `app/map-math.js` | If the raised card covers your next stop, the map brings it into sight. It only lends that room: with the card the map goes back, unless you've moved it since |
+| `.app[data-walk] .map-panel` in `app/styles.css` | While you walk the map fills the screen and goes on behind the card. It never changes its height, so it never has to be framed again for a card |
+
+What each of these got wrong once:
+
+- **The map used to end where the card was going to stand.** A finger pulling the card down uncovered up to 230 px of bare ground, and every fold made the map change its zoom.
+- **The buttons stand still because they move back.** The card goes up and its bar goes down by as much, on the same clock. Two animations made in one script start together, in Safari too (measured: not a pixel). One made a frame later trembles.
+- **The bar grows when End asks.** Its line and the question rise with the name, the buttons stay under your thumb on a ground of their own, and the question comes out from behind them. "End" stays where it is, dimmed: when it left, "I'm here" grew into its place, and a second tap meant for End arrived there.
+- **A photo that turns out not to exist** takes its place away while the card is still on its way. What stood under it is counted from where it was really seen, not from where it would rest.
+- **A finger can catch the card while its bar is still growing.** What is still to come (`lag`, `late`) is kept as it is until the finger lifts, and then goes on.
+- **Arriving moves the card, not the map.** At a stop the map keeps the frame you walked by; "Walk to …" shows the next stretch.
+- **What is folded away is hidden** (`visibility`, by the names of its parts), or the keyboard would walk through it. That happens as it lands, never on the way.
+- **The compass asks once.** An iPhone doesn't say whether it may be used; no reading for a second means it has to ask. The next leg starts from that answer (`learnt` in `app/compass-dial.jsx`), so its turns don't grow a second after they came.
 
 ## How it's tested
 

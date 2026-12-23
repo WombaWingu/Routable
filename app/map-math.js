@@ -51,6 +51,9 @@ export function zoomAt(old, change, anchorX = 0, anchorY = 0, panX = 0, panY = 0
   return { center, zoom };
 }
 
+/** Whether these spots on a map ([x, y]) all show, each with room for its pin, between the turns' foot and the sheet's edge. Then the map needn't frame them again. */
+export const allClear = (spots, { left = 0, width, top, bottom }) => spots.every(([x, y]) => x >= left + 14 && x <= width - 14 && y >= top + 14 && y <= bottom - 14);
+
 /** Whether any of these walks shows in this view, inside what covers it. Asked before the camera moves for a new list. */
 export function anyInView(walks, view, { bottom = 0, left = 0 } = {}) {
   const at = screenOf(view);
@@ -68,16 +71,43 @@ export function roomFor([x, y], { width, edge }, all = []) {
   return [x < 0 ? x - 44 : x > width ? x - width + 44 : 0, y < 0 ? y - 44 : Math.min(...ys) - most >= 44 ? most : covered(y)].map(Math.round);
 }
 
+/** The card you walk with has come up over the map, or gone down again: how far the map has to go, as above, for the stop you're on your way to.
+ *  A stop it covers comes up until it's clear. The room is only lent: with the card the map goes back, unless you've moved it since.
+ *  `seen` is where the stop shows, `aim` where it will once the map has arrived, `roof` where the turns end; `lent` remembers. */
+export function roomWithCard(lent, { low, edge }, { width, roof, zoom }, seen, aim = seen) {
+  const was = lent.current, [x, y] = aim, ours = was?.zoom === zoom && Math.hypot(x - was.to[0], y - was.to[1]) <= 2;
+  let to;
+  if (edge >= low) { to = ours && was.from; lent.current = null; }
+  else {
+    const up = Math.round(y + Math.min(44, (edge - roof) / 2) - edge);
+    if (up > 0 && x >= 0 && x <= width && y >= 0 && y < low) lent.current = { from: ours ? was.from : aim, to: to = [x, y - up], zoom };
+  }
+  return to ? [seen[0] - to[0], seen[1] - to[1]].map(Math.round) : [0, 0];
+}
+
 // What both maps go by when the list shows other walks (docs/architecture/motion.md, rule 7).
 /** What the list's sheet covers of the map at rest, wherever it is now: a phone's bottom strip (0 without a list), or the panel at the left. */
 export const covered = width => {
   const strip = document.querySelector(".sheet-peek-mark")?.offsetTop;
   return width >= 900 ? { left: 432 } : { bottom: strip ? strip + 22 : 0 }; // 22: the map runs that far under the sheet (--sheet-tuck)
 };
+/** The card you walk with, on a phone (app/use-walk-sheet.js), in px down the screen: its edge as the strip it's folded to, and where
+ *  its edge rests or is going. `held`: a finger has it. Without one, all are null or false. */
+export const walkCard = { low: null, edge: null, held: false };
+/** A tap or a finger has sent it up or down: "goes" as it sets off, "rests" as it lands. A stop reached or left says nothing: the map has its own word then. */
+export const WALK_CARD = "routable-walk-card";
+/** How far down a phone's map the turns reach once a leg's directions are in. The leg is framed for that while they load, so the map needn't move when they come. */
+export const TURNS_FOOT = 168;
 /** Where the sheet's upper edge stands over the map, or will again: pulled up over it for now, it isn't what a walk is framed for. */
 export const sheetEdge = () => {
+  if (walkCard.low != null) return walkCard.low;
   const top = restsAt(document.querySelector(".bottom-sheet"));
   return top === undefined ? undefined : top + Math.max(0, scrollY - (document.querySelector(".sheet-peek-mark")?.offsetTop ?? 0));
+};
+/** Where a message on the map starts, px down the screen, with the walking card's edge at `edge`. As soon as that is above its strip, the message has stepped aside. */
+export const messageTop = (map, edge) => {
+  const message = map.querySelector(".map-notice");
+  return !message?.offsetHeight || edge < walkCard.low ? Infinity : walkCard.low == null ? message.getBoundingClientRect().top : edge - 12 - message.offsetHeight;
 };
 /** A place's card while it stands beside a phone's map: it covers more of the map than the sheet does. */
 export const cardBeside = () => document.querySelector(".place-profile[open]:not(:modal, .is-leaving)");

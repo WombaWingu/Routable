@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MetroIcon } from "@hugeicons/core-free-icons";
 import { countMapLoad, loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
@@ -15,7 +15,7 @@ import { useResolvedTheme } from "./theme";
 import { useNavigationCamera } from "./use-navigation-camera";
 import { navMapId } from "../lib/features.mjs";
 import { partOfPath } from "../lib/part-of-path.mjs";
-import { anyInView, cardBeside, covered, FILTERS_DONE, filtering, roomFor, screenOf, sheetEdge, zoomAt } from "./map-math";
+import { allClear, anyInView, cardBeside, covered, FILTERS_DONE, filtering, messageTop, roomFor, roomWithCard, screenOf, sheetEdge, TURNS_FOOT, WALK_CARD, walkCard, zoomAt } from "./map-math";
 import { leave, reducedMotion, restsAt } from "./motion";
 
 // Google's logo and "Map data" line, drawn by its SDK on the map's bottom edge. app/page.jsx keeps them above the sheet.
@@ -85,10 +85,8 @@ function fitWalks({ map, maps }, walks) {
 function sheetInset(map, edge = sheetEdge()) {
   // the location / map notice floats above the sheet: keep framed points above it too
   // this map's own notice (the hidden Log page has another map, with its own); a place's card covers more than either
-  const tops = [edge, restsAt(cardBeside()), map.getDiv().parentElement?.querySelector(".map-notice")?.getBoundingClientRect().top]
-    .filter(top => top != null);
-  const sheetTop = tops.length ? Math.min(...tops) : null;
-  return sheetTop == null ? 0 : Math.max(0, Math.round(map.getDiv().getBoundingClientRect().bottom - sheetTop));
+  const top = Math.min(edge ?? Infinity, restsAt(cardBeside()) ?? Infinity, messageTop(map.getDiv().parentElement, edge));
+  return top === Infinity ? 0 : Math.max(0, Math.round(map.getDiv().getBoundingClientRect().bottom - top));
 }
 
 // The bottom margin for a fit: clear of the sheet, but always leaving at least 120 px of map between the margins
@@ -109,10 +107,16 @@ function anySeen({ map }, walks) {
   return anyInView(walks, view, covered(view.width));
 }
 
-// How far down the turn-by-turn banner reaches over the map, so framing a stretch keeps it below the banner.
-function bannerInset(map) {
+// How far down the turn-by-turn banner reaches over the map (or will, `least`), so framing a stretch keeps it below the banner.
+function bannerInset(map, least = 0) {
   const banner = document.querySelector(".nav-banner")?.getBoundingClientRect();
-  return banner ? Math.max(0, Math.round(banner.bottom - map.getDiv().getBoundingClientRect().top)) + 16 : 0;
+  return banner ? Math.max(least, Math.round(banner.bottom - map.getDiv().getBoundingClientRect().top)) + 16 : 0;
+}
+
+// Whether a stretch that has been framed still shows, clear of the turns, the sheet and a message.
+function stillClear({ map }, points) {
+  const view = viewOf(map), { left } = covered(view.width);
+  return allClear(points.map(screenOf(view)), { left, width: view.width, top: bannerInset(map) - 16, bottom: view.height - (left ? 0 : sheetInset(map)) });
 }
 
 const aimed = ({ center: [lat, lng], zoom }) => ({ center: { lat, lng }, zoom }); // a view, as Google takes it
@@ -124,7 +128,7 @@ const cardEdge = map => { const card = cardBeside(); return card && restsAt(card
 // so at least 100 px is left for the points; fixed margins on a 150 px map made Google zoom out to the whole city.
 function phonePadding(map) {
   const height = map.getDiv().clientHeight;
-  let top = Math.max(120, bannerInset(map)), bottom = bottomInset(map, top);
+  let top = Math.max(120, bannerInset(map, TURNS_FOOT)), bottom = bottomInset(map, top);
   if (top + bottom + 100 > height) {
     const k = Math.max(0, height - 100) / (top + bottom);
     top = Math.max(12, Math.round(top * k));
@@ -382,7 +386,7 @@ function drawRoute(maps, map, path, { active, draft, popular, favorite, complete
 
 const DRAW_MS = 1100; // as the finish card's drawing (app/styles.css › .walk-drawing)
 
-export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, marked = null, cardFor = null, picking = false, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null, justMade = null }) {
+export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, focusOf = null, marked = null, cardFor = null, picking = false, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null, justMade = null }) {
   const container = useRef(null);
   const theme = useResolvedTheme();
   const palette = routeTheme(theme);
@@ -420,7 +424,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       const map = context?.map;
       if (!map) return null;
       const div = map.getDiv(), width = div.clientWidth, height = div.clientHeight;
-      if (width < 900) return { width, height, top: bannerInset(map), bottom: sheetInset(map) }; // phones: sheet below
+      if (width < 900) return { width, height, top: bannerInset(map), bottom: sheetInset(map, walkCard.edge ?? sheetEdge()) }; // phones: sheet below
       // wide: the panel sits on the left and the banner beside it, so the clear map is right of the panel
       const panel = document.querySelector(".bottom-sheet")?.getBoundingClientRect();
       const left = panel ? Math.max(0, Math.round(panel.right - div.getBoundingClientRect().left)) : 0;
@@ -694,12 +698,29 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   // to, and never while it follows you. Google glides a panBy by itself, and a finger takes the map from it at once.
   function makeRoom([x, y], others = []) {
     const { map } = context, view = viewOf(map), { left = 0 } = covered(view.width); // wide screens: the list stands at the left
-    const [right, down] = roomFor([x - left, y], { width: view.width - left, edge: cardEdge(map) ?? view.height - (left ? 0 : sheetInset(map, restsAt(document.querySelector(".bottom-sheet")))) }, others); // where the sheet is now: the keyboard is on that place
+    const [right, down] = roomFor([x - left, y], { width: view.width - left, edge: cardEdge(map) ?? view.height - (left ? 0 : sheetInset(map, walkCard.edge ?? restsAt(document.querySelector(".bottom-sheet")))) }, others); // where the sheet is now: the keyboard is on that place
+    go(right, down);
+  }
+  function go(right, down) {
+    const { map } = context;
     if (cameraOwned.current || !right && !down) return;
-    if (reducedMotion()) { map.moveCamera(aimed(zoomAt(view, 0, 0, 0, -right, -down))); return; }
+    if (reducedMotion()) { map.moveCamera(aimed(zoomAt(viewOf(map), 0, 0, 0, -right, -down))); return; }
     glided.current = performance.now();
     map.panBy(right, down);
   }
+  // The card you walk with has come up over your next stop, or gone down again. (Google's centre is at once the one it glides to.)
+  const lent = useRef(null), cardRests = useRef(null);
+  cardRests.current = () => {
+    const next = walk?.stops[doneStops]?.point;
+    if (!context || !next || cameraOwned.current || cardBeside()) return;
+    const view = viewOf(context.map);
+    go(...roomWithCard(lent, walkCard, { width: view.width, roof: bannerInset(context.map), zoom: view.zoom }, screenOf(view)(next)));
+  };
+  useEffect(() => {
+    const onCard = event => { if (event.detail === "rests") cardRests.current(); };
+    window.addEventListener(WALK_CARD, onCard);
+    return () => window.removeEventListener(WALK_CARD, onCard);
+  }, []);
   // Beside a place's card: for all of the walk's pins once, as the card comes; after that only for one that's covered.
   const madeRoom = useRef(false);
   useEffect(() => {
@@ -1045,9 +1066,20 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     return () => { for (const line of overlays) line.setMap(null); };
   }, [context, legSegments, palette]);
 
-  // During a walk: frame the turn-by-turn step you're on (the resize observer above keeps it framed as the map changes).
+  // During a walk: frame the turn-by-turn step you're on, once (the resize observer above keeps it framed as the map changes).
+  // After that the map moves only if something now covers part of it: its directions have come, the turns have grown taller.
+  const framedFor = useRef(null);
   useEffect(() => {
-    if (context && focusPath?.length && !picking && !cameraOwned.current) fitPoints(context, focusPath);
+    if (!context || !focusPath?.length || picking || cameraOwned.current) return;
+    const again = () => { if (!cameraOwned.current && walkCard.edge >= walkCard.low && !stillClear(context, focusPath)) fitPoints(context, focusPath); };
+    if (focusOf && focusOf === framedFor.current) again(); else fitPoints(context, focusPath);
+    framedFor.current = focusOf;
+    const turns = focusOf && document.querySelector(".nav-banner");
+    if (!turns || typeof ResizeObserver === "undefined") return;
+    let tall = turns.offsetHeight;
+    const grows = new ResizeObserver(() => { if (turns.offsetHeight > tall) again(); tall = turns.offsetHeight; });
+    grows.observe(turns);
+    return () => grows.disconnect();
   }, [context, focusPath, picking]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Frame the whole trip, or just the step the user tapped.
@@ -1107,8 +1139,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   }, [context, location, following, camera.active]);
   useEffect(() => () => dot.current?.setMap(null), []);
 
-  // A message of our own stands along the foot like Google's credits: the page keeps it clear of what covers the map.
-  useEffect(() => { window.dispatchEvent(new Event(MAP_DRAWN)); }, [camera.status]);
+  // A message of our own and the camera's buttons stand along the foot like Google's credits: the page keeps them clear of what covers the map, from the first frame.
+  useLayoutEffect(() => { window.dispatchEvent(new Event(MAP_DRAWN)); }, [camera.status, camera.active, camera.mode, camera.canRotate]);
 
   // Which of our labels show at this zoom (see .zoom-* rules in app/styles.css).
   const level = areaLevel(zoom);

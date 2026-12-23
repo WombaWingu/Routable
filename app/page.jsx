@@ -6,7 +6,7 @@ import { MapIcon, Settings02Icon, UserGroupIcon, UserIcon } from "@hugeicons/cor
 import { AuthGate } from "./auth-gate";
 import { BostonMap } from "./boston-map";
 import { openLayers, useLayers } from "./layers";
-import { GOOGLE_CREDITS, GoogleBostonMap, MAP_DRAWN } from "./google-boston-map";
+import { GoogleBostonMap, MAP_DRAWN } from "./google-boston-map";
 import { ApiMonitor } from "./api-monitor";
 import { Icon } from "./icons";
 import { FavoritesChip, OpenNowChip, RouteList, StartHere, WhatNow, routeKey } from "./route-list";
@@ -83,7 +83,8 @@ import { canReplay } from "../lib/replay.mjs";
 // Journey Replay: its own chunk, fetched when a "Replay the walk" button shows (app/replay-button.jsx)
 import { loadReplay, loadedReplay, ReplayBoundary } from "./replay-button";
 import { DUR, EASE, heedSwipe, move, reducedMotion, restsAt, swiped } from "./motion";
-import { cardBeside as cardOnMap } from "./map-math";
+import { cardBeside as cardOnMap, walkCard } from "./map-math";
+import { mapFoot, useWalkSheet } from "./use-walk-sheet";
 import { discoverPicks, tasteDetail, tasteOf } from "../lib/discover.mjs";
 import { addList, listsWith, removeList, toggleInList } from "../lib/lists.mjs";
 import { ListSheet } from "./list-sheet";
@@ -225,7 +226,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [skipToast, setSkipToast] = useState(null); // { at, key }: "Skipped … · Undo"
   const [showHowTo, setShowHowTo] = useState(false); // "How a walk works", from the ? and the walk page's link
   const [firstWalk, setFirstWalk] = useCarried("firstWalk", false); // this walk is the first on this device: one-line hints in place
-  const [sheetPeek, setSheetPeek] = useState(false); // while walking or at a stop: the card dragged down to a slim strip
   const [complete, setComplete] = useCarried("complete", false);
   const [finishMilestone, setFinishMilestone] = useCarried("finishMilestone", null);
   const [finishId, setFinishId] = useCarried("finishId", null); // whose finish card is up: the walk just finished or ended
@@ -1194,25 +1194,22 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (view === "directions") scrollSheetTo(peekY());
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   // What stands along the map's foot (its buttons, Google's credits, a message) is never under what covers it: it rides up with
-  // the sheet on the list and in directions, and with a place's card. Direct transform writes, no re-render. The map already
-  // runs --sheet-tuck under the sheet's corners; CSS has lifted them that far.
+  // the sheet on the list and in directions, with a place's card, and with the card you walk with (which moves them itself on its way).
+  // Direct transform writes, no re-render. The map already runs --sheet-tuck under the sheet's corners; CSS has lifted them that far.
   const gliding = useRef(0), liftedFor = useRef({});
   function lift(glide = false) {
     const panel = document.querySelector(".map-panel"), way = curtain.current;
-    if (!panel || way && !way.opens) return; // a closing curtain covers them where they are, and dropCurtain() puts them right
-    const box = panel.getBoundingClientRect(), card = cardOnMap();
-    const sheetTop = way || !peekMark.current?.offsetParent ? Infinity // no list over the map: a card's curtain is open, a walk's page, a wide screen
-      : sheet.current.getBoundingClientRect().top;
-    const covered = Math.max(0, box.bottom - Math.min(sheetTop, restsAt(card) ?? Infinity) - (parseFloat(getComputedStyle(panel).getPropertyValue("--sheet-tuck")) || 0));
-    const transform = covered ? `translateY(${-covered}px)` : "none";
+    if (!panel || walkCard.held || way && !way.opens) return; // a closing curtain covers them where they are, and dropCurtain() puts them right
+    const card = cardOnMap(), sheetTop = walkCard.edge ?? (way || !peekMark.current?.offsetParent ? Infinity // no list over the map: a card's curtain is open, a walk's page, a wide screen
+      : sheet.current.getBoundingClientRect().top);
+    const foot = mapFoot(panel), edge = Math.min(sheetTop, restsAt(card) ?? Infinity), up = foot.up(edge), transform = up ? `translateY(${-up}px)` : "none";
     if (glide) gliding.current = performance.now() + DUR.large;
-    for (const el of panel.querySelectorAll(`.transit-toggle, ${GOOGLE_CREDITS}${document.querySelector(".route-list") ? "" : ", .map-notice"}`)) { // on the list a message stands at the map's top
+    for (const el of foot.things) {
       if (glide) move(el, { transform }, card ? { ms: DUR.large, ease: EASE.drawer } : {}); // with the card, on its own curve
       else if (performance.now() < gliding.current) move(el, { transform }, { ms: 0 });
       else el.style.transform = transform;
     }
-    // past ~2/3 of the map the buttons would sit under the Map key or off the top: step aside until it drops
-    if (covered > box.height - 240) panel.dataset.controls = "hidden"; else delete panel.dataset.controls;
+    foot.aside(edge);
   }
   useLayoutEffect(() => {
     const was = liftedFor.current;
@@ -1222,26 +1219,34 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }, [view, underCard, locationStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let frame = 0;
-    const next = () => { frame ||= requestAnimationFrame(() => { frame = 0; lift(); }); }, onScroll = () => { if (peekMark.current?.offsetParent) next(); };
+    const next = () => { frame ||= requestAnimationFrame(() => { frame = 0; lift(); }); }, onScroll = () => { if (peekMark.current?.offsetParent) next(); }, now = () => lift();
     const size = new ResizeObserver(() => {
       if (curtain.current?.opens && curtain.current.across !== window.innerWidth) dropCurtain(); // turned on its side: it was cut for the old page
       next();
     });
     size.observe(document.querySelector(".map-panel"));
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener(MAP_DRAWN, next); // Google adds its credits after the first tiles
+    window.addEventListener(MAP_DRAWN, now); // Google adds its credits after the first tiles; the map's own buttons and messages come and go
     return () => {
       cancelAnimationFrame(frame);
       size.disconnect();
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener(MAP_DRAWN, next);
+      window.removeEventListener(MAP_DRAWN, now);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- it only asks refs and the page
+  // The turns take room from the map's buttons as they come, grow or go.
+  const turnsShown = Boolean(navLeg && !navHidden);
+  useLayoutEffect(() => {
+    lift();
+    if (!turnsShown) return;
+    const size = new ResizeObserver(() => lift());
+    size.observe(document.querySelector(".nav-banner"));
+    return () => size.disconnect();
+  }, [turnsShown]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
-  // While walking, the sheet is pinned to the bottom at its content's height (phones). When the walk changes state
-  // (start, arrive, walk on, undo, finish), it moves to its new height with one move: measure where it was
-  // (markSheet), then play the difference back to zero. Rising takes 340ms, dropping 200ms.
+  // While you walk, the sheet is pinned to the foot of a phone's screen, as a card or its strip (app/use-walk-sheet.js). When the walk
+  // changes state (start, arrive, walk on, undo, finish) it goes there from the edge you could see, which markSheet() notes.
   const walkPhase = view !== "detail" ? null : step != null ? arrived ? "arrived" : "walking" : complete ? "finished" : null;
   const sheetTopBefore = useRef(null);
 
@@ -1262,104 +1267,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       lock?.release().catch(() => {});
     };
   }, [walkPhase, Boolean(dirLeg)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const sheetTopLast = useRef(null);
   function markSheet() {
     dropCurtain();
     if (sheet.current) sheetTopBefore.current = sheet.current.getBoundingClientRect().top;
   }
-  // The map leads while moving, the card at a stop: each stretch opens with the card down to its strip, each stop with it up.
-  const stage = `${walkPhase}:${step}`, [foldedFor, setFoldedFor] = useState(null); // the stretch or stop the card was last folded or unfolded for
-  if (foldedFor !== stage) { setFoldedFor(stage); setSheetPeek(walkPhase === "walking"); }
-
-  // Walking and at a stop the pinned sheet has two heights: the card, and a slim strip that gives the map back.
-  // Drag it by the handle, the arrival photo or the stop's name: it follows the finger 1:1 down (damped up, where there's
-  // nothing above it), and on release a flick or 64px picks the other height. A tap on the handle toggles.
-  const dragging = useRef(false);
-  /** The sheet goes from `from` px off its place to its place. With less motion it's there, and the light dips. */
-  function settle(el, from, duration = DUR.base) {
-    return reducedMotion() ? el.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: DUR.quick, easing: "ease" })
-      : el.animate([{ transform: `translateY(${from}px)` }, { transform: "none" }], { duration, easing: EASE.drawer });
-  }
-  function dragWalkSheet(event) {
-    const el = sheet.current;
-    if (!el || dragging.current || !event.isPrimary || !event.target.closest("[data-sheet-drag]")) return;
-    if (event.target.closest("button:not(.sheet-handle), a, input, label")) return;
-    dragging.current = true;
-    const startY = event.clientY, peek = sheetPeek, held = new DOMMatrix(getComputedStyle(el).transform).m42;
-    const trail = [[event.timeStamp, startY]]; // the finger's last 80 ms, by its own clock: a busy page hears of it late
-    for (const animation of el.getAnimations()) animation.cancel();
-    if (held) el.style.transform = `translateY(${held}px)`;
-    let dy = 0, moved = false;
-    const shift = d => {
-      const at = held + d;
-      if (peek) return d < 0 ? held + Math.max(-24, d * 0.2) : at > 0 ? at * 0.2 : at;
-      return at < 0 ? Math.max(-24, at * 0.2) : at;
-    };
-    const move = e => {
-      if (e.pointerId !== event.pointerId) return;
-      dy = e.clientY - startY;
-      trail.push([e.timeStamp, e.clientY]);
-      while (trail.length > 2 && trail[0][0] < e.timeStamp - 80) trail.shift();
-      if (!moved && Math.abs(dy) < 6) return;
-      moved = true;
-      el.style.transform = `translateY(${shift(dy)}px)`;
-    };
-    const end = e => {
-      if (e.pointerId !== event.pointerId) return;
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", end);
-      dragging.current = false;
-      if (!moved) { // a tap: the handle's own click toggles
-        el.style.transform = "";
-        if (held) settle(el, held);
-        return;
-      }
-      e.preventDefault();
-      const velocity = e.type === "pointercancel" ? 0 : (e.clientY - trail[0][1]) / Math.max(1, e.timeStamp - trail[0][0]); // px per ms, down positive. A touch the phone took away isn't a flick
-      const toPeek = !peek && (dy > 64 || velocity > 0.11);
-      const toCard = peek && (dy < -24 || velocity < -0.11);
-      const from = shift(dy);
-      if (toPeek || toCard) {
-        markSheet(); // the height change plays from where the finger let go
-        el.style.transform = "";
-        setSheetPeek(toPeek);
-      } else {
-        el.style.transform = "";
-        settle(el, from);
-      }
-      // swallow the click that follows a drag (if one comes), so the handle doesn't toggle back
-      const swallow = stop => stop.stopPropagation();
-      el.addEventListener("click", swallow, { capture: true, once: true });
-      setTimeout(() => el.removeEventListener("click", swallow, { capture: true }), 300);
-    };
-    // on the window: a fast drag leaves the sheet before the first move arrives
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
-  }
-  useLayoutEffect(() => {
-    const el = sheet.current;
-    if (!el || view !== "detail" || !globalThis.matchMedia?.("(max-width: 899px)").matches) return;
-    if (walkPhase) window.scrollTo(0, 0); // the pinned sheet doesn't scroll the page
-    const app = el.parentElement;
-    if (walkPhase === "walking") app.style.setProperty("--sheet-h", `${el.offsetHeight}px`); // the map has its height in the same frame
-    const observer = new ResizeObserver(() => {
-      const top = restsAt(el), moving = el.getBoundingClientRect().top - top; // where it will rest, and how far from there it is drawn
-      const before = sheetTopBefore.current ?? (sheetTopLast.current == null ? null : sheetTopLast.current + moving);
-      sheetTopBefore.current = null;
-      sheetTopLast.current = walkPhase ? top : null; // on a walk's page a new height moves nothing
-      const fitMap = () => app.style.setProperty("--sheet-h", `${Math.round(el.offsetHeight)}px`); // the map ends where the sheet starts
-      const delta = before == null ? 0 : before - top;
-      if (Math.abs(delta) < 2) { fitMap(); return; }
-      for (const animation of el.getAnimations()) animation.cancel(); // one journey at a time
-      const move = settle(el, delta, delta > 0 ? DUR.large : DUR.base);
-      // rising, the map waits for the sheet to land: shortened first, it left bare ground above the sheet on its way up
-      if (delta > 0 && !reducedMotion()) move.finished.then(fitMap, fitMap); else fitMap();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [view, walkPhase]);
+  const { folded, grab, toggle } = useWalkSheet({ sheet, before: sheetTopBefore, phase: walkPhase, step, lift });
 
   function resetWalkInteraction() {
     markSheet();
@@ -1711,8 +1623,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const old = Math.max(0, sheetTopBefore.current ?? 0); // the top edge you could see
     scrollSheetTo(to.y ?? peekY(), true); // on a phone the page scrolls…
     sheet.current.scrollTop = to.top ?? 0; // …on a wide screen the panel does
-    sheetTopBefore.current = sheetTopLast.current = null; // or the observer replays the list's place
-    const rests = restsAt(sheet.current), shift = rests < 0 ? 0 : old - rests; // back far down a page its top edge isn't on the screen: nothing to carry
+    sheetTopBefore.current = null;
+    const rests = restsAt(sheet.current), shift = walkPhase || rests < 0 ? 0 : old - rests; // the card you walk with has its own way there; and back far down a page its top edge isn't on the screen: nothing to carry
     const still = { scrollSnapAlign: "none" }; // while it travels the page mustn't rest on it
     if (shift && !reducedMotion() && !swiped()) sheet.current.animate([{ transform: `translateY(${shift}px)`, ...still }, { transform: "none", ...still }],
       { duration: DUR.large, easing: EASE.drawer });
@@ -2401,14 +2313,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     }
   }
 
-  // Not walking (before starting, or after End/Finish): frame the whole walk, not the last turn-by-turn zoom.
-  // On the way to the first stop there's no leg to frame yet, so the whole walk stays framed.
-  const walkFrame = useMemo(() => view === "detail" && (step == null || (step === 0 && !arrived)) && walk ? walk.stops.map(stop => stop.point)
+  // What the map frames: the whole walk before starting, after End/Finish and on the way to the first stop (there's no leg to frame yet),
+  // then the turn you're on. At a stop it keeps the frame you walked by: arriving moves the card, never the map.
+  const walkFrame = useMemo(() => view === "detail" && walk ? walk.stops.map(stop => stop.point)
     : view === "edit" && draftWalk ? draftWalk.stops.map(stop => stop.point) // editing: the draft's stops, never all of Boston
-    : null, [view, step, arrived, walk?.id, draftWalk?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // At a stop: this stop and the next one, so the group sees where they're going before walking on.
-  const arrivedFrame = useMemo(() => walkPhase === "arrived" && walk?.stops[step]
-    ? [walk.stops[step].point, walk.stops[step + 1]?.point].filter(Boolean) : null, [walkPhase, walk, step]); // by id: re-frame only when the walk changes, not on every rebuild
+    : null, [view, walk?.id, draftWalk?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- by id: re-frame only when the walk changes, not on every rebuild
+  const framed = useRef({}), frameOf = view === "detail" ? walk?.id : null;
+  if (walkPhase !== "arrived" || framed.current.of !== frameOf) framed.current = { of: frameOf, path: walkLeg ? navFocus : walkFrame };
   const MapView = googleMapRenders && !mapFailed ? GoogleBostonMap : BostonMap;
   // Share with friends: the walk you just finished, or a finished one opened from Profile
   const shareCompletion = !walk || social.status !== "ready" || (complete && !finishRecord?.walked?.length) ? null
@@ -2493,7 +2404,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // first), or a walk's page; never over a page, in Edit or directions, or while a walk is on or just done
   const listLineUp = linkWaiting || (walksStatus && walksStatus !== LOADING_WALKS) || (doneNote && !doneNote.profile);
   const usageScreen = overlay || walkPhase ? null : view === "detail" && walk ? `walk:${walk.id}` : view === "list" && !listLineUp ? "list" : null;
-  const peeking = sheetPeek && (walkPhase === "walking" || walkPhase === "arrived");
   // The browser's Back steps out one layer (a page like Profile, then the editor, then the walk) instead of leaving the
   // site, and an open walk is in the URL (?walk=id), so it can be bookmarked or reopened. Each layer opened pushes one
   // entry; closing a layer in the app pops ours, so Back never has stale entries to wade through. Mid-walk, Back keeps
@@ -2595,7 +2505,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (carried.saving) { carried.saving = false; void savePlan(); } // once: Strict Mode runs this twice
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <main className="app" data-walk={walkPhase ?? undefined} data-sheet={peeking ? "peek" : undefined} data-page={openPage ?? undefined}>
+  return <main className="app" data-walk={walkPhase ?? undefined} data-page={openPage ?? undefined}>
     {/* keyboard: the first Tab stop jumps past the map's controls to the walks */}
     <a className="skip-link" href="#sheet">Skip to the walks</a>
     {/* inert under Me, the Feed, Settings or Log (a page over it): screen readers and taps skip what it covers */}
@@ -2605,7 +2515,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         cardFor={underCard ? onMap : null} picking={mapPicking} onMapClick={underCard ? () => closeCard.current?.() : undefined}
         onLocate={() => setFollowing(value => !value)}
         activeWalkId={view === "detail" ? selectedWalkId : view === "edit" ? draftWalk?.id ?? null : view === "past" ? selectedCompletion?.walkId ?? null : null} onOpenWalk={id => { const here = view === "detail" && id === selectedWalkId; if (underCard) { closeCard.current?.(!here); if (here) return; } openWalk(id); }} /* editing keeps a walk open, so the map frames the draft instead of jumping back to all of Boston */
-        legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : view === "past" ? selectedCompletion?.path ?? null /* M2: where you walked */ : walkFrame)}
+        legSegments={view === "detail" ? legSegments : null} focusPath={view === "list" ? placeFocus : view === "past" ? selectedCompletion?.path ?? null /* M2: where you walked */ : framed.current.path}
+        focusOf={view === "detail" && walkLeg ? `${navKey} ${navFollow.index}` : null}
         marked={selectedPlace ?? markedPlace}
         doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
         onPlaceClick={openPlace} directions={directionsMap} justMade={view === "detail" ? justMade : null}
@@ -2635,10 +2546,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
 
     <section id="sheet" tabIndex={-1} className="bottom-sheet" ref={sheet} inert={overlay || underCard} aria-label={view === "edit" ? "Edit walk" : undefined}
       aria-labelledby={view === "detail" || view === "past" ? "walk-title" : view === "list" ? "more-walks" : view === "directions" ? "directions-title" : undefined}
-      onPointerDown={walkPhase === "walking" || walkPhase === "arrived" ? dragWalkSheet : undefined}>
+      onPointerDown={grab}>
       {walkPhase === "walking" || walkPhase === "arrived"
-        ? <button type="button" className="sheet-handle" data-sheet-drag aria-expanded={!sheetPeek}
-            aria-label={sheetPeek ? "Show the card" : "Show the map"} onClick={() => setSheetPeek(value => !value)}><span/></button>
+        ? <button type="button" className="sheet-handle" data-sheet-drag aria-expanded={!folded}
+            aria-label={folded ? "Show the card" : "Show the map"} onClick={toggle}><span/></button>
         : <button type="button" className="sheet-handle" onClick={toggleSheet} aria-label="Expand or collapse the panel"><span/></button>}
       <UsageNotice screen={usageScreen} onDetails={() => { setUsageOpen(true); showPage("settings"); }}/>
       {view === "directions" && dirTarget
