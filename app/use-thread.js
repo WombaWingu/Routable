@@ -11,7 +11,7 @@ import { drawn, DUR, EASE, reaches, reducedMotion } from "./motion";
 export const isDraft = walk => String(walk?.id).startsWith("draft:");
 
 /** Runs `step(time)` with 0 to 1 over `ms`, frame by frame, from `at` on. Returns how to stop it. */
-function run(ms, step, at = performance.now()) {
+export function run(ms, step, at = performance.now()) {
   let frame = 0;
   const next = () => { const time = Math.min(1, Math.max(0, (performance.now() - at) / ms)); frame = time < 1 ? requestAnimationFrame(next) : 0; step(time); };
   next();

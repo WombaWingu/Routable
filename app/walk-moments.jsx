@@ -8,6 +8,7 @@ import { flushSync } from "react-dom";
 import gsap from "gsap";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon } from "@hugeicons/core-free-icons";
+import { useFadesOut } from "./fades-out";
 import { Icon } from "./icons";
 import { KeepPhotos } from "./keep-photos";
 import { pressed } from "./layers";
@@ -175,7 +176,7 @@ export function ArrivalCard({ stop, walk = null, order, here, skipped = [], tota
   return <div className="arrival">
     <StopPhoto placeId={stop.placeId} walk={walk} className="arrival-photo"/>
     <div className="arrival-body">
-      <h2 id="walk-title" data-sheet-drag>{stop.name}</h2>
+      <h2 id="walk-title" tabIndex={-1} data-sheet-drag>{stop.name}</h2>
       {total > 1 && <StopProgress here={here} total={total} skipped={skipped}/>}
       {(order || stop.note) && <p className="arrival-note">{order ? <>Order: <b>{order}</b></> : stop.note}</p>}
       {hint && <p className="walk-hint">{hint}</p>}
@@ -298,14 +299,15 @@ export function NextLeg({ stop, minutes }) {
 // While a finger or the focus is on it, it waits (a time limit you can stop), and gets its 5 s again after.
 export function ArrivalToast({ text, action = "Undo", onAction, low = false }) {
   const [state, setState] = useState("shown"); // shown | leaving | gone
-  const [held, setHeld] = useState(false);
+  const [held, setHeld] = useState(false), note = useRef(null);
+  useFadesOut(note); // taken up on its offer, or you've walked on
   useEffect(() => {
     if (state === "gone" || held) return;
     const timer = setTimeout(() => setState(state === "shown" ? "leaving" : "gone"), state === "shown" ? 5000 : 150);
     return () => clearTimeout(timer);
   }, [state, held]);
   if (state === "gone") return null;
-  return <div className={`arrival-toast ${low ? "is-low" : ""} ${state === "leaving" ? "is-leaving" : ""}`} role="status"
+  return <div ref={note} className={`arrival-toast ${low ? "is-low" : ""} ${state === "leaving" ? "is-leaving" : ""}`} role="status"
     onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
     <span>{text}</span>
     <button type="button" onClick={onAction}>{action}</button>

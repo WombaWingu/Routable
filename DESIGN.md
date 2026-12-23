@@ -97,7 +97,8 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   - A walk's photo fades in over its drawing, once. When you come back to the list it's simply there.
   - Rows still on their way keep their room: two grey ones, the size of a row, and no spinner. A list you search in never gets shorter while it's open, so the field you type in stays under your eyes. "No … match" is said when everyone who was asked has answered.
   - A photo opens from its thumbnail and goes back to it (`app/photo-viewer.jsx`); a swipe down, Escape and Back close it, and nothing under it.
-  - Active walking gets none of this: only the instruction changes.
+  - On the way to a stop you get none of this: only the instruction changes. As you arrive, the stretch you've just walked turns green, once, from the last stop to this one, and the map makes room for it above the card. Nothing hops, counts or cheers, and at any other moment what you've walked is simply there.
+    <!-- 2026-12-22: "allow the completed section of a walk to transition to green once" -->
   Why: the eye follows the object, so nobody has to work out where they are.
 - **A heart fills where it stands: no pop, no burst. The walk turning rose on the map is the reward.** A screen reader hears where to find it again.
   Why: people save many walks in a row, and a small firework is fun twice. The colour on the map is still there tomorrow.

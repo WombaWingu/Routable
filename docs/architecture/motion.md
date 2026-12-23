@@ -55,7 +55,7 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 23. Asking for a computed style, an offset or `getAnimations()` right after changing something makes the browser work out the whole page's styles again. In a loop that's once per item: a chip changed 25 numbers and took 24 passes. Ask only for what is moving (`Count` keeps the running animation and looks at its `playState`), or ask for everything first and change it after.
 24. A rule whose last part is one `:is()` or `:where()` of several is tried on every element, each time. Write the list out (`lib/design-rules.test.mjs`).
 25. **Safari moves a `clip-path` a frame or two after the transforms that run beside it.** What has to pass behind something passes behind a ground of its own colour, not under a moving clip.
-26. **A stretch of a walk is framed once,** for the turns as tall as they'll be (`TURNS_FOOT`). When its directions come, the turns grow or a message shows, the map moves only if one of them now covers part of the stretch (`allClear` in `app/map-math.js`). It used to jump three or four times on every leg.
+26. **A stretch of a walk is framed once,** for the turns as tall as they'll be (`TURNS_FOOT`): with your location off, because with it on the map goes where you go. They say so then, and are a line taller; framed for less, one stretch in seven was framed twice. When its directions come, the turns grow or a message shows, the map moves only if one of them now covers part of the stretch (`allClear` in `app/map-math.js`). It used to jump three or four times on every leg.
 27. **A frame can fall between two pieces of React's work.** On a busy phone it comes after a page was taken off and before its clean-up ran, or between an effect that sets state and the drawing that follows. So a timer or an observer first looks whether its element is still there, and whoever hands the focus on asks where it is in the layout effect of that same drawing, never in an earlier effect. Slowing the processor six times brings such faults out (`Emulation.setCPUThrottlingRate`).
 28. **What is only a picture any more is never a place for the focus.** What folds away stays on the page for a moment, `inert`, with buttons in it. Whoever looks for "the first button" leaves those out (`ConfirmStep`).
 29. **An element that's used again has no entrance.** `@starting-style` plays only for one that's new, and React keeps the same `<p>` while its words change. A line that has to come in gets a `key` of its own; one whose change a screen reader should hear keeps it.
@@ -63,6 +63,7 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 31. **Whoever answers late asks first whether it's still wanted:** Google about a place, the phone about where you are. By then you may have picked something else (`chosenNow` in `app/page.jsx`). Compare the place's id, not the object: a place Google has found is a new object, and "Near me" once gave way to that without a word.
 32. **A ref that copies a state is as old as the last drawing.** Two answers can come in one go. Both then read the walk as it was, and the second took out the stop the first had put in. Write the ref together with the state (`putDraft` in `app/page.jsx`).
 33. **A button that waits keeps its size, its place and the focus.** It's `aria-disabled`: a disabled one loses the focus. Its two words share one cell (`.says`), so nothing beside it moves, and it doesn't give again under a finger until it's done.
+34. **Measure where a thing will rest, not where it is,** when it may be on its way in or out (`restsAt` in `app/motion.js`). A stretch was framed while the turns were still coming down, for 8 px too few.
 
 ## Places on the map
 
@@ -110,9 +111,32 @@ What each of these got wrong once:
 - **The bar grows when End asks.** Its line and the question rise with the name, the buttons stay under your thumb on a ground of their own, and the question comes out from behind them. "End" stays where it is, dimmed: when it left, "I'm here" grew into its place, and a second tap meant for End arrived there.
 - **A photo that turns out not to exist** takes its place away while the card is still on its way. What stood under it is counted from where it was really seen, not from where it would rest.
 - **A finger can catch the card while its bar is still growing.** What is still to come (`lag`, `late`) is kept as it is until the finger lifts, and then goes on.
-- **Arriving moves the card, not the map.** At a stop the map keeps the frame you walked by; "Walk to …" shows the next stretch.
 - **What is folded away is hidden** (`visibility`, by the names of its parts), or the keyboard would walk through it. That happens as it lands, never on the way.
 - **The compass asks once.** An iPhone doesn't say whether it may be used; no reading for a second means it has to ask. The next leg starts from that answer (`learnt` in `app/compass-dial.jsx`), so its turns don't grow a second after they came.
+
+## Arriving at a stop
+
+"I'm here": the card comes up, and the map makes room above it for the stop and the way you came, in one glide, at the same zoom. The stop's number turns green with a check, and the stretch you've just walked turns green once, from the last stop to this one (420 ms). Undo takes all of it back.
+
+| Where | What it does |
+|---|---|
+| `useArrival(...)` in `app/use-arrival.js` | One hook for both maps: how much of the walk is green in every frame, and how far the map goes. Call it before the effect that frames a stretch: by then the room it lent is back |
+| `walkedLegs(walk)` in `lib/thread.mjs`, `ways` on the walk the maps get (`app/page.jsx`) | A line for each leg you've walked, as far as the last stop you were at. A leg by T or bike has none |
+| `roomForWay(...)`, `roomWithCard(...)` in `app/map-math.js` | Between the note and the card's edge the stop has 44 px to itself, and of a longer way as much shows as there's room for. The room is lent: it goes with the card, with Undo and at the next stretch, unless you've moved the map yourself |
+| `turnsFoot()`, `noteFoot()` in `app/map-math.js` | Where the turns and the note end once they're in, asked while they may still be on their way |
+| `sideMargins(...)`, `BESIDE_BUTTONS` in `app/map-math.js` | The live map's buttons stand at the left, just where a walk's south-western stop comes to lie. A walk, or a stretch of it, moves over as far as that stop needs and no further: the room at the right is for the names |
+| `paintGreen` in `app/google-boston-map.jsx`, `green` in `app/boston-map.jsx` | The green lies over the walk's own line, as wide as that. On Google's map each leg keeps the line it has |
+| `.pin-face[data-done]` in `app/styles.css`, `crossPicture` in `app/motion.js` | The number and the check cross where the pin stands (160) |
+| `useFadesOut(ref)` in `app/fades-out.js` | What stands over the map fades in its place when it goes (100), and what comes instead waits for that: the turns, the note that you've arrived |
+
+What each of these got wrong once:
+
+- **The stop you had reached lay under its own card,** and turned green there, where nobody saw it.
+- **The green ended at the nearest bend.** On a walk that passes a place twice that was the wrong pass, after a skipped stop it ran on to the stop you had left out, and a leg you rode was green as well. Now it goes by the walk's legs.
+- **Green is a change only at two moments:** as you arrive, and as you take that back. After a reload, at night, back at a stop or on to the next one half-way through, it's put there at once. `useArrival` compares the walk, the stop and whether you're there; a new object for the same walk is none of these.
+- **The walking camera cut to every stretch.** It starts from where the map stands now, if that is the same whole zoom and less than a screen away. It aims twice before it shows its first frame, so ask what has been shown, not what was aimed at.
+- **The button you tapped is gone in the next render, and the focus with it.** On arriving it goes to the stop's name; after Undo and "Walk to …" to "I'm here".
+- **A walk you've done before was green all along while you walked it again.** While you walk, only today's stretches count.
 
 ## The walk's line
 
@@ -180,8 +204,10 @@ The suite pins only the date (`pinDate` in `e2e/test.mjs`). Playwright's own clo
 
 Playwright's browser isn't Safari. `likeSafari(page)` makes a tap leave the focus where an iPhone leaves it, and `addressBar(page)` folds and opens a bar (`svh` stays, the window's height changes). Both copy what was seen in Safari in the simulator, iOS 27.3. With requests intercepted the browser's caches are off, so a second copy of a photo is asked for again in a test and not in the app.
 
+While you walk: `walked` reads the green, the walk's line, the stop, the note and the card in every frame, and `share` says how much of the walk is green whatever the zoom. `rested(page)` waits for the button under your thumb, which takes no tap for its first 350 ms.
+
 For the line `strung` reads the dashes and the pins in every frame, `offLine` says how far a stop is from the line at its worst, and `beads` when each pin comes and goes. `lib/thread.test.mjs` does the same for the arithmetic with walks and changes made up at random.
 
 Between people: `e2e/social-town.mjs` runs the real access rules in a database of its own, and can hold an answer back (`lateAnswer`) or lose it. Many lines at once are put in by that server, a second apart: a person is stopped from writing that fast, and lines of the same moment have no order.
 
-Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `talk.social`, `carry.social`, `sheets`, `place-card`, `live-map`, `thread`, `editor`, `places`, `me` (nothing moves; a neighborhood and its picture; the focus on an iPhone), `craft`, `off-route`; `lib/design-rules`, `motion-choice`, `thread`, `map-math`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.
+Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `talk.social`, `carry.social`, `sheets`, `place-card`, `live-map`, `arrive`, `thread`, `editor`, `places`, `me` (nothing moves; a neighborhood and its picture; the focus on an iPhone), `craft`, `off-route`; `lib/design-rules`, `motion-choice`, `thread`, `map-math`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.

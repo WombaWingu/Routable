@@ -40,6 +40,17 @@ export function screenOf({ center, zoom, width, height }) {
   return point => { const [x, y] = project(point, zoom); return [x - cx + width / 2, y - cy + height / 2]; };
 }
 
+/** Where a stop stands clear of the buttons at the left of a phone's live map: they end at 66 px, and the ring round the one you've chosen is 26 px. */
+export const BESIDE_BUTTONS = 92;
+/** The margins at a phone's sides for a walk or a stretch of it: 40 px, and 70 at the right, where the names of its stops go. What would lie under
+ *  the buttons then (up to `high` px from the map's foot; Google shows it at a whole zoom) moves over as far as it has to, at the same zoom. */
+export function sideMargins(points, { width, height, top, bottom }, high) {
+  const left = 40, right = 70, { center, zoom } = fitRoute(points, { width, height }, { x: left + right, y: top + bottom });
+  const at = screenOf({ center, zoom: Math.floor(zoom), width: width + left - right, height: height + top - bottom }); // in the middle of what the margins leave
+  const over = Math.max(0, ...points.map(at).map(([x, y]) => y + 26 > height - high ? Math.ceil(BESIDE_BUTTONS - x) : 0));
+  return { left: left + over, right: right - over };
+}
+
 /** The view after a zoom about a spot (px from the middle), or after the map has gone `panX` px right and `panY` px down. */
 export function zoomAt(old, change, anchorX = 0, anchorY = 0, panX = 0, panY = 0) {
   const zoom = clamp(old.zoom + change, MIN_ZOOM, MAX_ZOOM);
@@ -71,16 +82,35 @@ export function roomFor([x, y], { width, edge }, all = []) {
   return [x < 0 ? x - 44 : x > width ? x - width + 44 : 0, y < 0 ? y - 44 : Math.min(...ys) - most >= 44 ? most : covered(y)].map(Math.round);
 }
 
-/** The card you walk with has come up over the map, or gone down again: how far the map has to go, as above, for the stop you're on your way to.
- *  A stop it covers comes up until it's clear. The room is only lent: with the card the map goes back, unless you've moved it since.
- *  `seen` is where the stop shows, `aim` where it will once the map has arrived, `roof` where the turns end; `lent` remembers. */
-export function roomWithCard(lent, { low, edge }, { width, roof, zoom }, seen, aim = seen) {
+/** The same at a stop you've reached: both it and the way you came show between `top` and `bottom`. The stop has 44 px to itself, or more at the
+ *  `left`; of a longer way as much shows as there's room for, until it leaves the map at its side. `way`: where that is on the map, from the stop back. */
+export function roomForWay([stop, ...way], { width, left = 44, top, bottom }) {
+  const long = bottom - top, high = Math.min(44, long / 2), right = Math.min(0, stop[0] - left) || Math.max(0, stop[0] + 44 - width);
+  if (long < 28) return [0, 0]; // not even its pin has room
+  let [x, y] = stop, from = y - high, to = y + high, share = 1;
+  for (const [a, b] of way) {
+    share = Math.min(1, b > to ? (from + long - y) / (b - y) : b < from ? (y - to + long) / (y - b) : 1, a > width + right ? (width + right - x) / (a - x) : a < right ? (x - right) / (x - a) : 1);
+    [x, y] = [x + (a - x) * share, y + (b - y) * share];
+    [from, to] = [Math.min(from, y), Math.max(to, y)];
+    if (share < 1) break;
+  }
+  const whole = [Math.min(from, y - 14), Math.max(to, y + 14)]; // the stop it began at isn't cut, if it shows
+  if (share === 1 && whole[1] - whole[0] <= long) [from, to] = whole;
+  return [right, Math.min(0, from - top) || Math.max(0, to - bottom)].map(Math.round);
+}
+
+/** The card you walk with has come up over the map, or gone down again: how far the map has to go, as above, for the stop you're on your way to
+ *  or, with a `way`, for the one you're at. The room is only lent: with the card the map goes back, unless you've moved it since.
+ *  `seen` is where the stop shows, `aim` where it will once the map has arrived (as for `way`), `roof` where the turns end or the note; `lent`
+ *  remembers. A stop out of sight is left there; as you're `arriving` it's fetched, and stays. */
+export function roomWithCard(lent, { low, edge }, { width, left, roof, zoom, arriving = false }, seen, aim = seen, way = null) {
   const was = lent.current, [x, y] = aim, ours = was?.zoom === zoom && Math.hypot(x - was.to[0], y - was.to[1]) <= 2;
   let to;
   if (edge >= low) { to = ours && was.from; lent.current = null; }
   else {
-    const up = Math.round(y + Math.min(44, (edge - roof) / 2) - edge);
-    if (up > 0 && x >= 0 && x <= width && y >= 0 && y < low) lent.current = { from: ours ? was.from : aim, to: to = [x, y - up], zoom };
+    const shows = x >= 0 && x <= width && y >= 0 && y < low;
+    const [right, down] = way ? roomForWay([aim, ...way], { width, left, top: roof, bottom: edge }) : [0, Math.max(0, Math.round(y + Math.min(44, (edge - roof) / 2) - edge))];
+    if ((right || down) && (shows || arriving)) { to = [x - right, y - down]; lent.current = shows ? { from: ours ? was.from : aim, to, zoom } : null; }
   }
   return to ? [seen[0] - to[0], seen[1] - to[1]].map(Math.round) : [0, 0];
 }
@@ -97,8 +127,15 @@ export const covered = width => {
 export const walkCard = { low: null, edge: null, held: false };
 /** A tap or a finger has sent it up or down: "goes" as it sets off, "rests" as it lands. A stop reached or left says nothing: the map has its own word then. */
 export const WALK_CARD = "routable-walk-card";
-/** How far down a phone's map the turns reach once a leg's directions are in. The leg is framed for that while they load, so the map needn't move when they come. */
-export const TURNS_FOOT = 168;
+/** How far down a phone's map the turns reach once a leg's directions are in and say that your location is off (when it isn't, the map goes where you go).
+ *  The leg is framed for that while they load, so the map needn't move when they come. */
+export const TURNS_FOOT = 200;
+/** The turns over the map. Not their picture, on its way out as you arrive. */
+export const TURNS = ".nav-banner:not([inert])";
+/** How far down the screen they reach, once they're in; undefined without any. */
+export const turnsFoot = () => { const turns = document.querySelector(TURNS); return turns ? restsAt(turns) + turns.offsetHeight : undefined; };
+/** How far down a phone's map the note that you've arrived reaches at a stop. It's 5 seconds there; after that the same room is kept. */
+export const noteFoot = () => { const note = document.querySelector(".arrival-toast"); return note ? restsAt(note) + note.offsetHeight : 64; };
 /** No places to plan around: the same empty list at every render. */
 export const NONE = [];
 /** Where the sheet's upper edge stands over the map, or will again: pulled up over it for now, it isn't what a walk is framed for. */

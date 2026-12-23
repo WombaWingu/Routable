@@ -436,7 +436,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
     </div>}
     {walking && arrived && <ArrivalCard stop={here} walk={walk} order={here.placeId ? ORDER_LINES[here.placeId] : null}
       here={step} skipped={skipped} total={walk.stops.length}
-      hint={firstWalk && step === 0 ? "Drag the card down to see the map. Your favorite stop gets picked at the end." : null}/>}
+      hint={firstWalk && step === 0 ? <><span className="on-phones">Drag the card down to see the map. </span>Your favorite stop gets picked at the end.</> : null}/>}
     {complete && <FinishCard onReplay={onReplay} drawnBefore={finishSeen} savedWhere={savedWhere} onRetrySave={onRetrySave} onSignInAgain={onSignInAgain} record={record} walk={walk} skipped={skipped} shots={walkShots} keeping={keeping} onKeepPhotos={onKeepPhotos} photoRemoval={photoRemoval} stats={stats} pick={pick} onPick={setPick} finds={walkFinds} found={found}
       milestone={milestone} onSeeBoston={onSeeBoston}
       actions={<>

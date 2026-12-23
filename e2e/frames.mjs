@@ -117,10 +117,12 @@ export async function up(page) {
   await page.waitForTimeout(500); // the map has made room
 }
 /** A tap on the map where there's nothing else to tap: a finger that lands near a link or a walk's line takes that instead. */
-export const bareMap = async page => page.touchscreen.tap(...await page.evaluate(() => {
+export const bareMap = async page => page.touchscreen.tap(...await bareSpot(page));
+/** Where it's bare. */
+export const bareSpot = page => page.evaluate(() => {
   const clear = (x, y) => [[0, 0], [-14, 0], [14, 0], [0, -14], [0, 14]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy)?.closest(".map-panel .map") && !document.elementFromPoint(x + dx, y + dy).closest("a, button, [role=button], polyline, path"));
   for (let y = 60; y < 240; y += 8) for (let x = 150; x < innerWidth - 60; x += 8) if (clear(x, y)) return [x, y];
-}));
+});
 /** How many places' details Google has been asked for in this tab. */
 export const asked = (page, what = "details") => page.evaluate(what => JSON.parse(sessionStorage.getItem("routable.googleCalls.v2") ?? "{}").counts?.[what] ?? 0, what);
 /** How far a marker's ring stands from the middle of its circle, in px. */
@@ -216,6 +218,38 @@ export function runsOut(seen, yours) {
     expect(bead([there], name)[0].seen, `the line gets to ${name}`).toBeGreaterThan(.5);
   }
 }
+// ---------- while you walk, on either map ----------
+/** For `frames`: the open walk's line and what's green of it, a line for each leg, in px of the map; the stop you're at or going to (its middle);
+ *  what of the map is clear: from the foot of the note that you've arrived to the card's edge. */
+export const walked = () => {
+  const lines = what => [...document.querySelectorAll(`.map-panel polyline${what}`)].map(line => (line.getAttribute("points") ?? "").split(" ").filter(Boolean).map(point => point.split(",").map(Number)));
+  const pin = document.querySelector('.map-panel .pin[aria-pressed="true"]'), face = pin?.querySelector(".pin-face, img")?.getBoundingClientRect(), box = pin?.getBoundingClientRect(), at = name => parseFloat(getComputedStyle(pin).getPropertyValue(name));
+  const note = document.querySelector(".arrival-toast"), card = document.querySelector(".bottom-sheet").getBoundingClientRect();
+  return { route: lines('[stroke-width="24"]').at(-1) ?? [], green: lines(':is([stroke="#22A06B"], [stroke="#6AA88B"])').filter(line => line.length > 1),
+    stop: box && (pin.querySelector("img") ? [box.x + at("--x"), box.y + at("--y")] : [face.x + face.width / 2, face.y + face.height / 2]),
+    top: note ? note.offsetTop + note.offsetHeight : 0, edge: card.top };
+};
+/** How much of the walk is green (0 to 1), whatever the map's zoom. */
+export const share = ({ green, route }) => green.reduce((sum, line) => sum + lengthOf(line), 0) / (lengthOf(route) || 1);
+/** The card is at rest, and its button takes a tap: for its first 350 ms it doesn't, so a double tap can't press the one that has just come in its place. */
+export const rested = async page => { await still(page); await page.waitForTimeout(60); };
+/** On the way to one of its stops (0: the first), with the card folded to its strip and the map at rest. */
+export async function onTheWayTo(page, n) {
+  await tap(button(page, "Start walk"));
+  for (let i = 0; i < n; i++) for (const name of ["I’m here", /^Walk to /]) { await rested(page); await tap(page.getByRole("button", { name })); }
+  await still(page);
+  await page.waitForTimeout(1100); // its directions are in, and it has been framed
+}
+/** Arrives, and when so much of the walk is green taps something in that very frame. A finger from out here would be late. */
+export const arriveAnd = (page, name, more) => page.evaluate(([see, name, more]) => new Promise(done => {
+  const look = (0, eval)(`(${see})`), long = line => line.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - line[i][0], y - line[i][1]), 0);
+  const green = () => { const { green, route } = look(); return green.reduce((sum, line) => sum + long(line), 0) / long(route); }, was = green();
+  const press = name => [...document.querySelectorAll("button:not([inert] *)")].find(el => el.textContent.trim().startsWith(name)).click();
+  const wait = () => green() > was + more ? (press(name), done()) : requestAnimationFrame(wait);
+  press("I’m here");
+  requestAnimationFrame(wait);
+}), [String(walked), name, more]);
+
 export const lengthOf = line => line.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - line[i][0], y - line[i][1]), 0);
 /** How far a spot is from a line, in px. */
 export const offLine = ([x, y], line) => Math.min(...line.map(([a, b], i) => {

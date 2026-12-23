@@ -691,9 +691,9 @@ test("the map holds still under your finger; let go, a covered stop comes into s
   expect(await page.evaluate(mapAt)).toBe(was);
 });
 
-test("a stop that isn’t covered moves no map, and neither does arriving there", async ({ page }) => {
-  await setOff(page, "uyghur-noodles-and-the-river"); // its first stop is clear of this card, and under the higher one you get there
-  const seen = await frames(page, mapAt, async () => { await toggle(page); await toggle(page); await tap(button(page, "I’m here")); }, 1400);
+test("a stop that isn’t covered moves no map", async ({ page }) => {
+  await setOff(page, "uyghur-noodles-and-the-river"); // its first stop is clear of this card; what arriving there does is arrive.spec.mjs's
+  const seen = await frames(page, mapAt, async () => { await toggle(page); await toggle(page); }, 900);
   expect(steps(seen)).toHaveLength(1);
 });
 

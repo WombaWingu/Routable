@@ -6,7 +6,7 @@
 // GPS fixes and the eased camera live in refs; React only hears about coarse state (mode, status).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { WALK_CARD } from "./map-math";
+import { project, WALK_CARD } from "./map-math";
 import { reducedMotion } from "./motion";
 import {
   cameraHeading, easeCamera, followZoom, lookAheadCenter, markerAngle, nextQuality, settled, walkerCourse, FOLLOW_ZOOMS,
@@ -95,6 +95,12 @@ export function useNavigationCamera({ context, nav, view, fit, palette }) {
     loop.current.frame = requestAnimationFrame(tick);
   }, [context, writeGlyph]);
 
+  /** The view as it is, to ease from. */
+  const here = useCallback(() => {
+    const center = context.map.getCenter();
+    return center ? { center: [center.lat(), center.lng()], heading: context.map.getHeading?.() ?? 0, zoom: context.map.getZoom() } : null;
+  }, [context]);
+
   // Where the camera should be for the latest fix. Never before a usable fix: the leg's preview frame stays.
   const retarget = useCallback(() => {
     const s = state.current, fix = s.fixes.at(-1);
@@ -103,10 +109,16 @@ export function useNavigationCamera({ context, nav, view, fit, palette }) {
     const box = viewRef.current?.();
     if (!box?.height) return;
     const zoom = canRotateRef.current ? s.zoom : Math.round(s.zoom); // raster maps only show whole zoom levels
-    s.target = { center: lookAheadCenter(fix.point, heading, zoom, box), heading, zoom };
+    const center = lookAheadCenter(fix.point, heading, zoom, box), from = s.shown ? null : here();
+    // a leg's first frame: over to you from the stop you were at, unless that's further than the map shows, or the other zoom
+    if (from?.zoom === zoom) {
+      const [[a, b], [c, d]] = [from.center, center].map(spot => project(spot, zoom));
+      if (Math.hypot(c - a, d - b) < Math.max(box.width, box.height)) s.shown = from;
+    }
+    s.target = { center, heading, zoom };
     owned.current = true;
     if (modeRef.current === "follow") run();
-  }, [context, run]);
+  }, [context, run, here]);
 
   // A new leg (or the end of one): start over in follow, forget the old leg's fixes.
   const session = nav?.session ?? null;
@@ -183,13 +195,11 @@ export function useNavigationCamera({ context, nav, view, fit, palette }) {
 
   const recenter = useCallback(() => {
     if (!context) return;
-    const center = context.map.getCenter();
-    // ease from wherever the walker left the map
-    state.current.shown = center ? { center: [center.lat(), center.lng()], heading: context.map.getHeading?.() ?? 0, zoom: context.map.getZoom() } : null;
+    state.current.shown = here(); // ease from wherever the walker left the map
     modeRef.current = "follow";
     setMode("follow");
     retarget();
-  }, [context, retarget]);
+  }, [context, retarget, here]);
 
   const overview = useCallback(() => {
     stop();

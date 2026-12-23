@@ -86,8 +86,17 @@ export function ghost(el, ms = DUR.answer) {
     width: `calc(${width} + .02px)`, height, // a browser cuts lengths to 1/64 px: any narrower, and its last word breaks into another line
     margin: "0", pointerEvents: "none", transition: "none", opacity, transform, translate });
   el.parentNode.append(copy);
+  for (const run of copy.getAnimations({ subtree: true })) run.cancel(); // the entrances its styles give it were played long ago
   move(copy, { opacity: 0 }, { ms, ease: "ease" }).then(() => copy.remove());
   return copy;
+}
+
+/** A pin's old picture fades over its new one (lib/map-style.mjs › stopMarker). They're not the same size: each has the middle of its circle, its `anchor`, on the spot. */
+export function crossPicture(img, { url, width, height, anchor: [x, y] }, now) {
+  if (reducedMotion()) return;
+  const copy = ghost(img, DUR.quick);
+  Object.assign(copy, { src: url, width, height });
+  Object.assign(copy.style, { left: `${now.anchor[0] - x}px`, top: `${now.anchor[1] - y}px`, width: `${width}px`, height: `${height}px`, transformOrigin: `${x}px ${y}px` });
 }
 
 /** Runs `change`, then lets each of `els` that's still there travel from where it stood to where it stands now. Interrupting is fine. */

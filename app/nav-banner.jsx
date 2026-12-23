@@ -5,6 +5,7 @@
 // On a walking leg with a compass, the arrow becomes a needle pointing at the next turn (lib/heading.mjs).
 
 import { useEffect, useRef, useState } from "react";
+import { useFadesOut } from "./fades-out";
 import { Icon } from "./icons";
 import { DUR, reducedMotion } from "./motion";
 import { CompassDial, useCompass } from "./compass-dial";
@@ -59,7 +60,10 @@ export function NavBanner({ leg, mode, entry, steps, index, metersLeft, onIndex,
   const cueTarget = useRef(null);
   useEffect(() => { if (cue) playCue(cueTarget.current, cue.name); }, [cue]);
 
-  return <section className={`nav-banner${live ? " is-compass" : ""}`} aria-label={`Directions to ${leg.to.name}`}>
+  const banner = useRef(null);
+  useFadesOut(banner); // you're there, or you've put it away
+
+  return <section ref={banner} className={`nav-banner${live ? " is-compass" : ""}`} aria-label={`Directions to ${leg.to.name}`}>
     <div className="nav-top">
       {live ? <CompassDial ref={cueTarget} needle={dial.needle} rough={compass.rough}/>
         : <span ref={cueTarget} className="nav-arrow" aria-hidden="true">

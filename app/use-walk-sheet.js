@@ -8,7 +8,7 @@
 
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { GOOGLE_CREDITS } from "./google-boston-map";
-import { cardBeside, clamp, WALK_CARD, walkCard } from "./map-math";
+import { cardBeside, clamp, TURNS, WALK_CARD, walkCard } from "./map-math";
 import { DUR, drawer, reducedMotion, release, restsAt, shifted } from "./motion";
 
 const phone = () => window.matchMedia("(max-width: 899px)");
@@ -21,7 +21,7 @@ const tell = detail => window.dispatchEvent(new CustomEvent(WALK_CARD, { detail 
  *  credits), and a message does as soon as the walking card is above its strip. */
 export function mapFoot(panel) {
   const { bottom } = panel.getBoundingClientRect(), tuck = parseFloat(getComputedStyle(panel).getPropertyValue("--sheet-tuck")) || 0;
-  const all = selector => [...panel.querySelectorAll(selector)], turns = panel.querySelector(".nav-banner");
+  const all = selector => [...panel.querySelectorAll(selector)], turns = panel.querySelector(TURNS);
   const roof = turns ? turns.offsetTop + turns.offsetHeight + 8 : 66, message = document.querySelector(".route-list") ? [] : all(".map-notice"); // on the list it stands at the map's top
   const groups = [all(".transit-toggle"), all(".nav-camera"), message].map(group => [group, Math.min(...group.map(el => el.offsetTop))]);
   const up = edge => Math.max(0, bottom - edge - tuck);

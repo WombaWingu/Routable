@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
+import { ROUTE_THEME } from "../lib/map-style.mjs";
 import { test, expect } from "./test.mjs";
-import { addressBar, asked, bareMap, bead, beads, both, bring, card, cardAt, drawsOnce, edgeAt, finger, found, frames, joins, lengthOf, likeSafari, mapAt, nameOf, offLine, onTheLine, oneWay, opened, partlyCovered, penned, pin, plan, ringOff, runsOut, SECOND, shapes, shownAs, slowly, standInForGoogle, steps, still, strung, suggestion, tap, title, up } from "./frames.mjs";
+import { addressBar, asked, bareMap, bead, beads, both, bring, card, cardAt, drawsOnce, edgeAt, finger, found, frames, joins, lengthOf, likeSafari, mapAt, nameOf, offLine, oneWay, onTheLine, onTheWayTo, opened, partlyCovered, penned, pin, plan, rested, ringOff, runsOut, SECOND, shapes, share, shownAs, slowly, standInForGoogle, steps, still, strung, suggestion, tap, title, up, walked } from "./frames.mjs";
 
 // The live map (app/google-boston-map.jsx), which production shows: what the app asks of it, with a stand-in in Google's
 // place (e2e/fake-google-map.js). Its own server runs in live mode with a made-up key; nothing reaches Google. How the
@@ -256,9 +257,20 @@ const WALK = "/?walk=esplanade-sunset-loop", { stops: STOPS, name: WALK_NAME } =
 /** Where the walk's pins stand on the screen: the middle of each one's circle. */
 const pinsAt = () => [...document.querySelectorAll(".map-panel .pin")].map(pin => { const box = pin.getBoundingClientRect(), look = getComputedStyle(pin); return [box.x + parseFloat(look.getPropertyValue("--x")), box.y + parseFloat(look.getPropertyValue("--y"))]; });
 const lowest = page => page.evaluate(`Math.max(...(${pinsAt})().map(([, y]) => y))`);
+/** The stops one of the map's buttons lies on, or comes nearer than 14 px to: [the stop, the button]. `ring`: how far round the pin of the stop you're about it reaches. */
+const underButtons = page => page.evaluate(pinsAt => {
+  const buttons = [...document.querySelectorAll(".map-panel :is(.transit-toggle, .nav-camera-button)")].filter(el => el.checkVisibility({ visibilityProperty: true }));
+  const pins = [...document.querySelectorAll(".map-panel .pin")];
+  return (0, eval)(`(${pinsAt})`)().flatMap(([x, y], i) => buttons.filter(el => {
+    const box = el.getBoundingClientRect(), ring = pins[i].getAttribute("aria-pressed") === "true" ? 25 : 14; // the chosen one's ring is about 26 px
+    return x + ring > box.left && x - ring < box.right && y + ring > box.top && y - ring < box.bottom;
+  }).map(el => [i + 1, el.textContent.trim()]));
+}, String(pinsAt));
 const grown = n => `(() => { const face = document.querySelector('.map-panel [aria-label^="Stop ${n}: "] img'); return Math.round(face.getBoundingClientRect().width / face.offsetWidth * 100) / 100; })`;
 /** What the camera has been asked for since the last time. */
 const asks = async (page, wait = 0) => { await page.waitForTimeout(wait); return page.evaluate(() => window.__map.calls.splice(0).filter(call => /^(fitBounds|set(Zoom|Center)|pan|moveCamera)/.test(call.what)).map(call => `${call.what} ${call.detail}`.trim())); };
+/** The lines made and taken away since the last time. */
+const lines = page => page.evaluate(() => window.__map.calls.splice(0).filter(({ what }) => /^line/.test(what)).map(({ what }) => what));
 /** The map as a finger would leave it, that much further down. */
 const shift = async (page, down) => { await page.evaluate(down => window.__map.live.panBy(0, -down), down); await page.waitForTimeout(150); await asks(page); };
 
@@ -698,11 +710,26 @@ test.describe("while you walk", () => {
         expect(foot, `${when}: ${name} under the card`).toBeLessThanOrEqual(Math.ceil(card));
       }
       expect(names, when).toMatch(/Map data/);
-      if (when !== "card") expect(names, when).toMatch(/Overview/);
+      if (when !== "card") expect(names, when).toMatch(/Route/);
       await tap(handle(page));
       await still(page);
       await page.waitForTimeout(300);
     }
+  });
+
+  test("the map's buttons hold their words, and none of them offers a search while you walk or stand at a stop", async ({ page }) => {
+    await ready(page, "/?walk=esplanade-sunset-loop");
+    await onTheWayTo(page, 1);
+    const words = await page.locator(".map-panel :is(.transit-toggle, .nav-camera-button)").evaluateAll(all => all.map(el => { // how much room is left beside each word
+      const word = el.querySelector(".map-button-label"), text = document.createRange(), box = el.getBoundingClientRect();
+      text.selectNodeContents(word);
+      const { left, right } = text.getBoundingClientRect();
+      return [word.textContent, Math.min(left - box.left, box.right - right)];
+    }));
+    expect(words.length).toBe(3);
+    for (const [word, beside] of words) expect(beside, word).toBeGreaterThan(3);
+    const seen = await frames(page, () => Boolean(document.querySelector(".search-area")), () => tap(page.locator(".plan-bar .plan-primary")), 1500);
+    expect(seen.filter(Boolean).length, "it moves for you, you aren't looking around").toBe(0);
   });
 
   test("the walking camera aims again as the card sets off by itself, never while it's in your hand", async ({ page }) => {
@@ -720,6 +747,151 @@ test.describe("while you walk", () => {
     expect(calls.length).toBeGreaterThan(0);
     expect(new Set(calls.map(call => call.split(" ")[0]))).toEqual(new Set(["moveCamera"]));
     expect(dot, "you can still see yourself").toBeLessThan(await cardTop(page));
+  });
+});
+
+// Arriving (e2e/arrive.spec.mjs has it on the app's own map, with more of its cases).
+// The buttons stand at the map's left, above the sheet's edge, just where a walk's south-western stop comes to lie.
+for (const [size, walks] of [[{ width: 390, height: 664 }, ["acorn-street-photo-walk", "first-week-in-boston"]], [{ width: 320, height: 568 }, ["library-and-lit-crawl", "mount-auburn-cemetery-walk"]]]) for (const id of walks)
+  test.describe(`${size.width} px wide`, () => {
+    test.use({ viewport: size });
+    test(`none of the map's buttons lies on a stop as you open a walk: ${id}`, async ({ page }) => {
+      await ready(page, `/?walk=${id}`);
+      await page.waitForTimeout(800);
+      expect(await page.locator(".map-panel .pin").count()).toBeGreaterThan(2);
+      expect(await underButtons(page)).toEqual([]);
+    });
+  });
+for (const [id, n] of [["first-week-in-boston", 1], ["first-week-in-boston", 3], ["brewery-and-centre-street", 1], ["mount-auburn-cemetery-walk", 1]])
+  test(`nor on the one you walk to, or are at: ${id}, stop ${n + 1}`, async ({ page }) => {
+    await ready(page, `/?walk=${id}`);
+    await onTheWayTo(page, n);
+    const yours = async () => (await underButtons(page)).filter(([stop]) => stop === n + 1);
+    expect(await yours()).toEqual([]);
+    await tap(page.locator(".plan-bar .plan-primary"));
+    await still(page);
+    await page.waitForTimeout(500);
+    await expect(button(page, "Undo")).toBeVisible();
+    expect(await yours()).toEqual([]);
+  });
+test("with your location off the turns say so and are a line taller: a stretch is framed for that, once, with its stop below them", async ({ page }) => {
+  await ready(page, "/?walk=chinatown-dessert-run"); // its last stretch just fits under shorter ones, at a zoom closer in
+  await onTheWayTo(page, 1);
+  await tap(page.locator(".plan-bar .plan-primary"));
+  await rested(page);
+  await camera(page, 400);
+  await tap(page.getByRole("button", { name: /^Walk to / }));
+  expect((await camera(page, 1500)).map(call => call.split(" ")[0])).toEqual(["fitBounds"]);
+  await expect(page.locator(".nav-banner")).toContainText("Location is off");
+  const { stop } = await page.evaluate(walked), foot = await page.evaluate(() => document.querySelector(".nav-banner").getBoundingClientRect().bottom);
+  expect(stop[1] - 14).toBeGreaterThanOrEqual(foot);
+});
+
+test.describe("arriving at a stop", () => {
+  const here = page => tap(page.locator(".plan-bar .plan-primary")), on = async page => { await rested(page); await tap(page.getByRole("button", { name: /^Walk to / })); };
+  const calls = async (page, wait) => (await camera(page, wait)).map(call => call.split(" ")[0]);
+  const wide = async (page, stroke) => (await page.locator(`.map-panel polyline:is(${stroke})`).evaluateAll(all => all.map(line => Number(line.getAttribute("stroke-width"))))).sort();
+
+  test("the way there turns green once, on lines that stay; the map makes room in one glide, and Undo takes both back", async ({ page }) => {
+    await ready(page, "/?walk=acorn-street-photo-walk");
+    await onTheWayTo(page, 1);
+    await camera(page, 1300);
+    await lines(page);
+    const was = await view(page), seen = await frames(page, walked, () => here(page), 1200), part = seen.map(share);
+    expect(part[0]).toBe(0);
+    expect(steps(part).length, "it grows").toBeGreaterThan(8);
+    oneWay(part, .0001);
+    expect(await lines(page), "a line and its edge").toEqual(["line made", "line made"]);
+    expect((await camera(page)).map(call => call.split(" ").slice(0, 2).join(" "))).toEqual([`panBy ${was.split(" ")[0]}`]);
+    const { stop, top, edge } = seen.at(-1);
+    expect(stop[1]).toBeGreaterThan(top + 12);
+    expect(stop[1]).toBeLessThan(edge - 12);
+    const back = (await frames(page, walked, () => tap(button(page, "Undo")), 900)).map(share);
+    expect(steps(back).length, "it goes back").toBeGreaterThan(4);
+    oneWay(back, .0001);
+    expect(back.at(-1)).toBe(0);
+    expect(await calls(page)).toEqual(["panBy"]);
+    expect(await view(page)).toBe(was);
+    expect(await lines(page)).toEqual(["line removed", "line removed"]);
+  });
+
+  test("on to the next stop the map frames that stretch once, and what you've walked stays on the lines it has", async ({ page }) => {
+    await ready(page, WALK);
+    await onTheWayTo(page, 1);
+    await here(page);
+    await camera(page, 1300);
+    const [far] = (await frames(page, walked, () => {}, 100)).map(share);
+    await lines(page);
+    const seen = (await frames(page, walked, () => on(page), 1500)).map(share);
+    expect(await calls(page)).toEqual(["fitBounds"]);
+    for (const part of seen) expect(part).toBeCloseTo(far, 1);
+    expect(await lines(page)).toEqual([]);
+    await page.emulateMedia({ colorScheme: "dark" }); // night is a change of colour, not a new line
+    await expect(page.locator('.map-panel polyline[stroke="#6AA88B"]')).toHaveCount(1);
+    expect(await lines(page)).toEqual([]);
+  });
+
+  test("with Less motion it's there at once, and so is the map", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await ready(page, "/?walk=acorn-street-photo-walk");
+    await onTheWayTo(page, 1);
+    await camera(page, 1300);
+    expect(steps((await frames(page, walked, () => here(page), 900)).map(share).map(part => part.toFixed(3)))).toHaveLength(2);
+    expect(await calls(page)).toEqual(["moveCamera"]);
+  });
+
+  test("a walk you've done is green all along until you walk it again: then only what you've walked is", async ({ page }) => {
+    await page.addInitScript(([id, title, stops]) => localStorage.setItem("routable-profile", JSON.stringify({ ranking: [], completions: [{ id: "w1", walkId: id, title, area: "Back Bay", category: "Parks", completedAt: "2026-12-05T17:00:00.000Z",
+      miles: 1.2, minutes: 40, stops: stops.length, walked: stops, path: stops.map(stop => stop.point) }] })), ["esplanade-sunset-loop", WALK_NAME, STOPS.map(({ name, placeId, lat, lng }) => ({ id: placeId, name, placeId, point: [lat, lng] }))]);
+    await ready(page, WALK);
+    const green = async () => share(await page.evaluate(walked)), checks = () => page.locator(".map-panel .pin img").evaluateAll(all => all.map(img => decodeURIComponent(img.src).includes("#22A06B")));
+    expect(await green()).toBeCloseTo(1, 2);
+    expect(await checks()).toEqual([true, true, true, true]);
+    await onTheWayTo(page, 1);
+    expect(await green()).toBe(0);
+    expect(await checks()).toEqual([true, false, false, false]);
+    await here(page);
+    await page.waitForTimeout(700);
+    expect(await green()).toBeGreaterThan(.05);
+    expect(await green()).toBeLessThan(.95);
+    expect(await checks()).toEqual([true, true, false, false]);
+  });
+
+  test("on a walk people have finished the green is as wide as the line it covers", async ({ page }) => {
+    await page.route(/\/rest\/v1\/popular_routes/, route => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+      json: [{ id: "r1", name: WALK_NAME, completed_users: 3, popular_route_stops: STOPS.map((stop, i) => ({ position: i, places: { google_place_id: stop.placeId } })) }] }));
+    await ready(page, WALK);
+    await expect.poll(async () => (await wide(page, `[stroke="${ROUTE_THEME.line}"]`)).length, "its two halos").toBe(3);
+    await onTheWayTo(page, 1);
+    await here(page);
+    await page.waitForTimeout(700);
+    const [blue, green] = [await wide(page, `[stroke="${ROUTE_THEME.line}"]`), await wide(page, `[stroke="${ROUTE_THEME.walked}"]`)];
+    expect(green).toHaveLength(1);
+    expect(blue).toContain(green[0]);
+  });
+
+  test.describe("the map goes along with you", () => {
+    test.use({ permissions: ["geolocation"], geolocation: { latitude: STOPS[1].lat, longitude: STOPS[1].lng, accuracy: 8 } }); // where you are when you say you're at the second stop
+    test("it takes over from where it stands, without a cut: after Undo, and on to the next stop", async ({ page }) => {
+      await ready(page, WALK);
+      await onTheWayTo(page, 1);
+      await expect.poll(() => camera(page), { timeout: 15000 }).toEqual([]);
+      const at = () => { const map = window.__map.live, { x, y } = map.px({ lat: 42.36, lng: -71.07 }); return [map.z, x, y]; };
+      for (const press of ["Undo", /^Walk to /]) {
+        await rested(page);
+        await here(page);
+        const room = await calls(page, 900);
+        expect(room.filter(call => call !== "panBy"), "room for the card").toEqual([]);
+        expect(room.length).toBeLessThan(2);
+        const seen = await frames(page, at, () => tap(page.getByRole("button", { name: press })), 1600), ways = seen.slice(1).map(([z, x, y], i) => Math.hypot(x - seen[i][1], y - seen[i][2]));
+        expect(new Set(seen.map(([z]) => z)).size, "at the same zoom").toBe(1);
+        const whole = ways.reduce((sum, way) => sum + way, 0);
+        expect(whole, `${press}: it goes to you`).toBeGreaterThan(20);
+        expect(Math.max(...ways) / whole, "in no single leap").toBeLessThan(.5);
+        expect(new Set(await calls(page))).toEqual(new Set(["moveCamera"]));
+        await expect.poll(() => camera(page), { timeout: 15000 }).toEqual([]);
+      }
+    });
   });
 });
 
@@ -786,7 +958,6 @@ test.describe("the walk you're changing", () => {
     await page.waitForTimeout(700);
     await page.evaluate(() => { window.__camera.length = 0; window.__map.calls.length = 0; });
   }
-  const lines = page => page.evaluate(() => window.__map.calls.splice(0).filter(({ what }) => /^line/.test(what)).map(({ what }) => what));
 
   test("the line goes along with every change, from the shape it has, on the same line; the camera isn't asked for anything", async ({ page }) => {
     await editing(page);

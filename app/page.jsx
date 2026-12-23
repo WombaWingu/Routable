@@ -86,7 +86,7 @@ import { canReplay, shotsForCompletion } from "../lib/replay.mjs";
 // Journey Replay: its own chunk, fetched when a "Replay the walk" button shows (app/replay-button.jsx)
 import { loadReplay, loadedReplay, ReplayBoundary } from "./replay-button";
 import { DUR, EASE, heedSwipe, move, reducedMotion, restsAt, swiped } from "./motion";
-import { cardBeside as cardOnMap, walkCard } from "./map-math";
+import { cardBeside as cardOnMap, NONE, TURNS, walkCard } from "./map-math";
 import { mapFoot, useWalkSheet } from "./use-walk-sheet";
 import { cleanPreferences } from "../lib/outing.mjs";
 import { discoverPicks, tasteDetail, tasteOf } from "../lib/discover.mjs";
@@ -488,13 +488,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }), [legs, modeOf, entryOf]);
   const travel = useMemo(() => travelTotal(legs, modeOf, entryOf), [legs, modeOf, entryOf]);
   // On the map, legs you ride or bike are drawn from their route; walking legs keep the walk's own line, unless you asked
-  // for a new route from where you were.
+  // for a new route from where you were. `ways`: where those went instead, for what turns green once you've walked it. A ride never does.
   const riddenLegs = legRows.filter(leg => (leg.mode !== "WALKING" || leg.entry?.from) && leg.entry?.status === "ready");
   const legSegments = useMemo(() => riddenLegs.flatMap(leg => leg.entry.result.segments), [legRows]); // eslint-disable-line react-hooks/exhaustive-deps
   const walkForMap = useMemo(() => {
     if (!walk || !riddenLegs.length) return walk;
-    const ridden = new Set(riddenLegs.map(leg => leg.index));
-    return { ...walk, paths: splitPathAtStops(walk.path, walk.stops).filter((_, index) => !ridden.has(index)) };
+    const ways = new Map(riddenLegs.map(({ index, mode, entry }) => [index, mode === "WALKING" ? entry.result.segments.flatMap(({ path }) => path) : []]));
+    return { ...walk, ways, paths: splitPathAtStops(walk.path, walk.stops).filter((_, index) => !ways.has(index)) };
   }, [walk, legRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- turn-by-turn while doing a walk: from the stop you left to the one you're heading to ----------
@@ -1313,7 +1313,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     lift();
     if (!turnsShown) return;
     const size = new ResizeObserver(() => lift());
-    size.observe(document.querySelector(".nav-banner"));
+    size.observe(document.querySelector(TURNS));
     return () => size.disconnect();
   }, [turnsShown]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1345,6 +1345,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (sheet.current) sheetTopBefore.current = sheet.current.getBoundingClientRect().top;
   }
   const { folded, grab, toggle } = useWalkSheet({ sheet, before: sheetTopBefore, phase: walkPhase, step, lift });
+  // What you pressed to arrive, to take that back or to walk on is gone, and the focus with it: on to the stop's name or, on your way, to "I'm here".
+  useLayoutEffect(() => {
+    if (walkPhase !== "arrived" && walkPhase !== "walking" || document.activeElement !== document.body || !navigator.userActivation?.hasBeenActive) return;
+    sheet.current?.querySelector(walkPhase === "arrived" ? "#walk-title" : ".plan-bar .plan-primary")?.focus({ preventScroll: true });
+  }, [walkPhase, step]);
 
   function resetWalkInteraction() {
     markSheet();
@@ -2416,12 +2421,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }
 
   // What the map frames: the whole walk before starting, after End/Finish and on the way to the first stop (there's no leg to frame yet),
-  // then the turn you're on. At a stop it keeps the frame you walked by: arriving moves the card, never the map.
+  // then the turn you're on. At a stop it keeps the frame you walked by; the map only makes room for the card (app/use-arrival.js).
   // A walk you're changing has a rule of its own (map-math.js › framesDraft).
   const walkFrame = useMemo(() => view === "detail" && walk ? walk.stops.map(stop => stop.point)
     : null, [view, walk?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- by id: re-frame only when the walk changes, not on every rebuild
   const framed = useRef({}), frameOf = view === "detail" ? walk?.id : null;
   if (walkPhase !== "arrived" || framed.current.of !== frameOf) framed.current = { of: frameOf, path: walkLeg ? navFocus : walkFrame };
+  // How far you've got, for the map: the stops behind you, with this one once you're there. A walk that's over stays as far as you got.
+  const stopNow = view === "detail" ? step : null;
+  const doneStops = stopNow != null ? stopNow + (arrived ? 1 : 0) : view === "detail" ? (finishRecord?.visited?.at(-1) ?? -1) + 1 : 0;
   const MapView = googleMapRenders && !mapFailed ? GoogleBostonMap : BostonMap;
   // Share with friends: the walk you just finished, or a finished one opened from Profile
   const shareCompletion = !walk || social.status !== "ready" || (complete && !finishRecord?.walked?.length) ? null
@@ -2462,7 +2470,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const noFix = locationLost && !location ? locationLost === LOCATION_OFF ? "off" : "none" : onTrack?.vague ? "vague" : null;
   const manualTurns = Boolean(navLeg && !navHidden && noFix && navEntry?.status === "ready");
   const offRoute = Boolean(onTrack?.off && !onTrack.quiet && location && !nearHere && navMode !== "TRANSIT" && navEntry?.status === "ready");
-  const bannerSaysLost = manualTurns && [{ code: 1 }, { code: 3 }, {}].some(error => locationErrorMessage(error) === locationStatus);
+  // and at a stop you've said yourself where you are
+  const hushed = (manualTurns || walkPhase === "arrived") && [{ code: 1 }, { code: 3 }, {}].some(error => locationErrorMessage(error) === locationStatus);
   // stepping turns by hand on a walk: Next turn sits in the bar under your thumb, not at the top of the screen
   const nextTurn = manualTurns && walkLeg && navFollow.index < navList.length - 1 ? () => setNavIndex(navFollow.index + 1) : null;
   // "Delete my walk history", with the usage data sent so far (wiring commit 4)
@@ -2627,9 +2636,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         legSegments={view === "detail" ? legSegments : null} focusPath={view === "list" ? placeFocus?.path : view === "past" ? selectedCompletion?.path ?? null /* M2: where you walked */ : framed.current.path}
         focusOf={view === "detail" && walkLeg ? `${navKey} ${navFollow.index}` : anchors.length && (!placeFocus || placeFocus.plan) ? "plan" : null}
         marked={selectedPlace ?? markedPlace} anchors={anchors}
-        doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
+        stopNow={stopNow} doneStops={doneStops} skippedStops={step != null ? skipped : finishRecord?.skipped ?? NONE} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
         onPlaceClick={openPlace} directions={directionsMap} justMade={view === "detail" ? justMade : null}
-        following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" || bannerSaysLost ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
+        following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" || hushed ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
       {view === "edit" && mapPicking && <div className="map-pick-note" role="status">
