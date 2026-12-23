@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "./test.mjs";
-import { addressBar, asked, bareMap, bring, card, cardAt, edgeAt, finger, frames, likeSafari, mapAt, nameOf, oneWay, pin, ringOff, slowly, standInForGoogle, steps, still, tap, title, up } from "./frames.mjs";
+import { addressBar, asked, bareMap, bead, beads, both, bring, card, cardAt, drawsOnce, edgeAt, finger, found, frames, joins, lengthOf, likeSafari, mapAt, nameOf, offLine, onTheLine, oneWay, opened, partlyCovered, penned, pin, plan, ringOff, runsOut, SECOND, shapes, shownAs, slowly, standInForGoogle, steps, still, strung, suggestion, tap, title, up } from "./frames.mjs";
 
 // The live map (app/google-boston-map.jsx), which production shows: what the app asks of it, with a stand-in in Google's
 // place (e2e/fake-google-map.js). Its own server runs in live mode with a made-up key; nothing reaches Google. How the
@@ -315,11 +315,23 @@ test("a neighbourhood's name never lies on a walk's pins, nor where a chosen one
   await bring(button(page, "Modify"));
   await tap(button(page, "Modify"));
   await expect(page.locator(".editor-stops")).toBeVisible();
+  await still(page); // while the sheet glides there, the page rests nowhere else
   await bring(button(page, "Remove Hatch Shell"));
   await tap(button(page, "Remove Hatch Shell"));
   await expect(page.locator(".map-panel .pin")).toHaveCount(3);
   await expect.poll(async () => (await names()).map(box => box.name)).toContain("Beacon Hill"); // the pin it lay on has gone
   expect(await covered()).toEqual([]);
+});
+
+test("nor does it lie on a stop's name, close in where those show", async ({ page }) => {
+  await ready(page, "/?walk=acorn-street-photo-walk");
+  await tap(button(page, "Modify"));
+  await expect(page.locator(".editor-stops")).toBeVisible();
+  await still(page);
+  const boxes = what => page.evaluate(what => [...document.querySelectorAll(`.map-panel :is(${what})`)].filter(el => el.checkVisibility({ visibilityProperty: true })).map(el => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { name: el.textContent, left, right, top, bottom }; }), what);
+  const stops = await boxes(".stop-label"), areas = await boxes(".city-label, .hood-label, .feature-label");
+  expect(stops).toHaveLength(4);
+  expect(areas.filter(a => stops.some(b => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)).map(({ name }) => name)).toEqual([]);
 });
 
 test("night coming, or a heart, changes a pin's picture and nothing else: the one you're at doesn't grow again, and it's still the one with the focus", async ({ page }) => {
@@ -762,6 +774,158 @@ test("a stop added while editing takes its place among the pins, for Tab as well
   expect(pins.filter(([, same]) => same)).toHaveLength(4);
 });
 
+// The City Thread (e2e/thread.spec.mjs has it on the app's own map, with more of its cases).
+test.describe("the walk you're changing", () => {
+  test.use({ viewport: { width: 1280, height: 720 }, isMobile: false }); // beside the list: nothing covers it
+
+  /** Changing the walk past Acorn Street. From here on every line, pin and name that's made or taken away counts. */
+  async function editing(page) {
+    await ready(page, "/?walk=acorn-street-photo-walk");
+    await button(page, "Modify").click();
+    await expect(page.locator(".editor-stops > li")).toHaveCount(4);
+    await page.waitForTimeout(700);
+    await page.evaluate(() => { window.__camera.length = 0; window.__map.calls.length = 0; });
+  }
+  const lines = page => page.evaluate(() => window.__map.calls.splice(0).filter(({ what }) => /^line/.test(what)).map(({ what }) => what));
+
+  test("the line goes along with every change, from the shape it has, on the same line; the camera isn't asked for anything", async ({ page }) => {
+    await editing(page);
+    for (const [name, moved, count] of [["Remove Louisburg Square", null, 3], ["Undo", null, 4], ["Move Louisburg Square up", "Louisburg Square", 4], ["Undo", "Louisburg Square", 4]]) {
+      const seen = await frames(page, strung, () => button(page, name).click(), 800);
+      expect(shapes(seen).length, `${name}: it moves`).toBeGreaterThan(5);
+      if (!moved) oneWay(seen.map(({ line }) => lengthOf(line)), .5);
+      else expect(Math.max(...seen.map(({ line, stops }) => offLine(stops[moved], line))), "it lets go of the one you moved").toBeGreaterThan(5);
+      onTheLine(seen, ["Charles Street", "Acorn Street", "Massachusetts State House"]);
+      expect(seen.at(-1).line).toHaveLength(count);
+    }
+    expect(await lines(page), "no line was made or taken away").toEqual([]);
+    expect(await camera(page)).toEqual([]);
+  });
+
+  test("a stop you add: no camera call for one in sight, one for one that isn't; a friend's or a removed one never", async ({ page }) => {
+    await editing(page);
+    await page.getByRole("button", { name: /^Add a stop/ }).click();
+    const add = async name => {
+      await page.getByRole("searchbox", { name: "Search places" }).fill(name);
+      await page.locator(".editor-add-list button", { hasText: name }).first().click();
+      await expect(page.locator(".editor-undo")).toContainText(`Added ${name}`);
+      return camera(page);
+    };
+    await button(page, "Remove Louisburg Square").click();
+    expect(await add("Louisburg Square")).toEqual([]);
+    expect(await add("Langone Park"), "in the North End, nearly a mile away").toEqual([expect.stringMatching(/^fitBounds/)]);
+    await button(page, "Remove Charles Street").click();
+    expect(await camera(page)).toEqual([]);
+  });
+
+  test("a new pin comes once the line has set off to it, one that goes fades, and the others keep theirs", async ({ page }) => {
+    await editing(page);
+    await page.evaluate(() => { for (const el of document.querySelectorAll(".map-panel .pin")) el.mine = true; });
+    const goes = await frames(page, beads, () => button(page, "Remove Louisburg Square").click(), 600), fading = bead(goes, "Louisburg Square", true).map(pin => pin.seen);
+    expect(fading.length, "it stays for a moment").toBeGreaterThan(2);
+    oneWay(fading, .01);
+    expect(goes.at(-1).pins).toHaveLength(3);
+    joins(bead(await frames(page, beads, () => button(page, "Undo").click(), 700), "Louisburg Square"));
+    expect(await page.locator(".map-panel .pin").evaluateAll(all => all.filter(el => el.mine).length)).toBe(3);
+  });
+
+  test("Modify, Cancel and Save leave the walk's pins as they are: the same ones, each with its own picture", async ({ page }) => {
+    await ready(page, "/?walk=esplanade-sunset-loop"); // a bridge and a stage, which their names don't tell
+    await page.evaluate(() => { for (const pin of document.querySelectorAll(".map-panel .pin")) pin.mine = pin.querySelector("img").getAttribute("src"); });
+    const kept = () => [...document.querySelectorAll(".map-panel .pin")].map(pin => pin.mine === pin.querySelector("img").getAttribute("src")).join();
+    for (const name of ["Modify", "Cancel", "Modify"]) expect(steps(await frames(page, kept, () => button(page, name).click(), 500)), name).toEqual(["true,true,true,true"]);
+    await button(page, "Remove Public Garden").click();
+    await button(page, "Save walk").click();
+    await expect(button(page, "Start walk")).toBeVisible();
+    await expect.poll(() => page.evaluate(`(${kept})()`), "the fourth fades").toBe("true,true,true");
+  });
+
+  test("saved, the walk draws its real path over the dashes, once; with Less motion it's simply there", async ({ page }) => {
+    await editing(page);
+    await button(page, "Move Louisburg Square up").click();
+    await page.waitForTimeout(500);
+    const seen = await frames(page, penned, () => button(page, "Save walk").click(), 1800), { stops } = await page.evaluate(`(${strung})()`);
+    drawsOnce(seen, Object.values(stops));
+    const whole = seen => { // from its first frame on
+      expect(new Set(seen.filter(({ line }) => line.length).map(({ line }) => Math.round(lengthOf(line)))).size).toBe(1);
+      return shownAs(seen);
+    };
+    for (let i = 0; i < 2; i++) { // looked at again, it's simply there
+      expect(whole(await frames(page, penned, () => button(page, "Modify").click(), 500))).toEqual(["line", "dashes"]);
+      expect(whole(await frames(page, penned, () => button(page, "Cancel").click(), 700))).toEqual(["dashes", "line"]);
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await button(page, "Modify").click();
+    await button(page, "Move Louisburg Square down").click();
+    expect(whole(await frames(page, penned, () => button(page, "Save walk").click(), 900))).toEqual(["dashes", "line"]);
+  });
+
+  // The line begins on the list, with the places you plan around.
+  const NORTH = "Old North Church", PASTRY = "Modern Pastry"; // round the corner from each other: the map has no need to move
+  test("a second place you choose: the line runs to it from the first, and pulls back when you take it out; no line is made or taken away for it", async ({ page }) => {
+    await ready(page, "/");
+    await plan(page, NORTH);
+    const row = await found(page, PASTRY, SECOND), comes = (await frames(page, both(strung, beads), () => row.click(), 1200)).filter(({ line }) => line.length > 1);
+    const long = comes.map(({ line }) => lengthOf(line));
+    expect(long[0], "it sets off at the first").toBeLessThan(long.at(-1) / 4);
+    expect(shapes(comes).length).toBeGreaterThan(5);
+    oneWay(long, .5);
+    onTheLine(comes, [NORTH]);
+    joins(bead(comes, PASTRY));
+    expect(steps(bead(comes, NORTH).map(({ n, seen }) => `${n} ${seen}`))).toEqual(["1 1"]);
+    await lines(page);
+    await camera(page);
+    const goes = await frames(page, both(strung, beads), () => button(page, `Remove ${PASTRY}`).click(), 900), back = goes.map(({ line }) => lengthOf(line));
+    expect(shapes(goes).length).toBeGreaterThan(5);
+    oneWay(back, .5);
+    expect(back.at(-1)).toBe(0);
+    expect(bead(goes, PASTRY, true).length, "its pin fades").toBeGreaterThan(2);
+    expect([await lines(page), await camera(page)]).toEqual([[], []]);
+  });
+
+  test("the first place you choose is a 1 whose pin comes up where it stands", async ({ page }) => {
+    await ready(page, "/");
+    const row = await found(page, NORTH), its = bead(await frames(page, beads, () => row.click(), 900), NORTH).map(pin => pin.seen);
+    expect(steps(its).length, "it comes up").toBeGreaterThan(3);
+    oneWay(its, .01);
+  });
+
+  for (const yours of [[NORTH], [NORTH, PASTRY]]) test(`a suggestion you choose runs out from your ${yours.length > 1 ? "two places, over their dashes" : "place"}, once; the map goes there in one view`, async ({ page }) => {
+    await ready(page, "/");
+    for (const [i, name] of yours.entries()) await plan(page, name, i ? SECOND : undefined);
+    await page.evaluate(() => { for (const pin of document.querySelectorAll(".map-panel .pin")) pin.mine = true; });
+    await camera(page);
+    const seen = await opened(page, () => suggestion(page).click());
+    runsOut(seen, yours);
+    const { stops } = seen.at(-1);
+    for (const { line, dashes } of seen) for (const name of yours.length > 1 ? yours : []) expect(Math.min(...[line, dashes].filter(part => part.length).map(part => offLine(stops[name], part))), `no gap at ${name}`).toBeLessThan(25);
+    for (const i of yours.keys()) expect(await pin(page, i + 1).evaluate(el => el.mine), "the same pin").toBe(true);
+    expect(steps(await camera(page))).toEqual([expect.stringMatching(/^fitBounds/)]);
+  });
+
+  test("any other walk you open is simply there, whatever you had chosen", async ({ page }) => {
+    await ready(page, "/");
+    const seen = (await opened(page, () => page.locator(".route-card").first().click())).filter(({ line, pins }) => line.length && pins.length);
+    expect(new Set(seen.map(({ line }) => Math.round(lengthOf(line)))).size).toBe(1);
+    for (const { pins } of seen) expect(pins.every(pin => pin.seen === 1)).toBe(true);
+  });
+
+  test("nothing of the line takes a tap while you plan: the places under it can be chosen", async ({ page }) => {
+    await editing(page);
+    expect(await page.evaluate(() => [...document.querySelectorAll(".map-panel polyline")].filter(line => getComputedStyle(line).pointerEvents !== "none").length)).toBe(0);
+  });
+
+  test("a heart and the night change the walks' lines, and make none", async ({ page }) => {
+    await ready(page, "/?walk=acorn-street-photo-walk");
+    await page.evaluate(() => { window.__map.calls.length = 0; });
+    await page.locator(".heart-button").first().click();
+    await page.waitForTimeout(300);
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    await page.waitForTimeout(300);
+    expect(await lines(page)).toEqual([]);
+  });
+});
+
 test("a message on the map shows above a place's card, not under it", async ({ page }) => {
   await ready(page, WALK);
   await tap(pin(page, 1));
@@ -816,5 +980,15 @@ test.describe("on a computer", () => {
     await expect(card(page)).toHaveCount(0);
     await expect(pin(page, 2)).toBeFocused();
     expect(await asks(page, 300)).toEqual([]);
+  });
+});
+
+test.describe("on a wide screen, where the tabs stand at the map's foot", () => {
+  test.use({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false });
+  test("a walk opened: nothing lies over a stop", async ({ page }) => {
+    await ready(page, "/?walk=eastie-skyline-loop");
+    await still(page);
+    expect(await page.locator(".map-panel button.pin").count()).toBeGreaterThan(2);
+    expect(await partlyCovered(page)).toEqual([]);
   });
 });

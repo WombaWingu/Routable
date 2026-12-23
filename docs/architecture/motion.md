@@ -12,9 +12,9 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 | `slide(els, change)` | Runs `change`, then lets each of `els` travel from where it stood to where it stands now: what's below a panel makes room or closes up. With `flushSync`, `change` can be a state |
 | `Count` in `app/count.jsx` | A line with numbers in it: only those that changed cross. `--at` says what the old and the new one share, the start of the slot or its middle |
 | `release(y, v, up, low)` | Where a sheet goes when a finger lets it go (`to`), how long that takes (`ms`), and the share of the way it has gone at each moment (`at`): it sets off at the finger's speed |
-| `drawn(time)`, `reaches(share)` | The thread's curve for a line drawn frame by frame, and when it gets to a stop |
+| `drawn(time)`, `reaches(share)` | The thread's curve for a line drawn frame by frame, and when it gets to a stop ("The walk's line", below) |
 | `drawer(time)` | The same for something that goes somewhere and that only a script can move: our own map under a card |
-| `FlipList` | Rows that slide to their new places. With `as="div"` it holds several lists, and a row can travel from one to another (friend requests) |
+| `FlipList` | Rows that slide to their new places when `order` changes, with everything that stands round the list. A row that goes fades where it stood, one that joins rises and glows once, and `lead` (the one you moved) passes over the others. With `as="div"` it holds several lists, and a row can travel from one to another (friend requests) |
 | `restsAt(el)`, `shifted(el)` | Where something will rest, asked while it's still moving; how far down it is moved at this moment |
 | `leave(el, then)`, `stay(el)` | `leave` plays a thing's way out (its `.is-leaving` styles), then does the rest. `stay` calls it back: it turns round where it is. `leave` waits for the element's own animations, not for its children's. It shows each of its transitions by a script's copy: Safari can end the transition itself half-way (rule 22) |
 | `heedSwipe(event)`, `swiped()` | On an iPhone a swipe back slides the page itself, and the event says so (`hasUAVisualTransition`: true for a swipe, false for the Back button, seen in Safari 27.3 in the simulator). `onPop` notes it, and for a third of a second whatever would move is simply there: ask `swiped()` before anything that plays on the way back or forward. The one blank frame at the end of the slide is Safari's; an empty page has it too |
@@ -58,6 +58,9 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 26. **A stretch of a walk is framed once,** for the turns as tall as they'll be (`TURNS_FOOT`). When its directions come, the turns grow or a message shows, the map moves only if one of them now covers part of the stretch (`allClear` in `app/map-math.js`). It used to jump three or four times on every leg.
 27. **A frame can fall between two pieces of React's work.** On a busy phone it comes after a page was taken off and before its clean-up ran, or between an effect that sets state and the drawing that follows. So a timer or an observer first looks whether its element is still there, and whoever hands the focus on asks where it is in the layout effect of that same drawing, never in an earlier effect. Slowing the processor six times brings such faults out (`Emulation.setCPUThrottlingRate`).
 28. **What is only a picture any more is never a place for the focus.** What folds away stays on the page for a moment, `inert`, with buttons in it. Whoever looks for "the first button" leaves those out (`ConfirmStep`).
+29. **An element that's used again has no entrance.** `@starting-style` plays only for one that's new, and React keeps the same `<p>` while its words change. A line that has to come in gets a `key` of its own; one whose change a screen reader should hear keeps it.
+30. **React puts some rows into the page anew when their order changes,** and a transition in the stylesheet doesn't run for those. What fades in a row that has moved is faded by script.
+31. **Whoever answers late asks first whether it's still wanted:** Google about a place, the phone about where you are. By then you may have picked something else (`chosenNow` in `app/page.jsx`).
 
 ## Places on the map
 
@@ -69,8 +72,9 @@ On a phone a place's card (`app/place-profile.jsx`) stands beside the map, up to
 | `closer` | The card's own way out, for whoever has to close it: the bare map, a walk tapped on the map, a stop without a card |
 | `cardBeside()` in `app/map-math.js` | The card while it stands beside the map, and nothing once it's leaving. Both maps and the lift ask it |
 | `roomFor(place, view, others)` in `app/map-math.js` | How far the map has to go. As the card comes it makes room for the walk's pins, once and all together, if they still fit. After that it only moves for a place that's covered or out of sight. It sets off 50 ms after the card; with Less motion both are there at once |
-| `anchors`, `placeFocus` in `app/page.jsx` | The places you plan around, on the list. They are the walk's own numbered pins, on both maps, and stay the same pins once they're a walk. As you choose one the map goes there, once, unless you can see it already (zoom 15 or closer), and it wears the ring. Taking it out, closing a card, coming back to the list or a window of another size moves nothing |
+| `anchors`, `placeFocus` in `app/page.jsx` | The places you plan around, on the list. They are the walk's own numbered pins, on both maps, joined by its line, and stay the same pins once they're a walk. As you choose one the map goes there, once, unless you can see it already (zoom 15 or closer), and it wears the ring. Taking it out, closing a card, coming back to the list or a window of another size moves nothing |
 | `sheetEdge()` in `app/map-math.js` | Where the sheet's upper edge will stand over the map, also while it's pulled up over it. A walk is framed for that, never for the strip that happens to be left |
+| `covered(width)` in `app/map-math.js` | What always lies over the map: the sheet's strip on a phone; on a wide screen the list at the left and the tabs at the foot. A walk used to be framed with one of its stops half under the tabs |
 | `keep(drawn, wanted, make)` in `app/google-boston-map.jsx` | Markers by a key. The same place keeps its marker, so its ring, its press and the focus live through a new list |
 | `drawCurtain(opens, y)`, `dropCurtain()` in `app/page.jsx` | From a row to the map: the sheet's edge goes down like a curtain, behind the card and on to the window's foot, and the list on it stays where it is. The page isn't scrolled. The curtain stays open while the card is up, and closing the card draws it up again; from another place on the map you stay at the map, and it's dropped. Whatever else needs the sheet drops it first |
 | `lift(glide)` in `app/page.jsx` | What stands along the map's foot (our buttons, Google's name and credits, a message) is never covered: it rides with the sheet, and with the card |
@@ -108,6 +112,29 @@ What each of these got wrong once:
 - **What is folded away is hidden** (`visibility`, by the names of its parts), or the keyboard would walk through it. That happens as it lands, never on the way.
 - **The compass asks once.** An iPhone doesn't say whether it may be used; no reading for a second means it has to ask. The next leg starts from that answer (`learnt` in `app/compass-dial.jsx`), so its turns don't grow a second after they came.
 
+## The walk's line
+
+What you're planning is joined by dashes: on the list from the second place you choose, in the editor from the start. **The line is a string and the stops are its beads.** Whatever you change, the line goes from the shape it has on the screen to the new one, and every stop that stays is on it all the way. Once it's a walk, its real path draws itself over the dashes, which give way ahead of it.
+
+| Where | What it does |
+|---|---|
+| `restring(shape, stops, moved)` in `lib/thread.mjs` | The line's shape after any share of the way. A stop that joins starts at the nearest spot on the line and pulls it out; one that goes lets it pull straight; one that's moved does both. `shape` is what is drawn now, old bends and all, so a change can cut into another at any moment |
+| `drawOver(walk, joined)`, `stopShares(walk)` in `lib/thread.mjs` | For a walk that's real now: what is there of its path and what is left of the dashes, and how far the line has got at each stop |
+| `useThread(plan, walk, made, draw)` in `app/use-thread.js` | Plays both and tells the map what to draw in every frame. `plan` is the walk you're changing or the places you've chosen on the list. `made` is the walk that has just come of it (`justMade` in `app/page.jsx`): with `joined`, how many of its stops the dashes joined, it runs out from your places in 340 ms; saved, it takes 900. On a phone with the list pulled up it waits until the map shows |
+| `joining(...)`, `joinPin(pin, at)` in `app/use-thread.js` | When each new pin comes up: with the line's end, or by the time the path gets there |
+| `stopKeys(stops)`, `framesDraft(...)` in `app/map-math.js` | A name for each pin that goes with its place, so it stays the same pin; and whether the map has to go and frame the walk you're changing: as you open it, then only for a stop you've added that's out of sight |
+| `changeDraft(next, message, stop)` in `app/page.jsx` | Every change in the editor. `stop` is the one it was about: the line lets go of that one, and its row passes over the others. A friend's change has none |
+| `startDrag` in `app/plan-editor.jsx` | The stop is under your finger to the pixel, the others make room as it passes them, and the numbers change with them. The map hears of it when you let go |
+| `routeLine`, `keep` in `app/google-boston-map.jsx` | Lines and pins that stay the same ones. A heart or the night only dresses them anew |
+
+What each of these got wrong once:
+
+- **Every edit made another walk.** The draft was named after its stops, so each change took all lines and pins off the map, made them anew and framed the walk again. It keeps one name from Modify to Save.
+- **A new pin came up whenever it was put on the map,** and one that was out of sight then popped in long after its line. What a new pin does is settled by the change, as a time for each.
+- **A place lost its kind on the way into the editor,** and Longfellow Bridge its bridge, for good once it was saved. `primaryType` goes wherever a stop goes.
+- **Near the end of the page the browser pulls everything down** when a row goes, and only the rows glided. Now all of it does.
+- **A place you pick is there at once,** with its number, while Google is still asked where it is (`looking` in `app/page.jsx`: a start without a `point`). It takes the search results' place without a glide. "Looking…" speaks up after 280 ms and keeps the room for the answer, so nothing jumps when that comes. "Recent" used to flash up as the search emptied, just while the page worked out where to go, and the heading landed above the screen's edge.
+
 ## How it's tested
 
 `e2e/frames.mjs` reads what's on the screen in every painted frame, at its very end: after layout and the app's own observers, just before it's painted. It taps where things stand. A click made by script hid two faults, and a test that only looks at the end sees none of them. Lengths aren't measured, because a busy machine stretches them; the tokens are.
@@ -118,4 +145,6 @@ The suite pins only the date (`pinDate` in `e2e/test.mjs`). Playwright's own clo
 
 Playwright's browser isn't Safari. `likeSafari(page)` makes a tap leave the focus where an iPhone leaves it, and `addressBar(page)` folds and opens a bar (`svh` stays, the window's height changes). Both copy what was seen in Safari in the simulator, iOS 27.3. With requests intercepted the browser's caches are off, so a second copy of a photo is asked for again in a test and not in the app.
 
-Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `carry.social`, `sheets`, `place-card`, `live-map`, `me` (nothing moves; a neighborhood and its picture; the focus on an iPhone), `craft`, `off-route`; `lib/design-rules`, `motion-choice`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.
+For the line `strung` reads the dashes and the pins in every frame, `offLine` says how far a stop is from the line at its worst, and `beads` when each pin comes and goes. `lib/thread.test.mjs` does the same for the arithmetic with walks and changes made up at random.
+
+Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `carry.social`, `sheets`, `place-card`, `live-map`, `thread`, `editor`, `places`, `me` (nothing moves; a neighborhood and its picture; the focus on an iPhone), `craft`, `off-route`; `lib/design-rules`, `motion-choice`, `thread`, `map-math`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.

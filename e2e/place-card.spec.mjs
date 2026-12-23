@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "./test.mjs";
-import { addressBar, asked, bareMap, bring, button, card, cardAt, edgeAt, finger, frames, likeSafari, list, mapAt, nameOf, oneWay, pin, ringOff, slowly, steps, still, tap, title, up, walk } from "./frames.mjs";
+import { addressBar, asked, bareMap, bring, button, card, cardAt, edgeAt, finger, frames, likeSafari, list, mapAt, nameOf, oneWay, pin, plan, ringOff, SECOND, slowly, steps, still, tap, title, up, walk } from "./frames.mjs";
 
 // The place card beside the map (docs/architecture/motion.md › Places on the map): on a phone the map stays in use while a
 // place's card is up, so going from place to place is one tap each. The live map's side of it is in live-map.spec.mjs.
@@ -688,19 +688,6 @@ test.describe("on a small phone", () => {
 });
 
 // ---------- the places you plan around (Pick a place, Add a place you already know) ----------
-/** Picks a place in the search, as the start or as the second place. */
-async function plan(page, name, ask = "Pick a place") {
-  await bring(button(page, ask));
-  await button(page, ask).click();
-  await page.locator("input[type=search]").first().fill(name);
-  const row = page.locator(".place-results button", { hasText: name }).first();
-  await expect(row).toBeVisible({ timeout: 10000 });
-  await bring(row);
-  await row.click();
-  await expect(pin(page, ask === "Pick a place" ? 1 : 2)).toBeAttached();
-  await still(page);
-}
-const SECOND = "Add a place you already know";
 /** Where our own map is, by its first tile. */
 const tileAt = () => { const tile = document.querySelector(".map-panel .tile"); return [tile.getAttribute("src"), tile.style.left, tile.style.top].join(" "); };
 

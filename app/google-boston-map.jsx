@@ -14,9 +14,9 @@ import { fetchPlaceType } from "../lib/place-profile.mjs";
 import { useResolvedTheme } from "./theme";
 import { useNavigationCamera } from "./use-navigation-camera";
 import { navMapId } from "../lib/features.mjs";
-import { partOfPath } from "../lib/part-of-path.mjs";
-import { allClear, anyInView, cardBeside, covered, FILTERS_DONE, filtering, messageTop, roomFor, roomWithCard, screenOf, sheetEdge, TURNS_FOOT, WALK_CARD, walkCard, zoomAt, NONE } from "./map-math";
-import { leave, reducedMotion, restsAt } from "./motion";
+import { isDraft, joining, joinPin, useThread } from "./use-thread";
+import { allClear, anyInView, cardBeside, covered, FILTERS_DONE, filtering, framesDraft, messageTop, roomFor, roomWithCard, screenOf, sheetEdge, stopKeys, TURNS_FOOT, WALK_CARD, walkCard, zoomAt, NONE } from "./map-math";
+import { DUR, ghost, leave, move, reducedMotion, restsAt } from "./motion";
 
 // Google's logo and "Map data" line, drawn by its SDK on the map's bottom edge. app/page.jsx keeps them above the sheet.
 export const GOOGLE_CREDITS = '.gm-style .gm-style-cc, .gm-style a[href*="maps.google.com/maps"]';
@@ -53,6 +53,7 @@ function nearDowntown(walk) {
   return km <= CORE_KM;
 }
 
+const WIDE = { top: 100, left: 450, right: 80, bottom: 112 }; // a wide screen's margins: right of the list, and above the tabs at the map's foot
 function fitWalks({ map, maps }, walks) {
   let visible = walks.filter(walk => walk?.path?.length);
   if (!visible.length || cardBeside()) return; // beside a place's card the map is yours
@@ -74,7 +75,7 @@ function fitWalks({ map, maps }, walks) {
     return;
   }
   const wide = map.getDiv().clientWidth >= 900;
-  map.fitBounds(bounds, wide ? { top: 100, left: 450, right: 80, bottom: 60 }
+  map.fitBounds(bounds, wide ? WIDE
     : { top: 120, left: 40, right: 70, bottom: bottomInset(map, 120) });
   // On a phone downtown is wider than the screen (MIT to East Boston): stay at city level, centered on it.
   if (browsing) maps.event.addListenerOnce(map, "idle", () => { if (map.getZoom() < BROWSE_MIN_ZOOM) map.setZoom(BROWSE_MIN_ZOOM); });
@@ -115,8 +116,8 @@ function bannerInset(map, least = 0) {
 
 // Whether a stretch that has been framed still shows, clear of the turns, the sheet and a message.
 function stillClear({ map }, points) {
-  const view = viewOf(map), { left } = covered(view.width);
-  return allClear(points.map(screenOf(view)), { left, width: view.width, top: bannerInset(map) - 16, bottom: view.height - (left ? 0 : sheetInset(map)) });
+  const view = viewOf(map), { left, bottom } = covered(view.width);
+  return allClear(points.map(screenOf(view)), { left, width: view.width, top: bannerInset(map) - 16, bottom: view.height - (left ? bottom : sheetInset(map)) });
 }
 
 const aimed = ({ center: [lat, lng], zoom }) => ({ center: { lat, lng }, zoom }); // a view, as Google takes it
@@ -155,7 +156,7 @@ function fitPoints({ map, maps }, points, padding) {
   const wide = map.getDiv().clientWidth >= 900;
   // Never fit closer than street level: past zoom 17 the map fills with house numbers you can't read while walking.
   map.setOptions({ maxZoom: 17 });
-  map.fitBounds(bounds, padding ?? (wide ? { top: 100, left: 450, right: 80, bottom: 60 } : phonePadding(map)));
+  map.fitBounds(bounds, padding ?? (wide ? WIDE : phonePadding(map)));
   maps.event.addListenerOnce(map, "idle", () => map.setOptions({ maxZoom: 20 })); // pinch-zoom stays free
 }
 
@@ -294,10 +295,13 @@ function stopPin(context, stop, zIndex, open) {
 }
 
 // Its picture (lib/map-style.mjs): its category icon (fork and knife, tree, …) with a number badge, green with a check once
-// you've done it. It stands with the middle of its circle on the spot.
-function dressPin(pin, label, { url, width, height, anchor }) {
+// you've done it. It stands with the middle of its circle on the spot. `cross`: the old picture, with its number, fades over the new one.
+function dressPin(pin, label, { url, width, height, anchor }, cross) {
   const el = pin.div.firstElementChild, img = el.firstElementChild;
-  if (img.getAttribute("src") !== url) Object.assign(img, { src: url, width, height });
+  if (img.getAttribute("src") !== url) {
+    if (cross && img.getAttribute("src")) ghost(img);
+    Object.assign(img, { src: url, width, height });
+  }
   el.style.setProperty("--x", `${anchor[0]}px`);
   el.style.setProperty("--y", `${anchor[1]}px`);
   if (el.tagName === "BUTTON") el.setAttribute("aria-label", label);
@@ -331,9 +335,14 @@ const PHOTO_ZOOM = 16; // one level out from 17 shows twice the area
 const PHOTO_MIN_USERS = 1;
 
 /** What's wanted on the map, by key: the markers that stay are the same ones, so one that has the focus, or its ring, keeps it. */
-function keep(drawn, wanted, make) {
-  for (const [key, marker] of drawn) if (!wanted.has(key)) { marker.setMap(null); drawn.delete(key); }
-  for (const [key, item] of wanted) if (!drawn.has(key)) drawn.set(key, make(item));
+function keep(drawn, wanted, make, end = marker => marker.setMap(null)) {
+  for (const [key, marker] of drawn) if (!wanted.has(key)) { end(marker); drawn.delete(key); }
+  for (const [key, item] of wanted) if (!drawn.has(key)) drawn.set(key, make(item, key));
+}
+/** A stop taken off what you're planning: its pin and its name are out of reach at once, and fade. */
+function fadeOff(marker) {
+  marker.div.inert = true;
+  move(marker.div, { opacity: 0 }, { ms: DUR.answer, ease: "ease" }).then(() => marker.setMap(null));
 }
 
 // A card above a popular stop's marker: its name. Tapping it opens the place, where its photos are. (No photos here:
@@ -359,35 +368,54 @@ function nearestIndex(path, point) {
   return best;
 }
 
-// Two lines per route: a white casing under the colored line. The open walk is at full strength, others dimmed.
-// Popular walks glow: a faint halo in their own line color under the casing, and they stay at full strength.
-// The editor's draft (straight lines between stops) is a dashed, lighter line.
-function drawRoute(maps, map, path, { active, draft, popular, favorite, completed }, palette = ROUTE_THEME) {
+// How a walk's line looks, from the ground up: a popular one's faint halos in its own colour, its pale casing, the line. The open walk is
+// at full strength, others dimmed. A walk that's being planned is dashes, a little lighter: not final yet.
+function routeLooks({ active, draft, popular, favorite, completed }, palette) {
   const { casing, dimOpacity, draftOpacity, popularWeightBoost } = palette;
-  const boost = popular && !draft ? popularWeightBoost : 0;
-  const lineWeight = palette.lineWeight + boost;
-  const casingWeight = palette.casingWeight + boost;
+  const boost = popular ? popularWeightBoost : 0, lineWeight = palette.lineWeight + boost, casingWeight = palette.casingWeight + boost;
   // walks you've finished are green (the walked green), hearted ones rose; both stand out at full strength
-  const line = completed && !draft ? palette.walked : favorite ? palette.favorite : palette.line;
+  const line = completed ? palette.walked : favorite ? palette.favorite : palette.line;
   const opacity = draft ? draftOpacity : active || popular || favorite || completed ? 1 : dimOpacity;
-  const z = active ? 20 : completed ? 16 : favorite ? 14 : popular ? 10 : 4;
-  const halos = boost ? POPULAR_ROUTE_HALOS.map(({ extraWeight, opacity }) => new maps.Polyline({
-    map, path, strokeColor: line, strokeOpacity: opacity, strokeWeight: casingWeight + extraWeight, clickable: false, zIndex: z,
-  })) : [];
-  const under = new maps.Polyline({ map, path, strokeColor: casing, strokeOpacity: opacity, strokeWeight: casingWeight, clickable: false, zIndex: z + 1 });
-  const over = draft
-    ? new maps.Polyline({
-        map, path, strokeOpacity: 0, clickable: false, zIndex: z + 2,
-        icons: [{ icon: { path: "M 0,-1 0,1", strokeColor: line, strokeOpacity: opacity, strokeWeight: lineWeight, scale: 2 }, offset: "0", repeat: "10px" }],
-      })
-    : new maps.Polyline({ map, path, strokeColor: line, strokeOpacity: opacity, strokeWeight: lineWeight, clickable: false, zIndex: z + 2 });
-  return [...halos, under, over];
+  const z = active ? 20 : draft ? 17 : completed ? 16 : favorite ? 14 : popular ? 10 : 4;
+  return [
+    ...(popular ? POPULAR_ROUTE_HALOS : []).map(({ extraWeight, opacity }) => ({ strokeColor: line, strokeOpacity: opacity, strokeWeight: casingWeight + extraWeight, zIndex: z })),
+    { strokeColor: casing, strokeOpacity: opacity, strokeWeight: casingWeight, zIndex: z + 1 },
+    draft ? { strokeOpacity: 0, zIndex: z + 2, icons: [{ icon: { path: "M 0,-1 0,1", strokeColor: line, strokeOpacity: opacity, strokeWeight: lineWeight, scale: 2 }, offset: "0", repeat: "10px" }] }
+      : { strokeColor: line, strokeOpacity: opacity, strokeWeight: lineWeight, zIndex: z + 2 },
+  ];
 }
 
-const DRAW_MS = 1100; // as the finish card's drawing (app/styles.css › .walk-drawing)
+// A walk's line on the map. It stays the same one whatever changes about it: how it looks, its path, the walks around it. Over it
+// lies a wide one you can't see, for a finger to open the walk (`open`).
+function routeLine({ map, maps }, open) {
+  const layers = [], hit = open && new maps.Polyline({ map, strokeColor: "#000000", strokeOpacity: .01, strokeWeight: 24, clickable: true, cursor: "pointer" });
+  const tap = hit?.addListener("click", open);
+  let path = [], dressed = "";
+  return {
+    setPath(points) {
+      path = points.map(mapPoint);
+      for (const line of layers) line.setPath(path);
+      hit?.setPath(path);
+    },
+    dress(looks, active = false) {
+      const key = JSON.stringify(looks);
+      if (key === dressed) return;
+      dressed = key;
+      looks.forEach((look, i) => { if (layers[i]) layers[i].setOptions(look); else layers.push(new maps.Polyline({ map, path, clickable: false, ...look })); });
+      for (const line of layers.splice(looks.length)) line.setMap(null);
+      hit?.setOptions({ zIndex: active ? 24 : 8 });
+    },
+    remove() {
+      for (const line of layers) line.setMap(null);
+      hit?.setMap(null);
+      tap?.remove();
+    },
+  };
+}
 
 export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, focusOf = null, marked = null, anchors = NONE, cardFor = null, picking = false, doneStops = 0, skippedStops = [], popularIds, favoriteIds, completedIds, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null, justMade = null }) {
   const container = useRef(null);
+  const draft = isDraft(walk) ? walk : null; // the walk you're changing
   const theme = useResolvedTheme();
   const palette = routeTheme(theme);
   const browseView = useRef(null);
@@ -499,7 +527,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const walksRef = useRef(walks);
   walksRef.current = walks;
   const focusRef = useRef(focusPath); // during a walk the frame is the stretch or the stop, not every walk
-  focusRef.current = focusPath;
+  focusRef.current = draft?.path ?? focusPath;
   const pickingRef = useRef(picking), focusOfRef = useRef(focusOf);
   pickingRef.current = picking;
   focusOfRef.current = focusOf;
@@ -529,9 +557,10 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const focused = Boolean(activeWalkId) && !picking;
   // Level of detail: zoomed out, popular walks show only their glowing lines; from street level, all their stops.
   const cityView = zoom < POPULAR_STOPS_ZOOM;
-  const overviewStops = useMemo(() => focused || walk.stops.length || cityView ? [] : popularMapStops(walks, popularIds),
-    [focused, walk.stops.length, walks, popularIds, cityView]);
-  const numbered = walk.stops.length ? walk.stops : anchors; // on the list: the places you plan around
+  const overviewStops = useMemo(() => focused || draft || walk.stops.length || cityView ? [] : popularMapStops(walks, popularIds),
+    [focused, draft, walk.stops.length, walks, popularIds, cityView]);
+  const numbered = draft || walk.stops.length ? walk.stops : anchors; // on the list: the places you plan around
+  const planned = useMemo(() => draft ?? (numbered === anchors ? { id: "anchors", stops: anchors } : null), [draft, numbered, anchors]);
   const pinned = useMemo(() => new Set([...overviewStops.map(({ stop }) => stop.placeId), ...numbered.map(stop => stop.placeId)]), [overviewStops, numbered]); // these have a pin
   // Stops that can get a photo card while browsing: every stop with a Google place on any route that at least one person
   // have completed (not only the few highlighted as popular), once per place.
@@ -699,8 +728,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   // The map makes room for a place that the card covers or that's out of sight (roomFor, map-math.js): never further than it has
   // to, and never while it follows you. Google glides a panBy by itself, and a finger takes the map from it at once.
   function makeRoom([x, y], others = []) {
-    const { map } = context, view = viewOf(map), { left = 0 } = covered(view.width); // wide screens: the list stands at the left
-    const [right, down] = roomFor([x - left, y], { width: view.width - left, edge: cardEdge(map) ?? view.height - (left ? 0 : sheetInset(map, walkCard.edge ?? restsAt(document.querySelector(".bottom-sheet")))) }, others); // where the sheet is now: the keyboard is on that place
+    const { map } = context, view = viewOf(map), { left = 0, bottom } = covered(view.width); // wide screens: the list stands at the left
+    const [right, down] = roomFor([x - left, y], { width: view.width - left, edge: cardEdge(map) ?? view.height - (left ? bottom : sheetInset(map, walkCard.edge ?? restsAt(document.querySelector(".bottom-sheet")))) }, others); // where the sheet is now: the keyboard is on that place
     go(right, down);
   }
   function go(right, down) {
@@ -855,6 +884,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   }, [context, visiblePlaces, zoom, topNames, focused, ourTopNames]);
 
   // City and neighborhood names in the app's font (CSS shows each set at its zoom levels).
+  const sortNames = useRef(null); // the map holds still while you change a walk: its new pin asks for this itself
   useEffect(() => {
     if (!context) return;
     // in priority order: cities, then neighborhoods, then water and other features
@@ -863,19 +893,21 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       ...NEIGHBORHOODS.map(hood => textLabel(context, { point: hood.point, text: hood.name, className: "hood-label" })),
       ...FEATURES.map(feature => textLabel(context, { point: feature.point, text: feature.name, className: `feature-label ${feature.kind}-label` })),
     ];
-    // Names that would overlap one already shown, or a stop of the walk with the ring it can have, wait for a closer zoom
-    // (zoom 13 has more of them than fit).
+    // Names that would overlap one already shown, or a stop of the walk (with the ring it can have) or its name, wait for a closer
+    // zoom (zoom 13 has more of them than fit).
     const overlaps = (a, b) => a.left < b.right + 6 && a.right + 6 > b.left && a.top < b.bottom + 4 && a.bottom + 4 > b.top;
     let frame = 0;
     const declutter = () => {
-      const taken = [...pins.current.values()].map(pin => pin.div.getBoundingClientRect()).map(({ x, y }) => ({ left: x - 24, right: x + 24, top: y - 24, bottom: y + 24 }));
+      const taken = [...pins.current.values()].map(pin => pin.div.getBoundingClientRect()).map(({ x, y }) => ({ left: x - 24, right: x + 24, top: y - 24, bottom: y + 24 }))
+        .concat([...pinNames.current.values()].map(name => name.div.firstElementChild.getBoundingClientRect()).filter(box => box.width)); // no width: too far out for them
       for (const [text, box] of labels.map(label => label.div.firstElementChild).map(text => [text, text.getBoundingClientRect()])) {
         const shown = box.width > 0, hidden = shown && taken.some(other => overlaps(box, other)); // some aren't shown at this zoom
         text.classList.toggle("area-hidden", hidden);
         if (shown && !hidden) taken.push(box);
       }
     };
-    const idle = context.map.addListener("idle", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(declutter); });
+    const again = sortNames.current = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(declutter); };
+    const idle = context.map.addListener("idle", again);
     return () => { cancelAnimationFrame(frame); idle.remove(); for (const label of labels) label.setMap(null); };
   }, [context]);
 
@@ -926,6 +958,17 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     return () => idle.remove();
   }, [context, listShown]);
 
+  // The walks' lines by walk and piece, and one string of dashes: what you're planning or, ahead of its real path, the walk you've just made of it.
+  const routes = useRef(new Map()), dashes = useRef(null), thread = useRef(null);
+  function string(now) {
+    const was = thread.current, route = routes.current.get(`${(now ?? was)?.id} 0`);
+    thread.current = now;
+    if (was?.id !== now?.id && !route) return; // it comes, or goes, together with the walk whose place it takes: the walks' effect, below
+    dashes.current?.setPath(now?.dashes ?? []);
+    route?.setPath(now?.line ?? route.piece);
+  }
+  useThread(planned, walk, justMade, string);
+  useEffect(() => () => { for (const route of [...routes.current.values(), ...(dashes.current ? [dashes.current] : [])]) route.remove(); }, []);
   const lastPalette = useRef(palette);
   const framed = useRef([]); // the walks the camera was last set for
   const settled = useRef(false); // the list's first walks have been framed
@@ -939,7 +982,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   }, [context, listShown]);
   useEffect(() => {
     if (!context) return;
-    const { map, maps } = context;
+    const { map } = context;
     // a theme switch only recolors: the camera, the open walk and the browse view stay where they are
     const recolorOnly = lastPalette.current !== palette;
     lastPalette.current = palette;
@@ -947,37 +990,24 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     const stayed = listShown && wasListed.current, cameBack = listShown && !wasListed.current; // from a walk, or from directions
     wasListed.current = listShown;
     // A walk with legs by T or bike has its walking pieces in `paths`; the ridden legs are drawn from their routes.
-    const lines = walks.flatMap(item => (item.paths ?? [item.path]).flatMap(piece => {
-      const path = piece.map(mapPoint);
-      if (!path.length) return [];
-      const active = item.id === activeWalkId;
-      const draft = String(item.id).startsWith("draft:");
-      const hit = new maps.Polyline({
-        map, path, strokeColor: "#000000", strokeOpacity: .01, strokeWeight: 24,
-        clickable: true, cursor: "pointer", zIndex: active ? 24 : 8,
-      });
-      const clickListener = hit.addListener("click", () => walkClick.current?.(item.id));
-      return [{ id: item.id, path: piece, drawn: drawRoute(maps, map, path, { active: active || draft, draft, popular: popularIds?.has(item.id), favorite: favoriteIds?.has(item.id), completed: completedIds?.has(item.id) }, palette), hit, clickListener }];
-    }));
-    // the walk you just made: its line draws itself once over its own pale casing, first stop to last. The time it was
-    // made decides how far it is, so anything redrawing the map meanwhile carries on instead of starting over.
-    let frame = 0;
-    const made = justMade && !reducedMotion() && lines.find(item => item.id === justMade.id);
-    if (made) {
-      const over = made.drawn.at(-1);
-      const step = () => {
-        const k = Math.min(1, Math.max(0, (performance.now() - justMade.at) / DRAW_MS));
-        over.setPath(partOfPath(made.path, k * k * (3 - 2 * k)).map(mapPoint));
-        if (k < 1) frame = requestAnimationFrame(step);
-      };
-      step();
+    const wanted = new Map(walks.filter(item => !isDraft(item)).flatMap(item => (item.paths ?? [item.path]).map((piece, i) => [`${item.id} ${i}`, { id: item.id, piece }])).filter(([, { piece }]) => piece.length));
+    for (const [key, route] of routes.current) if (!wanted.has(key)) { route.remove(); routes.current.delete(key); }
+    for (const [key, { id, piece }] of wanted) {
+      const route = routes.current.get(key) ?? routeLine(context, () => walkClick.current?.(id)), active = id === activeWalkId;
+      routes.current.set(key, route);
+      if (route.piece !== piece) route.setPath(route.piece = piece);
+      route.dress(routeLooks({ active, popular: popularIds?.has(id), favorite: favoriteIds?.has(id), completed: completedIds?.has(id) }, palette), active);
     }
+    if (thread.current) dashes.current ??= routeLine(context);
+    dashes.current?.dress(routeLooks({ draft: true }, palette));
+    string(thread.current);
     const last = framed.current, same = wasActive === activeWalkId && walks.length === last.length
       && walks.every((item, i) => item.id === last[i].id && item.path === last[i].path && item.paths === last[i].paths);
     framed.current = walks;
-    if (recolorOnly || same || (stayed && (anchors.length || (settled.current && (filtering() || anySeen(context, walks)))))) {
+    if (draft || recolorOnly || same || (stayed && (anchors.length || (settled.current && (filtering() || anySeen(context, walks)))))) {
       // keep the frame: a list that changed (filters, a search, friends' walks arriving) leaves the map where you left it
-      // for as long as it shows one of the walks; with places to plan around it goes to those (the focus, below), not to the walks from there
+      // for as long as it shows one of the walks; with places to plan around it goes to those (the focus, below), not to the walks from there.
+      // The walk you're changing has a rule of its own (below)
     } else if (cameBack && browseView.current) {
       map.setCenter(browseView.current.center);
       map.setZoom(browseView.current.zoom);
@@ -988,15 +1018,15 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       fitWalks(context, walks);
     }
     previousActiveWalk.current = activeWalkId;
-    return () => {
-      cancelAnimationFrame(frame);
-      for (const line of lines) {
-        for (const polyline of line.drawn) polyline.setMap(null);
-        line.hit?.setMap(null);
-        line.clickListener?.remove();
-      }
-    };
-  }, [context, walks, activeWalkId, popularIds, favoriteIds, completedIds, palette]); // eslint-disable-line react-hooks/exhaustive-deps -- justMade arrives with its walk
+  }, [context, walks, activeWalkId, popularIds, favoriteIds, completedIds, palette]); // eslint-disable-line react-hooks/exhaustive-deps
+  const looked = useRef(null);
+  useEffect(() => {
+    if (!draft) looked.current = null;
+    if (!context || !draft || picking) return;
+    const was = looked.current;
+    looked.current = draft;
+    if (framesDraft(was, draft, point => stillClear(context, [point]))) fitPoints(context, draft.path);
+  }, [context, draft, picking]);
 
   // The part of the open walk you've already walked, in green, from the first stop to the last one you reached.
   // shortcut: follows `walk.path` only; a walk drawn from several `paths` (T or bike legs) shows no green yet.
@@ -1103,25 +1133,25 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   // The numbered pins, one for each place, whatever changes around it: the open walk's stops or, on the list, the places you
   // plan around, which are the same pins once they're a walk. The chosen one is bigger, in its ring; the ones you've done turn
   // green with a check (a skipped one keeps its number).
+  const strung = useRef(null); // what you're planning, as it was drawn last: only a change moves its pins
   useEffect(() => {
     if (!context) return;
-    const wanted = new Map();
-    for (const stop of numbered) {
-      let key = `${stop.placeId ?? ""} ${stop.name} ${stop.point}`;
-      while (wanted.has(key)) key += " again"; // a walk can pass a place twice
-      wanted.set(key, stop);
-    }
-    keep(pins.current, wanted, stop => stopPin(context, stop, 30, stopClick.current));
-    keep(pinNames.current, wanted, stop => textLabel(context, { point: stop.point, text: stop.name, className: "stop-label", transform: "translate(18px,-50%)" }));
+    const keys = stopKeys(numbered), wanted = new Map(keys.map((key, i) => [key, numbered[i]])), real = justMade?.id === walk.id ? justMade : null;
+    const joins = planned || real ? joining(strung.current, keys, real, walk) : null, off = joins ? fadeOff : undefined;
+    strung.current = planned && keys;
+    const joined = (key, marker) => { joinPin(marker.div.firstElementChild, joins?.get(key)); return marker; };
+    keep(pins.current, wanted, (stop, key) => joined(key, stopPin(context, stop, 30, stopClick.current)), off);
+    keep(pinNames.current, wanted, (stop, key) => joined(key, textLabel(context, { point: stop.point, text: stop.name, className: "stop-label", transform: "translate(18px,-50%)" })), off);
     const order = () => inOrder([...wanted.keys()].map(key => pins.current.get(key)).filter(Boolean));
     [...wanted].forEach(([key, stop], index) => {
       const pin = pins.current.get(key), looks = { popular: popularIds?.has(walk.id), favorite: favoriteIds?.has(walk.id), completed: completedIds?.has(walk.id), theme };
       pin.open = () => numbered === anchors ? placeClick.current?.(stop.placeId, { name: stop.name, point: stop.point, primaryType: stop.primaryType }) : stopClick.current?.(index);
       pin.added = order;
-      dressPin(pin, `Stop ${index + 1}: ${stop.name}`, stopMarker(index + 1, { icon: placeIconFor(stop.primaryType, stop.name), done: index < doneStops && !skippedStops.includes(index), ...looks }));
+      dressPin(pin, `Stop ${index + 1}: ${stop.name}`, stopMarker(index + 1, { icon: placeIconFor(stop.primaryType, stop.name), done: index < doneStops && !skippedStops.includes(index), ...looks }), joins);
       for (const marker of [pin, pinNames.current.get(key)]) marker.choose(numbered === anchors ? stop.placeId === markedId : selected === index);
     });
     order();
+    if (joins) sortNames.current?.();
   }, [context, walk, numbered, markedId, selected, doneStops, skippedStops, popularIds, favoriteIds, completedIds, theme]);
 
   // Showing the live location and moving the camera are separate. Request one

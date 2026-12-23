@@ -185,12 +185,13 @@ function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
   </li>;
 }
 
-export function StartHere({ start, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
+// looking: a place you just picked has its number and its name already; Google is still being asked where it is.
+export function StartHere({ start, looking = false, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
   popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me", fit = null }) {
   const [slow, setSlow] = useState(false);
   // usage data: the walks offered from this start (Near me, Pick a place), whichever list shows, once per start and app
   // open; every one of them opens as a suggestion (review M2)
-  const box = useRef(null), offered = next ? thirds.length : routes.length || popular.length;
+  const box = useRef(null), offered = looking ? 0 : next ? thirds.length : routes.length || popular.length;
   const shownKey = `suggestions_shown:${surface}:${start?.placeId ?? start?.point}:${next?.placeId ?? ""}`;
   const shown = useOnScreen(box, via => analytics.trackOnce("suggestions_shown", { surface, count: Math.min(offered, 50), via }, shownKey),
     Boolean(start) && offered > 0 && shownKey);
@@ -204,7 +205,7 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
   return <section ref={box} className="keep-going start-here" aria-labelledby="start-here-title">
     <div className="start-here-head">
       {/* a place you picked is stop 1 from this moment, here and on the map; where you're standing is no stop */}
-      <h3 id="start-here-title">{start.placeId && <span className="anchor-badge" aria-hidden="true">1</span>}<span>Walks from {start.name}</span></h3>
+      <h3 id="start-here-title" tabIndex={-1}>{start.placeId && <span className="anchor-badge" aria-hidden="true">1</span>}<span>Walks from {start.name}</span></h3>
       <button type="button" className="start-here-clear" aria-label="Clear starting point" onClick={onClear}><Icon name="close" size={16}/></button>
     </div>
     {error && <p className="start-here-error" role="alert">{error}</p>}
@@ -212,7 +213,7 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
     {/* Known stops first. B is optional: one place is enough to start, and a second known place makes the third pick
         fit the whole outing. Nothing here ever swaps a place you chose. */}
     {next && <ol className="anchors" aria-label="Your next stop">
-      <AnchorRow number={start.placeId ? 2 : 1} name={next.name} detail={nextMin ? `${nextMin} min walk from ${start.placeId ? "stop 1" : "you"}` : null}
+      <AnchorRow number={start.placeId ? 2 : 1} name={next.name} detail={nextMin ? `${nextMin} min walk from ${start.placeId ? "stop 1" : "you"}` : looking ? "\u00a0" : null}
         onRemove={onRemoveNext} label={`Remove ${next.name}`}/>
     </ol>}
     {fit?.shut && <ShutStop shut={fit.shut} onSwap={fit.onSwap}/>}
@@ -220,11 +221,13 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
       <Icon name="plus" size={16}/>Add a place you already know</button>}
     {fit && <OutingPickers today={fit.today} limits={fit.limits} onToday={fit.onToday}/>}
     {fit?.today.budget != null && <p className="outing-note">Costs here are rough figures for each person, so check before you go.</p>}
-    <Swap busy={fit?.busy} set={next ? `2:${thirds.map(stop => stop.placeId)}` : routes.map(routeKey).join("|") || "none"}>
-    {next ? <ThirdStops thirds={thirds} next={next} onPick={route => { shown(); onPick(route); }} building={building} buildError={buildError} slow={slow}
+    {next && <h4 className="thirds-title" id="thirds-title" tabIndex={-1}>A third stop</h4>}
+    <Swap busy={fit?.busy || looking} set={looking ? "looking" : next ? `2:${thirds.map(stop => stop.placeId)}` : routes.map(routeKey).join("|") || "none"}>
+    {looking ? <><p key={next ? "looking" : "line"} className="what-now-line is-looking" role="status">Looking…</p></>
+    : next ? <ThirdStops thirds={thirds} next={next} onPick={route => { shown(); onPick(route); }} building={building} buildError={buildError} slow={slow}
         onStartTwo={start.placeId ? onStartTwo : null}/>
     : routes.length
-      ? <><p className="what-now-line" role={fit ? "status" : undefined}>{fit ? <>{lead && `${lead}. `}{["One walk fits", "Two walks fit", "Three walks fit"][routes.length - 1]}<span className="sr-only">: {routes.map(route => `to ${route.stops.at(-1).name}`).join(", ")}</span>.</>
+      ? <><p key="line" className="what-now-line" role={fit ? "status" : undefined}>{fit ? <>{lead && `${lead}. `}{["One walk fits", "Two walks fit", "Three walks fit"][routes.length - 1]}<span className="sr-only">: {routes.map(route => `to ${route.stops.at(-1).name}`).join(", ")}</span>.</>
           : lead ? `${lead}.` : ""} Tap one to start it.</p>
         <ul>
           {routes.map(route => { const key = routeKey(route); const busy = building === key; return <li key={key}>
@@ -262,7 +265,6 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
 // Third-stop choices after A and B: three different kinds of place, each with how far it is from B and why it fits.
 function ThirdStops({ thirds, next, onPick, building, buildError, slow, onStartTwo }) {
   return <>
-    <h4 className="thirds-title" tabIndex={-1}>A third stop</h4>
     {thirds.length
       ? <ul className="thirds" aria-live="polite">{thirds.map(stop => { const key = routeKey({ stops: [next, stop] }); const busy = building === key;
           return <li key={stop.placeId}>
@@ -399,9 +401,11 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
   </section>;
 }
 
+const sketches = new WeakMap(); // worked out once for each walk: its card is built anew every time the list comes back
 // The walk's shape on a small square (a drawing, not a map: 40 cards would mean 40 Google maps).
 export function RouteSketch({ walk, favorite }) {
-  const sketch = sketchRoute(walk.path, walk.stops ?? []);
+  if (!sketches.has(walk)) sketches.set(walk, sketchRoute(walk.path, walk.stops ?? []));
+  const sketch = sketches.get(walk);
   return <svg className={`route-sketch${favorite ? " is-favorite" : ""}`} viewBox="0 0 72 72" aria-hidden="true">
     {sketch && <>
       <path d={sketch.d} className="route-sketch-casing"/>

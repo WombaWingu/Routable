@@ -1,4 +1,5 @@
 import { test, expect } from "./test.mjs";
+import { partlyCovered, walk } from "./frames.mjs";
 
 // Checkpoint A of the experience brief: the two visual defects at their cause, and the everyday movements as facts
 // (what ends up where), not as timings.
@@ -51,7 +52,7 @@ test("going back from a walk finds the list where you left it, on the same card"
 test("dragging a stop makes room for it; undo, rapid moves and a remove settle with nothing left behind", async ({ page }) => {
   await page.goto("/?walk=esplanade-sunset-loop");
   await page.getByRole("button", { name: "Modify" }).click();
-  const names = () => page.locator(".editor-stop-text strong").allTextContents();
+  const names = () => page.locator(".editor-stops > li:not([inert]) .editor-stop-text strong").allTextContents(); // one that's taken off fades for a moment
   const before = await names();
   await page.locator(".editor-stops").evaluate(el => el.scrollIntoView({ block: "center" }));
   await page.waitForTimeout(500);
@@ -101,4 +102,15 @@ test("a photo opens from its thumbnail and Back closes only the photo", async ({
   await page.keyboard.press("Escape"); // a second one in the same moment does nothing more
   await expect(viewer).toHaveCount(0);
   await expect(page.locator(".photo-open").nth(1)).toBeFocused();
+});
+
+test.describe("on a wide screen, where the tabs stand at the map's foot", () => {
+  test.use({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false });
+  test("a walk opened: nothing lies over a stop", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+    await walk(page, "rainy-fenway-museum-day");
+    await page.waitForTimeout(1000); // the map asks itself again whether all of it shows
+    expect(await page.locator(".map-panel button.pin").count()).toBeGreaterThan(2);
+    expect(await partlyCovered(page)).toEqual([]);
+  });
 });

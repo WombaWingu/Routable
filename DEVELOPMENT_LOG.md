@@ -288,7 +288,22 @@ The photo test counted look-ups, and a photo loads when its card comes near the 
 
 **Class:** developed, on `feat/convergence`. Not deployed, not observed in the real world, not proven valuable. **Undo:** nothing to undo in production; the switch is `NEXT_PUBLIC_RECOMMENDER`.
 
-### Op (feat/motion, phase 1) · 2026-12-22 · Every touch answers (under way)
+### Op (feat/motion, phase 2) · 2026-12-23 · The walk's line goes along (under way)
+
+**Asked:** phase 2 of the approved motion language. "Pay particular attention to the City Thread as an original signature interaction, social experiences, recommendation transitions, accessibility and interruption behaviour."
+
+- **What you're planning hangs on one line (M8).** Every edit used to make another walk for the map: all lines and pins went, came back, and the map framed the walk again. Now the dashed line is strung through the stops like a string through beads. Add a stop and it's pulled out to it (340 ms), the number coming up as the line gets there. Take one off and it pulls straight (280). Move one and it does both. Every other stop stays on the line in every painted frame, and a change made half-way through another starts from the shape the line has by then. The map holds still; it moves once if the new stop is out of sight. Save, and the walk's real path draws itself over the dashes, once (900).
+- **It begins on the list.** Choose two places to plan around and the line runs from one to the other. Open a walk suggested for them and its path runs out from your places to the new stops (340). Yours stay the same pins the whole time.
+- **The stops in the editor do the same.** The rows go to their new places together (200), with everything over and under them; a row that goes fades where it stood; one that joins rises and glows once. A stop you drag is under your finger to the pixel (it lagged behind before), the numbers change as it passes the others, and the map hears of it when you let go. The note with Undo makes its own room and the buttons stand still.
+- **The focus has a place after every change:** Undo, after a stop was added or taken off; what came back, after Undo; the other arrow, when a stop can go no further. A screen reader is told each change once.
+- **A place you pick is there at once (M16).** Its number and name take the search results' place from the tap, without a glide, on a phone and on a wide screen alike. If Google takes longer than a moment to say where it is, "Looking…" stands in the room the walks will take. Whoever answers late asks first whether it's still wanted.
+- **After "Pick on the map" the list stays low,** so you see the line come to your place. On a phone the list, pulled up, covers the map; the line then waits until the map shows. **For the founder:** a layout that keeps the map in sight while you edit would show more of it.
+- **Live today, found on the way and mended here only:** choosing a place on a phone left the heading of its walks above the edge of the screen; on a slow connection it showed nothing until Google had answered, and a failure was said where you couldn't see it; "… is already on your walk." never showed; a late answer wiped what you were typing by then, and a late "Near me" replaced the place you had picked meanwhile. "Modify" on the live map changed the stops' pictures (Longfellow Bridge lost its bridge) and saving kept it so. Taking off the last stop filled the editor's map with all the city's walks. After a drag the phone broke off, the next touch could move that stop by itself. At night "Undo" was yellow on near-white, 1.45:1; it's 6:1 now. On a wide screen a walk could be framed with a stop half under the tabs (7 of 51 walks at 1280 × 720, with a stand-in for Google).
+- **Speed,** a production build on a processor slowed four times: taking a stop off, moving it and Undo miss no frame, opening the editor and saving one. Choosing a place misses 2 or 3 before anything moves, with one piece of work of 74 to 84 ms; the live version misses 3 or 4, with 78 to 96. A fifth of what's left is a date helper in `lib/suggest.mjs`, which belongs to another session's work: offered there, not touched here.
+- **Tests first:** 21 in `e2e/thread.spec.mjs` and 12 in `e2e/editor.spec.mjs` are new, 9 more in `e2e/places.spec.mjs`, 12 more in `e2e/live-map.spec.mjs` with the stand-in for Google, 9 in `lib/thread.test.mjs`, which makes up to 700 changes at random and cuts into them half-way. Three faults planted in the arithmetic, and two in the pins' names, are all caught.
+- **Watched** frame by frame in slow motion by day and at night, on both maps, wide and at 390 and 320 px. **Not seen:** a real phone, Google's own map, Safari with the drag, a screen reader.
+
+### Op (feat/motion, phase 1) · 2026-12-22 · Every touch answers
 
 **Asked:** phase 1 of the approved motion language: "The smallest interactions should communicate precision, care and craftsmanship."
 
@@ -326,6 +341,9 @@ The photo test counted look-ups, and a photo loads when its card comes near the 
 - **For the friend's walk and the neighborhood:** 22 in `e2e/carry.social.spec.mjs` and 8 in `e2e/me.spec.mjs`, among them five that behave as Safari does with a tapped button. Written first and seen to fail, but for the few that guard what was already right. With them the whole browser suite, headless Chromium on made-up data: 772 of 772.
 - **Seen in the iPhone simulator, not on a phone** (iOS 27.3): the ring is gone after a tap, the focus comes back, a swipe from the edge moves nothing of ours a second time, a second copy of a photo is there at once.
 - **Every control pressed,** 53 kinds, 357 controls on nine screens, by day, at night, with Less motion and both: none that does nothing, none without easing, no words under 4.5:1.
+- **All of it together,** headless Chromium on made-up data, mock Google or a stand-in: the whole browser suite on the merge with `main` (`51f1ce0`) 949 passed, 1 skipped as on `main`, none failed; the files of this phase with item saving switched on 255 of 255.
+- **API cost:** no new request. Fewer: five places looked at within a second are one paid lookup.
+- **Not checked:** a real iPhone or Android phone, Google's own map with the new pins and the new card, a screen reader. **Class:** developed. Its first part, up to `96cb629`, is live as part of `main` since 23 December; from the place's card on it's on `feat/motion` only. Not observed in the real world, not proven valuable. **Undo:** revert the commits.
 
 ### Op (feat/motion, the whole suite) · 2026-12-22 · Six tests that stopped, and what each one meant
 

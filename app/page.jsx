@@ -153,7 +153,7 @@ const asPlace = stop => ({
   placeId: stop.placeId,
   osm_id: stop.placeId ? `google:${stop.placeId}` : stop.id ?? stop.name, // same id as tapping that place on the map
   name: stop.name, latitude: stop.point?.[0] ?? stop.lat, longitude: stop.point?.[1] ?? stop.lng,
-  address: stop.address ?? "", tags: { description: stop.note ?? "" },
+  address: stop.address ?? "", tags: { description: stop.note ?? "" }, primaryType: stop.primaryType,
 });
 const LEG_MODES_KEY = "routable.legModes.v1";
 const BUZZ_KEY = "routable.buzz.v1"; // "off" when someone turned turn buzzes off
@@ -286,12 +286,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [placeProfile, setPlaceProfile] = useState(null); // the place card (app/place-profile.jsx): the place, and `back`, where the page was before it came
   const [savedOuting] = useState(() => carried.savedOuting ?? { current: null }); // { key, id }: the row Save walk made
   const [building, setBuilding] = useState(false);
-  const [justMade, setJustMade] = useState(null); // { id, at }: the walk just built, whose line draws itself on the map
+  const [justMade, setJustMade] = useState(null); // { id, at, joined }: the walk just built, whose line draws itself on the map (app/use-thread.js)
   const [routeError, setRouteError] = useState("");
   const [view, setView] = useCarried("view", "list"); // sheet shows: "list" of walks, one plan's "detail", or the plan "edit"or
   const [forkOf, setForkOf] = useCarried("forkOf", null);    // { heading } for the editor
   const [draftTitle, setDraftTitle] = useCarried("draftTitle", "");
   const [editHistory, setEditHistory] = useCarried("editHistory", []); // earlier drafts, newest last: Undo steps back one change
+  const [changedStop, setChangedStop] = useState(null); // the stop your last change was about; null after a friend's
   const [editStart, setEditStart] = useCarried("editStart", null);   // what the editor opened with, to tell a real edit from none
   const [mapPicking, setMapPicking] = useState(false); // "Pick on the map": a prompt over the map until a place is added or Done
   const [discarded, setDiscarded] = useState(null);   // a cancelled draft with changes, for "Edits discarded · Undo"
@@ -466,12 +467,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (at === document.body || sheet.current?.contains(at)) document.querySelector("#walk-title")?.focus({ preventScroll: true });
   }, [view]);
   const stats = walk ? walkStats(walk) : null;
-  // While editing, the map shows the draft (straight lines between stops) so reordering is visible right away.
+  // While editing, the map shows the draft: straight dashes from stop to stop. It keeps its id through every change, so the map holds
+  // still and its line goes along (app/use-thread.js); `changed` says which stop that was about.
   const draftWalk = useMemo(() => {
-    if (view !== "edit" || !draftPlaces.length) return null;
-    const stops = draftPlaces.map(place => ({ id: place.osm_id, name: place.name, address: place.address, point: [Number(place.latitude), Number(place.longitude)] }));
-    return { id: `draft:${stops.map(stop => stop.id).join("|")}`, area: "Draft walk", category: "Draft", symbol: "route", stops, path: stops.map(stop => stop.point) };
-  }, [view, draftPlaces]);
+    if (view !== "edit") return null;
+    const stops = draftPlaces.map(place => ({ id: place.osm_id, placeId: place.placeId, name: place.name, address: place.address, primaryType: place.primaryType, point: [Number(place.latitude), Number(place.longitude)] }));
+    return { id: `draft:${editStart?.ids}`, area: "Draft walk", category: "Draft", symbol: "route", stops, path: stops.map(stop => stop.point), changed: changedStop };
+  }, [view, draftPlaces, editStart?.ids, changedStop]);
 
   // ---------- legs between stops ----------
   const legs = useMemo(() => legsOf(walk), [walk]);
@@ -632,7 +634,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     }).catch(() => {});
   }
   // ---------- "Start here": routes from your location or a picked place ----------
-  const [start, setStart] = useState(null); // { name, point, placeId? }
+  const [start, setStart] = useState(null); // { name, point, placeId? }; no point yet: a place of Google's that is still being asked where it is
   const [startLocating, setStartLocating] = useState(false);
   const [startError, setStartError] = useState("");
   const [locationOff, setLocationOff] = useState(false); // Near me failed: Pick a place leads until the next try
@@ -640,24 +642,26 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Pick a place, then optionally a second place you already know (B): the third stop is picked for the whole outing.
   const [next, setNext] = useState(null); // { name, point, placeId }
   const beginAt = place => { setStart(place); setNext(null); }; // another start, or none, is another walk
+  const looking = [start, next].some(place => place && !place.point), chosenNow = useRef([]); // chosenNow: whoever answers late asks whether it's still wanted
+  chosenNow.current = [start, next];
   useEffect(() => { setChoosing(null); }, [view, start]); // a walk opened, or a start named: done choosing
   const setOff = startWhen ?? when;
-  const thirds = useMemo(() => !start || !next ? [] : recommenderOn ? thirdStopsFor(start, next, suggestData, setOff, wanted)
-    : thirdStops(start, next, suggestData, { company, when: setOff }), [start, next, suggestData, company, setOff, wanted]);
-  const nextMin = start && next ? walkMinutes(start.point[0], start.point[1], next.point[0], next.point[1]) : null;
+  const thirds = useMemo(() => looking || !start || !next ? [] : recommenderOn ? thirdStopsFor(start, next, suggestData, setOff, wanted)
+    : thirdStops(start, next, suggestData, { company, when: setOff }), [start, next, suggestData, company, setOff, wanted]); // eslint-disable-line react-hooks/exhaustive-deps -- looking is about start and next
+  const nextMin = start && next && !looking ? walkMinutes(start.point[0], start.point[1], next.point[0], next.point[1]) : null;
   // "Build from here": no curated walk near the start, so one is put together from Google's places nearby on request.
   const [build, setBuild] = useState(null); // { intent, status: "building" | "none" | "error", mapsLink }
   useEffect(() => { setBuild(null); }, [start]);
   useEffect(() => { if (!start) setAfterEvent(null); }, [start]);
-  const startRoutes = useMemo(() => recommenderOn ? walksFromStart(start, suggestData, setOff, wanted)
+  const startRoutes = useMemo(() => !start?.point ? [] : recommenderOn ? walksFromStart(start, suggestData, setOff, wanted)
     : routesFromStart(start, suggestData, setOff, company), [start, suggestData, setOff, company, wanted]);
   // the places you chose, in order: numbered on the map and beside their names from the moment you pick them
-  const anchors = useMemo(() => view !== "list" ? [] : [start?.placeId && start, next].filter(Boolean)
-    .map(place => ({ ...place, primaryType: suggestData.places.find(known => known.placeId === place.placeId)?.primaryType })), [view, start, next, suggestData]);
+  const anchors = useMemo(() => view !== "list" ? [] : [start?.placeId && start, next].filter(place => place?.point)
+    .map(place => ({ ...place, id: `google:${place.placeId}`, primaryType: suggestData.places.find(known => known.placeId === place.placeId)?.primaryType })), [view, start, next, suggestData]);
   const swapAnchor = (index, place) => (start?.placeId && index === 0 ? setStart : setNext)(place);
   const fit = useMemo(() => {
-    if (!recommenderOn || !start) return null;
-    const { saved, today } = wanted, chosen = [start.placeId && start, next].filter(Boolean);
+    if (!recommenderOn || !start?.point) return null;
+    const { saved, today } = wanted, chosen = [start.placeId && start, next].filter(place => place?.point);
     return { limits: limitsFrom(chosen, suggestData, setOff, { saved, today: { ...today, minutes: null, budget: null } }), // what holds while a chip is unanswered
       shut: shutOnArrival(chosen, start, suggestData, setOff, wanted),
       help: !next && !startRoutes.length ? whatWouldHelp(start, suggestData, setOff, wanted) : null };
@@ -668,7 +672,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const timer = setTimeout(() => setStartError(""), 6000);
     return () => clearTimeout(timer);
   }, [startError]);
-  useEffect(() => { setStartError(""); }, [filters.query, listTab]);
+  useEffect(() => { setStartError(""); }, [listTab]);
+  useEffect(() => { if (filters.query) setStartError(""); }, [filters.query]); // picking a place empties the search: what is said about that place stays
   // A new search or the other tab is a new question: the "Walks from …" panel goes, unless you chose a place in it. Then
   // it steps aside for the search and is back after it: a place you chose only goes when you take it out.
   const startContext = useRef(null);
@@ -685,7 +690,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setStartLocating(true);
     setAfterEvent(null);
     try {
-      beginAt({ name: "your location", point: location ?? await getLocationOnce() });
+      const [before] = chosenNow.current, point = location ?? await getLocationOnce();
+      if (chosenNow.current[0] !== before) return; // you've picked a place meanwhile
+      beginAt({ name: "your location", point });
       showAnswer(); // it comes up, not left under the nav
     } catch {
       setLocationOff(true);
@@ -698,29 +705,30 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setPicking(kind);
     document.querySelector(".route-filter-bar input[type=search]")?.focus();
   }
-  // A place picked while "Pick a place" is on goes straight to walks from it: no place card in between.
-  function startFromPicked(place) {
-    const forNext = picking === "next";
+  // A place picked while "Pick a place" is on goes straight to walks from it: no place card in between. Its number and its name
+  // take the search results' place at once. Where it is, our own places say themselves; for Google's it's asked, and the pin and
+  // the walks come with the answer, unless you've taken the place out by then or picked another.
+  function startFromPicked({ name, point, placeId }) {
+    const second = picking === "next", mine = { name, point, placeId }, set = second ? setNext : setStart;
+    const focus = id => requestAnimationFrame(() => document.getElementById(id)?.focus({ preventScroll: true })); // it lands on what changed
     setPicking(false);
     setFilters(f => ({ ...f, query: "" }));
-    if (forNext) { pickNext(place); return; }
-    if (place.point) { startFromPlace({ name: place.name, point: place.point, placeId: place.placeId }); return; }
-    fetchPlaceProfile(place.placeId)
-      .then(profile => { if (!profile.point) throw new Error("no point"); startFromPlace({ name: place.name, point: profile.point, placeId: place.placeId }); })
-      .catch(() => setStartError(`Couldn’t find ${place.name} on the map. Try another place.`));
-  }
-  // B: never the same place as A, never a silent swap; the search closes back onto the planner.
-  function pickNext(place) {
-    if (place.placeId && place.placeId === start?.placeId) { setStartError(`${place.name} is already on your walk.`); return; }
-    const settle = point => {
-      setNext({ name: place.name, point, placeId: place.placeId });
-      scrollSheetTo(sheetTop());
-      requestAnimationFrame(() => document.querySelector(".thirds-title")?.focus()); // focus lands on what changed
-    };
-    if (place.point) { settle(place.point); return; }
-    fetchPlaceProfile(place.placeId)
-      .then(profile => { if (!profile.point) throw new Error("no point"); settle(profile.point); })
-      .catch(() => setStartError(`Couldn’t find ${place.name} on the map. Try another place.`));
+    setStartError("");
+    showAnswer(true);
+    if (second && placeId && placeId === start?.placeId) { setStartError(`${name} is already on your walk.`); focus("start-here-title"); return; } // never a silent swap
+    if (second) setNext(mine); else { setAfterEvent(null); setLocationOff(false); beginAt(mine); }
+    focus(second ? "thirds-title" : "start-here-title");
+    if (point) return;
+    fetchPlaceProfile(placeId).then(profile => {
+      if (!profile.point) throw new Error("no point");
+      set(old => old === mine ? { ...mine, point: profile.point } : old);
+    }).catch(() => {
+      if (!chosenNow.current.includes(mine)) return;
+      set(null);
+      setStartError(`Couldn’t find ${name} on the map. Try another place.`);
+      if (!second) { scrollSheetTo(sheetTop()); sheet.current?.scrollTo(0, 0); } // to where you can pick another
+      focus(second ? "start-here-title" : "what-now-title");
+    });
   }
   async function buildFromHere(intent) {
     const [lat, lng] = start.point;
@@ -805,6 +813,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     trackWalk("walk_opened", walk, { source: origin });
     setPreviewWalk(walk);
     changeRoute(walk.id);
+    setJustMade({ id: walk.id, at: performance.now() + 200, joined: anchors.length }); // its line runs out from the places you chose
     setView("detail");
     placeSheet();
   }
@@ -1242,9 +1251,15 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Near me and Pick a place bring up their walks. With the recommender's choices above them the top of the sheet isn't
   // far enough: the first walk stayed under the tabs. Drawn first, then measured, so it's an effect.
   const [answerDue, setAnswerDue] = useState(null);
-  const showAnswer = () => { if (recommenderOn) setAnswerDue({ at: ".start-here" }); else scrollSheetTo(sheetTop()); };
+  // instant: it takes the place of what you were looking at (search results), so there's no way to go.
+  const showAnswer = (instant = false) => { if (recommenderOn) setAnswerDue({ at: ".start-here", instant }); else scrollSheetTo(sheetTop(), instant); };
   useLayoutEffect(() => {
-    if (answerDue) scrollSheetTo(() => { const box = document.querySelector(answerDue.at); return box ? box.getBoundingClientRect().top + window.scrollY - 76 : sheetTop(); });
+    if (!answerDue) return;
+    const top = () => document.querySelector(answerDue.at)?.getBoundingClientRect().top;
+    scrollSheetTo(() => top() == null ? sheetTop() : top() + window.scrollY - 76, answerDue.instant);
+    // wide screens: the list scrolls by itself, and a search may have left it further down than where the answer begins
+    const above = sheet.current.getBoundingClientRect().top + 16 - top();
+    if (above > 0) sheet.current.scrollBy(0, -above);
   }, [answerDue]);
   // Coming back to the list (or first load) rests at peek, not closed.
   useLayoutEffect(() => {
@@ -1896,6 +1911,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setSaveFeedback(null);
     setForkOf({ heading });
     setEditHistory([]);
+    setChangedStop(null);
     setLobby(null); // a private edit is never saved into a shared walk (openLobby sets it again right after)
     setLobbyPeople([]);
     setEditStart({ ids: places.slice(0, maxStops).map(place => place.osm_id).join("|"), title, y: pageAt(), top: sheet.current?.scrollTop });
@@ -1924,9 +1940,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     // where it adds the least walking, not blindly at the end (stop 1 stays: it's where you meet)
     const index = bestInsertIndex(draftPlaces.map(item => [Number(item.latitude), Number(item.longitude)]),
       [Number(place.latitude), Number(place.longitude)]);
-    changeDraft([...draftPlaces.slice(0, index), place, ...draftPlaces.slice(index)], `Added ${place.name} as stop ${index + 1}`);
+    changeDraft([...draftPlaces.slice(0, index), place, ...draftPlaces.slice(index)], `Added ${place.name} as stop ${index + 1}`, place.osm_id);
     setRouteError("");
-    if (mapPicking) { setMapPicking(false); expandSheet(); } // picked on the map: back to the editor to see it
+    setMapPicking(false); // picked on the map: you're looking at it, so the list stays down and you see the line come to it
   }
 
   useEffect(() => { if (view !== "edit") setMapPicking(false); }, [view]);
@@ -1937,17 +1953,18 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // a walk called after its ends stays called after them (lib/walk-name.mjs)
   const rename = next => setDraftTitle(nameAfter(draftTitle, [...editHistory.map(edit => edit.places), draftPlaces], next));
 
-  // Every edit can be undone, one step at a time; the message says what the last change was.
-  function changeDraft(next, message) {
-    setEditHistory(history => [...history.slice(-19), { places: draftPlaces, message }]);
+  // Every edit can be undone, one step at a time; the message says what the last change was, `stop` which one it was about.
+  function changeDraft(next, message, stop) {
+    setEditHistory(history => [...history.slice(-19), { places: draftPlaces, message, stop }]);
     rename(next);
     setDraftPlaces(next);
+    setChangedStop(stop);
   }
 
   // From the editor's search: our own stops come with a point; Google's need one looked up first.
   function addFromSearch(result) {
     // through the ref: the lookup can finish after more edits, and must add to the draft as it is then
-    const add = point => addPlaceRef.current(asPlace({ placeId: result.placeId, name: result.name, point, address: result.detail }));
+    const add = point => addPlaceRef.current(asPlace({ placeId: result.placeId, name: result.name, point, address: result.detail, primaryType: result.primaryType }));
     if (result.point) return add(result.point);
     fetchPlaceProfile(result.placeId).then(profile => profile.point ? add(profile.point) : Promise.reject())
       .catch(() => setRouteError(`Couldn’t add ${result.name}. Try again.`));
@@ -1966,12 +1983,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (target < 0 || target >= draftPlaces.length) return;
     const next = [...draftPlaces];
     next.splice(target, 0, ...next.splice(index, 1)); // any distance (a drag), same as a swap for one step
-    changeDraft(next, `Moved ${draftPlaces[index].name} to stop ${target + 1}`);
+    changeDraft(next, `Moved ${draftPlaces[index].name} to stop ${target + 1}`, draftPlaces[index].osm_id);
     setSelected(null);
   }
 
   function removeStop(index) {
-    changeDraft(draftPlaces.filter((_, i) => i !== index), `Removed ${draftPlaces[index].name}`);
+    changeDraft(draftPlaces.filter((_, i) => i !== index), `Removed ${draftPlaces[index].name}`, draftPlaces[index].osm_id);
     setSelected(null);
   }
 
@@ -1980,6 +1997,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (!last) return;
     rename(last.places);
     setDraftPlaces(last.places);
+    setChangedStop(last.stop ?? null);
     setEditHistory(history => history.slice(0, -1));
   }
 
@@ -2075,6 +2093,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setDraftPlaces(placesFromLobby(row));
     setDraftTitle(row.title);
     setEditHistory([]);
+    setChangedStop(null);
     setLobbyRetry(0);
   }
   // Someone else's version arrived: theirs, with whatever you'd changed and not yet saved done to it too (the save effect
@@ -2352,7 +2371,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   async function createWalk(outingId = null) {
     if (building || draftPlaces.length < 2 || !draftTitle.trim()) return false;
     const stops = draftPlaces.map(place => ({
-      id: place.osm_id, placeId: place.placeId ?? null, name: place.name, point: [Number(place.latitude), Number(place.longitude)],
+      id: place.osm_id, placeId: place.placeId ?? null, primaryType: place.primaryType, name: place.name, point: [Number(place.latitude), Number(place.longitude)],
       address: place.address || [place.tags?.["addr:housenumber"], place.tags?.["addr:street"]].filter(Boolean).join(" "),
       // a walk planned with friends carries only names and places; what we know of a stop comes back here
       note: place.tags?.description || suggestData.places.find(known => known.placeId === place.placeId)?.note || "A stop on your custom walk.",
@@ -2393,9 +2412,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
 
   // What the map frames: the whole walk before starting, after End/Finish and on the way to the first stop (there's no leg to frame yet),
   // then the turn you're on. At a stop it keeps the frame you walked by: arriving moves the card, never the map.
+  // A walk you're changing has a rule of its own (map-math.js › framesDraft).
   const walkFrame = useMemo(() => view === "detail" && walk ? walk.stops.map(stop => stop.point)
-    : view === "edit" && draftWalk ? draftWalk.stops.map(stop => stop.point) // editing: the draft's stops, never all of Boston
-    : null, [view, walk?.id, draftWalk?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- by id: re-frame only when the walk changes, not on every rebuild
+    : null, [view, walk?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- by id: re-frame only when the walk changes, not on every rebuild
   const framed = useRef({}), frameOf = view === "detail" ? walk?.id : null;
   if (walkPhase !== "arrived" || framed.current.of !== frameOf) framed.current = { of: frameOf, path: walkLeg ? navFocus : walkFrame };
   const MapView = googleMapRenders && !mapFailed ? GoogleBostonMap : BostonMap;
@@ -2645,7 +2664,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         : view === "edit"
         ? <PlanEditor signedIn={signedIn} heading={forkOf?.heading ?? "New walk"} title={draftTitle} onTitle={setDraftTitle}
             places={draftPlaces} maxStops={maxStops} onMove={moveStop} onRemove={removeStop}
-            lastChange={editHistory.at(-1)?.message ?? null} onUndo={undoEdit} onCancel={lobby ? () => closeLobby() : cancelEditing} onSave={lobby ? walkLobby : savePlan}
+            lastChange={editHistory.at(-1)?.message ?? null} changed={changedStop} onUndo={undoEdit} onCancel={lobby ? () => closeLobby() : cancelEditing} onSave={lobby ? walkLobby : savePlan}
             nearby={draftNearby} catalogPlaces={suggestData.places} canSearchGoogle={googleMapsConfigured}
             onAddPlace={addPlace} onAddSearch={addFromSearch} onPickOnMap={() => { setMapPicking(true); collapseSheet(); }}
             unchanged={forkOf?.heading?.startsWith("Modifying") && draftPlaces.map(place => place.osm_id).join("|") === editStart?.ids && draftTitle === editStart?.title}
@@ -2719,11 +2738,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             whatNow={<WhatNow quiet={choosing === "held"} next={nextWalks} onOpenNext={id => openWalk(id, false, null, "today")} picks={start ? [] : rightNow /* a start is a plan: its walks lead */} onOpenPick={id => openWalk(id, false, null, "discover")}
               onHidePick={id => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, notFor: [...new Set([...(old.taste?.notFor ?? []), id])] },
                 removed: withTombstone(old.removed, `notfor:${id}`, false) }))} locating={startLocating} locationOff={locationOff} company={company} onCompany={chooseCompany}
-              problem={locationOff ? "Location isn’t available, so pick where you are instead." : startError}
+              problem={locationOff ? "Location isn’t available, so pick where you are instead." : !start && startError}
               onNearMe={startFromLocation} onPickPlace={beginPicking}
               forYou={recommenderOn && !start && catalogWalks.length > 0 ? { saved: likes, open: Boolean(choosing), onToggle: () => setChoosing(was => was ? null : "held"), onPast: () => setChoosing(was => was && "past"),
                 onPick: picked => { saveLikes({ ...cleanPreferences(profile.preferences), likes: picked }); setAnswerDue({ at: ".right-now" }); } } : null}/>}
-            startSlot={<StartHere start={start} routes={startRoutes} lead={fit ? afterEvent && afterWord(afterEvent) : afterEvent
+            startSlot={<StartHere start={start} looking={looking} error={startError} routes={startRoutes} lead={fit ? afterEvent && afterWord(afterEvent) : afterEvent
               ? [afterWord(afterEvent), whatNowLine(startRoutes[0], company)].filter(Boolean).join(": ") : whatNowLine(startRoutes[0], company)}
               note={afterEvent && lateNight(startWhen) ? (startRoutes.length ? "Most places are closed by then. Here’s what’s open late." : "Most places are closed by then.") : null}
               fit={fit && { ...fit, today, saved: likes, busy: wanted !== asked, onToday: change => setToday(old => ({ ...old, ...change })), onSwap: swapAnchor, onLikes: () => setLikesOpen(true) }}
@@ -2776,7 +2795,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onAdd={placeProfile.onWalk ? undefined : place => { setShowFeed(false); addPlace({
         osm_id: `google:${cardId}`, placeId: cardId, name: place.name,
         latitude: place.point?.[0], longitude: place.point?.[1], address: place.address ?? "",
-        tags: { description: place.summary ?? "" },
+        tags: { description: place.summary ?? "" }, primaryType: place.primaryType,
       }); }}/>}
     {listSheetFor && allWalks.some(item => item.id === listSheetFor) && <ListSheet walk={allWalks.find(item => item.id === listSheetFor)}
       lists={profile.lists ?? []} onClose={() => setListSheetFor(null)}

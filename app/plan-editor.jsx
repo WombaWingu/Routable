@@ -3,10 +3,11 @@
 // Plan editor inside the bottom sheet: name the plan, reorder stops (drag the number, or up/down), remove, add stops (nearby, by name,
 // or by tapping the map), undo any change, then save. The map above shows the draft as you edit.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Count } from "./count";
 import { FlipList } from "./flip-list";
 import { Icon } from "./icons";
-import { DUR, reducedMotion } from "./motion";
+import { DUR, EASE, move, reducedMotion, shifted } from "./motion";
 import { useNeverShorter } from "./never-shorter";
 import { trackPlanBar } from "./plan-detail";
 import { walkMinutes } from "../lib/suggest.mjs";
@@ -15,43 +16,96 @@ import { MIN_GOOGLE_CHARS, googlePlaceSuggestions, localPlaceMatches, mergePlace
 const point = place => [Number(place.latitude), Number(place.longitude)];
 const legMinutes = (a, b) => walkMinutes(...point(a), ...point(b));
 
-export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, onRemove, lastChange, onUndo,
+export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, onRemove, lastChange, changed = null, onUndo,
   onCancel, onSave, building, error, savingOuting, saveFeedback, nearby = [], catalogPlaces = [], canSearchGoogle = false,
   onAddPlace, onAddSearch, onPickOnMap, unchanged = false, lobbyMode = false, lobbySlot = null, knownLegs = null, signedIn = false, onSuggest = null }) {
   const readOnly = Boolean(onSuggest); // a friends' walk you may talk about but not change
   const [adding, setAdding] = useState(false);
   const list = useRef(null);
-  // Drag a stop by its number to reorder: the row follows the finger 1:1, its neighbours make room as it passes them, and
-  // on release it settles into the space (FlipList carries every row from where it is).
-  // The up/down buttons stay for keyboards and screen readers.
-  function startDrag(event, index) {
+  // Drag a stop by its number to reorder: the row follows the finger 1:1 (past either end a fifth), its neighbours make room as it
+  // passes them and the numbers change, the walking times step back. Let go, it settles into the space (FlipList carries every row
+  // from where it is); until then the map isn't told. The up/down buttons stay for keyboards and screen readers.
+  const [carried, setCarried] = useState(null); // { from, to } while you drag
+  const drag = useRef({ drop: null, settle: 0 });
+  function startDrag(event, from) {
     if (busy || readOnly || places.length < 2 || !event.isPrimary || !list.current) return;
-    const handle = event.currentTarget, rows = [...list.current.children], row = rows[index], startY = event.clientY;
-    const boxes = rows.map(el => el.getBoundingClientRect()), mids = boxes.map(box => box.top + box.height / 2);
-    const ol = list.current;
-    let target = index;
+    drag.current.drop?.();
+    clearTimeout(drag.current.settle);
+    const handle = event.currentTarget, ol = list.current, rows = [...ol.querySelectorAll("[data-key]")], row = rows[from], startY = event.clientY;
+    // caught on its way somewhere, it stays where it is, and the others go on home
+    const off = rows.map(shifted), boxes = rows.map(el => el.getBoundingClientRect()), high = rows.map(el => el.lastElementChild.offsetHeight);
+    const foot = boxes.map((box, i) => box.bottom - off[i]), middle = foot.map((y, i) => y - high[i] / 2);
+    const room = boxes[from].height + (from ? 0 : rows[1].firstElementChild.getBoundingClientRect().height); // a card and a walking time: the first has none
+    const top = foot[0] - high[0] - (foot[from] - high[from]), bottom = foot.at(-1) - foot[from]; // as far as it can go
+    ol.classList.remove("is-sorting");
+    rows.forEach((el, i) => { for (const run of el.getAnimations()) run.cancel(); el.style.transform = off[i] ? `translateY(${off[i]}px)` : ""; });
+    void ol.offsetHeight; // from here on they glide
     ol.classList.add("is-sorting");
-    handle.setPointerCapture(event.pointerId);
     row.classList.add("is-dragging");
-    const move = e => {
-      const dy = e.clientY - startY;
-      row.style.transform = `translateY(${dy}px)`;
-      const y = mids[index] + dy;
-      target = mids.reduce((best, mid, i) => Math.abs(mid - y) < Math.abs(mids[best] - y) ? i : best, index);
-      rows.forEach((el, i) => {
-        if (i !== index) el.style.transform = i > index && i <= target ? `translateY(${-boxes[index].height}px)` : i < index && i >= target ? `translateY(${boxes[index].height}px)` : "";
-      });
-    };
-    const end = cancel => () => {
-      handle.removeEventListener("pointermove", move);
+    const listening = new AbortController(), { signal } = listening;
+    let to = from;
+    const makeRoom = () => rows.forEach((el, i) => { if (i !== from) el.style.transform = i > from && i <= to ? `translateY(${-room}px)` : i < from && i >= to ? `translateY(${room}px)` : ""; });
+    const drop = drag.current.drop = moved => {
+      drag.current.drop = null;
+      listening.abort();
       row.classList.remove("is-dragging");
-      if (!cancel && target !== index) return onMove(index, target - index);
+      setCarried(null);
+      if (moved && to !== from) return onMove(from, to - from);
       for (const el of rows) el.style.transform = ""; // back where it was: the same transition carries them home
-      setTimeout(() => ol.classList.remove("is-sorting"), DUR.base);
+      drag.current.settle = setTimeout(() => ol.classList.remove("is-sorting"), DUR.base);
     };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", end(false), { once: true });
-    handle.addEventListener("pointercancel", end(true), { once: true });
+    makeRoom();
+    handle.setPointerCapture(event.pointerId);
+    handle.addEventListener("pointermove", e => {
+      const dy = off[from] + e.clientY - startY, y = middle[from] + dy;
+      row.style.transform = `translateY(${dy < top ? top + (dy - top) / 5 : dy > bottom ? bottom + (dy - bottom) / 5 : dy}px)`;
+      const next = middle.reduce((best, mid, i) => Math.abs(mid - y) < Math.abs(middle[best] - y) ? i : best, from);
+      if (next === to) return;
+      to = next;
+      makeRoom();
+      setCarried({ from, to });
+    }, { signal });
+    handle.addEventListener("pointerup", () => drop(true), { signal });
+    handle.addEventListener("pointercancel", () => drop(false), { signal });
+  }
+  useLayoutEffect(() => () => drag.current.drop?.(false), [places]); // a friend changed the walk under your finger, or the editor closes
+  const numberOf = i => 1 + (!carried ? i : i === carried.from ? carried.to : i + (i > carried.from && i <= carried.to ? -1 : i < carried.from && i >= carried.to ? 1 : 0));
+
+  // The note about your last change: the bar's edge rises to make room for it, and the buttons under it stand still.
+  const note = useRef(null), foot = useRef({ high: 0 });
+  useLayoutEffect(() => {
+    const { high: had, note: old, run } = foot.current, el = note.current, bar = list.current.parentNode.querySelector(".plan-bar");
+    bar.querySelector(":scope > .editor-undo")?.remove();
+    const high = bar.offsetHeight, was = had * new DOMMatrixReadOnly(getComputedStyle(bar, "::before").transform).d; // its edge may still be on its way
+    run?.cancel();
+    foot.current = { high, note: el, run: had && was !== high && !reducedMotion() ? bar.animate({ transform: [`scaleY(${was / high})`, "none"] }, { pseudoElement: "::before", duration: was < high ? DUR.base : DUR.exit, easing: EASE.out }) : null };
+    if (el || !old) return;
+    old.inert = true; // React has let go of it: it's a picture now
+    old.setAttribute("aria-hidden", "true");
+    bar.append(old);
+    move(old, { opacity: 0 }, { ms: DUR.answer, ease: "ease" }).then(() => old.remove());
+  }, [lastChange]);
+
+  // Where the focus goes once a change is drawn, if what had it is gone or can't be used any more.
+  const aim = useRef(null);
+  useLayoutEffect(() => {
+    const find = aim.current, has = document.activeElement;
+    aim.current = null;
+    if (find && (!has || has === document.body || has.disabled)) find()?.focus({ preventScroll: true });
+  }, [places]);
+  const undo = () => note.current?.querySelector("button");
+  const controls = row => [...(row?.querySelectorAll(".editor-controls button") ?? [])]; // up, down, remove
+  const rowOf = id => [...list.current.querySelectorAll("[data-key]")].find(row => row.dataset.key === id);
+  function step(index, by) {
+    const id = places[index].osm_id;
+    aim.current = () => { const [up, down] = controls(rowOf(id)), ways = by < 0 ? [up, down] : [down, up]; return ways.find(way => way && !way.disabled); };
+    onMove(index, by);
+  }
+  function takeBack() {
+    const had = places.map(place => place.osm_id);
+    aim.current = () => undo() ?? controls([...list.current.querySelectorAll("[data-key]")].find(row => !had.includes(row.dataset.key))).at(-1)
+      ?? controls(list.current.querySelector("[data-key]")).find(way => !way.disabled);
+    onUndo();
   }
   const legs = places.slice(1).map((place, index) => knownLegs?.get(`${places[index].osm_id}>${place.osm_id}`) ?? legMinutes(places[index], place));
   const totalWalk = legs.reduce((sum, min) => sum + min, 0);
@@ -67,23 +121,23 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
       <span>Walk name</span>
       <input disabled={busy} readOnly={readOnly} value={title} onChange={event => onTitle(event.target.value)} maxLength={60} placeholder="Name your walk"/>
     </label>
-    <p className="plan-meta">{places.length} {places.length === 1 ? "stop" : "stops"}{places.length > 1 && ` · about ${totalWalk} min walking${readOnly ? "" : " · drag a number to reorder"}`}</p>
+    <p className="plan-meta"><Count>{`${places.length} ${places.length === 1 ? "stop" : "stops"}${places.length > 1 ? ` · about ${totalWalk} min walking${readOnly ? "" : " · drag a number to reorder"}` : ""}`}</Count></p>
     {lobbySlot}
 
-    <FlipList className="editor-stops" listRef={list} order={places.map(place => place.osm_id).join()}>
+    <FlipList className="editor-stops" listRef={list} order={places.map(place => place.osm_id).join()} lead={changed}>
       {places.map((place, index) => <li key={place.osm_id} data-key={place.osm_id}>
-        {index > 0 && <div className="editor-leg"><Icon name="route" size={13}/>{legs[index - 1]} min walk</div>}
+        <div className="editor-leg">{index > 0 && <><Icon name="route" size={13}/><Count>{`${legs[index - 1]} min walk`}</Count></>}</div>
         <div className="editor-stop" data-joins="">
-          <span className="stop-badge editor-grip" title="Drag to reorder" onPointerDown={event => startDrag(event, index)}>{index + 1}</span>
+          <span className="stop-badge editor-grip" title="Drag to reorder" onPointerDown={event => startDrag(event, index)}><Count>{numberOf(index)}</Count></span>
           <span className="editor-stop-text">
             <strong>{place.name}</strong>
             {/* catalogue stops carry "Name, street" as the address: show only the street part */}
             {place.address && <small>{place.address.startsWith(place.name) ? place.address.slice(place.name.length).replace(/^[,\s]+/, "") || null : place.address}</small>}
           </span>
           {!readOnly && <span className="editor-controls">
-            <button type="button" aria-label={`Move ${place.name} up`} disabled={index === 0 || busy} onClick={() => onMove(index, -1)}><Icon name="chevronUp" size={18}/></button>
-            <button type="button" aria-label={`Move ${place.name} down`} disabled={index === places.length - 1 || busy} onClick={() => onMove(index, 1)}><Icon name="chevronDown" size={18}/></button>
-            <button type="button" aria-label={`Remove ${place.name}`} disabled={busy} onClick={() => onRemove(index)}><Icon name="close" size={17}/></button>
+            <button type="button" aria-label={`Move ${place.name} up`} disabled={index === 0 || busy} onClick={() => step(index, -1)}><Icon name="chevronUp" size={18}/></button>
+            <button type="button" aria-label={`Move ${place.name} down`} disabled={index === places.length - 1 || busy} onClick={() => step(index, 1)}><Icon name="chevronDown" size={18}/></button>
+            <button type="button" aria-label={`Remove ${place.name}`} disabled={busy} onClick={() => { aim.current = undo; onRemove(index); }}><Icon name="close" size={17}/></button>
           </span>}
         </div>
       </li>)}
@@ -108,7 +162,7 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
         </span>
       </button>
       {adding && <AddStop nearby={nearby} catalogPlaces={catalogPlaces} canSearchGoogle={canSearchGoogle} busy={busy}
-        onAdd={onAddPlace} onAddSearch={onAddSearch} onPickOnMap={onPickOnMap}/>}
+        onAdd={place => { aim.current = undo; onAddPlace(place); }} onAddSearch={result => { aim.current = undo; onAddSearch(result); }} onPickOnMap={onPickOnMap}/>}
     </>}
 
     {error && <p className="editor-error" role="alert">{error}</p>}
@@ -119,9 +173,9 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
     <div ref={trackPlanBar} className="plan-bar">
       {/* the last change, said out loud (a screen reader hears each move) and undoable. It lives in the bar, so the
           stop list never jumps under a thumb that is tapping Move again */}
-      <div className="editor-undo-slot" role="status">{lastChange && <div className="editor-undo">
+      <div className="editor-undo-slot" role="status">{lastChange && <div ref={note} className="editor-undo">
         <span>{lastChange}</span>
-        <button type="button" disabled={busy} onClick={onUndo}>Undo</button>
+        <button type="button" disabled={busy} onClick={takeBack}>Undo</button>
       </div>}</div>
       {lobbyMode ? <>
         {/* every change is already saved for the group: Close just leaves; Walk this makes your own copy to walk */}
@@ -141,7 +195,7 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
 
 const asDraftPlace = place => ({
   placeId: place.placeId, osm_id: `google:${place.placeId}`, name: place.name, latitude: place.lat, longitude: place.lng,
-  address: place.address ?? "", tags: { description: place.note ?? "" },
+  address: place.address ?? "", tags: { description: place.note ?? "" }, primaryType: place.primaryType,
 });
 
 /** The "Add a stop" panel: stops near the walk first; typing searches our stops, then Google's. */

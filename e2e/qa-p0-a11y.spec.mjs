@@ -133,6 +133,15 @@ for (const scheme of ["light", "dark"]) test(`QA contrast: Delete's danger fill 
   expect(ratio(color, background), `${color} on ${background}`).toBeGreaterThanOrEqual(4.5);
 });
 
+for (const scheme of ["light", "dark"]) test(`Undo is readable in the note about your last change, ${scheme}`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.goto("/?walk=esplanade-sunset-loop");
+  await page.getByRole("button", { name: "Modify", exact: true }).click();
+  await page.getByRole("button", { name: /^Remove / }).first().click();
+  const { color, background } = await page.getByRole("button", { name: "Undo", exact: true }).evaluate(el => ({ color: getComputedStyle(el).color, background: getComputedStyle(el.parentElement).backgroundColor }));
+  expect(ratio(color, background), `${color} on ${background}`).toBeGreaterThanOrEqual(4.5);
+});
+
 test.describe("keyboard", () => {
   test.use({ viewport: { width: 390, height: 844 } });
   // changed with the approved ending (durability spec §9.1): the safe choice has the focus, and what's kept has a finish card

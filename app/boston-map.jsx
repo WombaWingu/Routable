@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResolvedTheme } from "./theme";
-import { drawer, DUR, reducedMotion, restsAt } from "./motion";
+import { Count } from "./count";
+import { drawer, DUR, ghost, reducedMotion, restsAt } from "./motion";
+import { isDraft, joining, joinPin, useThread } from "./use-thread";
 import { ICON_PATHS, POPULAR_ROUTE_HALOS, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, colorFor, isRealPark, minZoomFor, placesForView } from "../lib/nearby-places.mjs";
-import { allClear, anyInView, cardBeside, clamp, covered, FILTERS_DONE, filtering, fitRoute, messageTop, project, roomFor, roomWithCard, screenOf, sheetEdge, tileLayout, TURNS_FOOT, unproject, WALK_CARD, walkCard, zoomAt, NONE } from "./map-math";
+import { allClear, anyInView, cardBeside, clamp, covered, FILTERS_DONE, filtering, fitRoute, framesDraft, messageTop, project, roomFor, roomWithCard, screenOf, stopKeys, sheetEdge, tileLayout, TURNS_FOOT, unproject, WALK_CARD, walkCard, zoomAt, NONE } from "./map-math";
 
 const baseURL = "https://basemaps.cartocdn.com/rastertiles/voyager";
 const osmURL = "https://tile.openstreetmap.org";
@@ -30,19 +32,34 @@ function Tile({ tile, onLoad, onFail }) {
   />;
 }
 
-/** A stop's pin. The button is what you touch; its face grows when it's chosen, and its ring comes up behind (styles.css). */
-function Pin({ stop, number = null, x, y, popular = false, selected = false, done = false, theme, onClick }) {
+/** A stop's pin. The button is what you touch; its face grows when it's chosen, and its ring comes up behind (styles.css). In what you're
+ *  planning it joins with the line, at the time `joins`, and fades when `takenOff()` says it's no longer in it. */
+function Pin({ stop, number = null, x, y, popular = false, selected = false, done = false, theme, joins, takenOff = null, onClick }) {
   const marker = popular && stopMarker(number, { icon: placeIconFor(stop.primaryType, stop.name), done, popular, theme });
-  return <button type="button" data-map-ui className="pin" onClick={onClick}
+  const el = useRef(null);
+  useLayoutEffect(() => {
+    const pin = el.current;
+    joinPin(pin, joins);
+    return () => { if (takenOff?.()) ghost(pin); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- as it comes and as it goes
+  return <button ref={el} type="button" data-map-ui className="pin" onClick={onClick}
     style={{ left: x, top: y, ...(marker && { "--x": `${marker.anchor[0]}px`, "--y": `${marker.anchor[1]}px` }) }}
     aria-label={number == null ? stop.name : `Stop ${number}: ${stop.name}`} aria-pressed={number == null ? undefined : selected}>
-    {marker ? <img src={marker.url} width={marker.width} height={marker.height} alt="" draggable={false}/> : <span className="pin-face">{number}</span>}
+    {marker ? <img src={marker.url} width={marker.width} height={marker.height} alt="" draggable={false}/> : <span className="pin-face">{number != null && <Count>{number}</Count>}</span>}
   </button>;
 }
 
 export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, onMapClick, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null, focusOf = null, marked = null, anchors = NONE, cardFor = null, picking = false, justMade = null }) {
   const element = useRef(null);
-  const numbered = walk.stops.length ? walk.stops : anchors; // on the list: the places you plan around
+  const draft = isDraft(walk) ? walk : null; // the walk you're changing
+  const numbered = draft || walk.stops.length ? walk.stops : anchors; // on the list: the places you plan around
+  const planned = useMemo(() => draft ?? (numbered === anchors ? { id: "anchors", stops: anchors } : null), [draft, numbered, anchors]);
+  const [thread, setThread] = useState(null); // its line, as it's drawn now
+  useThread(planned, walk, justMade, setThread);
+  const keys = stopKeys(numbered), keysNow = useRef(null), strung = useRef(null); // its pins: as they are from this commit on, and as they were drawn last
+  const real = justMade?.id === walk.id ? justMade : null, joins = useMemo(() => planned || real ? joining(strung.current, keys, real, walk) : null, [planned, real]); // eslint-disable-line react-hooks/exhaustive-deps
+  keysNow.current = joins && keys;
+  useLayoutEffect(() => { strung.current = planned && keys; }, [planned]); // eslint-disable-line react-hooks/exhaustive-deps
   const theme = useResolvedTheme();
   const ROUTE_THEME = routeTheme(theme); // day or night route colors
   const lastFit = useRef("");
@@ -73,7 +90,8 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   useEffect(() => {
     const fitKey = walks.map(item => item.id).sort().join("|");
     const path = walks.flatMap(item => item.path);
-    if (size.width && path.length && lastFit.current !== fitKey) {
+    if (draft) lastFit.current = fitKey; // framed below
+    else if (size.width && path.length && lastFit.current !== fitKey) {
       const listChanged = lastFit.current && !activeWalkId && !previousActiveWalk.current;
       if (listChanged && filtering()) return; // looked at again when they're done
       lastFit.current = fitKey;
@@ -106,21 +124,29 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   /** The part of the map that shows, in px from its left and top: right of a wide screen's panel; below the turns; above the sheet, a place's card and a message. */
   function clearing() {
     const box = element.current.getBoundingClientRect(), turns = document.querySelector(".nav-banner")?.getBoundingClientRect(), card = cardBeside();
-    const { left = 0 } = covered(size.width); // wide screens: the sheet stands beside the map, not over its foot
-    const sheet = left ? box.bottom : (card ? restsAt(card) : sheetEdge()) ?? box.bottom, message = messageTop(element.current, walkCard.low); // this map's own message: the hidden Log page has another
+    const { left = 0, bottom } = covered(size.width); // wide screens: the sheet stands beside the map, and the tabs over its foot
+    const sheet = left ? box.bottom - bottom : (card ? restsAt(card) : sheetEdge()) ?? box.bottom, message = messageTop(element.current, walkCard.low); // this map's own message: the hidden Log page has another
     return { left, width: size.width, top: turns ? turns.bottom - box.top : 0, bottom: Math.min(sheet, message) - box.top, sheet: sheet - box.top };
   }
-  function fitFocus() {
-    if (!element.current || (cardBeside() && focusPath.length > 1)) return; // beside a place's card the map is yours
+  function fitFocus(path = focusPath) {
+    if (!element.current || (cardBeside() && path.length > 1)) return; // beside a place's card the map is yours
     const clear = clearing(), { left } = clear;
     // clear of the turns, as tall as they'll be (or the Map key and buttons at the top right), and of the route key above the sheet
     const top = clear.top ? Math.max(left ? 0 : TURNS_FOOT, clear.top) + 16 : 64;
-    const bottom = Math.min(size.height, Math.max(top + 120, Math.min(clear.sheet - 52, clear.bottom)));
+    const bottom = Math.min(size.height, Math.max(top + 120, Math.min(clear.sheet - (left ? 0 : 52), clear.bottom)));
     // 64 px down / 96 px across: a stop marker and its ring stay whole inside the clear band
-    const fit = fitRoute(focusPath, { width: size.width - left, height: bottom - top }, { x: 96, y: 64 });
-    const zoom = focusPath.length > 1 ? fit.zoom : LABEL_ZOOM, [x, y] = project(fit.center, zoom);
+    const fit = fitRoute(path, { width: size.width - left, height: bottom - top }, { x: 96, y: 64 });
+    const zoom = path.length > 1 ? fit.zoom : LABEL_ZOOM, [x, y] = project(fit.center, zoom);
     setView({ zoom, center: unproject([x - left / 2, y + (size.height / 2 - (top + bottom) / 2)], zoom) });
   }
+  const looked = useRef(null);
+  useEffect(() => {
+    if (!draft) looked.current = null;
+    if (!draft || picking || !size.width) return;
+    const was = looked.current;
+    looked.current = draft;
+    if (draft.path.length && framesDraft(was, draft, point => allClear([screenNow.current(point)], clearing()))) fitFocus(draft.path);
+  }, [draft, picking, size.width, size.height]); // eslint-disable-line react-hooks/exhaustive-deps
   // Picking a place for your walk: close enough in to see some, about the middle of the map you see.
   useEffect(() => { if (picking) setView(old => zoomAt(old, Math.max(0, LABEL_ZOOM - old.zoom), (covered(size.width).left ?? 0) / 2)); }, [picking]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -242,13 +268,15 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     return [x - left, y - top];
   };
   screenNow.current = screen;
-  const routes = walks.map(item => ({
+  const pointsOf = path => path.map(screen).map(point => point.join(",")).join(" ");
+  const routes = walks.filter(item => !isDraft(item)).map(item => ({
     id: item.id,
-    points: item.path.map(screen).map(point => point.join(",")).join(" "),
+    points: pointsOf(thread?.id === item.id ? thread.line : item.path),
     active: item.id === activeWalkId,
     popular: Boolean(popularIds?.has(item.id)),
-  })).sort((a, b) => Number(a.active) - Number(b.active) || Number(a.popular) - Number(b.popular));
-  const overviewStops = walk.stops.length ? [] : popularMapStops(walks, popularIds);
+  })).concat(thread?.dashes.length > 1 ? { dashes: pointsOf(thread.dashes), popular: true } : []) // over the other walks, and under the open one: a walk you've saved draws itself over them
+    .sort((a, b) => Number(a.active ?? 0) - Number(b.active ?? 0) || Number(a.popular) - Number(b.popular));
+  const overviewStops = draft || walk.stops.length ? [] : popularMapStops(walks, popularIds);
   // Places around you once zoomed in (same data and rules as the Google map's markers); a tap opens the place,
   // which can start a walk from there. Not while a walk is open: its own stops lead then, unless you're picking one for it.
   const exploring = (!activeWalkId || picking) && Boolean(onPlaceClick) && view.zoom >= PLACES_MIN_ZOOM;
@@ -290,7 +318,11 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
       {tiles.map(tile => <Tile key={tile.key} tile={tile} onLoad={() => setLoadedTile(true)} onFail={() => setFailedTile(true)} />)}
     </div>
     <svg className="route-layer" width="100%" height="100%" aria-hidden="true">
-      {routes.map(({ id, points, active, popular }) => {
+      {routes.map(({ id, points, active, popular, dashes }) => {
+        if (dashes) return <g key="dashes" fill="none" strokeOpacity={ROUTE_THEME.draftOpacity} strokeLinejoin="round">
+          <polyline points={dashes} stroke={ROUTE_THEME.casing} strokeWidth={ROUTE_THEME.casingWeight} strokeLinecap="round"/>
+          <polyline className="route-dashes" points={dashes} stroke={ROUTE_THEME.line} strokeWidth={ROUTE_THEME.lineWeight} strokeDasharray="4 6"/>
+        </g>;
         const boost = popular ? ROUTE_THEME.popularWeightBoost : 0;
         const casingWeight = ROUTE_THEME.casingWeight + boost;
         const opacity = active || popular ? 1 : ROUTE_THEME.dimOpacity;
@@ -300,7 +332,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
             strokeWidth={casingWeight + extraWeight} strokeLinejoin="round" strokeLinecap="round"/>)}
           <polyline points={points} fill="none" stroke={ROUTE_THEME.casing} strokeOpacity={opacity}
             strokeWidth={casingWeight} strokeLinejoin="round" strokeLinecap="round"/>
-          <polyline className={justMade?.id === id ? "route-made" : undefined} pathLength="1" points={points} fill="none" stroke={ROUTE_THEME.line} strokeOpacity={opacity}
+          <polyline points={points} fill="none" stroke={ROUTE_THEME.line} strokeOpacity={opacity}
             strokeWidth={ROUTE_THEME.lineWeight + boost} strokeLinejoin="round" strokeLinecap="round"/>
           <polyline className="route-hit" data-map-ui points={points} fill="none" stroke="transparent" strokeWidth="24"
             onClick={() => onOpenWalk?.(id)}/>
@@ -327,7 +359,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     {numbered.map((stop, index) => {
       const [x, y] = screen(stop.point);
       if (x < -24 || x > size.width + 24 || y < -24 || y > size.height + 24) return null; // gone with its ring, not when half of it still shows
-      return <Pin popular={Boolean(popularIds?.has(walk.id))} theme={theme} key={stop.id ?? (stop.placeId ? `google:${stop.placeId}` : index)} stop={stop} number={index + 1} x={x} y={y}
+      return <Pin popular={Boolean(popularIds?.has(walk.id))} theme={theme} key={keys[index]} joins={joins?.get(keys[index])} takenOff={() => Boolean(keysNow.current && !keysNow.current.includes(keys[index]))} stop={stop} number={index + 1} x={x} y={y}
         selected={numbered === anchors ? marked?.placeId === stop.placeId : selected === index} done={index < doneStops && !skippedStops.includes(index)}
         onClick={() => numbered === anchors ? onPlaceClick(stop.placeId, { name: stop.name, point: stop.point, primaryType: stop.primaryType }) : onSelect(index)}/>;
     })}

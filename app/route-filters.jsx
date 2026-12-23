@@ -69,7 +69,7 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
         <Icon name="search" size={17}/>
         <input type="search" value={filters.query} placeholder={placeholder}
           aria-label={placeholder === "Walks, places" ? "Search walks and places" : placeholder} onFocus={() => { setSearching(true); onExpand?.(); }}
-          onBlur={() => { setTimeout(() => setSearching(false), 200); if (!filters.query.trim()) onLeave?.(); }} onChange={event => onChange(f => ({ ...f, query: event.target.value }))}/>
+          onBlur={event => { const field = event.currentTarget; if (filters.query) setSearching(false); else setTimeout(() => setSearching(document.activeElement === field), 200); if (!filters.query.trim()) onLeave?.(); }} onChange={event => onChange(f => ({ ...f, query: event.target.value }))}/>
         {filters.query && <button type="button" aria-label="Clear search" onClick={() => onChange(f => ({ ...f, query: "" }))}><Icon name="close" size={15}/></button>}
       </div>
       {beside}
@@ -79,7 +79,8 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
       </button>
     </div>
 
-    {/* the field's blur waits a moment (and mouse-down doesn't blur), so tapping a recent lands before the list hides */}
+    {/* the field's blur waits a moment (and mouse-down doesn't blur), so tapping a recent lands before the list hides. Not with something
+        typed: picking a result empties the field, and this list would flash up over the answer */}
     {searching && !filters.query && recents.length > 0 && <section className="recent-searches" aria-label="Recent searches">
       <div className="recent-head"><span>Recent</span>
         <button type="button" className="inline-link" onMouseDown={event => event.preventDefault()} onClick={onClearRecents}>Clear</button></div>

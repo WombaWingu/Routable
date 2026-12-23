@@ -34,7 +34,11 @@
     made() { log.lines++; note("line made"); this.el = document.createElementNS("http://www.w3.org/2000/svg", "polyline"); this.el.setAttribute("fill", "none"); this.el.setAttribute("stroke-linecap", "round"); this.el.setAttribute("stroke-linejoin", "round"); this.el.style.pointerEvents = this.o.clickable === false ? "none" : "stroke"; this.el.addEventListener("click", event => { event.stopPropagation(); this.fire("click", { stop() {} }); }); this.m.svg.append(this.el); }
     gone() { if (!this.el) return; note("line removed"); this.el.remove(); this.el = null; }
     setPath(p) { this.o.path = p; this.draw(); } getPath() { return this.o.path; }
-    draw() { if (!this.el) return; this.el.setAttribute("points", (this.o.path ?? []).map(p => { const a = this.m.px(p); return `${a.x.toFixed(1)},${a.y.toFixed(1)}`; }).join(" ")); this.el.setAttribute("stroke", this.o.strokeColor ?? "#000"); this.el.setAttribute("stroke-width", this.o.strokeWeight ?? 3); this.el.setAttribute("stroke-opacity", this.o.strokeOpacity ?? 1); }
+    draw() { if (!this.el) return; this.el.setAttribute("points", (this.o.path ?? []).map(p => { const a = this.m.px(p); return `${a.x.toFixed(1)},${a.y.toFixed(1)}`; }).join(" ")); this.el.setAttribute("stroke", this.o.strokeColor ?? "#000"); this.el.setAttribute("stroke-width", this.o.strokeWeight ?? 3); this.el.setAttribute("stroke-opacity", this.o.strokeOpacity ?? 1);
+      const [{ icon: dash, repeat } = {}] = this.o.icons ?? []; // a symbol along the line: the dashes of a walk being planned
+      if (typeof dash?.path !== "string") return;
+      for (const [name, value] of Object.entries({ stroke: dash.strokeColor, "stroke-opacity": dash.strokeOpacity, "stroke-width": dash.strokeWeight, "stroke-linecap": "butt", "stroke-dasharray": `${2 * dash.scale} ${parseFloat(repeat) - 2 * dash.scale}` })) this.el.setAttribute(name, value);
+    }
   }
   class Circle extends Item { setCenter() {} setRadius() {} }
   class Marker extends Item {

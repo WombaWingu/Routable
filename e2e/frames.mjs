@@ -131,6 +131,106 @@ export const ringOff = what => what.evaluate(el => {
   return Math.hypot(px("left") + px("marginLeft") + wide / 2 - x, px("top") + px("marginTop") + wide / 2 - y);
 });
 
+// ---------- places you plan around, on the list ----------
+export const SECOND = "Add a place you already know";
+/** Looks a place up to plan around it. Its row, ready to be tapped. */
+export async function found(page, name, ask = "Pick a place") {
+  await bring(button(page, ask));
+  await button(page, ask).click();
+  await page.locator("input[type=search]").first().fill(name);
+  const row = page.locator(".place-results button", { hasText: name }).first();
+  await expect(row).toBeVisible({ timeout: 10000 });
+  await bring(row);
+  return row;
+}
+export async function plan(page, name, ask) {
+  await (await found(page, name, ask)).click();
+  await expect(pin(page, ask ? 2 : 1)).toBeAttached();
+  await still(page);
+}
+
+// ---------- the City Thread, on either map ----------
+/** For `frames`: the dashes of the walk being changed, as they're drawn, and where its stops stand, in px of the map. */
+export const strung = () => ({
+  line: (document.querySelector(".map-panel .route-dashes, .map-panel polyline[stroke-dasharray]")?.getAttribute("points") ?? "").split(" ").filter(Boolean).map(point => point.split(",").map(Number)),
+  stops: Object.fromEntries([...document.querySelectorAll(".map-panel .pin:not([inert], [inert] *)")].map(pin => {
+    const { left, top } = (pin.style.left ? pin : pin.parentElement).style; // Google's map has each in a box of its own
+    return [pin.getAttribute("aria-label").replace(/^Stop \d+: /, ""), [parseFloat(left), parseFloat(top)]];
+  })),
+});
+/** For `frames`: the numbered pins, how much of each is to be seen, and whether it's on its way out. */
+export const beads = () => ({ pins: [...document.querySelectorAll(".map-panel .pin[aria-label^='Stop ']")].map(pin => {
+  const [, n, name] = pin.getAttribute("aria-label").match(/^Stop (\d+): (.*)/), shown = el => Number(getComputedStyle(el).opacity);
+  return { name, n: Number(n), gone: Boolean(pin.closest("[inert]")), seen: shown(pin) * shown(pin.parentElement) };
+}) });
+/** One stop's pin through the frames in which it's there. */
+export const bead = (seen, name, gone = false) => seen.map(({ pins }) => pins.find(pin => pin.name === name && pin.gone === gone)).filter(Boolean);
+/** Several of these about the same frame. */
+export const both = (...sees) => `() => Object.assign({}, ${sees.map(see => `(${see})()`).join(", ")})`;
+/** A pin that joins: nothing of it as the line sets off, then it comes up, once. */
+export function joins(pins) {
+  const shown = pins.map(pin => pin.seen);
+  expect(shown[0], "not before the line").toBe(0);
+  expect(steps(shown).length, "it comes up").toBeGreaterThan(3);
+  oneWay(shown, .01);
+  expect(shown.at(-1)).toBe(1);
+}
+/** For `frames`: a walk drawing itself: what's there of its line, and the dashes still ahead of it. */
+export const penned = () => {
+  const points = line => (line?.getAttribute("points") ?? "").split(" ").filter(Boolean).map(point => point.split(",").map(Number));
+  const line = document.querySelector(".map-panel .route-hit")?.previousElementSibling ?? [...document.querySelectorAll('.map-panel polyline[stroke-width="6"]:not([stroke-dasharray])')].at(-1);
+  return { line: points(line), dashes: points(document.querySelector(".map-panel .route-dashes, .map-panel polyline[stroke-dasharray]")) };
+};
+/** "line" or "dashes" for each kind of frame in a row: a walk is there as one or the other, never as both and never as neither. */
+export const shownAs = seen => steps(seen.map(({ line, dashes }) => [line.length && "line", dashes.length && "dashes"].filter(Boolean).join(" and ") || "nothing"));
+/** Saved: the walk's real path draws itself over the dashes once, start to end, and they're gone where it has passed. */
+export function drawsOnce(seen, reached) {
+  const saved = seen.slice(seen.findIndex(({ line }) => line.length)), long = saved.map(({ line }) => lengthOf(line)), left = saved.map(({ dashes }) => lengthOf(dashes));
+  expect(saved.length).toBeGreaterThan(20);
+  expect(long[0], "it starts as dashes").toBeLessThan(long.at(-1) / 20);
+  for (const [i, value] of long.entries()) if (i) expect(value, "it only gets longer").toBeGreaterThanOrEqual(long[i - 1] - .5);
+  for (const [i, value] of left.entries()) if (i) expect(value, "the dashes only get shorter").toBeLessThanOrEqual(left[i - 1] + .5);
+  expect(left.at(-1)).toBe(0);
+  for (const { line, dashes } of saved) if (dashes.length > 1) for (const stop of reached) // each stop is reached by one or the other, never missed by both
+    expect(Math.min(offLine(stop, line), offLine(stop, dashes)), "no gap at a stop").toBeLessThan(25);
+}
+/** The first of the walks suggested around your places. */
+export const suggestion = page => page.locator(".start-here ul > li > button").first();
+/** Opens a walk: what the map shows in every frame, from the first one its page is there. */
+export const opened = async (page, action) => (await frames(page, both(strung, penned, beads, () => ({ open: Boolean(document.querySelector("#walk-title")) })), async () => {
+  await action();
+  await expect(button(page, "Start walk")).toBeVisible();
+}, 1200)).filter(({ open }) => open);
+/** A walk put together around your places runs out from them, once: the line from its first stop to its last, and each new pin is there as it gets to it. */
+export function runsOut(seen, yours) {
+  const long = seen.map(({ line }) => lengthOf(line)), { stops, pins } = seen.at(-1);
+  expect(long[0], "it begins at the first stop").toBeLessThan(long.at(-1) / 20);
+  expect(steps(long).length, "it runs").toBeGreaterThan(8);
+  for (const [i, value] of long.entries()) if (i) expect(value, "it only gets longer").toBeGreaterThanOrEqual(long[i - 1] - .5);
+  expect(pins.length).toBeGreaterThan(yours.length);
+  for (const { name } of pins) {
+    const its = bead(seen, name);
+    if (yours.includes(name)) { expect(steps(its.map(pin => pin.seen)), `${name} stays`).toEqual([1]); continue; }
+    joins(its);
+    const there = seen.find(({ line }) => line.length > 1 && lengthOf(line) > 1 && offLine(stops[name], line) < 12);
+    expect(bead([there], name)[0].seen, `the line gets to ${name}`).toBeGreaterThan(.5);
+  }
+}
+export const lengthOf = line => line.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - line[i][0], y - line[i][1]), 0);
+/** How far a spot is from a line, in px. */
+export const offLine = ([x, y], line) => Math.min(...line.map(([a, b], i) => {
+  const [c, d] = line[i + 1] ?? [a, b], long = (c - a) ** 2 + (d - b) ** 2, t = long ? Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * (d - b)) / long)) : 0;
+  return Math.hypot(a + (c - a) * t - x, b + (d - b) * t - y);
+}));
+/** These stops stand still, and the line goes through each of them in every frame. */
+export function onTheLine(seen, names) {
+  for (const name of names) {
+    expect(steps(seen.map(({ stops }) => String(stops[name]))), `${name} stands still`).toHaveLength(1);
+    expect(Math.max(...seen.map(({ line, stops }) => offLine(stops[name], line))), `the line never leaves ${name}`).toBeLessThan(1);
+  }
+}
+export const shapes = seen => steps(seen.map(({ line }) => String(line)));
+
 /** Each value lies on the way from the first to the last: nothing jumps there, turns round or shoots past. */
 export function oneWay(seen, slack = 2) {
   const way = steps(seen), up = way.at(-1) >= way[0];
@@ -146,3 +246,9 @@ export async function standInForGoogle(page, change = code => code) {
   await page.route(/^https:\/\/maps\.googleapis\.com\/maps\/api\/js/, route => route.fulfill({ contentType: "text/javascript",
     body: `(() => { ${mock}\nwindow.__mockLibraries = LIBRARIES; })();\n${read("./fake-google-map.js")}` }));
 }
+
+/** The stops on the map that something lies over, be it only their foot. */
+export const partlyCovered = page => page.locator(".map-panel button.pin").evaluateAll(pins => pins.filter(pin => {
+  const { x, y, width, height } = pin.querySelector(".pin-face, img").getBoundingClientRect();
+  return [y + 2, y + height / 2, y + height - 2].some(at => document.elementFromPoint(x + width / 2, at)?.closest("button") !== pin);
+}).map(pin => pin.getAttribute("aria-label")));

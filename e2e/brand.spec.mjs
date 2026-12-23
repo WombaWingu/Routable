@@ -1,5 +1,4 @@
 import AxeBuilder from "@axe-core/playwright";
-import { fakeSupabase } from "./fake-supabase.mjs";
 import { test, expect } from "./test.mjs";
 
 // The logo and its opening (app/logo.jsx): in the page's first HTML, still for less motion, gone once the app is here.
@@ -73,21 +72,6 @@ test("the welcome logo finishes the line, and passes accessibility checks in bot
     await expect(page.getByRole("img", { name: "ontheway" })).toHaveCount(1);
     await shot(page, `welcome-${scheme}`);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
-  }
-});
-
-test("a walk you make draws itself on the map once; less motion shows it whole", async ({ page }) => {
-  await fakeSupabase(page);
-  await page.goto("/?walk=esplanade-sunset-loop");
-  for (const reducedMotion of ["no-preference", "reduce"]) {
-    await page.emulateMedia({ reducedMotion });
-    await page.getByRole("button", { name: "Modify" }).click();
-    await page.getByRole("button", { name: /^Remove / }).last().click(); // saving needs a change
-    await page.locator("#sheet .plan-bar button").last().click();
-    const made = page.locator(".route-made");
-    await expect(made).toHaveCount(1);
-    expect(await made.evaluate(el => getComputedStyle(el).animationName)).toBe(reducedMotion === "reduce" ? "none" : "thread-draw");
-    await shot(page, `made-${reducedMotion}`);
   }
 });
 

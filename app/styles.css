@@ -62,6 +62,7 @@
   --yellow: #FFC21A;
   --yellow-ink: #3D2E00;
   --yellow-edge: #E4AA10;
+  --yellow-on-ink: #FFC21A; /* a word to tap on an --ink fill (Undo): flips with the theme */
 
   /* status */
   --success: #0B7A3B;
@@ -159,6 +160,7 @@
   --accent-soft: #173B43;
   --accent-line: #4BA4B4;
   --on-ink: #101820;
+  --yellow-on-ink: #7D5400; /* 6:1; the day's yellow is 1.5:1 here */
   --stop-label: #F2F3EE;
   --stop-ring: #7889FF;
   --walked: #6AA88B;
@@ -344,6 +346,7 @@ h1 { font-size: var(--text-2xl); line-height: 1; }
 .map-key > span { display: inline-block; height: 4px; width: 17px; border-radius: 8px; background: var(--route); box-shadow: 0 0 0 1.5px var(--route-casing); }
 .map-notice-action { min-height: 44px; margin: -12px 0 -12px 8px; }
 .map-panel:has(.map-notice) .map-key { display: none; } /* they share the corner, and what went wrong matters more */
+@media (min-width: 900px) { .map-key { left: 432px; } } /* beside the list, not under it */
 .map-notice { z-index: 3; right: 12px; bottom: 12px; max-width: calc(100% - 84px); padding: 8px 12px; font-size: var(--text-sm); } /* right of the map buttons, never over them */
 .attribution { position: absolute; z-index: 3; right: 0; bottom: 0; background: var(--glass); font-size: var(--text-xs); padding: 4px 8px; }
 
@@ -740,8 +743,8 @@ html:has(.app) { scroll-snap-type: y proximity; }
   border: 1px dashed var(--accent-line); border-radius: 12px; background: transparent; color: var(--accent-dark); font-size: var(--text-sm); font-weight: 600; }
 @media (hover: hover) and (pointer: fine) { .keep-going .add-anchor:hover { border-style: solid; background: var(--surface); } }
 .thirds-title { margin: 14px 0 8px; font-size: var(--text-md); }
-.thirds-title:focus, #walk-title:focus { outline: none; }
-.thirds-title:focus-visible, .what-now h1:focus-visible, .list-title:focus-visible, .sheet-head h2:focus-visible, #walk-title:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 3px; border-radius: 4px; }
+.thirds-title:focus, #walk-title:focus, #start-here-title:focus { outline: none; }
+.thirds-title:focus-visible, .what-now h1:focus-visible, .list-title:focus-visible, .sheet-head h2:focus-visible, #walk-title:focus-visible, #start-here-title:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 3px; border-radius: 4px; }
 .keep-going .thirds small { color: var(--muted); font-size: var(--text-sm); line-height: 1.35; }
 .thirds-action { justify-self: start; margin-top: 4px; color: var(--accent-dark); font-size: var(--text-sm); font-weight: 600; }
 .keep-going .thirds-two { display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 10px; padding: 0 22px;
@@ -762,6 +765,9 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .outing-swap { position: relative; }
 .outing-swap > div { transition: opacity var(--dur-quick) ease; }
 @starting-style { .outing-swap > div { opacity: 0; } }
+/* "Looking…" speaks up only when the answer takes longer than a moment; the room it keeps is the answer's, so nothing in view jumps when that comes */
+.outing-swap .is-looking { min-height: 80svh; transition: opacity var(--dur-quick) ease var(--dur-moderate); }
+@starting-style { .outing-swap .is-looking { opacity: 0; } }
 .outing-swap p { margin: 4px 0 10px; color: var(--muted); font-size: var(--text-md); line-height: 1.45; }
 .start-here-head h3 { display: flex; align-items: center; gap: 10px; }
 .start-here-head h3 span { color: inherit; font: inherit; }
@@ -825,12 +831,18 @@ html, .bottom-sheet { scroll-padding-bottom: var(--plan-bar-clear, 0px); }
 .editor-title span { font-size: var(--text-xs); font-weight: 500; color: var(--muted); }
 .editor-title input { width: 100%; min-height: 46px; padding: 8px 12px; font: inherit; font-size: var(--text-lg); font-weight: 600; letter-spacing: 0; color: var(--ink); border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); }
 .editor-title input:focus { outline: none; border-color: var(--accent-dark); box-shadow: 0 0 0 3px rgb(10 127 149 / .15); }
-.plan-editor .plan-bar { flex-wrap: wrap; }
+.plan-editor .plan-bar { flex-wrap: wrap; background: none; box-shadow: none; }
+.plan-editor .plan-bar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper); box-shadow: 0 -1px 0 var(--line); transform-origin: bottom; } /* its edge goes up and down with the note (plan-editor.jsx) */
 .plan-bar .editor-undo-slot { flex: 1 0 100%; }
-.plan-bar .editor-undo-slot:empty { margin-bottom: -10px; } /* no empty row while nothing has changed */
-.editor-undo { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--ink); color: var(--on-ink); font-size: var(--text-sm); }
-.editor-undo button { min-height: 44px; margin: -12px -6px; border: 0; background: none; color: var(--yellow); font-weight: 600; padding: 4px 10px; }
+.plan-bar .editor-undo-slot:empty { position: absolute; } /* no empty row while nothing has changed, and still there for a screen reader to listen to */
+.editor-undo { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--ink); color: var(--on-ink); font-size: var(--text-sm);
+  transition: opacity var(--dur-base) var(--ease-out) var(--stagger), translate var(--dur-base) var(--ease-out) var(--stagger); } /* room first, then the note */
+@starting-style { .editor-undo { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .editor-undo { transition: opacity var(--dur-quick) ease; } }
+.plan-bar > .editor-undo { position: absolute; inset: auto 18px calc(100% - 2px); transition: none; } /* taken back, it fades where it stood */
+.editor-undo button { min-height: 44px; margin: -12px -6px; border: 0; background: none; color: var(--yellow-on-ink); font-weight: 600; padding: 4px 10px; }
 .editor-stops { list-style: none; margin: 0 0 12px; padding: 0; }
+.editor-stops, .find-friends { position: relative; } /* a row that leaves fades where it stood (flip-list.jsx) */
 .editor-stop { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .editor-stop-text { flex: 1; min-width: 0; }
 .editor-stop-text strong { display: block; line-height: 1.25; }
@@ -845,7 +857,7 @@ html, .bottom-sheet { scroll-padding-bottom: var(--plan-bar-clear, 0px); }
 .editor-controls button:disabled { opacity: .3; cursor: default; }
 .map-pick-note { position: absolute; z-index: 6; top: var(--top-safe); left: 12px; right: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 16px; background: var(--ink); color: var(--on-ink); font-size: var(--text-sm); font-weight: 500; line-height: 1.35; box-shadow: 0 10px 30px rgb(20 12 60 / .3); }
 .map-pick-note button { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; }
-.editor-leg { display: flex; align-items: center; gap: 6px; padding: 4px 0 4px 20px; margin-left: 2px; border-left: 2px dotted var(--accent-line); color: var(--muted); font-size: var(--text-xs); font-weight: 500; }
+.editor-leg { display: flex; align-items: center; gap: 6px; padding: 4px 0 4px 20px; margin-left: 2px; border-left: 2px dotted var(--accent-line); background: var(--paper); /* on its way with its card, it covers what it passes */ color: var(--muted); font-size: var(--text-xs); font-weight: 500; }
 .editor-add { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; border: 1.5px dashed var(--accent-line); border-radius: 14px; background: var(--surface); }
 .editor-add.full { border-style: solid; border-color: var(--line); background: var(--canvas); }
 .editor-add-icon { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
@@ -1306,7 +1318,6 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .my-plan-delete:hover { background: var(--danger-soft); color: var(--danger); }
 
 
-.plan-editor .plan-bar { flex-wrap: wrap; }
 .plan-detail > a { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 12px; }
 .plan-notice { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; background: var(--success-soft); color: var(--label-park); font-size: var(--text-sm); font-weight: 500; }
 
@@ -1879,8 +1890,6 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .walk-drawing path { fill: none; stroke: var(--route-glow); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: thread-draw 1100ms var(--ease-thread) 220ms both; }
 .walk-drawing circle { fill: var(--replay-ink); stroke: var(--harbor-night); stroke-width: 2.5; transform-box: fill-box; transform-origin: center;
   animation: walk-stop var(--dur-moderate) var(--ease-out) calc(300ms + var(--at) * 820ms) both; }
-.route-made { stroke-dasharray: 1; animation: thread-draw 1100ms var(--ease-thread) both; } /* the walk you just made, on the app's own map */
-@media (prefers-reduced-motion: reduce) { .route-made { stroke-dasharray: none; animation: none; } }
 @keyframes walk-stop { from { opacity: 0; transform: scale(.5); } }
 .replay-hero-label { position: absolute; left: 18px; bottom: 16px; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 20px 0 16px; border-radius: 999px;
   background: var(--replay-ink); color: var(--harbor-night); font: 600 var(--text-md) var(--font-body); }
@@ -2641,11 +2650,13 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 /* drag a stop by its number: a grab cursor, no page scroll under the finger, and the lifted row above the others */
 .editor-grip { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 /* picked up, a stop lifts off the list; the others slide aside to show where it will land */
-.editor-stops > li.is-dragging { position: relative; z-index: 2; cursor: grabbing; }
+.editor-stops > li { position: relative; }
+.editor-stops > li.is-dragging { z-index: 2; cursor: grabbing; }
 .editor-stop { transition: transform var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) ease; }
-.editor-stops > li.is-dragging .editor-stop { transform: scale(1.02); box-shadow: 0 10px 24px rgb(16 24 32 / .18); }
-.editor-stops > li.is-dragging .editor-leg { opacity: 0; }
+.editor-stops > li.is-dragging .editor-stop { transform: scale(1.03); box-shadow: 0 10px 24px rgb(16 24 32 / .18); transition-duration: var(--dur-answer); }
 .editor-leg { transition: opacity var(--dur-quick) ease; }
+.editor-leg:empty { height: 0; padding-block: 0; opacity: 0; } /* the first stop's: when another comes before it, its walking time fades in like the rest */
+.editor-stops.is-sorting .editor-leg { opacity: 0; } /* not true while you carry a stop: they come back worked out again */
 .editor-stops.is-sorting > li:not(.is-dragging) { transition: transform var(--dur-base) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) {
   .editor-stops.is-sorting > li:not(.is-dragging) { transition: none; }

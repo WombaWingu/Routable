@@ -86,10 +86,11 @@ export function roomWithCard(lent, { low, edge }, { width, roof, zoom }, seen, a
 }
 
 // What both maps go by when the list shows other walks (docs/architecture/motion.md, rule 7).
-/** What the list's sheet covers of the map at rest, wherever it is now: a phone's bottom strip (0 without a list), or the panel at the left. */
+/** What the list's sheet covers of the map at rest, wherever it is now: a phone's bottom strip (0 without a list), or the panel at the left
+ *  and, on such a wide screen, the tabs at the map's foot. */
 export const covered = width => {
   const strip = document.querySelector(".sheet-peek-mark")?.offsetTop;
-  return width >= 900 ? { left: 432 } : { bottom: strip ? strip + 22 : 0 }; // 22: the map runs that far under the sheet (--sheet-tuck)
+  return width >= 900 ? { left: 432, bottom: 96 } : { bottom: strip ? strip + 22 : 0 }; // 22: the map runs that far under the sheet (--sheet-tuck); 96: --nav-clear
 };
 /** The card you walk with, on a phone (app/use-walk-sheet.js), in px down the screen: its edge as the strip it's folded to, and where
  *  its edge rests or is going. `held`: a finger has it. Without one, all are null or false. */
@@ -113,6 +114,23 @@ export const messageTop = (map, edge) => {
 };
 /** A place's card while it stands beside a phone's map: it covers more of the map than the sheet does. */
 export const cardBeside = () => document.querySelector(".place-profile[open]:not(:modal, .is-leaving)");
+/** A name for each stop's pin: its place, so it stays the same pin while the walk around it changes (a walk can pass a place twice). */
+export function stopKeys(stops) {
+  const keys = [];
+  for (const stop of stops) {
+    let key = `${stop.placeId ?? ""} ${stop.name} ${stop.point}`;
+    while (keys.includes(key)) key += " again";
+    keys.push(key);
+  }
+  return keys;
+}
+/** Whether the map has to go and frame the walk you're changing. Yes as you open it, and for the same one again: you're done picking a place on
+ *  the map, or the map's size has changed. After a change of yours only if the stop you've added is out of sight, which `shows(point)` knows. */
+export function framesDraft(was, draft, shows) {
+  if (was === draft || was?.id !== draft.id) return true;
+  const added = draft.stops.find(stop => stop.id === draft.changed && !was.stops.some(({ id }) => id === stop.id));
+  return Boolean(added) && !shows(added.point);
+}
 /** While someone is choosing filters the camera waits; when they're done, this event says so. */
 export const filtering = () => Boolean(document.querySelector("#filter-panel:not([hidden])"));
 export const FILTERS_DONE = "routable-filters-done";
