@@ -1,6 +1,6 @@
 # What only you can decide
 
-22 December 2026, for the closed beta. Everything here is ready on our side. Nothing here has been done. Each needs your yes, because it touches the live app, real people or money.
+22 December 2026, for the closed beta. Everything here is ready on our side. **Done so far: 1, 2 and 11.** Each of the others needs your yes, because it touches the live app, real people or money.
 
 **If you only read one part: the order.** Say yes to a line and it gets done and checked, then the next.
 

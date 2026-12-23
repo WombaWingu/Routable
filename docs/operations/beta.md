@@ -33,11 +33,11 @@ Steps 13 and 14 test today's way of saving. Repeat them after the sync release: 
 
 ### The second walk, on the closed-beta candidate
 
-Steps 1 to 16 are for what's live today. These are for what the candidate adds. Do each group on a real walk, after its switch is on ([decisions](../memos/2026-12-22-founder-decisions.md) 2, 3, 11 and 14). They come in that order, never on the same day.
+Steps 1 to 16 are for the app as a whole. These are for what the closed-beta candidate added. **17 to 22 are ready: live since 22 December.** 23 to 25 wait for their switch ([decisions](../memos/2026-12-22-founder-decisions.md) 3 and 14). Do each group on a real walk, in this order, never on the same day.
 
 | # | Do | You should see | It's a failure if | Keep |
 |---|---|---|---|---|
-| | **How it moves** (once the candidate is live) | | | |
+| | **How it moves** (ready: live since 22 December) | | | |
 | 17 | Use it for ten minutes as you normally would: open walks, close sheets, swipe back, turn the list | Things go back where they came from. You stop noticing | You wait for something to finish moving; something jumps; a swipe back shows the same move twice | Recording, and any moment that annoyed you |
 | 18 | Settings › Accessibility › Motion › Reduce Motion on, and open three walks | The same app, with fades instead of travel | Anything still flies across the screen | – |
 | 19 | On a walk, two quick taps on **Start walk**, then on **I'm here** | One thing happens for each | It says you've reached a stop you haven't | – |
@@ -180,4 +180,4 @@ A contact address; the text above approved; the founder's test done without a *b
 | | A load test on a copy of the database at ten times the expected people | T |
 | | Someone reachable every day for reports and outages, and a second person who can roll back | F |
 
-**Where we are on 22 December 2026:** on the way to *Internal*. The automated part is there. The founder has opened the app on a phone; no walk has been taken with it. The candidate for the closed beta (`feat/convergence`) is built and tested on made-up data, and isn't live.
+**Where we are on 22 December 2026:** on the way to *Internal*. The automated part is there. The founder has opened the app on a phone; no walk has been taken with it. The candidate for the closed beta has been live since that evening, with the founder's algorithm picking the first screen. One record for each walk, and walk photos in the account, are still switched off.
