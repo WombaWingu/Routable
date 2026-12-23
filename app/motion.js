@@ -78,24 +78,25 @@ export function move(el, to, { from = {}, at = 0, ms = DUR.base, ease = EASE.out
 /** Leaves a picture of `el` where it is, as it looks now, fading, so the real one can be taken away at once. Call it
  *  just before that. Its parent must be positioned. Returns the picture, which takes itself away. */
 export function ghost(el, ms = DUR.answer) {
-  const copy = el.cloneNode(true), { opacity, transform, translate } = getComputedStyle(el);
+  const copy = el.cloneNode(true), { opacity, transform, translate, width, height } = getComputedStyle(el);
   copy.inert = true;
   copy.setAttribute("aria-hidden", "true");
   for (const named of [copy, ...copy.querySelectorAll("[id]")]) named.removeAttribute("id");
-  Object.assign(copy.style, { position: "absolute", left: `${el.offsetLeft}px`, top: `${el.offsetTop}px`, width: `${el.offsetWidth}px`, height: `${el.offsetHeight}px`,
+  Object.assign(copy.style, { position: "absolute", left: `${el.offsetLeft}px`, top: `${el.offsetTop}px`,
+    width: `calc(${width} + .02px)`, height, // a browser cuts lengths to 1/64 px: any narrower, and its last word breaks into another line
     margin: "0", pointerEvents: "none", transition: "none", opacity, transform, translate });
   el.parentNode.append(copy);
   move(copy, { opacity: 0 }, { ms, ease: "ease" }).then(() => copy.remove());
   return copy;
 }
 
-/** Runs `change`, then lets each of `els` travel from where it stood to where it stands now. Interrupting is fine. */
-export function slide(els, change, { ms = DUR.base, ease = EASE.out } = {}) {
+/** Runs `change`, then lets each of `els` that's still there travel from where it stood to where it stands now. Interrupting is fine. */
+export function slide(els, change, { at = 0, ms = DUR.base, ease = EASE.out } = {}) {
   const tops = () => els.map(el => el.getBoundingClientRect().top), was = tops();
   change();
   for (const el of els) moving.get(el)?.transform?.cancel();
   const now = tops();
-  els.forEach((el, i) => { if (Math.abs(was[i] - now[i]) > 1) move(el, { transform: "none" }, { from: { transform: `translateY(${was[i] - now[i]}px)` }, ms, ease }); });
+  els.forEach((el, i) => { if (el.isConnected && Math.abs(was[i] - now[i]) > 1) move(el, { transform: "none" }, { from: { transform: `translateY(${was[i] - now[i]}px)` }, at, ms, ease }); });
 }
 
 // The thread curve, EASE.thread, for what CSS can't draw: a line on Google's map.

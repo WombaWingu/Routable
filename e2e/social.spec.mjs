@@ -182,16 +182,16 @@ test("planning together: talk, suggest a place, and the one who may change the w
 
   await sb.as(BEN, "select public.send_lobby_message($1, $2, null, $3)", [crypto.randomUUID(), id, JSON.stringify(NORTH_END[2])]);
   await wake(ana.page); await wake(ben.page);
-  await expect(his.locator(".suggested")).toHaveAttribute("data-status", "suggested");
+  await expect(his.locator(".suggested:not([inert])")).toHaveAttribute("data-status", "suggested");
   await expect(his.getByRole("button", { name: "Add to the walk" })).toHaveCount(0); // he can suggest it, not decide it
   await shot(ben.page, "talk-suggested");
   await shot(ana.page, "talk-decide");
   await hers.getByRole("button", { name: "Add to the walk" }).click();
-  await expect(hers.locator(".suggested")).toHaveAttribute("data-status", "added");
+  await expect(hers.locator(".suggested:not([inert])")).toHaveAttribute("data-status", "added");
   await expect(hers.locator(".talk-plan li")).toHaveCount(3); // the walk and the talk, side by side
   await shot(ana.page, "talk-added");
   await wake(ben.page);
-  await expect(his.locator(".suggested")).toContainText("added by Ana");
+  await expect(his.locator(".suggested:not([inert])")).toContainText("added by Ana");
   const walk = await sb.db.query("select jsonb_array_length(stops) as n from public.lobbies where id = $1", [id]);
   expect(walk.rows[0].n).toBe(3);
 });
@@ -204,12 +204,12 @@ test("suggesting a place from the conversation puts it there once, and turning i
     await his.getByRole("button", { name: "Suggest a place" }).click();
     place ??= await his.locator(".editor-add-list strong").first().innerText();
     await his.locator(".editor-add-list button", { hasText: place }).click();
-    await expect(his.locator(".suggested")).toHaveCount(1);
-    await expect(his.locator(".suggested")).toHaveAttribute("data-status", "suggested");
+    await expect(his.locator(".suggested:not([inert])")).toHaveCount(1);
+    await expect(his.locator(".suggested:not([inert])")).toHaveAttribute("data-status", "suggested");
   }
   const ana = await phone(browser, sb, ANA), hers = await openTalk(ana.page);
   await hers.getByRole("button", { name: "Not this time" }).click();
-  await expect(hers.locator(".suggested")).toContainText("Not this time, said you");
+  await expect(hers.locator(".suggested:not([inert])")).toContainText("Not this time, said you");
   expect((await sb.db.query("select jsonb_array_length(stops) as n from public.lobbies where id = $1", [id])).rows[0].n).toBe(2);
 });
 

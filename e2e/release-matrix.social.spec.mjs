@@ -116,12 +116,12 @@ test("release matrix: two friends, a stranger and a moderator, from the first re
     for (let i = 0; i < 2; i += 1) {
       await his.getByRole("button", { name: "Suggest a place" }).click();
       await his.locator(".editor-add-list button").first().click();
-      await expect(his.locator(".suggested")).toHaveCount(1);
+      await expect(his.locator(".suggested:not([inert])")).toHaveCount(1);
     }
     await wake(ana);
     await expect(hers.locator(".talk")).toContainText("Ten is good.");
     await hers.getByRole("button", { name: "Add to the walk" }).evaluate(button => { button.click(); button.click(); });
-    await expect(hers.locator(".suggested")).toHaveAttribute("data-status", "added");
+    await expect(hers.locator(".suggested:not([inert])")).toHaveAttribute("data-status", "added");
     const after = (await sb.db.query("select stops from public.lobbies where id = $1", [lobby.id])).rows[0].stops;
     expect(after.length).toBe(lobby.stops.length + 1);
     expect(new Set(after.map(stop => stop.placeId ?? stop.name)).size).toBe(after.length);

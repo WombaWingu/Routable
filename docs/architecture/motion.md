@@ -9,7 +9,7 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 | `reducedMotion()` | The phone's setting or the app's own (`data-motion`). The app's setting also switches the stylesheet's reduced-motion rules on (`lib/motion-choice.mjs`), so CSS needs nothing extra |
 | `move(el, to, { from, at, ms, ease, fade })` | Takes something to its styles from what is on screen now. The next call takes over half-way. With Less motion what would travel is simply there |
 | `ghost(el)` | Leaves a fading picture where something stood, as it looked, so React can take the real one away at once. The parent must be positioned |
-| `slide(els, change)` | Runs `change`, then lets each of `els` travel from where it stood to where it stands now: what's below a panel makes room or closes up. With `flushSync`, `change` can be a state |
+| `slide(els, change, { at })` | Runs `change`, then lets each of `els` that's still there travel from where it stood to where it stands now: what's below a panel makes room or closes up. With `flushSync`, `change` can be a state. `at` lets what goes fade first |
 | `Count` in `app/count.jsx` | A line with numbers in it: only those that changed cross. `--at` says what the old and the new one share, the start of the slot or its middle |
 | `release(y, v, up, low)` | Where a sheet goes when a finger lets it go (`to`), how long that takes (`ms`), and the share of the way it has gone at each moment (`at`): it sets off at the finger's speed |
 | `drawn(time)`, `reaches(share)` | The thread's curve for a line drawn frame by frame, and when it gets to a stop ("The walk's line", below) |
@@ -49,7 +49,7 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 17. `getAnimations({ subtree: true })` also returns the stylesheet's own transitions. Cancel yours, and leave those with a `transitionProperty` alone.
 18. An animation that keeps hold of its last frame (`fill: both` or `forwards`) keeps its element on a layer of its own, and the next card then covers this one's open menu. What comes in uses `backwards`.
 19. What a script moves by `transform` in every frame can't have the press's transition as well: it includes `transform`, and the thing trails 160 ms behind. Google's name did, behind the sheet.
-20. A focus given to something out of sight scrolls every `overflow: hidden` frame around it, and nothing scrolls it back. The map's frames, Google's too, are `overflow: clip`.
+20. **A frame that hides what's outside it can still be scrolled by a script.** `scrollIntoView`, and a focus given to something out of sight, move every `overflow: hidden` frame around it, and no finger scrolls it back. "4 comments" in the Feed opened a friend's walk with its Back button 317 px above the screen that way. So the map's frames, Google's too, and the pages over the page are `overflow: clip`. The part of such a page that does scroll is `position: relative`: a label only a screen reader hears is placed absolutely, hangs out of an unplaced one and gives the frame something to scroll.
 21. **Safari's address bar folds as you scroll a page up, and opens at once when a script takes the page to its top.** The window grows and shrinks by 40 px, and whatever hangs from its bottom edge moves with it. So on a phone what has to stand still over the map (the map itself, the place's card, the sheet at rest) is measured from the top, in `svh`, which stays the same.
 22. **When its window changes its height, Safari ends every transition that is running**, a fade as well; what moved jumps to its end. Keyframes and a script's animations go on. What may be under way while the page goes to its top is moved by script (`move`, `leave`).
 23. Asking for a computed style, an offset or `getAnimations()` right after changing something makes the browser work out the whole page's styles again. In a loop that's once per item: a chip changed 25 numbers and took 24 passes. Ask only for what is moving (`Count` keeps the running animation and looks at its `playState`), or ask for everything first and change it after.
@@ -61,6 +61,8 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 29. **An element that's used again has no entrance.** `@starting-style` plays only for one that's new, and React keeps the same `<p>` while its words change. A line that has to come in gets a `key` of its own; one whose change a screen reader should hear keeps it.
 30. **React puts some rows into the page anew when their order changes,** and a transition in the stylesheet doesn't run for those. What fades in a row that has moved is faded by script.
 31. **Whoever answers late asks first whether it's still wanted:** Google about a place, the phone about where you are. By then you may have picked something else (`chosenNow` in `app/page.jsx`). Compare the place's id, not the object: a place Google has found is a new object, and "Near me" once gave way to that without a word.
+32. **A ref that copies a state is as old as the last drawing.** Two answers can come in one go. Both then read the walk as it was, and the second took out the stop the first had put in. Write the ref together with the state (`putDraft` in `app/page.jsx`).
+33. **A button that waits keeps its size, its place and the focus.** It's `aria-disabled`: a disabled one loses the focus. Its two words share one cell (`.says`), so nothing beside it moves, and it doesn't give again under a finger until it's done.
 
 ## Places on the map
 
@@ -136,6 +138,26 @@ What each of these got wrong once:
 - **A place you pick is there at once,** with its number, while Google is still asked where it is (`looking` in `app/page.jsx`: a start without a `point`). It takes the search results' place without a glide. "Looking…" speaks up after 280 ms and keeps the room for the answer, and everything over the walks (add another place, time, budget, mood) stands there from the tap too: it used to come with the answer and push the walks 170 px down. "Recent" used to flash up as the search emptied, just while the page worked out where to go, and the heading landed above the screen's edge.
 - **A change of state in a layout effect draws the page twice, and at once.** React then also runs the effects that were meant for after the first picture. Our own map told itself about an empty line each time the list opened, and the usage line came in together with its status, which a screen reader may then not read. `useThread` runs in a layout effect: say `null` when there's no line.
 
+## What people say
+
+In a walk's conversation and in the comments on a shared walk, **what you did yourself moves, and what others do is simply there.** Nobody else's words move what you're reading or the box you write in.
+
+| Where | What it does |
+|---|---|
+| `TalkEnd` in `app/talk-end.jsx` | Stands at the end of the conversation and looks at the page just before and just after each change. If you were near the newest words it keeps them in view; else what you're reading stays where it is, and what's missing below is kept free. It lets your words rise out of the box, a suggestion you said yes to join the walk, and what you took back go |
+| `asked`, `decide` in `useTalk` (`app/walk-talk.jsx`) | Your yes or no to a suggestion: on its way, or refused and why. It's kept in the page, not in the conversation, so you can leave while the server is asked. Nothing is shown as done before the server has said so; an answer that got lost was still your yes if the list says it was you |
+| `stops` in `WalkTalk` | The strip leaves out a place you've said yes to until its card says so too. The news can come before the answer, and the two still change together |
+| `fly`, `aim` in `TalkEnd` | The suggestion's picture on its way to its number. The strip is scrolled there first and measured then. If the numbers move on while it's in the air, it goes to where its own is now |
+| `hold`, `glide`, `drop` in `Comments` (`app/shared-walk.jsx`) | The same for comments, on a page that scrolls as one piece. `hold` changes something with the box where it is, `glide` lets the page travel after a change of yours, `drop` takes a comment out and gives the focus to the one beside it |
+
+What each of these got wrong once:
+
+- **A message from someone else was drawn a frame too low,** behind the box you write in, and then the list jumped. What has to be scrolled is scrolled in the same drawing, not in an effect after it.
+- **What goes and what takes its place could be read through each other.** What goes fades first, and the rest closes up `--stagger` later. The other way round, your words rise once the others have made room.
+- **A picture that's still fading makes the page longer:** `scrollHeight` counts it. The room under a conversation is measured to `.talk-end` itself.
+- **A picture a hair too narrow** broke its last word into a second line. Browsers cut a length to 1/64 px, so `ghost` makes its picture .02 px wider.
+- **By the time the server answers, the page may be closed or the comment gone.** Whoever moves something looks whether it's still there. If it isn't, only what's known changes: a comment deleted while its page was closing left the wrong number in the Feed.
+
 ## How it's tested
 
 `e2e/frames.mjs` reads what's on the screen in every painted frame, at its very end: after layout and the app's own observers, just before it's painted. It taps where things stand. A click made by script hid two faults, and a test that only looks at the end sees none of them. Lengths aren't measured, because a busy machine stretches them; the tokens are.
@@ -148,4 +170,6 @@ Playwright's browser isn't Safari. `likeSafari(page)` makes a tap leave the focu
 
 For the line `strung` reads the dashes and the pins in every frame, `offLine` says how far a stop is from the line at its worst, and `beads` when each pin comes and goes. `lib/thread.test.mjs` does the same for the arithmetic with walks and changes made up at random.
 
-Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `carry.social`, `sheets`, `place-card`, `live-map`, `thread`, `editor`, `places`, `me` (nothing moves; a neighborhood and its picture; the focus on an iPhone), `craft`, `off-route`; `lib/design-rules`, `motion-choice`, `thread`, `map-math`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.
+Between people: `e2e/social-town.mjs` runs the real access rules in a database of its own, and can hold an answer back (`lateAnswer`) or lose it. Many lines at once are put in by that server, a second apart: a person is stopped from writing that fast, and lines of the same moment have no order.
+
+Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `talk.social`, `carry.social`, `sheets`, `place-card`, `live-map`, `thread`, `editor`, `places`, `me` (nothing moves; a neighborhood and its picture; the focus on an iPhone), `craft`, `off-route`; `lib/design-rules`, `motion-choice`, `thread`, `map-math`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.

@@ -99,11 +99,11 @@ test("one outing, from what you like to a delete that stays deleted", async ({ b
     const his = await talk(ben.page);
     await his.getByRole("button", { name: "Suggest a place" }).click();
     await his.locator(".editor-add-list button").first().click();
-    await expect(his.locator(".suggested")).toHaveCount(1);
+    await expect(his.locator(".suggested:not([inert])")).toHaveCount(1);
     await wake(page);
     const hers = await talk(page);
     await hers.getByRole("button", { name: "Add to the walk" }).click();
-    await expect(hers.locator(".suggested")).toHaveAttribute("data-status", "added");
+    await expect(hers.locator(".suggested:not([inert])")).toHaveAttribute("data-status", "added");
     const stops = (await sb.db.query("select stops from public.lobbies")).rows[0].stops;
     expect(stops.length).toBe(lobby.stops.length + 1);
     lobby.stops = stops;

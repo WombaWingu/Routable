@@ -2087,11 +2087,17 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     return () => document.removeEventListener("visibilitychange", onFocus);
   }, [refreshLobbies]);
 
+  // The ref at once here too: a second change that comes before the first is drawn would find a friend's new stop missing from your
+  // walk, take that for something you did, and take it out for everyone.
+  function putDraft({ title, stops }) {
+    draftRef.current = { title, stops };
+    setDraftPlaces(placesFromLobby({ stops }));
+    setDraftTitle(title);
+  }
   function showLobby(row) {
     putLobby(row);
     syncedKey.current = lobbyKey(row.title, row.stops);
-    setDraftPlaces(placesFromLobby(row));
-    setDraftTitle(row.title);
+    putDraft(row);
     setEditHistory([]);
     setChangedStop(null);
     setLobbyRetry(0);
@@ -2103,8 +2109,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     showLobby(row);
     if (!waiting) return "";
     const both = mergeWalk(base, mine, row);
-    setDraftPlaces(placesFromLobby(both));
-    setDraftTitle(both.title);
+    putDraft(both);
     return both.left.length ? `The walk is full, so ${both.left.map(stop => stop.name).join(" and ")} didn’t fit.` : "Your change is in it too.";
   }
   function openLobby(row) {
@@ -2865,10 +2870,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       search={{ nearby: draftNearby, places: suggestData.places, canSearchGoogle: googleMapsConfigured, resolve: placeToSuggest }}
       beforeDecide={flushLobby} onBlock={signedIn ? blockFromTalk : null} onDecide={row => {
         const before = lobbyRef.current;
-        if (!(Number(row?.version) > Number(before?.version))) return;
+        if (row.id !== before?.id || !(Number(row.version) > Number(before.version))) return;
         takeIn(row);
         // whoever adds the place renames the walk, so two phones never both do
-        setDraftTitle(title => nameAfter(title, [placesFromLobby(before)], placesFromLobby(row)));
+        const { title, stops } = draftRef.current;
+        putDraft({ title: nameAfter(title, [placesFromLobby(before)], placesFromLobby(row)), stops });
       }}
       onPlace={place => setPlaceProfile({ placeId: place.placeId, fallback: { name: place.name, point: place.point, address: "" } })} onClose={() => setTalkOpen(false)}/>}
     {joinToken && <JoinSheet client={client} token={joinToken} session={lobbySession} onClose={() => setJoinToken(null)}

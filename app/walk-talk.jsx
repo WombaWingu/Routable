@@ -6,10 +6,11 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ConfirmStep } from "./confirm-step";
 import { Icon } from "./icons";
-import { reducedMotion } from "./motion";
+import { DUR } from "./motion";
 import { PageSheet } from "./page-sheet";
 import { AddStop } from "./plan-editor";
 import { ReportReasons } from "./shared-walk";
+import { TalkEnd } from "./talk-end";
 import { RoutePicture } from "./your-map";
 import { isRefused, lobbyError } from "../lib/lobby.mjs";
 import { areaAt } from "../lib/area-shapes.mjs";
@@ -28,15 +29,19 @@ export function useTalk(client, lobbyId, me, onAsk) {
   const [rows, setRows] = useState([]), [outbox, setOutbox] = useState([]);
   const [status, setStatus] = useState("loading"); // loading | ready | error
   const [seen, setSeen] = useState(null);
+  // your yes or no to a suggestion, by its message: { waits: "add" | "decline", had } while the server is being asked, { why } when it
+  // didn't go through. It's kept here, so it still says so when you've closed the conversation meanwhile.
+  const [asked, setAsked] = useState({}), asking = useRef(new Set()); // asking: the same at once, for a second tap before the page is drawn again
   const id = client && lobbyId ? lobbyId : null;
   const now = useRef(id); now.current = id;
   const ask = useRef(onAsk); ask.current = onAsk;
 
-  const load = useCallback(() => !id ? null : loadTalk(client, id).then(found => { if (now.current === id) { setRows(found); setStatus("ready"); } },
+  const load = useCallback(() => !id ? null : loadTalk(client, id).then(found => { if (now.current === id) { setRows(found); setStatus("ready"); } return found; },
     () => { if (now.current === id) setStatus(old => old === "ready" ? old : "error"); }), [client, id]);
   useEffect(() => {
     const waiting = id ? kept("talk", id, me)?.items ?? [] : []; // from last time: what's recent goes now, the rest is yours to send
     setRows([]); setOutbox(waiting.map(item => ({ ...item, state: "failed", why: "Not sent yet." }))); setStatus("loading"); setSeen(id ? seenAt(id) : null);
+    setAsked(old => Object.fromEntries(Object.entries(old).filter(([, { waits }]) => waits))); // why it didn't work last time is no news any more
     if (!id) return;
     waiting.filter(item => isFresh(item)).forEach(item => void post(item));
     let live = false;
@@ -77,11 +82,35 @@ export function useTalk(client, lobbyId, me, onAsk) {
     if (id && last && last !== seen) { markSeen(id, last); setSeen(last); }
   }, [id, rows, seen]);
   return {
-    items: useMemo(() => conversation(rows, outbox), [rows, outbox]), status, load, read, unread: unreadIn(rows, me, seen),
+    items: useMemo(() => conversation(rows, outbox), [rows, outbox]), asked, status, load, read, unread: unreadIn(rows, me, seen),
     say: ({ body = null, place = null }) => void post({ id: crypto.randomUUID(), author: me, body, place, status: place ? "suggested" : null, created_at: new Date().toISOString() }),
     again: post, forget: item => { dropItem("talk", id, me, item.id); setOutbox(old => old.filter(other => other.id !== item.id)); },
     remove: async item => { await removeMessage(client, item.id); await load(); },
-    decide: async (item, add) => { const result = await decidePlace(client, item.id, add); await load(); return result; },
+    /** Your yes or no to a suggestion. had: its place is in the walk already. before(): your own last change goes out first. changed(row): the
+     *  walk as it is after. Nothing counts as done before the server has said so. Answers the walk when it was done, null when it wasn't,
+     *  and nothing when it's being asked already. */
+    decide: async (item, add, { had, before, changed }) => {
+      if (asking.current.has(item.id)) return;
+      asking.current.add(item.id);
+      const say = state => setAsked(({ [item.id]: _, ...old }) => state ? { ...old, [item.id]: state } : old);
+      say({ waits: add ? "add" : "decline", had });
+      try {
+        await before();
+        const { applied, lobby } = await decidePlace(client, item.id, add), found = applied ? null : await load(); // not done: who did?
+        const mine = applied || found?.find(row => row.id === item.id)?.decided_by === me; // an answer that got lost was still a yes
+        // the card and the walk change together
+        if (now.current === id) {
+          changed(lobby);
+          if (applied) { setRows(old => withRow(old, { ...item, status: add ? "added" : "declined", decided_by: me })); void load(); }
+        }
+        say(mine ? null : { why: "Someone else had already decided that one.", late: true });
+        return mine ? lobby : null;
+      } catch (error) {
+        say({ why: lobbyError(error) });
+        if (isRefused(error)) ask.current?.(); // full by now, perhaps, or not yours to change any more
+        return null;
+      } finally { asking.current.delete(item.id); }
+    },
   };
 }
 
@@ -106,30 +135,20 @@ export function TalkButton({ talk, people, me, onOpen }) {
  * onBlock(id): block someone from what they said (null for a guest, who has no account to do it with).
  * search: { nearby, places, canSearchGoogle, resolve(result) } for suggesting a place. beforeDecide(): your own last change goes out first. onDecide(row): the walk as it is after.
  */
-export function WalkTalk({ client, talk, lobby, stops, people, me, canEdit, search, beforeDecide, onDecide, onPlace, onBlock = null, onClose }) {
+export function WalkTalk({ client, talk, lobby, stops: all, people, me, canEdit, search, beforeDecide, onDecide, onPlace, onBlock = null, onClose }) {
   const [draft, putDraft] = useState(() => kept("talk", lobby.id, me)?.draft ?? ""), [picking, setPicking] = useState(false);
-  const [busy, setBusy] = useState(null), [notice, setNotice] = useState(""), [acting, setActing] = useState(null); // { id, kind: "report" | "remove" }
+  const [busy, setBusy] = useState(null), [acting, setActing] = useState(null); // acting: { id, kind: "report" | "remove", why }
+  const [notice, setNotice] = useState(""), [said, setSaid] = useState(""); // about a place you picked; and what became of a suggestion, to a screen reader
   const end = useRef(null), field = useRef(null), id = useId();
   const byId = useMemo(() => new Map(people.map(person => [person.user_id, person])), [people]);
   const joined = people.filter(person => person.status === "joined");
-  const { items, read } = talk;
+  const { items, read, asked } = talk;
+  // A place you've said yes to is in the walk once its card says so too, whichever of the two is heard of first.
+  const stops = useMemo(() => all.filter(stop => !items.some(({ id: message, status, place }) => status === "suggested" && place.placeId === stop.placeId && asked[message]?.waits === "add" && !asked[message].had)), [all, items, asked]);
   const setDraft = words => { putDraft(words); keepDraft("talk", lobby.id, me, words); }; // still here when you come back
 
-  const strip = useRef(null), had = useRef(stops.length);
-  useEffect(() => { // a stop that was just added is the one you want to see
-    if (stops.length > had.current) strip.current?.scrollTo({ left: strip.current.scrollWidth, behavior: reducedMotion() ? "auto" : "smooth" });
-    had.current = stops.length;
-  }, [stops.length]);
-
-  // the newest words stay in view, unless you've scrolled up to read; yours always bring you down
-  const count = useRef(0);
-  useEffect(() => {
-    const box = end.current?.closest(".page-sheet-scroll"), last = items.at(-1);
-    const near = box && box.scrollHeight - box.scrollTop - box.clientHeight < 220;
-    if (items.length > count.current && (!count.current || near || last?.author === me)) end.current?.scrollIntoView({ block: "end" });
-    count.current = items.length;
-    read();
-  }, [items, me, read]);
+  useEffect(() => { end.current.toEnd(); }, []); // the page is open by now: it opens on the newest words
+  useEffect(() => { read(); }, [items, read]);
 
   const suggestButton = useRef(null); // what had the focus is gone (a picked place, a decided suggestion): it stays in this page
   useEffect(() => { if (document.activeElement === document.body) suggestButton.current?.focus({ preventScroll: true }); }, [items, picking, busy]);
@@ -141,22 +160,32 @@ export function WalkTalk({ client, talk, lobby, stops, people, me, canEdit, sear
     setDraft(""); setNotice("");
     field.current?.focus();
   }
-  async function run(item, task) {
-    setBusy(item.id); setNotice("");
-    try { await task(); setActing(null); } catch (error) { setNotice(lobbyError(error)); } finally { setBusy(null); }
+  async function remove(item) {
+    setBusy(item.id);
+    try { await talk.remove(item); setActing(null); } catch (error) { setActing({ ...acting, why: lobbyError(error) }); } finally { setBusy(null); }
+  }
+  async function decide(item, add) {
+    const { placeId, name } = item.place;
+    setSaid(add ? "Adding." : "Declining."); setNotice("");
+    const walk = await talk.decide(item, add, { had: stops.some(stop => stop.placeId === placeId), before: beforeDecide, changed: onDecide });
+    if (walk === undefined) return; // asked already
+    const n = add && walk ? walk.stops.findIndex(stop => stop.placeId === placeId) + 1 : 0;
+    setSaid(n ? `${name} is stop ${n}.` : ""); // a refusal says itself, on the card
   }
   async function suggest(found) {
     setPicking(false); setNotice("");
+    const slow = setTimeout(() => setNotice(`Looking up ${found.name}…`), DUR.moderate);
     try {
-      const place = await search.resolve(found);
-      if (stops.some(stop => stop.placeId === place.placeId)) { setNotice(`${place.name} is already in the walk.`); return; }
-      talk.say({ place });
-    } catch { setNotice(`Couldn’t find ${found.name} on the map. Try again.`); }
+      const place = await search.resolve(found), there = stops.some(stop => stop.placeId === place.placeId);
+      setNotice(there ? `${place.name} is already in the walk.` : "");
+      if (!there) talk.say({ place });
+    } catch { setNotice(`Couldn’t find ${found.name} on the map. Try again.`); } finally { clearTimeout(slow); }
   }
 
   return <PageSheet title={lobby.title} className="walk-talk" onClose={onClose} foot={<div className="talk-foot">
     {picking && <div className="talk-pick"><div className="talk-pick-head"><strong>Suggest a place</strong><button type="button" className="inline-link" onClick={() => setPicking(false)}>Cancel</button></div>
       <AddStop nearby={search.nearby} catalogPlaces={search.places} canSearchGoogle={search.canSearchGoogle} onAdd={suggest} onAddSearch={suggest}/></div>}
+    <p className="talk-note" role="status">{notice}</p>
     <form className="comment-form" onSubmit={submit}>
       <button ref={suggestButton} type="button" className="talk-suggest" aria-expanded={picking} aria-label="Suggest a place" onClick={() => setPicking(open => !open)}><Icon name="arrive" size={20}/></button>
       <label className="sr-only" htmlFor={id}>Message</label>
@@ -165,7 +194,7 @@ export function WalkTalk({ client, talk, lobby, stops, people, me, canEdit, sear
       <button type="submit" className="send-button" aria-label="Send" disabled={!draft.trim()}><Icon name="send" size={20}/></button>
     </form></div>}>
     <section className="talk-plan" aria-label={`The walk so far, ${stops.length} ${stops.length === 1 ? "stop" : "stops"}`}>
-      {stops.length ? <ol ref={strip} tabIndex={0} aria-label="Stops">{stops.map((stop, i) => <li key={stop.placeId ?? stop.name}><span className="stop-badge" aria-hidden="true">{i + 1}</span>{stop.name}</li>)}</ol>
+      {stops.length ? <ol tabIndex={0} aria-label="Stops">{stops.map((stop, i) => <li key={stop.placeId ?? stop.name}><span className="stop-badge" aria-hidden="true">{i + 1}</span>{stop.name}</li>)}</ol>
         : <p>No stops yet.</p>}
     </section>
     <p className="talk-who">{joined.length > 1 ? `Only the ${joined.length} people on this walk can read this.` : "Nobody else has joined yet. They’ll see what you write here once they do."}</p>
@@ -179,8 +208,7 @@ export function WalkTalk({ client, talk, lobby, stops, people, me, canEdit, sear
         {newDay && <p className="talk-day">{dayOf(item.created_at)}</p>}
         {!follows && !mine && <strong className="talk-name">{nameOf(person)}</strong>}
         {item.removed ? <p className="talk-removed">Message removed</p>
-          : item.place ? <Suggestion {...{ item, mine, canEdit, stops, onPlace }} who={mine ? "You" : nameOf(person)} by={item.decided_by === me ? "you" : nameOf(byId.get(item.decided_by))} busy={busy === item.id}
-              onDecide={add => run(item, async () => { await beforeDecide(); const result = await talk.decide(item, add); onDecide(result.lobby); if (!result.applied) setNotice("Someone else had already decided that one."); })}/>
+          : item.place ? <Suggestion {...{ item, mine, canEdit, stops, onPlace }} who={mine ? "You" : nameOf(person)} by={item.decided_by === me ? "you" : nameOf(byId.get(item.decided_by))} asked={asked[item.id]} onDecide={add => decide(item, add)}/>
           : <p className="talk-words">{item.body}</p>}
         <div className="comment-foot">
           {item.state === "sending" ? <small role="status">Sending…</small>
@@ -192,18 +220,22 @@ export function WalkTalk({ client, talk, lobby, stops, people, me, canEdit, sear
         {acting?.id === item.id && (acting.kind === "report" ? <ReportReasons onDone={() => setActing(null)} onReport={reason => report(client, { userId: item.author, messageId: item.id, reason })}
             block={onBlock && { name: nameOf(person), text: lobby.owner === me ? "They’ll be taken off this walk, and can’t find or add you." : "You’ll leave this walk, and they can’t find or add you.",
               run: async () => { await onBlock(item.author); await talk.load(); } }}/>
-          : <ConfirmStep text="It goes for everyone on this walk." action="Remove message" busy={busy === item.id} onCancel={() => setActing(null)} onConfirm={() => run(item, () => talk.remove(item))}/>)}
+          : !item.removed && <ConfirmStep text="It goes for everyone on this walk." action="Remove message" busy={busy === item.id} onCancel={() => setActing(null)} onConfirm={() => remove(item)}>
+            {acting.why && <p className="editor-error" role="alert">{acting.why}</p>}</ConfirmStep>)}
       </li>;
     })}</ol></div>
-    <p className="feed-note" role="status">{notice}</p>
-    <span ref={end} className="talk-end"/>
+    <p className="sr-only" role="status">{said}</p>
+    <TalkEnd ref={end} {...{ items, stops, asked, me }}/>
   </PageSheet>;
 }
 
-/** A place someone thinks belongs in the walk. Dashed until it's decided; its stop number once it's in. */
-function Suggestion({ item, who, by, mine, canEdit, stops, busy, onDecide, onPlace }) {
+/** A place someone thinks belongs in the walk. Dashed until it's decided; its stop number once it's in. asked: what became of your yes or no so far. */
+function Suggestion({ item, who, by, mine, canEdit, stops, asked = {}, onDecide, onPlace }) {
   const at = stops.findIndex(stop => stop.placeId === item.place.placeId), here = useMemo(() => [item.place], [item.place]);
-  const open = item.status === "suggested" && !item.state, area = areaAt(item.place.point);
+  const open = item.status === "suggested" && !item.state, area = areaAt(item.place.point), { waits, why, late } = asked;
+  // the one you pressed says it's asking, in its own place, and keeps the focus; the other can't be pressed meanwhile
+  const choice = (kind, own, waiting, look) => <button type="button" className={look} disabled={Boolean(waits) && waits !== kind} aria-disabled={waits === kind || undefined} onClick={() => { if (!waits) onDecide(kind === "add"); }}>
+    <span className="says"><span aria-hidden={waits === kind}>{own}</span><span aria-hidden={waits !== kind}>{waiting}</span></span></button>;
   return <article className="suggested" data-status={item.status}>
     <button type="button" className="suggested-place" onClick={() => onPlace(item.place)}>
       <span className="suggested-art" aria-hidden="true"><RoutePicture stops={here} w={96} h={96}/></span>
@@ -212,9 +244,8 @@ function Suggestion({ item, who, by, mine, canEdit, stops, busy, onDecide, onPla
       {item.status === "added" ? <Icon name="check" size={20}/> : <Icon name="chevronRight" size={18}/>}
     </button>
     {item.body && <p>{item.body}</p>}
-    {open && (canEdit ? <div className="suggested-do">
-      <button type="button" className="plan-primary" disabled={busy} onClick={() => onDecide(true)}>Add to the walk</button>
-      <button type="button" className="plan-secondary" disabled={busy} onClick={() => onDecide(false)}>Not this time</button></div>
+    {open && (canEdit ? <div className="suggested-do">{choice("add", "Add to the walk", "Adding…", "plan-primary")}{choice("decline", "Not this time", "Declining…", "plan-secondary")}</div>
       : <p className="suggested-wait">{mine ? "Waiting for someone who can change the walk." : "Someone who can change the walk decides."}</p>)}
+    {why && (open || late) && <p className="editor-error" role="alert">{why}</p>}
   </article>;
 }

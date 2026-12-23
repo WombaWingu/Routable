@@ -4,10 +4,12 @@
 // why you'd want it too; everything you can do with it (walk it, watch it, its places, what people said) is on the page.
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ConfirmStep } from "./confirm-step";
 import { Count } from "./count";
 import { avatarOf } from "./friends";
 import { Icon } from "./icons";
+import { DUR, ghost, move, reducedMotion, slide } from "./motion";
 import { PageSheet } from "./page-sheet";
 import { PhotoViewer } from "./photo-viewer";
 import { Avatar } from "./profile";
@@ -194,14 +196,31 @@ function EditShare({ share, client, community, onSaved, onClose }) {
 function Comments({ share, me, client, actions, onCount }) {
   const [rows, setRows] = useState(null), [error, setError] = useState("");
   const [draft, putDraft] = useState(() => kept("share", share.id, me)?.draft ?? ""), [acting, setActing] = useState(null); // { id, kind: "report" | "delete" }
-  const count = useRef(onCount), id = useId();
+  const count = useRef(onCount), form = useRef(null), id = useId();
   count.current = onCount;
+  const page = () => form.current.closest(".page-sheet-scroll");
+  /** Runs a change to what's said here with the box you write in where it is, as far as the page can scroll. */
+  function hold(change) {
+    const top = () => form.current.getBoundingClientRect().top, was = top();
+    flushSync(change);
+    if (was < innerHeight) page().scrollTop += top() - was;
+  }
+  /** A change of yours: the whole page glides to where it is after it. */
+  const glide = (change, and = [], at = 0) => slide([...page().querySelectorAll(".page-sheet-hero, .page-sheet-body > :not(.share-talk), .share-talk > :not(.comments), .comments > li"), ...and], change, { at });
+  /** Your comment goes: it fades where it was, then the rest closes up, and the focus goes to the one beside it. */
+  function drop(row, change) {
+    const gone = form.current && page().querySelector(`[data-key="${row.id}"]`), leave = () => { change(); setRows(old => old.filter(item => item.id !== row.id)); };
+    if (!gone) return leave(); // the page was closed meanwhile, or it had gone already
+    const beside = gone.nextElementSibling ?? gone.previousElementSibling;
+    glide(() => flushSync(leave), reducedMotion() ? [] : [ghost(gone)], DUR.stagger);
+    if (document.activeElement === document.body) (beside?.querySelector("button") ?? page().querySelector(".share-talk h3")).focus({ preventScroll: true });
+  }
   const setDraft = words => { putDraft(words); keepDraft("share", share.id, me, words); }; // still here when you come back
   const load = useCallback(() => loadComments(client, share.id).then(found => {
-    setError("");
-    setRows(old => [...found, ...(old ?? []).filter(row => row.state && !found.some(item => item.id === row.id))]); // yours on their way stay
+    const show = () => { setError(""); setRows(old => [...found, ...(old ?? []).filter(row => row.state && !found.some(item => item.id === row.id))]); }; // yours on their way stay
+    if (form.current?.parentElement.querySelector(".comments")) hold(show); else show(); // what others said meanwhile doesn't push the box away
     return found.length;
-  }), [client, share.id]);
+  }), [client, share.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const unsent = kept("share", share.id, me)?.items ?? []; // from last time: what's recent goes now, the rest is yours to send
     setRows(unsent.length ? unsent.map(row => ({ ...row, state: "failed", why: "Not sent yet." })) : null);
@@ -226,23 +245,24 @@ function Comments({ share, me, client, actions, onCount }) {
     event.preventDefault();
     const body = draft.trim();
     if (!body) return;
-    setDraft("");
-    void send({ id: crypto.randomUUID(), author: me, display_name: "You", body, created_at: new Date().toISOString() });
+    const row = { id: crypto.randomUUID(), author: me, display_name: "You", body, created_at: new Date().toISOString() };
+    glide(() => hold(() => { setDraft(""); void send(row); }));
+    move(page().querySelector(`[data-key="${row.id}"]`), { transform: "none", opacity: 1 }, { from: { transform: "translateY(8px)", opacity: 0 }, at: DUR.stagger }); // your words rise out of the box, once the others have made room
   }
   async function remove(row) {
-    try { await removeComment(client, row.id); setRows(old => old.filter(item => item.id !== row.id)); setActing(null); count.current(await load()); }
+    try { await removeComment(client, row.id); drop(row, () => setActing(old => old?.id === row.id ? null : old)); count.current(await load()); }
     catch { setError(TRY_AGAIN); }
   }
   return <>
-    <h3>Comments</h3>
+    <h3 tabIndex={-1}>Comments</h3>
     {!rows && !error && <p className="feed-status" role="status">Loading…</p>}
     {error && <p className="feed-status is-error" role="alert">{error} <button type="button" className="inline-link" onClick={() => load().catch(() => {})}>Try again</button></p>}
-    {rows?.length > 0 && <ol className="comments">{rows.map(row => <li key={row.id} data-state={row.state || undefined}>
+    {rows?.length > 0 && <ol className="comments">{rows.map(row => <li key={row.id} data-key={row.id} data-state={row.state || undefined}>
       <p><strong>{row.author === me ? "You" : row.display_name || row.username}</strong> {row.body}</p>
       <div className="comment-foot">
         {row.state === "sending" ? <small role="status">Sending…</small>
           : row.state === "failed" ? <><small className="is-failed" role="alert">{row.why}</small>{!row.refused && <button type="button" className="inline-link" onClick={() => send(row)}>Send again</button>}
-            <button type="button" className="inline-link" onClick={() => { dropItem("share", share.id, me, row.id); setDraft(row.body); setRows(old => old.filter(item => item.id !== row.id)); }}>Take it back</button></>
+            <button type="button" className="inline-link" onClick={() => { dropItem("share", share.id, me, row.id); drop(row, () => setDraft(row.body)); }}>Take it back</button></>
           : <><small>{sharedDay(new Date(row.created_at).toLocaleDateString("en-CA"))}{row.edited ? ", edited" : ""}</small>
             {row.author !== me && <button type="button" className="inline-link" onClick={() => setActing({ id: row.id, kind: "report" })}>Report or block</button>}
             {(row.author === me || share.owner === me) && <button type="button" className="inline-link" onClick={() => setActing({ id: row.id, kind: "delete" })}>Delete</button>}</>}
@@ -251,7 +271,7 @@ function Comments({ share, me, client, actions, onCount }) {
           block={{ name: row.display_name || row.username, text: "You won’t see each other’s walks, and they can’t find or add you.", run: async () => { await actions.block(row.author); setRows(old => old.filter(item => item.author !== row.author)); load().then(n => count.current(n), () => {}); } }}/>
         : <ConfirmStep text="This comment goes for everyone." action="Delete comment" onCancel={() => setActing(null)} onConfirm={() => remove(row)}/>)}
     </li>)}</ol>}
-    <form className="comment-form" onSubmit={submit}>
+    <form ref={form} className="comment-form" onSubmit={submit}>
       <label className="sr-only" htmlFor={id}>Add a comment</label>
       <textarea id={id} rows={1} value={draft} maxLength={500} placeholder={share.owner === me ? "Say something" : `Say something to ${sharerName(share)}`} onChange={event => setDraft(event.target.value)}
         onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) submit(event); }}/>

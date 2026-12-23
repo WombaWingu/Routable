@@ -32,6 +32,14 @@ test("something taken away at once still fades where it stood, can't be reached,
   expect(there).toEqual(["two", true, true, "", true]);
   expect(left).toBe(1);
 });
+test("the picture is as wide as what it shows, to the last fraction: its words don't break into another line", async ({ page }) => {
+  const [broke] = await run(page, `
+    document.body.innerHTML = '<div id="row" style="position:relative;display:grid;justify-items:end"><p id="foot" style="display:flex;flex-wrap:wrap;margin:0"><b style="height:20px"></b><i style="width:30px;height:20px"></i></p></div>';
+    const foot = document.getElementById("foot"), tall = el => el.lastElementChild.getBoundingClientRect().top - el.getBoundingClientRect().top; let broke = 0;
+    for (let i = 0; i < 64; i++) { foot.firstElementChild.style.width = 60 + i / 64 + "px"; const copy = ghost(foot); if (tall(copy) !== tall(foot)) broke++; copy.remove(); }
+    tell.push(broke);`);
+  expect(broke).toBe(0);
+});
 test("letting a sheet go: the nearer height after a slow drag, where a flick points, never past its mark", async ({ page }) => {
   const [near, flick, resting, over, speed] = await run(page, `
     const near = release(350, 0, 286, 604), flick = release(420, -.9, 286, 604), resting = release(286, 0, 286, 604);

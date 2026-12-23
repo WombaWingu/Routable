@@ -781,10 +781,11 @@ test("a finger that lands on the moving sheet stops it there, with paper under i
     for (const animation of sheet.getAnimations()) animation.playbackRate = 0.02; // slowed down, for the test's finger to find it
   });
   const [x, y] = await handleAt(page);
-  let top = await page.evaluate(sheetTop);
+  await page.evaluate(() => addEventListener("pointerdown", () => { window.landed = document.querySelector(".bottom-sheet").getBoundingClientRect().top; }, { capture: true, once: true })); // it's still moving until then
   await page.mouse.move(x, y);
   await page.mouse.down();
-  expect(Math.abs(await page.evaluate(sheetTop) - top), "it stops where it is").toBeLessThanOrEqual(4);
+  let top = await page.evaluate(sheetTop);
+  expect(Math.abs(top - await page.evaluate(() => window.landed)), "it stops where it is").toBeLessThanOrEqual(1);
   expect(await page.locator(".bottom-sheet").evaluate(el => el.getAnimations().length)).toBe(0);
   for (let i = 1; i <= 8; i++) {
     await page.mouse.move(x, y - i * 12);
@@ -799,7 +800,7 @@ test("a finger that lands on the moving sheet stops it there, with paper under i
     const at = y => [...c.getImageData(0, y, 1, 1).data].join();
     return Array.from({ length: innerHeight - top - 60 }, (_, i) => at(top + 60 + i)).filter(color => color !== at(top + 60)).length;
   }, [shot, top]);
-  expect(bare).toBeLessThanOrEqual(1);
+  expect(bare).toBeLessThanOrEqual(2); // caught between two pixels, a hairline touches two rows
   await page.mouse.up();
 });
 
