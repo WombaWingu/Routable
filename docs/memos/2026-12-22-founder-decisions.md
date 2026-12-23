@@ -178,7 +178,7 @@ Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/d
 | How we know | The tests hold the formula to the best possible answer on small sets. Only a person can say if a walk is a good idea |
 | Going back | The switch |
 | **We recommend** | **Yes for the beta, once you've read the facts for twenty places you know** |
-| **Since** | **22 December:** you asked for it to run the app, and for people to notice. It's built that way on `feat/personal` (Op 97), first screen included, and waits for your yes to publish. The facts are still unread |
+| **Since** | **22 December:** you asked for it to run the app, and for people to notice. It's built that way (Op 97), first screen included, and live since the same evening as `9b86b8c`. **The facts are still unread** |
 
 What we chose around your formula. Say no to any of them and it's a small change:
 

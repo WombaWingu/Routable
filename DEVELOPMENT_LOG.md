@@ -16,9 +16,19 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 98.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 99.**
 
 ## Operations
+
+### Op 98 · 2026-12-22 · The personal first screen is published
+
+**The founder said yes to publishing it.** `9b86b8c` pushed to `main` at 01:54:08 UTC on 23 December (22 December in Boston): a plain fast-forward of three commits. Cloudflare built it, and ontheway.one served it from 01:55:33. Version `ee30b609-3967-43f7-bffc-0c64f9b8268b`. Before the push, on top of Op 97's results: the Postgres 17 tests, 17 of 17, and the list of what goes out, read for keys and personal details.
+
+**What this release sends that the last one didn't:** for people with an account, what they like, inside the profile the app already saves. No new table, no database change, no new kind of Google request.
+
+**Checked on the real site, as a guest on an iPhone-sized screen, with Google, the database and every other outside address refused (no bill, no made-up people):** the files carry `0.1.0-9b86b8c`; a stranger is asked "What do you like?" and nothing claims to know them; one tap on History gives "Picked for you · For history" and three history walks, Food gives three others, the list follows, and it is kept for the next visit; Feed, Me, Settings and a walk's page open; What you like is there, walk photos in the account aren't; `/dev/*`, `/terms` and `/privacy` are 404; 20 of 20 fresh opens, slowest 756 ms; no page errors, no missing files.
+
+**Not checked:** a real iPhone, signing in, Google's own map and photos, whether anyone notices. **Database:** nothing changed. **Undo:** `npx wrangler@4 rollback 5d5a561f-84c4-4a64-9ec7-5b41441490e2`, and revert on `main`; what people said they like stays in their profile, unused. To keep the version and only go back to the older ranking, take `NEXT_PUBLIC_RECOMMENDER=on` out of `.env.production` and push.
 
 ### Op 97 · 2026-12-22 · The founder's algorithm picks the first screen, and says so
 
