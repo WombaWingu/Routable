@@ -16,9 +16,19 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 99.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 101.**
 
 ## Operations
+
+### Op 100 · 2026-12-22 · The founder's check of 38 places is published
+
+**The founder said yes to publishing it.** `0a2ec67` pushed to `main` at 02:37:48 UTC on 23 December (22 December in Boston): a plain fast-forward of two commits, Op 99 and the notes about the release before it. Cloudflare built it, and ontheway.one served it from 02:39:30, about 100 seconds later. Version `7e362f0e-7b7b-4462-937c-b89981de43a0`. Before the push, on top of Op 99's results: the Postgres 17 tests, 17 of 17, and every changed line read for keys and personal details.
+
+**What people get:** in the evening, someone who likes history is offered MIT Corridor and Smoot Bridge for tonight. Nothing else in the app changed.
+
+**Checked on the real site, as a guest on an iPhone-sized screen, with Google, the database and every other outside address refused (no bill, no made-up people):** the files carry `0.1.0-0a2ec67`; at 7 pm one tap on History puts MIT Corridor and Smoot Bridge first, which the version before didn't have at all; the first screen still asks a stranger, follows a tap, leads the list and is kept for the next visit; Feed, Me, Settings and a walk's page open; `/dev/*`, `/terms` and `/privacy` are 404; 20 of 20 fresh opens, slowest 282 ms; no page errors, no missing files.
+
+**Not checked:** a real iPhone, signing in, Google's own map and photos. **Database:** nothing changed. **Undo:** `npx wrangler@4 rollback ee30b609-3967-43f7-bffc-0c64f9b8268b`, and revert `0a2ec67` on `main`. Loses nothing.
 
 ### Op 99 · 2026-12-22 · The founder checked 38 places, and put one right
 
