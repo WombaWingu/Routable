@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 22 December 2026 (Op 98: the founder's algorithm picks the first screen and says so, live). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 22 December 2026 (Op 99: the founder has checked what the algorithm knows about 38 places; not live yet). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -21,7 +21,7 @@ A push or merge to `main` goes live by itself: after 85 seconds and after two an
 
 | Branch | Holds | State |
 |---|---|---|
-| **`feat/personal`** | The founder's algorithm switched on, and a first screen that's visibly yours (Op 97), on top of the candidate | **Live: it is `main`,** since 23 Dec, 01:55 UTC (Op 97, 98) |
+| **`feat/personal`** | The founder's algorithm switched on, and a first screen that's visibly yours (Op 97), on top of the candidate | **Live: it is `main`,** since 23 Dec, 01:55 UTC (Op 97, 98). **Not live:** the founder's check of 38 places (Op 99), on the founder's Mac, waiting for a yes |
 | `feat/foundation` | Op 87 and the notes about its release | Finished, all of it in `feat/convergence` |
 | **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Live since 23 Dec, 00:52 UTC, and part of `main` (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
@@ -48,7 +48,7 @@ A push or merge to `main` goes live by itself: after 85 seconds and after two an
 | Delete my walk history, delete account | Deployed | Verified |
 | Usage data (R11) | Off | Verified. **Blocked** on a database change and a yes |
 | Walk photos kept in the account, if you say so | Deployed, switched off | Verified. **Blocked** on the sync release, a database change and the privacy text. Supabase's real storage not tried ([photos.md](docs/architecture/photos.md)) |
-| Recommender (R3): the first screen's three walks, four ways to start, what you like, today's limits, hours at each stop | Deployed | Verified. **The facts about places are drafts nobody has checked** |
+| Recommender (R3): the first screen's three walks, four ways to start, what you like, today's limits, hours at each stop | Deployed | Verified. **The founder has checked the facts for 38 of 117 places** (Op 99), about four in five of those the first screen shows. The rest are drafts |
 | Opening without a signal | – | **Deferred** ([why](docs/architecture/offline.md)) |
 
 ## Latest test evidence
@@ -63,6 +63,8 @@ On the live code, `9b86b8c`, 22 Dec 2026, made-up data and mock Google:
 | With item saving on, the tests this release touches | 130 of 131; the one looked in the old storage place, and passes since |
 | With item saving on, all the app's browser tests | 677 of 677, on the last release's code before Op 95 |
 | Production build | Passes, and opens |
+
+The founder's check of 38 places (Op 99, not live): the same unit, database and browser tests on it, all passing (1003, 7 and 820), and the production build opens.
 
 Not tested by anything: a real phone, a real walk, two real devices, a signed-in account on the real service, live Google.
 
@@ -88,7 +90,7 @@ Mended by the release of 23 Dec: the unexplained Welcome in a full browser, the 
 Each touches production, real people or money, so each needs a yes. **All sixteen, with costs, steps, checks and the way back: [what only you can decide](docs/memos/2026-12-22-founder-decisions.md).** The order we suggest:
 
 1. **Now, free:** ~~a backup we know we can restore~~ (done 22 Dec); a real walk with the live app; an address people can write to.
-2. **Then, one at a time:** ~~publish the candidate with its new switches off~~ (done 22 Dec); ~~the recommender~~ (on since 22 Dec); the sync release; the limits on places and "Walked by". Reading the recommender's facts is still worth an hour.
+2. **Then, one at a time:** ~~publish the candidate with its new switches off~~ (done 22 Dec); ~~the recommender~~ (on since 22 Dec); the sync release; the limits on places and "Walked by". The founder has read the recommender's facts for the 38 places people will see most.
 3. **Before the first outside tester:** the paid database plan with leaked-password protection ($25 a month); the words testers agree to; a second moderator; Google's budget and daily limits; the two old pictures.
 4. **After the first week:** walk photos in the account; usage data; a separate project for tests.
 

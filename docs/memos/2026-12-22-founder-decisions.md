@@ -173,12 +173,12 @@ Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/d
 | Change | One switch. Your formula and its four numbers (γ, λ, μ, α) are as you wrote them. Around it are choices we made, listed below: they need your yes or no too |
 | Touches | Suggestions, Make a walk, and "What you like" in Settings |
 | Costs | No new kind of Google request, and none to search. A whole made-up outing, with a friend planning along and a reload on the way, came to about 15 cents by our count |
-| Needs | Your eye on the facts it works from, for 117 places: how much nature, food or history, how lively, what it costs, how long. **Claude wrote them. Nobody has checked them** |
+| Needs | Your eye on the facts it works from, for 117 places: how much nature, food or history, how lively, what it costs, how long. **Claude wrote them. You've checked 38** |
 | Steps | Read `lib/place-facts.mjs` for places you know, tell us what's wrong, then `NEXT_PUBLIC_RECOMMENDER=on` |
 | How we know | The tests hold the formula to the best possible answer on small sets. Only a person can say if a walk is a good idea |
 | Going back | The switch |
 | **We recommend** | **Yes for the beta, once you've read the facts for twenty places you know** |
-| **Since** | **22 December:** you asked for it to run the app, and for people to notice. It's built that way (Op 97), first screen included, and live since the same evening as `9b86b8c`. **The facts are still unread** |
+| **Since** | **22 December:** you asked for it to run the app, and for people to notice. It's built that way (Op 97), first screen included, and live since the same evening as `9b86b8c`. **You've read the facts for 38 places** (Op 99), about four in five of those the first screen shows, and put Harvard Bridge right. The other 79 are still our guesses |
 
 What we chose around your formula. Say no to any of them and it's a small change:
 

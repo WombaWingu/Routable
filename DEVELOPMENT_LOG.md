@@ -20,6 +20,24 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ## Operations
 
+### Op 99 · 2026-12-22 · The founder checked 38 places, and put one right
+
+**Asked by the founder:** "Make the list", then, after going through it, "yeah it's good".
+
+**Why:** the algorithm can't be better than what it knows about a place, and Claude had written all of that from general knowledge. Nobody had checked a row.
+
+**How:** a private page, outside the app and this repository, with what each place is good for, the minutes and the dollars in plain words. The 40 places people see most came first: counted over 5,180 first screens in the next four weeks, with made-up tastes, those 40 were 84% of the places shown.
+
+**The founder's answers:** 38 of the 40, and 37 were right. **Harvard Bridge is also good for history and architecture;** we had only nature. Boston Tea Party Ships & Museum and Fort Point Channel weren't answered and stay as they were.
+
+**What changed:** in `lib/place-facts.mjs`, Harvard Bridge's history and architecture go from 4 to 7, the least that counts as good for something. The 38 rows carry a ✓, and the top of the file says what a ✓ covers. No rule, no other number, nothing in how the app looks.
+
+**What it does to the picks,** compared screen by screen for each single interest, four weeks at 11 am, 3 pm and 7 pm (1,260 screens): **history in the evening.** On all 45 of its 7 pm screens MIT Corridor and Smoot Bridge comes in, as "Some history · Harvard Bridge". It's a walk for tonight, and what it replaced was each time a walk for tomorrow (the app puts what you can do now first, Op 97). In the daytime history is as it was. Architecture changes on 4 screens of 140, everything else on none. About 82% of the places on the first screen are now ones the founder has checked.
+
+**Tests** (made-up data, mock Google): unit and database 1003 of 1003, guard rails 7 of 7; **every browser test** 820 of 820 in one run (1 skipped, as before). **Production build** passes, and opened as the live site would serve it: no page errors, 20 of 20 fresh opens, and at 7 pm History shows the new walk where ontheway.one doesn't yet. A comparison of the file with all 38 answers finds no difference, and only that one row's numbers changed.
+
+**Not checked:** the other 79 rated places; the numbers under 7 and the kind of place, which the page didn't show; whether a walk is good, which only somebody on it can say. **Cost and privacy:** nothing new is asked of Google, saved or sent. **Database:** nothing changed. **Not deployed:** on `feat/personal`, waiting for a yes. **Undo:** revert the commit.
+
 ### Op 98 · 2026-12-22 · The personal first screen is published
 
 **The founder said yes to publishing it.** `9b86b8c` pushed to `main` at 01:54:08 UTC on 23 December (22 December in Boston): a plain fast-forward of three commits. Cloudflare built it, and ontheway.one served it from 01:55:33. Version `ee30b609-3967-43f7-bffc-0c64f9b8268b`. Before the push, on top of Op 97's results: the Postgres 17 tests, 17 of 17, and the list of what goes out, read for keys and personal details.

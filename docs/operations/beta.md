@@ -41,7 +41,7 @@ Steps 1 to 16 are for what's live today. These are for what the candidate adds. 
 | 17 | Use it for ten minutes as you normally would: open walks, close sheets, swipe back, turn the list | Things go back where they came from. You stop noticing | You wait for something to finish moving; something jumps; a swipe back shows the same move twice | Recording, and any moment that annoyed you |
 | 18 | Settings › Accessibility › Motion › Reduce Motion on, and open three walks | The same app, with fades instead of travel | Anything still flies across the screen | – |
 | 19 | On a walk, two quick taps on **Start walk**, then on **I'm here** | One thing happens for each | It says you've reached a stop you haven't | – |
-| | **Suggestions** (once you've read the facts for twenty places) | | | |
+| | **Suggestions** (ready: you've read the facts for 38 places) | | | |
 | 20 | Before you leave: **Near me**. Read all three, out loud, to someone who knows Boston | Three walks that differ, and a reason for each that's true | Two are nearly the same; a reason is wrong; you'd be embarrassed to send a friend on one | Screenshot, and what they said |
 | 21 | Set 1 hour, then $0, then **What you like**: two things | The walks change, and keep to it | It says something fits that doesn't; it stops asking what you want and starts telling you | – |
 | 22 | **Pick a place** you want to go to, add a second you know, take a third from the app. Walk it | Your two stay, in your order. Each stop is open when you arrive | One of yours is gone or moved; you stand before a closed door the app called open | The door |

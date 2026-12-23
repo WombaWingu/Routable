@@ -13,7 +13,7 @@ each later pick = score − γ × likeness to the closest walk already picked
 | File | Its one job |
 |---|---|
 | `lib/itinerary.mjs` | The maths and the search. Knows nothing of Boston, Google or the page |
-| `lib/place-facts.mjs` | One row per place: kind, eight attributes, dollars, minutes. **A draft by Claude that nobody has checked** |
+| `lib/place-facts.mjs` | One row per place: kind, eight attributes, dollars, minutes. **A draft by Claude, with a ✓ on the 38 places the founder has checked** |
 | `lib/outing.mjs` | What you like and today's choices, turned into weights and limits |
 | `lib/for-you.mjs` | The first screen's three walks, the list's order, and what your hearts and finished walks say you like |
 | `lib/itinerary-data.mjs` | The app's places in, cards out: hours, chosen stops, reasons, what to do when nothing fits |
@@ -83,7 +83,7 @@ The search is exact on everything it's given: 800 made-up towns agree with tryin
 
 ## Not done
 
-- **The facts are unchecked.** Most suggestions lean on a few rows (Charles Street, Omni Parker House, Chinatown Gate), so those first.
+- **79 of the 117 rated places are unchecked.** The founder has checked the 38 that make up about four in five of those the first screen shows (Op 99): what each is good for, the minutes and the dollars. Nobody has checked the numbers under 7 or the kind.
 - Walking times are estimates: straight line × 1.3 at 80 m a minute. Street times cost $0.005 a leg, so they're asked only for the walk someone opens.
 - The table `place_facts` (`supabase/proposed/`) is for editing facts without a deploy. Nothing reads it and it isn't applied.
 - 20 of 130 starts at three hours get fewer than three walks: far places have few neighbours.
