@@ -230,17 +230,17 @@ test("after a reload in the middle of a suggested walk, its page still knows the
   await expect(hours).toHaveText(said);
 });
 
+// Which places, not how many: a photo loads when its card comes near the screen, so the number depends on how fast you tap.
 test("Near me again and again pays for no photo twice", async ({ page }) => {
   await nearMe(page);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     await page.getByRole("button", { name: "Clear starting point" }).click();
+    if (i % 2) await page.waitForTimeout(600); // the other cards' photos get their chance
     await page.getByRole("button", { name: "Near me" }).click();
     await expect(cards(page)).toHaveCount(3);
   }
-  const after = await calls(page);
-  await page.getByRole("button", { name: "Clear starting point" }).click();
-  await page.getByRole("button", { name: "Near me" }).click();
-  await expect(cards(page)).toHaveCount(3);
   await page.waitForTimeout(500);
-  expect(await calls(page)).toEqual(after);
+  const asked = await page.evaluate(() => globalThis.routableMockAsked);
+  expect(asked.length).toBeGreaterThan(1);
+  expect(asked.filter((one, i) => asked.indexOf(one) !== i)).toEqual([]);
 });
