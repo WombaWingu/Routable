@@ -254,7 +254,7 @@ for (const [from, down] of [["deep in the list", page => bring(page.locator(".ro
 
 // ---------- M2: the place card's way out ----------
 const cardAt = () => { const card = document.querySelector("dialog.place-profile"); return card ? Math.round(card.getBoundingClientRect().top) : "gone"; };
-const CLOSE = { "its X": page => tap(button(page, "Close place")), Escape: page => page.keyboard.press("Escape"), "the browser's Back": page => page.goBack(), "a tap beside it": page => page.touchscreen.tap(195, 40) };
+const CLOSE = { "its X": page => tap(button(page, "Close place")), Escape: page => page.keyboard.press("Escape"), "the browser's Back": page => page.goBack(), "a tap beside it": async page => { await page.waitForTimeout(500); await page.touchscreen.tap(150, 60); } }; // the map has made room by then; higher up the finger is taken for the credit link
 for (const [how, close] of Object.entries(CLOSE)) test(`closed with ${how}, a stop's card goes down the way it came, and the page is back at that stop`, async ({ page }) => {
   await walk(page);
   const stop = page.locator(".plan-stop button").first();

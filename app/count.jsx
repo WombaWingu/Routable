@@ -8,6 +8,7 @@ import { DUR, EASE, reducedMotion } from "./motion";
 
 const isNumber = word => /\d/.test(word ?? "");
 const value = word => Number(word.replace(/[^\d.]/g, ""));
+const coming = new WeakMap(); // number → its way in
 
 export function Count({ children }) {
   const text = String(children), words = text.split(/(\s+)/);
@@ -18,14 +19,16 @@ export function Count({ children }) {
     if (reducedMotion()) return;
     words.map((word, i) => [word, was[i]]).filter(([word]) => isNumber(word)).forEach(([word, old], i) => {
       if (word === old || !isNumber(old)) return;
-      const number = slots[i].firstChild, seen = getComputedStyle(number), now = { opacity: seen.opacity, transform: seen.transform };
+      const number = slots[i].firstChild, run = coming.get(number);
+      // where it stands is only asked on its way: each such question has the browser work out all its styles again, and a chip changes 25 numbers
+      const seen = run?.playState === "running" ? getComputedStyle(number) : { opacity: 1, transform: "none" }, now = { opacity: seen.opacity, transform: seen.transform };
       const by = value(word) < value(old) ? -7 : 7, gone = number.cloneNode();
       gone.textContent = old;
       gone.setAttribute("aria-hidden", "true");
-      for (const run of number.getAnimations()) run.cancel();
+      run?.cancel();
       slots[i].append(gone);
       gone.animate([now, { opacity: 0, transform: `translateY(${-by}px)` }], { duration: DUR.answer, easing: EASE.out, fill: "forwards" }).finished.finally(() => gone.remove());
-      number.animate([{ opacity: 0, transform: `translateY(${by}px)` }, {}], { duration: DUR.quick, easing: EASE.out });
+      coming.set(number, number.animate([{ opacity: 0, transform: `translateY(${by}px)` }, {}], { duration: DUR.quick, easing: EASE.out }));
     });
   }, [text]);
   return <span ref={line}>{words.map((word, i) => isNumber(word) ? <span key={i} className="count"><span>{word}</span></span> : word)}</span>;

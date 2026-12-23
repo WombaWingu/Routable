@@ -82,8 +82,8 @@ import { canReplay } from "../lib/replay.mjs";
 
 // Journey Replay: its own chunk, fetched when a "Replay the walk" button shows (app/replay-button.jsx)
 import { loadReplay, loadedReplay, ReplayBoundary } from "./replay-button";
-import { DUR, EASE, heedSwipe, reducedMotion, restsAt, swiped } from "./motion";
-const RIDES_SHEET = `.transit-toggle, ${GOOGLE_CREDITS}`; // what stays above the sheet as it moves
+import { DUR, EASE, heedSwipe, move, reducedMotion, restsAt, swiped } from "./motion";
+import { cardBeside as cardOnMap } from "./map-math";
 import { discoverPicks, tasteDetail, tasteOf } from "../lib/discover.mjs";
 import { addList, listsWith, removeList, toggleInList } from "../lib/lists.mjs";
 import { ListSheet } from "./list-sheet";
@@ -278,7 +278,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [doneNote, setDoneNote] = useState(null);
   const [deletion, setDeletion] = useState({}); // { [record]: "busy" or "failed" }: only that record's own page shows it
   const returnTo = useRef(null); // "profile" when Profile opened the walk that's showing
-  const [placeProfile, setPlaceProfile] = useState(null); // { placeId, fallback } for the place card   // shown on the plan right after saving it
+  const [placeProfile, setPlaceProfile] = useState(null); // the place card (app/place-profile.jsx): the place, and `back`, where the page was before it came
   const [savedOuting] = useState(() => carried.savedOuting ?? { current: null }); // { key, id }: the row Save walk made
   const [building, setBuilding] = useState(false);
   const [justMade, setJustMade] = useState(null); // { id, at }: the walk just built, whose line draws itself on the map
@@ -546,16 +546,26 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const closeFeed = useCallback(() => setShowFeed(false), []);
   const mapWalkRef = useRef(mapWalk);
   mapWalkRef.current = mapWalk;
+  // A place's card. On a phone it stands beside the map, which stays in use, so the next place is one tap away: the card
+  // stays and its words change. `back`: where the page was when a row or a search result was chosen, to come back to; from
+  // the map you stay at the map.
+  const closeCard = useRef(null); // the way out of the card that's up
+  const openCard = useCallback((place, back = null) => {
+    const beside = window.matchMedia("(max-width: 600px)").matches;
+    if (window.scrollY > peekY() + 2 && !curtain.current?.opens) { if (beside) drawCurtain(true); else scrollSheetTo(peekY()); }
+    setPlaceProfile(card => ({ ...place, back, beside: card?.beside ?? beside }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- they only ask refs
   // Tapping a stop (pin or list row) highlights it and opens its place card when it's a Google place.
-  const selectStop = useCallback(index => {
+  const selectStop = useCallback((index, back) => {
     setSelected(index);
     const walkNow = mapWalkRef.current;
     const stop = walkNow?.stops[index];
     // A stop opened from a walk leads with where it sits on the walk and Routable's own note.
-    if (stop?.placeId && googleMapsConfigured) setPlaceProfile({ placeId: stop.placeId, fallback: { name: stop.name, address: stop.address, point: stop.point },
-      onWalk: { position: index + 1, total: walkNow.stops.length, title: walkNow.title, note: stop.note } });
-  }, []);
-  const openPlace = useCallback((placeId, fallback) => setPlaceProfile({ placeId, fallback }), []);
+    if (stop?.placeId && googleMapsConfigured) openCard({ placeId: stop.placeId, fallback: { name: stop.name, address: stop.address, point: stop.point, primaryType: stop.primaryType },
+      onWalk: { position: index + 1, total: walkNow.stops.length, title: walkNow.title, note: stop.note } }, back);
+    else { closeCard.current?.(true); scrollSheetTo(peekY()); } // no card of its own, and the last one's isn't about it
+  }, [openCard]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openPlace = useCallback((placeId, fallback) => openCard({ placeId, fallback }), [openCard]);
 
   // ---------- finding places by name from the search bar ----------
   // Stops on our walks match instantly; Google's suggestions come in after a short pause in typing.
@@ -588,14 +598,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     rememberSearch();
     endPlaceSearchSession();
     if (picking) { startFromPicked(place); return; }
-    const from = window.scrollY;
-    openPlace(place.placeId, { name: place.name, address: place.detail, point: place.point });
-    setPlaceProfile(card => card && { ...card, from });
+    openCard({ placeId: place.placeId, fallback: { name: place.name, address: place.detail, point: place.point, primaryType: place.primaryType } }, window.scrollY);
     setSearchedPlace({ placeId: place.placeId, name: place.name, point: place.point });
-    collapseSheet();
+    sheet.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
     // Google's suggestions come without a location: the place card fetches it anyway (cached), so reuse that.
     if (!place.point) fetchPlaceProfile(place.placeId).then(profile => {
-      if (profile.point) setSearchedPlace(old => old?.placeId === place.placeId ? { ...old, point: profile.point } : old);
+      if (profile.point) setSearchedPlace(old => old?.placeId === place.placeId ? { ...old, point: profile.point, type: profile.primaryType } : old);
     }).catch(() => {});
   }
   // ---------- "Start here": routes from your location or a picked place ----------
@@ -699,6 +707,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setStart(place);
     setFilters(old => old.query ? { ...old, query: "" } : old); // the search has done its job; while it's on, it hides the walks from here
     setView("list");
+    dropCurtain();
     scrollSheetTo(sheetTop());
   }
   // "Find stops after it": suggestions start at the venue, timed for when the event lets out
@@ -759,16 +768,24 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     placeSheet();
   }
   const placeFocus = useMemo(() => searchedPlace?.point ? [searchedPlace.point] : null, [searchedPlace]);
-  // The place whose card is open while exploring (picked from search or tapped on the map): pinned on the map,
-  // and Google's other icons are hidden until the card closes.
-  const selectedPlace = useMemo(() => {
-    if (view !== "list" || !placeProfile) return null;
-    if (searchedPlace?.placeId === placeProfile.placeId) return searchedPlace.point ? searchedPlace : null;
-    const point = placeProfile.fallback?.point;
-    return point ? { placeId: placeProfile.placeId, name: placeProfile.fallback?.name ?? "", point } : null;
-  }, [view, placeProfile, searchedPlace]);
-  const [markedPlace, setMarkedPlace] = useState(null); // outlives the card: closing it leaves you at the place you looked at
-  useEffect(() => { if (view !== "list") setMarkedPlace(null); else if (selectedPlace) setMarkedPlace(selectedPlace); }, [view, selectedPlace]);
+  const { placeId: cardId, fallback: cardPlace, beside: cardBeside = false, onWalk: cardStop } = placeProfile ?? {};
+  const underCard = (cardBeside && !placeProfile.leaving) || undefined; // a card stands beside the map: what it covers is out of reach, the map isn't
+  const found = searchedPlace?.placeId === cardId ? searchedPlace : null, cardPoint = found ? found.point : cardPlace?.point, cardType = found?.type ?? cardPlace?.primaryType;
+  const onMap = useMemo(() => cardId && cardPoint ? { placeId: cardId, name: cardPlace?.name ?? "", type: cardType, point: cardPoint, beside: cardBeside } : null, [cardId, cardPlace, cardPoint, cardType, cardBeside]);
+  // While exploring, or picking a place for your walk, the place whose card is up is marked on the map (a walk's stops have
+  // their own pins). The mark outlives the card: closing it leaves you at the place you looked at.
+  const exploring = view === "list" || mapPicking, selectedPlace = exploring && !cardStop ? onMap : null;
+  const [markedPlace, setMarkedPlace] = useState(null);
+  useEffect(() => { if (!exploring) setMarkedPlace(null); else if (selectedPlace) setMarkedPlace(selectedPlace); }, [exploring, selectedPlace]);
+  /** The card sets off: the page under it is in use again and, unless you go somewhere from the card, where it was. */
+  function leavePlace(away) {
+    setPlaceProfile(card => card && { ...card, leaving: true });
+    const { back } = placeProfile ?? {};
+    if (away || back == null) return; // you stay at the map, or go on from there: the curtain goes with the next frame (below)
+    if (cardBeside && back > peekY() + 2 && !swiped()) return drawCurtain(false, back);
+    dropCurtain(back);
+    scrollSheetTo(back, true);
+  }
   function closePlace() {
     setPlaceProfile(null);
     setSearchedPlace(null);
@@ -1147,42 +1164,79 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     else if (y > peek + 20) collapseSheet();
     else scrollSheetTo(sheetTop());
   }
+  // From a row or a search result to the map beside its card, and back: what's on the sheet stays where it is and only the
+  // sheet's edge travels, like a curtain, down behind the card and up again. It's open for as long as the card is up: taking
+  // the page to its top instead would open Safari's address bar, in the middle of nothing. (What's cut away takes no taps.)
+  const curtain = useRef(null); // { opens, across }: open or opening, or closing; and how wide the window was
+  /** Where the page is, for whoever remembers it for the way back: at rest while a card's curtain hides a list that's still pulled up. */
+  const pageAt = () => curtain.current?.opens ? peekY() : window.scrollY;
+  function drawCurtain(opens, y) {
+    if (!opens) scrollSheetTo(y, true);
+    const el = sheet.current, top = el.getBoundingClientRect().top;
+    const cut = edge => ({ clipPath: `inset(${Math.max(-30, edge - top)}px 0px 0px round 22px 22px 0px 0px)` }); // -30: with its shadow
+    const shut = cut(-22), open = cut(window.innerHeight); // -22: the round corners leave the screen, too
+    const mine = curtain.current = { opens, across: window.innerWidth };
+    move(el, opens ? open : shut, { from: opens ? shut : open, ms: opens ? DUR.large : DUR.base, ease: opens ? EASE.drawer : EASE.out })
+      .then(() => { if (curtain.current === mine && !opens) dropCurtain(); });
+  }
+  /** The list is back, or it isn't what comes next: the sheet is whole, and under a card that's still there it's at rest, or at `y`. */
+  function dropCurtain(y = peekY()) {
+    const was = curtain.current, el = sheet.current;
+    if (!was) return;
+    curtain.current = null;
+    for (const run of el.getAnimations()) run.cancel();
+    el.style.clipPath = "";
+    if (was.opens) scrollSheetTo(y, true); else lift();
+  }
   // Coming back to the list (or first load) rests at peek, not closed.
   useLayoutEffect(() => {
     if (view === "list" && window.scrollY < 2) scrollSheetTo(peekY, true);
     if (view === "directions") scrollSheetTo(peekY());
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The map's bottom buttons and Google's credits ride up with the sheet, so they're never under it (direct transform
-  // writes, no re-render). The map already runs --sheet-tuck under the sheet's corners; CSS has lifted them that far.
+  // What stands along the map's foot (its buttons, Google's credits, a message) is never under what covers it: it rides up with
+  // the sheet on the list and in directions, and with a place's card. Direct transform writes, no re-render. The map already
+  // runs --sheet-tuck under the sheet's corners; CSS has lifted them that far.
+  const gliding = useRef(0), liftedFor = useRef({});
+  function lift(glide = false) {
+    const panel = document.querySelector(".map-panel"), way = curtain.current;
+    if (!panel || way && !way.opens) return; // a closing curtain covers them where they are, and dropCurtain() puts them right
+    const box = panel.getBoundingClientRect(), card = cardOnMap();
+    const sheetTop = way || !peekMark.current?.offsetParent ? Infinity // no list over the map: a card's curtain is open, a walk's page, a wide screen
+      : sheet.current.getBoundingClientRect().top;
+    const covered = Math.max(0, box.bottom - Math.min(sheetTop, restsAt(card) ?? Infinity) - (parseFloat(getComputedStyle(panel).getPropertyValue("--sheet-tuck")) || 0));
+    const transform = covered ? `translateY(${-covered}px)` : "none";
+    if (glide) gliding.current = performance.now() + DUR.large;
+    for (const el of panel.querySelectorAll(`.transit-toggle, ${GOOGLE_CREDITS}${document.querySelector(".route-list") ? "" : ", .map-notice"}`)) { // on the list a message stands at the map's top
+      if (glide) move(el, { transform }, card ? { ms: DUR.large, ease: EASE.drawer } : {}); // with the card, on its own curve
+      else if (performance.now() < gliding.current) move(el, { transform }, { ms: 0 });
+      else el.style.transform = transform;
+    }
+    // past ~2/3 of the map the buttons would sit under the Map key or off the top: step aside until it drops
+    if (covered > box.height - 240) panel.dataset.controls = "hidden"; else delete panel.dataset.controls;
+  }
+  useLayoutEffect(() => {
+    const was = liftedFor.current;
+    liftedFor.current = { view, underCard };
+    if (!underCard && curtain.current?.opens) dropCurtain();
+    lift(was.view === view && was.underCard !== underCard && !curtain.current && !swiped()); // only a card that comes or goes takes them along
+  }, [view, underCard, locationStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (view !== "list" && view !== "directions") return;
     let frame = 0;
-    const lift = () => {
-      frame = 0;
-      const panel = document.querySelector(".map-panel");
-      const top = sheet.current?.getBoundingClientRect().top;
-      if (!panel || top == null) return;
-      const box = panel.getBoundingClientRect();
-      const covered = Math.max(0, box.bottom - top - (parseFloat(getComputedStyle(panel).getPropertyValue("--sheet-tuck")) || 0));
-      for (const el of panel.querySelectorAll(RIDES_SHEET)) el.style.transform = covered ? `translateY(${-covered}px)` : "";
-      // past ~2/3 of the map the buttons would sit under the Map key or off the top: step aside until it drops
-      if (covered > box.height - 240) panel.dataset.controls = "hidden"; else delete panel.dataset.controls;
-    };
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(lift); };
-    lift();
+    const next = () => { frame ||= requestAnimationFrame(() => { frame = 0; lift(); }); }, onScroll = () => { if (peekMark.current?.offsetParent) next(); };
+    const size = new ResizeObserver(() => {
+      if (curtain.current?.opens && curtain.current.across !== window.innerWidth) dropCurtain(); // turned on its side: it was cut for the old page
+      next();
+    });
+    size.observe(document.querySelector(".map-panel"));
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    window.addEventListener(MAP_DRAWN, onScroll); // Google adds its credits after the first tiles
+    window.addEventListener(MAP_DRAWN, next); // Google adds its credits after the first tiles
     return () => {
       cancelAnimationFrame(frame);
+      size.disconnect();
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      window.removeEventListener(MAP_DRAWN, onScroll);
-      for (const el of document.querySelectorAll(`.map-panel :is(${RIDES_SHEET})`)) el.style.transform = "";
-      const panel = document.querySelector(".map-panel");
-      if (panel) delete panel.dataset.controls;
+      window.removeEventListener(MAP_DRAWN, next);
     };
-  }, [view]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- it only asks refs and the page
 
 
   // While walking, the sheet is pinned to the bottom at its content's height (phones). When the walk changes state
@@ -1210,6 +1264,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }, [walkPhase, Boolean(dirLeg)]); // eslint-disable-line react-hooks/exhaustive-deps
   const sheetTopLast = useRef(null);
   function markSheet() {
+    dropCurtain();
     if (sheet.current) sheetTopBefore.current = sheet.current.getBoundingClientRect().top;
   }
   // The map leads while moving, the card at a stop: each stretch opens with the card down to its strip, each stop with it up.
@@ -1551,7 +1606,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Open directions to a stop or place. Your location is looked up once for the request.
   function openDirections(target, mode = "WALKING") {
     if (!target?.point || !googleMapsConfigured) return;
-    setPlaceProfile(null);
     setDirTarget(target);
     setDirMode(mode);
     setDirFocus(null);
@@ -1611,7 +1665,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setJustMade(null); // drawn once, when it was made
     if (view === "list") {
       rememberSearch();
-      listPlace.current = { id, y: window.scrollY, top: sheet.current?.scrollTop ?? 0 };
+      listPlace.current = { id, y: placeProfile?.back ?? pageAt(), top: sheet.current?.scrollTop ?? 0 };
       titleFrom.current = shownTitle(id);
     }
     // M2: a walk you took on a walk that's gone opens from its own record
@@ -1864,7 +1918,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setEditHistory([]);
     setLobby(null); // a private edit is never saved into a shared walk (openLobby sets it again right after)
     setLobbyPeople([]);
-    setEditStart({ ids: places.slice(0, maxStops).map(place => place.osm_id).join("|"), title, y: window.scrollY, top: sheet.current?.scrollTop });
+    setEditStart({ ids: places.slice(0, maxStops).map(place => place.osm_id).join("|"), title, y: pageAt(), top: sheet.current?.scrollTop });
     setDiscarded(null);
     setRouteError("");
     setEditFrom(view === "edit" ? editFrom : view);
@@ -2548,10 +2602,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     <div className="map-panel" inert={overlay}>
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
       <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : null}
+        cardFor={underCard ? onMap : null} picking={mapPicking} onMapClick={underCard ? () => closeCard.current?.() : undefined}
         onLocate={() => setFollowing(value => !value)}
-        activeWalkId={view === "detail" ? selectedWalkId : view === "edit" ? draftWalk?.id ?? null : view === "past" ? selectedCompletion?.walkId ?? null : null} onOpenWalk={openWalk} /* editing keeps a walk open, so the map frames the draft instead of jumping back to all of Boston */
+        activeWalkId={view === "detail" ? selectedWalkId : view === "edit" ? draftWalk?.id ?? null : view === "past" ? selectedCompletion?.walkId ?? null : null} onOpenWalk={id => { const here = view === "detail" && id === selectedWalkId; if (underCard) { closeCard.current?.(!here); if (here) return; } openWalk(id); }} /* editing keeps a walk open, so the map frames the draft instead of jumping back to all of Boston */
         legSegments={view === "detail" ? legSegments : null} focusPath={navFocus ?? arrivedFrame ?? (view === "list" ? placeFocus : view === "past" ? selectedCompletion?.path ?? null /* M2: where you walked */ : walkFrame)}
-        highlight={selectedPlace} marked={markedPlace?.point ?? null}
+        marked={selectedPlace ?? markedPlace}
         doneStops={view === "detail" && step != null ? step : 0} skippedStops={skipped} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
         onPlaceClick={openPlace} directions={directionsMap} justMade={view === "detail" ? justMade : null}
         following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" || bannerSaysLost ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
@@ -2578,7 +2633,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     {/* Phones: transparent space over the map; scrolling the page pulls the sheet up over it. */}
     <div className="sheet-spacer" aria-hidden="true"><span ref={peekMark} className="sheet-peek-mark"/></div>
 
-    <section id="sheet" tabIndex={-1} className="bottom-sheet" ref={sheet} inert={overlay} aria-label={view === "edit" ? "Edit walk" : undefined}
+    <section id="sheet" tabIndex={-1} className="bottom-sheet" ref={sheet} inert={overlay || underCard} aria-label={view === "edit" ? "Edit walk" : undefined}
       aria-labelledby={view === "detail" || view === "past" ? "walk-title" : view === "list" ? "more-walks" : view === "directions" ? "directions-title" : undefined}
       onPointerDown={walkPhase === "walking" || walkPhase === "arrived" ? dragWalkSheet : undefined}>
       {walkPhase === "walking" || walkPhase === "arrived"
@@ -2622,7 +2677,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             onDirections={openDirections}
             onWithFriends={lobbyReady && userId && walk.stops.some(stop => stop.placeId) ? startLobby : null}
             onBack={backToList}
-            onSelectStop={index => { const from = window.scrollY; selectStop(index); setPlaceProfile(card => card && { ...card, from }); scrollSheetTo(peekY()); }}
+            onSelectStop={index => selectStop(index, window.scrollY)}
             onAdvance={advance}
             onEndWalk={endWalk} onFork={fork} company={company} firstWalk={firstWalk} record={finishRecord} endWords={photos => endPanel(walk, { step, arrived, skipped, photos })} madeHere={() => madeOn(walk, walkRun.current)}
             resume={resumable ? { until: untilWords(resumable.at + RESUME_MS, clock), onResume: resumeWalk } : null} skipped={skipped} onGoBack={goBackTo} skipNote={skipToast && walkPhase === "walking" ? { at: skipToast.at, name: walk.stops[skipToast.at].name } : null} onSkip={step != null && step < walk.stops.length - 1 ? skipStop : null}
@@ -2714,14 +2769,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     </section>
     {showHowTo && (showSettings || walk) && <HowItWorks hasFinds={showSettings || findsForWalk(FINDS, walk).length > 0} walking={step != null} canStart={!showSettings}
       onStart={() => { setShowHowTo(false); advance(); }} onClose={() => setShowHowTo(false)}/>}
-    {placeProfile && <PlaceProfile key={placeProfile.placeId} placeId={placeProfile.placeId} fallback={placeProfile.fallback} onWalk={placeProfile.onWalk}
-      onClose={closePlace} onLeave={() => { if (placeProfile.from != null) scrollSheetTo(placeProfile.from, true); }}
-      addLabel={addLabelFor(placeProfile.placeId)} onStart={view === "list" ? place => { setShowFeed(false); startFromPlace(place); } : undefined}
+    {placeProfile && <PlaceProfile place={placeProfile} closer={closeCard} onLeave={leavePlace} onClose={closePlace}
+      addLabel={addLabelFor(cardId)} onStart={view === "list" ? place => { setShowFeed(false); startFromPlace(place); } : undefined}
       editing={view === "edit"} onOpenWalk={id => { setShowFeed(false); openWalk(id); }}
-      onWalks={catalogWalks.filter(item => item.stops.some(stop => stop.placeId === placeProfile.placeId)).map(item => ({ id: item.id, title: item.title }))}
-      onDirections={place => { setShowFeed(false); setTalkOpen(false); openDirections({ name: place.name, point: place.point, placeId: placeProfile.placeId }); }}
+      onWalks={catalogWalks.filter(item => item.stops.some(stop => stop.placeId === cardId)).map(item => ({ id: item.id, title: item.title }))}
+      onDirections={place => { setShowFeed(false); setTalkOpen(false); openDirections({ name: place.name, point: place.point, placeId: cardId }); }}
       onAdd={placeProfile.onWalk ? undefined : place => { setShowFeed(false); addPlace({
-        osm_id: `google:${placeProfile.placeId}`, placeId: placeProfile.placeId, name: place.name,
+        osm_id: `google:${cardId}`, placeId: cardId, name: place.name,
         latitude: place.point?.[0], longitude: place.point?.[1], address: place.address ?? "",
         tags: { description: place.summary ?? "" },
       }); }}/>}
@@ -2827,7 +2881,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     })()}
     <div hidden={!showLog}>{logOpened.current && <LogPage visible={showLog} sharedRoutes={sharedRoutes} onLog={logPreviousExcursion}
       onClose={() => showPage("profile")}/>}</div>
-    <nav ref={tabBar} className="bottom-nav" aria-label="Primary navigation" onPointerCancel={untouch}
+    <nav ref={tabBar} className="bottom-nav" aria-label="Primary navigation" inert={underCard} onPointerCancel={untouch}
       onPointerDown={event => { if (!event.isPrimary || event.button) return; untouch(); tabAt(event)?.setAttribute("data-touched", ""); }}
       onPointerUp={event => { if (tabAt(event)?.hasAttribute("data-touched")) noClick.current = setTimeout(untouch, 400); else untouch(); }}>
       <button type="button" className="bottom-nav-button" aria-current={!showProfile && !showLog && !showFeed && !showSettings ? "page" : undefined}

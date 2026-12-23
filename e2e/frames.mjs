@@ -53,6 +53,18 @@ export async function finger(page) {
   return { down: (x, y) => send("touchStart", { x, y }), move: (x, y) => send("touchMove", { x, y }), up: () => send("touchEnd"), taken: () => send("touchCancel") };
 }
 
+/** Safari's address bar, which Chromium hasn't got: it folds away as the page is scrolled up and opens again at its top. The
+ *  window grows and shrinks by its height, and `svh` stays what it was: the stylesheet gets its lengths here. Call it before
+ *  the page is opened. */
+export async function addressBar(page) {
+  const { width, height } = page.viewportSize(), high = more => page.setViewportSize({ width, height: height + more });
+  await page.route(/\.css(\?|$)/, async route => {
+    const sheet = await route.fetch();
+    await route.fulfill({ response: sheet, body: (await sheet.text()).replace(/([\d.]+)svh/g, (_, part) => `${part * height / 100}px`) });
+  });
+  return { folds: () => high(50), opens: () => high(0) };
+}
+
 /** From now on every Back is one the browser has already shown sliding, as Safari's swipe is. */
 export const swiping = page => page.evaluate(() => Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", { get: () => true }));
 
@@ -84,6 +96,40 @@ export async function open(page, url, there) {
 }
 export const list = page => open(page, "/", page.locator(".route-card").first());
 export const walk = (page, id = "esplanade-sunset-loop") => open(page, `/?walk=${id}`, button(page, "Start walk"));
+
+/** For `frames`: how high the map is, and where the walk's pins stand on the screen. */
+export const mapAt = () => [document.querySelector(".map-panel").offsetHeight, ...[...document.querySelectorAll(".map-panel .pin")].map(pin => { const { x, y } = pin.getBoundingClientRect(); return `${Math.round(x)},${Math.round(y)}`; })].join(" ");
+
+// ---------- a place's card, on either map ----------
+export const pin = (page, n) => page.locator(".map-panel").getByRole("button", { name: new RegExp(`^Stop ${n}: `) });
+export const nameOf = async (page, n) => (await pin(page, n).getAttribute("aria-label")).replace(/^Stop \d+: /, "");
+export const card = page => page.locator("dialog.place-profile");
+export const title = page => page.locator("#place-profile-name");
+/** For `frames`: where the card's upper edge is. */
+export const cardAt = () => { const card = document.querySelector("dialog.place-profile"); return card?.open ? Math.round(card.getBoundingClientRect().top) : "gone"; };
+/** For `frames`: where the sheet's upper edge shows, its own, or further down where it's drawn back like a curtain. */
+export const edgeAt = () => { const el = document.querySelector(".bottom-sheet"), cut = parseFloat(getComputedStyle(el).clipPath.match(/inset\((-?[\d.]+)/)?.[1] ?? 0); return Math.round(Math.max(0, el.getBoundingClientRect().top + Math.max(0, cut))); };
+/** A place's card is open and has come to rest, and so has the map. */
+export async function up(page) {
+  await expect(card(page)).toBeVisible();
+  await card(page).evaluate(el => Promise.all(el.getAnimations().map(run => run.finished)));
+  await still(page);
+  await page.waitForTimeout(500); // the map has made room
+}
+/** A tap on the map where there's nothing else to tap: a finger that lands near a link or a walk's line takes that instead. */
+export const bareMap = async page => page.touchscreen.tap(...await page.evaluate(() => {
+  const clear = (x, y) => [[0, 0], [-14, 0], [14, 0], [0, -14], [0, 14]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy)?.closest(".map-panel .map") && !document.elementFromPoint(x + dx, y + dy).closest("a, button, [role=button], polyline, path"));
+  for (let y = 60; y < 240; y += 8) for (let x = 150; x < innerWidth - 60; x += 8) if (clear(x, y)) return [x, y];
+}));
+/** How many places' details Google has been asked for in this tab. */
+export const asked = (page, what = "details") => page.evaluate(what => JSON.parse(sessionStorage.getItem("routable.googleCalls.v2") ?? "{}").counts?.[what] ?? 0, what);
+/** How far a marker's ring stands from the middle of its circle, in px. */
+export const ringOff = what => what.evaluate(el => {
+  const ring = getComputedStyle(el, "::after"), px = name => parseFloat(ring[name]), wide = px("width") + (ring.boxSizing === "border-box" ? 0 : 2 * px("borderLeftWidth"));
+  const face = el.querySelector(".pin-face, .poi-dot")?.getBoundingClientRect(), box = el.getBoundingClientRect(), at = name => parseFloat(getComputedStyle(el).getPropertyValue(name));
+  const [x, y] = face ? [face.x + face.width / 2 - box.x, face.y + face.height / 2 - box.y] : [at("--x"), at("--y")]; // a picture has a badge or a heart beside its circle
+  return Math.hypot(px("left") + px("marginLeft") + wide / 2 - x, px("top") + px("marginTop") + wide / 2 - y);
+});
 
 /** Each value lies on the way from the first to the last: nothing jumps there, turns round or shoots past. */
 export function oneWay(seen, slack = 2) {

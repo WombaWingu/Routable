@@ -128,7 +128,7 @@ function RouteBuilderMap({ locationNumber, locations, current, route, onPick, ma
 
   return <>
     <div className="log-start-map" hidden={mapFailed}>
-      <GoogleBostonMap onFail={() => { setFailedHere(true); onMapFail?.(); }} walk={walk} walks={walks} selected={null} onSelect={noop} activeWalkId={null}
+      <GoogleBostonMap onFail={() => { setFailedHere(true); onMapFail?.(); }} walk={walk} walks={walks} selected={null} activeWalkId={null}
         onOpenWalk={noop} focusPath={focusPath} popularIds={BUILDER_ROUTE_IDS}
         onPlaceClick={pickPlace} onMapClick={pickMapPoint} showTransitToggle={false} googlePlaceIcons/>
     </div>
@@ -456,7 +456,7 @@ function ActiveExcursion({ excursion, visible, onEnd, sharedRoutes }) {
         <p>{destination ? `On the way to Stop ${arrivedCount + 1} · ${destination.label}` : "All stops reached"}</p>
         {destination && <p>{TRAVEL_MODES.find(([value]) => value === mode)?.[1]}{trip && ` · ${minutesLabel(trip.minutes)} expected`}</p>}
         <div className="log-start-map" ref={routeMap} hidden={mapFailed}>
-          {visible && <GoogleBostonMap onFail={() => setMapFailed(true)} walk={EMPTY_WALK} walks={NO_WALKS} selected={null} onSelect={noop}
+          {visible && <GoogleBostonMap onFail={() => setMapFailed(true)} walk={EMPTY_WALK} walks={NO_WALKS} selected={null}
             directions={directions} location={location} showTransitToggle={false}/>}
         </div>
         {mapFailed && <p className="log-map-status" role="status">The map isn’t available right now. Your stops still work below.</p>}

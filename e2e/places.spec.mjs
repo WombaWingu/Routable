@@ -4,6 +4,7 @@ import { test, expect, shotPath } from "./test.mjs";
 test("zoomed-in places are tappable and can start a walk", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "See the walks" }).click();
+  await expect(page.locator(".route-card").first()).toBeVisible(); // the walks are in, so the map has framed them
   const map = page.getByRole("region", { name: /Interactive Boston map/ });
   await map.focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("+");

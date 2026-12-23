@@ -5,7 +5,7 @@ Prices read from Google's list on 22 December 2026. **Everything below is an est
 | Call | Our name | Per 1,000 | Free each month | When we make it |
 |---|---|---|---|---|
 | Dynamic map | `maps` | $7 | 10,000 | The app opens; a late sign-in builds it again; Log a past walk, once opened |
-| Place details with reviews | `details` | $25 | 1,000 | A place page is opened |
+| Place details with reviews | `details` | $25 | 1,000 | A place's card is opened. Going from place to place, only the one you stop at (300 ms), and none twice |
 | Place details, id and photos only | `ids` | free | no limit | Before a photo |
 | Photo | `photos` | $7 | 1,000 | List cards (12 at most per load), place pages |
 | Nearby search | `nearby` | $32 | 5,000 | "Search this area", and building a walk; 4 at most per tap |

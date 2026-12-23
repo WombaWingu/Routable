@@ -27,13 +27,29 @@ let slid = -Infinity;
 export const heedSwipe = event => { if (event.hasUAVisualTransition) slid = performance.now(); };
 export const swiped = () => performance.now() - slid < 300;
 
+const going = new WeakMap(); // element → its way out: the script's copies that show it
 /** Plays a thing's way out (its .is-leaving styles), then does the rest. Asked again on the way, it does nothing. */
 export function leave(el, then) {
-  if (!el || el.classList.contains("is-leaving")) return false;
+  if (!el || going.has(el)) return false;
   if (swiped()) { then(); return true; }
+  const way = [], done = () => { if (going.get(el) === way) then(); };
+  going.set(el, way);
   el.classList.add("is-leaving");
-  Promise.allSettled(el.getAnimations().map(animation => animation.finished)).then(then);
+  // Safari ends every transition that runs when its address bar opens or folds; a script's copy of each goes on.
+  for (const run of el.getAnimations()) {
+    if (!(run instanceof CSSTransition)) continue;
+    const copy = el.animate(run.effect.getKeyframes(), run.effect.getTiming());
+    if (run.currentTime) copy.currentTime = run.currentTime;
+    way.push(copy);
+  }
+  Promise.allSettled(el.getAnimations().map(animation => animation.finished)).then(done);
   return true;
+}
+/** Wanted again after all: it turns round where it is. */
+export function stay(el) {
+  for (const copy of going.get(el) ?? []) copy.cancel();
+  going.delete(el);
+  el.classList.remove("is-leaving");
 }
 
 const moving = new WeakMap(); // element → { property: its running animation }
@@ -83,8 +99,11 @@ export function slide(els, change, { ms = DUR.base, ease = EASE.out } = {}) {
 // The thread curve, EASE.thread, for what CSS can't draw: a line on Google's map.
 const along = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
 const find = (a, b, value) => { let low = 0, high = 1; for (let i = 0; i < 24; i++) { const t = (low + high) / 2; if (along(a, b, t) < value) low = t; else high = t; } return high; };
+const curve = (x1, y1, x2, y2) => time => along(y1, y2, find(x1, x2, time));
 /** How much of the line is there after `time` of its run. Both 0 to 1. */
-export const drawn = time => along(.08, 1, find(.35, .24, time));
+export const drawn = curve(.35, .08, .24, 1);
+/** The same for what goes somewhere (--ease-drawer), where only a script can move it: our own map. */
+export const drawer = curve(.32, .72, 0, 1);
 /** When the line reaches `share` of its length, to light a stop as it gets there. Both 0 to 1. */
 export const reaches = share => along(.35, .24, find(.08, 1, share));
 

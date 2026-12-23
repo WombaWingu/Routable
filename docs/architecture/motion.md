@@ -13,9 +13,10 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 | `Count` in `app/count.jsx` | A line with numbers in it: only those that changed cross. `--at` says what the old and the new one share, the start of the slot or its middle |
 | `release(y, v, up, low)` | Where a sheet goes when a finger lets it go, and a curve that sets off at the finger's speed |
 | `drawn(time)`, `reaches(share)` | The thread's curve for a line drawn frame by frame, and when it gets to a stop |
+| `drawer(time)` | The same for something that goes somewhere and that only a script can move: our own map under a card |
 | `FlipList` | Rows that slide to their new places. With `as="div"` it holds several lists, and a row can travel from one to another (friend requests) |
 | `restsAt(el)` | Where something will rest, asked while it's still moving |
-| `leave(el, then)` | Plays a thing's way out (its `.is-leaving` styles), then does the rest |
+| `leave(el, then)`, `stay(el)` | `leave` plays a thing's way out (its `.is-leaving` styles), then does the rest. `stay` calls it back: it turns round where it is. `leave` waits for the element's own animations, not for its children's. It shows each of its transitions by a script's copy: Safari can end the transition itself half-way (rule 22) |
 | `heedSwipe(event)`, `swiped()` | On an iPhone a swipe back slides the page itself, and the event says so (`hasUAVisualTransition`: true for a swipe, false for the Back button, seen in Safari 27.3 in the simulator). `onPop` notes it, and for a third of a second whatever would move is simply there: ask `swiped()` before anything that plays on the way back or forward. The one blank frame at the end of the slide is Safari's; an empty page has it too |
 | `placeSheet(at)` in `app/page.jsx` | Another page is about to show in the sheet. Before the first frame of it, the page is put in its place and the sheet sets off from the edge you could see |
 | `scrollSheetTo(y, instant)` | Every scroll the app makes. It rests the page's snap points while it moves |
@@ -47,6 +48,37 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 16. An animation counts from the frame before it was asked for. After heavy work (a whole page was just built) its first part is over before anyone sees it: set `startTime` in the next frame, as `PageSheet` does.
 17. `getAnimations({ subtree: true })` also returns the stylesheet's own transitions. Cancel yours, and leave those with a `transitionProperty` alone.
 18. An animation that keeps hold of its last frame (`fill: both` or `forwards`) keeps its element on a layer of its own, and the next card then covers this one's open menu. What comes in uses `backwards`.
+19. What a script moves by `transform` in every frame can't have the press's transition as well: it includes `transform`, and the thing trails 160 ms behind. Google's name did, behind the sheet.
+20. A focus given to something out of sight scrolls every `overflow: hidden` frame around it, and nothing scrolls it back. The map's frames, Google's too, are `overflow: clip`.
+21. **Safari's address bar folds as you scroll a page up, and opens at once when a script takes the page to its top.** The window grows and shrinks by 40 px, and whatever hangs from its bottom edge moves with it. So on a phone what has to stand still over the map (the map itself, the place's card, the sheet at rest) is measured from the top, in `svh`, which stays the same.
+22. **When its window changes its height, Safari ends every transition that is running**, a fade as well; what moved jumps to its end. Keyframes and a script's animations go on. What may be under way while the page goes to its top is moved by script (`move`, `leave`).
+23. Asking for a computed style, an offset or `getAnimations()` right after changing something makes the browser work out the whole page's styles again. In a loop that's once per item: a chip changed 25 numbers and took 24 passes. Ask only for what is moving (`Count` keeps the running animation and looks at its `playState`), or ask for everything first and change it after.
+24. A rule whose last part is one `:is()` or `:where()` of several is tried on every element, each time. Write the list out (`lib/design-rules.test.mjs`).
+
+## Places on the map
+
+On a phone a place's card (`app/place-profile.jsx`) stands beside the map, up to 56% of the screen, and the map stays in use. Tap another place and the card stays; its words change. Wider than 600 px, and over a page such as a friend's walk, it's the dialog it was. Which of the two is decided when it opens (`openCard` in `app/page.jsx`) and kept.
+
+| Where | What it does |
+|---|---|
+| `openCard(place, back)` | Opens a card, or puts another place in the one that's up. `back` is where the page was, and only a row or a search result gives one: from the map you stay at the map |
+| `closer` | The card's own way out, for whoever has to close it: the bare map, a walk tapped on the map, a stop without a card |
+| `cardBeside()` in `app/map-math.js` | The card while it stands beside the map, and nothing once it's leaving. Both maps and the lift ask it |
+| `roomFor(place, view, others)` in `app/map-math.js` | How far the map has to go. As the card comes it makes room for the walk's pins, once and all together, if they still fit. After that it only moves for a place that's covered or out of sight. It sets off 50 ms after the card; with Less motion both are there at once |
+| `sheetEdge()` in `app/map-math.js` | Where the sheet's upper edge will stand over the map, also while it's pulled up over it. A walk is framed for that, never for the strip that happens to be left |
+| `keep(drawn, wanted, make)` in `app/google-boston-map.jsx` | Markers by a key. The same place keeps its marker, so its ring, its press and the focus live through a new list |
+| `drawCurtain(opens, y)`, `dropCurtain()` in `app/page.jsx` | From a row to the map: the sheet's edge goes down like a curtain, behind the card and on to the window's foot, and the list on it stays where it is. The page isn't scrolled. The curtain stays open while the card is up, and closing the card draws it up again; from another place on the map you stay at the map, and it's dropped. Whatever else needs the sheet drops it first |
+| `lift(glide)` in `app/page.jsx` | What stands along the map's foot (our buttons, Google's name and credits, a message) is never covered: it rides with the sheet, and with the card |
+
+What each of these got wrong once:
+
+- **`show()` gives nothing that `showModal()` does.** No Escape, no Back on Android, nothing behind it out of reach. So the card listens for Escape on the document, it's a layer like any other (`useLayer`), and what it covers is `inert`: the sheet and the tab bar, never the map.
+- **The last place's words fade over the next one's** (`ghost`), so the card is never empty, and nothing you can tap moves when Google answers: what Google adds comes after what was there.
+- **Google is asked where you stop,** 300 ms after the last tap, because each new place is billed. A place looked at before is simply there. A pin's kind comes from what we know: `fetchPlaceType` is a paid call of its own unless the card has asked already.
+- **A tap within half a second of the map's own move only stops the map.** It was aimed at a pin that has just gone, and would have closed the card.
+- **The pin grows and its ring comes up where it stands** (`::after` and `scale` on its face). The pin itself never moves for it: a name beside it steps 12 to 16 px aside. A neighborhood's or a river's name that would lie on one of the walk's pins, or where its ring comes, waits for a closer zoom: it used to hide the stop's number.
+- **The focus is on the place's name** after every tap, and on the pin or the row again once the card sets off. The ring for keys is drawn inside the name's box, because the card cuts off what's outside.
+- **Behind a curtain the list still stands where it stood.** Whoever asks how much of the map is covered counts the card alone (`cardEdge` in `app/google-boston-map.jsx`), and whoever remembers the page for the way back asks `pageAt()`, not the window: Cancel in the editor once brought back a list pulled up over the map.
 
 ## How it's tested
 
@@ -54,8 +86,8 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 
 The suite pins only the date (`pinDate` in `e2e/test.mjs`). Playwright's own clock also replaces the browser's frames, timers and event times, and then "before the next paint" isn't: 1 frame in 60 instead of 60.
 
-`e2e/live-map.spec.mjs` runs the live map against `e2e/fake-google-map.js`, which draws lines and markers and writes down what it's asked to do. It proves what we ask of Google, not how Google's own camera looks. Nothing reaches Google.
+`e2e/live-map.spec.mjs` runs the live map against `e2e/fake-google-map.js`, which draws lines and markers and writes down what it's asked to do. It proves what we ask of Google, not how Google's own camera looks. Nothing reaches Google. `e2e/place-card.spec.mjs` has the card on our own map; a rule about places is tested on both.
 
-Playwright's browser isn't Safari. `likeSafari(page)` makes a tap leave the focus where an iPhone leaves it (seen in iOS 27.3 in the simulator). With requests intercepted the browser's caches are off, so a second copy of a photo is asked for again in a test and not in the app.
+Playwright's browser isn't Safari. `likeSafari(page)` makes a tap leave the focus where an iPhone leaves it, and `addressBar(page)` folds and opens a bar (`svh` stays, the window's height changes). Both copy what was seen in Safari in the simulator, iOS 27.3. With requests intercepted the browser's caches are off, so a second copy of a photo is asked for again in a test and not in the app.
 
-Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `carry.social`, `sheets`, `live-map`, `me` (nothing moves; a neighborhood and its picture; the focus on an iPhone), `craft`, `off-route`; `lib/design-rules`, `motion-choice`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.
+Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `carry.social`, `sheets`, `place-card`, `live-map`, `me` (nothing moves; a neighborhood and its picture; the focus on an iPhone), `craft`, `off-route`; `lib/design-rules`, `motion-choice`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.

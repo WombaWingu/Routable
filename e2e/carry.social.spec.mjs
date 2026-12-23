@@ -90,6 +90,22 @@ test("tapped on an iPhone, the card you opened has the focus afterwards too", as
   await expect(walk).toHaveCount(0);
   await expect(card).toBeFocused();
 });
+test("a stop of a friend's walk opens its card over the walk's page, not beside a map nobody sees; Back closes the card alone, and the stop has the focus", async ({ browser }) => {
+  const { page, card, walk } = await feed(browser);
+  await tap(card);
+  await expect(walk).toBeVisible();
+  await atRest(page);
+  const stop = walk.locator(".shared-stops button").first(), place = page.locator("dialog.place-profile");
+  await bring(stop);
+  await tap(stop);
+  await expect(place).toBeVisible();
+  expect(await place.evaluate(el => el.matches(":modal"))).toBe(true);
+  await atRest(page);
+  await page.goBack();
+  await expect(place).toHaveCount(0);
+  await expect(walk).toBeVisible();
+  await expect(stop).toBeFocused();
+});
 test("the walk's name comes along with its picture, and goes home with it", async ({ browser }) => {
   const { page, card, walk } = await feed(browser), before = (await page.evaluate(seen)).there;
   await slowly(page, .25);

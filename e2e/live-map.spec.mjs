@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { test, expect } from "./test.mjs";
-import { bring, frames, oneWay, slowly, standInForGoogle, steps, still, tap } from "./frames.mjs";
+import { addressBar, asked, bareMap, bring, card, cardAt, edgeAt, frames, likeSafari, mapAt, nameOf, oneWay, pin, ringOff, slowly, standInForGoogle, steps, still, tap, title, up } from "./frames.mjs";
 
 // The live map (app/google-boston-map.jsx), which production shows: what the app asks of it, with a stand-in in Google's
 // place (e2e/fake-google-map.js). Its own server runs in live mode with a made-up key; nothing reaches Google. How the
@@ -135,7 +136,7 @@ test("back from directions the list has its map as you left it", async ({ page }
   await move(page);
   await page.waitForTimeout(300);
   const left = await view(page);
-  await page.evaluate(() => { const map = window.__map.live; map.fire("click", { placeId: "mock-place-1", latLng: { lat: () => 42.352, lng: () => -71.07 }, stop() {} }); }); // one of Google's own icons
+  await page.evaluate(() => { const map = window.__map.live; map.fire("click", { placeId: "mock-place-1", latLng: { lat: () => 42.3662, lng: () => -71.0545 }, stop() {} }); }); // one of Google's own icons
   const directions = page.getByRole("dialog").getByRole("button", { name: "Directions", exact: true });
   await expect(directions).toBeVisible();
   await still(page);
@@ -187,4 +188,479 @@ test("back on the list, its photos are simply there", async ({ page }) => {
   await open(page, 2);
   const seen = steps((await frames(page, covers, () => page.goBack(), 1200)).filter(cards => cards.length).map(cards => cards[2]));
   expect(seen).toEqual(["true 1 1"]);
+});
+
+// ---------- M2: from place to place (the card itself: place-card.spec.mjs) ----------
+const WALK = "/?walk=esplanade-sunset-loop", { stops: STOPS, name: WALK_NAME } = JSON.parse(readFileSync(new URL("../public/routes.json", import.meta.url), "utf8")).plans.find(item => item.slug === "esplanade-sunset-loop");
+/** Where the walk's pins stand on the screen: the middle of each one's circle. */
+const pinsAt = () => [...document.querySelectorAll(".map-panel .pin")].map(pin => { const box = pin.getBoundingClientRect(), look = getComputedStyle(pin); return [box.x + parseFloat(look.getPropertyValue("--x")), box.y + parseFloat(look.getPropertyValue("--y"))]; });
+const lowest = page => page.evaluate(`Math.max(...(${pinsAt})().map(([, y]) => y))`);
+const grown = n => `(() => { const face = document.querySelector('.map-panel [aria-label^="Stop ${n}: "] img'); return Math.round(face.getBoundingClientRect().width / face.offsetWidth * 100) / 100; })`;
+/** What the camera has been asked for since the last time. */
+const asks = async (page, wait = 0) => { await page.waitForTimeout(wait); return page.evaluate(() => window.__map.calls.splice(0).filter(call => /^(fitBounds|set(Zoom|Center)|pan|moveCamera)/.test(call.what)).map(call => `${call.what} ${call.detail}`.trim())); };
+/** The map as a finger would leave it, that much further down. */
+const shift = async (page, down) => { await page.evaluate(down => window.__map.live.panBy(0, -down), down); await page.waitForTimeout(150); await asks(page); };
+
+test("a walk's stops are buttons on Google's map, too: five places take five taps, the card never leaves, and closing it gives the pin the focus back", async ({ page }) => {
+  await ready(page, WALK);
+  await likeSafari(page);
+  await tap(pin(page, 1));
+  await up(page);
+  const rest = await page.evaluate(cardAt);
+  const seen = await frames(page, cardAt, async () => {
+    for (const n of [2, 3, 4, 1, 3]) {
+      await tap(pin(page, n));
+      await expect(title(page)).toHaveText(await nameOf(page, n));
+      await expect(pin(page, n)).toHaveAttribute("aria-pressed", "true");
+    }
+  }, 500);
+  expect(steps(seen)).toEqual([rest]);
+  expect(await page.evaluate(`[1, 2, 3, 4].map(n => [${[1, 2, 3, 4].map(grown)}][n - 1]())`)).toEqual([1, 1, 1.38, 1]);
+  expect(await ringOff(pin(page, 3))).toBeLessThan(.6);
+  await bareMap(page);
+  await expect(card(page)).toHaveCount(0);
+  await expect(pin(page, 3)).toBeFocused();
+  await expect(pin(page, 3)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("every pin stands on its stop, whatever its picture; a chosen one's name steps out of its ring", async ({ page }) => {
+  await ready(page, WALK);
+  const off = () => page.evaluate(([pinsAt, stops]) => {
+    const map = window.__map.live, box = map.div.getBoundingClientRect();
+    return (0, eval)(`(${pinsAt})`)().map(([x, y], i) => { const at = map.px(stops[i]); return Math.round(Math.hypot(at.x + box.x - x, at.y + box.y - y)); });
+  }, [String(pinsAt), STOPS.map(({ lat, lng }) => ({ lat, lng }))]);
+  expect(await off()).toEqual([0, 0, 0, 0]);
+  await page.evaluate(({ lat, lng }) => { const map = window.__map.live; map.setZoom(16); map.setCenter({ lat, lng }); }, STOPS[1]); // names show from here on
+  await tap(pin(page, 2));
+  await up(page);
+  expect(await off()).toEqual([0, 0, 0, 0]);
+  const name = page.locator(".map-panel .stop-label", { hasText: await nameOf(page, 2) });
+  const [x] = (await page.evaluate(pinsAt))[1];
+  expect((await name.boundingBox()).x - x, "beside the ring, which is 26 px").toBeGreaterThanOrEqual(28);
+});
+
+test("a neighbourhood's name never lies on a walk's pins, nor where a chosen one has its ring; it's back when the pin has gone", async ({ page }) => {
+  const names = () => page.evaluate(() => [...document.querySelectorAll(".map-panel :is(.city-label, .hood-label, .feature-label)")]
+    .filter(el => el.checkVisibility({ visibilityProperty: true })).map(el => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { name: el.textContent, left, right, top, bottom }; }));
+  const covered = async () => { const all = await names(), pins = await page.evaluate(pinsAt); return all.filter(box => pins.some(([x, y]) => box.left < x + 26 && box.right > x - 26 && box.top < y + 26 && box.bottom > y - 26)).map(box => box.name); };
+  await ready(page, WALK);
+  expect(await covered()).toEqual([]);
+  expect((await names()).map(box => box.name)).toContain("Back Bay"); // one that lies on nothing stays
+  await tap(pin(page, 3));
+  await up(page);
+  expect(await covered()).toEqual([]);
+  await tap(button(page, "Close place"));
+  await expect(card(page)).toHaveCount(0);
+  await bring(button(page, "Modify"));
+  await tap(button(page, "Modify"));
+  await expect(page.locator(".editor-stops")).toBeVisible();
+  await bring(button(page, "Remove Hatch Shell"));
+  await tap(button(page, "Remove Hatch Shell"));
+  await expect(page.locator(".map-panel .pin")).toHaveCount(3);
+  await expect.poll(async () => (await names()).map(box => box.name)).toContain("Beacon Hill"); // the pin it lay on has gone
+  expect(await covered()).toEqual([]);
+});
+
+test("night coming, or a heart, changes a pin's picture and nothing else: the one you're at doesn't grow again, and it's still the one with the focus", async ({ page }) => {
+  await ready(page, WALK);
+  await tap(pin(page, 2));
+  await up(page);
+  const picture = () => pin(page, 2).locator("img").getAttribute("src"), day = await picture();
+  await pin(page, 2).evaluate(el => { el.mine = true; });
+  await slowly(page);
+  const night = steps(await frames(page, grown(2), () => page.emulateMedia({ colorScheme: "dark" }), 900));
+  expect(night).toEqual([1.38]);
+  expect(await picture()).not.toBe(day);
+  await slowly(page, 1);
+  await tap(button(page, "Close place"));
+  await expect(pin(page, 2)).toBeFocused();
+  await still(page);
+  const heart = page.locator(".heart-button").first();
+  await bring(heart);
+  const dark = await picture();
+  await slowly(page);
+  expect(steps(await frames(page, grown(2), () => tap(heart), 900))).toEqual([1.38]);
+  expect(await picture()).not.toBe(dark);
+  expect(await pin(page, 2).evaluate(el => el.mine)).toBe(true);
+});
+
+test("a pin under the card: Google's map is asked for one move, just as far as it must go; for a pin that's clear, for none", async ({ page }) => {
+  await ready(page, WALK);
+  await shift(page, 40);
+  const low = await lowest(page);
+  await tap(pin(page, 1));
+  await up(page);
+  const edge = await page.evaluate(cardAt), far = Math.round(low + 44 - edge);
+  expect(far, "the lowest pin was under where the card stands").toBeGreaterThan(5);
+  const [move, ...more] = await asks(page);
+  expect(more).toEqual([]);
+  expect(move).toMatch(/^panBy 0,\d+$/);
+  expect(Math.abs(Number(move.split(",")[1]) - far)).toBeLessThanOrEqual(1);
+  expect(await lowest(page)).toBeCloseTo(edge - 44, 0);
+  for (const n of [2, 3, 4, 1]) { await tap(pin(page, n)); await page.waitForTimeout(200); }
+  expect(await asks(page, 300)).toEqual([]);
+});
+
+test("with Less motion the map is there at once: Google glides a panBy, never a moveCamera", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await ready(page, WALK);
+  await shift(page, 40);
+  await tap(pin(page, 1));
+  await up(page);
+  expect(await asks(page)).toEqual(["moveCamera"]);
+  expect(await lowest(page)).toBeCloseTo(await page.evaluate(cardAt) - 44, 0);
+});
+
+test("a tap that only stopped the map while it made room leaves the card up; on a map that stands still it closes it", async ({ page }) => {
+  await ready(page, WALK);
+  await shift(page, 40);
+  await tap(pin(page, 1));
+  await page.waitForFunction(() => window.__map.calls.some(call => call.what === "panBy"));
+  await bareMap(page);
+  await page.waitForTimeout(700);
+  await expect(card(page)).toBeVisible();
+  await bareMap(page);
+  await expect(card(page)).toHaveCount(0);
+});
+
+test("five places within a second: Google is asked about the last one only", async ({ page }) => {
+  await ready(page, WALK);
+  const calls = await asked(page);
+  for (const n of [1, 2, 3, 2, 3]) { await tap(pin(page, n)); await page.waitForTimeout(120); }
+  await page.waitForTimeout(900);
+  expect(await asked(page)).toBe(calls + 1);
+});
+
+/** Everything Google wants seen, and the map's own buttons: [the lowest edge among them, the upper edge of what covers the map]. */
+const foot = `() => [Math.round(Math.max(...[...document.querySelectorAll(".map-panel :is(.gm-style-cc, .gm-style a, .transit-toggle)")].map(el => el.getBoundingClientRect().bottom))), Math.min((${edgeAt})(), ...[(${cardAt})()].filter(Number.isFinite))]`;
+const neverCovered = seen => seen.forEach(([low, edge], i) => expect(low, `frame ${i}: they end at ${low}, covered from ${edge}`).toBeLessThanOrEqual(edge + 1));
+
+for (const [where, there] of Object.entries({ "on a walk": async page => { await ready(page, WALK); return pin(page, 1); }, "on the city's map": async page => { await page.setViewportSize({ width: 390, height: 844 }); await ready(page, "/"); await move(page); return null; } })) // where the card stands higher than the list
+  test(`${where}: Google's name and the map's buttons ride up with a place's card and down again, and are never under it`, async ({ page }) => {
+    const first = await there(page), touch = () => first ? tap(first) : googles(page, "Mock Espresso", [42.3662, -71.0545]);
+    await page.waitForTimeout(300);
+    const [rest] = await page.evaluate(`(${foot})()`);
+    await slowly(page, .2);
+    const comes = await frames(page, foot, touch, 2200);
+    neverCovered(comes);
+    const way = steps(comes.map(([low]) => low)), stands = comes.at(-1)[1];
+    oneWay(way);
+    expect(way[0]).toBe(rest);
+    expect(way.at(-1)).toBeGreaterThan(stands - 4);
+    expect(way.length, `they glide: ${way.join(" ")}`).toBeGreaterThan(5);
+    const goes = await frames(page, foot, () => page.keyboard.press("Escape"), 1600);
+    neverCovered(goes);
+    const back = steps(goes.map(([low]) => low));
+    oneWay(back);
+    expect(back.at(-1)).toBe(rest);
+    expect(back.length, `they glide: ${back.join(" ")}`).toBeGreaterThan(4);
+  });
+
+test("a stop chosen in the list: as the list gives way, Google's name already stands clear of the card, and it stays there until the list is back", async ({ page }) => {
+  await ready(page, WALK);
+  const stop = page.locator(".plan-stop > button").nth(1);
+  await bring(stop);
+  await slowly(page, .2);
+  /** Only what shows counts: under the sheet nobody sees where they are. */
+  const seen = `() => { const [low, edge] = (${foot})(); return low <= (${edgeAt})() ? low : "under the list"; }`;
+  const opens = await frames(page, `() => [(${seen})(), ...(${foot})()]`, () => tap(stop), 2200);
+  neverCovered(opens.filter(([shows]) => shows !== "under the list").map(([, ...rest]) => rest));
+  expect(steps(opens.map(([shows]) => shows)), "nobody sees them move").toHaveLength(2);
+  const closes = await frames(page, seen, () => page.keyboard.press("Escape"), 1600);
+  expect(steps(closes), "nor on the way back").toHaveLength(2);
+});
+
+test("Safari's address bar folds away over a pulled-up list and opens again: the map, its pins and the card stay where they are, and the camera isn't asked for anything", async ({ page }) => {
+  const bar = await addressBar(page);
+  await ready(page, WALK);
+  const before = await page.evaluate(mapAt), stop = page.locator(".plan-stop > button").nth(1);
+  await bring(stop);
+  await camera(page);
+  expect(steps(await frames(page, mapAt, bar.folds, 1200))).toEqual([before]);
+  expect(await camera(page)).toEqual([]);
+  await tap(stop);
+  await up(page);
+  await camera(page);
+  expect(steps(await frames(page, `() => (${mapAt})() + " " + (${cardAt})()`, bar.opens, 1200))).toHaveLength(1);
+  expect(await camera(page)).toEqual([]);
+});
+
+test("the window changes its height while the list is pulled up over the map: the walk is framed for the list at rest, not for the strip above it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 744 });
+  await ready(page, WALK);
+  const rest = await view(page);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await bring(page.locator(".plan-stop > button").nth(1));
+  await camera(page);
+  await page.setViewportSize({ width: 390, height: 744 });
+  expect((await camera(page, 900)).at(-1)).toBe(`fitBounds ${rest}`);
+});
+
+/** A tap on one of Google's own icons: it tells us which place, and where. */
+const googles = (page, name, [lat, lng], type = "cafe") => page.evaluate(([name, lat, lng, type]) => window.__map.live.fire("click", { placeId: `mock:${lat.toFixed(5)}:${lng.toFixed(5)}:${type}:day:2:${encodeURIComponent(name)}`, latLng: { lat: () => lat, lng: () => lng }, stop() {} }), [name, lat, lng, type]);
+/** How far the ring is from a point on the map, or null without a ring. */
+const ringAt = (page, [lat, lng]) => page.evaluate(([lat, lng]) => { const map = window.__map.live, box = map.div.getBoundingClientRect(), at = map.px({ lat, lng }), rings = [...document.querySelectorAll(".map-panel .place-halo i")].filter(el => Number(getComputedStyle(el).opacity) > .9);
+  return rings.length === 1 ? Math.round(Math.hypot(rings[0].getBoundingClientRect().x + 24 - box.x - at.x, rings[0].getBoundingClientRect().y + 24 - box.y - at.y)) : `${rings.length} rings`; }, [lat, lng]);
+
+test("one of Google's own icons keeps its picture and has a ring; the next one takes one tap; a tap on the bare map closes the card and leaves the ring", async ({ page }) => {
+  await ready(page, "/");
+  await move(page);
+  const first = [42.3662, -71.0545], second = [42.3664, -71.0552];
+  await asks(page, 300);
+  await googles(page, "Mock Espresso", first);
+  await up(page);
+  await expect(title(page)).toHaveText("Mock Espresso");
+  expect(await ringAt(page, first)).toBeLessThanOrEqual(1);
+  const rest = await page.evaluate(cardAt);
+  const seen = await frames(page, cardAt, () => googles(page, "Mock Books", second), 1200);
+  expect(steps(seen)).toEqual([rest]);
+  await expect(title(page)).toHaveText("Mock Books");
+  expect(await ringAt(page, second)).toBeLessThanOrEqual(1);
+  expect(await asks(page), "places that are clear of the card leave the map alone").toEqual([]);
+  expect(await page.evaluate(() => window.__map.live.o.clickableIcons), "Google's other icons can still be tapped").toBe(true);
+  await bareMap(page);
+  await expect(card(page)).toHaveCount(0);
+  expect(await ringAt(page, second)).toBeLessThanOrEqual(1);
+  expect(await asked(page, "nearby")).toBe(0);
+});
+
+test("a place found in the search stands clear of its card with its own marker, and nothing but its details is asked of Google", async ({ page }) => {
+  await ready(page, "/");
+  const field = page.locator("input[type=search]").first();
+  await bring(field);
+  await field.fill("Mock Corner Café");
+  const found = page.locator("button").filter({ has: page.locator("strong", { hasText: "Mock Corner Café" }) }).first();
+  await expect(found).toBeVisible({ timeout: 10000 });
+  await bring(found);
+  await tap(found);
+  await up(page);
+  const marker = page.locator('.map-panel .poi-marker[aria-label="Mock Corner Café"]');
+  await expect(marker).toHaveAttribute("aria-pressed", "true");
+  const { y, height } = await marker.boundingBox();
+  expect(y + height / 2).toBeLessThanOrEqual(await page.evaluate(cardAt) - 43);
+  expect(y).toBeGreaterThan(50);
+  expect(await ringOff(marker)).toBeLessThan(.6);
+  expect([await asked(page), await asked(page, "nearby")]).toEqual([1, 0]);
+  expect(await page.evaluate(() => [...document.querySelectorAll(".map-panel img[title]")].map(el => el.title))).toEqual([]); // no second pin
+  await tap(button(page, "Close place"));
+  await expect(card(page)).toHaveCount(0);
+  await expect(marker).toHaveAttribute("aria-pressed", "true");
+});
+
+test("our own places stay on the map beside a card, one tap away, and looking at them never searches the area", async ({ page }) => {
+  await ready(page, "/");
+  await page.evaluate(() => { const map = window.__map.live; map.setZoom(16); map.setCenter({ lat: 42.3546, lng: -71.0622 }); });
+  await tap(button(page, "Search this area"));
+  await expect(page.locator(".poi-marker:not(.poi-hidden)").nth(3)).toBeVisible({ timeout: 10000 });
+  await page.waitForTimeout(600);
+  const calls = await asked(page, "nearby"), marker = name => page.locator(`.poi-marker[aria-label="${name}"]`);
+  const near = await page.evaluate(() => [...document.querySelectorAll(".map-panel .poi-marker:not(.poi-hidden)")].filter(el => { const { x, y, height } = el.getBoundingClientRect(); return x > 6 && x < innerWidth - 60 && y > 64 && y < innerHeight * .44 - 60 && document.elementFromPoint(x + 11, y + height / 2)?.closest(".poi-marker") === el; }).map(el => el.getAttribute("aria-label")));
+  expect(near.length, "two places to go between").toBeGreaterThan(1);
+  const touch = async name => { const box = await marker(name).boundingBox(); await page.touchscreen.tap(box.x + 11, box.y + box.height / 2); };
+  const others = await page.locator(".poi-marker").count();
+  for (const name of near.slice(0, 2)) {
+    await touch(name);
+    await up(page);
+    await expect(title(page)).toHaveText(name);
+    await expect(marker(name)).toHaveAttribute("aria-pressed", "true");
+    expect(await ringOff(marker(name))).toBeLessThan(.6);
+  }
+  await expect(page.locator('.poi-marker[aria-pressed="true"]')).toHaveCount(1);
+  expect(await page.locator(".poi-marker").count()).toBe(others);
+  await expect(page.locator(".map-panel .place-halo")).toHaveCount(0); // its own ring is enough
+  expect(await asked(page, "nearby")).toBe(calls);
+});
+
+test("Pick on the map: while a walk is edited Google's icons are there to tap, its own stops stay, and the place you add is in the walk", async ({ page }) => {
+  await ready(page, WALK);
+  await bring(button(page, "Modify"));
+  await tap(button(page, "Modify"));
+  await expect(page.locator(".editor-stops")).toBeVisible();
+  await bring(page.locator(".editor-add"));
+  await tap(page.locator(".editor-add"));
+  await bring(button(page, "Pick on the map"));
+  await tap(button(page, "Pick on the map"));
+  await still(page);
+  await expect.poll(() => page.evaluate(() => [window.__map.live.o.clickableIcons, window.__map.live.z >= 16]), "icons from Google, close enough in to show them").toEqual([true, true]);
+  await expect(page.locator(".map-panel .pin")).toHaveCount(4);
+  const { lat, lng } = await page.evaluate(() => window.__map.live.getCenter().toJSON());
+  await googles(page, "Mock Espresso", [lat + .0004, lng]);
+  await up(page);
+  await tap(card(page).getByRole("button", { name: "Add to walk" }));
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.locator(".editor-stops")).toContainText("Mock Espresso");
+  await expect.poll(() => page.evaluate(() => window.__map.live.o.clickableIcons)).toBe(false); // picked: the map is the walk's again
+});
+
+test("a stop of a walk people have finished answers on the city's map like any other pin", async ({ page }) => {
+  await page.route(/\/rest\/v1\/popular_routes/, route => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+    json: [{ id: "r1", name: WALK_NAME, completed_users: 3, popular_route_stops: STOPS.map((stop, i) => ({ position: i, places: { google_place_id: stop.placeId } })) }] }));
+  await ready(page, "/");
+  await page.evaluate(([lat, lng]) => { const map = window.__map.live; map.setZoom(16); map.setCenter({ lat: lat - .001, lng }); }, [STOPS[1].lat, STOPS[1].lng]);
+  const stop = page.locator(".map-panel").getByRole("button", { name: STOPS[1].name, exact: true }).and(page.locator(".pin"));
+  await expect(stop).toBeVisible();
+  await page.waitForTimeout(300);
+  await tap(stop);
+  await up(page);
+  await expect(title(page)).toHaveText(STOPS[1].name);
+  await expect(stop).toHaveAttribute("aria-pressed", "true");
+  expect(await ringOff(stop)).toBeLessThan(.6);
+  await expect(page.locator(".map-panel .place-halo")).toHaveCount(0);
+  await expect(page.locator(".map-panel .poi-marker")).toHaveCount(0);
+  await bareMap(page);
+  await expect(card(page)).toHaveCount(0);
+  await expect(stop).toBeFocused();
+});
+
+test("a walk tapped on Google's map beside a card opens, and the card goes", async ({ page }) => {
+  await ready(page, "/");
+  await googles(page, "Mock Espresso", [42.3572, -71.0637]);
+  await up(page);
+  const line = await page.evaluate(() => {
+    const edge = document.querySelector("dialog.place-profile").getBoundingClientRect().top;
+    for (let y = 70; y < edge - 10; y += 4) for (let x = 10; x < innerWidth - 60; x += 4) if (document.elementFromPoint(x, y)?.matches("polyline")) return [x, y];
+  });
+  await page.touchscreen.tap(...line);
+  await expect(card(page)).toHaveCount(0);
+  await expect(button(page, "Start walk")).toBeVisible();
+});
+
+test.describe("where you are", () => {
+  test.use({ permissions: ["geolocation"], geolocation: { latitude: STOPS[0].lat, longitude: STOPS[0].lng, accuracy: 8 } });
+
+  test("standing at a stop, you're on top of its pin", async ({ page }) => {
+    await ready(page, WALK);
+    await tap(page.getByRole("button", { name: "Show my location" }));
+    await expect(page.locator(".map-panel .location-dot")).toBeVisible();
+    await page.waitForTimeout(300);
+    const [[x, y]] = await page.evaluate(pinsAt), shot = (await page.screenshot({ clip: { x: x - 1, y: y - 1, width: 3, height: 3 } })).toString("base64");
+    const [seen, blue] = await page.evaluate(async shot => {
+      const c = document.createElement("canvas").getContext("2d");
+      c.drawImage(await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob()), 0, 0);
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.color = "var(--gps)";
+      return [`rgb(${[...c.getImageData(1, 1, 1, 1).data].slice(0, 3).join(", ")})`, getComputedStyle(probe).color];
+    }, shot);
+    expect(seen).toBe(blue);
+  });
+
+  test("while the walking camera follows you, no card moves the map", async ({ page }) => {
+    await ready(page, WALK);
+    for (const name of ["Start walk", "I’m here", /^Walk to /]) { await tap(page.getByRole("button", { name })); await still(page); }
+    await expect.poll(() => page.evaluate(() => window.__map.calls.filter(call => call.what === "moveCamera").length), { timeout: 15000 }).toBeGreaterThan(0);
+    await page.waitForTimeout(1500);
+    await asks(page);
+    await pin(page, 3).evaluate(el => el.click()); // far away: anywhere else this brings the map to it
+    await up(page);
+    expect((await asks(page, 500)).filter(call => !call.startsWith("moveCamera"))).toEqual([]);
+    await expect(title(page)).toHaveText(await nameOf(page, 3));
+  });
+});
+
+test("dragging the map by one of its pins doesn't open that place", async ({ page }) => {
+  await ready(page, WALK);
+  const { x, y } = await pin(page, 2).boundingBox(), at = [x + 13, y + 18];
+  await page.mouse.move(...at);
+  await page.mouse.down();
+  await page.mouse.move(at[0] + 60, at[1] + 30, { steps: 4 });
+  await page.evaluate(() => window.__map.live.panBy(-60, -30)); // the real map goes with the pointer, so the pin is still under it
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await expect(card(page)).toHaveCount(0);
+  await tap(pin(page, 2));
+  await expect(title(page)).toHaveText(await nameOf(page, 2));
+});
+
+test("Tab goes through a walk's stops in their order; to one that's out of sight the map comes, and its frame stays put", async ({ page }) => {
+  await ready(page, WALK);
+  await page.evaluate(({ lat, lng }) => { const map = window.__map.live; map.setZoom(17); map.setCenter({ lat, lng }); }, STOPS[0]);
+  await page.waitForTimeout(300);
+  await pin(page, 1).focus();
+  const seen = [];
+  for (let i = 0; i < 4; i++) {
+    seen.push(await page.evaluate(() => document.activeElement.getAttribute("aria-label")));
+    await page.waitForTimeout(150);
+    const { x, y } = await page.locator(":focus").boundingBox(), edge = await page.evaluate(edgeAt);
+    expect(x, `${seen.at(-1)} is in sight`).toBeGreaterThan(0);
+    expect(x).toBeLessThan(370);
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThan(edge - 20);
+    expect(await page.evaluate(() => [...document.querySelectorAll(".map-panel, .map-panel .map, .google-map-canvas, .google-map-canvas *")].filter(el => el.scrollTop || el.scrollLeft).length)).toBe(0);
+    await page.keyboard.press("Tab");
+  }
+  expect(seen).toEqual(STOPS.map((stop, i) => `Stop ${i + 1}: ${stop.name}`));
+});
+
+test("a stop added while editing takes its place among the pins, for Tab as well; the others stay the same", async ({ page }) => {
+  await ready(page, WALK);
+  await bring(button(page, "Modify"));
+  await tap(button(page, "Modify"));
+  await expect(page.locator(".editor-stops")).toBeVisible();
+  await page.evaluate(() => { for (const el of document.querySelectorAll(".map-panel .pin")) el.mine = true; });
+  await bring(page.locator(".editor-add"));
+  await tap(page.locator(".editor-add"));
+  const idea = page.locator(".editor-add-list button").first();
+  await bring(idea);
+  await tap(idea);
+  await expect(page.locator(".map-panel .pin")).toHaveCount(5);
+  const pins = await page.evaluate(() => [...document.querySelectorAll(".map-panel .pin")].map(el => [el.getAttribute("aria-label").match(/^Stop (\d)/)[1], Boolean(el.mine)]));
+  expect(pins.map(([n]) => n)).toEqual(["1", "2", "3", "4", "5"]);
+  expect(pins.filter(([, same]) => same)).toHaveLength(4);
+});
+
+test("a message on the map shows above a place's card, not under it", async ({ page }) => {
+  await ready(page, WALK);
+  await tap(pin(page, 1));
+  await up(page);
+  await tap(page.getByRole("button", { name: "Show my location" })); // nobody allowed it: the map says so
+  const notice = page.locator(".map-panel .map-notice");
+  await expect(notice).toContainText(/location/i);
+  await page.waitForTimeout(400);
+  const { y, height } = await notice.boundingBox();
+  expect(y + height).toBeLessThan(await page.evaluate(cardAt));
+  await expect(card(page)).toBeVisible();
+});
+
+// answer.spec.mjs asks this of every control; it runs on the app's own map, which hasn't got these
+test("the buttons over Google's map ease into their press, too, and none of them trails behind the sheet it rides on", async ({ page }) => {
+  await ready(page, "/");
+  const ways = await page.locator(".map-panel button:visible").evaluateAll(all => all.map(el => [el.className, getComputedStyle(el).transitionProperty.split(", ")]));
+  expect(ways.length).toBeGreaterThan(1);
+  for (const [name, eased] of ways) expect(eased, name).toEqual(expect.arrayContaining(["scale", "filter"]));
+  for (const [name, eased] of ways.filter(([name]) => name.includes("transit-toggle"))) expect(eased, `${name}: page.jsx moves it, frame by frame`).not.toContain("transform");
+});
+
+test.describe("on a computer", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+  test("the map's buttons and Google's name stand at its foot, beside the list, in every view", async ({ page }) => {
+    await ready(page, "/");
+    const stands = async () => {
+      for (const name of ["Show T lines", "Show my location"]) await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+      const list = await page.locator(".bottom-sheet").boundingBox();
+      for (const what of [".gm-style a", ".gm-style-cc"]) {
+        const box = await page.locator(`.map-panel ${what}`).boundingBox();
+        expect(box.y, `${what} is at the bottom`).toBeGreaterThan(760);
+        expect(box.x, `${what} is beside the list`).toBeGreaterThanOrEqual(list.x + list.width);
+      }
+    };
+    await stands();
+    await page.getByRole("button", { name: "Show T lines" }).click();
+    await expect(page.getByRole("button", { name: "Hide T lines" })).toBeVisible();
+    await page.getByRole("button", { name: "Hide T lines" }).click();
+    await page.locator(".route-card").first().click();
+    await expect(button(page, "Start walk")).toBeVisible();
+    await stands();
+  });
+  test("a stop's card is the small dialog it was; closing it gives the pin the focus back, and the map never moved", async ({ page }) => {
+    await ready(page, WALK);
+    await asks(page);
+    await pin(page, 2).click();
+    await up(page);
+    expect(await card(page).evaluate(el => el.matches(":modal"))).toBe(true);
+    await expect(pin(page, 2)).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(card(page)).toHaveCount(0);
+    await expect(pin(page, 2)).toBeFocused();
+    expect(await asks(page, 300)).toEqual([]);
+  });
 });

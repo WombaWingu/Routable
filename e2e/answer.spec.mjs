@@ -157,6 +157,18 @@ test("a chip moves the numbers it changed, and no others", async ({ page }) => {
   expect(now.map((_, i) => seen.some(frame => frame[i] === "1") ? 1 : 0)).toEqual(changed);
   await expect(page.getByRole("button", { name: `Free ${now[(await page.locator("#filter-panel .chip").allInnerTexts()).findIndex(text => text.startsWith("Free"))]}`, exact: true })).toHaveCount(1); // heard as before
 });
+test("however many numbers a chip changes, the browser works its styles out only a few times", async ({ page }) => {
+  await moreFilters(page);
+  const was = await counts(page), browser = await page.context().newCDPSession(page);
+  await browser.send("Performance.enable");
+  const worked = async () => (await browser.send("Performance.getMetrics")).metrics.find(one => one.name === "RecalcStyleCount").value;
+  const before = await worked();
+  await page.evaluate(() => [...document.querySelectorAll("#filter-panel .chip-tag")].find(el => el.textContent.startsWith("Under 1½ h")).click()); // the tap's own task, no frame after it
+  const during = await worked() - before, now = await counts(page);
+  expect(now.filter((count, i) => count !== was[i]).length, "it changes many").toBeGreaterThan(12);
+  expect(during, "a style read after each write is what makes a tap slow").toBeLessThan(6);
+});
+
 test("six chips as fast as they can be tapped: every number ends right and whole", async ({ page }) => {
   await SCREENS["the filters"](page);
   await bring(chip(page, "Over 2½ h"));

@@ -57,6 +57,37 @@ test("a way out is played to its end, once, and only then the rest happens", asy
   expect(asked).toEqual([true, false, false]);
   expect([before, done, alpha]).toEqual([0, 1, 0]);
 });
+test("called back on its way out, a thing stays; sent out again, only that second way counts", async ({ page }) => {
+  const [stayed, early, late] = await run(page, `
+    document.head.insertAdjacentHTML("beforeend", "<style>#box { transition: opacity 160ms linear } #box.is-leaving { opacity: 0 }</style>"); const gone = []; await wait(50);
+    leave(box, () => gone.push("first")); await wait(60); stay(box); await wait(300); tell.push([gone.length, getComputedStyle(box).opacity]);
+    leave(box, () => gone.push("second")); await wait(60); stay(box); leave(box, () => gone.push("third")); await wait(30); tell.push(gone.length); await wait(400); tell.push(gone);`);
+  expect(stayed).toEqual([0, "1"]);
+  expect(early, "the way out it was called back from doesn't end the next one").toBe(0);
+  expect(late).toEqual(["third"]);
+});
+// Seen in Safari on 22 Dec 2026: a window that changes its height ends every transition that runs, and its address bar opens
+// whenever a script takes the page to its top. A closing card jumped its last stretch. Chromium lets them run, so the test ends them.
+test("Safari's bar opens and ends the transitions that run: a way out still goes to its end, and can still be called back", async ({ page }) => {
+  const [cut, later, early, end, called, home] = await run(page, `
+    document.head.insertAdjacentHTML("beforeend", "<style>#box { transition: transform 300ms linear } #box.is-leaving { transform: translateY(300px) }</style>"); let gone = 0; await wait(50);
+    const barOpens = () => { for (const run of box.getAnimations()) if (run instanceof CSSTransition) run.finish(); };
+    const left = new Promise(end => leave(box, () => { gone++; end(); })); await wait(100); barOpens(); tell.push(y()); await wait(80); tell.push(y(), gone); await left; tell.push(y());
+    stay(box); await wait(400); leave(box, () => gone++); await wait(100); stay(box); tell.push(y()); await wait(400); tell.push([y(), gone]);`);
+  expect(cut, "it doesn't jump to its end").toBeLessThan(220);
+  expect(later).toBeGreaterThan(cut + 30); expect(later).toBeLessThan(300);
+  expect([early, end]).toEqual([0, 300]);
+  expect(called, "called back it turns round where it is").toBeGreaterThan(40); expect(called).toBeLessThan(220);
+  expect(home).toEqual([0, 1]);
+});
+test("a way out doesn't start over what a script is already moving", async ({ page }) => {
+  const [before, after, end] = await run(page, `
+    document.head.insertAdjacentHTML("beforeend", "<style>#box.is-leaving { opacity: 0; transition: opacity 100ms linear }</style>"); await wait(50);
+    move(box, { transform: "translateY(300px)" }, { ms: 300, ease: "linear" }); await wait(150); const before = y(); let done; const left = new Promise(end => { done = end; }); leave(box, done); await wait(30); tell.push(before, y()); await left; tell.push(y());`);
+  expect(before).toBeGreaterThan(90);
+  expect(after).toBeGreaterThanOrEqual(before);
+  expect(end, "and what it waits for is all that moves").toBe(300);
+});
 test("asked half-way, a card says where it will rest, and a card that isn't there says nothing", async ({ page }) => {
   expect(await run(page, `const place = box.getBoundingClientRect().top; move(box, { transform: "translateY(0px)" }, { from: { transform: "translateY(300px)" }, ms: 400, ease: "linear" }); await wait(100); tell.push(box.getBoundingClientRect().top - place > 20, Math.abs(restsAt(box) - place) < 1, restsAt(null) === undefined);`)).toEqual([true, true, true]);
 });
