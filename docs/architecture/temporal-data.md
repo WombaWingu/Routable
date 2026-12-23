@@ -23,7 +23,7 @@ atArrival(hours, when, 25)
 - **"When you'd get there"** is walking time plus a stay at each stop before it (`arrivalMinutes`), so a later stop is judged at its own time. A walk the recommender suggested brings its own minutes (`arriveMin`, from `arriveAt` in `lib/itinerary-data.mjs`): they include the walk to the first stop and each place's own stay. So the card, the walk's page and the same page after a reload say the same. Change the stops and it's an ordinary walk again.
 - **Holidays:** we only have usual weekly hours. `holidayFor(when)` gives the holiday's name; the app then says the hours may differ. Labels stay as an ordinary week would have them.
 - **How old:** the catalogue's hours carry the day they were collected ("Hours checked Nov 20").
-- **Right now** leaves out walks with a stop listed as shut, and walks longer than the time left until 9 pm (an hour at least, all through the night).
+- **Right now** leaves out walks with a stop listed as shut, and walks longer than the time left until 9 pm (an hour at least, all through the night). **Picked for you** puts those last instead, judged for the next noon, and the card says so ("For tomorrow, open at noon"). A stop about to close is said, and ranks last. On a holiday neither says anything is open.
 
 ## Words
 

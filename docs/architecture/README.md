@@ -26,6 +26,6 @@ Short, current notes for whoever works on it next. Written 22 December 2026 on `
 | Where your walks are kept | One profile, merged whole ("row mode") | One record per thing ("item mode"): `NEXT_PUBLIC_ITEM_SYNC=on` and migration `20261219190000_profile_items` |
 | Photos taken on the way | Only in the browser that took them | In the account too, for whoever says yes: `NEXT_PUBLIC_KEEP_PHOTOS=on`, item mode, and migration `20261222130000_journey_photos` |
 | Usage data | Only `walk_events`: a start and a finish, by day | `NEXT_PUBLIC_ANALYTICS=on` and migration `20261219190100_analytics_events` |
-| Walks from here | `lib/suggest.mjs` | The founder's algorithm: `NEXT_PUBLIC_RECOMMENDER=on` ([how](recommendation-interfaces.md)) |
+| Walks from here, and the first screen's three | `lib/suggest.mjs`, `lib/discover.mjs` | The founder's algorithm, on since Op 97: `NEXT_PUBLIC_RECOMMENDER=on` ([how](recommendation-interfaces.md)) |
 
 Other files: `DESIGN.md` (how it looks and speaks), `PROGRESS.md` (where things stand), `DEVELOPMENT_LOG.md` (everything done, in order), `docs/operations/` (running it).

@@ -21,10 +21,9 @@ test("Near me with location blocked says so and keeps the list usable", async ({
   await expect(page.getByRole("button", { name: /^Esplanade Sunset Loop/ })).toBeVisible();
 });
 
-test("a suggestion says in words why it fits right now", async ({ page }) => {
+test("a suggestion says in words where it goes and that it's open", async ({ page }) => {
   await home(page);
-  const pick = page.getByRole("button", { name: /^Good for right now/ });
-  await expect(pick).toContainText(/Open when you’d get there|Outdoors|Free|daylight/i);
+  await expect(page.locator(".right-now-list > li").first()).toContainText(/ and .+Open when you’d get there/);
 });
 
 test("a walk's detail says whether its places are open when you'd arrive", async ({ page }) => {
@@ -32,9 +31,9 @@ test("a walk's detail says whether its places are open when you'd arrive", async
   await expect(page.locator(".plan-hours").first()).toBeVisible();
 });
 
-test("a Right now card shows its walk, and tapping the card opens it (Not for me is only the corner ×)", async ({ page }) => {
+test("a card on the first screen shows its walk, and tapping the card opens it (Not for me is only the corner ×)", async ({ page }) => {
   await home(page);
-  const card = page.getByRole("button", { name: /^Good for right now/ });
+  const card = page.locator(".right-now-list li > button").first();
   const hide = page.getByRole("button", { name: /^Not for me: hide/ }).first();
   await expect(card).toBeVisible();
   const [c, h] = [await card.boundingBox(), await hide.boundingBox()];

@@ -86,7 +86,7 @@ function PlaceResults({ places, loading, onPick, limit = Infinity }) {
 
 // "What now?": the screen's first question, answered from where you are or a place you name. Near me leads; when
 // location fails, Pick a place takes the fill (same spots, only the fills swap) and one line says why.
-export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace, next = [], onOpenNext, picks = [], onOpenPick = null, onHidePick = null, forYou = null }) {
+export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace, next = [], onOpenNext, picks = [], onOpenPick = null, onHidePick = null, forYou = null, quiet = false }) {
   const showsPicks = picks.length > 0 && Boolean(onOpenPick);
   // usage data: the Right now row and Next up were on screen, once per app open
   const picksBox = useRef(null), nextBox = useRef(null);
@@ -126,10 +126,10 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
       {forYou && !showsPicks && <p className="picked-none" role="status">None of our walks have that. Try another, or start from where you are with Near me.</p>}
       {showsPicks && <Swap set={forYou && picks.map(pick => pick.walk.id).join()}><ul ref={picksBox} className="right-now-list" aria-labelledby="right-now-title">{picks.map(pick => <li key={pick.walk.id}>
         <button type="button" data-walk={pick.walk.id} onClick={() => { picksShown(); onOpenPick(pick.walk.id); }}>
-          <CardPhoto walk={pick.walk} drawn={Boolean(forYou)} quiet={forYou?.open}/>{/* the same first-stop photo as the walk's card below: cached, not a second call */}
+          <CardPhoto walk={pick.walk} drawn={Boolean(forYou)} quiet={quiet}/>{/* the same first-stop photo as the walk's card below: cached, not a second call */}
           <small>{pick.label}</small><strong data-walk-title="">{pick.walk.title}</strong><span>{pick.reason}</span>{pick.hours && <span className="pick-hours">{pick.hours}</span>}
         </button>
-        {onHidePick && <button type="button" className="right-now-hide" aria-label={`Not for me: hide ${pick.walk.title}`} onClick={() => { picksShown(); onHidePick(pick.walk.id); }}>
+        {onHidePick && <button type="button" className="right-now-hide" aria-label={`Not for me: hide ${pick.walk.title}`} onClick={() => { picksShown(); onHidePick(pick.walk.id); document.getElementById("right-now-title")?.focus({ preventScroll: true }); /* this button goes with its card */ }}>
           <Icon name="close" size={16}/></button>}
       </li>)}</ul></Swap>}
     </div>}
@@ -305,7 +305,7 @@ function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
 
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
   tab = "all", favoriteIds = new Set(), whatNow = null, startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [],
-  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic, planDay = null, daySlot = null, friendsSlot = null, notice = null, linkLine = "" }) {
+  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic, planDay = null, daySlot = null, friendsSlot = null, notice = null, linkLine = "", holdPhotos = false }) {
   // Picking where you are: the search shows places only, so a walk card can't be mistaken for "here".
   const placesOnly = picking && query;
   // searching for something: the planner steps aside, walks answer first and places follow
@@ -346,7 +346,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
       {walks.map(walk => {
         return <li key={walk.id}>
           <button type="button" className="route-card" data-walk={walk.id} aria-pressed={walk.id === selectedId} onClick={() => { browsed(); onOpen(walk.id); }}>
-            <CardPhoto walk={walk} favorite={favoriteIds.has(walk.id)}/>
+            <CardPhoto walk={walk} favorite={favoriteIds.has(walk.id)} quiet={holdPhotos}/>
             <span className="route-card-body">
             <span className="route-card-title"><span data-walk-title="">{walk.title}</span>
               {favoriteIds.has(walk.id) && <svg className="route-card-heart" width="15" height="15" viewBox="0 0 24 24" aria-label="Favorite">

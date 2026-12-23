@@ -42,6 +42,7 @@ Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/d
 | How we know | The full test run on that exact commit, then the five checks after publishing |
 | Going back | One command, under a minute |
 | **We recommend** | **Yes, with the new switches off at first.** Then what changes is movement and mending; the bigger switches follow one at a time |
+| **Done** | **22 December, 19:52 in Boston.** Live as `241a23b`, checked on the real site as a guest |
 
 ## 3. One record for each walk (the sync release)
 
@@ -177,6 +178,7 @@ Commands, checks and ways back are in [deploy-and-rollback.md](../architecture/d
 | How we know | The tests hold the formula to the best possible answer on small sets. Only a person can say if a walk is a good idea |
 | Going back | The switch |
 | **We recommend** | **Yes for the beta, once you've read the facts for twenty places you know** |
+| **Since** | **22 December:** you asked for it to run the app, and for people to notice. It's built that way on `feat/personal` (Op 97), first screen included, and waits for your yes to publish. The facts are still unread |
 
 What we chose around your formula. Say no to any of them and it's a small change:
 

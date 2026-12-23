@@ -2467,7 +2467,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .picked-head .list-title { margin: 0; }
 .picked-head p, .picked-none { margin: 2px 0 0; color: var(--muted); font-size: var(--text-md); line-height: 1.35; overflow-wrap: anywhere; }
 .picked-head .inline-link { flex: none; min-height: 44px; padding: 0 4px; font-size: var(--text-md); }
-.right-now .likes-chips.chip-scroll { flex-wrap: nowrap; margin: 0 -18px; padding-inline: 18px; scroll-padding-inline: 18px; }
+/* the row fades at the edge, or the interests past it look like they don't exist; the last one scrolls clear of the fade */
+.right-now .likes-chips.chip-scroll { flex-wrap: nowrap; margin: 0 -18px; padding-inline: 18px 40px; scroll-padding-inline: 18px; mask-image: linear-gradient(to left, transparent, var(--ink) 40px); }
 .right-now .likes-chips .chip { flex: none; }
 .right-now-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(208px, 72%); gap: 8px; margin: 0 -18px; padding: 2px 18px 6px;
   list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 18px; scrollbar-width: none; }

@@ -1,6 +1,6 @@
 # The recommender: what it takes, what it does, what it returns
 
-The model is the founder's (`lib/itinerary.mjs`). It's behind `NEXT_PUBLIC_RECOMMENDER` (`recommenderOn` in `lib/features.mjs`), **off in production**. With it off, the older ranking (`lib/suggest.mjs`) does the same jobs with the same cards.
+The model is the founder's (`lib/itinerary.mjs`). It's behind `NEXT_PUBLIC_RECOMMENDER` (`recommenderOn` in `lib/features.mjs`), on in `.env.production` since Op 97. With it off, the older rankings (`lib/suggest.mjs`, and `lib/discover.mjs` for the first screen) do the same jobs.
 
 ```
 utility(place)  = Σ attribute × preference / Σ preference
@@ -15,6 +15,7 @@ each later pick = score − γ × likeness to the closest walk already picked
 | `lib/itinerary.mjs` | The maths and the search. Knows nothing of Boston, Google or the page |
 | `lib/place-facts.mjs` | One row per place: kind, eight attributes, dollars, minutes. **A draft by Claude that nobody has checked** |
 | `lib/outing.mjs` | What you like and today's choices, turned into weights and limits |
+| `lib/for-you.mjs` | The first screen's three walks, the list's order, and what your hearts and finished walks say you like |
 | `lib/itinerary-data.mjs` | The app's places in, cards out: hours, chosen stops, reasons, what to do when nothing fits |
 | `app/outing.jsx` | The controls beside the suggestions, and the What you like page |
 
@@ -22,7 +23,8 @@ each later pick = score − γ × likeness to the closest walk already picked
 
 | Input | Kind | Effect |
 |---|---|---|
-| What you like (`profile.preferences.likes`) | Weight | A picked attribute counts 1, the others half their usual. **Nothing picked means no opinion, never a dislike** |
+| What you like (`profile.preferences.likes`) | Weight | A picked attribute counts 1, the others a quarter of their usual (half until Op 97: food's own .9 still drowned out a pick like art and culture). **Nothing picked means no opinion, never a dislike** |
+| Walks you hearted or finished | Weight, only while you've picked nothing | A walk counts for an interest when at least half its stops are strong in it; a heart is 2, a finished walk 1, and it takes 2. The strongest two stand in for your picks. Never saved: worked out again each time |
 | Mood today, who you're with | Weight, for this page only | Same arithmetic, on top. Never written to the profile |
 | Time | Limit | Whole walk with its stays. 2 hours unless you say |
 | Cost | Limit | Dollars a person, from our rough figures. $20 unless you say |
@@ -45,6 +47,18 @@ If you set no limit, the usual ones stretch to hold the stops you chose. A limit
 
 After the last stop, "Keep going" asks for one or two more from there.
 
+## The first screen
+
+`pickedForYou` scores our own ready-made walks with the same formula. Three things are ours, not the founder's:
+
+- **Per stop, not in all.** The score is a sum, so among walks whose length is already set the longest would win.
+- **Order before score:** open now, then new to you (not done, not hearted), then mostly what you like, then good for who's coming, then nothing about to close. A walk with nothing of yours is left out.
+- **Never empty for the hour.** What can't be done in what's left of today is judged for the next noon, and its hours say so.
+
+Measured on the 54 walks at four times of the week, over the eight interests and four pairs of them: about 7 in 10 stops match what was picked, and the first walk 8 in 10. With the older half weights and no such order it was 5 in 10, and some walks had none.
+
+`tasteFrom` and `withLearned` give the learned likes to Near me, the third stop, adding a stop and Keep going too, so the whole app leans the same way. The walk list (`fitFirst`) follows only likes you picked.
+
 ## Out
 
 ```
@@ -59,7 +73,7 @@ After the last stop, "Keep going" asks for one or two more from there.
 ## Rules
 
 - Same inputs, same answer. The time is passed in, ties go to the first found.
-- **No Google call while ranking or while someone changes a choice** (`e2e/recommender.spec.mjs` counts them).
+- **No Google call while ranking or while someone changes a choice** (`e2e/recommender.spec.mjs` and `e2e/for-you.spec.mjs` count them). New card photos, in the row and in the list, wait for Done or for scrolling on (`choosing` in `app/page.jsx`).
 - Nothing good: fewer walks, or none, and the page says so.
 - Works signed out, with nothing known about the person.
 

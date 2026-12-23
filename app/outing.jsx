@@ -4,10 +4,11 @@
 // you like in general. Nothing is asked before there are walks to look at, and nothing here has to be answered.
 // Today's choices live only while the app is open; what you like is kept with your walks (profile.preferences).
 
-import { Component } from "react";
+import { Component, useEffect, useRef } from "react";
 import { Icon } from "./icons";
 import { DUR, ghost, move } from "./motion";
 import { PageSheet } from "./page-sheet";
+import { learnedLine } from "../lib/for-you.mjs";
 import { BUDGETS, cleanPreferences, HOURS, INTERESTS, likesLine, likesSay } from "../lib/outing.mjs";
 
 const hours = minutes => `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}`;
@@ -55,7 +56,7 @@ export function ShutStop({ shut, onSwap }) {
   </div>;
 }
 
-const Interests = ({ picked, onPick, className = "", label = "Interests" }) => <div className={`likes-chips ${className}`} role="group" aria-label={label}>{INTERESTS.map(({ key, label }) =>
+const Interests = ({ picked, onPick, className = "", label = "Interests", box = null }) => <div ref={box} className={`likes-chips ${className}`} role="group" aria-label={label}>{INTERESTS.map(({ key, label }) =>
   <button key={key} type="button" className="chip" aria-pressed={picked.includes(key)} onClick={() => onPick(picked.includes(key) ? picked.filter(item => item !== key) : [...picked, key])}>{label}</button>)}</div>;
 
 /**
@@ -63,22 +64,29 @@ const Interests = ({ picked, onPick, className = "", label = "Interests" }) => <
  * saved: what you like, or what your hearts and walks say (withLearned in lib/for-you.mjs). open: the interests are out;
  * until something is known they always are. A learned like isn't shown as pressed: you didn't press it.
  */
-export function PickedHead({ saved, open, onPick, onToggle }) {
-  const { likes } = cleanPreferences(saved), known = likes.length > 0, learned = saved?.learned;
+export function PickedHead({ saved, open, onPick, onToggle, onPast }) {
+  const { likes } = cleanPreferences(saved), known = likes.length > 0, learned = saved?.learned, chips = useRef(null);
+  useEffect(() => { // the interests were on screen and aren't any more: you've moved on down the list
+    if (!open) return;
+    let seen = false;
+    const watch = new IntersectionObserver(([{ isIntersecting }]) => { if (isIntersecting) seen = true; else if (seen) onPast(); });
+    watch.observe(chips.current);
+    return () => watch.disconnect();
+  }, [open]);
   return <>
     <div className="picked-head">
-      <div><h2 id="right-now-title" className="list-title">{known ? "Picked for you" : "What do you like?"}</h2>
-        <p role="status">{learned ? `Because you ${learned.verb} ${learned.title}` : known ? `For ${likesSay(likes)}` : "Pick some, and these walks change to fit."}</p></div>
+      <div><h2 id="right-now-title" className="list-title" tabIndex={-1}>{known ? "Picked for you" : "What do you like?"}</h2>
+        <p role="status">{learned ? learnedLine(learned) : known ? `For ${likesSay(likes)}` : "Pick some, and these walks change to fit."}</p></div>
       {known && <button type="button" className="inline-link" aria-label={open ? undefined : "Change what you like"} onClick={onToggle}>{open ? "Done" : "Change"}</button>}
     </div>
-    {(open || !known) && <Interests className="chip-scroll" label="What you like" picked={learned ? [] : likes} onPick={onPick}/>}
+    {(open || !known) && <Interests box={chips} className="chip-scroll" label="What you like" picked={learned ? [] : likes} onPick={onPick}/>}
   </>;
 }
 
 /** The row under the suggestions. It says what you've picked, what was learned, or that nothing has been, and opens the page below. */
 export function LikesRow({ saved, onOpen }) {
   return <button type="button" className="likes-row" onClick={onOpen}>
-    <Icon name="heart" size={18}/><span><strong>What you like</strong><small>{saved?.learned ? `Nothing picked, so like ${saved.learned.title}` : likesLine(saved) ?? "Nothing picked, so these are a mix"}</small></span><Icon name="chevronRight" size={18}/></button>;
+    <Icon name="heart" size={18}/><span><strong>What you like</strong><small>{saved?.learned ? learnedLine(saved.learned) : likesLine(saved) ?? "Nothing picked, so these are a mix"}</small></span><Icon name="chevronRight" size={18}/></button>;
 }
 
 const Segments = ({ legend, note, value, options, onChange }) => {

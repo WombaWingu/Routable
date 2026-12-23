@@ -37,6 +37,7 @@ Switches, by redeploying: `NEXT_PUBLIC_GOOGLE_DISCOVERY=off` (no nearby search),
 
 ## Rules
 
+- Nothing is asked while someone changes what they like: every new card, in the row and in the list, shows a drawing until they're done or scroll on.
 - Nothing is asked on theme change, or on opening Feed or Me. Scrolling the list loads card photos, up to the 12. Off route never asks by itself: New directions is a tap.
 - Moving or zooming the map never asks. "Search this area" does, once per spot.
 - A new kind of call needs a price in `PRICE_USD`, a cap in `DEV_CAPS` and a line in the budget test. The usage-data tests check the prices match the database's.

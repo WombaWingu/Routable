@@ -16,9 +16,32 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 97.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 98.**
 
 ## Operations
+
+### Op 97 · 2026-12-22 · The founder's algorithm picks the first screen, and says so
+
+**Asked by the founder:** "make the algorithm i gave you work for the app so the user actually notices that it's personalized for him".
+
+**What was wrong, measured:** it was built (Op 85), switched off, and used only after Near me or Pick a place. The first screen ranked with an older, simpler rule: a food lover and a stranger got the same first two walks, and nothing said why.
+
+**Now**
+- **The first screen asks "What do you like?"** One tap and the three walks change where they stand. The heading becomes "Picked for you · For history and nature", and each card shows what it has of yours: "Mostly history", then the stops, then the hours. No page to open, nothing to save.
+- **A heart or a finished walk is enough:** "Because you hearted Freedom Trail Lite". Your own pick always beats it, and Settings can forget it.
+- **The same likes lead Near me, adding a stop and Keep going.** The list follows the ones you picked yourself, never a heart.
+- **In the evening the walks are for tomorrow, and say so,** instead of an empty row.
+- `NEXT_PUBLIC_RECOMMENDER=on` in `.env.production`.
+
+**The founder's formula and numbers are untouched** (λ .3, μ .2, γ .5, α .7, and the usual preferences). Ours, around it, and the founder's to refuse: the score is counted per stop, or the longest walk always wins; open now, new to you, mostly yours and good for your company come before the score; and an interest you didn't pick counts a quarter of its usual, not half. About 7 in 10 stops now match what was picked (first walk 8 in 10); with the older weights it was about 5 in 10. That's by our own ratings of the places, **which nobody has checked**.
+
+**Rejected:** a questionnaire at the start (you'd answer before seeing why); a page of interests with Save (Substack, Amazon); a match percentage (it would claim a precision we don't have).
+
+**The independent review** of `c43e05e` found the first tap asked Google for up to four list photos, a heart's lesson credited to the wrong walk when there were two, choices that stayed open after moving on, "Open tomorrow" on walks open now, nothing said about a stop about to close, keyboard focus lost after "Not for me", four interests past the edge with no hint, and a hearted walk recommended back to its owner. All mended, each with a test. **Left:** at 390 by 664 only the tops of the cards show before you scroll, though the heading and the reason do; "Things to do" with short walks can give fewer than three cards; walks forgotten long ago teach nothing and Settings doesn't say why.
+
+**Tests** (made-up data, mock Google): **every browser test** 820 of 820 in one run (1 skipped, as before). Five older tests had the old ranking's words or places written into them and were changed to check the behaviour. **On the beta's setup** (one record per thing), the first screen, recommender, Me and delete tests: 130 of 131; the one read the likes from the old storage place, and passes since it reopens the app instead (14 of 14 on both setups). **Unit and database** 1003 of 1003, guard rails 7 of 7. **Production build** passes, and opened as the live site would serve it: the first screen changes, no page errors, 20 of 20 fresh opens. A tap on an interest answers in 58 to 72 ms on a Mac slowed four times.
+
+**Cost:** choosing asks Google nothing (tested); the limit of 12 card photos per visit holds. **Privacy:** what's learned is worked out on the phone each time and never saved as your choice. **Not checked:** a real iPhone, a real person noticing, the mended code by a second reviewer. **Database:** nothing changed. **Not deployed:** on `feat/personal`, waiting for a yes. Undo: remove the line from `.env.production`, or revert.
 
 ### Op 96 · 2026-12-22 · The candidate is published
 

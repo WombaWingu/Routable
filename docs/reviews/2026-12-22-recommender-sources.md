@@ -10,4 +10,11 @@ Mobbin flows, looked at for how they ask what someone wants and when. Nothing wa
 | [Imprint](https://mobbin.com/flows/fed8fade-5e58-462b-90a7-dca34fe1fc24) | "Manage" beside the list it changes | The What you like row sits under the walks it changes |
 | [Substack](https://mobbin.com/flows/111c49a4-5f7a-4438-97ea-1a347ec28a2a), [Best Buy](https://mobbin.com/flows/5cc8dcfe-0239-48b9-a14c-ba85d0f7e58c), [Google Arts & Culture](https://mobbin.com/flows/56752dd6-079a-4366-acaa-271b21246795) | Interests asked at sign-up, some skippable | Never at sign-up; only once walks are showing |
 
+**For "Picked for you" (Op 97), the same day:**
+
+| Flow | What it does | What we took |
+|---|---|---|
+| [Imprint](https://mobbin.com/flows/fed8fade-5e58-462b-90a7-dca34fe1fc24) | Says "Personalized for you, based on your interests", tags each card with the interest it matches, "Manage" beside the heading | Say it's personal, say why, prove it on each card, the control beside the list |
+| Substack and Amazon, the same task | Send you to a page of interests, and you save before anything changes | The reverse: the walks change under the chips, nothing to save |
+
 **Hypothesis, untested:** people will touch time before mood, so time comes first. Ten testers will tell us (the beta protocol asks).

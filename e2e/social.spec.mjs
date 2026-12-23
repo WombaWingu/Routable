@@ -199,9 +199,11 @@ test("planning together: talk, suggest a place, and the one who may change the w
 test("suggesting a place from the conversation puts it there once, and turning it down leaves the walk alone", async ({ browser }) => {
   const sb = await town(), id = await planned(sb);
   const ben = await phone(browser, sb, BEN), his = await openTalk(ben.page);
+  let place;
   for (let i = 0; i < 2; i++) { // the same place twice is one suggestion
     await his.getByRole("button", { name: "Suggest a place" }).click();
-    await his.locator(".editor-add-list button", { hasText: "Langone Park" }).click();
+    place ??= await his.locator(".editor-add-list strong").first().innerText();
+    await his.locator(".editor-add-list button", { hasText: place }).click();
     await expect(his.locator(".suggested")).toHaveCount(1);
     await expect(his.locator(".suggested")).toHaveAttribute("data-status", "suggested");
   }

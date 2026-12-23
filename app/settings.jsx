@@ -95,7 +95,7 @@ function Learned({ profile, walks, learned, onForgetTaste, onUnhideAll, onClose 
     : [...tasteDetail(profile, new Map(walks.map(walk => [walk.id, walk])))].map(([key, item]) => ({ key, name: `${key} walks`, verb: item.hearts ? "hearted" : "walked", title: item.example })), [learned, profile, walks]);
   const hidden = profile.taste?.notFor ?? [];
   return <PageSheet title="What ontheway has learned" onClose={onClose}>
-    <p className="page-sheet-lede">From walks you hearted or did. {!learned ? "It picks “Right now” walks with it, and nothing else."
+    <p className="page-sheet-lede">From walks you hearted or did. {!detail.length ? null : !learned ? "It picks “Right now” walks with it, and nothing else."
       : likesLine({ likes: profile.preferences?.likes }) ? "You’ve picked what you like yourself, so none of this is used." : "Until you pick what you like yourself, the first two choose your walks."}</p>
     {detail.length > 0 ? <ul className="learned-list">{detail.map(({ key, name, verb, title }) => <li key={key}>
       <span><strong>{name}</strong><small>Because you {verb} {title}</small></span>

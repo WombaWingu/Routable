@@ -822,7 +822,8 @@ test("other events: the list is browsed once with its suggestions, the Feed open
   await withHistory(page);
   await page.goto("/");
   await expect(page.locator("#what-now-title")).toBeVisible();
-  // the list and Right now are recorded once they've been on screen for a second (review M2)
+  // the list and the three picks are recorded once they've been on screen for a second (review M2); the picks start under the tabs
+  await page.locator(".right-now-list").evaluate(el => el.scrollIntoView({ block: "center" }));
   await expect.poll(async () => named(await recorded(page, server), "suggestions_shown").length).toBe(1);
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: /^Feed/ }).click();
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Map" }).click();

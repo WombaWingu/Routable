@@ -77,7 +77,7 @@ Watch, don't help. If they ask how something works: "What would you expect?" Wri
 4. "What does the app know about you, and who can see it?"
 5. "Anything you expected to find, and didn't?"
 
-**With the recommender on, in step 2:** don't point at the suggestions. Write down whether they used **Near me**, **Pick a place**, a walk from the list, or made their own, and what they changed. Then: "Tell me why it suggested this one." If they can't say, or say something untrue, that's *got stuck*.
+**With the recommender on, in step 2:** don't point at the suggestions. Write down whether they touched "What do you like?" by themselves, and what they said when the walks changed. Then whether they used **Near me**, **Pick a place**, a walk from the list, or made their own, and what they changed. Then: "Tell me why it suggested this one." If they can't say, or say something untrue, that's *got stuck*.
 
 Then leave them alone. A message about walking again counts as a prompt: write it down with the date (see the [go/no-go memo](../memos/go-no-go-measurement.md)).
 

@@ -353,11 +353,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const asked = useMemo(() => ({ saved: likes, today: { ...today, company } }), [likes, today, company]);
   const wanted = useDeferredValue(asked); // the chip answers first, then the walks are worked out
   const [likesOpen, setLikesOpen] = useState(false);
-  // While you're choosing, { before: what you liked until then }: the walk list keeps that order and no card asks for a new
-  // photo, so nothing below moves and no tap costs a Google call. Both catch up when you're done.
+  // Choosing what you like: "held" keeps every card from asking for a new photo, so no tap costs a Google call; "past" is
+  // when you've scrolled on down the list, choices still out. It ends with Done, or by going anywhere else.
   const [choosing, setChoosing] = useState(null);
   const saveLikes = preferences => {
-    setChoosing(was => was ?? { before: profile.preferences });
+    setChoosing("held");
     updateProfile({ preferences: { ...preferences, at: new Date().toISOString() } });
   };
   useEffect(() => { try { setCompany(localStorage.getItem(ownKey(COMPANY))); } catch {} }, []);
@@ -400,14 +400,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // "Right now": three walks for someone with no plan, judged against the clock (not the day picked for the list)
   const rightNow = useMemo(() => {
     const hidden = new Set(profile.taste?.notFor ?? []);
-    if (recommenderOn) return pickedForYou(catalogWalks, { saved: likes, company, hidden, done: completedIds, now: clock });
+    if (recommenderOn) return pickedForYou(catalogWalks, { saved: likes, company, hidden, known: new Set([...completedIds, ...favoriteIds]), now: clock });
     const byId = new Map(catalogWalks.map(item => [item.id, item]));
     return discoverPicks(catalogWalks, { company, done: completedIds, now: clock,
       availability: new Map(catalogWalks.map(item => [item.id, walkAvailability(item, clock).status])),
       taste: tasteOf(profile, byId), examples: new Map([...tasteDetail(profile, byId)].map(([category, item]) => [category, item.example])),
       hidden, walkedAreas: new Set(walkedAreas(profile.completions, catalogWalks).map(area => area.name)) });
-  }, [catalogWalks, company, completedIds, clock, profile, likes]);
-  const listLikes = recommenderOn ? choosing ? choosing.before : profile.preferences : undefined; // the list follows only what you picked yourself, so a heart never reshuffles it
+  }, [catalogWalks, company, completedIds, favoriteIds, clock, profile, likes]);
+  const listLikes = recommenderOn ? profile.preferences : undefined; // the list follows only what you picked yourself, so a heart never reshuffles it
   // the walks every list, map and count starts from: one eligible set, so the map, the list and the chip counts agree
   const eligibleWalks = useMemo(() => openNow ? catalogWalks.filter(item => availability.get(item.id) !== "closed") : catalogWalks,
     [catalogWalks, openNow, availability]);
@@ -631,6 +631,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Pick a place, then optionally a second place you already know (B): the third stop is picked for the whole outing.
   const [next, setNext] = useState(null); // { name, point, placeId }
   const beginAt = place => { setStart(place); setNext(null); }; // another start, or none, is another walk
+  useEffect(() => { setChoosing(null); }, [view, start]); // a walk opened, or a start named: done choosing
   const setOff = startWhen ?? when;
   const thirds = useMemo(() => !start || !next ? [] : recommenderOn ? thirdStopsFor(start, next, suggestData, setOff, wanted)
     : thirdStops(start, next, suggestData, { company, when: setOff }), [start, next, suggestData, company, setOff, wanted]);
@@ -2736,19 +2737,19 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
               onDone={ranking => updateProfile({ ranking, rankedAt: new Date().toISOString() })}/>}/>
         : <RouteList walks={availableWalks} selectedId={selectedWalkId} status={walksStatus === LOADING_WALKS ? walksStatus : ""} linkLine={linkWaiting ? "Opening your walk link…" : walksStatus === LOADING_WALKS ? "" : walksStatus} onOpen={openWalk} notice={doneNote && !doneNote.profile ? doneNote : null}
             places={placeResults} placesLoading={asksGoogle && placeSearch.query !== filters.query} onPickPlace={pickPlace}
-            favoriteIds={favoriteIds} picking={picking}
-            whatNow={<WhatNow next={nextWalks} onOpenNext={id => openWalk(id, false, null, "today")} picks={start ? [] : rightNow /* a start is a plan: its walks lead */} onOpenPick={id => openWalk(id, false, null, "discover")}
+            favoriteIds={favoriteIds} picking={picking} holdPhotos={choosing === "held"}
+            whatNow={<WhatNow quiet={choosing === "held"} next={nextWalks} onOpenNext={id => openWalk(id, false, null, "today")} picks={start ? [] : rightNow /* a start is a plan: its walks lead */} onOpenPick={id => openWalk(id, false, null, "discover")}
               onHidePick={id => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, notFor: [...new Set([...(old.taste?.notFor ?? []), id])] },
                 removed: withTombstone(old.removed, `notfor:${id}`, false) }))} locating={startLocating} locationOff={locationOff} company={company} onCompany={chooseCompany}
               problem={locationOff ? "Location isn’t available, so pick where you are instead." : startError}
               onNearMe={startFromLocation} onPickPlace={beginPicking}
-              forYou={recommenderOn && !start && catalogWalks.length > 0 ? { saved: likes, open: Boolean(choosing), onToggle: () => setChoosing(was => was ? null : { before: profile.preferences }),
+              forYou={recommenderOn && !start && catalogWalks.length > 0 ? { saved: likes, open: Boolean(choosing), onToggle: () => setChoosing(was => was ? null : "held"), onPast: () => setChoosing(was => was && "past"),
                 onPick: picked => { saveLikes({ ...cleanPreferences(profile.preferences), likes: picked }); setAnswerDue({ at: ".right-now" }); } } : null}/>}
             startSlot={<StartHere start={start} routes={startRoutes} lead={fit ? afterEvent && afterWord(afterEvent) : afterEvent
               ? [afterWord(afterEvent), whatNowLine(startRoutes[0], company)].filter(Boolean).join(": ") : whatNowLine(startRoutes[0], company)}
               note={afterEvent && lateNight(startWhen) ? (startRoutes.length ? "Most places are closed by then. Here’s what’s open late." : "Most places are closed by then.") : null}
               fit={fit && { ...fit, today, saved: likes, busy: wanted !== asked, onToday: change => setToday(old => ({ ...old, ...change })), onSwap: swapAnchor, onLikes: () => setLikesOpen(true) }}
-              onClear={() => beginAt(null)} onPick={planFromStart} building={suggesting} buildError={buildError}
+              onClear={() => { beginAt(null); document.getElementById("what-now-title")?.focus({ preventScroll: true }); }} onPick={planFromStart} building={suggesting} buildError={buildError}
               company={company} onCompany={chooseCompany} popular={catalogWalks.filter(item => popularIds.has(item.id)).slice(0, 3)} onOpenWalk={id => openWalk(id, false, null, "suggestion")}
               next={next} nextMin={nextMin} onAddNext={() => beginPicking("next")} onRemoveNext={() => setNext(null)} thirds={thirds}
               onStartTwo={() => planFromStart({ stops: [next] }, undefined, "made")} build={build} onBuild={buildFromHere}
