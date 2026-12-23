@@ -148,6 +148,16 @@ test.describe("a place Google still has to say the whereabouts of", () => {
     await expect(page.locator("#start-here-title")).toHaveText("Walks from your location", { timeout: 6000 });
   });
 
+  test("Near me while it's looking, and you take the place out again: your location still comes", async ({ page }) => {
+    await page.evaluate(() => { navigator.geolocation.getCurrentPosition = there => setTimeout(() => there({ coords: { latitude: 42.3641, longitude: -71.0542, accuracy: 10 } }), 1200); });
+    await (await google(page, REVERE, "slow")).click();
+    await expect(page.locator("#start-here-title")).toBeVisible();
+    await button(page, "Near me").click();
+    await button(page, "Clear starting point").click();
+    await expect(page.locator("#start-here-title")).toHaveCount(0);
+    await expect(page.locator("#start-here-title")).toHaveText("Walks from your location", { timeout: 4000 });
+  });
+
   test("it can't be found: said where you're looking, and you can go on from there", async ({ page }) => {
     await (await google(page, REVERE, "403")).click();
     await expect(page.getByRole("alert").filter({ hasText: `Couldn’t find ${REVERE} on the map. Try another place.` })).toBeInViewport();

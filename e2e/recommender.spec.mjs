@@ -136,8 +136,10 @@ test("picking a place asks Google only for what you typed: the map framing it se
 
 test("nothing fits: it says what's in the way and one button makes room", async ({ page }) => {
   await from(page, "Boston Public Market");
+  const top = () => chip(page, TIME).evaluate(el => Math.round(el.getBoundingClientRect().top)), before = await top();
   await chip(page, TIME).selectOption({ label: "1 hour" });
   await expect(page.locator(".outing-none")).toContainText("Nothing open near Boston Public Market fits in that time.");
+  expect(await top(), "what you've just answered stays where it is").toBe(before);
   await page.getByRole("button", { name: "Make it 2 hours" }).click();
   await expect(chip(page, TIME)).toHaveValue("120");
   await expect(cards(page).first()).toBeVisible();

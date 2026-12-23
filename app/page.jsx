@@ -691,7 +691,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setAfterEvent(null);
     try {
       const [before] = chosenNow.current, point = location ?? await getLocationOnce(), [now] = chosenNow.current;
-      if (now !== before && !(now?.placeId && now.placeId === before?.placeId)) return; // you've picked a place meanwhile (the same one, found by now, is none)
+      if (now && now !== before && !(now.placeId && now.placeId === before?.placeId)) return; // you've picked a place meanwhile (the same one, found by now, is none)
       beginAt({ name: "your location", point });
       showAnswer(); // it comes up, not left under the nav
     } catch {
