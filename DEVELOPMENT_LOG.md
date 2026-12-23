@@ -39,7 +39,7 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 | What a person would have met, with item saving on | Cause | Now |
 |---|---|---|
 | Account slow to answer, "See the walks", and their own walks weren't there | Without an answered session they were treated as a guest | Their own copy opens; what they do waits here for the account |
-| A walk's address opened while the account answers "busy": "Opening…" for 20 seconds and more | Only no network counted as out of reach at once | A busy answer has been asked four times already, and counts too |
+| A walk's address opened while the account answers "busy": "Opening…" for 20 seconds and more | Only no network counted as out of reach at once | A busy answer to a read has been asked four times already, and counts too |
 | "Saving…" stuck where "Still saving" should come after 3 seconds, if the device's clock jumps | Two readings of the clock were compared | A timer says it |
 | A full browser forgot who was signed in | The sign-in couldn't be written | The other things give up room for it |
 | A guest deleted their history, was told so, and the walks stayed on screen until a reload | Without an account nobody told the page | The page hears it at once |
@@ -51,13 +51,31 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 | | Cause | Now |
 |---|---|---|
 | Went on without a slow account, took a walk, and then the account said no: nothing was said, and after a reload the walk seemed gone (it was waiting in the account's copy) | Only someone who had been let in was told their session ended | The finish card says to sign in again, and so does Welcome. The live version has this fault too |
-| "Couldn't reach your account yet" took 22 seconds with item saving on, 9.5 without | It waited for three rounds of four tries | One round counts |
+| "Couldn't reach your account yet" took 22 seconds with item saving on, 9.5 without | It waited for three rounds of four tries | One round counts: about 11 seconds from the finish |
+
+**A last look** (on `e2d8560`): nothing serious. It caught one small fault that the second mend above had brought in: a single busy answer to a save showed "Couldn't reach your account yet" for a second, then "Saved". Only reads are asked four times; a save is asked once, and now counts as once (test first). It also took back its point about photos asked for twice.
+
+**Known, and left:** when an account's session never answers at all and you go on without it, the finish card says "Still saving to your account" for as long as the page is open. The walk is safe in the browser, and a reload says what's true.
 
 **What the tests ask differently on the two builds.** No line is asked less of the live build. On the beta's: how often the app asks the account for news is "between n and n + 3", not exactly n, because there it also asks when something here changed; and where the live build must send its copy again after a reload, the beta's must send nothing. "Can't reach the account" is a busy server there, not a dropped line: a dropped line has its own words, tested in `lib/sync.test.mjs` and `e2e/sync.items.spec.mjs`.
 
 **An open fault, closed:** the Feed's Back "129 px off" (Op 90) was the test, not the app. In every failing try the page was at the same place when the tap arrived and after Back; the test had noted it earlier, before Playwright scrolled once more to reach the button. Noted at the tap: 30 of 30 under the load that failed 7 of 30.
 
-@@OP93TESTS@@
+**Tests and real results.** Browser with mock Google and a made-up account server; databases on this Mac.
+
+| Suite | Commit | Result |
+|---|---|---|
+| Every browser test, live way of saving | `22a928e` | 804 of 805, 9.9 minutes. The one: `recommender.spec` "pays for no photo twice" |
+| The app's browser tests, item saving and recommender on | `22a928e` | 677 of 677, 8.3 minutes |
+| Unit and database; the team's guard rails | `10ef221` | 989 of 989; 7 of 7 |
+| Postgres 17 | `22a928e` | 17 of 17 |
+| Recommender, map and item projects again | `10ef221` | 51 of 51 |
+
+The photo test counted look-ups, and a photo loads when its card comes near the screen, so the number followed how fast the test tapped (4 or 7). At five speeds, asked and different were the same number: no place is asked for twice. The made-up Google now notes which places it's asked for and the test reads that: 40 of 40 under load, and it fails with the app's memory for photos taken out.
+
+**Skipped:** none. Two tests can skip themselves and didn't: one in `qa-analytics-round3` when a card isn't in plain view, one in `lib/analytics.test.mjs` when a real Supabase is configured.
+
+**Speed and size** (this Mac, slowed to act like a phone; middle of three): first visit until the walks are there 2.9 s live, 3.0 s with the switches off, 3.1 s with them on; Near me 0.06, 0.06 and 0.10 s. First download 449 KB live, 474 KB now.
 
 **Not done:** a real phone, live Google, the real Supabase, two people planning with the recommender in a browser, a screen reader. Not pushed, not deployed. Undo: `git revert` of the commits named here; nothing outside this branch changed.
 

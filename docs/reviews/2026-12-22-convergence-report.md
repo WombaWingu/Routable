@@ -10,7 +10,7 @@ Six streams of work that were built apart are now one app: the reliable foundati
 |---|---|
 | **Implemented** | Yes, except the later parts of motion (section 5) |
 | **Automatically verified** | Yes, on made-up data in a desktop browser and test databases (section 13) |
-| **Independently reviewed** | Yes, twice (section 14). Nothing serious left |
+| **Independently reviewed** | Yes, with two more looks at the fixes (section 14). Nothing serious left |
 | **Deployed** | **No.** ontheway.one is still `1c0a154` |
 | **Seen on a real phone** | **No.** You opened the live app on an iPhone once. No walk has been taken with it |
 | **Useful to real people** | **Not known.** No outside tester has used it |
@@ -34,7 +34,7 @@ The live app was sound for one person, one phone and a good signal. The rest was
 | Stream | Result |
 |---|---|
 | The recommender (`feat/recommend`) | Joined. Three small conflicts; its ranking kept, the foundation's hours and saving kept |
-| Motion (`feat/motion`), phase 0 and most of phase 1 | Joined in five steps, as it landed. No conflict in the text; four in behavior, all mended |
+| Motion (`feat/motion`), the mending and all of its first milestone | Joined in six steps, as it landed. One trivial conflict in the text; four in behavior, all mended |
 | Item saving, usage data, limits on places | Were in the foundation, each behind its own switch or an unapplied database change |
 | `compass`, `feat/lobbies` | Early versions of things that are live. Not joined, not touched |
 
@@ -63,7 +63,7 @@ One session still works on motion. What it finishes joins the same way: merge, w
 |---|---|---|
 | **Mending first:** nine faults, such as sheets that left the wrong way | Yes | Yes |
 | **Answer:** every control answers a finger; a button that waits says so | Yes | Yes |
-| **Carry:** sheets close the way they opened, tabs and filters move only what changed | Mostly | What's built. Shared pages, the Feed, the place card and both maps are being worked on |
+| **Carry:** sheets close the way they opened, tabs and filters move only what changed | Mostly | What's built: sheets, tabs, filters, and a friend's walk or a neighborhood opening out of its picture. The place card and both maps are being worked on |
 | **Join:** the thread between a walk's stops | Designed. Not built | No |
 | **Keep:** the finish, the replay | The short finish and the replay you start yourself were there already, and are calm | Yes. The one-time neighborhood moment needs you to see a prototype first |
 
@@ -142,11 +142,31 @@ Counted with the mock, priced from Google's list. **Not compared with an invoice
 
 ## 12. Speed
 
-@@SPEED@@
+Measured on this Mac, everything served from it, no map and no account. "Phone" is a Mac slowed down: a quarter of its speed, on a 1.6 Mbit line. The middle one of three tries each.
+
+| | Live today | Candidate, new switches off | Candidate, switches on |
+|---|---|---|---|
+| First visit, until the walks are there, phone | 2.9 s | 3.0 s | 3.1 s |
+| The same, on a Mac | 0.06 s | 0.06 s | 0.06 s |
+| Tap Near me until there's something to choose, phone | 0.06 s | 0.06 s | 0.10 s |
+| Code to download first | 449 KB | 474 KB | 474 KB |
+| All code | 862 KB | 908 KB | 907 KB |
+
+The recommender thinks for a few hundredths of a second, on the phone itself, and asks nobody. The first download is 6% bigger: the recommender's screens, motion and photo keeping together. It was already heavy: the biggest win left is loading less at the start, and that's a job of its own. **Not measured:** a real phone, frames per second, battery, the map's own loading.
 
 ## 13. Tests
 
-@@TESTS@@
+All on the candidate's last code, with made-up people, a made-up Google and a made-up account server, or a test database on this Mac.
+
+| Suite | Result |
+|---|---|
+| Every browser test, on the way of saving that's live | **804 of 805** in one run. The one was a test counting photos where it should ask which ones; it now does, and passed 40 of 40, and again with the recommender, map and saving tests (51 of 51) |
+| The main browser tests again, on the beta's setup (item saving and the recommender on) | **677 of 677**. Before this review 118 of them failed there, nearly all because they read the old way of saving |
+| Unit tests, and our access rules in a small Postgres | 989 of 989 |
+| Real Postgres 17: two people saving at once; a backup restored, and the release rehearsed on it | 17 of 17 |
+| Production build | Passes, with the switches off and on |
+
+**Tests that only came right on a second look:** three in this last stretch failed for a reason of their own, not the app's (Back in the Feed, the photo count, a sign-in message). Each cause was found before the test was changed. No test of the live setup was loosened or skipped; where the beta's setup works differently on purpose, a test asks for that instead ([log, Op 93](../../DEVELOPMENT_LOG.md)).
 
 **Not tested by anything:** a real phone, a real walk, two real devices, a signed-in account on the real service, live Google, Supabase's own file storage.
 
@@ -167,7 +187,7 @@ Somebody who hadn't built it (a separate reviewer agent, reading and using the a
 
 It also noticed a walk that goes from one bakery through the Greenway to another. Your compatibility numbers allow that; section 9 has it.
 
-**Then it looked again at the fixes:** nothing serious left. It found two more small ones, both mended: a walk taken while the account was slow seemed gone if the account then refused the sign-in (it was safe, but nobody said so), and with item saving on it took 22 seconds to admit an account can't be reached. It also asked for five more of our choices around your formula to be named in decision 11, and they are.
+**Then it looked again at the fixes, twice:** nothing serious left. It found three more small ones, all mended: a walk taken while the account was slow seemed gone if the account then refused the sign-in (it was safe, but nobody said so), with item saving on it took 22 seconds to admit an account can't be reached (now about 11); and the first mend of that raised a false alarm for a second when one save met a busy server. It also asked for five more of our choices around your formula to be named in decision 11, and they are.
 
 **Its scores after that, out of 4:** suggestions 3, the whole experience 3, privacy 3, accessibility 3, originality 3, reliability 2, how easy it is to keep up 2. Reliability waited for a complete test run on both setups, which section 13 now has. It gave none for emotional value or speed, because it can't judge the first and hadn't measured the second.
 
@@ -182,7 +202,7 @@ It also noticed a walk that goes from one bakery through the Greenway to another
 | The facts behind the suggestions are unchecked drafts | The most likely reason a suggestion disappoints |
 | With a plan for four hours, the second and third walk aren't proven best | Low. The first one was, everywhere tested |
 | Opening without a signal | Known limit, put off on purpose |
-@@MOREDEFECTS@@
+| If your account never answers at all and you go on without it, the finish card keeps saying "Still saving to your account" | Low. The walk is safe in the browser, and after a reload the app says what's true |
 
 ## 16. What only you can decide
 
