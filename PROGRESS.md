@@ -8,8 +8,8 @@ Updated 22 December 2026 (Op 95: a deleted walk takes its photos with it, in the
 
 | | |
 |---|---|
-| Site | https://ontheway.one, `main` at `1c0a154`, version `ee15a3b2-77e4-48e0-9678-287d8e248433` (22 Dec, 12:08 UTC) |
-| Undo | `npx wrangler@4 rollback 6830c9c8-4ae2-4697-890d-f8d96ccffeb0`. Hides signed-in people's walk photos and finds until going forward again ([more](docs/architecture/deploy-and-rollback.md)) |
+| Site | https://ontheway.one, `main` at `241a23b`, version `5d5a561f-84c4-4a64-9ec7-5b41441490e2` (23 Dec, 00:52 UTC) |
+| Undo | `npx wrangler@4 rollback ee15a3b2-77e4-48e0-9678-287d8e248433`. Loses and hides nothing ([more](docs/architecture/deploy-and-rollback.md)) |
 | Database | 27 changes applied, latest `20261222024601`. Free plan, which keeps no backups. Ours: one from 22 Dec, 19:19 Boston time, restored and compared, on the founder's Mac |
 | On | Friends, sharing, Community, comments, walks planned together, events |
 | Off | Usage data, legal pages, one-record-per-thing sync, the founder's recommender |
@@ -22,7 +22,7 @@ A push or merge to `main` goes live by itself in about 90 seconds.
 | Branch | Holds | State |
 |---|---|---|
 | **`feat/foundation`** | Op 87, live, and the notes about its release | **Live.** Only notes are ahead of `main` |
-| **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Built and tested (Op 88 to 95; [report](docs/reviews/2026-12-22-convergence-report.md)). Not pushed, not live |
+| **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | **Live since 23 Dec, 00:52 UTC** (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
 | **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase, on top of `feat/foundation`; the research is in `docs/research/2026-12-21-motion` | The mending and the first milestone (every touch answers, sheets close the way they opened, a friend's walk and a neighborhood open out of their picture) are built and in `feat/convergence`. Being built: the place card and both maps. Then the city thread. Seen once on Google's own map, from this Mac. Not live, never tried on a real phone |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |

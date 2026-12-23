@@ -16,9 +16,17 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 96.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 97.**
 
 ## Operations
+
+### Op 96 · 2026-12-22 · The candidate is published
+
+**The founder said yes to publishing it.** `241a23b` pushed to `main` at 00:50:24 UTC on 23 December (22 December in Boston): a plain fast-forward of 47 commits. Cloudflare built it, and ontheway.one served it from 00:52:45, two and a half minutes later. Version `5d5a561f-84c4-4a64-9ec7-5b41441490e2`.
+
+**Checked on the real site, as a guest on an iPhone-sized screen, with Google, the database and every other outside address refused (no bill, no made-up people):** the files carry `0.1.0-241a23b`; Welcome, Map with 54 walks, Feed, Me, Settings and a walk's page open; walk photos in the account and What you like aren't offered; `/dev/*`, `/terms` and `/privacy` are 404; 20 of 20 fresh opens, slowest 468 ms; no page errors, no missing files.
+
+**Not checked:** a real iPhone, signing in, Google's own map. **Database:** nothing changed. **Undo:** `npx wrangler@4 rollback ee15a3b2-77e4-48e0-9678-287d8e248433`, and revert on `main`; nothing saved is lost.
 
 ### Op 95 · 2026-12-22 · A deleted walk takes its photos with it
 
