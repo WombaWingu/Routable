@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResolvedTheme } from "./theme";
 import { Count } from "./count";
 import { Icon } from "./icons";
 import { crossPicture, drawer, DUR, ghost, reducedMotion, restsAt } from "./motion";
 import { useArrival } from "./use-arrival";
 import { isDraft, joining, joinPin, useThread } from "./use-thread";
-import { ICON_PATHS, POPULAR_ROUTE_HALOS, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
+import { ICON_PATHS, POPULAR_ROUTE_HALOS, lineLooks, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, colorFor, isRealPark, minZoomFor, placesForView } from "../lib/nearby-places.mjs";
-import { allClear, anyInView, cardBeside, clamp, covered, FILTERS_DONE, filtering, fitRoute, framesDraft, messageTop, project, roomFor, screenOf, stopKeys, sheetEdge, tileLayout, TURNS, TURNS_FOOT, turnsFoot, unproject, walkCard, zoomAt, NONE } from "./map-math";
+import { allClear, anyInView, cardBeside, clamp, covered, FILTERS_DONE, filtering, fitRoute, framesDraft, messageTop, pathOnScreen, project, roomFor, screenOf, stopKeys, sheetEdge, tileLayout, TURNS, TURNS_FOOT, turnsFoot, unproject, walkCard, zoomAt, NONE } from "./map-math";
 
 const baseURL = "https://basemaps.cartocdn.com/rastertiles/voyager";
 const osmURL = "https://tile.openstreetmap.org";
@@ -36,8 +36,8 @@ function Tile({ tile, onLoad, onFail }) {
 
 /** A stop's pin. The button is what you touch; its face grows when it's chosen, and its ring comes up behind (styles.css). Once you've been there
  *  it's green, with a check. In what you're planning it joins with the line, at the time `joins`, and fades when `takenOff()` says it's no longer in it. */
-function Pin({ stop, number = null, x, y, popular = false, selected = false, done = false, theme, joins, takenOff = null, onClick }) {
-  const marker = popular && stopMarker(number, { icon: placeIconFor(stop.primaryType, stop.name), done, popular, theme });
+function Pin({ stop, number = null, x, y, popular = false, favorite = false, completed = false, selected = false, done = false, theme, joins, takenOff = null, onClick }) {
+  const marker = popular && stopMarker(number, { icon: placeIconFor(stop.primaryType, stop.name), done, popular, favorite, completed, theme });
   const el = useRef(null), shown = useRef({ marker, done });
   useLayoutEffect(() => {
     const pin = el.current;
@@ -50,13 +50,13 @@ function Pin({ stop, number = null, x, y, popular = false, selected = false, don
     if (marker && was.marker && was.done !== done) crossPicture(el.current.firstElementChild, was.marker, marker);
   });
   return <button ref={el} type="button" data-map-ui className="pin" onClick={onClick}
-    style={{ left: x, top: y, ...(marker && { "--x": `${marker.anchor[0]}px`, "--y": `${marker.anchor[1]}px` }) }}
+    style={{ left: x, top: y, "--stop-ring": lineLooks({ favorite, completed }, routeTheme(theme)).color, ...(marker && { "--x": `${marker.anchor[0]}px`, "--y": `${marker.anchor[1]}px` }) }}
     aria-label={number == null ? stop.name : `Stop ${number}: ${stop.name}`} aria-pressed={number == null ? undefined : selected}>
     {marker ? <img src={marker.url} width={marker.width} height={marker.height} alt="" draggable={false}/> : <span className="pin-face" data-done={done || undefined}>{number != null && <><Count>{number}</Count><Icon name="check" size={13}/></>}</span>}
   </button>;
 }
 
-export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, onMapClick, popularIds, stopNow = null, doneStops = 0, skippedStops = NONE, location, following, locationStatus, focusPath = null, focusOf = null, marked = null, anchors = NONE, cardFor = null, picking = false, justMade = null }) {
+export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, onMapClick, popularIds, favoriteIds, completedIds, screenPath, stopNow = null, doneStops = 0, skippedStops = NONE, location, following, locationStatus, focusPath = null, focusOf = null, marked = null, anchors = NONE, cardFor = null, picking = false, justMade = null }) {
   const element = useRef(null);
   const draft = isDraft(walk) ? walk : null; // the walk you're changing
   const numbered = draft || walk.stops.length ? walk.stops : anchors; // on the list: the places you plan around
@@ -276,14 +276,15 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     return [x - left, y - top];
   };
   screenNow.current = screen;
+  useImperativeHandle(screenPath, () => path => pathOnScreen(element.current, screenNow.current, path), []);
   const pointsOf = path => path.map(screen).map(point => point.join(",")).join(" ");
-  const routes = walks.filter(item => !isDraft(item)).map(item => ({
-    id: item.id,
-    points: pointsOf(thread?.id === item.id ? thread.line : item.path),
-    active: item.id === activeWalkId,
-    popular: Boolean(popularIds?.has(item.id)),
-  })).concat(thread?.dashes.length > 1 ? { dashes: pointsOf(thread.dashes), popular: true } : []) // over the other walks, and under the open one: a walk you've saved draws itself over them
-    .sort((a, b) => Number(a.active ?? 0) - Number(b.active ?? 0) || Number(a.popular) - Number(b.popular));
+  // What a walk is to you: one many have walked, one you've saved, one you've walked. Walked again, it turns green anew.
+  const kind = id => ({ popular: Boolean(popularIds?.has(id)), favorite: Boolean(favoriteIds?.has(id)), completed: Boolean(completedIds?.has(id)) && !(id === activeWalkId && stopNow != null) });
+  const routes = walks.filter(item => !isDraft(item)).map(item => {
+    const is = kind(item.id);
+    return { id: item.id, points: pointsOf(thread?.id === item.id ? thread.line : item.path), popular: is.popular, ...lineLooks({ active: item.id === activeWalkId, ...is }, ROUTE_THEME) };
+  }).concat(thread?.dashes.length > 1 ? { dashes: pointsOf(thread.dashes), ...lineLooks({ draft: true }, ROUTE_THEME) } : []) // over the other walks, and under the open one: a walk you've saved draws itself over them
+    .sort((a, b) => a.z - b.z);
   const overviewStops = draft || walk.stops.length ? [] : popularMapStops(walks, popularIds);
   // Places around you once zoomed in (same data and rules as the Google map's markers); a tap opens the place,
   // which can start a walk from there. Not while a walk is open: its own stops lead then, unless you're picking one for it.
@@ -326,21 +327,20 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
       {tiles.map(tile => <Tile key={tile.key} tile={tile} onLoad={() => setLoadedTile(true)} onFail={() => setFailedTile(true)} />)}
     </div>
     <svg className="route-layer" width="100%" height="100%" aria-hidden="true">
-      {routes.map(({ id, points, active, popular, dashes }) => {
-        if (dashes) return <g key="dashes" fill="none" strokeOpacity={ROUTE_THEME.draftOpacity} strokeLinejoin="round">
+      {routes.map(({ id, points, popular, dashes, color, opacity }) => {
+        if (dashes) return <g key="dashes" fill="none" strokeOpacity={opacity} strokeLinejoin="round">
           <polyline points={dashes} stroke={ROUTE_THEME.casing} strokeWidth={ROUTE_THEME.casingWeight} strokeLinecap="round"/>
-          <polyline className="route-dashes" points={dashes} stroke={ROUTE_THEME.line} strokeWidth={ROUTE_THEME.lineWeight} strokeDasharray="4 6"/>
+          <polyline className="route-dashes" points={dashes} stroke={color} strokeWidth={ROUTE_THEME.lineWeight} strokeDasharray="4 6"/>
         </g>;
         const boost = popular ? ROUTE_THEME.popularWeightBoost : 0;
         const casingWeight = ROUTE_THEME.casingWeight + boost;
-        const opacity = active || popular ? 1 : ROUTE_THEME.dimOpacity;
         return <g key={id}>
           {popular && POPULAR_ROUTE_HALOS.map(({ extraWeight, opacity }) => <polyline key={extraWeight}
-            points={points} fill="none" stroke={ROUTE_THEME.glow} strokeOpacity={opacity}
+            points={points} fill="none" stroke={color} strokeOpacity={opacity}
             strokeWidth={casingWeight + extraWeight} strokeLinejoin="round" strokeLinecap="round"/>)}
           <polyline points={points} fill="none" stroke={ROUTE_THEME.casing} strokeOpacity={opacity}
             strokeWidth={casingWeight} strokeLinejoin="round" strokeLinecap="round"/>
-          <polyline points={points} fill="none" stroke={ROUTE_THEME.line} strokeOpacity={opacity}
+          <polyline points={points} fill="none" stroke={color} strokeOpacity={opacity}
             strokeWidth={ROUTE_THEME.lineWeight + boost} strokeLinejoin="round" strokeLinecap="round"/>
           <polyline className="route-hit" data-map-ui points={points} fill="none" stroke="transparent" strokeWidth="24"
             onClick={() => onOpenWalk?.(id)}/>
@@ -366,17 +366,17 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     {overviewStops.map(({ key, stop, walkId }) => {
       const [x, y] = screen(stop.point);
       if (x < 0 || x > size.width || y < 0 || y > size.height) return null;
-      return <Pin popular theme={theme} key={key} stop={stop} x={x} y={y} onClick={() => onOpenWalk?.(walkId)}/>;
+      return <Pin {...kind(walkId)} theme={theme} key={key} stop={stop} x={x} y={y} onClick={() => onOpenWalk?.(walkId)}/>;
     })}
     {numbered.map((stop, index) => {
       const [x, y] = screen(stop.point);
       if (x < -24 || x > size.width + 24 || y < -24 || y > size.height + 24) return null; // gone with its ring, not when half of it still shows
-      return <Pin popular={Boolean(popularIds?.has(walk.id))} theme={theme} key={keys[index]} joins={joins?.get(keys[index])} takenOff={() => Boolean(keysNow.current && !keysNow.current.includes(keys[index]))} stop={stop} number={index + 1} x={x} y={y}
+      return <Pin {...kind(walk.id)} theme={theme} key={keys[index]} joins={joins?.get(keys[index])} takenOff={() => Boolean(keysNow.current && !keysNow.current.includes(keys[index]))} stop={stop} number={index + 1} x={x} y={y}
         selected={numbered === anchors ? marked?.placeId === stop.placeId : selected === index} done={index < doneStops && !skippedStops.includes(index)}
         onClick={() => numbered === anchors ? onPlaceClick(stop.placeId, { name: stop.name, point: stop.point, primaryType: stop.primaryType }) : onSelect(index)}/>;
     })}
     {(!loadedTile && failedTile || locationStatus) && <div className="map-notice" role="status">{locationStatus || "Map tiles are unavailable. Check your internet connection."}</div>}
-    <div className="map-key"><span/> Walking route</div>
+    <div className="map-key"><span style={{ background: routes.find(item => item.id === activeWalkId)?.color }}/> Walking route</div>
     <div className="attribution" data-map-ui><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>{cartoKey && <> · <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">© CARTO</a></>}</div>
   </section>;
 }

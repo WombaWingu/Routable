@@ -2437,7 +2437,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // How far you've got, for the map: the stops behind you, with this one once you're there. A walk that's over stays as far as you got.
   const stopNow = view === "detail" ? step : null;
   const doneStops = stopNow != null ? stopNow + (arrived ? 1 : 0) : view === "detail" ? (finishRecord?.visited?.at(-1) ?? -1) + 1 : 0;
-  const MapView = googleMapRenders && !mapFailed ? GoogleBostonMap : BostonMap;
+  const MapView = googleMapRenders && !mapFailed ? GoogleBostonMap : BostonMap, screenPath = useRef(null); // the map's answer to where a path lies on the screen
   // Share with friends: the walk you just finished, or a finished one opened from Profile
   const shareCompletion = !walk || social.status !== "ready" || (complete && !finishRecord?.walked?.length) ? null
     : complete ? finishRecord
@@ -2643,7 +2643,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         legSegments={view === "detail" ? legSegments : null} focusPath={view === "list" ? placeFocus?.path : view === "past" ? selectedCompletion?.path ?? null /* M2: where you walked */ : framed.current.path}
         focusOf={view === "detail" && walkLeg ? `${navKey} ${navFollow.index}` : anchors.length && (!placeFocus || placeFocus.plan) ? "plan" : null}
         marked={selectedPlace ?? markedPlace} anchors={anchors}
-        stopNow={stopNow} doneStops={doneStops} skippedStops={step != null ? skipped : finishRecord?.skipped ?? NONE} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds}
+        stopNow={stopNow} doneStops={doneStops} skippedStops={step != null ? skipped : finishRecord?.skipped ?? NONE} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds} screenPath={screenPath}
         onPlaceClick={openPlace} directions={directionsMap} justMade={view === "detail" ? justMade : null}
         following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" || hushed ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
@@ -2709,7 +2709,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
               : () => { if (!favoriteIds.has(walk.id)) trackWalk("saved", walk, { what: "favorite", where: "walk" }); keepOf(walk, old => ({ favorites: toggleFavorite(old.favorites, walk.id),
               removed: withTombstone(old.removed, `fav:${walk.id}`, (old.favorites ?? []).includes(walk.id)) })); }}
             // "Saved and next" is for walks you haven't taken (app/your-boston.jsx › ComingUp)
-            savedWords={walk.shareId ? "Saved to your walks." : profile.completions.some(item => item.walkId === walk.id) ? "Saved to your favorites." : "Saved. It’s in Me, under Saved and next."}
+            savedWords={walk.shareId ? ["Saved to your walks."] : profile.completions.some(item => item.walkId === walk.id) ? ["Saved to your favorites."] : ["Saved", "It’s in Me, under Saved and next."]}
+            firstSave={walk.shareId ? null : saved.neverSaved} screenPath={screenPath}
             onDirections={openDirections}
             onWithFriends={lobbyReady && userId && walk.stops.some(stop => stop.placeId) ? startLobby : null}
             onBack={backToList}

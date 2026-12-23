@@ -59,7 +59,7 @@ Measured on the 54 walks at four times of the week, over the eight interests and
 
 `tasteFrom` and `withLearned` give the learned likes to Near me, the third stop, adding a stop and Keep going too, so the whole app leans the same way. The walk list (`fitFirst`) follows only likes you picked.
 
-Walks you made yourself teach too, on the same terms: one heart, or two finished walks. A place of theirs we have no facts on counts by its kind (`primaryType`), which a stop keeps since the editor no longer drops it: two restaurants teach food, two parks nature. Before that such a walk taught nothing.
+Walks you made yourself teach too, on the same terms: one heart, or two finished walks. A suggested walk with your heart is one of them (it's kept among your own, `lib/keep-suggestion.mjs`). A place of theirs we have no facts on counts by its kind (`primaryType`), which a stop keeps since the editor no longer drops it: two restaurants teach food, two parks nature. Before that such a walk taught nothing.
 
 ## Out
 

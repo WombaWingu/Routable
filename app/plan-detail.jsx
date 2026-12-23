@@ -6,6 +6,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { HeartButton } from "./heart-button";
+import { Keepsake } from "./keepsake";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Share08Icon } from "@hugeicons/core-free-icons";
 import { distanceLabel, minutesLabel } from "../lib/directions.mjs";
@@ -268,7 +269,7 @@ function ShareButton({ onShare, title, url }) {
 
 export function PlanDetail({ walkSession = null, walk, when = undefined, now = when, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, record = null, endWords, madeHere, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, likes = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, onSignInAgain, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
-  favorite = false, onFavorite, savedWords = "", onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null,
+  favorite = false, onFavorite, savedWords = [], firstSave = null, screenPath = null, onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null,
   milestone = null, onSeeBoston = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, finishSeen = false, runId = null, keeping = null, onKeepPhotos = null, photoRemoval = null }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
@@ -317,6 +318,8 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
   const placeTypes = useMemo(() => new Map((suggestData?.places ?? []).map(place => [place.placeId, place.primaryType])), [suggestData]);
   const walking = step !== null;
   const loggedExcursion = walk.category === "Logged excursion";
+  const [noted, setNoted] = useState(null); // the first walk you ever saved, while its note is up
+  if (noted && (noted !== walk.id || walking)) setNoted(null);
 
   // Finds: the ones on the stretch you're walking now (into stop `step`), and all of this walk's for the summary.
   // What you've found lives on this device; read after the first render (no localStorage on the server).
@@ -378,7 +381,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
           <div className="plan-title-row">
             <h2 id="walk-title" tabIndex={-1} aria-describedby={walkedNote ? "walk-walked" : undefined}>{walk.title}</h2>
             {onShare && <ShareButton onShare={onShare} title={walk.title} url={typeof window === "undefined" ? "" : walkLink(window.location.origin, walk.id)}/>}
-            {onFavorite && <HeartButton on={favorite} onToggle={onFavorite} label={walk.title} saved={savedWords}/>}
+            {onFavorite && <HeartButton on={favorite} onToggle={() => { setNoted(!favorite && firstSave?.() ? walk.id : null); onFavorite(); }} label={walk.title} saved={savedWords.join(". ")}/>}
           </div>
           {/* what kind of walk and where, under the title (not a shouting label above it) */}
           {label && <p className="plan-theme">{label}</p>}
@@ -544,6 +547,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
         text={resultShareText({ title: walk.title, endedAt: early ? last.name : null, favorite: pick, found: foundCount(walkFinds, found), total: walkFinds.length, voice: voiceOf(company) })}/>}
     </div>}
     {!(walking && arrived) && !(complete && !walking) && (walking || !loggedExcursion || !(onDeleteActivity ?? onDeleteWalk)) && <div ref={trackPlanBar} className={`plan-bar${!walking && resume ? " is-resume" : ""}`}>
+      {noted && <Keepsake walk={walk} words={savedWords} screenPath={screenPath} onGone={() => setNoted(null)}/>}
       {/* an ended walk: picking up where you stopped is the main action, so starting over can't happen by accident. It
           comes first (read and focused first, on top when large text stacks the bar); CSS keeps it on the right otherwise */}
       {!walking && resume && <button type="button" className="plan-primary" onClick={resume.onResume}>Resume walk</button>}

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { ROUTE_THEME } from "../lib/map-style.mjs";
 import { test, expect } from "./test.mjs";
-import { addressBar, asked, bareMap, bead, beads, both, bring, card, cardAt, drawsOnce, edgeAt, finger, found, frames, joins, lengthOf, likeSafari, mapAt, nameOf, offLine, oneWay, onTheLine, onTheWayTo, opened, partlyCovered, penned, pin, plan, rested, ringOff, runsOut, SECOND, shapes, share, shownAs, slowly, standInForGoogle, steps, still, strung, suggestion, tap, title, up, walked } from "./frames.mjs";
+import { addressBar, asked, bareMap, bead, beads, both, bring, card, cardAt, comesOff, drawsOnce, edgeAt, finger, found, frames, joins, keepsake, lengthOf, likeSafari, mapAt, nameOf, offLine, oneWay, onTheLine, onTheWayTo, opened, partlyCovered, penned, peopleFinished, pin, pinColors, plan, rested, ringOff, runsOut, SECOND, shapes, share, shownAs, slowly, standInForGoogle, steps, still, strung, suggestion, tap, title, up, walked } from "./frames.mjs";
 
 // The live map (app/google-boston-map.jsx), which production shows: what the app asks of it, with a stand-in in Google's
 // place (e2e/fake-google-map.js). Its own server runs in live mode with a made-up key; nothing reaches Google. How the
@@ -65,9 +65,21 @@ test("ten quick taps on the heart: it and the line agree, and no line is ever be
   const rose = seen.at(-1);
   expect(rose).not.toBe(blue);
   expect([...new Set(seen)].sort()).toEqual([blue, rose].sort());
+  expect(await page.locator(".keepsake, .keepsake-flight").count(), "since you took your first one back, the heart is enough").toBe(0);
   await tap(heart);
   await expect(heart).toHaveAttribute("aria-pressed", "false");
   await expect.poll(() => page.evaluate(`(${lines})()`)).toBe(blue);
+});
+
+test("the first walk you ever save comes off Google's line itself; the camera isn't asked for anything, and no line is made", async ({ page }) => {
+  await ready(page, "/");
+  await open(page, 4);
+  await camera(page);
+  const made = () => page.evaluate(() => window.__map.lines), before = await made();
+  await slowly(page, .2);
+  comesOff(await frames(page, keepsake, () => tap(page.locator(".heart-button").first()), 3000));
+  expect(await camera(page, 0)).toEqual([]);
+  expect(await made()).toBe(before);
 });
 
 for (const via of ["", ", its directions looked at,"]) test(`after a walk${via} All walks shows the map as you left it, and it stays there`, async ({ page }) => {
@@ -578,8 +590,7 @@ test("Pick on the map: while a walk is edited Google's icons are there to tap, i
 });
 
 test("a stop of a walk people have finished answers on the city's map like any other pin", async ({ page }) => {
-  await page.route(/\/rest\/v1\/popular_routes/, route => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
-    json: [{ id: "r1", name: WALK_NAME, completed_users: 3, popular_route_stops: STOPS.map((stop, i) => ({ position: i, places: { google_place_id: stop.placeId } })) }] }));
+  await peopleFinished(page);
   await ready(page, "/");
   await page.evaluate(([lat, lng]) => { const map = window.__map.live; map.setZoom(16); map.setCenter({ lat: lat - .001, lng }); }, [STOPS[1].lat, STOPS[1].lng]);
   const stop = page.locator(".map-panel").getByRole("button", { name: STOPS[1].name, exact: true }).and(page.locator(".pin"));
@@ -596,6 +607,18 @@ test("a stop of a walk people have finished answers on the city's map like any o
   await expect(card(page)).toHaveCount(0);
   await expect(stop).toBeFocused();
 });
+
+for (const [what, kept] of [["favorite", { favorites: ["esplanade-sunset-loop"] }], ["walked", { completions: [{ id: "c1", walkId: "esplanade-sunset-loop", title: WALK_NAME, completedAt: "2026-12-12T17:00:00.000Z", miles: 2.2, minutes: 90, stops: 4 }] }]])
+  test(`on the city's map the stops of a walk have its line's color: ${what}`, async ({ page }) => {
+    await peopleFinished(page);
+    await page.addInitScript(kept => localStorage.setItem("routable-profile", JSON.stringify({ completions: [], ranking: [], favorites: [], ...kept })), kept);
+    await ready(page, "/");
+    await move(page);
+    await page.evaluate(([lat, lng]) => window.__map.live.setCenter({ lat: lat - .001, lng }), [STOPS[1].lat, STOPS[1].lng]);
+    await expect(page.locator(".map-panel .pin img").first()).toBeVisible();
+    const colors = await pinColors(page);
+    expect([colors.includes(ROUTE_THEME[what]), colors.includes(ROUTE_THEME.line)]).toEqual([true, false]); // no blue halo round it: with rose that's purple
+  });
 
 test("a walk tapped on Google's map beside a card opens, and the card goes", async ({ page }) => {
   await ready(page, "/");
@@ -858,8 +881,7 @@ test.describe("arriving at a stop", () => {
   });
 
   test("on a walk people have finished the green is as wide as the line it covers", async ({ page }) => {
-    await page.route(/\/rest\/v1\/popular_routes/, route => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
-      json: [{ id: "r1", name: WALK_NAME, completed_users: 3, popular_route_stops: STOPS.map((stop, i) => ({ position: i, places: { google_place_id: stop.placeId } })) }] }));
+    await peopleFinished(page);
     await ready(page, WALK);
     await expect.poll(async () => (await wide(page, `[stroke="${ROUTE_THEME.line}"]`)).length, "its two halos").toBe(3);
     await onTheWayTo(page, 1);

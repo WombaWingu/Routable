@@ -40,6 +40,12 @@ export function screenOf({ center, zoom, width, height }) {
   return point => { const [x, y] = project(point, zoom); return [x - cx + width / 2, y - cy + height / 2]; };
 }
 
+/** Where a path lies on the screen: `at` says where the map in `el` shows a point. For what comes off the map (app/keepsake.jsx). */
+export function pathOnScreen(el, at, path) {
+  const { left, top } = el.getBoundingClientRect();
+  return path.map(at).map(([x, y]) => [left + x, top + y]);
+}
+
 /** Where a stop stands clear of the buttons at the left of a phone's live map: they end at 66 px, and the ring round the one you've chosen is 26 px. */
 export const BESIDE_BUTTONS = 92;
 /** The margins at a phone's sides for a walk or a stretch of it: 40 px, and 70 at the right, where the names of its stops go. What would lie under

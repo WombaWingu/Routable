@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MetroIcon } from "@hugeicons/core-free-icons";
 import { countMapLoad, loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
-import { HIDE_GOOGLE_PARK_T_NAMES, ICON_PATHS, MAP_STYLES, POPULAR_ROUTE_HALOS, ROUTE_THEME, destinationPin, routeTheme, placeIconFor, popularMapStops, stopMarker, styleMode } from "../lib/map-style.mjs";
+import { HIDE_GOOGLE_PARK_T_NAMES, ICON_PATHS, MAP_STYLES, POPULAR_ROUTE_HALOS, ROUTE_THEME, destinationPin, lineLooks, routeTheme, placeIconFor, popularMapStops, stopMarker, styleMode } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, autoNewCells, colorFor, isRealPark, minZoomFor, parkAndTNames, parkWeight, placesForView } from "../lib/nearby-places.mjs";
 import { CITIES, FEATURES, NEIGHBORHOODS, areaLevel } from "../lib/area-labels.mjs";
 import mbtaLines from "./data/mbta-lines.json";
@@ -16,7 +16,7 @@ import { useNavigationCamera } from "./use-navigation-camera";
 import { navMapId } from "../lib/features.mjs";
 import { useArrival } from "./use-arrival";
 import { isDraft, joining, joinPin, useThread } from "./use-thread";
-import { allClear, anyInView, BESIDE_BUTTONS, cardBeside, covered, FILTERS_DONE, filtering, framesDraft, messageTop, roomFor, screenOf, sheetEdge, sideMargins, stopKeys, TURNS, TURNS_FOOT, turnsFoot, walkCard, zoomAt, NONE } from "./map-math";
+import { allClear, anyInView, BESIDE_BUTTONS, cardBeside, covered, FILTERS_DONE, filtering, framesDraft, messageTop, pathOnScreen, roomFor, screenOf, sheetEdge, sideMargins, stopKeys, TURNS, TURNS_FOOT, turnsFoot, walkCard, zoomAt, NONE } from "./map-math";
 import { crossPicture, DUR, leave, move, reducedMotion, restsAt } from "./motion";
 
 // Google's logo and "Map data" line, drawn by its SDK on the map's bottom edge. app/page.jsx keeps them above the sheet.
@@ -358,15 +358,11 @@ function photoCard(context, stop, onClick) {
   return addHtmlMarker(context, { point: stop.point, label: stop.name, content: card, onClick, zIndex: 45, transform: "translate(-50%, calc(-100% - 20px))" });
 }
 
-// How a walk's line looks, from the ground up: a popular one's faint halos in its own colour, its pale casing, the line. The open walk is
-// at full strength, others dimmed. A walk that's being planned is dashes, a little lighter: not final yet.
-function routeLooks({ active, draft, popular, favorite, completed }, palette) {
-  const { casing, dimOpacity, draftOpacity, popularWeightBoost } = palette;
-  const boost = popular ? popularWeightBoost : 0, lineWeight = palette.lineWeight + boost, casingWeight = palette.casingWeight + boost;
-  // walks you've finished are green (the walked green), hearted ones rose; both stand out at full strength
-  const line = completed ? palette.walked : favorite ? palette.favorite : palette.line;
-  const opacity = draft ? draftOpacity : active || popular || favorite || completed ? 1 : dimOpacity;
-  const z = active ? 20 : draft ? 17 : completed ? 16 : favorite ? 14 : popular ? 10 : 4;
+// How a walk's line looks (lib/map-style.mjs › lineLooks), from the ground up: a popular one's faint halos in its own colour, its pale
+// casing, the line. A walk that's being planned is dashes.
+function routeLooks(walk, palette) {
+  const { draft, popular } = walk, { color: line, opacity, z } = lineLooks(walk, palette), { casing } = palette;
+  const boost = popular ? palette.popularWeightBoost : 0, lineWeight = palette.lineWeight + boost, casingWeight = palette.casingWeight + boost;
   return [
     ...(popular ? POPULAR_ROUTE_HALOS : []).map(({ extraWeight, opacity }) => ({ strokeColor: line, strokeOpacity: opacity, strokeWeight: casingWeight + extraWeight, zIndex: z })),
     { strokeColor: casing, strokeOpacity: opacity, strokeWeight: casingWeight, zIndex: z + 1 },
@@ -403,7 +399,7 @@ function routeLine({ map, maps }, open) {
   };
 }
 
-export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, focusOf = null, marked = null, anchors = NONE, cardFor = null, picking = false, stopNow = null, doneStops = 0, skippedStops = NONE, popularIds, favoriteIds, completedIds, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null, justMade = null }) {
+export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, focusOf = null, marked = null, anchors = NONE, cardFor = null, picking = false, stopNow = null, doneStops = 0, skippedStops = NONE, popularIds, favoriteIds, completedIds, screenPath, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null, justMade = null }) {
   const container = useRef(null);
   const draft = isDraft(walk) ? walk : null; // the walk you're changing
   const theme = useResolvedTheme();
@@ -413,6 +409,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const previousActiveWalk = useRef(activeWalkId);
   const centerOnNextLocation = useRef(false);
   const [context, setContext] = useState(null);
+  useImperativeHandle(screenPath, () => context && (path => pathOnScreen(context.map.getDiv(), screenOf(viewOf(context.map)), path)), [context]);
   const [transit, setTransit] = useState(false);
   const [zoom, setZoom] = useState(14);
   const [nearby, setNearby] = useState([]);           // our place markers while exploring
@@ -675,8 +672,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       if (stop.placeId && placeClick.current) placeClick.current(stop.placeId, { name: stop.name, address: stop.address, point: stop.point, primaryType: stop.primaryType });
       else walkClick.current?.(walkId);
     }));
-    for (const { key, stop } of overviewStops) dressPin(popularPins.current.get(key), stop.name, stopMarker(null, { icon: placeIconFor(stop.primaryType, stop.name), popular: true, theme }));
-  }, [context, overviewStops, theme]);
+    for (const { key, stop, walkId } of overviewStops) dressPin(popularPins.current.get(key), stop.name, stopMarker(null, { icon: placeIconFor(stop.primaryType, stop.name), popular: true, favorite: Boolean(favoriteIds?.has(walkId)), completed: Boolean(completedIds?.has(walkId)), theme }));
+  }, [context, overviewStops, favoriteIds, completedIds, theme]);
 
   // Zoomed in close: a photo card on every popular stop on screen, updated as you pan.
   useEffect(() => {

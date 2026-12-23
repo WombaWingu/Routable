@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
 import { test, expect } from "./test.mjs";
-import { addressBar, asked, bareMap, bring, button, card, cardAt, edgeAt, finger, frames, likeSafari, list, mapAt, nameOf, oneWay, pin, plan, ringOff, SECOND, slowly, steps, still, tap, title, up, walk } from "./frames.mjs";
+import { addressBar, asked, bareMap, bring, button, card, cardAt, edgeAt, finger, frames, likeSafari, list, mapAt, nameOf, oneWay, peopleFinished, pin, plan, ringOff, SECOND, slowly, steps, still, tap, title, up, walk } from "./frames.mjs";
 
 // The place card beside the map (docs/architecture/motion.md › Places on the map): on a phone the map stays in use while a
 // place's card is up, so going from place to place is one tap each. The live map's side of it is in live-map.spec.mjs.
@@ -70,9 +69,7 @@ test("the chosen pin grows where it stands and its ring comes up behind it, the 
 });
 
 test("a walk someone has finished wears a glow, and its pins stand on their stops all the same", async ({ page }) => {
-  const { plans } = JSON.parse(readFileSync(new URL("../public/routes.json", import.meta.url), "utf8")), popular = plans.find(item => item.slug === "esplanade-sunset-loop");
-  await page.route(/\/rest\/v1\/popular_routes/, route => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
-    json: [{ id: "r1", name: popular.name, completed_users: 3, popular_route_stops: popular.stops.map((stop, i) => ({ position: i, places: { google_place_id: stop.placeId } })) }] }));
+  await peopleFinished(page);
   await walk(page);
   await expect(page.locator(".map-panel .pin img")).toHaveCount(4);
   expect(await off(page)).toEqual([0, 0, 0, 0]);

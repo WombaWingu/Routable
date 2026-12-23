@@ -174,6 +174,23 @@ The walk is written first. Then the card you were holding goes up to the top wit
 | `swap(change, chosen)` in `FinishCard` | Picking a favorite stop, changing it, skipping it. What was there fades where it stood (`ghost`), what's below closes up (`slide`), the new comes in where the old was. The focus goes to "Change", back to the stop you had chosen, or to the heading |
 | `StopPhoto`'s `ready` | A photo comes in when it's loaded, never before, and its credit with it. One that fails is no photo |
 
+## Saving a walk
+
+The heart fills where it stands, and the walk is rose at once: its line, its rings and its glow. Halfway between blue and rose lies purple, so nothing fades there. **The first walk you ever save also shows where it went:** its line comes off the map and lands, small, in a row of the walk's bar that says where to find it. After four seconds, or a touch, the row is gone.
+
+| Where | What it does |
+|---|---|
+| `lineLooks(...)` in `lib/map-style.mjs` | A walk's color, for both maps: green once walked, else rose once saved, else blue. Our own map used to draw every walk in blue |
+| `neverSaved()` in `app/use-saved.js` | Whether this is the first, asked at the tap: no heart is kept, and none was ever taken back. Signed in, it says no until the account has answered, so a second phone never repeats it |
+| `Keepsake` in `app/keepsake.jsx` | The row, and the copy of the line on its way there. The copy lies over the whole page (`.keepsake-flight`): the panel on a wide screen would cut it off. It sets off as wide as the line it comes from and gets finer as it gets smaller; drawn as wide as on the map, a small one's bends run together |
+| `screenPath` on both maps, `pathOnScreen(...)` in `app/map-math.js`, `laidOver(...)` in `lib/route-sketch.mjs` | The map says where a path lies on the screen at that moment, and the small drawing is laid exactly over it. If the line can't be seen there, because the page is pulled up over the map, the row simply has its drawing |
+
+What it got wrong on the way:
+
+- **The note first stood on the page,** over the walk's facts, and one text could be read through the other. At the map's foot it would lie on Google's name, on the map's buttons and often on a stop. As a row of the bar its ground covers what's under it before its own words come.
+- **On the drawer's curve the copy was a third of the way before anyone could see it.** On the thread's you see it come off the line.
+- **In development React runs an effect twice,** and the second copy inherited the first one's `visibility: hidden`. What an effect sets by hand, its clean-up takes back.
+
 ## What people say
 
 In a walk's conversation and in the comments on a shared walk, **what you did yourself moves, and what others do is simply there.** Nobody else's words move what you're reading or the box you write in.
@@ -210,4 +227,4 @@ For the line `strung` reads the dashes and the pins in every frame, `offLine` sa
 
 Between people: `e2e/social-town.mjs` runs the real access rules in a database of its own, and can hold an answer back (`lateAnswer`) or lose it. Many lines at once are put in by that server, a second apart: a person is stopped from writing that fast, and lines of the same moment have no order.
 
-Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `talk.social`, `carry.social`, `sheets`, `place-card`, `live-map`, `arrive`, `thread`, `editor`, `places`, `me` (nothing moves; a neighborhood and its picture; the focus on an iPhone), `craft`, `off-route`; `lib/design-rules`, `motion-choice`, `thread`, `map-math`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.
+Tests: `e2e/motion`, `motion-helper`, `answer`, `answer.social`, `talk.social`, `carry.social`, `sheets`, `place-card`, `live-map`, `arrive`, `thread`, `editor`, `places`, `keepsake`, `me` (nothing moves; a neighborhood and its picture; the focus on an iPhone), `craft`, `off-route`; `lib/design-rules`, `motion-choice`, `thread`, `map-math`. `node docs/research/2026-12-21-motion/tools/press-sweep.mjs http://localhost:<port> out.json [less] [dark]` presses every control on nine screens and should print four zeros, with "53 kinds of control" or more above them: none at all means the pages didn't load.

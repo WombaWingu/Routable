@@ -225,7 +225,7 @@ export const walked = () => {
   const lines = what => [...document.querySelectorAll(`.map-panel polyline${what}`)].map(line => (line.getAttribute("points") ?? "").split(" ").filter(Boolean).map(point => point.split(",").map(Number)));
   const pin = document.querySelector('.map-panel .pin[aria-pressed="true"]'), face = pin?.querySelector(".pin-face, img")?.getBoundingClientRect(), box = pin?.getBoundingClientRect(), at = name => parseFloat(getComputedStyle(pin).getPropertyValue(name));
   const note = document.querySelector(".arrival-toast"), card = document.querySelector(".bottom-sheet").getBoundingClientRect();
-  return { route: lines('[stroke-width="24"]').at(-1) ?? [], green: lines(':is([stroke="#22A06B"], [stroke="#6AA88B"])').filter(line => line.length > 1),
+  return { route: lines('[stroke-width="24"]').at(-1) ?? [], green: lines(':is([stroke="#22A06B"], [stroke="#6AA88B"]):not(:has(+ .route-hit))').filter(line => line.length > 1), // over the walk's own line, which is green itself once it's done
     stop: box && (pin.querySelector("img") ? [box.x + at("--x"), box.y + at("--y")] : [face.x + face.width / 2, face.y + face.height / 2]),
     top: note ? note.offsetTop + note.offsetHeight : 0, edge: card.top };
 };
@@ -249,6 +249,43 @@ export const arriveAnd = (page, name, more) => page.evaluate(([see, name, more])
   press("I’m here");
   requestAnimationFrame(wait);
 }), [String(walked), name, more]);
+
+/** People have finished this walk: its line and its pins wear a glow. Before the page is opened. */
+export async function peopleFinished(page, id = "esplanade-sunset-loop") {
+  const { name, stops } = JSON.parse(readFileSync(new URL("../public/routes.json", import.meta.url), "utf8")).plans.find(item => item.slug === id);
+  await page.route(/\/rest\/v1\/popular_routes/, route => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+    json: [{ id: "r1", name, completed_users: 3, popular_route_stops: stops.map((stop, i) => ({ position: i, places: { google_place_id: stop.placeId } })) }] }));
+}
+/** The colors in the pins' pictures. */
+export const pinColors = page => page.locator(".map-panel .pin img").evaluateAll(pins => [...new Set(pins.flatMap(({ src }) => decodeURIComponent(src).match(/#[0-9A-F]{6}/g)))]);
+
+// ---------- the first walk you ever save (app/keepsake.jsx), on either map ----------
+/** For `frames`: the open walk's line, the copy of it that's on its way, the note, and the note's own drawing, each with where it is ([left, top,
+ *  right, bottom]), how solid and how wide drawn. What can't be seen is null. */
+export const keepsake = () => {
+  const see = el => {
+    if (!el || getComputedStyle(el).visibility === "hidden") return null;
+    const { left, top, right, bottom } = el.getBoundingClientRect();
+    return { box: [left, top, right, bottom], solid: Number(getComputedStyle(el).opacity), wide: parseFloat(getComputedStyle(el).strokeWidth) };
+  };
+  const line = document.querySelector(".map-panel .route-hit")?.previousElementSibling ?? [...document.querySelectorAll('.map-panel polyline[stroke-width="6"]:not([stroke-dasharray])')].at(-1);
+  const note = document.querySelector(".keepsake:not([inert])");
+  return { at: performance.now(), line: see(line)?.box, copy: see(document.querySelector(".keepsake-flight path")), note: see(note), art: see(note?.querySelector("path")) };
+};
+/** The copy comes off the line itself, gets smaller and finer all the way, and lands where the note's own drawing takes over. The line stays. */
+export function comesOff(seen) {
+  const flying = seen.map(({ copy }) => copy).filter(copy => copy?.solid), last = seen.at(-1), apart = (a, b) => Math.max(...a.map((side, i) => Math.abs(side - b[i])));
+  expect(apart(flying[0].box, seen[0].line), "it comes off the line itself").toBeLessThan(12);
+  expect(last.copy, "it has landed").toBe(null);
+  expect(apart(flying.at(-1).box, last.art.box), "where the note draws it").toBeLessThan(1);
+  oneWay(flying.map(({ box }) => box[1]));
+  oneWay(flying.map(({ box }) => box[2] - box[0]));
+  oneWay(flying.map(({ wide }) => wide), .01);
+  expect([flying[0].wide > 5.5, flying.at(-1).wide < 2.6]).toEqual([true, true]);
+  expect(seen.filter(({ copy, art }) => copy && art), "one drawing at a time").toEqual([]);
+  expect(steps(seen.map(({ line }) => String(line))), "the map stays where it is").toHaveLength(1);
+  return flying;
+}
 
 export const lengthOf = line => line.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - line[i][0], y - line[i][1]), 0);
 /** How far a spot is from a line, in px. */
