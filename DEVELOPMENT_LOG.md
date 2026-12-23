@@ -312,6 +312,17 @@ The photo test counted look-ups, and a photo loads when its card comes near the 
 
 **Class:** developed, on `feat/convergence`. Not deployed, not observed in the real world, not proven valuable. **Undo:** nothing to undo in production; the switch is `NEXT_PUBLIC_RECOMMENDER`.
 
+### Op (feat/motion, phase 3) · 2026-12-23 · What you walked is kept
+
+**Asked:** phase 3 of the approved motion language: "Yes, allow the completed section of a walk to transition to green once."
+
+- **The finish page comes up whole (M13).** The card you were holding goes up to the top with everything on it, and one thing plays, once: the walk draws itself (900 ms) and each stop lights as the line touches it. Before, the page came in three layers that took 1.3 seconds, and the stops lit on a beat of their own: up to 365 ms after the line had passed them, the last one 200 ms before it got there. A stop you skipped was lit as well; now only the stops you were at are.
+- **Picking a favorite stop changes one place on the page.** The list gives way to the stop's picture where it stood, and what's below closes up (200). It used to change in one frame, and the keyboard's place was lost; it's on "Change" now, and back on the stop when you change your mind.
+- **Photos come in when they've loaded,** here, on the card at a stop and on a walk's page. On a slow connection they used to pop in. The photos of your roll no longer develop out of a blur at every visit; the replay still does that, once, as part of its story.
+- **Signing in from the finish page doesn't draw the walk a second time.**
+- **Speed,** a production build on a processor slowed four times, three rounds: finishing misses 0, 0 and 1 frames (1, 1, 1 before), picking, changing and skipping a favorite none.
+- **Watched** frame by frame, twenty times slower: by day and at night, at 390 and 320 px, wide, with Less motion, and with photos on the roll. The last look showed "Your roll" glued under the stop you had picked; it has its room now.
+
 ### Op (feat/motion, phase 2) · 2026-12-23 · The walk's line goes along, and a friend's idea joins it
 
 **Asked:** phase 2 of the approved motion language. "Pay particular attention to the City Thread as an original signature interaction, social experiences, recommendation transitions, accessibility and interruption behaviour."
@@ -332,6 +343,7 @@ The photo test counted look-ups, and a photo loads when its card comes near the 
 - **Two more things the other session named, mended:** "Near me" also gave way without a word when the picked place was taken out or not found. And with only where you stand and nothing left that fits, the first screen offered to "start with your two stops", though there was one and no button for it; that one is live, by its code. Where nothing fits, the choices over the walks no longer move up 56 px.
 - **Your own walks teach the app a taste. For the founder to know:** a place we have no facts on now counts by its kind: two finished walks of your own with restaurants teach food, with parks nature. Before, such a walk taught nothing. It can change which walks someone's first screen offers. Settings shows what was learned, and from which walk, with “Forget this” beside each. The session that owns the recommendations would keep it.
 - **Tests first:** 21 in `e2e/thread.spec.mjs` and 12 in `e2e/editor.spec.mjs` are new, 9 more in `e2e/places.spec.mjs`, 12 more in `e2e/live-map.spec.mjs` with the stand-in for Google, 9 in `lib/thread.test.mjs`, which makes up to 700 changes at random and cuts into them half-way, and 43 in `e2e/talk.social.spec.mjs` for what people say, with answers held back, lost, late and refused. Three faults planted in the arithmetic, and two in the pins' names, are all caught.
+- **The whole browser suite on what this phase ends with (`1b085ac`):** 1,054 passed, 1 skipped as on `main`, none failed. The 24 with item saving switched on are among them, the whole journey too. Headless Chromium, made-up data, mock Google or a stand-in.
 - **Watched** frame by frame in slow motion by day and at night, on both maps, wide and at 390 and 320 px. That is where most of the rough edges showed: words read through each other as one came and one went, and a picture whose last word broke into a second line because it was a 64th of a pixel too narrow.
 - **One of our tests was too strict and one too loose:** a finger that catches the walking card was compared with where the card had been before the finger arrived. It's now compared with where it was at that moment, to 1 px instead of 4.
 - **API cost:** no new request. Fewer on the live map: an edit no longer makes its lines, pins and view again.

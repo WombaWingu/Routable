@@ -1,5 +1,6 @@
 import { test, expect, ITEMS, keptHere } from "./test.mjs";
 import { authKey, fakeSupabase, fakeUser, sessionFor, cantReach } from "./fake-supabase.mjs";
+import { bring, button, frames, oneWay, steps, still, tap, walk } from "./frames.mjs";
 
 // A guest walks the whole thing: no account, no location, no photo.
 async function walkAll(page) {
@@ -123,4 +124,131 @@ test.describe("on a computer", () => {
     await walkAll(page);
     await expect(page.locator(".finish-saved")).toHaveText("Saved in this browser. Still saving to your account…", { timeout: 6000 });
   });
+});
+
+// ---------- how the page comes (docs/research/2026-12-21-motion/specifications.md, M13) ----------
+/** Walks on to the last stop's card. */
+async function onToTheLast(page) {
+  for (;;) {
+    await button(page, "I’m here").click();
+    if (await button(page, "Finish the walk").isVisible()) return still(page);
+    await page.getByRole("button", { name: /^Walk to / }).click();
+  }
+}
+async function toTheLast(page, id) {
+  await walk(page, id);
+  await button(page, "Start walk").click();
+  await onToTheLast(page);
+}
+/** For `frames`: how solid each part of the page is, and how far it stands below the page's top. */
+const parts = () => {
+  const page = document.querySelector(".finish"), top = page?.getBoundingClientRect().top;
+  return !page ? "before" : [".replay-hero", ".finish-head", ".finish-ask", ".finish-facts"].map(part => {
+    const el = page.querySelector(part);
+    return `${part} ${getComputedStyle(el).opacity} at ${Math.round(el.getBoundingClientRect().top - top)}`;
+  }).join(", ");
+};
+
+test("the finish comes up as one page: its words and buttons are on it from the first frame, and nothing on it moves by itself", async ({ page }) => {
+  await toTheLast(page);
+  const seen = steps(await frames(page, parts, () => tap(button(page, "Finish the walk"))));
+  expect(seen).toHaveLength(2); // the stop's card, then all of it
+  expect(seen[1].match(/ 1 at /g)).toHaveLength(4);
+});
+
+test("Done works as soon as the finish shows", async ({ page }) => {
+  await toTheLast(page);
+  const there = await button(page, "Finish the walk").evaluate(async finish => {
+    finish.click();
+    await new Promise(requestAnimationFrame);
+    const done = [...document.querySelectorAll("button")].find(el => el.textContent === "Done"), { x, y, width, height } = done.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2) === done;
+  });
+  expect(there).toBe(true);
+  await tap(button(page, "Done"));
+  await expect(page.locator(".finish")).toHaveCount(0);
+});
+
+/** The walk's drawing, put to every frame of its run: when the line's end touches each stop's circle, when each stop lights, and when all of it is still. */
+const drawing = page => page.locator(".walk-drawing").evaluate(svg => {
+  const runs = svg.getAnimations({ subtree: true }), line = svg.querySelector("path"), dots = [...svg.querySelectorAll("circle")], all = line.getTotalLength();
+  let from = 0;
+  const touch = dots.map(dot => { // where the line first comes nearest to it, the way you walked it, less the circle's own edge
+    const far = i => { const at = line.getPointAtLength(all * i / 4000); return Math.hypot(at.x - dot.cx.baseVal.value, at.y - dot.cy.baseVal.value); };
+    let near = Infinity;
+    for (let i = from; i <= 4000; i++) if (far(i) < near - .3) [near, from] = [far(i), i];
+    return from / 4000 - (dot.r.baseVal.value + parseFloat(getComputedStyle(dot).strokeWidth) / 2) / all;
+  });
+  const reached = [], lit = [];
+  for (let frame = 0; frame < 90; frame++) {
+    for (const run of runs) { run.pause(); run.currentTime = frame * 1000 / 60; }
+    const drawn = 1 - parseFloat(getComputedStyle(line).strokeDashoffset);
+    dots.forEach((dot, i) => {
+      if (drawn > 0 && drawn >= touch[i]) reached[i] ??= frame;
+      if (Number(getComputedStyle(dot).opacity) > 0) lit[i] ??= frame;
+    });
+  }
+  return { reached, lit, ends: Math.max(0, ...runs.map(run => run.effect.getComputedTiming().endTime)), draws: runs.filter(run => run.effect.target === line).length };
+});
+const together = ({ reached, lit }) => {
+  expect(lit).toHaveLength(reached.length);
+  reached.forEach((frame, i) => expect(Math.abs(lit[i] - frame), `stop ${i + 1}: touched at frame ${frame}, lit at ${lit[i]}`).toBeLessThanOrEqual(1));
+};
+for (const [id, how] of [["acorn-street-photo-walk", "a short stretch between two long ones"], ["coolidge-corner-movie-night", "one stretch thirteen times the other"], ["esplanade-sunset-loop", "a line that comes back past itself"]])
+  test(`the walk draws itself, and each stop lights as the line touches it: ${how}`, async ({ page }) => {
+    await toTheLast(page, id);
+    await tap(button(page, "Finish the walk"));
+    const seen = await drawing(page);
+    expect(seen.draws).toBe(1);
+    together(seen);
+    expect(seen.ends).toBeLessThanOrEqual(1160); // then all of it is still
+  });
+
+test("a stop you skipped isn't in the drawing", async ({ page }) => {
+  await walk(page);
+  await button(page, "Start walk").click();
+  await button(page, "Show the card").click();
+  await page.getByRole("button", { name: /^Stops ·/ }).click();
+  await page.getByRole("button", { name: /^Skip / }).click();
+  await onToTheLast(page);
+  await tap(button(page, "Finish the walk"));
+  await expect(page.locator(".finish-line")).toContainText("3 stops");
+  await expect(page.locator(".walk-drawing circle")).toHaveCount(3);
+  const seen = await drawing(page);
+  expect(seen.lit[0], "the line passes where the first stop was on its way to the second").toBeGreaterThan(12);
+  together(seen);
+});
+
+test("with Less motion the drawing is finished when the page comes", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await toTheLast(page);
+  await tap(button(page, "Finish the walk"));
+  await expect(page.locator(".walk-drawing")).toBeVisible();
+  expect(await page.locator(".finish").evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
+const asks = page => page.locator(".finish-ask:not([inert]) > button");
+/** For `frames`: where what's below your favorite stands, and how solid the list and your favorite are. */
+const picking = () => {
+  const solid = name => { const el = document.querySelector(`${name}:not([inert])`); return el ? +getComputedStyle(el).opacity : null; };
+  return { below: Math.round(document.querySelector(".finish-facts").getBoundingClientRect().top), list: solid(".finish-ask"), yours: solid(".finish-favorite") };
+};
+test("your favorite stop takes the list's place where it stands: it fades in, what's below closes up, and the focus goes along", async ({ page }) => {
+  await toTheLast(page);
+  await tap(button(page, "Finish the walk"));
+  await bring(asks(page).nth(1));
+  const seen = await frames(page, picking, () => tap(asks(page).nth(1))), there = seen.filter(frame => frame.yours !== null);
+  expect(there.length).toBeGreaterThan(5);
+  expect(there[0].yours, "it comes in").toBeLessThan(.6);
+  expect(there.at(-1).yours).toBe(1);
+  oneWay(there.map(frame => frame.yours), .01);
+  const below = steps(seen.map(frame => frame.below));
+  oneWay(below);
+  expect(below.length, `what's below goes from ${below[0]} to ${below.at(-1)}, not in one frame`).toBeGreaterThan(4);
+  await expect(button(page, "Change")).toBeFocused();
+  await button(page, "Change").click();
+  await expect(asks(page).nth(1), "back on the stop you had chosen").toBeFocused();
+  await button(page, "Skip").click();
+  await expect(asks(page)).toHaveCount(0);
+  await expect(page.locator("#walk-title")).toBeFocused();
 });

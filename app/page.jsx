@@ -2726,7 +2726,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
                 onClick={() => openDirections({ name: walk.stops[0].name, point: walk.stops[0].point, placeId: walk.stops[0].placeId })}>
                 <Icon name="walk" size={16}/><span><strong>Get directions</strong><small>to {walk.stops[0].name}</small></span>
               </button>}
-            shareSlot={complete && shareButton} onReplay={onReplay}
+            shareSlot={complete && shareButton} onReplay={onReplay} finishSeen={Boolean(carried.complete) && carried.finishId === finishId /* it was up already when you signed in */}
             milestone={complete ? finishMilestone : null} onSeeBoston={() => showPage("profile")}
             fromHere={complete && finishRecord?.walked?.length !== 0 ? walksFromHere((finishRecord?.walked?.at(-1) ?? walk.stops.at(-1))?.point, catalogWalks, { exclude: walk.id, done: completedIds, walked: walk.stops }) : []}
             onOpenWalk={id => openWalk(id, false, null, "from_here")}

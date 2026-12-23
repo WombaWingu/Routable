@@ -103,6 +103,8 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   Why: people save many walks in a row, and a small firework is fun twice. The colour on the map is still there tomorrow.
 - **Me stands still. A map of all you've walked that draws itself at every visit makes a new neighborhood look like any Tuesday.**
 - **A finish is saved before anything moves.** The walk is written first, in the same tap; the card, the drawing and the shared-route count come after. A second tap finds nothing left to finish.
+- **The finish page comes up whole, and one thing on it plays, once: the walk draws itself in `--dur-moment`, and each stop lights as the line touches it.** Only the stops you were at are lit. The words are there from the first frame, and nothing waits for the line. Picking a favorite stop changes only that place on the page: the list gives way to the stop's picture where it stood, and what's below closes up.
+  Why: it used to come in three layers for 1.3 seconds, with the stops lighting on a beat of their own, up to a third of a second after the line had passed.
 - **On phones the map runs under the sheet's rounded corners (`--sheet-tuck`), never up to its edge.** Why: a corner with nothing behind it shows the page's own colour as a dark notch.
 
 ### Journey Replay (`app/journey-replay.jsx`, `lib/replay.mjs`)

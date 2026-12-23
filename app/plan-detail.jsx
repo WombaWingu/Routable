@@ -269,7 +269,7 @@ function ShareButton({ onShare, title, url }) {
 export function PlanDetail({ walkSession = null, walk, when = undefined, now = when, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, record = null, endWords, madeHere, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, likes = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, onSignInAgain, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
   favorite = false, onFavorite, savedWords = "", onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null,
-  milestone = null, onSeeBoston = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, runId = null, keeping = null, onKeepPhotos = null, photoRemoval = null }) {
+  milestone = null, onSeeBoston = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, finishSeen = false, runId = null, keeping = null, onKeepPhotos = null, photoRemoval = null }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
   const label = [theme, walk.area].filter(Boolean).join(" · ");
@@ -437,7 +437,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
     {walking && arrived && <ArrivalCard stop={here} walk={walk} order={here.placeId ? ORDER_LINES[here.placeId] : null}
       here={step} skipped={skipped} total={walk.stops.length}
       hint={firstWalk && step === 0 ? "Drag the card down to see the map. Your favorite stop gets picked at the end." : null}/>}
-    {complete && <FinishCard onReplay={onReplay} savedWhere={savedWhere} onRetrySave={onRetrySave} onSignInAgain={onSignInAgain} record={record} walk={walk} skipped={skipped} shots={walkShots} keeping={keeping} onKeepPhotos={onKeepPhotos} photoRemoval={photoRemoval} stats={stats} pick={pick} onPick={setPick} finds={walkFinds} found={found}
+    {complete && <FinishCard onReplay={onReplay} drawnBefore={finishSeen} savedWhere={savedWhere} onRetrySave={onRetrySave} onSignInAgain={onSignInAgain} record={record} walk={walk} skipped={skipped} shots={walkShots} keeping={keeping} onKeepPhotos={onKeepPhotos} photoRemoval={photoRemoval} stats={stats} pick={pick} onPick={setPick} finds={walkFinds} found={found}
       milestone={milestone} onSeeBoston={onSeeBoston}
       actions={<>
         <div className="finish-actions">{shareSlot}</div>

@@ -8,8 +8,8 @@ import { Component, useEffect, useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "./icons";
 import { RouteSketch } from "./route-list";
-import { sketchRoute } from "../lib/route-sketch.mjs";
-import { viewTransition } from "./motion";
+import { sketchRoute, touches } from "../lib/route-sketch.mjs";
+import { reaches, viewTransition } from "./motion";
 
 // The replay's code, fetched once. Once it's here the page renders the replay straight away (no Suspense round), so the
 // view transition sees the replay in its first frame; a failed fetch is forgotten, so the next tap tries again.
@@ -19,13 +19,15 @@ export const loadReplay = () => loading ??= import("./journey-replay")
   .catch(error => { loading = null; throw error; });
 export const loadedReplay = () => replay;
 
-/** A finished walk's line, drawn once from its first stop to its last (CSS; still under reduced motion). */
-export function WalkDrawing({ walk }) {
+/** A finished walk's line, drawn once from its first stop to its last (CSS; still under reduced motion). Each stop lights as the line
+ *  touches its circle: `--at` is when, in shares of the line's run. `still`: it has been drawn before, so it's simply there. */
+export function WalkDrawing({ walk, still = false }) {
   const sketch = sketchRoute(walk.path, walk.stops ?? [], 200, 22);
   if (!sketch) return null;
-  return <svg className="walk-drawing" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMid meet">
+  const touched = touches(sketch, 5.5 + 1.25); // the circle and half its stroke
+  return <svg className="walk-drawing" data-draws={still ? undefined : ""} viewBox="0 0 200 200" preserveAspectRatio="xMaxYMid meet">
     <path d={sketch.d} pathLength="1"/>
-    {sketch.stops.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="5.5" style={{ "--at": i / Math.max(1, sketch.stops.length - 1) }}/>)}
+    {sketch.stops.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="5.5" style={{ "--at": reaches(touched[i]) }}/>)}
   </svg>;
 }
 
@@ -44,7 +46,7 @@ export class ReplayBoundary extends Component {
 
 // `hero`: the finish card's way in. The walk draws itself once across the dark harbor, its stops lighting as the line
 // reaches them, and the whole picture opens the replay.
-export function ReplayButton({ walk, onReplay, label = "Replay your journey", name = null, hero = false }) {
+export function ReplayButton({ walk, onReplay, label = "Replay your journey", name = null, hero = false, still = false }) {
   const art = useRef(null), described = useId();
   useEffect(() => { loadReplay().catch(() => {}); }, []);
   function open() {
@@ -58,7 +60,7 @@ export function ReplayButton({ walk, onReplay, label = "Replay your journey", na
   // name: which walk, where several buttons share a screen (Profile), as the button's description: in its name it would
   // make the walk's own title link ambiguous to voice control and to anything that finds a button by its words
   if (hero) return <button type="button" className="replay-hero" onClick={open}>
-    <span ref={art} className="replay-hero-art" aria-hidden="true"><WalkDrawing walk={walk}/></span>
+    <span ref={art} className="replay-hero-art" aria-hidden="true"><WalkDrawing walk={walk} still={still}/></span>
     <span className="replay-hero-label"><Icon name="play" size={18}/>{label}</span>
   </button>;
   return <button type="button" className="replay-open" onClick={open} aria-describedby={name ? described : undefined}>

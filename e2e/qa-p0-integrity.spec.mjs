@@ -297,15 +297,20 @@ test.describe("the account's session answers after something was opened", () => 
     await expect.poll(() => stored(page, ACCOUNT_WALK)).toMatchObject({ walkId: "esplanade-sunset-loop", step: 1 });
   });
 
-  test("a walk just finished keeps its finish card", async ({ page }) => {
+  test("a walk just finished keeps its finish card, and isn’t drawn a second time", async ({ page }) => {
     const { app, answer } = await asGuest(page, "/", { profile: yours });
     await page.getByRole("button", { name: /^Harbor Your walk/ }).click();
     await walkToStop2(page);
     await page.getByRole("button", { name: "I’m here" }).click();
+    await page.evaluate(() => { window.drew = 0; addEventListener("animationstart", event => { if (event.target.closest(".walk-drawing path")) window.drew++; }); });
     await page.getByRole("button", { name: "Finish the walk" }).click();
     await expect(app).toHaveAttribute("data-walk", "finished");
+    await expect.poll(() => page.evaluate(() => window.drew)).toBe(1);
     await answer();
     await expect(app).toHaveAttribute("data-walk", "finished");
+    await expect(page.locator(".walk-drawing path")).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.drew)).toBe(1);
   });
 
   async function editEsplanade(page) {

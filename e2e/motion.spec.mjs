@@ -771,6 +771,25 @@ test("the picture of a stop doesn’t fade in again each time its card comes up"
   expect(Math.min(...seen)).toBe(1);
 });
 
+test("a picture of a stop that takes its time fades in over the walk’s drawing once it’s there, not in one frame", async ({ page }) => {
+  await page.route("**/late-photo.svg", async route => {
+    await new Promise(done => setTimeout(done, 900));
+    await route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="teal"/></svg>' });
+  });
+  await onTheWay(page);
+  await page.evaluate(() => { // from here on Google's photos come over a slow network. React sets an image's src as an attribute, then as a property
+    const { set } = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src"), late = src => String(src).startsWith("data:") ? "/late-photo.svg" : src;
+    Object.defineProperty(HTMLImageElement.prototype, "src", { set(src) { set.call(this, late(src)); } });
+    HTMLImageElement.prototype.setAttribute = function (name, value) { Element.prototype.setAttribute.call(this, name, name === "src" ? late(value) : value); };
+  });
+  const seen = await frames(page, () => { const img = document.querySelector(".arrival-photo img"); return img?.complete && img.naturalWidth ? +getComputedStyle(img).opacity : null; }, () => tap(button(page, "I’m here")), 2200);
+  const there = seen.filter(solid => solid !== null);
+  expect(there.length).toBeGreaterThan(10);
+  expect(there[0]).toBeLessThan(.5);
+  expect(there.at(-1)).toBe(1);
+  oneWay(there, .01);
+});
+
 test("a finger that lands on the moving sheet stops it there, with paper under it", async ({ page }) => {
   await onTheWay(page);
   await page.locator(".sheet-handle").evaluate(async el => {

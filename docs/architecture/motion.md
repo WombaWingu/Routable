@@ -138,6 +138,18 @@ What each of these got wrong once:
 - **A place you pick is there at once,** with its number, while Google is still asked where it is (`looking` in `app/page.jsx`: a start without a `point`). It takes the search results' place without a glide. "Looking…" speaks up after 280 ms and keeps the room for the answer, and everything over the walks (add another place, time, budget, mood) stands there from the tap too: it used to come with the answer and push the walks 170 px down. "Recent" used to flash up as the search emptied, just while the page worked out where to go, and the heading landed above the screen's edge.
 - **A change of state in a layout effect draws the page twice, and at once.** React then also runs the effects that were meant for after the first picture. Our own map told itself about an empty line each time the list opened, and the usage line came in together with its status, which a screen reader may then not read. `useThread` runs in a layout effect: say `null` when there's no line.
 
+## A walk you've finished
+
+The walk is written first. Then the card you were holding goes up to the top with the whole finish page on it, and the walk draws itself, once.
+
+| Where | What it does |
+|---|---|
+| `touches(sketch, r)` in `lib/route-sketch.mjs`, `reaches(share)` in `app/motion.js` | How much of the line is there when its end touches each stop's circle, and when that is on the thread's curve. A stop lights then (`--at` on its circle). The curve lands so softly that its last hundredth takes a tenth of a second: a stop at the end that waited for the line's very last bit would light long after the eye had seen it arrive |
+| `FinishCard`'s `drawn` (`app/walk-moments.jsx`) | What is drawn: the line you walked, and only the stops you were at |
+| `finishSeen` in `app/page.jsx`, `still` on `WalkDrawing` | Signing in mounts the page anew, with the same finish card on it. The drawing is simply there then: it has been drawn |
+| `swap(change, chosen)` in `FinishCard` | Picking a favorite stop, changing it, skipping it. What was there fades where it stood (`ghost`), what's below closes up (`slide`), the new comes in where the old was. The focus goes to "Change", back to the stop you had chosen, or to the heading |
+| `StopPhoto`'s `ready` | A photo comes in when it's loaded, never before, and its credit with it. One that fails is no photo |
+
 ## What people say
 
 In a walk's conversation and in the comments on a shared walk, **what you did yourself moves, and what others do is simply there.** Nobody else's words move what you're reading or the box you write in.

@@ -4,13 +4,14 @@
 // on the stretch you're walking (hint cards you check in with a photo).
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import gsap from "gsap";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
 import { KeepPhotos } from "./keep-photos";
 import { pressed } from "./layers";
-import { reducedMotion } from "./motion";
+import { DUR, ghost, move, reducedMotion, slide } from "./motion";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { googlePhotosOn } from "../lib/features.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
@@ -72,21 +73,22 @@ export function HowItWorks({ hasFinds, onStart, onClose, walking = false, canSta
 
 // A stop's Google photo with the credit Google requires; nothing at all when the place has no photo.
 function StopPhoto({ placeId, className, walk = null }) {
-  const [photo, setPhoto] = useState(undefined); // undefined: loading, null: none
+  const [photo, setPhoto] = useState(undefined), [ready, setReady] = useState(false); // undefined: loading, null: none; ready: it can be seen
   useEffect(() => {
     let active = true;
     setPhoto(undefined);
+    setReady(false);
     if (!placeId || !googlePhotosOn) { setPhoto(null); return; }
     fetchPlacePhoto(placeId, 900).then(result => active && setPhoto(result)).catch(() => active && setPhoto(null));
     return () => { active = false; };
   }, [placeId]);
   if (photo === null) return null;
-  return <figure className={`stop-hero ${className} ${photo ? "is-ready" : ""}`} data-sheet-drag>
+  return <figure className={`stop-hero ${className} ${ready ? "is-ready" : ""}`} data-sheet-drag>
     {/* while the photo loads: the walk's own drawing, not a grey box */}
     {walk && <RouteSketch walk={walk}/>}
     {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
-    {photo && <img src={photo.src} alt=""/>}
-    <PhotoCredit author={photo?.author}/>
+    {photo && <img src={photo.src} alt="" onLoad={() => setReady(true)} onError={() => setPhoto(null)}/>}
+    {ready && <PhotoCredit author={photo?.author}/>}
   </figure>;
 }
 
@@ -106,8 +108,6 @@ function StopProgress({ here, total, skipped = [] }) {
   </div>;
 }
 
-// The photo dare for this stretch: who it's for and what to find, then Snap. Photos go on the walk's roll and stay
-// frosted until the finish card, where they develop together. It never blocks the walk.
 // Color cameo: a rare, optional "notice something" on one calm stretch. It arrives once (a short rise from where the
 // photo dare sits, GSAP so the swatch can land a beat after the card); reduced motion gets a plain fade.
 export function ColorCameo({ color, onDismiss }) {
@@ -129,6 +129,8 @@ export function ColorCameo({ color, onDismiss }) {
   </div>;
 }
 
+// The photo dare for this stretch: who it's for and what to find, then Snap. Photos go on the walk's roll, frosted in its
+// little frame until you see them on the finish card. It never blocks the walk.
 export function SnapButton({ prompt = null, dare = null, taken = 0, roll = [], onPhoto }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -182,8 +184,9 @@ export function ArrivalCard({ stop, walk = null, order, here, skipped = [], tota
 }
 
 // The end of a walk, in the order the moment wants: closure (you did it, what it added up to), your favorite moment
-// (or Skip), the roll developing, what it left on your map (one quiet line, only when true), then a quieter "From here"
-// zone in `actions`. Unfound finds never show: only what you found counts. Sharing and Done are in the bar. Time under
+// (or Skip), the roll, what it left on your map (one quiet line, only when true), then a quieter "From here"
+// zone in `actions`. All of it comes up at once, as one page; the walk's drawing is the only thing on it that plays (`drawnBefore`: not even that).
+// Unfound finds never show: only what you found counts. Sharing and Done are in the bar. Time under
 // 3 minutes means the walk was tapped through, so it's left out rather than shown as "1 min". No Google call renders
 // here: the route is the app's own drawing.
 // Where the walk was kept, in plain words: never "saved" for a walk that only lives here. "This phone" only on a phone;
@@ -202,7 +205,7 @@ const SAVED = {
   signed_out: "You’re signed out. Sign in again to save it to your account.",
 };
 
-export function FinishCard({ onReplay = null, record = null, walk, skipped = [], stats, pick, onPick, finds, found, actions, shots = [], milestone = null, onSeeBoston = null, savedWhere = "device", onRetrySave, onSignInAgain, keeping = null, onKeepPhotos = null, photoRemoval = null }) {
+export function FinishCard({ onReplay = null, drawnBefore = false, record = null, walk, skipped = [], stats, pick, onPick, finds, found, actions, shots = [], milestone = null, onSeeBoston = null, savedWhere = "device", onRetrySave, onSignInAgain, keeping = null, onKeepPhotos = null, photoRemoval = null }) {
   const head = useRef(null), hadShots = useRef(false);
   useEffect(() => { // the last photo was deleted: the roll went, and the focus with it
     if (hadShots.current && !shots.length && document.activeElement === document.body) head.current?.focus({ preventScroll: true });
@@ -213,7 +216,7 @@ export function FinishCard({ onReplay = null, record = null, walk, skipped = [],
   const early = endedEarly(record), last = early ? record.walked.at(-1) ?? null : null;
   const beenTo = index => early ? record.visited.includes(index) : !skipped.includes(index); // a stop you didn't reach can't be your favorite
   const seen = walk.stops.filter((_, index) => beenTo(index));
-  const drawn = early ? { ...walk, path: record.path, stops: record.walked } : walk; // only the part you walked
+  const drawn = { ...walk, path: early ? record.path : walk.path, stops: record?.walked ?? walk.stops }; // only the part you walked, and never a stop you skipped
   const title = !early ? `You walked ${walk.title}` : !last ? `You set out on ${walk.title}`
     : `You walked ${/^-?\d+\.\d+\s*,/.test(last.name) ? `in ${walk.area}` : `to ${last.name}`}`; // never coordinates for a name
   const foundShots = finds.filter(find => found[find.id]);
@@ -224,8 +227,16 @@ export function FinishCard({ onReplay = null, record = null, walk, skipped = [],
     early && !last && shots.length > 0 && `${shots.length} ${shots.length === 1 ? "photo" : "photos"}`,
     foundShots.length > 0 && `${foundShots.length} ${foundShots.length === 1 ? "find" : "finds"}`,
   ].filter(Boolean);
+  // The list and your favorite stand in for each other: the one fades where it stood as the other comes in there, and what's below
+  // closes up. The focus goes along, since what you pressed has gone: to Change, or back to the stop you had chosen.
+  function swap(change, chosen = null) {
+    const page = head.current.closest(".finish"), shown = () => page.querySelector(".finish-ask:not([inert]), .finish-favorite:not([inert])");
+    slide([...page.querySelectorAll(".finish-roll, .finish-kept, .finish-facts")], () => { ghost(shown()); flushSync(change); });
+    if (shown()) move(shown(), { opacity: 1 }, { from: { opacity: 0 }, ms: DUR.quick, ease: "ease" });
+    (shown()?.querySelectorAll("button")[Math.max(0, seen.indexOf(chosen))] ?? head.current).focus({ preventScroll: true });
+  }
   return <section className="finish" aria-labelledby="walk-title">
-    {onReplay && <ReplayButton hero walk={drawn} onReplay={onReplay}/>}
+    {onReplay && <ReplayButton hero walk={drawn} still={drawnBefore} onReplay={onReplay}/>}
     <div className="finish-head">
       {!onReplay && <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>}
       <h2 id="walk-title" ref={head} tabIndex={-1} className={title.length > 39 ? "is-long" : ""}>{title}</h2>
@@ -243,16 +254,16 @@ export function FinishCard({ onReplay = null, record = null, walk, skipped = [],
           <StopPhoto key={favorite.name} placeId={favorite.placeId} className="finish-photo"/>
           <div className="finish-favorite-name">
             <p><span>Favorite stop</span><strong className={favorite.name.length > 28 ? "is-long" : ""}>{favorite.name}</strong></p>
-            <button type="button" className="inline-link" onClick={() => onPick(null)}>Change</button>
+            <button type="button" className="inline-link" onClick={() => swap(() => onPick(null), favorite)}>Change</button>
           </div>
         </div>
       : !skipAsk && seen.length > 0 && <div className="finish-ask" role="group" aria-labelledby="finish-ask-title">
           <h3 id="finish-ask-title">Your favorite stop</h3>
-          {walk.stops.map((stop, index) => beenTo(index) && <button key={stop.id ?? stop.name} type="button" onClick={() => onPick(stop.name)}>
+          {walk.stops.map((stop, index) => beenTo(index) && <button key={stop.id ?? stop.name} type="button" onClick={() => swap(() => onPick(stop.name))}>
             <span className="finish-ask-number" aria-hidden="true">{index + 1}</span>
             <span><strong>{stop.name}</strong>{stop.note && <small>{stop.note}</small>}</span>
           </button>)}
-          <button type="button" className="inline-link finish-skip" onClick={() => setSkipAsk(true)}>Skip</button>
+          <button type="button" className="inline-link finish-skip" onClick={() => swap(() => setSkipAsk(true))}>Skip</button>
         </div>}
     {/* the one question first; the roll follows, so picking a favorite never sits below the fold */}
     {shots.length > 0 && <section className="finish-roll" aria-labelledby="roll-title">
