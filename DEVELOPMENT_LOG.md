@@ -24,7 +24,9 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 **The founder said yes to publishing it.** `0a2ec67` pushed to `main` at 02:37:48 UTC on 23 December (22 December in Boston): a plain fast-forward of two commits, Op 99 and the notes about the release before it. Cloudflare built it, and ontheway.one served it from 02:39:30, about 100 seconds later. Version `7e362f0e-7b7b-4462-937c-b89981de43a0`. Before the push, on top of Op 99's results: the Postgres 17 tests, 17 of 17, and every changed line read for keys and personal details.
 
-**What people get:** in the evening, someone who likes history is offered MIT Corridor and Smoot Bridge for tonight. Nothing else in the app changed.
+**What people get:** early in the morning (until about 9) and from about 4:30 to 7:30 pm, someone who likes history is offered MIT Corridor and Smoot Bridge, a walk they can do then. Nothing else in the app changed.
+
+**Correction to Op 99,** found after the push: it looked at 11 am, 3 pm and 7 pm only, so it says evenings, and that the walk only ever stood in for one "for tomorrow". Looked at every half hour from 6 am to midnight on six days, for every company (1,080 history screens): 401 change. What gave way was a mostly-history walk that's only open later (280 times) or an open one with, like this one, some history, such as Chinatown Dessert Run (121 times). **Never a mostly-history walk that's open then.**
 
 **Checked on the real site, as a guest on an iPhone-sized screen, with Google, the database and every other outside address refused (no bill, no made-up people):** the files carry `0.1.0-0a2ec67`; at 7 pm one tap on History puts MIT Corridor and Smoot Bridge first, which the version before didn't have at all; the first screen still asks a stranger, follows a tap, leads the list and is kept for the next visit; Feed, Me, Settings and a walk's page open; `/dev/*`, `/terms` and `/privacy` are 404; 20 of 20 fresh opens, slowest 282 ms; no page errors, no missing files.
 
