@@ -2,7 +2,7 @@
 
 **One function answers "is it open?":** `atArrival(hours, when, plusMin)` in `lib/availability.mjs`. The list, the walk page, Right now, directions and the recommender all read it. Don't compare hours anywhere else.
 
-**One exception, and it's a fault:** the "Open now" on a place suggested on a walk's page comes from `lib/suggest.mjs`, which checks the hours at your arrival. A place that opens in ten minutes, twelve minutes away, says "Open now". That file is generated from another project (`lib/suggest.ts`), so the fix belongs there.
+**One exception, and it's a fault, though only with the recommender switched off:** the "Open now" on a place suggested on a walk's page comes from `lib/suggest.mjs`, which checks the hours at your arrival. A place that opens in ten minutes, twelve minutes away, says "Open now". The fix belongs in that file, which is ours to edit (its header says why).
 
 ```js
 atArrival(hours, when, 25)

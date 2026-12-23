@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 22 December 2026 (Op 100: the founder's check of what the algorithm knows about 38 places is live). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 23 December 2026 (Op 101: a speed fix, built and not live; what's live is Op 100). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -21,7 +21,7 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 
 | Branch | Holds | State |
 |---|---|---|
-| **`feat/personal`** | The founder's algorithm switched on, and a first screen that's visibly yours (Op 97), on top of the candidate | **Live: it is `main`,** since 23 Dec, 01:55 UTC (Op 97, 98), with the founder's check of 38 places since 02:39 (Op 99, 100) |
+| **`feat/personal`** | The founder's algorithm switched on, and a first screen that's visibly yours (Op 97), on top of the candidate | **Live: it is `main`,** since 23 Dec, 01:55 UTC (Op 97, 98), with the founder's check of 38 places since 02:39 (Op 99, 100). **Not live yet:** the list's opening hours worked out faster (Op 101), and notes |
 | `feat/foundation` | Op 87 and the notes about its release | Finished, all of it in `feat/convergence` |
 | **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Live since 23 Dec, 00:52 UTC, and part of `main` (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |

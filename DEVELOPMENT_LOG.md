@@ -16,9 +16,21 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 101.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 102.**
 
 ## Operations
+
+### Op 101 · 2026-12-23 · The list's opening hours are worked out in 1 ms, not 16
+
+**Asked by** the session doing the motion work, which measured it: a date helper was a fifth of the work left after choosing a place.
+
+**Cause:** `bostonClock` (`lib/suggest.mjs`) built a new date formatter each time it was asked what time it is in Boston. One look at the list's 54 walks built 356. **Now** it's built once, when the app loads.
+
+**The file said "generated, do not edit here".** It isn't any more: the only copy of its source we have is from November, without a function the app needs and without the fixes made here since, so building it again would break the app. The header and [temporal-data.md](docs/architecture/temporal-data.md) say so now. That note's known fault ("Open now" said at your arrival) turned out to show only with the recommender switched off, so nobody sees it today; it isn't mended.
+
+**Tests:** a new one that fails on the old code (it builds two) and passes now. Old and new clock give the same answer at all 268,663 moments compared: every 7 minutes for three years, and every second around four clock changes. One look at the list: 16 ms before, 1 ms now, on this Mac at full speed. Unit and database 1004 of 1004, guard rails 7 of 7.
+
+**Not checked:** the browser tests and a production build, which the next release runs anyway; the motion session measures it in the browser. **Cost, privacy, database:** nothing changed. **Not deployed:** on `feat/personal`, waiting for a yes. **Undo:** revert the commit.
 
 ### Op 100 · 2026-12-22 · The founder's check of 38 places is published
 
