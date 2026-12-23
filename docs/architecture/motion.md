@@ -60,7 +60,7 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 28. **What is only a picture any more is never a place for the focus.** What folds away stays on the page for a moment, `inert`, with buttons in it. Whoever looks for "the first button" leaves those out (`ConfirmStep`).
 29. **An element that's used again has no entrance.** `@starting-style` plays only for one that's new, and React keeps the same `<p>` while its words change. A line that has to come in gets a `key` of its own; one whose change a screen reader should hear keeps it.
 30. **React puts some rows into the page anew when their order changes,** and a transition in the stylesheet doesn't run for those. What fades in a row that has moved is faded by script.
-31. **Whoever answers late asks first whether it's still wanted:** Google about a place, the phone about where you are. By then you may have picked something else (`chosenNow` in `app/page.jsx`).
+31. **Whoever answers late asks first whether it's still wanted:** Google about a place, the phone about where you are. By then you may have picked something else (`chosenNow` in `app/page.jsx`). Compare the place's id, not the object: a place Google has found is a new object, and "Near me" once gave way to that without a word.
 
 ## Places on the map
 
@@ -133,7 +133,8 @@ What each of these got wrong once:
 - **A new pin came up whenever it was put on the map,** and one that was out of sight then popped in long after its line. What a new pin does is settled by the change, as a time for each.
 - **A place lost its kind on the way into the editor,** and Longfellow Bridge its bridge, for good once it was saved. `primaryType` goes wherever a stop goes.
 - **Near the end of the page the browser pulls everything down** when a row goes, and only the rows glided. Now all of it does.
-- **A place you pick is there at once,** with its number, while Google is still asked where it is (`looking` in `app/page.jsx`: a start without a `point`). It takes the search results' place without a glide. "Looking…" speaks up after 280 ms and keeps the room for the answer, so nothing jumps when that comes. "Recent" used to flash up as the search emptied, just while the page worked out where to go, and the heading landed above the screen's edge.
+- **A place you pick is there at once,** with its number, while Google is still asked where it is (`looking` in `app/page.jsx`: a start without a `point`). It takes the search results' place without a glide. "Looking…" speaks up after 280 ms and keeps the room for the answer, and everything over the walks (add another place, time, budget, mood) stands there from the tap too: it used to come with the answer and push the walks 170 px down. "Recent" used to flash up as the search emptied, just while the page worked out where to go, and the heading landed above the screen's edge.
+- **A change of state in a layout effect draws the page twice, and at once.** React then also runs the effects that were meant for after the first picture. Our own map told itself about an empty line each time the list opened, and the usage line came in together with its status, which a screen reader may then not read. `useThread` runs in a layout effect: say `null` when there's no line.
 
 ## How it's tested
 

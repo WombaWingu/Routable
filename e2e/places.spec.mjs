@@ -81,15 +81,20 @@ test.describe("a place Google still has to say the whereabouts of", () => {
   const cards = page => page.locator(".start-here .outing-swap > :not([inert]) ul > li > button"); // not the picture of the old ones, on its way out
   const seen = () => ({ title: document.querySelector("#start-here-title")?.textContent ?? "", top: Math.round(document.querySelector("#start-here-title")?.getBoundingClientRect().top ?? 0),
     second: document.querySelector(".anchor-row")?.textContent ?? "", focus: document.activeElement?.id || document.activeElement?.className, cards: document.querySelectorAll(".start-here .outing-swap > :not([inert]) ul > li > button").length,
-    said: Number(getComputedStyle(document.querySelector(".is-looking") ?? document.body).opacity) });
+    said: Number(getComputedStyle(document.querySelector(".is-looking") ?? document.body).opacity),
+    next: document.querySelector(".add-anchor")?.disabled ? "waits" : "ready", dim: Number(getComputedStyle(document.querySelector(".add-anchor") ?? document.body).opacity),
+    round: [".add-anchor", ".outing-pickers", ".outing-swap"].map(name => Math.round(document.querySelector(name)?.getBoundingClientRect().top ?? 0)).join() });
   test.beforeEach(async ({ page }) => { await guest(page); await list(page); });
 
   test("the first: its name and its 1 are there long before the walks are, and don't move when they come", async ({ page }) => {
     const row = await google(page, REVERE, "slow");
     const all = await frames(page, seen, async () => { await row.click(); await page.evaluate(() => { window.__status = document.querySelector(".is-looking"); }); }, 3200), first = all.findIndex(({ title }) => title);
     expect(all[first]).toMatchObject({ title: `1Walks from ${REVERE}`, cards: 0 });
+    expect([all[first].next, all[first].dim], "the next place is asked for once this one is found; a quick answer doesn't make the button flicker").toEqual(["waits", 1]);
+    expect(all.at(-1).next).toBe("ready");
     expect(all.findIndex(({ cards }) => cards) - first, "the walks come much later").toBeGreaterThan(60);
     expect(steps(all.slice(first).map(({ top }) => top)), "it stays where it is").toHaveLength(1);
+    expect(steps(all.slice(first).map(({ round }) => round)), "and so does all that stands over the walks: it's there from the tap").toHaveLength(1);
     expect(all.at(-1)).toMatchObject({ cards: 3, focus: "start-here-title" });
     expect(await page.locator(".start-here [role=status]").first().evaluate(el => el === window.__status), "the same line says it, so a screen reader hears it change").toBe(true);
     await expect(pin(page, 1)).toHaveAccessibleName(`Stop 1: ${REVERE}`);
@@ -132,6 +137,15 @@ test.describe("a place Google still has to say the whereabouts of", () => {
     await expect(button(page, "Start walk")).toBeVisible();
     await page.waitForTimeout(2800);
     await expect(button(page, "Start walk")).toBeVisible();
+  });
+
+  test("Near me while it's looking: your location comes, whoever answers first", async ({ page }) => {
+    await page.evaluate(() => { navigator.geolocation.getCurrentPosition = there => setTimeout(() => there({ coords: { latitude: 42.3641, longitude: -71.0542, accuracy: 10 } }), 3500); });
+    await (await google(page, REVERE, "slow")).click();
+    await expect(page.locator("#start-here-title")).toBeVisible();
+    await button(page, "Near me").click();
+    await expect(cards(page), "Google has answered").toHaveCount(3);
+    await expect(page.locator("#start-here-title")).toHaveText("Walks from your location", { timeout: 6000 });
   });
 
   test("it can't be found: said where you're looking, and you can go on from there", async ({ page }) => {

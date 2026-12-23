@@ -660,11 +660,11 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     .map(place => ({ ...place, id: `google:${place.placeId}`, primaryType: suggestData.places.find(known => known.placeId === place.placeId)?.primaryType })), [view, start, next, suggestData]);
   const swapAnchor = (index, place) => (start?.placeId && index === 0 ? setStart : setNext)(place);
   const fit = useMemo(() => {
-    if (!recommenderOn || !start?.point) return null;
+    if (!recommenderOn || !start) return null;
     const { saved, today } = wanted, chosen = [start.placeId && start, next].filter(place => place?.point);
     return { limits: limitsFrom(chosen, suggestData, setOff, { saved, today: { ...today, minutes: null, budget: null } }), // what holds while a chip is unanswered
-      shut: shutOnArrival(chosen, start, suggestData, setOff, wanted),
-      help: !next && !startRoutes.length ? whatWouldHelp(start, suggestData, setOff, wanted) : null };
+      shut: start.point ? shutOnArrival(chosen, start, suggestData, setOff, wanted) : null,
+      help: start.point && !next && !startRoutes.length ? whatWouldHelp(start, suggestData, setOff, wanted) : null };
   }, [start, next, suggestData, setOff, wanted, startRoutes]);
   // The Near me error belongs to that tap: it goes after a few seconds, or with the next search or tab.
   useEffect(() => {
@@ -690,8 +690,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setStartLocating(true);
     setAfterEvent(null);
     try {
-      const [before] = chosenNow.current, point = location ?? await getLocationOnce();
-      if (chosenNow.current[0] !== before) return; // you've picked a place meanwhile
+      const [before] = chosenNow.current, point = location ?? await getLocationOnce(), [now] = chosenNow.current;
+      if (now !== before && !(now?.placeId && now.placeId === before?.placeId)) return; // you've picked a place meanwhile (the same one, found by now, is none)
       beginAt({ name: "your location", point });
       showAnswer(); // it comes up, not left under the nav
     } catch {

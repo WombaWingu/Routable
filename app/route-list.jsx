@@ -217,7 +217,7 @@ export function StartHere({ start, looking = false, routes, lead = null, note = 
         onRemove={onRemoveNext} label={`Remove ${next.name}`}/>
     </ol>}
     {fit?.shut && <ShutStop shut={fit.shut} onSwap={fit.onSwap}/>}
-    {!next && onAddNext && routes.length > 0 && <button type="button" className="add-anchor" onClick={onAddNext}>
+    {!next && onAddNext && (looking || routes.length > 0) && <button type="button" className="add-anchor" disabled={looking} onClick={onAddNext}>
       <Icon name="plus" size={16}/>Add a place you already know</button>}
     {fit && <OutingPickers today={fit.today} limits={fit.limits} onToday={fit.onToday}/>}
     {fit?.today.budget != null && <p className="outing-note">Costs here are rough figures for each person, so check before you go.</p>}

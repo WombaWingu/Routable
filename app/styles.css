@@ -741,7 +741,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .anchor-text small { color: var(--muted); font-size: var(--text-sm); }
 .keep-going .add-anchor { display: inline-flex; align-items: center; gap: 6px; width: auto; min-height: 44px; margin: 8px 0 4px; padding: 0 14px;
   border: 1px dashed var(--accent-line); border-radius: 12px; background: transparent; color: var(--accent-dark); font-size: var(--text-sm); font-weight: 600; }
-@media (hover: hover) and (pointer: fine) { .keep-going .add-anchor:hover { border-style: solid; background: var(--surface); } }
+@media (hover: hover) and (pointer: fine) { .keep-going .add-anchor:not(:disabled):hover { border-style: solid; background: var(--surface); } }
 .thirds-title { margin: 14px 0 8px; font-size: var(--text-md); }
 .thirds-title:focus, #walk-title:focus, #start-here-title:focus { outline: none; }
 .thirds-title:focus-visible, .what-now h1:focus-visible, .list-title:focus-visible, .sheet-head h2:focus-visible, #walk-title:focus-visible, #start-here-title:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 3px; border-radius: 4px; }
@@ -759,6 +759,8 @@ html:has(.app) { scroll-snap-type: y proximity; }
 /* press feedback, and suggested routes settle in when a start is picked (occasional, so it can move) */
 .keep-going button { transition: var(--press-ease), border-color var(--dur-instant) ease; }
 .keep-going button:disabled:not(.is-building) { opacity: .55; }
+.keep-going button.add-anchor:disabled { cursor: default; transition: var(--press-ease), opacity var(--dur-quick) ease var(--dur-moderate); } /* it dims with "Looking…", not before: mostly the answer is there first */
+@starting-style { .keep-going button.add-anchor:disabled { opacity: 1; } }
 .keep-going button.is-building { border-color: var(--accent-dark); }
 .keep-going .keep-going-error { color: var(--danger); font-weight: 500; }
 /* the suggestions arrive as one group, and a new set takes the old one's place (app/outing.jsx Swap): you're choosing between them */

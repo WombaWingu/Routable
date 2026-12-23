@@ -54,8 +54,8 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   const draft = isDraft(walk) ? walk : null; // the walk you're changing
   const numbered = draft || walk.stops.length ? walk.stops : anchors; // on the list: the places you plan around
   const planned = useMemo(() => draft ?? (numbered === anchors ? { id: "anchors", stops: anchors } : null), [draft, numbered, anchors]);
-  const [thread, setThread] = useState(null); // its line, as it's drawn now
-  useThread(planned, walk, justMade, setThread);
+  const [thread, setThread] = useState(null); // its line, as it's drawn now: null while there's none, or the map would be drawn twice each time the list opens
+  useThread(planned, walk, justMade, now => setThread(now?.line || now?.dashes.length > 1 ? now : null));
   const keys = stopKeys(numbered), keysNow = useRef(null), strung = useRef(null); // its pins: as they are from this commit on, and as they were drawn last
   const real = justMade?.id === walk.id ? justMade : null, joins = useMemo(() => planned || real ? joining(strung.current, keys, real, walk) : null, [planned, real]); // eslint-disable-line react-hooks/exhaustive-deps
   keysNow.current = joins && keys;
