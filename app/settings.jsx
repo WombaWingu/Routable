@@ -87,18 +87,21 @@ function Blocked({ client, onChanged, onClose }) {
   </PageSheet>;
 }
 
-// What Routable has learned: the taste behind "Right now", in words, each part forgettable. Nothing is inferred beyond
-// walks you hearted or did, and nothing here is a profile of you.
-function Learned({ profile, walks, onForgetTaste, onUnhideAll, onClose }) {
-  const detail = useMemo(() => [...tasteDetail(profile, new Map(walks.map(walk => [walk.id, walk])))], [profile, walks]);
+// What ontheway has learned: the taste behind the walks picked for you, in words, each part forgettable. Nothing is
+// inferred beyond walks you hearted or did, and nothing here is a profile of you. learned: tasteFrom's list (lib/for-you.mjs)
+// with the recommender on; without it, the older kinds of walk behind "Right now".
+function Learned({ profile, walks, learned, onForgetTaste, onUnhideAll, onClose }) {
+  const detail = useMemo(() => learned ? learned.map(({ key, label, verb, title }) => ({ key, name: label, verb, title }))
+    : [...tasteDetail(profile, new Map(walks.map(walk => [walk.id, walk])))].map(([key, item]) => ({ key, name: `${key} walks`, verb: item.hearts ? "hearted" : "walked", title: item.example })), [learned, profile, walks]);
   const hidden = profile.taste?.notFor ?? [];
   return <PageSheet title="What ontheway has learned" onClose={onClose}>
-    <p className="page-sheet-lede">From walks you hearted or did. It picks “Right now” walks with it, and nothing else.</p>
-    {detail.length > 0 ? <ul className="learned-list">{detail.map(([category, item]) => <li key={category}>
-      <span><strong>{category} walks</strong><small>Because you {item.hearts ? "hearted" : "walked"} {item.example}</small></span>
-      <button type="button" className="inline-link" onClick={() => onForgetTaste(category)}>Forget this</button>
+    <p className="page-sheet-lede">From walks you hearted or did. {!learned ? "It picks “Right now” walks with it, and nothing else."
+      : likesLine({ likes: profile.preferences?.likes }) ? "You’ve picked what you like yourself, so none of this is used." : "Until you pick what you like yourself, the first two choose your walks."}</p>
+    {detail.length > 0 ? <ul className="learned-list">{detail.map(({ key, name, verb, title }) => <li key={key}>
+      <span><strong>{name}</strong><small>Because you {verb} {title}</small></span>
+      <button type="button" className="inline-link" onClick={() => onForgetTaste(key)}>Forget this</button>
     </li>)}</ul> : <p>Nothing yet.</p>}
-    {hidden.length > 0 && <p className="learned-hidden">Some walks are hidden from Right now.
+    {hidden.length > 0 && <p className="learned-hidden">Some walks are hidden from {learned ? "the ones picked for you" : "Right now"}.
       <button type="button" className="inline-link" onClick={onUnhideAll}>Show them again</button></p>}
   </PageSheet>;
 }
@@ -177,7 +180,7 @@ const Credits = ({ onClose }) => <PageSheet title="Credits" onClose={onClose}>
 </PageSheet>;
 
 export function SettingsPage({ client, email, signedIn, profile, walks, onClose, theme, onTheme, motion, onMotion, onSignOut, photosHere, onExitGuest, savingOuting, sharedCount = null,
-  onOpenFeed, onDownload, onDeleteHistory, savedWhere, onRetrySave, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, onLikes = null, onDeleteAccount = null, buzzOn = null, onBuzz, usageOpen = false, notice = null, keeping = null, onKeepPhotos = null }) {
+  onOpenFeed, onDownload, onDeleteHistory, savedWhere, onRetrySave, onForgetTaste, onUnhideAll, onHowItWorks, onChangedPeople, onLikes = null, learned = null, onDeleteAccount = null, buzzOn = null, onBuzz, usageOpen = false, notice = null, keeping = null, onKeepPhotos = null }) {
   const page = useRef(null), heading = useRef(null), clearButton = useRef(null), noticeLine = useRef(null);
   const [open, setOpen] = useState(null); // password | blocked | learned | photos | location | credits | reports
   const [reports, setReports] = useState(null); // how many are waiting; null for everyone who doesn't look after Community
@@ -282,7 +285,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
     {open === "password" && <Password client={client} onClose={close}/>}
     {open === "blocked" && <Blocked client={client} onClose={close} onChanged={onChangedPeople}/>}
     {open === "likes" && <LikesPage saved={profile.preferences} signedIn={signedIn} onChange={onLikes} onClose={close}/>}
-    {open === "learned" && <Learned {...{ profile, walks, onForgetTaste, onUnhideAll }} onClose={close}/>}
+    {open === "learned" && <Learned {...{ profile, walks, learned, onForgetTaste, onUnhideAll }} onClose={close}/>}
     {open === "photos" && <WalkPhotosPage keeping={keeping} onKeep={onKeepPhotos} onClose={close}/>}
     {open === "location" && <LocationPage onClose={close}/>}
     {open === "reports" && <ReportsPage client={client} onCount={setReports} onClose={close}/>}

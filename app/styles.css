@@ -568,10 +568,10 @@ html:has(.app) { scroll-snap-type: y proximity; }
 }
 
 /* sheet views: walk list and plan detail */
-.list-title { margin: 12px 0 8px; font-size: var(--text-lg); }
+.list-title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; margin: 12px 0 8px; font-size: var(--text-lg); }
 .list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin: 12px 0 8px; }
 .list-head .list-title { margin: 0; }
-.list-title > span { color: var(--muted); font-size: var(--text-md); font-weight: 600; letter-spacing: 0; margin-left: 6px; }
+.list-title > span { color: var(--muted); font-size: var(--text-md); font-weight: 600; letter-spacing: 0; }
 .route-list { margin-top: 0; padding-top: 0; border-top: 0; }
 .back-link { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px -4px; padding: 4px; border: 0; background: none; color: var(--muted); font-weight: 500; font-size: var(--text-sm); }
 .plan-label { color: var(--accent-dark); font-weight: 600; font-size: var(--text-sm); }
@@ -2459,10 +2459,18 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .share-link-row input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--sunk); color: var(--ink); font-size: var(--text-sm); }
 
 /* Find a walk: "Right now", three walks for someone without a plan, side by side and swipeable */
-.right-now { display: grid; gap: 6px; margin-top: 14px; }
+.right-now { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 14px; }
 .right-now-title { margin: 0; color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
-.right-now-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(208px, 72%); gap: 8px; margin: 0 -4px; padding: 2px 4px 6px;
-  list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+/* the recommender on: whose picks these are and why, and the interests that change them where they stand */
+.picked-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.picked-head > div { min-width: 0; }
+.picked-head .list-title { margin: 0; }
+.picked-head p, .picked-none { margin: 2px 0 0; color: var(--muted); font-size: var(--text-md); line-height: 1.35; overflow-wrap: anywhere; }
+.picked-head .inline-link { flex: none; min-height: 44px; padding: 0 4px; font-size: var(--text-md); }
+.right-now .likes-chips.chip-scroll { flex-wrap: nowrap; margin: 0 -18px; padding-inline: 18px; scroll-padding-inline: 18px; }
+.right-now .likes-chips .chip { flex: none; }
+.right-now-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(208px, 72%); gap: 8px; margin: 0 -18px; padding: 2px 18px 6px;
+  list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 18px; scrollbar-width: none; }
 .right-now-list::-webkit-scrollbar { display: none; }
 .right-now-list li { scroll-snap-align: start; }
 .right-now-list button { display: grid; gap: 2px; align-content: start; width: 100%; height: 100%; min-height: 96px; padding: 10px 12px;
@@ -2471,18 +2479,15 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 @media (hover: hover) and (pointer: fine) { .right-now-list button:hover { border-color: var(--accent-line); } }
 .right-now-list small { color: var(--accent-dark); font-size: var(--text-sm); font-weight: 600; }
 .right-now-list strong { font-size: var(--text-md); font-weight: 600; overflow-wrap: anywhere; }
-.right-now-list strong + span { color: var(--muted); font-size: var(--text-sm); }
-/* a picture across the top of each card, edge to edge (the button's padding is 10px 40px 10px 12px) */
-.right-now-list .route-card-media { width: calc(100% + 52px); height: 88px; margin: -10px -40px 6px -12px; border-radius: 13px 13px 0 0; }
+.right-now-list strong ~ span { color: var(--muted); font-size: var(--text-sm); }
+/* a picture across the top of each card, edge to edge; "Not for me" sits on it, so the words below have the whole width */
+.right-now-list .route-card-media { width: calc(100% + 24px); height: 88px; margin: -10px -12px 6px; border-radius: 13px 13px 0 0; }
 .right-now-list .route-card-media .route-sketch { width: 100%; height: 100%; border-radius: 0; }
 
 /* Right now: "Not for me" sits in the card's corner, a 44px target */
 .right-now-list li { position: relative; }
 .right-now-list .right-now-hide { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; align-content: center; width: 44px; height: 44px; min-height: 0;
   padding: 0; border: 0; border-radius: 12px; background: radial-gradient(circle, var(--glass) 15px, transparent 16px); color: var(--ink); } /* 44px to tap, a 32px glass circle so it reads over the photo */
-.right-now-list li > button:first-child { padding-right: 40px; }
-
-
 /* Add to a list */
 .list-sheet-lists { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .list-sheet-lists button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px;

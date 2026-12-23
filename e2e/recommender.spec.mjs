@@ -1,4 +1,4 @@
-// The recommender's surfaces, on the build with NEXT_PUBLIC_RECOMMENDER on ("picks" in playwright.config.mjs): walks from
+// The recommender's surfaces after Near me or Pick a place (the first screen's are in e2e/for-you.spec.mjs): walks from
 // here or from a place, today's choices beside them, what you like, and the honest ways out when nothing fits. The maths is
 // tested in lib/itinerary.test.mjs and lib/itinerary-data.test.mjs; here it's what a person sees and what is kept.
 import AxeBuilder from "@axe-core/playwright";

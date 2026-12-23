@@ -8,7 +8,7 @@ import { Component } from "react";
 import { Icon } from "./icons";
 import { DUR, ghost, move } from "./motion";
 import { PageSheet } from "./page-sheet";
-import { BUDGETS, cleanPreferences, HOURS, INTERESTS, likesLine } from "../lib/outing.mjs";
+import { BUDGETS, cleanPreferences, HOURS, INTERESTS, likesLine, likesSay } from "../lib/outing.mjs";
 
 const hours = minutes => `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}`;
 const costs = budget => budget === 0 ? "Free" : Number.isFinite(budget) ? `Up to $${budget}` : "Any cost";
@@ -55,10 +55,30 @@ export function ShutStop({ shut, onSwap }) {
   </div>;
 }
 
-/** The row under the suggestions. It says what you've picked, or that nothing has been, and opens the page below. */
+const Interests = ({ picked, onPick, className = "", label = "Interests" }) => <div className={`likes-chips ${className}`} role="group" aria-label={label}>{INTERESTS.map(({ key, label }) =>
+  <button key={key} type="button" className="chip" aria-pressed={picked.includes(key)} onClick={() => onPick(picked.includes(key) ? picked.filter(item => item !== key) : [...picked, key])}>{label}</button>)}</div>;
+
+/**
+ * The head of the first screen's three walks: whose they are and why, and the interests that change them where they stand.
+ * saved: what you like, or what your hearts and walks say (withLearned in lib/for-you.mjs). open: the interests are out;
+ * until something is known they always are. A learned like isn't shown as pressed: you didn't press it.
+ */
+export function PickedHead({ saved, open, onPick, onToggle }) {
+  const { likes } = cleanPreferences(saved), known = likes.length > 0, learned = saved?.learned;
+  return <>
+    <div className="picked-head">
+      <div><h2 id="right-now-title" className="list-title">{known ? "Picked for you" : "What do you like?"}</h2>
+        <p role="status">{learned ? `Because you ${learned.verb} ${learned.title}` : known ? `For ${likesSay(likes)}` : "Pick some, and these walks change to fit."}</p></div>
+      {known && <button type="button" className="inline-link" aria-label={open ? undefined : "Change what you like"} onClick={onToggle}>{open ? "Done" : "Change"}</button>}
+    </div>
+    {(open || !known) && <Interests className="chip-scroll" label="What you like" picked={learned ? [] : likes} onPick={onPick}/>}
+  </>;
+}
+
+/** The row under the suggestions. It says what you've picked, what was learned, or that nothing has been, and opens the page below. */
 export function LikesRow({ saved, onOpen }) {
   return <button type="button" className="likes-row" onClick={onOpen}>
-    <Icon name="heart" size={18}/><span><strong>What you like</strong><small>{likesLine(saved) ?? "Nothing picked, so these are a mix"}</small></span><Icon name="chevronRight" size={18}/></button>;
+    <Icon name="heart" size={18}/><span><strong>What you like</strong><small>{saved?.learned ? `Nothing picked, so like ${saved.learned.title}` : likesLine(saved) ?? "Nothing picked, so these are a mix"}</small></span><Icon name="chevronRight" size={18}/></button>;
 }
 
 const Segments = ({ legend, note, value, options, onChange }) => {
@@ -76,8 +96,7 @@ export function LikesPage({ saved, signedIn, onChange, onClose }) {
   const { likes, walking, pace } = cleanPreferences(saved), set = change => onChange({ likes, walking, pace, ...change });
   return <PageSheet title="What you like" onClose={onClose}>
     <p className="page-sheet-lede">Walks picked for you lean toward these. What you don’t pick still turns up.</p>
-    <div className="likes-chips" role="group" aria-label="Interests">{INTERESTS.map(({ key, label }) =>
-      <button key={key} type="button" className="chip" aria-pressed={likes.includes(key)} onClick={() => set({ likes: likes.includes(key) ? likes.filter(item => item !== key) : [...likes, key] })}>{label}</button>)}</div>
+    <Interests picked={likes} onPick={likes => set({ likes })}/>
     <div className="settings-rows">
       <Segments legend="Walking" note={WALKING_NOTE[walking]} value={walking} options={[["short", "Short"], ["usual", "Usual"], ["long", "Long"]]} onChange={walking => set({ walking })}/>
       <Segments legend="Pace" note={PACE_NOTE[pace]} value={pace} options={[["slow", "Slow"], ["usual", "Usual"], ["quick", "Quick"]]} onChange={pace => set({ pace })}/>
