@@ -10,7 +10,7 @@
 |---|---|---|---|---|---|
 | Finished and ended-early walks | Browser, then account | Newest edit per walk; a delete beats an edit | Its page; Delete my walk history | Kept, sent later | Yes, signed in |
 | The walk you're on | Browser only (`routable.walkSession.v1.<owner>`) | This browser | Finishing, or 12 h: then it's kept as ended early | Works | No, on purpose |
-| Hearts, planned days, lists, hidden picks, forgotten tastes, ranking | Browser, then account | Row mode: newest per kind. Item mode: per item, and list members one by one | Where they're shown | Kept, sent later | Yes, signed in |
+| Hearts, planned days, lists, hidden picks, forgotten tastes, ranking. A suggested walk is in no list, so your heart or its day keeps the walk too, among your own (`lib/keep-suggestion.mjs`) | Browser, then account | Row mode: newest per kind. Item mode: per item, and list members one by one | Where they're shown | Kept, sent later | Yes, signed in |
 | What you like (`profile.preferences`: likes, walking, pace, when set) | Browser, then account, as the item `setting:preferences` | Newest `at`. When a guest's walks join an account, the account's own answer stays | What you like › Clear all. **Not** by Delete my walk history: it's a setting, and Settings says it stays | Works | Yes, signed in |
 | Today's time, cost and mood on the suggestions | Nowhere: this page, until it's closed | – | Reloading | Works | No, on purpose: a one-off choice never becomes a preference |
 | Your own and logged walks | Browser and account (`activities`, `activity_stops`) | The account | Delete this walk | Making one works; logging one needs a signal | Yes, signed in |
@@ -37,7 +37,7 @@ A guest has the browser half. Starting, saving and logging also write under a ra
 | 6 | Nothing of one account shows to, is sent by, or is deleted by another account or guest in the same browser. Its copy is set aside before the next person's planner shows anything | `e2e/durability` ("still kept here"), `e2e/accounts`, `e2e/sync.items`, `lib/own-storage`, `supabase/tests/access-matrix` |
 | 7 | A guest's walks stay put if the hand-over to an account fails. Item mode asks first, unless the account is empty: then they're added and it says so. Row mode adds them without asking | `lib/guest-claim`, `e2e/sync.items` |
 | 8 | Delete my walk history removes the server's rows, uploaded files and shares, and a phone that was offline applies it when it's back | `supabase/tests/hardening`, `profile-items`, `e2e/sync.items` |
-| 9 | "Saved" is said only for what's saved where it says | `e2e/save-delete`, `lib/save-outing` |
+| 9 | "Saved" is said only for what's saved where it says | `e2e/save-delete`, `e2e/saved-walk`, `lib/save-outing` |
 | 10 | A full or blocked browser never stops a walk; what's only in memory is said | `lib/roomy-storage`, `e2e/durability` |
 
 ## Why it's this way

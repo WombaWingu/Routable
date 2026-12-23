@@ -1,4 +1,5 @@
 import { test, expect, readable, keptHere } from "./test.mjs";
+import { button, list, plan, still, suggestion, tab, tap } from "./frames.mjs";
 // X1 (re-review 2026-12-19): a walk you saved, your own version or a friend's walk saved for later, can be walked.
 // Start walk leads its bar as on any walk; Delete walk stays one tap away, with its confirm.
 
@@ -472,4 +473,67 @@ for (const nth of [1, 2, 3, 4]) test(`O3: the walks arrive as you open one from 
   await page.keyboard.press("Enter");
   await expect(page.locator("#walk-title[aria-describedby=walk-walked]")).toBeFocused();
   expect(await page.evaluate(() => window.__came)).toBeGreaterThan(0);
+});
+
+// A suggested walk is in no list. Its heart kept only its id: "Saved. It's in Me, under Saved and next", and after a
+// reload there was nothing there.
+test.describe("a suggested walk", () => {
+  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1")));
+  /** Opens the first walk suggested around a place. Its name. */
+  async function open(page) {
+    await list(page);
+    await plan(page, "Mock Museum (no photos)");
+    await tap(suggestion(page));
+    await expect(button(page, "Start walk")).toBeVisible();
+    await still(page);
+    return page.locator("#walk-title").textContent();
+  }
+  /** Me, on a page loaded anew. */
+  async function meAgain(page) {
+    await page.goto("/");
+    await page.locator(".route-card").first().waitFor();
+    await tab(page, "Me").click();
+    return page.getByRole("dialog", { name: "You" });
+  }
+  const heart = page => page.locator(".heart-button").first();
+  const kept = page => keptHere(page).then(({ favorites, plans, customWalks }) => [favorites, plans, customWalks].map(list => list.length));
+
+  test("you save is still in Me after a reload, whole; taken back, it's gone from there and stays on its page", async ({ page }) => {
+    const name = await open(page), stops = await page.locator(".plan-stop strong").allTextContents();
+    expect(stops.length).toBeGreaterThan(1);
+    await heart(page).click();
+    let me = await meAgain(page);
+    await expect(me.locator(".coming-up")).toContainText(name);
+    await me.locator(".coming-up").getByRole("button", { name }).click();
+    await expect(page.locator("#walk-title")).toHaveText(name);
+    await expect(heart(page)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".plan-stop strong")).toHaveText(stops);
+    await heart(page).click();
+    await expect(heart(page)).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#walk-title")).toHaveText(name); // you're still looking at it
+    await expect(button(page, "Start walk")).toBeVisible();
+    me = await meAgain(page);
+    await expect(me).toBeVisible();
+    await expect(me).not.toContainText(name);
+    expect(await kept(page)).toEqual([0, 0, 0]);
+  });
+
+  test("you give a day is still in Me after a reload; the day taken off, it's gone", async ({ page }) => {
+    const name = await open(page);
+    await button(page, "Pick a day").click();
+    await page.locator(".day-chips").first().getByRole("button").nth(1).click(); // the day after today
+    await button(page, "Save the day").click();
+    let me = await meAgain(page);
+    await expect(me.locator(".coming-up")).toContainText(name);
+    await me.locator(".coming-up").getByRole("button", { name }).click();
+    await expect(page.locator("#walk-title")).toHaveText(name);
+    await page.locator(".pick-day-link").click();
+    await button(page, "Clear the day").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator("#walk-title")).toHaveText(name);
+    me = await meAgain(page);
+    await expect(me).toBeVisible();
+    await expect(me).not.toContainText(name);
+    expect(await kept(page)).toEqual([0, 0, 0]);
+  });
 });

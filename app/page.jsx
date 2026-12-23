@@ -31,6 +31,7 @@ import { deleteAccount } from "../lib/account.mjs";
 import { completeSharedRoute, deleteLoggedExcursion } from "../lib/log-excursion.mjs";
 import { walks as fallbackWalks, walkStats } from "./walks";
 import { buildWalkingRoute, googleMapRenders, googleMapsConfigured } from "../lib/google-maps.mjs";
+import { withSuggestion } from "../lib/keep-suggestion.mjs";
 import { legFresh, legKey, legMinutes, legsOf, metersToEnd, navSteps, splitPathAtStops, travelTotal } from "../lib/legs.mjs";
 import { followRoute, startTrack } from "../lib/off-route.mjs";
 import { NavBanner } from "./nav-banner";
@@ -1893,6 +1894,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }
 
   // "Save for later" on a friend's share: a copy in your walks (places and order only); tap again to remove it
+  /** What you keep of a walk: your heart, or a day. A suggested one is kept along with it (lib/keep-suggestion.mjs), and stays open when you let it go. */
+  function keepOf(item, change) {
+    if (item.id.startsWith("preview:")) setPreviewWalk(item);
+    updateProfile(old => withSuggestion(old, change(old), item));
+  }
+
   const savedIds = useMemo(() => new Set(profile.customWalks.map(item => item.id)), [profile.customWalks]);
   function saveForLater(share) {
     const copy = savedCopy(share);
@@ -2699,7 +2706,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             // your walks, which stays if they stop sharing (N3)
             favorite={walk.shareId ? savedIds.has(savedId({ id: walk.shareId })) : favoriteIds.has(walk.id)}
             onFavorite={walk.shareId ? () => saveForLater(linkShare?.id === walk.shareId ? linkShare : friendShares.find(share => share.id === walk.shareId) ?? shareFromWalk(walk))
-              : () => { if (!favoriteIds.has(walk.id)) trackWalk("saved", walk, { what: "favorite", where: "walk" }); updateProfile(old => ({ favorites: toggleFavorite(old.favorites, walk.id),
+              : () => { if (!favoriteIds.has(walk.id)) trackWalk("saved", walk, { what: "favorite", where: "walk" }); keepOf(walk, old => ({ favorites: toggleFavorite(old.favorites, walk.id),
               removed: withTombstone(old.removed, `fav:${walk.id}`, (old.favorites ?? []).includes(walk.id)) })); }}
             // "Saved and next" is for walks you haven't taken (app/your-boston.jsx › ComingUp)
             savedWords={walk.shareId ? "Saved to your walks." : profile.completions.some(item => item.walkId === walk.id) ? "Saved to your favorites." : "Saved. It’s in Me, under Saved and next."}
@@ -2826,9 +2833,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onSave={plan => {
         if (plan.day) trackWalk("plan_saved", allWalks.find(item => item.id === plan.walkId),
           { days_ahead: Math.round((Date.parse(plan.day) - Date.parse(bostonDayKey(new Date()))) / 86_400_000) });
-        updateProfile(old => ({ plans: withPlan(upcoming(old.plans), plan), removed: withTombstone(old.removed, `plan:${plan.walkId}`, false) }));
+        keepOf(allWalks.find(item => item.id === plan.walkId), old => ({ plans: withPlan(upcoming(old.plans), plan), removed: withTombstone(old.removed, `plan:${plan.walkId}`, false) }));
       }}
-      onRemove={walkId => updateProfile(old => ({ plans: withoutPlan(old.plans, walkId), removed: withTombstone(old.removed, `plan:${walkId}`, true) }))}
+      onRemove={walkId => keepOf(allWalks.find(item => item.id === walkId), old => ({ plans: withoutPlan(old.plans, walkId), removed: withTombstone(old.removed, `plan:${walkId}`, true) }))}
       onClose={() => setDaySheetFor(null)}/>}
     {showProfile && <MePage keeping={keeping} photoRemoval={photoRemoval} profile={{ ...profile, name: displayName }} walks={allWalks} onClose={closeProfile}
       avatarPath={userId ? accountAvatarPath : profile.avatarPath ?? null}
