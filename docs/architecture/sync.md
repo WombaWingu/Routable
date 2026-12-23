@@ -8,7 +8,7 @@ Good enough for one person with one phone. Its limits are why it's being replace
 
 ## Prepared: one record per thing (item mode)
 
-Behind `NEXT_PUBLIC_ITEM_SYNC=on` and migration `20261219190000_profile_items`. Full design: `docs/designs/2026-12-19-p0-sync-foundation.md`.
+Behind `NEXT_PUBLIC_ITEM_SYNC=on` and migration `20261219190000_profile_items`. The main browser tests run on it too: `E2E_ITEM_SYNC=on npx playwright test --project=app` (the helpers in `e2e/test.mjs` and `e2e/fake-supabase.mjs` read what's kept on either build). Full design: `docs/designs/2026-12-19-p0-sync-foundation.md`.
 
 ```
 you change something ─► lib/items.mjs      which records changed
@@ -25,7 +25,7 @@ you change something ─► lib/items.mjs      which records changed
 - **Trying again:** after 1, 4, 10, 30, then every 60 seconds, with the signal, and when the app comes to the front. A record the server refuses for good is set aside and named, and never blocks the rest.
 - **Limits per account:** 5,000 things, 10 MB. A person walking daily for ten years stays under both.
 
-**What people see** (`DESIGN.md` has the words): nothing while it works. "Still saving to your account" after 3 seconds, a line when offline or after three failures, and which walks haven't reached the account if they try to sign out. No percentages, no sync screen.
+**What people see** (`DESIGN.md` has the words): nothing while it works. "Still saving to your account" after 3 seconds, a line when offline, and one when the account can't be reached: after three failures, or after one failed read, because supabase-js has asked four times by then (about 7 seconds; about 11 from the finish when a try was already under way). A save is a write, which it asks once, so a busy answer to a save counts as one of the three. Someone who went on without their account while it was slow, and is then refused, is told to sign in again; what they did stays in that account's copy here. Also said: which walks haven't reached the account if they try to sign out. No percentages, no sync screen.
 
 **First open after the switch:** the account's old profile and this browser's are turned into records once (`lib/legacy-import.mjs`), then the browser's old copy goes. The old account row stays readable for 90 days as a backup.
 

@@ -16,9 +16,277 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** is on `feat/recommend` and arrives with that branch. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 88.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 99.**
 
 ## Operations
+
+### Op 99 · 2026-12-22 · The founder checked 38 places, and put one right
+
+**Asked by the founder:** "Make the list", then, after going through it, "yeah it's good".
+
+**Why:** the algorithm can't be better than what it knows about a place, and Claude had written all of that from general knowledge. Nobody had checked a row.
+
+**How:** a private page, outside the app and this repository, with what each place is good for, the minutes and the dollars in plain words. The 40 places people see most came first: counted over 5,180 first screens in the next four weeks, with made-up tastes, those 40 were 84% of the places shown.
+
+**The founder's answers:** 38 of the 40, and 37 were right. **Harvard Bridge is also good for history and architecture;** we had only nature. Boston Tea Party Ships & Museum and Fort Point Channel weren't answered and stay as they were.
+
+**What changed:** in `lib/place-facts.mjs`, Harvard Bridge's history and architecture go from 4 to 7, the least that counts as good for something. The 38 rows carry a ✓, and the top of the file says what a ✓ covers. No rule, no other number, nothing in how the app looks.
+
+**What it does to the picks,** compared screen by screen for each single interest, four weeks at 11 am, 3 pm and 7 pm (1,260 screens): **history in the evening.** On all 45 of its 7 pm screens MIT Corridor and Smoot Bridge comes in, as "Some history · Harvard Bridge". It's a walk for tonight, and what it replaced was each time a walk for tomorrow (the app puts what you can do now first, Op 97). In the daytime history is as it was. Architecture changes on 4 screens of 140, everything else on none. About 82% of the places on the first screen are now ones the founder has checked.
+
+**Tests** (made-up data, mock Google): unit and database 1003 of 1003, guard rails 7 of 7; **every browser test** 820 of 820 in one run (1 skipped, as before). **Production build** passes, and opened as the live site would serve it: no page errors, 20 of 20 fresh opens, and at 7 pm History shows the new walk where ontheway.one doesn't yet. A comparison of the file with all 38 answers finds no difference, and only that one row's numbers changed.
+
+**Not checked:** the other 79 rated places; the numbers under 7 and the kind of place, which the page didn't show; whether a walk is good, which only somebody on it can say. **Cost and privacy:** nothing new is asked of Google, saved or sent. **Database:** nothing changed. **Not deployed:** on `feat/personal`, waiting for a yes. **Undo:** revert the commit.
+
+### Op 98 · 2026-12-22 · The personal first screen is published
+
+**The founder said yes to publishing it.** `9b86b8c` pushed to `main` at 01:54:08 UTC on 23 December (22 December in Boston): a plain fast-forward of three commits. Cloudflare built it, and ontheway.one served it from 01:55:33. Version `ee30b609-3967-43f7-bffc-0c64f9b8268b`. Before the push, on top of Op 97's results: the Postgres 17 tests, 17 of 17, and the list of what goes out, read for keys and personal details.
+
+**What this release sends that the last one didn't:** for people with an account, what they like, inside the profile the app already saves. No new table, no database change, no new kind of Google request.
+
+**Checked on the real site, as a guest on an iPhone-sized screen, with Google, the database and every other outside address refused (no bill, no made-up people):** the files carry `0.1.0-9b86b8c`; a stranger is asked "What do you like?" and nothing claims to know them; one tap on History gives "Picked for you · For history" and three history walks, Food gives three others, the list follows, and it is kept for the next visit; Feed, Me, Settings and a walk's page open; What you like is there, walk photos in the account aren't; `/dev/*`, `/terms` and `/privacy` are 404; 20 of 20 fresh opens, slowest 756 ms; no page errors, no missing files.
+
+**Not checked:** a real iPhone, signing in, Google's own map and photos, whether anyone notices. **Database:** nothing changed. **Undo:** `npx wrangler@4 rollback 5d5a561f-84c4-4a64-9ec7-5b41441490e2`, and revert on `main`; what people said they like stays in their profile, unused. To keep the version and only go back to the older ranking, take `NEXT_PUBLIC_RECOMMENDER=on` out of `.env.production` and push.
+
+### Op 97 · 2026-12-22 · The founder's algorithm picks the first screen, and says so
+
+**Asked by the founder:** "make the algorithm i gave you work for the app so the user actually notices that it's personalized for him".
+
+**What was wrong, measured:** it was built (Op 85), switched off, and used only after Near me or Pick a place. The first screen ranked with an older, simpler rule: a food lover and a stranger got the same first two walks, and nothing said why.
+
+**Now**
+- **The first screen asks "What do you like?"** One tap and the three walks change where they stand. The heading becomes "Picked for you · For history and nature", and each card shows what it has of yours: "Mostly history", then the stops, then the hours. No page to open, nothing to save.
+- **A heart or a finished walk is enough:** "Because you hearted Freedom Trail Lite". Your own pick always beats it, and Settings can forget it.
+- **The same likes lead Near me, adding a stop and Keep going.** The list follows the ones you picked yourself, never a heart.
+- **In the evening the walks are for tomorrow, and say so,** instead of an empty row.
+- `NEXT_PUBLIC_RECOMMENDER=on` in `.env.production`.
+
+**The founder's formula and numbers are untouched** (λ .3, μ .2, γ .5, α .7, and the usual preferences). Ours, around it, and the founder's to refuse: the score is counted per stop, or the longest walk always wins; open now, new to you, mostly yours and good for your company come before the score; and an interest you didn't pick counts a quarter of its usual, not half. About 7 in 10 stops now match what was picked (first walk 8 in 10); with the older weights it was about 5 in 10. That's by our own ratings of the places, **which nobody has checked**.
+
+**Rejected:** a questionnaire at the start (you'd answer before seeing why); a page of interests with Save (Substack, Amazon); a match percentage (it would claim a precision we don't have).
+
+**The independent review** of `c43e05e` found the first tap asked Google for up to four list photos, a heart's lesson credited to the wrong walk when there were two, choices that stayed open after moving on, "Open tomorrow" on walks open now, nothing said about a stop about to close, keyboard focus lost after "Not for me", four interests past the edge with no hint, and a hearted walk recommended back to its owner. All mended, each with a test. **Left:** at 390 by 664 only the tops of the cards show before you scroll, though the heading and the reason do; "Things to do" with short walks can give fewer than three cards; walks forgotten long ago teach nothing and Settings doesn't say why.
+
+**Tests** (made-up data, mock Google): **every browser test** 820 of 820 in one run (1 skipped, as before). Five older tests had the old ranking's words or places written into them and were changed to check the behaviour. **On the beta's setup** (one record per thing), the first screen, recommender, Me and delete tests: 130 of 131; the one read the likes from the old storage place, and passes since it reopens the app instead (14 of 14 on both setups). **Unit and database** 1003 of 1003, guard rails 7 of 7. **Production build** passes, and opened as the live site would serve it: the first screen changes, no page errors, 20 of 20 fresh opens. A tap on an interest answers in 58 to 72 ms on a Mac slowed four times.
+
+**Cost:** choosing asks Google nothing (tested); the limit of 12 card photos per visit holds. **Privacy:** what's learned is worked out on the phone each time and never saved as your choice. **Not checked:** a real iPhone, a real person noticing, the mended code by a second reviewer. **Database:** nothing changed. **Not deployed:** on `feat/personal`, waiting for a yes. Undo: remove the line from `.env.production`, or revert.
+
+### Op 96 · 2026-12-22 · The candidate is published
+
+**The founder said yes to publishing it.** `241a23b` pushed to `main` at 00:50:24 UTC on 23 December (22 December in Boston): a plain fast-forward of 47 commits. Cloudflare built it, and ontheway.one served it from 00:52:45, two and a half minutes later. Version `5d5a561f-84c4-4a64-9ec7-5b41441490e2`.
+
+**Checked on the real site, as a guest on an iPhone-sized screen, with Google, the database and every other outside address refused (no bill, no made-up people):** the files carry `0.1.0-241a23b`; Welcome, Map with 54 walks, Feed, Me, Settings and a walk's page open; walk photos in the account and What you like aren't offered; `/dev/*`, `/terms` and `/privacy` are 404; 20 of 20 fresh opens, slowest 468 ms; no page errors, no missing files.
+
+**Not checked:** a real iPhone, signing in, Google's own map. **Database:** nothing changed. **Undo:** `npx wrangler@4 rollback ee15a3b2-77e4-48e0-9678-287d8e248433`, and revert on `main`; nothing saved is lost.
+
+### Op 95 · 2026-12-22 · A deleted walk takes its photos with it
+
+**Reported by the founder, trying the app:** take pictures on a walk, finish it, delete the walk, and the pictures are still under Photographs.
+
+**Cause: a rule, not an accident.** Photos taken on the way stayed when their walk went, and the question said so ("Photos taken on the way stay in Your Boston"). Only photos kept in the account went with it, and that switch is off. Live, those leftovers can't be deleted one by one either. The rule protected photos that exist once; it also kept what someone had asked to be rid of.
+
+**Now:** a walk you took is deleted with the photos from that time through it, in every setup, and the question says it plainly: "Photos taken on the way are deleted too. This can't be undone." It happens in the one place every delete goes through (`runDelete`, `app/page.jsx`), after the server has agreed.
+
+**What stays, on purpose:** another time through the same walk keeps its photos; so does the walk you're on. A find stays, because it belongs to the city. Deleting a walk you *saved* still leaves the times you walked it, with their photos. A delete that fails takes nothing.
+
+**Rejected:** clearing the photos of walks deleted earlier, or on another device. Those people were told the photos stay, or weren't told anything, and it's the only copy. In the candidate each can be deleted by itself (open it, **Delete photo**).
+
+**Tests** (made-up data, mock Google): written first, and 4 failed on the old code. An older test caught a mistake in the first version of the mend: photos from before walks had an id of their own would have stayed. **Every browser test:** 806 of 807 in one run. The one still looked for the old words of the question; put right, it passes. The app's code is the same in both runs. **On the beta's setup:** the delete, photo, walk, finish, replay and Me tests, 198 of 198. **Unit and database** 989 of 989, guard rails 7 of 7, **Postgres 17** 17 of 17.
+
+**Privacy:** better: what's deleted is gone from the phone. **Cost:** none. **Not checked:** a real iPhone. **Not deployed:** ontheway.one still leaves the photos behind until the candidate is published. Undo: revert the commit.
+
+### Op 94 · 2026-12-22 · The first real backup, restored and compared
+
+**Asked:** "Start the backup" (decision 1 of the founder's memo).
+
+**What happened.** The founder typed the password and ran `backup.mjs save` against production. It only reads. **Production DB, read-only:** 34 tables, 569 rows, taken 2026-12-23 00:19:55 UTC (22 December, 19:19 in Boston); restored into Postgres 17 on this Mac, every row the same. Then `rehearse` on that copy, which never touches the server: 14 of 14 lines `ok`. The four waiting database changes apply in 8 to 22 ms each and change nobody's rows; the import, the switch, going back and going forward again lose nothing.
+
+**Its limit:** one account has a saved profile today, so the import has met real data once. The made-up people cover the rest.
+
+**Changed:** only the guide. This Mac reaches the database directly, so looking up the pooler's address isn't needed; the whole thing is one line, and it says that nothing shows while you type (two tries were closed at the silent prompt).
+
+**Privacy:** the file is in the founder's home folder, readable only by them, outside the project. It holds emails and password hashes. It is one moment, not a routine: a new one is needed on the day of each database change.
+
+**Not done:** putting rows back into production, a new project rebuilt from the file, photo files. Nothing deployed, no database change. Undo: delete the file.
+
+### Op 93 · 2026-12-22 · The independent review, and the main tests on the beta's own setup
+
+**Asked** (the convergence brief, §13 and §14): somebody who hadn't built it reviews the candidate as if meeting it for the first time; verified critical and high findings are fixed; then the whole regression on the final code.
+
+**The review** (`routable-critical-reviewer`, on `6235bac`) found eight things. Two high, three medium, three low. Each was checked before anything was changed. One doesn't happen: the extra photos after "Clear starting point" are of two other places, whose cards come into view further down. We looked at which places were asked for, not only how many; a page asks for a place once.
+
+| What a person would have met | Cause | Now |
+|---|---|---|
+| Two places chosen, one search or another tab, and the choice was gone | The start of a walk was cleared whenever the list changed | Kept until you take it off, also when you add a place from its card |
+| The card says open when you'd arrive, the walk's page says closed | The page counted from the plain route, the card from the recommender's own timetable | One timetable, carried on the walk. A test compares them over more than 300 walks |
+| Closing times missing after starting from a saved walk | Saved walks don't carry hours | Added from our own places when the walk opens |
+| "Walks from here" offered the walk just finished | It only knew the walk's id | Left out when half or more of the stops are the same |
+| The founder's memo left out choices we made around the formula | – | Decisions 1, 3, 11 and 16 rewritten |
+
+**The other high finding: the beta's setup was barely tested.** The main browser tests ran only on the way of saving that's live. They now run on both: `E2E_ITEM_SYNC=on`. Specs ask `keptHere(page)` what this browser keeps, and the made-up server speaks both languages and refuses a visitor without a session, as the real one does. Five faults came out:
+
+| What a person would have met, with item saving on | Cause | Now |
+|---|---|---|
+| Account slow to answer, "See the walks", and their own walks weren't there | Without an answered session they were treated as a guest | Their own copy opens; what they do waits here for the account |
+| A walk's address opened while the account answers "busy": "Opening…" for 20 seconds and more | Only no network counted as out of reach at once | A busy answer to a read has been asked four times already, and counts too |
+| "Saving…" stuck where "Still saving" should come after 3 seconds, if the device's clock jumps | Two readings of the clock were compared | A timer says it |
+| A full browser forgot who was signed in | The sign-in couldn't be written | The other things give up room for it |
+| A guest deleted their history, was told so, and the walks stayed on screen until a reload | Without an account nobody told the page | The page hears it at once |
+
+**Also joined:** `feat/motion` to `96cb629`. A friend's walk and a neighborhood open out of their picture, and four faults that are live today are mended on the branch, among them the focus and the keyboard's ring on an iPhone.
+
+**The recheck** (on `01b2f93`): nothing serious left. Two more, both mended with a test first:
+
+| | Cause | Now |
+|---|---|---|
+| Went on without a slow account, took a walk, and then the account said no: nothing was said, and after a reload the walk seemed gone (it was waiting in the account's copy) | Only someone who had been let in was told their session ended | The finish card says to sign in again, and so does Welcome. The live version has this fault too |
+| "Couldn't reach your account yet" took 22 seconds with item saving on, 9.5 without | It waited for three rounds of four tries | One round counts: about 11 seconds from the finish |
+
+**A last look** (on `e2d8560`): nothing serious. It caught one small fault that the second mend above had brought in: a single busy answer to a save showed "Couldn't reach your account yet" for a second, then "Saved". Only reads are asked four times; a save is asked once, and now counts as once (test first). It also took back its point about photos asked for twice.
+
+**Known, and left:** when an account's session never answers at all and you go on without it, the finish card says "Still saving to your account" for as long as the page is open. The walk is safe in the browser, and a reload says what's true.
+
+**What the tests ask differently on the two builds.** No line is asked less of the live build. On the beta's: how often the app asks the account for news is "between n and n + 3", not exactly n, because there it also asks when something here changed; and where the live build must send its copy again after a reload, the beta's must send nothing. "Can't reach the account" is a busy server there, not a dropped line: a dropped line has its own words, tested in `lib/sync.test.mjs` and `e2e/sync.items.spec.mjs`.
+
+**An open fault, closed:** the Feed's Back "129 px off" (Op 90) was the test, not the app. In every failing try the page was at the same place when the tap arrived and after Back; the test had noted it earlier, before Playwright scrolled once more to reach the button. Noted at the tap: 30 of 30 under the load that failed 7 of 30.
+
+**Tests and real results.** Browser with mock Google and a made-up account server; databases on this Mac.
+
+| Suite | Commit | Result |
+|---|---|---|
+| Every browser test, live way of saving | `22a928e` | 804 of 805, 9.9 minutes. The one: `recommender.spec` "pays for no photo twice" |
+| The app's browser tests, item saving and recommender on | `22a928e` | 677 of 677, 8.3 minutes |
+| Unit and database; the team's guard rails | `10ef221` | 989 of 989; 7 of 7 |
+| Postgres 17 | `22a928e` | 17 of 17 |
+| Recommender, map and item projects again | `10ef221` | 51 of 51 |
+
+The photo test counted look-ups, and a photo loads when its card comes near the screen, so the number followed how fast the test tapped (4 or 7). At five speeds, asked and different were the same number: no place is asked for twice. The made-up Google now notes which places it's asked for and the test reads that: 40 of 40 under load, and it fails with the app's memory for photos taken out.
+
+**Skipped:** none. Two tests can skip themselves and didn't: one in `qa-analytics-round3` when a card isn't in plain view, one in `lib/analytics.test.mjs` when a real Supabase is configured.
+
+**Speed and size** (this Mac, slowed to act like a phone; middle of three): first visit until the walks are there 2.9 s live, 3.0 s with the switches off, 3.1 s with them on; Near me 0.06, 0.06 and 0.10 s. First download 449 KB live, 474 KB now.
+
+**Not done:** a real phone, live Google, the real Supabase, two people planning with the recommender in a browser, a screen reader. Not pushed, not deployed. Undo: `git revert` of the commits named here; nothing outside this branch changed.
+
+### Op 92 · 2026-12-22 · What only showed with everything switched on
+
+**Asked** (the convergence brief, §13): "detect failures between independently developed systems", and keep every existing assertion.
+
+**How:** the whole browser suite on the last merge (`72aec2e`): 759 of 766. Then the main tests once more with item saving and the recommender on: 549 passed, 118 failed. Nearly all of those read the old storage or need an account that has the old table, so they can't pass there; the ones that weren't plainly that were read one by one.
+
+**Found and fixed. None is in the live app:**
+
+| What a person would have met | Cause | With |
+|---|---|---|
+| Ended a walk before its first stop, and the message with Resume was under the page | The focus went back to a button and pulled the page up over the map | The motion merge |
+| Deleted a walk by keyboard, and the focus was on the whole sheet, not on the list's heading | The motion merge gave the sheet the focus wherever there's no walk title | The motion merge |
+| A past walk moved to its own page and the focus was lost | The focus moved a frame later, sometimes a frame too early | Timing |
+| Reloaded in the middle of a walk, and the page covered the map | A redraw in between used up the page's place before the page was there | Item saving |
+| No room in the browser: made some, pressed Try again, still "isn't kept yet". Closed the tab: walk gone | Try again asked only the account; for a guest it did nothing | Item saving |
+| Opened the address of a walk that isn't there, with the account out of reach: "Opening your walk link…" for good | With nothing waiting to go up, "can't be reached" was never said | Item saving |
+| Tapped Near me, and saw the choices but only the edge of the first walk | The new choices push it under the tabs. Usage data would have counted no suggestions either | The recommender |
+
+**Tests:** 4 new browser tests and 2 on the real database functions; Resume's test now also checks the page stays put. One test changed how it measures, not what it asks: "nothing is sent before the line has been on screen for a second" was timed from outside, and on a busy computer the test itself was a second late. It is timed inside the page now.
+
+**The outing's requests, counted** (one phone, made-up data): 6 directions, 16 photos and 14 free look-ups with Google by the finish, about 15 cents, the same before and after the motion merge. 128 requests to the account's server, a third of them the walk planned with a friend. Five seconds of standing still: none.
+
+**Unit and database:** 983 of 983, 7 of 7, Postgres 17 17 of 17.
+
+### Op 91 · 2026-12-22 · A backup that has been restored, and the release rehearsed on it
+
+**Asked** (the convergence brief, §6 and §10): production recovery with exact commands, "Do not assume that exporting data is equivalent to having a verified restorable backup", and a decision package for everything only the founder can approve.
+
+**Found:** the backup command in our release guide could never have worked here. Supabase's `db dump` needs Docker, which this Mac doesn't have, and `--remote` isn't one of its options. Nobody had run it.
+
+**What changed:** `supabase/pg17/backup.mjs`. It reads the whole database in one moment, writes a private file, restores it into a real Postgres 17 on this Mac, and compares every table. `rehearse` then runs the whole waiting release on that copy: the four database changes, every account's import through the app's own code, the switch, going back, and going forward again. `put-back` returns rows that are gone, never touches one that's there, counts first, and refuses half a restore. The founder runs it: it needs the database password.
+
+**Rejected:** installing Docker for one command; a plain export with nothing to say it can be restored; bringing back rows automatically, because some were deleted on purpose.
+
+**Tests and real results:** Postgres 17, 17 of 17 (6 new, made-up people): every row the same after restoring, a changed row and a missing row noticed, a damaged file refused, a server ahead of this checkout refused, counters never go backwards, and the rehearsal says no when one account has something too big to bring over. **Production, read-only:** all 29 of our tables have exactly the shape our files make, and the 27 applied changes are the same. That look also found a column type only Supabase has, on which the first real restore would have failed; fixed, with a test.
+
+**Not done:** the first real run, which needs the password. A new project rebuilt from the file. Photo files aren't in it, or in any Supabase backup.
+
+**Decisions for the founder:** 16, each with what it costs, how to check it and how to go back: [docs/memos/2026-12-22-founder-decisions.md](docs/memos/2026-12-22-founder-decisions.md). The two old pictures in the register are now known: one walk photo and one profile picture still have the name the phone gave them.
+
+### Op 90 · 2026-12-22 · One outing, tested end to end with every beta switch on
+
+**Asked** (the convergence brief, §13): follow one person from the first question to the last delete, across everything that was built apart, and then with every step interrupted. The point is the faults between the pieces, not in them.
+
+**What changed:** `e2e/whole-journey.items.spec.mjs`, two journeys over the real migrations. The first walks the brief's 23 steps: a guest's likes, a suggested walk, a change, an account, a second device, a friend's suggestion, a lost location, a photo with no signal, a reload, a skipped stop, the finish, Your Boston, the replay, sharing, taking it back, and a delete that stays deleted on a device that was away. The second does it badly: double taps, reloads mid-walk, a sign-up that fails, late answers, a delete with no signal. The suite's "items" build now has all three switches on, as the beta would. `e2e/social-db.mjs` can now start as a guest who signs up.
+
+**Found by them, and fixed:**
+
+- **With item saving on, the app forgot a guest.** Someone who came by a walk link, started walking and reloaded got Welcome, with no sign of their walk. "Have you been here?" looked only for the old storage key. The same question decided whether someone whose session had run out is told so. Production isn't affected: it still uses the old key. The day item saving went on, it would have been. Three tests (`e2e/coming-back.items.spec.mjs`), all failing before.
+- **A double tap on Start walk also said "I'm here".** The new button appears under the same thumb. It now takes no tap for its first 350 ms (CSS, so keys and screen readers aren't held up). This one is in production today.
+- **A walk named after its ends kept the old name** when a friend's place became the last stop. Such a name now follows the walk; a typed one never changes (`lib/walk-name.mjs`). A changed suggestion is no longer called "your version": there's no other one.
+- A walk planned with friends lost what we know about each stop: every line read "A stop on your custom walk."
+- With no signal, the map key covered the message saying so.
+
+**Looked like a fault and wasn't:** the walk seeming to vanish after Resume (the picture was of the test's second device), and one walk saved twice (two clicks in the same instant from a script; a real double tap saves one).
+
+**Not covered:** Google's own map, Supabase's own sign-in and storage, a real phone. **Not deployed.**
+
+### Op 89 · 2026-12-22 · Walk photos can be kept in the account (switched off)
+
+**Asked** (the convergence brief, §7): photos taken on a walk live only in the browser that took them. Map every kind of picture, say what's lost, and build lasting storage, without ever sending a private photo nobody agreed to.
+
+**Decided:** the person is asked once per account, after their first walk with photos. Until a yes, nothing is sent. The exact spot is never sent. Turning it off deletes the account's copies and leaves each browser its own. **Rejected:** on by default with a notice; asking at sign-up, before there's a photo to care about; a list of uploads kept in the browser (it can be lost or get out of step, so the queue is worked out from what's here and what isn't there); a progress percentage.
+
+**What changed:** `lib/kept-photos.mjs` (the queue), `app/keep-photos.jsx` (the question on the finish card), Settings › Walk photos, "Delete photo" in the photo viewer (works today too, for photos in this browser), and the unapplied migration `20261222130000_journey_photos`: a walk's photos go with the walk, a photo's file goes with its record, 3,000 files a person. Needs item sync. The full picture, with costs: [photos.md](docs/architecture/photos.md).
+
+**Found by the tests, and fixed before anyone met them:**
+
+- A photo deleted in the moment after its file landed, before the account had heard of it, left the file behind for good. So did deleting its walk, or turning keeping off. Now the file goes in all three.
+- A queue still running at sign-out could have shown the last person's photos to the next one in that browser.
+- One photo that couldn't be read held up all the others.
+- "Cancel" in the viewer's delete question was white on white by day. axe can't judge text over a picture, so a test compares the colours.
+
+**Tests and real results** (automated, made-up data): unit 680 of 680, database 299 of 299, Postgres 17 11 of 11, guard rails 7 of 7; the 17 new database tests also in production's order. Seven deliberate breaks of the photo code: all caught, one only after a test was added for it. Browser, five new journeys: asked once and nothing sent before the yes, no hidden place in what's sent, seen on a second device, deleted there and gone here; taken offline, reloaded, resumed; not now, then on and off in Settings; sign-out; a walk deleted. All pass. Looked at in light at 390 px and dark at 320 px.
+
+**Privacy:** the draft policy has the new paragraph, marked as not live. **Cost:** inside the free gigabyte for ten testers for over a year; no Google request. **Not checked:** Supabase's real storage, a real phone's camera, two real devices. No backup covers photo files, on any plan.
+
+**Not deployed.** Undo: leave the switch off.
+
+### Op 88 · 2026-12-22 · One branch for everything, and the recommender finished (still switched off)
+
+**Asked:** the founder's convergence brief: bring the separate branches together so the app "feels designed together", finish the recommendation work on the founder's own mathematics, and leave a closed-beta candidate. Nothing pushed, merged to `main` or applied to production.
+
+**What was joined, on `feat/convergence` from `1f41155`:**
+
+| Stream | Commit | Conflicts | Kept from both sides |
+|---|---|---|---|
+| The recommender (`feat/recommend`) | `3edca53` | `app/page.jsx`, `lib/features.mjs`, the log and the register | Its ranking and its switch; the foundation's opening hours and saving |
+| Motion, phase 0 | `40954e0` | None | |
+| Motion, first part of phase 1 | `3938a88` | None | One press for every control, the recommender's new ones too |
+
+- `compass` and `feat/lobbies` hold early versions of things that are live: not merged. Item sync, usage data and the catalogue limits were in the foundation already, each behind its own switch or an unapplied database change.
+- `place_facts` was a migration in `feat/recommend`. It is a proposal now (`supabase/proposed/`): the app reads the same facts from a file, so no release waits for it.
+
+**The recommender:**
+
+- **The founder's formula is unchanged:** what you like, how well stops go together, less the walking; and for the second and third walk, less what they share with the first. The weights are the same and a test pins them. What's new is what goes in.
+- **Four ways to start:** nothing chosen, one place, two or more places, or a walk of yours. Places you chose always stay, in your order.
+- **What you like** (ten kinds, how far, how brisk) is asked only after the first three walks are on screen, can be skipped, and can be changed in Settings. A kind you leave alone is halved, never treated as a dislike.
+- **Today's choices** (time, budget, company, mood) are separate and don't change what you like. Time, budget and walking are limits. If nothing fits, the app says which limit to loosen and by how much.
+- **Opening hours** count at the minute you'd reach each stop. Unknown hours are said to be unknown. A closed stop gets a reason and one that's open.
+- **Three walks that differ:** they share at most one stop you didn't choose.
+- **Rejected:** a learning model (no data to learn from); showing the score; "for you" percentages.
+
+**Found on the way, and fixed:**
+
+- On the app's own map, picking a place set off up to 8 nearby searches ($0.26 at list price). That map is used in tests and when Google's fails. The live map never searches by itself, and a test now holds it to that.
+- The same map opened close enough to look for places before the walks had arrived, so a slow start cost the same 8 searches. A busy test machine showed it. Now it opens further out. The fault is older than this branch.
+- Suggestion cards drew the wrong picture for some stops (a lighthouse for a ballpark).
+
+**Tests and real results** (all automated, mock Google, made-up data): unit 672 of 672, database 282 of 282, Postgres 17 11 of 11, guard rails 7 of 7. Browser, the files this touches: 126 of 129 in one run on a very busy machine. Two of the three were the 8 searches above; the third, a flick timed in milliseconds, missed its speed there. After the fix, those three and the other cost tests: 8 of 8. Whole suite on the merge commits: 638 of 638 on `40954e0`; on `3938a88` 667 passed and 2 failed, both 10 of 10 when repeated.
+
+**An intermittent fault, open:** `social.spec.mjs:35` (Back returns to your place in the Feed) fails 3 times in 24 on a very busy machine, always 129 px off.
+
+**Privacy:** what you like is a setting. It stays in this browser for a guest and goes to your own account once you sign in; "Delete my walk history" keeps it, deleting the account removes it. The privacy draft says so. **Cost:** no new Google request. **Accessibility:** no A or AA faults by axe at 320 and 390 px, day and night; every control at least 42 px.
+
+**Not checked:** a real phone, live Google, whether anyone finds the suggestions useful. The facts behind them (how long to stay, what it costs, how lively) are drafted by Claude and nobody has checked them against the places.
+
+**Class:** developed, on `feat/convergence`. Not deployed, not observed in the real world, not proven valuable. **Undo:** nothing to undo in production; the switch is `NEXT_PUBLIC_RECOMMENDER`.
 
 ### Op (feat/motion, phase 1) · 2026-12-22 · Every touch answers (under way)
 
@@ -49,6 +317,8 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 - **A leg is framed once.** The map used to jump three times on every leg: when the directions came, when the turns grew by a line, and on an iPhone a second later, when "Use compass" joined them. Now there is room for all of that from the start, and the map moves only if something covers part of the stretch. An iPhone that has said "ask me first" isn't given a second to answer again on the next leg.
 - **End asks without moving your thumb.** The question comes out from behind the buttons and goes back there. "End" stays in its place, dimmed: when it left, "I'm here" grew into it, and a second tap meant for End arrived there.
 - **Live today and mended here with the card:** up to 230 px of bare ground between the map and a card on its way down; another zoom at every fold; "Overview" half under the turns and "Location is off…" over the stops while the card is up; a stop's photo and your last snap coming in again each time the card did; a stop whose photo doesn't exist made its name jump 170 px.
+- **The places you plan around (Op 97's first screen) are the walk's own pins.** In the live app, as its code reads, they are pictures you can't tap, and the map goes back to them whenever a card closes or the list comes back. Now a tap opens the place, the one you chose last wears the ring, and the map goes to a place once, as you choose it, unless you can see it already. Whatever else you do with them leaves the map where it is, and they stay the same pins when they become a walk.
+- **Two rare faults that only the whole suite met.** On a slow phone a script error as our own map went while you were walking, with nothing to see; and a past walk opened from Me by keyboard in the very moment the walks arrive could leave the focus nowhere. Both came from a frame that falls between two pieces of React's work, and the tests now force that frame.
 - **For the walking card:** 30 tests more in `e2e/motion.spec.mjs`, 4 in `e2e/live-map.spec.mjs` with the stand-in for Google, 6 for the shared arithmetic; written first and seen to fail, but for the few that guard what was already right. Slowed four times, its 14 movements miss no frame and a tap costs at most 11 ms of script. Watched frame by frame in slow motion by day, at night, small and with Less motion, and in the iPhone simulator, which showed what Chromium didn't: Safari moves a clip a frame or two late, so for two frames the question lay over the buttons. **Not seen:** a finger on a real phone, Google's own map under the card.
 - **For the place card:** 49 tests in `e2e/place-card.spec.mjs` on our own map and 27 more in `e2e/live-map.spec.mjs` with a stand-in for Google, written first and seen to fail. Watched frame by frame in slow motion by day, at night and with Less motion, and in the iPhone simulator. **Not seen:** a real phone, Google's own map with the new pins, a screen reader.
 - **The helper** (`move`, `ghost`, `release`, `drawn`, `reaches`) is in `app/motion.js` for what follows, with the lengths 100 (under a finger) and 420 (a stretch walked). `FlipList` can hold several lists.
@@ -167,8 +437,6 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ### Op 86 · 2026-12-21 · What you have open stays open when the account's session answers late (live)
 
-(Op 85 is the walk recommender, on `feat/recommend`.)
-
 **Asked:** find out why Settings sometimes closes just after the page loads, and fix the cause. Seen as test N3 failing now and then. Then "Keep those too": an open walk and an edit as well as the pages.
 
 - **Cause:** `AuthGate` can show the app as a guest before a stored account's session has answered. When it answers, the app starts over as the account, so nothing of a guest's mixes with it, and whichever page was open closed. With the answer held for 1.5 seconds, Settings closed every time.
@@ -186,6 +454,24 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 - **On the live site:** Settings, an open walk, a walk in progress and an edit each stayed open through a late answer, with no app errors. A made-up account in a test browser, with accounts, usage data and Google blocked, so nothing reached the project and nothing was billed.
 - **Not checked:** a real phone on a weak signal; a real account; saving on the live site.
 - **Class:** deployed. Not observed in the real world, not proven valuable.
+
+### Op 85 · 2026-12-21 · The founder's walk recommender on `feat/recommend` (developed, switched off)
+
+(Op 83 and 84, the release hardening and its release, are on `feat/hardening`. This branch starts from its `6fe0696`.)
+
+**Asked:** put the founder's recommendation algorithm in the app without changing its maths unasked, map its inputs to what we have, make it fast, test it, and document every change.
+
+- **Built:** `lib/itinerary.mjs` (the algorithm, all its numbers in `DEFAULTS`), `lib/itinerary-data.mjs` (the app's places in, cards out), `NEXT_PUBLIC_RECOMMENDER` (off) for "Walks from here", and `scripts/recommend-report.mjs`. The mapping, every change and its effect: [`docs/designs/2026-12-21-itinerary-recommender.md`](docs/designs/2026-12-21-itinerary-recommender.md).
+- **Fast and exact:** the same picks as trying every order, in 600 random towns and on up to 16 real places. 3 to 13 ms a start on the real catalogue, on a Mac.
+- **Missing data:** what each place is like, what it costs and how long people stay. It runs on one placeholder row per kind, four of the six guessed. 53 of 125 places have no kind it knows.
+- **Proposed, not applied:** `20261222050000_place_facts`, our own numbers for each place. Nothing reads it yet.
+- **Decided 21 Dec: "Count it".** The walk to the first stop now counts in the score, the time limit and the walking limit. Its median fell from 29 to 11 minutes (7 with today's engine), and no suggestion runs past 120 minutes.
+- **Before it goes on:** the Near me card doesn't show the walk to the first stop (up to 37 minutes for a first pick), and the numbers are placeholders. The open questions for the founder are in the document, section 6.
+- **R3, R4, R5, R12:** none is closed by this. Google's hours, types and prices still can't be stored; `place_facts` would be a way out.
+- **Tests (mocked):** `npm test` 828/828 (41 new), hook guards 7/7, the browser suite with the switch off 516 of 517 (N3 in `e2e/analytics.spec.mjs` fails now and then: 12 of 45 on `6fe0696` too, without this work), with it on 2/2, production build passes.
+- **Production:** read only (column names, row counts, applied migrations). No live Google, no push, no deploy.
+- **Not checked:** a phone, real people, an independent review.
+- **Class:** developed. Not deployed, not observed in the real world, not proven valuable.
 
 ### Op 84 · 2026-12-21 · The hardened version goes live
 

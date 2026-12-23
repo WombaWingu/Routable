@@ -2,10 +2,11 @@
 
 // A photo, opened from its thumbnail: it grows out of the thumbnail's place and goes back to it, so it never loses where
 // it belongs. Swipe down, tap beside it, Escape or Back closes; left and right move through a roll.
-// photos: [{ src, alt, credit? }]. The opener passes the element that was pressed, so the picture knows where to grow from.
+// photos: [{ src, alt, credit?, remove? }]; remove: { text, run } on a photo of your own, which can be deleted from here. The opener passes the element that was pressed, so the picture knows where to grow from.
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ConfirmStep } from "./confirm-step";
 import { Icon } from "./icons";
 import { closers, useLayer } from "./layers";
 import { DUR, EASE, reducedMotion, swiped } from "./motion";
@@ -22,15 +23,16 @@ const fit = img => { if (img.naturalHeight) img.style.setProperty("--ratio", img
 const REST = { transform: "none", clipPath: "inset(0px 0px round 0px)" };
 
 export function PhotoViewer({ photos, start = 0, thumbs, onClose }) {
-  const dialog = useRef(null), picture = useRef(null), closing = useRef(false);
-  const [index, setIndex] = useState(start), [leaving, setLeaving] = useState(false);
-  const many = photos.length > 1, photo = photos[index];
+  const dialog = useRef(null), picture = useRef(null), closing = useRef(false), bin = useRef(null);
+  const [at, setIndex] = useState(start), [leaving, setLeaving] = useState(false);
+  const [asking, setAsking] = useState(false), [gone, setGone] = useState(false);
+  const index = Math.min(at, photos.length - 1), many = photos.length > 1, photo = photos[index]; // one fewer after a delete
   const thumbBox = i => { // the thumbnail, if it's still on screen to go back to
     const box = thumbs?.()[i]?.getBoundingClientRect();
     return box?.width && box.bottom > 0 && box.top < window.innerHeight ? box : null;
   };
 
-  useLayer(close, !leaving);
+  useLayer(() => close(), !leaving);
   useEffect(() => {
     dialog.current.showModal();
     const el = picture.current, thumb = thumbBox(start);
@@ -45,7 +47,7 @@ export function PhotoViewer({ photos, start = 0, thumbs, onClose }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Closing never waits on anything but its own short way back; a second Escape in that time does nothing more.
-  function close() {
+  function close(then) {
     if (closing.current) return;
     closing.current = true;
     setLeaving(true);
@@ -56,9 +58,15 @@ export function PhotoViewer({ photos, start = 0, thumbs, onClose }) {
       ? el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.exit, fill: "forwards" })
       : el.animate([{ ...REST, transform: now }, towards(thumb, el.getBoundingClientRect())], { duration: DUR.base, easing: EASE.out, fill: "forwards" });
     if (swiped()) back.finish();
-    back.finished.catch(() => {}).then(() => { dialog.current?.close(); onClose(index); }); // closed first: the page under it can't take focus until then
+    back.finished.catch(() => {}).then(() => { dialog.current?.close(); onClose(index); if (typeof then === "function") then(); }); // closed first: the page under it can't take focus until then
   }
-  const step = by => setIndex(i => Math.min(photos.length - 1, Math.max(0, i + by)));
+  const step = by => { setAsking(false); setGone(false); setIndex(Math.min(photos.length - 1, Math.max(0, index + by))); };
+  function remove() {
+    setAsking(false);
+    if (!many) return close(photo.remove.run); // the last one: back where it was, then it goes
+    setGone(true);
+    photo.remove.run();
+  }
 
   function drag(event) {
     if (!event.isPrimary || closing.current) return;
@@ -83,17 +91,21 @@ export function PhotoViewer({ photos, start = 0, thumbs, onClose }) {
   }
 
   return createPortal(<dialog ref={dialog} className="photo-viewer" aria-label={photo.alt || "Photo"}
-    {...closers(close, leaving)} onKeyDownCapture={event => { if (event.key === "ArrowRight") step(1); if (event.key === "ArrowLeft") step(-1); }}
+    {...closers(() => close(), leaving)} onKeyDownCapture={event => { if (asking) return; if (event.key === "ArrowRight") step(1); if (event.key === "ArrowLeft") step(-1); }}
     onClick={event => { event.stopPropagation(); if (event.target === dialog.current || event.target.classList.contains("photo-viewer-stage")) close(); }}>
     <div className="photo-viewer-stage">
       <img ref={picture} src={photo.src} alt={photo.alt ?? ""} draggable={false} onLoad={event => fit(event.currentTarget)} onPointerDown={drag}/>
     </div>
     <div className="photo-viewer-bar">
+      {photo.remove && <button type="button" ref={bin} aria-label="Delete photo" aria-expanded={asking} onClick={() => setAsking(true)}><Icon name="trash" size={20}/></button>}
       {many && <button type="button" aria-label="Previous photo" disabled={index === 0} onClick={() => step(-1)}><Icon name="arrowLeft" size={20}/></button>}
       {many && <button type="button" aria-label="Next photo" disabled={index === photos.length - 1} onClick={() => step(1)}><Icon name="arrow" size={20}/></button>}
       <button type="button" aria-label="Close photo" data-close="" onClick={close}><Icon name="close" size={20}/></button>
     </div>
-    <p className="sr-only" role="status">{photo.alt}</p>
+    {asking && <div className="photo-viewer-ask">
+      <ConfirmStep text={photo.remove.text} action="Delete photo" home={bin} onCancel={() => setAsking(false)} onConfirm={remove}/>
+    </div>}
+    <p className="sr-only" role="status">{gone ? "Photo deleted. " : ""}{photo.alt}</p>
   </dialog>, document.body); // out of the list it came from, whose thumbnail styles aren't its own
 }
 

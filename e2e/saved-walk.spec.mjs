@@ -1,4 +1,4 @@
-import { test, expect, readable } from "./test.mjs";
+import { test, expect, readable, keptHere } from "./test.mjs";
 // X1 (re-review 2026-12-19): a walk you saved, your own version or a friend's walk saved for later, can be walked.
 // Start walk leads its bar as on any walk; Delete walk stays one tap away, with its confirm.
 
@@ -165,7 +165,7 @@ for (const [what, { done, customWalks }] of Object.entries(past)) {
     await page.getByRole("button", { name: "Remove from your history" }).click();
     await page.getByRole("button", { name: /^Remove$/ }).click();
     await expect(page.getByRole("dialog", { name: "You" })).toBeVisible(); // pass 5: back on Profile, where it was opened
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+    const stored = await keptHere(page);
     expect(stored.completions).toEqual([]);
     expect(stored.customWalks.map(walk => walk.id)).toEqual(customWalks.map(walk => walk.id)); // the walk itself stays
   });
@@ -224,7 +224,7 @@ test("a past walk says when you walked it; its confirm names that day; Remove la
   await expect(line).toBeVisible();
   await expect(line).toBeFocused();
   await expect(profile.getByRole("button", { name: "Esplanade Sunset Loop" })).toHaveCount(1); // Dec 5 stays
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+  const stored = await keptHere(page);
   expect(stored.completions.map(item => item.id)).toEqual(["done-05"]);
 });
 
@@ -274,7 +274,7 @@ test("M2: a past walk whose walk no longer exists opens from its record, and can
   await page.getByRole("button", { name: "Remove from your history" }).click();
   await page.getByRole("button", { name: /^Remove$/ }).click();
   await expect(page.getByRole("dialog", { name: "You" }).getByRole("status").filter({ hasText: "Removed your Dec 12 walk from your history." })).toBeVisible();
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")));
+  const stored = await keptHere(page);
   expect(stored.completions).toEqual([]);
   expect(stored.removed).toContain("done-gone");
 });
@@ -323,7 +323,7 @@ test("B2: opened before the walks have loaded, a past walk moves to its own page
   await page.getByRole("button", { name: "Remove from your history" }).click();
   await page.getByRole("button", { name: /^Remove$/ }).click();
   await expect(page.getByRole("dialog", { name: "You" })).toBeVisible(); // still the walk Profile opened
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.map(item => item.id))).toEqual(["done-ft-05"]);
+  expect(await keptHere(page).then(profile => profile.completions.map(item => item.id))).toEqual(["done-ft-05"]);
 });
 
 // B3 (review of pass 5): the map behind that view zoomed to where you walked and drew the nearby catalogue walks there.
@@ -439,4 +439,37 @@ for (const [what, walk, done] of [
   await expect(heading).toBeInViewport();
   await page.keyboard.press("Tab"); // and the walk's page carries on from there
   expect(await page.evaluate(() => document.querySelector("#sheet").contains(document.activeElement))).toBe(true);
+});
+// The page of a past walk makes way for the walk's own page once the walks are here. Should they come in the same moment as
+// you open it, on a busy phone, the frame that gives the heading the focus may fall anywhere between React's pieces of work.
+for (const nth of [1, 2, 3, 4]) test(`O3: the walks arrive as you open one from Profile, and the next frame comes after React's work no. ${nth}: the focus is on the heading that stays`, async ({ page }) => {
+  await seed(page, { completions: [twice[0]], customWalks: [] });
+  await page.addInitScript(nth => {
+    const get = window.fetch, frame = window.requestAnimationFrame, heard = Object.getOwnPropertyDescriptor(MessagePort.prototype, "onmessage");
+    let late = null, left = nth;
+    window.fetch = async (url, init) => {
+      const answer = await get(url, init);
+      if (String(url).includes("routes.json")) { await answer.clone().text(); await new Promise(go => { window.__walksCome = () => { late = []; go(); }; }); }
+      return answer;
+    };
+    window.requestAnimationFrame = then => late ? late.push(then) : frame(then);
+    Object.defineProperty(MessagePort.prototype, "onmessage", { ...heard, set(work) { heard.set.call(this, event => { // React takes its work from a message to itself
+      work(event);
+      if (!late || --left) return;
+      const due = late;
+      late = null;
+      window.__came = due.length;
+      for (const then of due) then(performance.now());
+    }); } });
+  }, nth);
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
+  const card = page.getByRole("dialog", { name: "You" }).getByRole("button", { name: twice[0].title });
+  await card.focus();
+  await page.waitForFunction(() => window.__walksCome);
+  await page.evaluate(() => addEventListener("click", () => window.__walksCome(), { once: true, capture: true }));
+  await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 6 }); // so that each piece of work is a message of its own
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#walk-title[aria-describedby=walk-walked]")).toBeFocused();
+  expect(await page.evaluate(() => window.__came)).toBeGreaterThan(0);
 });

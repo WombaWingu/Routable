@@ -119,7 +119,7 @@ const enrol = code => db.query(`insert into analytics.pilot_testers (code, joine
   const left = (await q(`select count(*)::int n from public.analytics_events where user_id = $1`, [A]))[0].n;
   ok("F28: after forget_my_analytics(install), another device's queued events from before the delete are ignored (decision 12)",
     late.ignored === 2 && late.inserted === 0 && left === 0, JSON.stringify({ late, left }));
-  const solo = await boot({ except: "_profile_items.sql" });
+  const solo = await boot({ except: ["_profile_items.sql", "_journey_photos.sql"] });
   const soloLog = await actor(solo)("00000000-0000-4000-8000-00000000000a", `select public.log_events($1::jsonb) j`, [JSON.stringify([ev("feed_opened", {}, today)])])
     .then(r => r.rows[0].j, e => ({ error: e.message }));
   ok("F28/O5: the analytics migration works without the profile_items one (log_events for a signed-in user)", soloLog.inserted === 1, JSON.stringify(soloLog));

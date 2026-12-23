@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { test, expect } from "./test.mjs";
-import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { test, expect, ITEMS } from "./test.mjs";
+import { authKey, cantReach, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 // QA for fix/p0-integrity (2026-12-19), mocked only: WCAG 2.1 A/AA (axe) and the keyboard path on the surfaces this
 // branch changed, light and dark. The map canvas is third-party tiles, not ours: excluded, as in a11y.spec.mjs.
 
@@ -67,7 +67,7 @@ const surfaces = {
   "finish, account unreachable": async (page, scan) => {
     test.setTimeout(60_000);
     await signIn(page);
-    await page.route(/\/rest\/v1\//, route => route.abort("internetdisconnected"));
+    await page.route(/\/rest\/v1\//, cantReach);
     await walkAll(page);
     const finishedAt = Date.now();
     const saved = page.locator(".finish-saved");
@@ -75,9 +75,9 @@ const surfaces = {
     expect(Date.now() - finishedAt, "the still-saving line by about 3 s").toBeLessThan(4000);
     await expect(saved.getByRole("button")).toHaveCount(0);
     await scan();
-    await expect(saved).toHaveText("Saved on this phone. Couldn’t reach your account yet.Try again", { timeout: 12_000 });
+    await expect(saved).toHaveText("Saved on this phone. Couldn’t reach your account yet.Try again", { timeout: ITEMS ? 15_000 : 12_000 });
     const failedAfter = Date.now() - finishedAt;
-    expect(failedAfter, "the failure once the tries are spent, about 9.5 s").toBeGreaterThan(8000);
+    expect(failedAfter, "the failure once the tries are spent, about 9.5 s (one record each: about 11 s)").toBeGreaterThan(ITEMS ? 6000 : 8000);
     await expect(saved.getByRole("button", { name: "Try again" })).toBeVisible();
   },
   "Log page, a HEIC refused": async page => {

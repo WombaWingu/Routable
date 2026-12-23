@@ -111,6 +111,67 @@ test("setting off and arriving never throw the map out or take its height", asyn
   }
 });
 
+test("a place you pick is framed on the live map without a billed search around it", async ({ page }) => {
+  await ready(page, "/");
+  const nearby = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("routable.googleCalls.v2") ?? "null")?.counts?.nearby ?? 0);
+  const before = await nearby();
+  await button(page, "Pick a place").click();
+  await page.getByPlaceholder("Where are you now?").fill("Old North Church");
+  await page.locator(".place-results button").first().click();
+  await expect(page.getByRole("heading", { name: "Walks from Old North Church" })).toBeVisible();
+  await page.waitForTimeout(1800); // longer than the map waits before it searches (SETTLE_MS)
+  expect(await nearby()).toBe(before);
+});
+
+test("the places you plan around are pins to tap; the map goes to one as you choose it, and to nothing else you do with them", async ({ page }) => {
+  await ready(page, "/");
+  const pick = async (ask, name) => {
+    await bring(button(page, ask));
+    await tap(button(page, ask));
+    await page.locator("input[type=search]").first().fill(name);
+    const row = page.locator(".place-results button", { hasText: name }).first();
+    await expect(row).toBeVisible({ timeout: 10000 });
+    await bring(row);
+    await tap(row);
+    await still(page);
+  };
+  const second = "Add a place you already know", inSight = async n => { // clear of the top bar and of the list at rest
+    const { x, y, width, height } = await pin(page, n).boundingBox(), map = await page.locator(".map-panel").boundingBox();
+    for (const [at, low, high] of [[x + width / 2, 24, 366], [y + height / 2 - map.y, 60, map.height - 40]]) { expect(at, `stop ${n}`).toBeGreaterThan(low); expect(at, `stop ${n}`).toBeLessThan(high); }
+  };
+  const zoom = () => page.evaluate(() => window.__map.live.getZoom()), remove = async name => { await bring(button(page, name)); await tap(button(page, name)); await still(page); };
+  await pick("Pick a place", "Old North Church"); // while you type, the map shows the walks that go there
+  await expect(pin(page, 1)).toHaveAttribute("aria-pressed", "true");
+  expect(await zoom()).toBeGreaterThanOrEqual(15);
+  await inSight(1);
+  await camera(page);
+  await pick(second, "Modern Pastry"); // round the corner: you can see it already
+  await expect(pin(page, 2)).toHaveAttribute("aria-pressed", "true");
+  await expect(pin(page, 1)).toHaveAttribute("aria-pressed", "false");
+  expect(await camera(page)).toEqual([]);
+  await remove("Remove Modern Pastry");
+  await expect(pin(page, 2)).toHaveCount(0);
+  expect(await camera(page)).toEqual([]);
+  await pick(second, "Boston Public Library"); // a mile and a half away; the walks that go there don't come first
+  expect((await camera(page)).map(call => call.split(" ")[0])).toEqual(["fitBounds"]);
+  await inSight(1);
+  await inSight(2);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await still(page);
+  await tap(pin(page, 1));
+  await up(page);
+  await expect(title(page)).toHaveText("Old North Church");
+  expect(await page.locator(".map-panel .pin").count()).toBe(2);
+  await tap(button(page, "Close place"));
+  await expect(card(page)).toHaveCount(0);
+  await remove("Clear starting point");
+  await expect(page.locator(".map-panel .pin")).toHaveCount(0);
+  await page.evaluate(() => window.__map.live.setZoom(13));
+  await pick("Pick a place", "Mock Corner Café"); // no walk of ours goes there
+  expect(await zoom()).toBe(16);
+  await inSight(1);
+});
+
 const filters = async page => { await bring(button(page, "Filters")); await tap(button(page, "Filters")); await expect(page.locator("#filter-panel")).toBeVisible(); await still(page); };
 const chip = (page, name) => page.locator("#filter-panel .chip", { hasText: name });
 test("choosing filters leaves the camera alone, and so does Show, when what's left can be seen", async ({ page }) => {

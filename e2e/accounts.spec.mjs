@@ -1,4 +1,4 @@
-import { test, expect } from "./test.mjs";
+import { test, expect, ITEMS } from "./test.mjs";
 import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 // What happens to an open walk, an edit and what's kept here when the account's session changes under the app
 // (docs/architecture/auth-lifecycle.md): it ends by itself, it can't be reached, it's ended in another tab, someone else signs in.
@@ -72,6 +72,31 @@ test("with no walk on, it says you were signed out, and why nothing is lost", as
   await runsOut(page);
   await expect(page.getByText(ENDED)).toBeVisible();
   await expect(page.getByLabel("Email")).toBeVisible();
+});
+
+test("going on without an account that's slow to answer, and then it says no: you're told, and the walk is there once you sign in again", async ({ page }) => {
+  test.setTimeout(60_000);
+  const sb = await account(page);
+  await page.evaluate(key => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), expires_at: 1 })), authKey);
+  let answer;
+  const held = new Promise(resolve => { answer = resolve; });
+  await page.route(/\/auth\/v1\/token/, async route => { await held; return route.fallback(); });
+  await page.goto("/");
+  await button(page, "See the walks").click({ timeout: 10_000 });
+  await walkOn(page);
+  await finish(page);
+  const card = page.locator(".finish");
+  await expect(card.locator(".finish-saved")).toContainText(ITEMS ? "Saved on this phone" : "Saved, and only this browser can open it");
+  sb.flags.sessionOver = true;
+  answer();
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), authKey)).toBeNull();
+  await expect(button(page, "Done")).toBeVisible(); // the card stays until it's closed
+  if (ITEMS) await expect(card.getByText("You’re signed out. Sign in again to save it to your account.")).toBeVisible();
+  await button(page, "Done").click();
+  await expect(page.getByText(ENDED)).toBeVisible();
+  sb.flags.sessionOver = false;
+  await signBackIn(page);
+  await expect.poll(() => kept(sb), { timeout: 8000 }).toEqual([WALK]);
 });
 
 test("a session that can't be refreshed without a signal is still yours: nothing closes", async ({ page }) => {
@@ -154,4 +179,15 @@ test("one account's edit never opens for the next", async ({ page }) => {
   await expect(page.getByText("My loop")).toHaveCount(0);
   await expect(page.locator('input[value="My loop"]')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain("My loop");
+});
+
+test("a browser with no room left still knows who's signed in", async ({ page }) => {
+  await account(page);
+  await page.addInitScript(() => { // full: what's there can be written over, nothing new fits
+    const put = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) { if (this === localStorage && this.getItem(key) === null) throw new DOMException("full", "QuotaExceededError"); return put.call(this, key, value); };
+  });
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByText("Me", { exact: true }).click();
+  await expect(page.getByText("Pat", { exact: true }).first()).toBeVisible();
 });

@@ -3,14 +3,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Logo, Opening, openingDrawn } from "./logo";
 import { WelcomeScene } from "./welcome-scene";
-import { hasStoredProfile, storedOwner } from "../lib/profile-store.mjs";
+import { hasAccountCopy, hasStoredProfile } from "../lib/profile-store.mjs";
 import { friendlyAuthError } from "../lib/auth-errors.mjs";
 import { normalUsername, usernameAvailable } from "../lib/social.mjs";
 import { shareIdFromSearch, walkIdFromSearch } from "../lib/share-link.mjs";
 import { analytics } from "../lib/analytics.mjs";
 import { itemSyncOn } from "../lib/features.mjs";
 import { keepGuestSession } from "../lib/guest-claim.mjs";
-import { keepEdit, openEdit } from "../lib/own-storage.mjs";
+import { keepEdit, openEdit, sessionHere } from "../lib/own-storage.mjs";
 import { useAppOpen } from "./usage";
 
 const guestKey = "routable-guest-mode";
@@ -63,6 +63,9 @@ export function AuthGate({ children }) {
     setSessionEnded(false);
     setFarewell("You’ve been signed out. Sign in again and your walks are where you left them.");
     setWelcomeMode("signin");
+    guestPreference(false); // gone on without it while it was slow to answer: Welcome says what's happened, too
+    setGuestConfirmed(false);
+    setGuestName(null);
     setUser(null);
   }
   // back after 30 minutes away is a new app open (analytics spec §3, review S1): recorded like the page load's below
@@ -75,6 +78,7 @@ export function AuthGate({ children }) {
     let active = true;
     let subscription;
     const choice = guestPreference();
+    let held = sessionHere(); // the account whose session hasn't answered yet; a refused one is gone from the browser by the time we hear
     // A shared walk link (?walk=) goes straight to the walk; signing in can wait until someone wants to save.
     const query = new URLSearchParams(window.location.search);
     const sharedWalk = query.has("walk") || query.has("share");
@@ -123,12 +127,15 @@ export function AuthGate({ children }) {
           answeredFor.current = account?.id ?? "guest";
           if (usedBy.current.has(answeredFor.current)) loadLink.current = null; // the planner that opened it stays
         }
-        // (at load, only the copy of an account's walks still kept here says there was one)
-        if (!account && event === "SIGNED_OUT" && (accountOpen.current || (guestPreference() === "0" && storedOwner()))) {
+        // (at load, only the copy of an account's walks still kept here says there was one; or that someone went on without it)
+        const waitedFor = guestPreference() === "1" && held;
+        held = null;
+        if (!account && event === "SIGNED_OUT" && (accountOpen.current || waitedFor || (guestPreference() === "0" && hasAccountCopy()))) {
           const asked = Date.now() - Number(readLeft()) < 60_000; // here, or in another tab
           if (!asked && walkOn.current) { setSessionEnded(true); return; }
           if (!asked) { sessionOver(); setReady(true); return; }
           accountOpen.current = null;
+          if (waitedFor) { guestPreference(false); setGuestConfirmed(false); }
           keepEdit(null); // signed out in another tab: nothing of the account stays in this one
         }
         if (account) {

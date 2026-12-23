@@ -17,8 +17,7 @@ import { RoutePicture } from "./your-map";
 import { ComingUp, Photographs, YourBoston } from "./your-boston";
 import { FINDS } from "../lib/walk-content.mjs";
 import { endedAs, endedEarly, factsOf } from "../lib/walk-record.mjs";
-import { loadFound } from "../lib/finds.mjs";
-import { loadWalkPhotos } from "../lib/stop-photos.mjs";
+import { usePhotos } from "./use-photos";
 import { canReplay } from "../lib/replay.mjs";
 import { sharedWith } from "../lib/social.mjs";
 import { ReplayButton } from "./replay-button";
@@ -59,9 +58,8 @@ const badgeDay = iso => new Date(iso).toLocaleDateString("en-US", { timeZone: "A
 
 // Badges: only the ones you've earned, each a stamp with its day; tap one for what earned it. No locked ones, no count.
 function Badges({ completions }) {
-  const [found, setFound] = useState({});
+  const { found } = usePhotos();
   const [open, setOpen] = useState(null);
-  useEffect(() => setFound(loadFound()), []);
   const badges = useMemo(() => earnedBadges(completions, found), [completions, found]);
   if (!badges.length) return null;
   const chosen = badges.find(badge => badge.id === open);
@@ -217,16 +215,21 @@ function Journey({ item: c, walk, place, shared, onOpen, onReplay }) {
 }
 
 export function MePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile, nameLoading, nameError,
-  signedIn = false, onExitGuest = null, savingOuting, onOpenWalk, onReplay = null, onSample, onLogPast, sharedAs = null, notice = null, onListToggle = null, onDeleteList = null }) {
+  signedIn = false, onExitGuest = null, savingOuting, onOpenWalk, onReplay = null, onSample, onLogPast, sharedAs = null, notice = null, onListToggle = null, onDeleteList = null, keeping = null, photoRemoval = null }) {
   const [editing, setEditing] = useState(false);
   const [everything, setEverything] = useState(false);
-  const [kept, setKept] = useState({ found: {}, album: {} }); // finds and photos, both in this browser
-  useEffect(() => setKept({ found: loadFound(), album: loadWalkPhotos() }), []);
+  const kept = usePhotos(); // finds and photos
   const page = useRef(null), heading = useRef(null), noticeLine = useRef(null);
   // live completions and logged past walks in one list, by the day they happened
   const completions = useMemo(() => [...profile.completions].sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt))), [profile.completions]);
   const byId = useMemo(() => new Map(walks.map(walk => [walk.id, walk])), [walks]);
-  const photos = useMemo(() => yourPhotos({ ...kept, finds: FINDS, titleOf: id => byId.get(id)?.title }), [kept, byId]);
+  const photos = useMemo(() => yourPhotos({ ...kept, finds: FINDS, titleOf: id => byId.get(id)?.title,
+    stopOf: (id, name) => name && byId.get(id)?.stops?.find(stop => stop.name === name)?.point }).map(photo => ({ ...photo, remove: photoRemoval?.(photo) })), [kept, byId]); // eslint-disable-line react-hooks/exhaustive-deps -- the words are read when it's opened
+  const hadPhotos = useRef(false);
+  useEffect(() => { // the last one was deleted: its section went, and the focus with it
+    if (hadPhotos.current && !photos.length && document.activeElement === document.body) heading.current?.focus();
+    hadPhotos.current = photos.length > 0;
+  }, [photos.length]);
   const remembered = useMemo(() => worthRemembering(completions, { ranking: profile.ranking, album: kept.album }), [completions, profile.ranking, kept.album]);
   const shown = everything ? completions : completions.slice(0, FIRST);
   usePageDialog({ first: () => noticeLine.current ?? heading.current, onClose }); // back from a delete: on the line that says what went
@@ -252,7 +255,7 @@ export function MePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar,
       </div>
 
       <div className="me-kept">
-        <Photographs photos={photos}/>
+        <Photographs photos={photos} inAccount={Boolean(keeping?.wanted())} unopened={keeping?.state().unopened}/>
         <section className="journeys" aria-labelledby="feed-title">
           <div className="me-head-row">
             <h2 id="feed-title">Journeys</h2>

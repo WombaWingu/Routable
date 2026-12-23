@@ -20,9 +20,9 @@ async function account() {
   return id;
 }
 /** One browser. The same `disk` again is the same browser after a reload. */
-function phone(userId, { disk = memoryStorage(), onReset, install = uuid() } = {}) {
+function phone(userId, { disk = memoryStorage(), onReset, install = uuid(), answered = true } = {}) { // answered: the session has
   const net = { up: true };
-  const client = userId ? postgrest({ user: userId, anonymous: false }) : null;
+  const client = userId && answered ? postgrest({ user: userId, anonymous: false }) : null;
   const saved = createSaved({ client, userId, storage: roomy(disk), install, onReset, timers: quiet, locks: null, win: null, doc: null,
     online: () => net.up, serverOffset: () => null });
   if (client) for (const name of ["rpc", "from"]) { // no signal: every request drops, as supabase-js answers it
@@ -117,6 +117,15 @@ test("history deleted on one device goes from the other, photos and finds with i
   assert.deepEqual((await inAccount(me)).map(row => row.key).filter(key => key !== "reset:all"), [`walk:${now.id}`]); // reset:all is the delete's own marker
 });
 
+test("a guest who deletes their history sees it gone at once, not only after a reload", async () => {
+  const guest = phone(null);
+  guest.saved.record(walk("Not for long"));
+  let told = 0;
+  guest.saved.subscribe(() => told++);
+  await guest.saved.sync.deleteHistory();
+  assert.deepEqual([guest.titles(), told > 0], [[], true]);
+});
+
 test("a delete that can't reach the account deletes nothing anywhere", async () => {
   const me = await account(), iphone = phone(me);
   iphone.saved.record(walk("Kept"));
@@ -201,6 +210,24 @@ test("saved as a guest while a slow sign-in was still answering: that was this a
   assert.equal(late.saved.guestLeft().entries().length, 1);
 });
 
+test("opened before the account's session answers: your walks show, a new one waits for the account, and goes up once it answers", async () => {
+  const disk = memoryStorage(), me = await account(), before = phone(me, { disk });
+  before.saved.record(walk("From before"));
+  await before.sync();
+  const early = phone(me, { disk, answered: false }), now = walk("On a weak signal");
+  assert.deepEqual(early.titles(), ["From before"]);
+  early.saved.record(now);
+  await early.sync();
+  assert.deepEqual([early.titles().length, early.saved.where(now.id), early.saved.sync.unreachable()], [2, "trying", true]);
+  await assert.rejects(early.saved.sync.deleteHistory(), /weren’t deleted|couldn’t|Nothing/i);
+  assert.equal(early.titles().length, 2);
+  assert.equal((await inAccount(me)).length, 1);
+  const late = phone(me, { disk });
+  await late.sync();
+  assert.equal(late.saved.where(now.id), "synced");
+  assert.equal((await inAccount(me)).length, 2);
+});
+
 test("no room in this browser: the walk goes on in the account, and until it's there nothing says saved", async () => {
   const disk = memoryStorage(), me = await account(), iphone = phone(me, { disk });
   await iphone.sync();
@@ -212,6 +239,29 @@ test("no room in this browser: the walk goes on in the account, and until it's t
   await iphone.sync();
   assert.equal(iphone.saved.where(done.id), "synced");
   assert.equal((await inAccount(me)).length, 1);
+});
+
+test("a guest with no room makes some and tries again: the walk is written, and still there when the browser is opened again", async () => {
+  const disk = memoryStorage(), guest = phone(null, { disk }), put = disk.setItem, done = walk("Kept after all");
+  disk.setItem = () => { throw Object.assign(new Error("full"), { name: "QuotaExceededError" }); };
+  guest.saved.record(done);
+  await guest.saved.retry();
+  assert.equal(guest.saved.where(done.id), "full", "still no room");
+  disk.setItem = put;
+  await guest.saved.retry();
+  assert.equal(guest.saved.where(done.id), "device");
+  assert.deepEqual(phone(null, { disk }).titles(), ["Kept after all"]);
+});
+
+test("an account that can't be reached is known to be, with nothing waiting to go up; and not any more once it answers", async () => {
+  const iphone = phone(await account());
+  iphone.net.up = false;
+  await iphone.sync();
+  assert.equal(iphone.saved.ready(), false);
+  assert.equal(iphone.saved.sync.unreachable(), true);
+  iphone.net.up = true;
+  await iphone.sync();
+  assert.deepEqual([iphone.saved.ready(), iphone.saved.sync.unreachable()], [true, false]);
 });
 
 test("an ended walk deleted on the laptop can't be picked back up on the phone; one that only ran out of room can", async () => {

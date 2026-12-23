@@ -24,6 +24,7 @@ They describe the app **with the social features on**, which the live site has h
 | Saved and logged walks: title, notes, stops, day, group size, price band | `activities`, `activity_stops` (a guest's too, under an anonymous session) | You; the operator | Both |
 | Photos on a logged walk | `activity-photos` bucket, private. Redrawn first, so no location, time or camera data | You; the operator | Both |
 | Photos taken on the way, with the place and time they were taken | This browser only | You | Delete my walk history; clearing site data |
+| The same photos, for whoever chose to keep them (not live): the photo, its time and the stops around it, never the exact place | `activity-photos`, `profile_items` | You; the operator | The photo, its walk, Settings › Walk photos; both |
 | Name, username, profile picture | `profiles`, `profile-avatars` | Accounts, as search and shares allow | Delete account |
 | Email and password | Supabase Auth (the password is stored only as a hash) | The operator can see the email | Delete account |
 | Friendships and blocks | `friendships`, `blocks` | The two people; only you see your blocks | Delete account; remove or unblock |

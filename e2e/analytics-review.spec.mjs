@@ -2,8 +2,8 @@
 // S2, S3, C7; docs/reviews/2026-12-20-qa-analytics.md D1 to D5) and the user's decisions of 20 Dec (decision 28). On the
 // server built with usage data on, opened as ontheway.one on this machine (e2e/usage.mjs): mock Google, a fake Supabase
 // answered on the page, nothing leaves the machine.
-import { asSharedWalk, authKey, fakeUser, openAsAccount, sessionFor } from "./fake-supabase.mjs";
-import { PAGE_NOW } from "./test.mjs";
+import { asSharedWalk, authKey, fakeUser, openAsAccount, sessionFor, PROFILE_URL } from "./fake-supabase.mjs";
+import { ITEMS, PAGE_NOW } from "./test.mjs";
 import { RULES } from "../lib/analytics-allowlist.mjs";
 import { alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 
@@ -459,7 +459,9 @@ test.describe("390×844", () => {
   test("W-4: the delete funnel's scope comes from one source: signed in, before the account's history has loaded, it opens as account", async ({ page }) => {
     const me = fakeUser("acct-w4");
     const { server } = await usageServer(page, { account: me });
-    await page.route(/\/rest\/v1\/profile_state/, route => { if (route.request().method() !== "GET") return route.fallback(); });   // its history never loads
+    let load;
+    const asked = new Promise(resolve => { load = resolve; });
+    await page.route(PROFILE_URL, async route => { if (route.request().method() === "GET") await asked; return route.fallback(); });   // its history doesn't load
     await withHistory(page, me);
     await openAsAccount(page);
     await nav(page).getByRole("button", { name: "Settings" }).click();
@@ -468,6 +470,7 @@ test.describe("390×844", () => {
     // read before the delete, which erases its own history_delete_opened (review C1)
     expect(named(await recorded(page, server), "history_delete_opened")).toEqual([{ scope: "account" }]);
     await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();
+    if (ITEMS) load(); // one record each: the delete waits its turn behind a question that's still open
     await expect.poll(async () => named(await recorded(page, server), "history_deleted")).toEqual([{ scope: "account" }]);
   });
 });

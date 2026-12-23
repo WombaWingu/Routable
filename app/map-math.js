@@ -98,6 +98,8 @@ export const walkCard = { low: null, edge: null, held: false };
 export const WALK_CARD = "routable-walk-card";
 /** How far down a phone's map the turns reach once a leg's directions are in. The leg is framed for that while they load, so the map needn't move when they come. */
 export const TURNS_FOOT = 168;
+/** No places to plan around: the same empty list at every render. */
+export const NONE = [];
 /** Where the sheet's upper edge stands over the map, or will again: pulled up over it for now, it isn't what a walk is framed for. */
 export const sheetEdge = () => {
   if (walkCard.low != null) return walkCard.low;

@@ -82,7 +82,9 @@ test("the finished walk is saved before the finish moves, and a double tap saves
   const saved = await page.getByRole("button", { name: "Finish the walk" }).evaluate(async button => {
     button.click(); button.click();
     await new Promise(requestAnimationFrame);
-    return JSON.parse(localStorage.getItem("routable-profile")).completions.filter(item => item.walkId === "esplanade-sunset-loop").length;
+    const records = Object.keys(localStorage).filter(key => key.startsWith("rt2:guest:i:walk:")).map(key => JSON.parse(localStorage.getItem(key)).v); // one per walk (E2E_ITEM_SYNC=on)
+    const kept = records.length ? records : JSON.parse(localStorage.getItem("routable-profile")).completions;
+    return kept.filter(item => item.walkId === "esplanade-sunset-loop").length;
   });
   expect(saved).toBe(1);
   await expect(page.getByRole("button", { name: "Replay your journey" })).toBeVisible();

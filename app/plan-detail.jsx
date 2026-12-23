@@ -13,12 +13,14 @@ import { LEG_MODES, LONG_WALK_M, bikeNotQuicker, navSteps } from "../lib/legs.mj
 import { LINES, RouteSketch, lineChipColors, lineFamily, duration, costLabel } from "./route-list";
 import { groupOf, suggestRoutes, walkMinutes } from "../lib/suggest.mjs";
 import { onTheme } from "../lib/suggest-data.mjs";
+import { walksFromStart } from "../lib/itinerary-data.mjs";
+import { recommenderOn } from "../lib/features.mjs";
 import { ActivityPhotos, walkedOn } from "./profile";
 import { RoutePicture } from "./your-map";
 import { ReplayButton } from "./replay-button";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
-import { findsForLeg, findsForWalk, foundCount, loadFound, shrinkPhoto } from "../lib/finds.mjs";
+import { findsForLeg, findsForWalk, foundCount, shrinkPhoto } from "../lib/finds.mjs";
 import { keepOriginal, loadWalkPhotos, makeShot, originalsFor, saveWalkPhotos, shotsFor, withShot } from "../lib/stop-photos.mjs";
 import { cameoFor, dareFor, hereLabel, promptFor, voiceOf } from "../lib/prompts.mjs";
 import { availabilityLabel, clockWords, hoursCheckedNote, stopHoursLine, walkAvailability } from "../lib/availability.mjs";
@@ -29,6 +31,7 @@ import { ArrivalCard, ColorCameo, FindsRow, FinishCard, NextLeg, SnapButton } fr
 import { analytics } from "../lib/analytics.mjs";
 import { resultShareText, shareWalk, walkLink } from "../lib/share-link.mjs";
 import { CopyFallback } from "./copy-fallback";
+import { usePhotos } from "./use-photos";
 import { PhotoCredit } from "./photo-credit";
 
 const PRICE = {
@@ -264,9 +267,9 @@ function ShareButton({ onShare, title, url }) {
 }
 
 export function PlanDetail({ walkSession = null, walk, when = undefined, now = when, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
-  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, record = null, endWords, madeHere, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, onSignInAgain, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
+  onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, record = null, endWords, madeHere, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, likes = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, onSignInAgain, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
   favorite = false, onFavorite, savedWords = "", onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null,
-  milestone = null, onSeeBoston = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, runId = null }) {
+  milestone = null, onSeeBoston = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, runId = null, keeping = null, onKeepPhotos = null, photoRemoval = null }) {
   const lines = [...new Set((walk.tLines ?? []).map(lineFamily))].map(id => LINES.find(line => line.id === id)).filter(Boolean);
   const theme = walk.tags?.find(tag => !["Free", "Under $40"].includes(tag)) ?? walk.category; // cost is already in the meta line
   const label = [theme, walk.area].filter(Boolean).join(" · ");
@@ -279,12 +282,14 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
   const last = record?.walked?.at(-1) ?? (early ? null : walk.stops.at(-1)); // where you are when it ends
   const keepGoing = useMemo(() => {
     if (!suggestData?.places?.length || !last) return [];
+    if (recommenderOn) return complete ? walksFromStart({ ...last, stay: 0 }, suggestData, now,
+      { saved: likes, today: { company }, add: 2, exclude: walk.stops.map(stop => stop.placeId).filter(Boolean), constraints: { maxLeg: 15 } }) : [];
     const routes = suggestRoutes({
       lat: last.point[0], lng: last.point[1], afterPlaceId: last.placeId ?? null,
       exclude: walk.stops.map(stop => stop.placeId).filter(Boolean), maxWalkMin: 15,
     }, suggestData.places, suggestData.transitions, { length: 2, routes: 6 });
     return onTheme(routes, walk.stops.map(stop => stop.placeId).filter(Boolean), suggestData.places, { maxWalkMin: 15 });
-  }, [walk, last, suggestData]);
+  }, [walk, last, suggestData, complete]); // eslint-disable-line react-hooks/exhaustive-deps -- picked once, when it ends: they don't change under your finger
 
   // The walk as an outing: a "best so far" pick among visited stops, for the ending.
   const [pick, setPick] = useState(null);
@@ -316,10 +321,11 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
   // Finds: the ones on the stretch you're walking now (into stop `step`), and all of this walk's for the summary.
   // What you've found lives on this device; read after the first render (no localStorage on the server).
   const [found, setFound] = useState({});
-  useEffect(() => { setFound(loadFound()); }, []);
+  const kept = usePhotos(); // read again when one is deleted, or comes from the account
+  useEffect(() => { setFound(kept.found); }, [kept]);
   // Photos on the way (Snap in the walking strip), with the stretch and where you were; kept on this device.
   const [album, setAlbum] = useState({});
-  useEffect(() => { setAlbum(loadWalkPhotos()); }, []);
+  useEffect(() => { setAlbum(kept.album); }, [kept]);
   const walkShots = shotsFor(album, walk.id, run);
   // the next stop's hours against now, not the day the list is showing: from where you are, else as if you were nearly there
   const hoursAhead = walking && !arrived && walk.stops[step] ? stopHoursLine(walk.stops[step].hours, now ?? new Date(),
@@ -330,7 +336,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
     const photo = await shrinkPhoto(file, 480); // the stored copy; the full-size one is kept in memory for sharing
     const shot = makeShot(photo, { from: stretch.from, to: stretch.to, point: location, run, prompt, cameo: hunt });
     setAlbum(saveWalkPhotos(withShot(loadWalkPhotos(), walk, shot)));
-    keepOriginal(run, file);
+    keepOriginal(run, file, shot.at);
     analytics.track("memory_created", { kind: "photo", phase: "walking", ...(walkSession && { walk_session: walkSession }) });
   }
   // usage data: the finish's From here walks are a prompt, once per finish
@@ -431,7 +437,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
     {walking && arrived && <ArrivalCard stop={here} walk={walk} order={here.placeId ? ORDER_LINES[here.placeId] : null}
       here={step} skipped={skipped} total={walk.stops.length}
       hint={firstWalk && step === 0 ? "Drag the card down to see the map. Your favorite stop gets picked at the end." : null}/>}
-    {complete && <FinishCard onReplay={onReplay} savedWhere={savedWhere} onRetrySave={onRetrySave} onSignInAgain={onSignInAgain} record={record} walk={walk} skipped={skipped} shots={walkShots} stats={stats} pick={pick} onPick={setPick} finds={walkFinds} found={found}
+    {complete && <FinishCard onReplay={onReplay} savedWhere={savedWhere} onRetrySave={onRetrySave} onSignInAgain={onSignInAgain} record={record} walk={walk} skipped={skipped} shots={walkShots} keeping={keeping} onKeepPhotos={onKeepPhotos} photoRemoval={photoRemoval} stats={stats} pick={pick} onPick={setPick} finds={walkFinds} found={found}
       milestone={milestone} onSeeBoston={onSeeBoston}
       actions={<>
         <div className="finish-actions">{shareSlot}</div>
@@ -459,7 +465,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
                   <span className="keep-going-path">{route.stops.map((stop, index) => <span key={stop.placeId}>
                     {index > 0 && <Icon name="arrow" size={13}/>}{stop.name}
                   </span>)}</span>
-                  <small>+{route.walkMin} min walk · {reasonFor(route, id => placeTypes.get(id))}</small>
+                  <small>+{route.walkMin} min walk · {route.why ? route.why[0].toLowerCase() + route.why.slice(1) : reasonFor(route, id => placeTypes.get(id))}</small>
                 </button>
               </li>)}
             </ul>
@@ -525,10 +531,10 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
         {nextStop && endButton}
         {nextStop
           // a long name would cut off mid-word; the Next line above already names it
-          ? <button type="button" className="plan-primary" aria-label={`Walk to ${nextStop.name}`} onClick={onAdvance}>
+          ? <button type="button" className="plan-primary is-under-thumb" aria-label={`Walk to ${nextStop.name}`} onClick={onAdvance}>
               {nextStop.name.length > 18 ? "Walk to next stop" : `Walk to ${nextStop.name}`}</button>
           // the one tap that saves the walk: its own words and mark, never the same button as every Here
-          : <button type="button" className="plan-primary is-finish" onClick={onAdvance}>
+          : <button type="button" className="plan-primary is-finish is-under-thumb" onClick={onAdvance}>
               <Icon name="check" size={18}/>Finish the walk</button>}
       </div>
     </div>}
@@ -554,7 +560,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
         : closedFirst
         ? <><button type="button" className="plan-secondary" onClick={onAdvance}>Start now</button>
             <button type="button" className="plan-primary" onClick={onPickDay}>Pick a day</button></>
-        : <button type="button" className="plan-primary" onClick={onAdvance}>
+        : <button type="button" className={walking ? "plan-primary is-under-thumb" : "plan-primary"} onClick={onAdvance}>
             {walking ? hereLabel(company) : onDeleteActivity ? "Walk it again" : "Start walk"}
           </button>}
     </div>}

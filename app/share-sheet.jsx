@@ -11,7 +11,8 @@ import { sharePhotosOn, socialOn } from "../lib/features.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
 import { shareLinkUrl, shareWalk } from "../lib/share-link.mjs";
 import { cleanSharePhoto, clearSharePhoto, notSetUp, publishShare, setSharePhoto, shareProjection, unshare } from "../lib/social.mjs";
-import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
+import { shotsFor } from "../lib/stop-photos.mjs";
+import { usePhotos } from "./use-photos";
 
 const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 const WHO_SEES = { friends: "Friends will see", link: "Friends, and anyone with the link, will see (the link never says it’s you)", public: "Everyone with an ontheway account will see your name, username, picture," };
@@ -49,7 +50,7 @@ export function ShareSheet({ client, me, walk, completion, sharedId, sharedPhoto
   const shared = audience !== "me"; // friends, or friends and anyone with the link
   // the photo friends see: none (the default), the one already shared, or a new pick (a photo from this walk or the phone)
   const [photo, setPhoto] = useState(sharedPhoto ? { kind: "keep" } : { kind: "none" });
-  const [shots] = useState(() => sharePhotosOn ? shotsFor(loadWalkPhotos(), walk.id).slice(-6).reverse() : []);
+  const { album } = usePhotos(), shots = sharePhotosOn ? shotsFor(album, walk.id).slice(-6).reverse() : [];
   const [title, setTitle] = useState(walk.title);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");

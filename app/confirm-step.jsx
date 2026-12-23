@@ -15,7 +15,8 @@ export function ConfirmStep({ title = null, text, action, stay = "Cancel", calm 
     const parent = root.current?.parentElement;
     return () => requestAnimationFrame(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
-      const target = home?.current?.isConnected ? home.current : parent?.isConnected ? parent.querySelector("button:not(:disabled), summary") : null;
+      const target = home?.current?.isConnected ? home.current : parent?.isConnected
+        ? [...parent.querySelectorAll("button:not(:disabled), summary")].find(el => !el.closest("[inert]")) : null; // not in the picture of this question that may still be folding away
       target?.focus({ preventScroll: calm }); // calm: the page stays where it was, or its message (Resume) ends up under the sheet
     });
   }, [home, calm]);

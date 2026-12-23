@@ -17,16 +17,16 @@ export const dialog = (page, name) => page.getByRole("dialog", { name, exact: tr
 
 let contexts = [];
 test.afterEach(async () => { await Promise.all(contexts.map(context => context.close())); contexts = []; });
-/** A phone of their own, signed in as `id`. */
-export async function phone(browser, sb, id, options = {}) {
+/** A phone of their own, signed in as `id`; or a guest's, who becomes `id` once they sign up. */
+export async function phone(browser, sb, id, { guest = false, ...options } = {}) {
   const context = await browser.newContext({ ...test.info().project.use, ...options });
   contexts.push(context);
   const page = await context.newPage();
   await pinDate(page);
   await page.route(/^https:\/\/(tile\.openstreetmap\.org|basemaps\.cartocdn\.com)\//, route => route.abort());
-  const net = await sb.open(page, id);
+  const net = await sb.open(page, id, { guest });
   await page.goto("/");
-  await expect(nav(page, /^Feed/)).toBeVisible();
+  if (!guest) await expect(nav(page, /^Feed/)).toBeVisible();
   return { page, ...net };
 }
 export async function town(options) {

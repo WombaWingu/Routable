@@ -40,9 +40,11 @@ test("a card opens into its walk; Back returns to the same place in the Feed", a
   await expect(page.locator(".share-card")).toHaveCount(6);
   await page.getByRole("button", { name: "Open Walk 3", exact: true }).scrollIntoViewIfNeeded();
   const scroll = () => page.locator(".feed-page").evaluate(feed => feed.scrollTop);
-  const before = await scroll();
-  expect(before).toBeGreaterThan(300);
+  // where the page was when the tap arrived: Playwright scrolls it once more when something is over the button for a moment
+  await page.locator(".feed-page").evaluate(feed => feed.addEventListener("click", () => { feed.dataset.at = feed.scrollTop; }, { capture: true, once: true }));
   await page.getByRole("button", { name: "Open Walk 3", exact: true }).click();
+  const before = Number(await page.locator(".feed-page").getAttribute("data-at"));
+  expect(before).toBeGreaterThan(300);
   const walk = dialog(page, "Walk 3");
   await expect(walk.locator(".shared-stops li")).toHaveCount(3);
   await shot(page, "walk");
@@ -197,9 +199,11 @@ test("planning together: talk, suggest a place, and the one who may change the w
 test("suggesting a place from the conversation puts it there once, and turning it down leaves the walk alone", async ({ browser }) => {
   const sb = await town(), id = await planned(sb);
   const ben = await phone(browser, sb, BEN), his = await openTalk(ben.page);
+  let place;
   for (let i = 0; i < 2; i++) { // the same place twice is one suggestion
     await his.getByRole("button", { name: "Suggest a place" }).click();
-    await his.locator(".editor-add-list button", { hasText: "Langone Park" }).click();
+    place ??= await his.locator(".editor-add-list strong").first().innerText();
+    await his.locator(".editor-add-list button", { hasText: place }).click();
     await expect(his.locator(".suggested")).toHaveCount(1);
     await expect(his.locator(".suggested")).toHaveAttribute("data-status", "suggested");
   }

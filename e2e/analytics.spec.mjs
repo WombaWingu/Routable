@@ -2,7 +2,7 @@
 // first server): nothing is ever sent (docs/designs/2026-12-19-p0-analytics-foundation.md §5). The build that sends is
 // e2e/usage.spec.mjs's.
 import { authKey, fakeSupabase, fakeUser, openAsAccount, sessionFor } from "./fake-supabase.mjs";
-import { expect, test } from "./test.mjs";
+import { expect, test, keptHere } from "./test.mjs";
 
 const USAGE = /\/rest\/v1\/(rpc\/(log_events|forget_my_analytics)|analytics_installs)/;
 const watch = page => { const asked = []; page.on("request", request => { if (USAGE.test(request.url())) asked.push(request.url()); }); return asked; };
@@ -48,7 +48,7 @@ test("fault 1: a guest whose session can't be read gets a failed delete, never a
   await page.locator(".settings-page").getByRole("button", { name: "Delete my walk history" }).click();
   await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();
   await expect(page.locator(".settings-page [role=alert]")).toHaveText("Couldn’t delete your walk history, so nothing was deleted. Try again.", { timeout: 70_000 });
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).completions.length)).toBe(1);
+  expect(await keptHere(page).then(profile => profile.completions.length)).toBe(1);
 });
 
 test("AC-26: on localhost the row says Not sent, whatever you choose, and nothing is sent", async ({ page }) => {

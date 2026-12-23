@@ -5,7 +5,7 @@ import { useResolvedTheme } from "./theme";
 import { drawer, DUR, reducedMotion, restsAt } from "./motion";
 import { ICON_PATHS, POPULAR_ROUTE_HALOS, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, colorFor, isRealPark, minZoomFor, placesForView } from "../lib/nearby-places.mjs";
-import { allClear, anyInView, cardBeside, clamp, covered, FILTERS_DONE, filtering, fitRoute, messageTop, project, roomFor, roomWithCard, screenOf, sheetEdge, tileLayout, TURNS_FOOT, unproject, WALK_CARD, walkCard, zoomAt } from "./map-math";
+import { allClear, anyInView, cardBeside, clamp, covered, FILTERS_DONE, filtering, fitRoute, messageTop, project, roomFor, roomWithCard, screenOf, sheetEdge, tileLayout, TURNS_FOOT, unproject, WALK_CARD, walkCard, zoomAt, NONE } from "./map-math";
 
 const baseURL = "https://basemaps.cartocdn.com/rastertiles/voyager";
 const osmURL = "https://tile.openstreetmap.org";
@@ -40,8 +40,9 @@ function Pin({ stop, number = null, x, y, popular = false, selected = false, don
   </button>;
 }
 
-export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, onMapClick, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null, focusOf = null, marked = null, cardFor = null, picking = false, justMade = null }) {
+export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, onMapClick, popularIds, doneStops = 0, skippedStops = [], location, following, locationStatus, focusPath = null, focusOf = null, marked = null, anchors = NONE, cardFor = null, picking = false, justMade = null }) {
   const element = useRef(null);
+  const numbered = walk.stops.length ? walk.stops : anchors; // on the list: the places you plan around
   const theme = useResolvedTheme();
   const ROUTE_THEME = routeTheme(theme); // day or night route colors
   const lastFit = useRef("");
@@ -50,7 +51,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   const pointers = useRef(new Map());
   const moved = useRef(false), touchedAt = useRef([0, 0]);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [view, setView] = useState({ center: walk.stops[0]?.point ?? bostonCenter, zoom: 15 });
+  const [view, setView] = useState({ center: walk.stops[0]?.point ?? bostonCenter, zoom: PLACES_MIN_ZOOM - 1 }); // until the walks arrive and are framed: too far out to look for places
   const [loadedTile, setLoadedTile] = useState(false);
   const [failedTile, setFailedTile] = useState(false);
 
@@ -84,13 +85,17 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   // and the sheet leave clear, like the Google map does.
   const focusKey = focusPath?.map(point => point.join(",")).join("|") ?? "", framedFor = useRef(null);
   useEffect(() => {
+    if (!focusPath?.length) framedFor.current = null;
     if (picking || !focusPath?.length || !size.width || !element.current) return;
+    const plan = focusOf === "plan"; // the places you plan around: once you've been taken there the map is yours
+    if (plan && framedFor.current === focusKey) return;
     // A stretch is framed once. After that the map moves only if something now covers part of it: the turns grown taller
     // (directions arriving, a longer instruction, larger text), a message. Under a raised card it holds still.
-    const again = () => { if (walkCard.edge >= walkCard.low && !allClear(focusPath.map(screenNow.current), clearing())) fitFocus(); };
-    if (focusOf && focusOf === framedFor.current) again(); else fitFocus(); // the same stretch: its directions have come
-    framedFor.current = focusOf;
-    if (focusPath.length < 2) return; // a place picked in the search
+    const again = () => { if (element.current && walkCard.edge >= walkCard.low && !allClear(focusPath.map(screenNow.current), clearing())) fitFocus(); }; // the map may be gone: a frame can come before React's clean-up
+    // the same stretch, whose directions have come; or places you may be looking at already, close enough to see where they are
+    if (plan ? view.zoom >= PLACES_MIN_ZOOM : focusOf && focusOf === framedFor.current) again(); else fitFocus();
+    framedFor.current = plan ? focusKey : focusOf;
+    if (plan || focusPath.length < 2) return; // or a place found in the search
     const chrome = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(again);
     const watch = () => [document.querySelector(".nav-banner"), element.current?.querySelector(".map-notice")]
       .forEach(el => { if (el) chrome?.observe(el); });
@@ -126,9 +131,9 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     if (!cardFor) { made.current = false; return; }
     const timer = setTimeout(() => {
       const card = cardBeside(), at = screenNow.current;
-      if (!card || (following && location)) return; // the map goes where you go
+      if (!card || !element.current || (following && location)) return; // the map goes where you go
       go(...roomFor(at(cardFor.point), { width: size.width, edge: restsAt(card) - element.current.getBoundingClientRect().top },
-        made.current ? [] : walk.stops.map(stop => at(stop.point))));
+        made.current ? [] : numbered.map(stop => at(stop.point))));
       made.current = true;
     }, reducedMotion() ? 0 : 50); // the card sets off first, unless nothing travels
     return () => clearTimeout(timer);
@@ -254,15 +259,15 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     const timer = setTimeout(() => {
       const [north, west] = unproject([left, top], view.zoom), [south, east] = unproject([left + size.width, top + size.height], view.zoom);
       // shortcut: searches every unsearched cell on screen (no "Search this area" here); this map only runs on mock data or when Google's map failed
-      placesForView({ north, south, east, west }, view.center, { maxNew: MAX_NEW_CELLS })
+      placesForView({ north, south, east, west }, view.center, { maxNew: anchors.length ? 0 : MAX_NEW_CELLS }) // framing a place you picked shows what is known, and asks for nothing
         .then(({ places }) => { if (!stale) setNearby(places); }).catch(() => {});
     }, SETTLE_MS);
     return () => { stale = true; clearTimeout(timer); };
-  }, [exploring, view, size.width, size.height, left, top]);
-  const stopIds = new Set(walks.flatMap(item => item.stops.map(stop => stop.placeId)).filter(Boolean));
+  }, [exploring, view, size.width, size.height, left, top, anchors.length]);
+  const stopIds = new Set([...walks.flatMap(item => item.stops), ...anchors].map(stop => stop.placeId).filter(Boolean));
   const places = exploring ? nearby.filter(place => place.icon !== "train" && view.zoom >= minZoomFor(place)
     && !(place.icon === "park" && !isRealPark(place)) && !stopIds.has(place.placeId)) : [];
-  if (marked && !places.some(place => place.placeId === marked.placeId)) { // the one you're looking at shows whatever the zoom
+  if (marked && ![...places, ...anchors].some(place => place.placeId === marked.placeId)) { // the one you're looking at shows whatever the zoom
     const icon = placeIconFor(marked.type, marked.name);
     places.push({ ...marked, icon, color: colorFor(icon) });
   }
@@ -319,11 +324,12 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
       if (x < 0 || x > size.width || y < 0 || y > size.height) return null;
       return <Pin popular theme={theme} key={key} stop={stop} x={x} y={y} onClick={() => onOpenWalk?.(walkId)}/>;
     })}
-    {walk.stops.map((stop, index) => {
+    {numbered.map((stop, index) => {
       const [x, y] = screen(stop.point);
-      if (x < 0 || x > size.width || y < 0 || y > size.height) return null;
-      return <Pin popular={Boolean(popularIds?.has(walk.id))} theme={theme} key={stop.id ?? index} stop={stop} number={index + 1} x={x} y={y}
-        selected={selected === index} done={index < doneStops && !skippedStops.includes(index)} onClick={() => onSelect(index)}/>;
+      if (x < -24 || x > size.width + 24 || y < -24 || y > size.height + 24) return null; // gone with its ring, not when half of it still shows
+      return <Pin popular={Boolean(popularIds?.has(walk.id))} theme={theme} key={stop.id ?? (stop.placeId ? `google:${stop.placeId}` : index)} stop={stop} number={index + 1} x={x} y={y}
+        selected={numbered === anchors ? marked?.placeId === stop.placeId : selected === index} done={index < doneStops && !skippedStops.includes(index)}
+        onClick={() => numbered === anchors ? onPlaceClick(stop.placeId, { name: stop.name, point: stop.point, primaryType: stop.primaryType }) : onSelect(index)}/>;
     })}
     {(!loadedTile && failedTile || locationStatus) && <div className="map-notice" role="status">{locationStatus || "Map tiles are unavailable. Check your internet connection."}</div>}
     <div className="map-key"><span/> Walking route</div>

@@ -13,9 +13,11 @@
 | Guest makes an account | – | Item mode keeps the guest's id, so nothing moves. Row mode makes a new one (see the photo gap in [persistence.md](persistence.md)) |
 | Sign out | Welcome | A walk that's on, in this tab or another, is kept as far as it went. Then a check: walks and changes that aren't in the account yet are named, a comment that never arrived too, and photos that exist only here are said. Then this account's things leave the browser, and another account's stay. With item saving, a guest's walks left here go too, and are named first |
 | **Someone else signs in, or goes on as a guest, where an account's walks are still kept** | Theirs only | The other account's copy is set aside under its id before anything shows. It joins its account when that person signs in here again |
-| The session ends by itself | A walk in progress carries on. When it's over, sign-in is asked for | Kept in the browser, marked as that account's |
+| The session ends by itself, or is refused after they went on without it | A walk in progress carries on. When it's over, sign-in is asked for | Kept in the browser, marked as that account's |
 | Signed out in another tab | This tab goes to Welcome too | That account's edit is dropped here |
 | Delete account | Welcome | Everything, files first |
+
+**Has anyone been here?** Without a session, `hasStoredProfile()` says a guest has walks here, so they skip Welcome, and `hasAccountCopy()` says an account's walks are still here, so an ended session asks them to sign in again. Both look in both modes' storage (`lib/profile-store.mjs`): item mode once looked only at row mode's, and sent returning guests to Welcome.
 
 **Whose is it?** Each browser copy carries its owner. A planner takes a handed-over view only if the owner matches, and the guest's own keys have no owner, so an account's edit can't open for a guest, or for the next account.
 

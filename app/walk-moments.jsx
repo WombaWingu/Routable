@@ -8,6 +8,7 @@ import gsap from "gsap";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
+import { KeepPhotos } from "./keep-photos";
 import { pressed } from "./layers";
 import { reducedMotion } from "./motion";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
@@ -201,7 +202,12 @@ const SAVED = {
   signed_out: "You’re signed out. Sign in again to save it to your account.",
 };
 
-export function FinishCard({ onReplay = null, record = null, walk, skipped = [], stats, pick, onPick, finds, found, actions, shots = [], milestone = null, onSeeBoston = null, savedWhere = "device", onRetrySave, onSignInAgain }) {
+export function FinishCard({ onReplay = null, record = null, walk, skipped = [], stats, pick, onPick, finds, found, actions, shots = [], milestone = null, onSeeBoston = null, savedWhere = "device", onRetrySave, onSignInAgain, keeping = null, onKeepPhotos = null, photoRemoval = null }) {
+  const head = useRef(null), hadShots = useRef(false);
+  useEffect(() => { // the last photo was deleted: the roll went, and the focus with it
+    if (hadShots.current && !shots.length && document.activeElement === document.body) head.current?.focus({ preventScroll: true });
+    hadShots.current = shots.length > 0;
+  }, [shots.length]);
   const [skipAsk, setSkipAsk] = useState(false);
   const favorite = walk.stops.find(stop => stop.name === pick) ?? null;
   const early = endedEarly(record), last = early ? record.walked.at(-1) ?? null : null;
@@ -222,7 +228,7 @@ export function FinishCard({ onReplay = null, record = null, walk, skipped = [],
     {onReplay && <ReplayButton hero walk={drawn} onReplay={onReplay}/>}
     <div className="finish-head">
       {!onReplay && <span className="finish-check" aria-hidden="true"><Icon name="check" size={20}/></span>}
-      <h2 id="walk-title" className={title.length > 39 ? "is-long" : ""}>{title}</h2>
+      <h2 id="walk-title" ref={head} tabIndex={-1} className={title.length > 39 ? "is-long" : ""}>{title}</h2>
       {facts.length > 0 && <p className="finish-line">{facts.join(" · ")}</p>}
       {last && <p className="finish-from">From {walk.title}</p>}
       {/* where it's kept, first thing after what you did: never below the fold, never "saved" when it's only on this phone */}
@@ -252,7 +258,8 @@ export function FinishCard({ onReplay = null, record = null, walk, skipped = [],
     {shots.length > 0 && <section className="finish-roll" aria-labelledby="roll-title">
       <h3 id="roll-title">Your roll <span>{shots.length}</span></h3>
       {/* the dare stays with the photo for screen readers; no caption under the picture */}
-      <PhotoSet photos={shots.map(shot => ({ src: shot.photo, alt: shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way") }))}/>
+      <PhotoSet photos={shots.map(shot => ({ src: shot.photo, alt: shot.prompt ?? (shot.to ? `On the way to ${shot.to}` : "On the way"), remove: photoRemoval?.(shot) }))}/>
+      {keeping && <KeepPhotos keeping={keeping} onKeep={onKeepPhotos}/>}
     </section>}
     {(milestone || onSeeBoston) && <div className="finish-kept">{milestone && <strong>{milestone}</strong>}
       {onSeeBoston && <button type="button" className="inline-link" onClick={onSeeBoston}>See your Boston</button>}</div>}

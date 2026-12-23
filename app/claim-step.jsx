@@ -25,14 +25,14 @@ export function ClaimStep({ claim, onAdded }) {
     void add();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (closed || (claim.emptyAccount && !error)) return null;
-  const { favourites, plans: days, photos } = claim;
-  const also = [some(favourites, "favorite", "favorites"), some(days, "planned day", "planned days"), some(photos, "photo", "photos")].filter(Boolean);
+  const { favourites, plans: days, photos, likes } = claim;
+  const also = [some(favourites, "favorite", "favorites"), some(days, "planned day", "planned days"), some(photos, "photo", "photos"), likes && "what you like"].filter(Boolean);
   return <PageSheet title={claim.walks.length ? "Walks from this browser" : "Saved in this browser"} className="claim-step" onClose={() => setClosed(true)}>
     <p className="page-sheet-lede">{claim.walks.length ? "You walked these before you signed in. Add them to keep them with your other walks." : "You saved these before you signed in. Add them to keep them with the rest."}</p>
     <ul className="settings-facts">
       {claim.walks.map(walk => <li key={walk.id}>{[walk.title, walk.at && walkedOn(walk.at)].filter(Boolean).join(" · ")}</li>)}
       {claim.more > 0 && <li>{`and ${some(claim.more, "more walk", "more walks")}`}</li>}
-      {also.length > 0 && <li>{`${claim.walks.length ? "Also " : ""}${also.join(" and ")}`}</li>}
+      {also.length > 0 && <li>{`${claim.walks.length ? "Also " : ""}${also.join(", ").replace(/, ([^,]*)$/, " and $1")}`}</li>}
     </ul>
     {(error || claim.notice) && <p className="editor-error" role="alert">{error || claim.notice}</p>}
     <div className="share-sheet-actions">

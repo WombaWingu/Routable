@@ -430,7 +430,7 @@ async function fromTheList(page) {
 const peek = () => [Math.round(scrollY), document.querySelector(".sheet-peek-mark").offsetTop];
 for (const [what, action, there] of [
   ["Directions", card => card.getByRole("button", { name: "Directions", exact: true }), async page => { await expect(page.locator(".directions-panel")).toBeVisible(); await still(page); const [y, mark] = await page.evaluate(peek); expect(y).toBe(mark); }],
-  ["Start here", card => card.getByRole("button", { name: "Start here" }), async page => { await expect(page.getByRole("heading", { name: "Walks from Old North Church" })).toBeInViewport(); await still(page); expect(await page.evaluate(edgeAt)).toBe(64); }],
+  ["Start here", card => card.getByRole("button", { name: "Start here" }), async page => { await expect(page.getByRole("heading", { name: "Walks from Old North Church" })).toBeInViewport(); await still(page); expect(await page.evaluate(() => Math.round(document.querySelector(".start-here").getBoundingClientRect().top))).toBe(76); }], // page.jsx › showAnswer
   ["Add to walk", card => card.getByRole("button", { name: "Add to walk" }), async page => { await expect(page.locator(".editor-stops")).toContainText("Old North Church"); await still(page); expect(await page.evaluate(() => scrollY)).toBe(0); }],
   ["a walk it's on", card => card.locator(".place-walks button").first(), async page => { await expect(button(page, "Start walk")).toBeVisible(); await still(page); expect(await page.evaluate(() => scrollY)).toBe(0); }],
 ]) test(`from a card opened in the list to ${what}: the page that comes is whole, and where it belongs`, async ({ page }) => {
@@ -687,6 +687,39 @@ test.describe("on a small phone", () => {
   });
 });
 
+// ---------- the places you plan around (Pick a place, Add a place you already know) ----------
+/** Picks a place in the search, as the start or as the second place. */
+async function plan(page, name, ask = "Pick a place") {
+  await bring(button(page, ask));
+  await button(page, ask).click();
+  await page.locator("input[type=search]").first().fill(name);
+  const row = page.locator(".place-results button", { hasText: name }).first();
+  await expect(row).toBeVisible({ timeout: 10000 });
+  await bring(row);
+  await row.click();
+  await expect(pin(page, ask === "Pick a place" ? 1 : 2)).toBeAttached();
+  await still(page);
+}
+const SECOND = "Add a place you already know";
+/** Where our own map is, by its first tile. */
+const tileAt = () => { const tile = document.querySelector(".map-panel .tile"); return [tile.getAttribute("src"), tile.style.left, tile.style.top].join(" "); };
+
+test("a place you plan around is a pin like any other: numbered, named, and a tap brings up its card with the map in use", async ({ page }) => {
+  await list(page);
+  await plan(page, "Old North Church");
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await still(page);
+  await expect(pin(page, 1)).toHaveAttribute("aria-label", "Stop 1: Old North Church");
+  await tap(pin(page, 1));
+  await up(page);
+  await expect(title(page)).toHaveText("Old North Church");
+  expect(await card(page).evaluate(el => el.matches(":modal"))).toBe(false);
+  await expect(page.locator(".map-panel").getByRole("button", { name: "Old North Church", exact: true })).toHaveCount(0); // the one place, once
+  await tap(button(page, "Close place"));
+  await expect(card(page)).toHaveCount(0);
+  await expect(pin(page, 1)).toHaveAttribute("aria-pressed", "true"); // still the one you looked at
+});
+
 // ---------- wider screens ----------
 test.describe("on a wider screen", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
@@ -720,5 +753,115 @@ test.describe("on a wider screen", () => {
     expect(spots).toHaveLength(4);
     for (const [x, y] of spots) { expect(x).toBeGreaterThan(432); expect(x).toBeLessThan(1240); expect(y).toBeGreaterThan(60); expect(y).toBeLessThan(720); }
     expect(Math.max(...spots.map(([, y]) => y)) - Math.min(...spots.map(([, y]) => y))).toBeGreaterThan(300);
+  });
+  const middle = async pin => { const { x, y, width, height } = await pin.boundingBox(); return [Math.round(x + width / 2), Math.round(y + height / 2)]; };
+  test("the map goes to a place as you choose it, once, and its pin wears the ring; from then on the map is yours", async ({ page }) => {
+    await list(page);
+    await plan(page, "Old North Church");
+    await expect(pin(page, 1)).toHaveAttribute("aria-pressed", "true");
+    const [x, y] = await middle(pin(page, 1));
+    expect(Math.abs(x - 856), `${x} of the map's part from 432 to 1280`).toBeLessThan(40);
+    expect(Math.abs(y - 400), y).toBeLessThan(80);
+    await page.mouse.move(700, 300);
+    await page.mouse.down();
+    await page.mouse.move(980, 460, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(1000);
+    const yours = await page.evaluate(tileAt);
+    await page.locator(".start-here ul > li > button").first().click(); // a walk from here, and back
+    await expect(button(page, "Start walk")).toBeVisible();
+    await button(page, "All walks").click();
+    await expect(pin(page, 1)).toBeAttached();
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(tileAt), "back on the list").toBe(yours);
+    await button(page, "Clear starting point").click();
+    await expect(pin(page, 1)).toHaveCount(0);
+    await expect(page.locator(".map-panel [aria-pressed=true].poi-marker")).toHaveCount(0); // it leaves nothing behind
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(tileAt), "taken out").toBe(yours);
+  });
+  const worn = () => { // the newest numbered pin: how big its face is, how much of its ring shows
+    const pin = [...document.querySelectorAll(".map-panel .pin")].at(-1), number = value => Math.round(Number(value) * 100) / 100;
+    return pin ? [number(getComputedStyle(pin.querySelector("img, .pin-face")).scale), number(getComputedStyle(pin, "::after").opacity)].join(" ") : null;
+  };
+  for (const less of [false, true]) test(`a place you've just chosen ${less ? "is there chosen, with Less motion only its ring fades in" : "grows into its ring where it stands"}`, async ({ page }) => {
+    if (less) await page.emulateMedia({ reducedMotion: "reduce" });
+    await list(page);
+    await slowly(page);
+    const seen = steps((await frames(page, worn, () => plan(page, "Old North Church"), 1800)).filter(Boolean));
+    expect(seen.at(-1)).toBe("1.38 1");
+    const sizes = steps(seen.map(at => Number(at.split(" ")[0]))), ring = steps(seen.map(at => Number(at.split(" ")[1])));
+    expect(sizes, sizes.join(" ")).toEqual([...sizes].sort((a, b) => a - b)); // it only grows
+    if (less) expect(sizes).toEqual([1.38]); else { expect(sizes[0]).toBeLessThan(1.1); expect(sizes.length).toBeGreaterThan(8); }
+    expect(ring[0]).toBeLessThan(.3);
+    expect(ring.length).toBeGreaterThan(8);
+  });
+  test("a second place you can see already leaves the map still; one that's out of sight is brought in, with the first", async ({ page }) => {
+    await list(page);
+    await plan(page, "Old North Church");
+    const before = await page.evaluate(tileAt);
+    await plan(page, "Modern Pastry", SECOND);
+    await expect(pin(page, 2)).toHaveAttribute("aria-pressed", "true");
+    await expect(pin(page, 1)).toHaveAttribute("aria-pressed", "false");
+    expect(await page.evaluate(tileAt)).toBe(before);
+    await button(page, "Remove Modern Pastry").click();
+    await expect(pin(page, 2)).toHaveCount(0);
+    expect(await page.evaluate(tileAt)).toBe(before);
+    await plan(page, "Old State House", SECOND);
+    expect(await page.evaluate(tileAt)).not.toBe(before);
+    for (const n of [1, 2]) {
+      const [x, y] = await middle(pin(page, n));
+      expect(x, `stop ${n}`).toBeGreaterThan(450);
+      expect(x, `stop ${n}`).toBeLessThan(1262);
+      expect(y, `stop ${n}`).toBeGreaterThan(20);
+      expect(y, `stop ${n}`).toBeLessThan(780);
+    }
+  });
+  test("a place you take out is forgotten: a new window size doesn't take the map back to it, and choosing it again does", async ({ page }) => {
+    await list(page);
+    const pull = async () => { // the map, until the place is out of sight
+      for (let i = 0; i < 2; i++) {
+        await page.mouse.move(700, 200);
+        await page.mouse.down();
+        await page.mouse.move(1100, 500, { steps: 6 });
+        await page.mouse.up();
+      }
+      await page.waitForTimeout(1000);
+      return page.evaluate(tileAt);
+    };
+    await plan(page, "Old North Church");
+    await button(page, "Clear starting point").click();
+    await expect(pin(page, 1)).toHaveCount(0);
+    const yours = await pull();
+    for (const height of [760, 800]) { await page.setViewportSize({ width: 1280, height }); await page.waitForTimeout(400); }
+    expect(await page.evaluate(tileAt)).toBe(yours);
+    await plan(page, "Old North Church"); // it waits until the pin is there
+    // the second of two, too
+    await plan(page, "Modern Pastry", SECOND);
+    await button(page, "Remove Modern Pastry").click();
+    await expect(pin(page, 2)).toHaveCount(0);
+    await pull();
+    await plan(page, "Modern Pastry", SECOND);
+  });
+  test("while you plan, another place found in the search is where the map goes, and closing its card leaves you there", async ({ page }) => {
+    await list(page);
+    await plan(page, "Old North Church");
+    const planned = await page.evaluate(tileAt);
+    const field = page.locator("input[type=search]").first();
+    await bring(field);
+    await field.fill("Mock Corner Café");
+    const cafe = page.locator("button").filter({ has: page.locator("strong", { hasText: "Mock Corner Café" }) }).first();
+    await expect(cafe).toBeVisible({ timeout: 10000 });
+    await cafe.click();
+    await up(page);
+    const there = await page.evaluate(tileAt);
+    expect(there).not.toBe(planned);
+    await page.keyboard.press("Escape");
+    await expect(card(page)).toHaveCount(0);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(tileAt)).toBe(there);
+    await page.setViewportSize({ width: 1100, height: 700 }); // nor does a window that changes its size send it back
+    await page.waitForTimeout(300);
+    await expect(pin(page, 1)).toHaveCount(0);
   });
 });

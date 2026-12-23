@@ -82,6 +82,14 @@ export async function seeWalks(page) {
 }
 
 /** The first-launch line counts as seen in this browser, for specs about something else. */
+/** When the line was first on screen and when the first usage data left, both timed in the page: on a busy computer a test
+ *  can be a second late in seeing the line itself. Call before the page opens; the answer is a function that reads them. */
+export async function timeTheLine(page) {
+  await page.addInitScript(sentence => { const { fetch } = window; window.__shown = window.__sent = null;
+    new MutationObserver(() => { if (window.__shown === null && document.querySelector(".usage-notice")?.textContent.includes(sentence)) window.__shown = performance.now(); }).observe(document, { childList: true, subtree: true });
+    window.fetch = (...all) => { if (/log_events|analytics_installs/.test(all[0]?.url ?? all[0])) window.__sent ??= performance.now(); return fetch(...all); }; }, SENTENCE);
+  return () => page.evaluate(() => ({ shown: window.__shown, sent: window.__sent }));
+}
 export const alreadyTold = page => page.addInitScript(() => localStorage.setItem("rt2:analytics:told", "1"));
 
 export { expect };

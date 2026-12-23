@@ -6,13 +6,14 @@ import { Icon } from "./icons";
 import { useEffect, useRef, useState } from "react";
 import { Count } from "./count";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
-import { PlaceArt } from "./boston-art";
+import { AreaArt, PlaceArt } from "./boston-art";
 import { CARD_PHOTOS_MAX } from "../lib/api-budget.mjs";
 import { MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
 import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
 import { analytics } from "../lib/analytics.mjs";
+import { LikesRow, NothingFits, OutingPickers, PickedHead, ShutStop, Swap } from "./outing";
 import { useOnScreen } from "./usage";
 import { useNeverShorter } from "./never-shorter";
 
@@ -34,6 +35,7 @@ export function lineChipColors(lineId) {
 export const lineFamily = id => id?.split("-")[0];
 const lineInfo = id => LINES.find(line => line.id === lineFamily(id));
 
+const capitalize = text => text && text[0].toUpperCase() + text.slice(1);
 export function duration(min) {
   if (!Number.isFinite(min)) return null;
   if (min < 60) return `about ${min} min`;
@@ -84,7 +86,7 @@ function PlaceResults({ places, loading, onPick, limit = Infinity }) {
 
 // "What now?": the screen's first question, answered from where you are or a place you name. Near me leads; when
 // location fails, Pick a place takes the fill (same spots, only the fills swap) and one line says why.
-export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace, next = [], onOpenNext, picks = [], onOpenPick = null, onHidePick = null }) {
+export function WhatNow({ locating, problem, locationOff, company, onCompany, onNearMe, onPickPlace, next = [], onOpenNext, picks = [], onOpenPick = null, onHidePick = null, forYou = null, quiet = false }) {
   const showsPicks = picks.length > 0 && Boolean(onOpenPick);
   // usage data: the Right now row and Next up were on screen, once per app open
   const picksBox = useRef(null), nextBox = useRef(null);
@@ -117,17 +119,19 @@ export function WhatNow({ locating, problem, locationOff, company, onCompany, on
         <Icon name="arrive" size={18}/>Pick a place</button>
     </div>
     {problem && <p className="what-now-problem" role="alert">{problem}</p>}
-    {/* no plan yet: three walks that fit now and who you're with, each with the reason it's here */}
-    {picks.length > 0 && onOpenPick && <div className="right-now">
-      <p className="right-now-title" id="right-now-title">Right now</p>
-      <ul ref={picksBox} className="right-now-list" aria-labelledby="right-now-title">{picks.map(pick => <li key={pick.walk.id}>
+    {/* no plan yet: three walks that fit now, you and who you're with, each with the reason it's here. forYou: the
+        founder's algorithm picked them (PickedHead's own props) */}
+    {(forYou || showsPicks) && <div className="right-now">
+      {forYou ? <PickedHead {...forYou}/> : <p className="right-now-title" id="right-now-title">Right now</p>}
+      {forYou && !showsPicks && <p className="picked-none" role="status">None of our walks have that. Try another, or start from where you are with Near me.</p>}
+      {showsPicks && <Swap set={forYou && picks.map(pick => pick.walk.id).join()}><ul ref={picksBox} className="right-now-list" aria-labelledby="right-now-title">{picks.map(pick => <li key={pick.walk.id}>
         <button type="button" data-walk={pick.walk.id} onClick={() => { picksShown(); onOpenPick(pick.walk.id); }}>
-          <CardPhoto walk={pick.walk}/>{/* the same first-stop photo as the walk's card below: cached, not a second call */}
-          <small>{pick.label}</small><strong data-walk-title="">{pick.walk.title}</strong><span>{pick.reason}</span>
+          <CardPhoto walk={pick.walk} drawn={Boolean(forYou)} quiet={quiet}/>{/* the same first-stop photo as the walk's card below: cached, not a second call */}
+          <small>{pick.label}</small><strong data-walk-title="">{pick.walk.title}</strong><span>{pick.reason}</span>{pick.hours && <span className="pick-hours">{pick.hours}</span>}
         </button>
-        {onHidePick && <button type="button" className="right-now-hide" aria-label={`Not for me: hide ${pick.walk.title}`} onClick={() => { picksShown(); onHidePick(pick.walk.id); }}>
+        {onHidePick && <button type="button" className="right-now-hide" aria-label={`Not for me: hide ${pick.walk.title}`} onClick={() => { picksShown(); onHidePick(pick.walk.id); document.getElementById("right-now-title")?.focus({ preventScroll: true }); /* this button goes with its card */ }}>
           <Icon name="close" size={16}/></button>}
-      </li>)}</ul>
+      </li>)}</ul></Swap>}
     </div>}
   </section>;
 }
@@ -172,7 +176,7 @@ function CompanyPicker({ company, onCompany }) {
 
 const INTENTS = [["eat", "Eat"], ["hang", "Hang out"], ["explore", "Explore"]];
 
-// The planner's known stops, numbered: A (where you start) and an optional B you already know.
+// A stop you already know, with the number it keeps on the map and in the walk (the start's own is beside the title).
 function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
   return <li className="anchor-row">
     <span className="anchor-badge" aria-hidden="true">{number}</span>
@@ -182,7 +186,7 @@ function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
 }
 
 export function StartHere({ start, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
-  popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me" }) {
+  popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me", fit = null }) {
   const [slow, setSlow] = useState(false);
   // usage data: the walks offered from this start (Near me, Pick a place), whichever list shows, once per start and app
   // open; every one of them opens as a suggestion (review M2)
@@ -199,24 +203,29 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
   if (!start) return null; // until a start is picked, "What now?" above asks for one
   return <section ref={box} className="keep-going start-here" aria-labelledby="start-here-title">
     <div className="start-here-head">
-      <h3 id="start-here-title">Walks from {start.name}</h3>
+      {/* a place you picked is stop 1 from this moment, here and on the map; where you're standing is no stop */}
+      <h3 id="start-here-title">{start.placeId && <span className="anchor-badge" aria-hidden="true">1</span>}<span>Walks from {start.name}</span></h3>
       <button type="button" className="start-here-clear" aria-label="Clear starting point" onClick={onClear}><Icon name="close" size={16}/></button>
     </div>
     {error && <p className="start-here-error" role="alert">{error}</p>}
     {note && <p className="day-note">{note}</p>}
     {/* Known stops first. B is optional: one place is enough to start, and a second known place makes the third pick
         fit the whole outing. Nothing here ever swaps a place you chose. */}
-    {(next || (onAddNext && routes.length > 0)) && <ol className="anchors" aria-label="Your stops so far">
-      <AnchorRow number={1} name={start.placeId ? start.name : "Your location"}/>
-      {next && <AnchorRow number={2} name={next.name} detail={nextMin ? `${nextMin} min walk from stop 1` : null}
-        onRemove={onRemoveNext} label={`Remove ${next.name}`}/>}
+    {next && <ol className="anchors" aria-label="Your next stop">
+      <AnchorRow number={start.placeId ? 2 : 1} name={next.name} detail={nextMin ? `${nextMin} min walk from ${start.placeId ? "stop 1" : "you"}` : null}
+        onRemove={onRemoveNext} label={`Remove ${next.name}`}/>
     </ol>}
+    {fit?.shut && <ShutStop shut={fit.shut} onSwap={fit.onSwap}/>}
     {!next && onAddNext && routes.length > 0 && <button type="button" className="add-anchor" onClick={onAddNext}>
       <Icon name="plus" size={16}/>Add a place you already know</button>}
+    {fit && <OutingPickers today={fit.today} limits={fit.limits} onToday={fit.onToday}/>}
+    {fit?.today.budget != null && <p className="outing-note">Costs here are rough figures for each person, so check before you go.</p>}
+    <Swap busy={fit?.busy} set={next ? `2:${thirds.map(stop => stop.placeId)}` : routes.map(routeKey).join("|") || "none"}>
     {next ? <ThirdStops thirds={thirds} next={next} onPick={route => { shown(); onPick(route); }} building={building} buildError={buildError} slow={slow}
         onStartTwo={start.placeId ? onStartTwo : null}/>
     : routes.length
-      ? <><p className="what-now-line">{lead ? `${lead}.` : ""} Tap one to start it.</p>
+      ? <><p className="what-now-line" role={fit ? "status" : undefined}>{fit ? <>{lead && `${lead}. `}{["One walk fits", "Two walks fit", "Three walks fit"][routes.length - 1]}<span className="sr-only">: {routes.map(route => `to ${route.stops.at(-1).name}`).join(", ")}</span>.</>
+          : lead ? `${lead}.` : ""} Tap one to start it.</p>
         <ul>
           {routes.map(route => { const key = routeKey(route); const busy = building === key; return <li key={key}>
             <button type="button" className={busy ? "is-building" : ""} aria-busy={busy} disabled={Boolean(building) && !busy}
@@ -233,12 +242,20 @@ export function StartHere({ start, routes, lead = null, note = null, error, onCl
                 <StopThumb stop={stop}/>
                 <small><b>{index + (start.placeId ? 2 : 1)}</b>{stop.name}</small>
               </span>)}</span>
+              {route.why && <span className="route-why">
+                <small>{capitalize(duration(route.durationMin))}{start.placeId ? " in all · next" : " · first"} stop {Math.max(1, route.stops[0].walkMin)} min away</small>
+                <strong>{route.why}</strong>
+                {route.check && <small>{route.check}</small>}
+              </span>}
               {busy && <span className="sr-only" role="status">{slow ? "Still building your walk" : "Building your walk"}</span>}
               {buildError === key && <small className="keep-going-error" role="alert">Couldn’t build this walk. Tap to try again.</small>}
             </button>
           </li>; })}
         </ul></>
+      : fit?.help ? <NothingFits help={fit.help} name={start.placeId ? start.name : "you"} onToday={fit.onToday}/>
       : <BuildFromHere start={start} build={build} onBuild={onBuild} popular={popular} onOpenWalk={id => { shown(); onOpenWalk(id); }}/>}
+    </Swap>
+    {fit && offered > 0 && <LikesRow saved={fit.saved} onOpen={fit.onLikes}/>}
   </section>;
 }
 
@@ -288,7 +305,7 @@ function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
 
 export function RouteList({ walks, selectedId, onOpen, status, filterBar, filtered, onClear, places = [], placesLoading = false, onPickPlace,
   tab = "all", favoriteIds = new Set(), whatNow = null, startSlot = null, hiddenByFilters = 0, onShowHidden, query = "", filterCount = 0, suggestions = [],
-  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic, planDay = null, daySlot = null, friendsSlot = null, notice = null, linkLine = "" }) {
+  picking = false, availability = null, companyNote = "", listControl = null, scopeBar = null, onExplorePublic, planDay = null, daySlot = null, friendsSlot = null, notice = null, linkLine = "", holdPhotos = false }) {
   // Picking where you are: the search shows places only, so a walk card can't be mistaken for "here".
   const placesOnly = picking && query;
   // searching for something: the planner steps aside, walks answer first and places follow
@@ -329,7 +346,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
       {walks.map(walk => {
         return <li key={walk.id}>
           <button type="button" className="route-card" data-walk={walk.id} aria-pressed={walk.id === selectedId} onClick={() => { browsed(); onOpen(walk.id); }}>
-            <CardPhoto walk={walk} favorite={favoriteIds.has(walk.id)}/>
+            <CardPhoto walk={walk} favorite={favoriteIds.has(walk.id)} quiet={holdPhotos}/>
             <span className="route-card-body">
             <span className="route-card-title"><span data-walk-title="">{walk.title}</span>
               {favoriteIds.has(walk.id) && <svg className="route-card-heart" width="15" height="15" viewBox="0 0 24 24" aria-label="Favorite">
@@ -405,7 +422,9 @@ function claimCover(placeId) {
   cardCovers.set(placeId, null);
   return true;
 }
-function CardPhoto({ walk, favorite }) {
+// quiet: someone is choosing what they like, and no choice may cost a call. A photo already shown stays, the rest wait.
+// drawn: until there is a photo, the walk's neighborhood as a drawing instead of its route.
+function CardPhoto({ walk, favorite, drawn = false, quiet = false }) {
   const box = useRef(null);
   const userExcursion = walk.category === "Logged excursion" || String(walk.id).startsWith("logged:");
   const coverId = (walk.stops ?? []).find(stop => stop.placeId)?.placeId ?? null;
@@ -417,7 +436,7 @@ function CardPhoto({ walk, favorite }) {
   useEffect(() => {
     setPhoto(known);
     setReady(Boolean(known));
-    if (known || (userExcursion ? !photoPaths.length && !walk.activityId : !coverId) || !box.current) return;
+    if (known || quiet || (userExcursion ? !photoPaths.length && !walk.activityId : !coverId) || !box.current) return;
     let active = true;
     const observer = new IntersectionObserver(async entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
@@ -444,10 +463,10 @@ function CardPhoto({ walk, favorite }) {
     }, { rootMargin: "200px" });
     observer.observe(box.current);
     return () => { active = false; observer.disconnect(); };
-  }, [key, userExcursion]);
+  }, [key, userExcursion, quiet]);
 
   return <span className="route-card-media" ref={box}>
-    <RouteSketch walk={walk} favorite={favorite}/>
+    {drawn ? <AreaArt area={walk.area} className="route-sketch"/> : <RouteSketch walk={walk} favorite={favorite}/>}
     {photo && <>
       {/* no referrerPolicy: Google checks the referrer against the key's website restrictions */}
       <img className="route-card-photo" data-ready={ready || undefined} src={photo.src} alt="" loading="lazy" onError={() => setPhoto(null)}

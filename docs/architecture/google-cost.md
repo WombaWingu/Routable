@@ -27,6 +27,8 @@ Each also costs one map load, $0.007, which the mock doesn't draw. The live map'
 | Walk it, start to finish | 4 photos, 3 directions | $0.043 | $0.15 |
 | Move or zoom the map; Feed; Me | none | $0 | $0 |
 
+**One whole outing, everything switched on** (`e2e/whole-journey.items.spec.mjs`, 22 December): from the first look to the finish card, with a suggested walk, a change, a friend and an added stop, 16 photos and 6 directions, no nearby search, so about 15 cents with the map load. The motion work added none. The account's server got 128 requests, about a third for the walk planned with a friend; standing still for five seconds sends none, and the test holds it to that.
+
 So one person who browses, opens a walk and walks it costs about 14 cents once the free allowance is gone. Six tenths of that is photos on the list. Place pages (details, $0.025 each) come on top.
 
 `lib/api-budget.mjs` counts each call before it goes out. In development it also stops at a small number per tab. In production it only counts: **limits there are Google Cloud's quotas and budget alerts, which the founder sets.**
@@ -35,6 +37,7 @@ Switches, by redeploying: `NEXT_PUBLIC_GOOGLE_DISCOVERY=off` (no nearby search),
 
 ## Rules
 
+- Nothing is asked while someone changes what they like: every new card, in the row and in the list, shows a drawing until they're done or scroll on.
 - Nothing is asked on theme change, or on opening Feed or Me. Scrolling the list loads card photos, up to the 12. Off route never asks by itself: New directions is a tap.
 - Moving or zooming the map never asks. "Search this area" does, once per spot.
 - A new kind of call needs a price in `PRICE_USD`, a cap in `DEV_CAPS` and a line in the budget test. The usage-data tests check the prices match the database's.

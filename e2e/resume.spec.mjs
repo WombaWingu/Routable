@@ -1,4 +1,4 @@
-import { test, expect } from "./test.mjs";
+import { test, expect, keptHere } from "./test.mjs";
 import { fakeSupabase } from "./fake-supabase.mjs";
 // R7: a walk in progress comes back after a reload or a reopened tab, wherever it came from (H2, review 2026-12-19).
 test.use({ viewport: { width: 390, height: 844 } });
@@ -146,7 +146,7 @@ for (const [width, height, textSize] of [[390, 844, 100], [390, 844, 200], [320,
 }
 
 // N2, N3, N10 (re-review 2026-12-19): a resumed walk records what it would have without the reload.
-const profileOf = page => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile") ?? "{}"));
+const profileOf = page => keptHere(page);
 async function finishWalk(page) {
   for (;;) {
     const finish = page.getByRole("button", { name: "Finish the walk" });

@@ -31,6 +31,28 @@ For each step: write *worked*, *odd* or *broke*, and one line. If it broke, take
 
 Steps 13 and 14 test today's way of saving. Repeat them after the sync release: they're the check that decides whether it stays.
 
+### The second walk, on the closed-beta candidate
+
+Steps 1 to 16 are for what's live today. These are for what the candidate adds. Do each group on a real walk, after its switch is on ([decisions](../memos/2026-12-22-founder-decisions.md) 2, 3, 11 and 14). They come in that order, never on the same day.
+
+| # | Do | You should see | It's a failure if | Keep |
+|---|---|---|---|---|
+| | **How it moves** (once the candidate is live) | | | |
+| 17 | Use it for ten minutes as you normally would: open walks, close sheets, swipe back, turn the list | Things go back where they came from. You stop noticing | You wait for something to finish moving; something jumps; a swipe back shows the same move twice | Recording, and any moment that annoyed you |
+| 18 | Settings › Accessibility › Motion › Reduce Motion on, and open three walks | The same app, with fades instead of travel | Anything still flies across the screen | – |
+| 19 | On a walk, two quick taps on **Start walk**, then on **I'm here** | One thing happens for each | It says you've reached a stop you haven't | – |
+| | **Suggestions** (ready: you've read the facts for 38 places) | | | |
+| 20 | Before you leave: **Near me**. Read all three, out loud, to someone who knows Boston | Three walks that differ, and a reason for each that's true | Two are nearly the same; a reason is wrong; you'd be embarrassed to send a friend on one | Screenshot, and what they said |
+| 21 | Set 1 hour, then $0, then **What you like**: two things | The walks change, and keep to it | It says something fits that doesn't; it stops asking what you want and starts telling you | – |
+| 22 | **Pick a place** you want to go to, add a second you know, take a third from the app. Walk it | Your two stay, in your order. Each stop is open when you arrive | One of yours is gone or moved; you stand before a closed door the app called open | The door |
+| | **One record for each walk** (after the sync release) | | | |
+| 23 | Steps 13 and 14 again. Then delete a walk on the Mac while the phone is in Airplane Mode; signal on | Gone from both, and it stays gone tomorrow | It comes back | Look again the next day |
+| 24 | As a guest on another phone: take a short walk with a photo, then make an account | The app shows what it found and asks. The walk is there once | It's there twice, or not at all | – |
+| | **Photos in the account** (a week later) | | | |
+| 25 | Finish a walk with photos and say **Keep them**. Open it on the Mac. Delete one there | Both devices have them, then both have one less | A photo that's gone comes back; one you never said yes to is on the Mac | – |
+
+Two people, once: plan a walk together (**With friends**), one adds a place, the other agrees, and take it. Write down each time one of you asked the other "did you get it?".
+
 ## 2. About ten outside testers
 
 ### Who
@@ -55,6 +77,8 @@ Watch, don't help. If they ask how something works: "What would you expect?" Wri
 4. "What does the app know about you, and who can see it?"
 5. "Anything you expected to find, and didn't?"
 
+**With the recommender on, in step 2:** don't point at the suggestions. Write down whether they touched "What do you like?" by themselves, and what they said when the walks changed. Then whether they used **Near me**, **Pick a place**, a walk from the list, or made their own, and what they changed. Then: "Tell me why it suggested this one." If they can't say, or say something untrue, that's *got stuck*.
+
 Then leave them alone. A message about walking again counts as a prompt: write it down with the date (see the [go/no-go memo](../memos/go-no-go-measurement.md)).
 
 ### After their first walk
@@ -64,8 +88,26 @@ Then leave them alone. A message about walking again counts as a prompt: write i
 - Was anything the app told you wrong?
 - What, if anything, did you look at afterwards?
 - Would you have taken this walk without it?
+- *If they built or changed a walk:* how did you put it together? Where did it do something you didn't expect?
+- *If they took a suggested one:* which stop would you leave out?
+- Was there a moment when it was slow, jumpy, or in your way?
+- *Two weeks later:* have you looked at that walk again? What for? (Don't say where it is.)
 
 Not: "Did you like the replay?", "Would you use it again?", or a score out of 10. People are kind, and say yes.
+
+### What we want to know, and what counts as an answer
+
+| Question | Counts | Doesn't count |
+|---|---|---|
+| Do they get what it's for? | Their own words, in the first minute, unhelped | Nodding when we explain it |
+| Are the suggestions useful? | They walked one, and would leave out no stop, or say which | "Nice ideas" |
+| Can they build a walk? | They did, without asking, and it was the walk they meant | "I think I could" |
+| Do they trust the way it leads them? | They put the phone away between stops, or say where they stopped believing it | "The map looks good" |
+| Does the movement help or annoy? | They never mention it, or name the moment it got in the way | "Smooth!" in the first minute |
+| Do they value what's kept? | They opened an old walk or showed it to someone, unasked | "It's great that it saves them" |
+| Would they come back? | **They took a second walk, with no message from us** | Any sentence that begins with "I would" |
+
+Write the first kind down as *did*, the second as *said*. Only *did* goes into the go/no-go.
 
 ### Reporting a problem
 
@@ -138,4 +180,4 @@ A contact address; the text above approved; the founder's test done without a *b
 | | A load test on a copy of the database at ten times the expected people | T |
 | | Someone reachable every day for reports and outages, and a second person who can roll back | F |
 
-**Where we are on 22 December 2026:** on the way to *Internal*. The automated part is there. The founder has opened the app on a phone; no walk has been taken with it.
+**Where we are on 22 December 2026:** on the way to *Internal*. The automated part is there. The founder has opened the app on a phone; no walk has been taken with it. The candidate for the closed beta (`feat/convergence`) is built and tested on made-up data, and isn't live.

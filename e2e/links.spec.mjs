@@ -1,5 +1,5 @@
-import { test, expect, readable } from "./test.mjs";
-import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { test, expect, readable, keptHere } from "./test.mjs";
+import { authKey, fakeSupabase, fakeUser, sessionFor, PROFILE_URL } from "./fake-supabase.mjs";
 // Links at load (review 2026-12-19: D3, N5). Your own walk's page has its id in the address bar, so a reload reopens it;
 // a friend's link that can't open never hides the walk you're on.
 test.use({ viewport: { width: 390, height: 844 } });
@@ -57,7 +57,7 @@ for (const delay of [0, 1500]) {
   test(`D6: your own walk's address opens on a fresh browser once the account's walks arrive (pull after ${delay} ms)`, async ({ page }) => {
     const sb = await freshSignedIn(page);
     sb.db.profile_state.push({ user_id: "acct-1", data: { customWalks: [own] } });
-    if (delay) await page.route(/\/rest\/v1\/profile_state/, async route => {
+    if (delay) await page.route(PROFILE_URL, async route => {
       if (route.request().method() === "GET") await new Promise(done => setTimeout(done, delay));
       await route.fallback();
     });
@@ -78,7 +78,7 @@ test("D6: a fresh browser whose account doesn't have that walk still says so", a
 test("D6: when the account can't be reached, the address still gets an answer", async ({ page }) => {
   test.setTimeout(45_000);
   await freshSignedIn(page);
-  await page.route(/\/rest\/v1\/profile_state/, route => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
+  await page.route(PROFILE_URL, route => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
   await page.goto("/?walk=custom:1");
   await expect(page.getByText("That walk link doesn’t match any walk, so here are all of them.")).toBeVisible({ timeout: 20_000 });
 });
@@ -125,12 +125,12 @@ async function slowAccountLink(page) {
   sb.db.profile_state.push({ user_id: "acct-1", data: { customWalks: [own] } });
   let answer;
   const held = new Promise(done => { answer = done; });
-  await page.route(/\/rest\/v1\/profile_state/, async route => { await held; await route.fallback(); });
+  await page.route(PROFILE_URL, async route => { await held; await route.fallback(); });
   await page.goto("/?walk=custom:1");
   await expect(page.getByRole("heading", { name: /Walks in Boston/ })).toContainText(/\d+ walks/);
   return async () => { // the account answers, and its walk is here
     answer();
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile") ?? "{}").customWalks?.length ?? 0)).toBe(1);
+    await expect.poll(() => keptHere(page).then(profile => profile.customWalks?.length ?? 0)).toBe(1);
   };
 }
 const waitingLine = page => page.getByRole("status").filter({ hasText: "Opening your walk link…" });
