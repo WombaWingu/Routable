@@ -150,6 +150,17 @@ test("nothing fits: it says what's in the way and one button makes room", async 
   await expect(cards(page).first()).toBeVisible();
 });
 
+test("from where you stand, a second place that leaves no room for a third: the way on it names is one you have", async ({ page }) => {
+  await nearMe(page);
+  await chip(page, TIME).selectOption({ label: "1 hour" });
+  await page.getByRole("button", { name: "Add a place you already know" }).click();
+  await pick(page, "Boston Public Library", /Where are you going/);
+  await expect(page.locator(".start-here")).toContainText("Nothing open fits within 15 minutes of Boston Public Library. Remove it and try another place.");
+  await expect(page.getByRole("button", { name: "Start with 2 stops" })).toHaveCount(0); // where you stand is no stop
+  await page.getByRole("button", { name: "Remove Boston Public Library" }).click();
+  await expect(page.getByRole("button", { name: "Add a place you already know" })).toBeVisible();
+});
+
 test("a place you chose that's shut when you'd get there stays yours; the swap is only an offer, and keeps your second stop", async ({ page }) => {
   await from(page, "Massachusetts State House"); // closed at weekends
   await expect(page.locator(".outing-shut")).toContainText("Massachusetts State House is closed when you’d get there.");

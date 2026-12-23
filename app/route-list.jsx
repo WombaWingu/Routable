@@ -278,7 +278,7 @@ function ThirdStops({ thirds, next, onPick, building, buildError, slow, onStartT
               {buildError === key && <small className="keep-going-error" role="alert">Couldn’t build this walk. Tap to try again.</small>}
             </button>
           </li>; })}</ul>
-      : <p>Nothing open fits within 15 minutes of {next.name}. Start with your two stops, or change the second one.</p>}
+      : <p>Nothing open fits within 15 minutes of {next.name}. {onStartTwo ? "Start with your two stops, or change the second one." : "Remove it and try another place."}</p>}
     {onStartTwo && <button type="button" className="plan-secondary thirds-two" disabled={Boolean(building)} onClick={onStartTwo}>Start with 2 stops</button>}
   </>;
 }
