@@ -1,6 +1,6 @@
 import { test, expect, ITEMS, keptHere } from "./test.mjs";
 import { authKey, fakeSupabase, fakeUser, sessionFor, cantReach } from "./fake-supabase.mjs";
-import { bring, button, frames, oneWay, steps, still, tap, walk } from "./frames.mjs";
+import { bring, button, finger, frames, oneWay, rested, steps, still, tap, walk } from "./frames.mjs";
 
 // A guest walks the whole thing: no account, no location, no photo.
 async function walkAll(page) {
@@ -38,7 +38,7 @@ test("a reload mid-walk comes back to the same stop, still walking", async ({ pa
   await page.goto("/?walk=esplanade-sunset-loop");
   await page.getByRole("button", { name: "Start walk" }).click();
   await page.getByRole("button", { name: "I’m here" }).click();
-  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.getByRole("button", { name: "Walk to next stop, Charles River Esplanade" }).click();
   await page.reload();
   await page.getByRole("button", { name: "Resume walk" }).click();
   await expect(page.locator("#walk-title")).toHaveText("Charles River Esplanade");
@@ -156,17 +156,40 @@ test("the finish comes up as one page: its words and buttons are on it from the 
   expect(seen[1].match(/ 1 at /g)).toHaveLength(4);
 });
 
-test("Done works as soon as the finish shows", async ({ page }) => {
+test("Done works as soon as the finish shows: a key at once, a finger when the page is up", async ({ page }) => {
   await toTheLast(page);
-  const there = await button(page, "Finish the walk").evaluate(async finish => {
+  await button(page, "Finish the walk").evaluate(async finish => {
     finish.click();
     await new Promise(requestAnimationFrame);
-    const done = [...document.querySelectorAll("button")].find(el => el.textContent === "Done"), { x, y, width, height } = done.getBoundingClientRect();
-    return document.elementFromPoint(x + width / 2, y + height / 2) === done;
+    [...document.querySelectorAll("button")].find(el => el.textContent === "Done").focus();
   });
-  expect(there).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".finish")).toHaveCount(0);
+});
+
+for (const [name, across] of [["Done", .15], ["Share this walk", .5]]) test(`a second tap on Finish the walk doesn't press ${name}, which has come in its place`, async ({ page }) => {
+  await toTheLast(page);
+  await rested(page);
+  const { x, y, width, height } = await button(page, "Finish the walk").boundingBox(), touch = await finger(page), at = [x + width * across, y + height / 2];
+  for (let i = 0; i < 2; i++) {
+    await touch.down(...at);
+    await touch.up();
+    await page.waitForTimeout(150);
+  }
+  await rested(page);
+  expect(await page.evaluate(at => document.elementFromPoint(...at)?.closest("button")?.textContent, at)).toBe(name); // it was over it
+  await expect(page.locator(".finish")).toBeVisible();
+  await expect(page.locator(".copy-fallback, .finish-share-status:not(:empty)")).toHaveCount(0);
   await tap(button(page, "Done"));
   await expect(page.locator(".finish")).toHaveCount(0);
+});
+
+for (const how of ["key", "finger"]) test(`finishing takes the focus along, to the walk's name (by ${how})`, async ({ page }) => {
+  await toTheLast(page);
+  await rested(page);
+  if (how === "key") { await button(page, "Finish the walk").focus(); await page.keyboard.press("Enter"); }
+  else await tap(button(page, "Finish the walk"));
+  await expect(page.locator(".finish #walk-title")).toBeFocused();
 });
 
 /** The walk's drawing, put to every frame of its run: when the line's end touches each stop's circle, when each stop lights, and when all of it is still. */

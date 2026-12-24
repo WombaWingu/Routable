@@ -14,6 +14,7 @@ import { TalkEnd } from "./talk-end";
 import { RoutePicture } from "./your-map";
 import { isRefused, lobbyError } from "../lib/lobby.mjs";
 import { areaAt } from "../lib/area-shapes.mjs";
+import { answered } from "../lib/save-outing.mjs";
 import { report } from "../lib/social.mjs";
 import { conversation, decidePlace, loadTalk, markSeen, removeMessage, seenAt, sendMessage, subscribeTalk, unreadIn, withRow } from "../lib/talk.mjs";
 import { dropItem, isFresh, keepDraft, keepItem, kept } from "../lib/unsent.mjs";
@@ -95,8 +96,8 @@ export function useTalk(client, lobbyId, me, onAsk) {
       const say = state => setAsked(({ [item.id]: _, ...old }) => state ? { ...old, [item.id]: state } : old);
       say({ waits: add ? "add" : "decline", had });
       try {
-        await before();
-        const { applied, lobby } = await decidePlace(client, item.id, add), found = applied ? null : await load(); // not done: who did?
+        await answered(before()); // each for so long: your yes or no may have got through, and then the next one hears of it
+        const { applied, lobby } = await answered(decidePlace(client, item.id, add)), found = applied ? null : await answered(load()); // not done: who did?
         const mine = applied || found?.find(row => row.id === item.id)?.decided_by === me; // an answer that got lost was still a yes
         // the card and the walk change together
         if (now.current === id) {

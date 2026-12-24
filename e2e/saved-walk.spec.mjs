@@ -1,4 +1,5 @@
 import { test, expect, readable, keptHere } from "./test.mjs";
+import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { button, list, plan, still, suggestion, tab, tap } from "./frames.mjs";
 // X1 (re-review 2026-12-19): a walk you saved, your own version or a friend's walk saved for later, can be walked.
 // Start walk leads its bar as on any walk; Delete walk stays one tap away, with its confirm.
@@ -537,4 +538,46 @@ test.describe("a suggested walk", () => {
     await expect(me).not.toContainText(name);
     expect(await kept(page)).toEqual([0, 0, 0]);
   });
+
+  test("you give a day and then delete: the day goes with it", async ({ page }) => {
+    const name = await open(page);
+    await giveDay(page);
+    await expect.poll(() => kept(page)).toEqual([0, 1, 1]);
+    await button(page, "Delete walk").click();
+    await button(page, "Delete").click();
+    await expect(page.getByText(`Deleted ${name}.`)).toBeVisible();
+    expect(await kept(page)).toEqual([0, 0, 0]);
+  });
+
+  // The account keeps what you took back as well. When you gave it again, that won: 1.5 s later the heart was off, and the walk
+  // gone from Me and from the account (the independent review, 23 Dec 2026).
+  const heartIt = page => heart(page).click();
+  const giveDay = async page => {
+    await button(page, "Pick a day").click();
+    await page.locator(".day-chips").first().getByRole("button").nth(1).click();
+    await button(page, "Save the day").click();
+  };
+  const clearDay = async page => {
+    await page.locator(".pick-day-link").click();
+    await button(page, "Clear the day").click();
+  };
+  for (const [what, list, give, takeBack] of [["your heart", "favorites", heartIt, heartIt], ["a day", "plans", giveDay, clearDay]]) {
+    test(`with an account: ${what}, taken back and given again, stays, and the walk with it`, async ({ page }) => {
+      const me = fakeUser("acct-1"), sb = await fakeSupabase(page, { account: me });
+      sb.db.profiles.push({ id: "acct-1", display_name: "Pat", avatar_path: "preset:sailboat", username: "pat" });
+      sb.db.profile_state.push({ user_id: "acct-1", data: { completions: [{ id: "c1", walkId: "freedom-trail-lite", title: "Freedom Trail Lite", completedAt: "2026-12-12T17:00:00.000Z", miles: 1, minutes: 30, stops: 2 }] } });
+      await page.addInitScript(([key, session]) => { localStorage.setItem(key, session); localStorage.setItem("routable-guest-mode", "0"); }, [authKey, JSON.stringify(sessionFor(me))]);
+      await page.goto("/");
+      await expect.poll(async () => (await keptHere(page)).completions?.length, { timeout: 10_000 }).toBe(1); // the account has answered
+      const name = await open(page), account = () => [list, "customWalks"].map(kind => (sb.db.profile_state[0].data[kind] ?? []).length);
+      for (const [turn, there] of [[give, 1], [takeBack, 0], [give, 1]]) {
+        await turn(page);
+        await expect.poll(account, { timeout: 10_000 }).toEqual([there, there]);
+      }
+      await page.goto("/");
+      await page.locator(".route-card").first().waitFor();
+      await tab(page, "Me").click();
+      await expect(page.locator(".coming-up")).toContainText(name);
+    });
+  }
 });

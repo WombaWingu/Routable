@@ -66,6 +66,21 @@ for (const [who, profile] of [["someone with a saved walk", { favorites: ["freed
     expect(seen.filter(({ copy, note }) => copy || note)).toEqual([]);
   });
 
+test("once your walk history is deleted, the heart alone still does", async ({ page }) => {
+  await page.addInitScript(() => { // once: what the app writes after that stays
+    if (!localStorage.getItem("routable-profile")) localStorage.setItem("routable-profile", JSON.stringify({ favorites: ["freedom-trail-lite"], ranking: [], completions: [{ id: "c1", walkId: "freedom-trail-lite", title: "Freedom Trail Lite", completedAt: "2026-12-12T17:00:00.000Z", miles: 1, minutes: 30, stops: 2 }] }));
+  });
+  await list(page);
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Settings" }).click();
+  await page.locator(".settings-page").getByRole("button", { name: "Delete my walk history" }).click();
+  await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();
+  await expect(page.locator(".settings-page .plan-notice")).toContainText("deleted");
+  await walk(page);
+  const seen = await frames(page, keepsake, () => tap(heart(page)), 900);
+  await expect(heart(page)).toHaveAttribute("aria-pressed", "true");
+  expect(seen.filter(({ copy, note }) => copy || note)).toEqual([]);
+});
+
 test("a walk suggested around your places can be the first: its line comes off the map as well", async ({ page }) => {
   await list(page);
   await plan(page, "Mock Museum (no photos)");

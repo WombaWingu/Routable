@@ -55,7 +55,7 @@ function openOwnThings(userId, { joins }) {
 /**
  * Returns { profile, loaded, updateProfile, recordWalk, accountReady, accountFailed, whereIs(walkId), wasDeleted(id, at), retrySave,
  * unsaved(), signedOut(), deleteWalks({ guestId, keepRun, server }), claim, neverSaved() }. accountReady: the account has answered.
- * neverSaved: no walk has ever had this person's heart, on any of their devices, as far as their account has said.
+ * neverSaved: no walk has ever had this person's heart, on any of their devices, as far as their account has said; false after a deleted history, which may have held one.
  * openedAsGuest: when a guest's planner that a late sign-in replaced had opened; client is set whenever userId is.
  */
 export const useSaved = itemSyncOn ? useItems : useRows;
@@ -157,7 +157,7 @@ function useRows({ client, userId, guestName, sessionEnded = false }) {
     whereIs: () => where,
     wasDeleted: (id, at) => (profile.removed ?? []).includes(id) || Date.parse(profile.resetAt ?? "") > at,
     retrySave: () => { setFull(!saveProfile(latest.current)); setSyncTry(value => value + 1); },
-    neverSaved: () => loaded && (!userId || historySynced) && !profile.favorites?.length && !(profile.removed ?? []).some(key => key.startsWith("fav:")),
+    neverSaved: () => loaded && (!userId || historySynced) && !profile.resetAt && !profile.favorites?.length && !(profile.removed ?? []).some(key => key.startsWith("fav:")),
     /** Signing out: one more try, then what the account still doesn't have ({ walks: titles, others: how many }). */
     async unsaved() {
       const mine = latest.current;
@@ -222,7 +222,7 @@ function useItems({ client, userId, guestName, sessionEnded = false, openedAsGue
     accountReady: Boolean(userId) && saved.ready(), accountFailed: Boolean(userId) && !saved.ready() && saved.sync.unreachable(),
     whereIs: id => { const where = saved.where(id); return sessionEnded && !["synced", "full"].includes(where) ? "signed_out" : where; }, wasDeleted: saved.wasDeleted,
     retrySave: () => void saved.retry(),
-    neverSaved: () => saved.ready() && !saved.store.entries().some(([key]) => key.startsWith("fav:")), // one taken back is still a record
+    neverSaved: () => saved.ready() && !saved.store.meta().resetAt && !saved.store.entries().some(([key]) => key.startsWith("fav:")), // one taken back is still a record
     async unsaved() {
       const send = async () => {
         await saved.sync.syncOnce();

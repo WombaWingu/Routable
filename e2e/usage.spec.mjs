@@ -544,7 +544,7 @@ test("AC-9: a walk started before the second is up: no line and nothing sent whi
   expect(logged(server)).toBe(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rt2:analytics:q") ?? "[]").length)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "I’m here" }).click();
-  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.getByRole("button", { name: "Walk to next stop, Charles River Esplanade" }).click();
   await page.getByRole("button", { name: "End", exact: true }).click();
   await page.getByRole("button", { name: "End walk", exact: true }).click();
   await expect(notice(page)).toHaveCount(0);                                         // never on a finish card, which an ended walk has now too
@@ -741,7 +741,7 @@ test("walk events: opened from the list, started, ended early, resumed, finished
   await page.locator(".route-card").filter({ hasText: "Esplanade Sunset Loop" }).click();
   await page.getByRole("button", { name: "Start walk" }).click();
   await page.getByRole("button", { name: "I’m here" }).click();
-  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.getByRole("button", { name: "Walk to next stop, Charles River Esplanade" }).click();
   await page.getByRole("button", { name: "End", exact: true }).click();
   await page.getByRole("button", { name: "End walk", exact: true }).click();
   await page.getByRole("button", { name: "Resume walk", exact: true }).click(); // on its finish card: a stop was reached

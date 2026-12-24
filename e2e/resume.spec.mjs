@@ -8,7 +8,7 @@ async function walkToStop2(page) {
   await page.getByRole("button", { name: "Start walk" }).click();
   await page.getByRole("button", { name: "I’m here" }).click();
   const next = page.getByRole("button", { name: /^Walk to / });
-  const stop2 = (await next.getAttribute("aria-label")).replace("Walk to ", "");
+  const stop2 = (await next.getAttribute("aria-label") ?? await next.textContent()).replace(/^Walk to (next stop, )?/, "");
   await next.click();
   await expect.poll(() => session(page).then(saved => saved?.step)).toBe(1);
   return stop2;
@@ -54,6 +54,28 @@ test("a premade walk in progress is offered back at once, while the list of walk
   await expect(page.getByText(stop2).first()).toBeAttached();
   expect(await session(page)).toMatchObject({ walkId: "esplanade-sunset-loop", step: 1 });
 });
+
+for (const [how, back] of [["Back", page => page.goBack()], ["All walks", page => page.getByRole("button", { name: "All walks" }).click()]])
+  test(`${how}, before the list of walks has come after a reload: you stay on the list when it does`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+    await page.goto("/");
+    await page.locator('.route-card[data-walk="esplanade-sunset-loop"]').click();
+    await walkToStop2(page);
+    let answer;
+    const late = new Promise(done => { answer = done; });
+    await page.route("**/routes.json", async route => { await late; await route.continue(); });
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Resume walk" })).toBeVisible();
+    await back(page);
+    await expect(page.locator("#walk-title")).toHaveCount(0);
+    const came = page.waitForResponse("**/routes.json");
+    answer();
+    await (await came).finished();
+    await expect(page.locator(".route-card").first()).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page.locator("#walk-title")).toHaveCount(0);
+    await expect(page).not.toHaveURL(/walk=/);
+  });
 
 const SHARE = "8a6f0c2e-1b7d-4c55-9a3e-2f4d6b8c0e11";
 const share = { id: SHARE, title: "Harbor afternoon", area: "Downtown", minutes: 25,
@@ -209,4 +231,78 @@ test("P3-8: a Pick a place walk opened after a link walk is counted as a suggest
   await page.getByRole("button", { name: /^To / }).first().click();
   await walkToStop2(page);
   expect((await session(page)).origin).toBe("suggestion");
+});
+
+// Phones throw a tab away and load it again when you come back. The entries of what was open are still in its history then, so one Back
+// still closes one layer and the next one leaves the app; and the list is where you left it.
+const suggested = async page => {
+  await page.getByRole("button", { name: "Pick a place" }).click();
+  await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
+  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^To Faneuil Hall/ }).click();
+};
+const esplanade = page => page.locator('.route-card[data-walk="esplanade-sunset-loop"]').click();
+const onList = page => expect(page.locator("#walk-title")).toHaveCount(0);
+for (const [what, open, shown, backs] of [
+  ["a walk's page", esplanade, page => expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop"), 1],
+  ["a sheet over a walk's page", async page => { await esplanade(page); await page.getByRole("button", { name: "Pick a day", exact: true }).click(); await expect(page.getByRole("dialog")).toBeVisible(); },
+    page => expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop"), 1],
+  ["Me", page => page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me" }).click(), onList, 0],
+  ["a walk in progress", async page => { await esplanade(page); await walkToStop2(page); }, page => expect(page.getByRole("button", { name: "Resume walk" })).toBeVisible(), 1],
+  ["a suggested walk in progress", async page => { await suggested(page); await walkToStop2(page); }, page => expect(page.getByRole("button", { name: "Resume walk" })).toBeVisible(), 1],
+  ["the editor", async page => { await esplanade(page); await page.getByRole("button", { name: "Modify" }).click(); await expect(page.locator(".plan-bar").getByRole("button", { name: "Cancel" })).toBeVisible(); },
+    page => expect(page.locator(".plan-bar").getByRole("button", { name: "Cancel" })).toBeVisible(), 2],
+]) test(`after a reload with ${what} open, one Back closes one layer, and the next leaves the app`, async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+  await page.goto("about:blank");
+  await page.goto("/");
+  await expect(page.locator(".route-card").first()).toBeVisible();
+  await open(page);
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(page.locator(".route-card, #walk-title, .plan-bar").first()).toBeVisible();
+  await shown(page);
+  await page.waitForTimeout(500);
+  for (let left = backs; left; left--) {
+    await page.goBack();
+    if (left > 1) await expect(page.locator("#walk-title")).toHaveText("Esplanade Sunset Loop"); else await onList(page);
+    await page.waitForTimeout(300);
+  }
+  await expect(page).not.toHaveURL(/walk=/);
+  await page.goBack();
+  expect(page.url()).toBe("about:blank");
+});
+const atCard = page => page.evaluate(() => Math.round(document.activeElement.closest(".route-card")?.getBoundingClientRect().top ?? -1));
+for (const [what, before, meanwhile] of [
+  ["", async () => {}, page => page.reload()],
+  [", without the search you had", page => page.getByRole("searchbox", { name: "Search walks and places" }).fill("garden"), page => page.reload()],
+  [", under the day you've given it", async () => {}, async page => {
+    await page.getByRole("button", { name: "Pick a day", exact: true }).click();
+    await page.locator(".day-chips").first().getByRole("button").nth(1).click();
+    await page.getByRole("button", { name: "Save the day" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }],
+]) test(`${what.includes("day") ? "" : "after a reload, "}Back finds the list where you left it, on the same card${what}; Forward, the walk`, async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+  await page.goto("/");
+  await expect(page.locator(".route-card").first()).toBeVisible();
+  await before(page);
+  await page.waitForTimeout(800);
+  const card = page.locator(".route-card").nth(3), id = await card.getAttribute("data-walk");
+  await card.evaluate(el => window.scrollTo({ top: scrollY + el.getBoundingClientRect().top - 300, behavior: "instant" }));
+  await page.waitForTimeout(400);
+  const left = Math.round((await card.boundingBox()).y);
+  await card.click();
+  await expect(page).toHaveURL(new RegExp(`walk=${id}`));
+  await page.waitForTimeout(500);
+  await meanwhile(page);
+  await expect(page.locator("#walk-title")).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.goBack();
+  await onList(page);
+  await expect(page.locator(`.route-card[data-walk="${id}"]`)).toBeFocused();
+  await expect.poll(async () => Math.abs(await atCard(page) - left)).toBeLessThanOrEqual(2);
+  await page.goForward();
+  await expect(page).toHaveURL(new RegExp(`walk=${id}`));
+  await expect(page.locator("#walk-title")).toBeVisible();
 });

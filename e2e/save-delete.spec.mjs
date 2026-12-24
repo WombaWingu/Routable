@@ -180,6 +180,22 @@ for (const who of ["signed in", "a guest"]) for (const rowGone of [true, false])
   });
 }
 
+// A session lasts an hour, and is renewed by asking. Without a connection that can't be done, and "no session" was taken for
+// "nothing on the server": the walk went, "Deleted Harbor." was said, and its row stayed there, with its name taken. Found by a review, 23 Dec 2026.
+for (const who of ["a guest", "signed in"]) test(`no connection and a session that ran out (${who}): the walk stays, and that's said`, async ({ page }) => {
+  const sb = await withHarbor(page, who === "signed in");
+  await page.goto("/");
+  if (who === "signed in") await pulledTimes(sb, 1);
+  await expect(page.getByRole("button", { name: /^Harbor Your walk/ })).toBeVisible();
+  sb.flags.authDown = true;
+  await page.evaluate(key => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), expires_at: 1 })), authKey); // an hour later
+  await deleteHarbor(page);
+  await expect(page.getByRole("alertdialog").getByRole("alert")).toHaveText("Couldn’t delete this walk. Try again.", { timeout: 12_000 });
+  expect((await walksOnPhone(page)).map(walk => walk.id)).toEqual(["custom:1"]);
+  expect(sb.db.activities.map(row => row.id)).toEqual(["row-1"]);
+  expect((await keptHere(page)).removed ?? []).toEqual([]);
+});
+
 // What talks to the server comes in a file of its own, after the walks. Until it was there, and for good if it never came, a
 // guest's delete took this browser's copy, said so, and left the server's. Seen on a busy computer, 23 Dec 2026.
 test.describe("a guest's delete before the server can be asked", () => {

@@ -11,7 +11,7 @@ async function toStopTwo(page, when) {
   await page.goto(TRAIL);
   await page.getByRole("button", { name: "Start walk" }).click();
   await page.getByRole("button", { name: "I’m here" }).click();
-  await page.getByRole("button", { name: "Walk to Granary Burying Ground" }).click();
+  await page.getByRole("button", { name: "Walk to next stop, Granary Burying Ground" }).click();
   await expect(page.locator(".walk-strip-head")).toContainText("Granary Burying Ground");
 }
 

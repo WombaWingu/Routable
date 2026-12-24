@@ -189,6 +189,19 @@ test.describe("saying yes to a friend's idea", () => {
     await expect(card.getByRole("alert")).toHaveCount(0);
   });
 
+  test("when no answer comes, the card says so after a while, and you can say yes again", async ({ browser }) => {
+    const { page, talk, card } = await asked(browser), answer = await hold(page, DECIDE);
+    await button(card, ADD).tap();
+    await expect(button(card, "Adding…")).toBeVisible();
+    await expect(card.getByRole("alert")).toHaveText("Couldn’t reach ontheway. Try again.", { timeout: 12_000 });
+    await expect(button(card, NO)).toBeEnabled();
+    await expect(strip(talk)).toHaveCount(2);
+    answer();
+    await button(card, ADD).tap();
+    await expect(strip(talk)).toHaveCount(3);
+    await expect(card.getByRole("alert")).toHaveCount(0);
+  });
+
   test("Not this time waits in the same way, and leaves the walk alone", async ({ browser }) => {
     const { page, talk, card } = await asked(browser), answer = await hold(page, DECIDE);
     await button(card, NO).tap();

@@ -29,7 +29,7 @@ async function onTheWay(page) {
   await page.goto("/?walk=freedom-trail-lite");
   await page.getByRole("button", { name: "Start walk" }).click();
   await page.getByRole("button", { name: "I’m here" }).first().click();
-  await page.getByRole("button", { name: `Walk to ${STOPS[1].name}` }).click();
+  await page.getByRole("button", { name: `Walk to next stop, ${STOPS[1].name}` }).click();
   await expect(banner(page)).toContainText("Head toward the next stop");
   for (const along of [40, 60]) await be(page, along);
 }

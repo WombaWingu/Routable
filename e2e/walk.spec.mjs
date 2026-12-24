@@ -28,7 +28,7 @@ async function walkToStopTwo(page) {
   await page.goto(WALK);
   await page.getByRole("button", { name: "Start walk" }).click();
   await page.getByRole("button", { name: "I’m here" }).click();
-  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.getByRole("button", { name: "Walk to next stop, Charles River Esplanade" }).click();
   await expect(page.locator(".nav-banner")).toBeVisible();
   await page.waitForTimeout(1200); // the map re-frames once the banner is in
 }
@@ -91,7 +91,7 @@ test.describe("a walk in progress on a wide screen", () => {
     await page.goto(TRAIL);
     await page.getByRole("button", { name: "Start walk" }).click();
     await page.getByRole("button", { name: "I’m here" }).click();
-    await page.getByRole("button", { name: "Walk to Granary Burying Ground" }).click();
+    await page.getByRole("button", { name: "Walk to next stop, Granary Burying Ground" }).click();
     await expect.poll(() => session(page).then(saved => saved?.step)).toBe(1);
   }
   const stillOn = async page => {
@@ -142,7 +142,7 @@ for (const [width, textSize] of [[390, 100], [320, 100], [390, 150], [320, 200]]
   await page.getByRole("button", { name: "I’m here" }).click();
   // changed with the approved ending: the toast is on the walk's page, after its finish card, and names the last stop you
   // reached; it named the one you were still walking to
-  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.getByRole("button", { name: "Walk to next stop, Charles River Esplanade" }).click();
   await page.getByRole("button", { name: "I’m here" }).click();
   await page.getByRole("button", { name: /^Walk to / }).click();
   await page.getByRole("button", { name: "End", exact: true }).click();

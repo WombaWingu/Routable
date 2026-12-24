@@ -49,7 +49,7 @@ async function walkToStop2(page) {
   await page.getByRole("button", { name: /^Start (walk|now)$/ }).click();
   await page.getByRole("button", { name: "I’m here" }).click();
   const next = page.getByRole("button", { name: /^Walk to / });
-  const stop2 = (await next.getAttribute("aria-label")).replace("Walk to ", "");
+  const stop2 = (await next.getAttribute("aria-label") ?? await next.textContent()).replace(/^Walk to (next stop, )?/, "");
   await next.click();
   return stop2;
 }
@@ -645,7 +645,7 @@ test.describe("copy", () => {
     await page.getByRole("button", { name: "Start walk" }).click();
     await page.getByRole("button", { name: "I’m here" }).click();
     // as in walk.spec: on the walk's page after its finish card, naming the last stop reached
-    await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+    await page.getByRole("button", { name: "Walk to next stop, Charles River Esplanade" }).click();
     await page.getByRole("button", { name: "I’m here" }).click();
     await page.getByRole("button", { name: /^Walk to / }).click();
     await page.getByRole("button", { name: "End", exact: true }).click();

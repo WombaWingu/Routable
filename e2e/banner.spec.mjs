@@ -4,7 +4,7 @@ test("320px: the turn banner leaves most of the map, and I'm here is the only fi
   await page.goto("/?walk=esplanade-sunset-loop");
   await page.getByRole("button", { name: "Start walk" }).click();
   await page.getByRole("button", { name: "I’m here" }).click();
-  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.getByRole("button", { name: "Walk to next stop, Charles River Esplanade" }).click();
   await page.waitForTimeout(1200);
   const banner = await page.locator(".nav-banner").boundingBox();
   expect(banner.y + banner.height, "banner bottom within the top third").toBeLessThan(568 / 3 + 20);

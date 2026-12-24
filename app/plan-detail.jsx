@@ -233,7 +233,7 @@ function ShareResultButton({ title, text, url, files = [] }) {
     setStatus(result === "copied" ? "Copied. Paste it in your group chat." : result === "failed" ? "failed" : "");
   }
   return <>
-    <button type="button" className="plan-primary" onClick={share}><HugeiconsIcon icon={Share08Icon} size={19}/>{sendable ? `Send ${files.length} ${files.length === 1 ? "photo" : "photos"}` : "Share this walk"}</button>
+    <button type="button" className="plan-primary is-under-thumb" onClick={share}><HugeiconsIcon icon={Share08Icon} size={19}/>{sendable ? `Send ${files.length} ${files.length === 1 ? "photo" : "photos"}` : "Share this walk"}</button>
     {status === "failed" ? <CopyFallback text={[text, url].filter(Boolean).join(" ")} onDone={() => setStatus("")}/>
       : <span className="share-status finish-share-status" role="status">{status}</span>}
   </>;
@@ -533,8 +533,8 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
         {/* at the last stop, End and Finish would mean the same thing: Finish alone */}
         {nextStop && endButton}
         {nextStop
-          // a long name would cut off mid-word; the Next line above already names it
-          ? <button type="button" className="plan-primary is-under-thumb" aria-label={`Walk to ${nextStop.name}`} onClick={onAdvance}>
+          // a long name would cut off mid-word; the Next line above already names it. Its label begins with the words on it: whoever steers by voice says those
+          ? <button type="button" className="plan-primary is-under-thumb" aria-label={nextStop.name.length > 18 ? `Walk to next stop, ${nextStop.name}` : undefined} onClick={onAdvance}>
               {nextStop.name.length > 18 ? "Walk to next stop" : `Walk to ${nextStop.name}`}</button>
           // the one tap that saves the walk: its own words and mark, never the same button as every Here
           : <button type="button" className="plan-primary is-finish is-under-thumb" onClick={onAdvance}>
@@ -542,7 +542,7 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
       </div>
     </div>}
     {complete && !walking && <div ref={trackPlanBar} className="plan-bar">
-      <button type="button" className={early && !last ? "plan-primary" : "plan-secondary"} onClick={onBack}>Done</button>
+      <button type="button" className={`${early && !last ? "plan-primary" : "plan-secondary"} is-under-thumb`} onClick={onBack}>Done</button>
       {!(early && !last) && <ShareResultButton title={walk.title} url={shareUrl} files={originalsFor(run)}
         text={resultShareText({ title: walk.title, endedAt: early ? last.name : null, favorite: pick, found: foundCount(walkFinds, found), total: walkFinds.length, voice: voiceOf(company) })}/>}
     </div>}

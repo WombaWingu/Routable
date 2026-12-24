@@ -5,7 +5,7 @@ for (const scheme of ["light", "dark"]) test(`320px, ${scheme}: the walking bar 
   await page.goto("/?walk=esplanade-sunset-loop");
   await page.getByRole("button", { name: "Start walk" }).click();
   await page.getByRole("button", { name: "I’m here" }).click();
-  await page.getByRole("button", { name: "Walk to Charles River Esplanade" }).click();
+  await page.getByRole("button", { name: "Walk to next stop, Charles River Esplanade" }).click();
   await page.waitForTimeout(1200);
   const bar = page.locator(".plan-bar").last();
   const fits = await bar.evaluate(el => [...el.querySelectorAll("button")].every(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth));

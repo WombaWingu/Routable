@@ -971,6 +971,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // waits for that pull (or for it to give up) before it's called a mismatch (D6).
   const linkHandled = useRef(tookOver);
   const [linkWaiting, setLinkWaiting] = useState(false); // the list says so while it waits (L1)
+  const [settled, setSettled] = useState(tookOver); // what this page's address or a walk in progress opens has opened, or can't
   useEffect(() => {
     if (linkHandled.current || walksStatus === LOADING_WALKS || !profileLoaded) return;
     const id = link?.walk;
@@ -978,8 +979,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (id && !known && signedIn && !historySynced && !pullFailed) { setLinkWaiting(true); return; }
     linkHandled.current = true;
     setLinkWaiting(false);
+    setSettled(true);
     if (!id) return;
-    dropParam("walk");
+    if (!pushedLayers.current) dropParam("walk"); // after a reload it's this entry's own walk
     onLinkUsed(userId ?? "guest");
     if (!ownAddressAtLoad) analytics.track("share_link_opened", { kind: "walk", recipient_state: userId ? "signed_in" : "guest" });
     // the app's own address reloaded is the walk it showed, opened as it was then (D4): not a link, and not a new open
@@ -1379,10 +1381,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (sheet.current) sheetTopBefore.current = sheet.current.getBoundingClientRect().top;
   }
   const { folded, grab, toggle } = useWalkSheet({ sheet, before: sheetTopBefore, phase: walkPhase, step, lift });
-  // What you pressed to arrive, to take that back or to walk on is gone, and the focus with it: on to the stop's name or, on your way, to "I'm here".
+  // What you pressed to arrive, to take that back, to walk on or to finish is gone, and the focus with it: on to the stop's or the walk's name or, on your way, to "I'm here".
   useLayoutEffect(() => {
-    if (walkPhase !== "arrived" && walkPhase !== "walking" || document.activeElement !== document.body || !navigator.userActivation?.hasBeenActive) return;
-    sheet.current?.querySelector(walkPhase === "arrived" ? "#walk-title" : ".plan-bar .plan-primary")?.focus({ preventScroll: true });
+    if (!walkPhase || document.activeElement !== document.body || !navigator.userActivation?.hasBeenActive) return;
+    sheet.current?.querySelector(walkPhase === "walking" ? ".plan-bar .plan-primary" : "#walk-title")?.focus({ preventScroll: true });
   }, [walkPhase, step]);
 
   function resetWalkInteraction() {
@@ -1689,7 +1691,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setJustMade(null); // drawn once, when it was made
     if (view === "list") {
       rememberSearch();
-      listPlace.current = { id, y: placeProfile?.back ?? pageAt(), top: sheet.current?.scrollTop ?? 0 };
+      if (!reopen) {
+        const card = placeProfile ? null : cardOf(id)?.getBoundingClientRect(); // from a place's card nothing of the list was tapped
+        listPlace.current = { id, y: placeProfile?.back ?? pageAt(), top: sheet.current?.scrollTop ?? 0, card: card?.bottom > 0 && card.top < window.innerHeight ? downTheList(id) : null };
+      }
       titleFrom.current = shownTitle(id);
     }
     // M2: a walk you took on a walk that's gone opens from its own record
@@ -1719,7 +1724,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
 
   // Opening a walk from the list and going back is one place seen closer, then from where you were: its title travels from
   // the card to the head of its page, and Back finds the list where you left it, on the same card.
-  const listPlace = useRef(null); // { id, y, top }
+  const listPlace = useRef(globalThis.history?.state?.list ?? null); // { id, y, top, card: how far down the card you tapped was }; the walk's own entry keeps it through a reload
+  const cardOf = id => document.querySelector(`.route-card[data-walk="${CSS.escape(id)}"]`);
+  const downTheList = id => cardOf(id) && Math.round(cardOf(id).getBoundingClientRect().top - sheet.current.getBoundingClientRect().top + sheet.current.scrollTop);
   const titleFrom = useRef(null);
   const [opened, setOpened] = useState(null); // state, so it's drawn with the page it's for: a redraw in between once used it up on the page before
   function placeSheet(at) { markSheet(); setOpened(at ?? {}); } // another page is about to show. at: a place to go back to; without one, the page's own
@@ -1732,6 +1739,22 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   useLayoutEffect(() => {
     const to = opened;
     if (!to) return;
+    if (to.id) { // back to the list, at once: the card you tapped is where it was on the screen, whatever has come or gone above it since
+      const place = () => {
+        const moved = to.card == null ? 0 : (downTheList(to.id) ?? to.card) - to.card, phone = onPhone();
+        scrollSheetTo(to.y + (phone ? moved : 0), true);
+        sheet.current.scrollTop = to.top + (phone ? 0 : moved);
+      };
+      place();
+      for (const animation of sheet.current.getAnimations()) animation.cancel(); // turned back half-way
+      sheetTopBefore.current = null;
+      requestAnimationFrame(() => {
+        place(); // once more before it's painted: an iPhone has put its own idea of the scroll back since (pushEntry)
+        cardOf(to.id)?.focus({ preventScroll: true });
+        cardOf(to.id)?.animate([{ backgroundColor: "var(--accent-soft)" }, {}], { duration: DUR.moment, easing: "ease" });
+      });
+      return;
+    }
     const old = Math.max(0, sheetTopBefore.current ?? 0); // the top edge you could see
     scrollSheetTo(to.y ?? peekY(), true); // on a phone the page scrolls…
     sheet.current.scrollTop = to.top ?? 0; // …on a wide screen the panel does
@@ -1755,21 +1778,22 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (!less) title.animate([{ transformOrigin: "0 0", zIndex: 4, transform: `translate(${from.box.left - to.left}px, ${from.box.top - to.top}px) scale(${scale})` },
       { transformOrigin: "0 0", zIndex: 4, transform: "none" }], { duration: DUR.large, easing: EASE.drawer }); // 4: over the bar
   }, [view, selectedWalkId]);
+  /** You've gone on, or back, before what this page's address asks for could open: it won't any more. */
+  function dropLink() {
+    linkHandled.current = true;
+    setLinkWaiting(false);
+    setSettled(true);
+    if (!pushedLayers.current) dropParam("walk");
+    onLinkUsed(userId ?? "guest");
+  }
   function backToList() {
+    if (!linkHandled.current) dropLink();
     const place = listPlace.current;
     changeRoute(null);
     setView("list");
     setPlaceProfile(null); // a stop's card still on its way out goes with its walk, or it keeps the focus from the list
     listPlace.current = null;
-    if (!place) return placeSheet();
-    requestAnimationFrame(() => {
-      scrollSheetTo(place.y, true);
-      for (const animation of sheet.current?.getAnimations() ?? []) animation.cancel(); // turned back half-way
-      sheet.current?.scrollTo({ top: place.top });
-      const card = document.querySelector(`.route-card[data-walk="${CSS.escape(place.id)}"]`);
-      card?.focus({ preventScroll: true });
-      card?.animate([{ backgroundColor: "var(--accent-soft)" }, {}], { duration: DUR.moment, easing: "ease" });
-    });
+    placeSheet(place);
   }
 
   // Deletes what this page is about. The walk is marked deleted and goes only once the server has confirmed: a mark made
@@ -1871,6 +1895,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       completions: old.completions.filter(item => !taken.includes(item.id)),
       ranking: old.ranking.filter(id => id !== walk.id),
       favorites: (old.favorites ?? []).filter(id => id !== walk.id),
+      plans: withoutPlan(old.plans, walk.id),
     });
     analytics.track("walk_deleted", { where: "walk", ...(walk.category === "Logged excursion" && { status: "logged" }), had_photos: (walk.photoPaths ?? []).length > 0 });
     return { change, walkId: walk.id, text: `Deleted ${walk.title}.` };
@@ -2576,29 +2601,27 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // L1: opened or started something else while a link waited for the account: the link is dropped, so it never takes over.
   const movedOn = layers > 0 || Boolean(placeProfile || picking || build || filters.query.trim());
   useEffect(() => {
-    if (!linkWaiting || !movedOn) return;
-    linkHandled.current = true;
-    setLinkWaiting(false);
-    dropParam("walk");
-    onLinkUsed(userId ?? "guest");
+    if (linkWaiting && movedOn) dropLink();
   }, [linkWaiting, movedOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const replayOver = useRef(0); // how many of those layers the replay opened on top of: they wait until it closes
   if (!replayFor) replayOver.current = above.length;
-  const pushedLayers = useRef(carried.layers ?? 0); // the guest's entries are ours now: Back closes what they opened
+  // How many entries of ours are under this page. The guest's are ours now: Back closes what they opened. After a reload they're all
+  // still there, more than what opens again: the entry itself says how many.
+  const pushedLayers = useRef(carried.layers ?? globalThis.history?.state?.layers ?? 0);
   const ignorePop = useRef(false);
   const closeTopLayer = useRef(null);
   const layerHref = useRef(null);
   const openWalkRef = useRef(null);
   openWalkRef.current = id => openWalk(id, false, null, window.history.state?.origin ?? "catalogue");
-  // every entry the app writes: its own (routable), and how the walk it shows was opened, for a reload or Forward (S3)
-  const entryState = () => ({ routable: true, origin: walkOrigin.current });
+  // every entry the app writes: its own (routable), how the walk it shows was opened, for a reload or Forward (S3), and for a reload how deep it is and where the list was left
+  const entryState = () => ({ routable: true, origin: walkOrigin.current, layers: pushedLayers.current, list: listPlace.current });
   /** One more entry. On an iPhone the one it covers lets the browser restore its scroll, or Safari has no picture of it under a finger
    *  that swipes back, only bare ground. The app still does it itself: the entry on top never lets the browser (onPop). */
   function pushEntry(href) {
+    pushedLayers.current += 1;
     if (lifts()) window.history.scrollRestoration = "auto";
     window.history.pushState(entryState(), "", href);
     window.history.scrollRestoration = "manual";
-    pushedLayers.current += 1;
   }
   closeTopLayer.current = () => {
     if (above.length && !(replayFor && above.length <= replayOver.current)) { above.at(-1).close(); return; }
@@ -2646,13 +2669,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (layers > pushedLayers.current) {
       while (pushedLayers.current < layers) pushEntry(href);
     } else if (layers < pushedLayers.current) {
+      if (!settled) return; // just loaded again: what was open is on its way back
       ignorePop.current = true; // closed in the app: drop our own entries, quietly
       window.history.go(layers - pushedLayers.current);
       pushedLayers.current = layers;
     } else if (linkHandled.current && href !== window.location.pathname + window.location.search + window.location.hash) { // a link's ?walk waits for its handler
       window.history.replaceState(entryState(), "", href); // another walk at the same depth
     }
-  }, [layers, view, selectedWalkId]);
+  }, [layers, view, selectedWalkId, settled]);
   // Late sign-in (AuthGate): a guest's planner leaves what's open for the account's, which starts from it. Directions close
   // to the walk they came from (their route is still loading, or stale); a walk edited with friends is saved for the group.
   useEffect(() => {
@@ -2668,7 +2692,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   useEffect(() => {
     const passing = /^(preview|share|draft):/.test(selectedWalkId ?? ""); // its page can't come back: Cancel goes to the list
     keepEdit(view !== "edit" || lobby ? null : { view, draftPlaces, draftTitle, editHistory, forkOf, editStart, savedOuting,
-      ...(!passing && { editFrom, selectedWalkId }), editOrigin: editOrigin.current, owner: userId ?? profile.owner, layers: 2 });
+      ...(!passing && { editFrom, selectedWalkId }), editOrigin: editOrigin.current, owner: userId ?? profile.owner });
   }, [view, lobby, draftPlaces, draftTitle, editHistory]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (tookOver) onLinkUsed(userId ?? "guest");
