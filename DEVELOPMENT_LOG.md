@@ -20,6 +20,55 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ## Operations
 
+### Op 103 · 2026-12-24 · What one tab keeps stays when another one saves, and Your Boston says a walk's whole time
+
+**The founder asked for both** ("Fix both", 24 December), on this Mac only. Op 102 had found them, and both are live.
+
+**The lost walk.** The tabs of one browser share one text with everything a person keeps, and each wrote its whole copy over it. Someone without an account who finished a walk in one tab and then tapped a heart in the other lost the walk for good. **Now** a tab takes in what another saved when you come back to it, and joins it once more before each save of its own, by the rules two phones already follow (`savedElsewhere` in `lib/profile-store.mjs`, `mergeTabs` in `lib/profile-sync.mjs`, `keep` and `back` in `app/use-saved.js`). A history deleted in one tab stays deleted in both. With one tab open there's nothing to join, and what's written is the same as before (compared).
+
+**The wrong time.** "More walks through North End" said "About 5 min" for an outing of 75 minutes, because it counted only the walking between the stops. It now says what the list and the walk's own page say ("About 1.5 hrs"). Shared walks already did.
+
+**Signing out** counts what the other tab saved too, and names a walk the account doesn't have. The review found one more way to lose one: a walk finished in the other tab while that question was up went with the answer, unnamed. The answer now runs the same check once more, with one more try to save (four seconds at most), and asks again if there's anything it hadn't named (`leaveAccount` in `app/page.jsx`, `takesMore` in `lib/sign-out.mjs`). The next two looks found four gaps in that, closed as well:
+
+- Walks were counted, not compared by name, so one that took the place of another the account had got meanwhile went unnoticed.
+- A double tap answered the second question before anyone could read it.
+- "Stay signed in" could be tapped while it was signing out, and you were signed out all the same. It's off by then now.
+- Beside several walks, a heart or a comment that wasn't saved either wasn't named. That one is in the live app too.
+
+**In all 19 questions of this kind** (`app/confirm-step.jsx`), the main button now takes no tap for its first 350 ms, the rule the walk's own buttons already follow, and a screen reader hears what the question says along with the button that keeps things as they are.
+
+**The first version was thrown away** before it was committed. It let a tab take things in the moment another saved them. Random orders showed that from 500 deletions on, two open tabs then answer each other without end (1,452 of 1,500 orders never came to rest). **Also rejected:** joining at every save, which brings back what the app drops without a mark (a passed day, the rank of a walk with no record left), even with one tab; one rule for tabs and accounts alike, because a guest's deleted history would then empty the account they sign in to; waiting for the sync release, which needs a new backup and its own yes; and closing the sign-out question when you leave the tab, which misses a walk that's still on in the other one.
+
+**What this can't reach:**
+
+- A page still open on the version that's live now. Until it's reloaded, it writes its whole copy over the others, as before.
+- Two saves in the same few thousandths of a second: one can still be dropped. One person's taps don't do that.
+- A tab that saves without having heard that you came back to it. Browsers tell a page that, but two windows side by side on an iPad or an Android phone weren't tried. It loses no finished walk or planned day and brings nothing deleted back. It can put back a guest's old name or win a whole list, and whatever else it's given right after the history was deleted in the other tab (a heart, a walk of your own, a list) goes with the history.
+- What the app drops without writing it down (a passed day, the rank of a walk that's gone) can return once, if the other tab still had it.
+- More than 500 deletions: one of the oldest can return in a tab that hadn't heard, and coming back to a tab saves twice though nothing changed.
+- Two tabs still share one walk in progress.
+
+**Seen, not changed** (all of it live):
+
+- An account's tab whose session has ended, and a guest's beside it, write over each other. Tried on the live version and on this one, with the same result: a walk finished in the first is gone from the browser once the guest saves something, and only that open tab still has it, until you sign in again there.
+- In the other questions, Cancel can still be tapped while the thing is being done, and doesn't stop it. The one that matters is "Delete my account".
+- Escape in a question in Settings closes Settings with it. The motion session is mending that.
+- A walk planned with friends and marked as walked, which nobody timed, shows "Est. time" with the walking between stops only. The word was chosen for that (it says an estimate).
+
+**Checked** (made-up accounts and data, mock Google, nothing live touched), at `f7bde25` unless it says otherwise:
+
+- Random orders of hearts, finishes, deletes, ranks and saves in two tabs, on `f1163f1` (the joining hasn't changed since). Coming back to a tab before each tap, none of 6,000 ended differently from one tab doing it all. Saving the way the live app does, 1,551 of 3,000 lost a walk and 534 brought something deleted back. In a tab that never heard you came back, none of 7,500 lost a walk, and 4 of 1,500 with 600 old deletions brought one back, which is a limit above.
+- Unit and database tests 1,026 of 1,026, guard rails 7 of 7. Every new test was seen failing first.
+- The whole browser suite on `4e8af0d`: 831 passed, 1 skipped, none failed. Only the question's words changed after that, so the sign-out, two-tab and account tests ran again: 37 of 37, and 24 of 24 with item saving on.
+- An independent review, three times: `3121d7b..ecb96a3`, `abffd56` and `4e8af0d`. Each time "safe to release", with the gaps told above. The last line (`f7bde25`) is what the third look asked for, and hasn't been looked at by anyone else.
+- A production build. And the undo below, in a throwaway copy: it gives back exactly the version before.
+- Safari's own engine on this Mac (macOS 26.7.3), with a test page, not the app: for the first moment a tap doesn't reach the button, half a second later it does.
+- With `feat/motion` (`6d22776`) merged in as a trial: one clash, in `app/use-saved.js`, where this branch's `retrySave` and that one's `neverSaved` both stay. 1,076 of 1,076 unit and database tests, and 259 of 259 browser tests for saving, finishing, deleting, accounts, Your Boston and the walks picked for you.
+
+**Not checked:** a real phone, Safari, two real windows side by side, a real screen reader, the live site.
+
+**Not live.** It goes out with the next release of `feat/personal`. Undo: `git revert f7bde25 4e8af0d abffd56 ecb96a3 f1163f1`; what's stored doesn't change shape.
+
 ### Op 102 · 2026-12-23 · What you take back and give again stays, for signed-in people
 
 **Found by** the session doing the motion work, reading the code: a signed-in person's heart is lost if they take it back and give it again. **Seen here** on the live page's code with a made-up account: the third tap's heart goes out by itself after 1.6 seconds, is off after a reload, and so is every later try. It's wider than hearts: a day for a walk, a friend's walk you kept, and "Not for me" once you've shown hidden walks again. In the app since 18 December. Guests aren't affected. How many people met it isn't known: people's own rows weren't looked at for this.
