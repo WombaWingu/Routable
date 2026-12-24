@@ -140,9 +140,9 @@ function scrollSheetTo(to, instant = false) {
     return move === sheetMove;
   };
   // Once only, at scrollend or the timeout, whichever comes first: the later one would pull a scroll the person (or
-  // keyboard focus) made since back to `top`.
+  // keyboard focus) made since back to `top`. An older move doesn't ask where it was going: that may be gone.
   const land = event => {
-    if (event && behavior === "smooth" && !there()) { // the end of an earlier scroll, or of the jump. Or the browser broke it off, to show the first letter you typed: on it goes
+    if (move === sheetMove && event && behavior === "smooth" && !there()) { // the end of an earlier scroll, or of the jump. Or the browser broke it off, to show the first letter you typed: on it goes
       const y = window.scrollY, on = () => { if (move === sheetMove && window.scrollY === y) window.scrollTo({ top: at(), behavior }); };
       return void requestAnimationFrame(() => requestAnimationFrame(on));
     }
@@ -1745,12 +1745,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       place();
       for (const animation of sheet.current.getAnimations()) animation.cancel(); // turned back half-way
       sheetTopBefore.current = null;
-      requestAnimationFrame(() => {
+      const frame = requestAnimationFrame(() => {
         place(); // once more before it's painted: an iPhone has put its own idea of the scroll back since (pushEntry)
         cardOf(to.id)?.focus({ preventScroll: true });
         cardOf(to.id)?.animate([{ backgroundColor: "var(--accent-soft)" }, {}], { duration: DUR.moment, easing: "ease" });
       });
-      return;
+      return () => cancelAnimationFrame(frame); // you're on another page already
     }
     const old = Math.max(0, sheetTopBefore.current ?? 0); // the top edge you could see
     scrollSheetTo(to.y ?? peekY(), true); // on a phone the page scrolls…

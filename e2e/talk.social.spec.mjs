@@ -107,17 +107,29 @@ test.describe("saying yes to a friend's idea", () => {
       expect(await inWalk(sb, walk)).toHaveLength(n + 1);
     });
 
-  test("the card's buttons go, and what stands under it closes up", async ({ browser }) => {
+  for (const choice of [ADD, NO]) test(`“${choice}”: the card's buttons go, what stands under it closes up, and no words lie over others`, async ({ browser }) => {
     const { page, card } = await asked(browser, { after: ["What do you think?"] }), answer = await hold(page, DECIDE);
-    await button(card, ADD).tap();
+    await button(card, choice).tap();
     await slowly(page, .2);
-    const under = () => [document.querySelector(".suggested:not([inert])").closest("li").querySelector(".comment-foot"), document.querySelector(".talk > li:last-child")].map(el => Math.round(el.getBoundingClientRect().top * 2) / 2);
-    const seen = await frames(page, under, async () => answer(), 1600);
-    for (const [i, what] of ["its own foot", "the next message"].entries()) {
-      const way = steps(seen.map(now => now[i]));
+    const around = () => {
+      const card = document.querySelector(".suggested:not([inert])"), old = document.querySelector(".suggested[inert]"), foot = card.closest("li").querySelector(".comment-foot");
+      const y = el => Math.round(el.getBoundingClientRect().top * 2) / 2, seen = el => getComputedStyle(el).visibility === "hidden" ? 0 : +getComputedStyle(el).opacity;
+      return { foot: y(foot), next: y(document.querySelector(".talk > li:last-child")), words: seen(card.querySelector("small")), mark: seen(card.querySelector(".suggested-place > svg")),
+        old: old && { opacity: seen(old), words: seen(old) * seen(old.querySelector("small")), mark: seen(old) * seen(old.querySelector(".suggested-place > svg")), room: y(foot) - old.querySelector(".suggested-do").getBoundingClientRect().bottom } };
+    };
+    const seen = await frames(page, around, async () => answer(), 1600), going = seen.filter(now => now.old);
+    for (const what of ["foot", "next"]) {
+      const way = steps(seen.map(now => now[what]));
       oneWay(way);
       expect(way[0] - way.at(-1), what).toBeGreaterThan(40);
       expect(way.length, what).toBeGreaterThan(5);
+    }
+    expect(steps(going.map(now => now.old.opacity)).length, "what it was fades").toBeGreaterThan(5);
+    expect(Math.min(...going.filter(now => now.old.opacity > .25).map(now => now.old.room)), "nothing passes through its buttons while they can be read").toBeGreaterThan(8);
+    for (const what of ["words", "mark"]) {
+      expect(Math.max(...going.map(now => Math.min(now[what], now.old[what]))), `${what}: never the old ones and the new at once`).toBeLessThan(.1);
+      expect(steps(seen.filter(now => now.foot !== seen[0].foot || now.old).map(now => now[what])).length, `${what}: the new ones fade in`).toBeGreaterThan(3);
+      expect(seen.at(-1)[what]).toBe(1);
     }
   });
 
@@ -187,6 +199,25 @@ test.describe("saying yes to a friend's idea", () => {
     await page.waitForTimeout(1500); // the answer itself: nothing happens twice
     await expect(strip(talk)).toHaveCount(3);
     await expect(card.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("the idea is taken back while your yes is on its way: it's gone, the walk stays as it was, and the page goes on", async ({ browser }) => {
+    const { sb, idea: id, walk, page, talk, card } = await asked(browser), answer = await hold(page, DECIDE), broke = [];
+    page.on("pageerror", error => broke.push(error.message));
+    await button(card, ADD).tap();
+    await expect(button(card, "Adding…")).toBeVisible();
+    await sb.as(BEN, "select public.remove_lobby_message($1)", [id]);
+    await wake(page);
+    await expect(talk.getByText("Message removed")).toBeVisible();
+    await expect(card).toHaveCount(0);
+    answer();
+    await page.waitForTimeout(800);
+    expect(broke).toEqual([]);
+    await expect(strip(talk)).toHaveCount(2);
+    expect(await inWalk(sb, walk)).toHaveLength(2);
+    await field(talk).fill("Never mind then");
+    await button(talk, "Send").tap();
+    await expect(talk.locator(".talk > li").last()).toContainText("Never mind then");
   });
 
   test("when no answer comes, the card says so after a while, and you can say yes again", async ({ browser }) => {

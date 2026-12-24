@@ -3,12 +3,13 @@
 // The end of a walk's conversation: it keeps the newest words in view, and moves what you did yourself. It looks at the page just
 // before and just after every change, so it goes by what has become true, never by a tap (DESIGN.md › Motion). What you say rises
 // out of the box you wrote it in. A suggestion you said yes to loses its dashed edge where it stands, while its picture leaves for
-// the number it has in the walk now. What you take back fades first, then the rest closes up. What the others say or decide is
-// simply there, and what you're reading stays where it is.
+// the number it has in the walk now. What you take back, and the buttons of what you've decided, fade first, then the rest closes
+// up. What the others say or decide is simply there, and what you're reading stays where it is.
 
 import { Component } from "react";
 import { DUR, EASE, ghost, move, reducedMotion } from "./motion";
 
+const CHANGES = ".suggested-place small, .suggested-place > svg"; // who suggested or added it, and the mark: new where they stand, never the old ones and the new at once
 const SLIDE = "slide", RISE = 8, NEAR = 120; // px from the end that still count as being there
 const at = el => el.getBoundingClientRect();
 const slide = (el, axis, by, delay = 0) => { if (Math.abs(by) > .5) el.animate([{ transform: `translate${axis}(${by}px)` }, {}], { id: SLIDE, delay, duration: DUR.base, easing: EASE.out, fill: "backwards" }); };
@@ -32,6 +33,7 @@ export class TalkEnd extends Component {
     if (before.items === items && before.stops === stops && before.asked === asked) return null;
     const { page, box, rows, all, stops: chips } = this.parts(), was = new Map(before.items.map((item, i) => [item.id, { ...item, row: rows[i] }]));
     const answered = items.filter(item => before.asked[item.id]?.waits && was.has(item.id) && (item.status !== was.get(item.id).status || asked[item.id]?.why));
+    const decided = answered.filter(({ id, status }) => status !== was.get(id).status);
     // the pictures that leave now: of a stop that has just joined because you said yes, and only from where you can see it
     const top = at(page.querySelector(".talk-plan")).bottom, foot = at(box).bottom, leaving = new Map(), yours = new Set();
     for (const stop of stops) {
@@ -44,10 +46,11 @@ export class TalkEnd extends Component {
     }
     const took = before.items.filter(({ id, author, removed }) => author === me && !removed && (items.find(item => item.id === id)?.removed ?? true)); // you took your own words back
     const under = id => { const row = was.get(id).row; return at(row.querySelector(".comment-foot")).top - at(row).top; }; // what stands under the card, in its own row
-    const seen = { answered, leaving, yours, took, feet: new Map(answered.map(({ id }) => [id, under(id)])), scrolled: box.scrollTop, left: box.scrollHeight - box.scrollTop - box.clientHeight,
+    const seen = { answered, decided, leaving, yours, took, feet: new Map(answered.map(({ id }) => [id, under(id)])), scrolled: box.scrollTop, left: box.scrollHeight - box.scrollTop - box.clientHeight,
       tops: new Map(all.map(el => [el, at(el).top])), chips: new Map(chips.map(el => [el, at(el).left])) };
-    for (const { id, status } of answered) if (status !== was.get(id).status) {
-      const old = ghost(was.get(id).row.querySelector(".suggested"), DUR.quick); // the dashed edge and the buttons, over what's coming
+    for (const { id } of decided) {
+      const old = ghost(was.get(id).row.querySelector(".suggested")); // the dashed edge and the buttons, over what's coming
+      for (const el of old.querySelectorAll(CHANGES)) el.style.visibility = "hidden";
       if ([...leaving.values()].some(({ art }) => was.get(id).row.contains(art))) old.querySelector(".suggested-art").style.visibility = "hidden";
     }
     if (!reducedMotion()) for (const { id } of took) { // they and the question go first, then the rest closes up
@@ -76,7 +79,7 @@ export class TalkEnd extends Component {
     if (was.yours.size && strip) strip.scrollLeft = strip.scrollWidth; // the one you want to see
 
     // everything is measured where it will rest, then set going; a change that isn't about it lets what's on its way go on
-    const moves = !less && (said || took || was.answered.length > 0), strung = chips.length !== was.chips.size || chips.some(el => !was.chips.has(el));
+    const moves = !less && (said || took || was.answered.length > 0), late = took || was.decided.length ? DUR.stagger : 0, strung = chips.length !== was.chips.size || chips.some(el => !was.chips.has(el));
     const feet = [...was.feet].map(([id, old]) => [row(id)?.querySelector(".comment-foot"), old]).filter(([el]) => el);
     if (moves) settle([...all, ...feet.map(([el]) => el)]);
     if (strung) settle(chips);
@@ -86,11 +89,13 @@ export class TalkEnd extends Component {
       const old = was.tops.get(el), fresh = old === undefined;
       by = fresh ? Math.max(by, RISE) : old - tops[i].top; // what's new comes along with the row over it
       if (tops[i].bottom + Math.max(by, 0) < view.top || tops[i].top + Math.min(by, 0) > view.bottom) return by; // nobody sees it
-      slide(el, "Y", by, took ? DUR.stagger : 0);
+      slide(el, "Y", by, late);
       if (fresh) el.animate([{ opacity: 0 }, {}], { duration: DUR.answer, easing: "ease" });
       return by;
     }, 0);
-    if (moves) feet.forEach(([el], i) => slide(el, "Y", closes[i]));
+    if (moves) feet.forEach(([el], i) => slide(el, "Y", closes[i], late));
+    // no card any more: its author took the idea back while you were deciding
+    for (const { id } of was.decided) for (const el of row(id)?.querySelector(".suggested:not([inert])")?.querySelectorAll(CHANGES) ?? []) el.animate([{ opacity: 0 }, {}], { duration: DUR.quick, easing: "ease" });
     if (moves) for (const { id } of was.took) for (const el of row(id)?.querySelectorAll(".talk-removed, .comment-foot:not([inert])") ?? [])
       el.animate([{ opacity: 0 }, {}], { delay: DUR.stagger, duration: DUR.answer, easing: "ease", fill: "backwards" });
     if (!strung) return;

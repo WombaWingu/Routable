@@ -89,8 +89,9 @@ test("a walk suggested around your places can be the first: its line comes off t
   await still(page);
   await page.waitForTimeout(1200); // its walk has run out
   await slowly(page, .2);
-  comesOff(await frames(page, keepsake, () => tap(heart(page)), 3000));
-  await expect(note(page)).toContainText("It’s in Me, under Saved and next.");
+  const seen = await frames(page, keepsake, () => tap(heart(page)), 3000);
+  comesOff(seen);
+  expect(seen.at(-1).words, "in the film: a busy computer comes too late to ask the page").toContain("It’s in Me, under Saved and next.");
 });
 
 /** Signed in, on a phone with nothing of theirs yet: what their account has kept, and when it answers. */

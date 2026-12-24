@@ -387,6 +387,42 @@ test("Back while a walk is still opening: the list is where you left it, and not
   expect(seen.filter(Boolean)).toEqual([[y, top].join()]);
 });
 
+// The list is put in its place twice, the second time just before it's painted. By then you may be somewhere else.
+test("Back, and another walk opened before the list is painted: its page starts where a page starts, not where the list was", async ({ page }) => {
+  await list(page);
+  const card = page.locator(".route-card").nth(35);
+  await bring(card);
+  const y = await page.evaluate(() => scrollY);
+  await tap(card);
+  await still(page);
+  const starts = await page.evaluate(() => scrollY);
+  expect(y).toBeGreaterThan(starts + 1000);
+  await page.evaluate(() => {
+    addEventListener("popstate", async () => { // the app hears it first; its list is there within this task, before any frame
+      const cards = () => document.querySelectorAll(".route-card[data-walk]");
+      for (let i = 0; i < 200 && !cards()[20]; i++) await null;
+      cards()[20].click();
+    }, { once: true });
+    history.back();
+  });
+  await expect(page.locator("#walk-title")).toBeVisible();
+  await still(page);
+  expect(await page.evaluate(() => scrollY)).toBe(starts);
+  await expect(page.locator("#walk-title")).toBeFocused();
+});
+
+test("a walk opened while the list is still on its way up to the search: nothing of that is left, and nothing breaks", async ({ page }) => {
+  const broke = [];
+  page.on("pageerror", error => broke.push(error.message));
+  await list(page);
+  await page.getByRole("searchbox", { name: "Search walks and places" }).fill("harbor");
+  await page.locator(".route-card").first().evaluate(el => el.click());
+  await expect(page.locator("#walk-title")).toBeVisible();
+  await page.waitForTimeout(900); // a scroll of ours is over after 700
+  expect(broke).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.style.scrollSnapType)).toBe("");
+});
+
 // Safari shows its picture of the page that a swipe back leads to only if that page's entry lets the browser restore the scroll, or
 // both are scrolled alike (WebKit, ViewGestureControllerIOS.mm, canUseSnapshot). Without it the ground is bare until the app has drawn.
 test("a swipe back on an iPhone has the page it leads to under the finger", async ({ page }) => {

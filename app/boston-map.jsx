@@ -83,11 +83,11 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   const sizeNow = () => ({ width: element.current.clientWidth, height: element.current.clientHeight });
   useLayoutEffect(() => { // the sheet gives the map another height: all of it stays where it is on the screen until it's framed anew (as on Google's map)
     const now = sizeNow();
-    if (now.width === size.width && now.height === size.height) return;
+    if (!size.height || (now.width === size.width && now.height === size.height)) return; // the first one is the observer's: set here, the page would be drawn twice each time the map comes
     setSize(now);
-    if (size.height) setView(old => zoomAt(old, 0, 0, 0, 0, (size.height - now.height) / 2));
+    setView(old => zoomAt(old, 0, 0, 0, 0, (size.height - now.height) / 2));
   });
-  useEffect(() => { // heights no step of ours brought: the window's own
+  useEffect(() => { // its first height, and those no step of ours brought: the window's own
     const observer = new ResizeObserver(() => setSize(old => { const now = sizeNow(); return now.width === old.width && now.height === old.height ? old : now; }));
     observer.observe(element.current);
     return () => observer.disconnect();

@@ -326,7 +326,7 @@ export const keepsake = () => {
   };
   const line = document.querySelector(".map-panel .route-hit")?.previousElementSibling ?? [...document.querySelectorAll('.map-panel polyline[stroke-width="6"]:not([stroke-dasharray])')].at(-1);
   const note = document.querySelector(".keepsake:not([inert])");
-  return { at: performance.now(), line: see(line)?.box, copy: see(document.querySelector(".keepsake-flight path")), note: see(note), art: see(note?.querySelector("path")) };
+  return { at: performance.now(), line: see(line)?.box, copy: see(document.querySelector(".keepsake-flight path")), note: see(note), words: note?.textContent, art: see(note?.querySelector("path")) };
 };
 /** The copy comes off the line itself, gets smaller and finer all the way, and lands where the note's own drawing takes over. The line stays. */
 export function comesOff(seen) {
