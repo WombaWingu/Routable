@@ -192,9 +192,10 @@ function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
 export const NOT_WALKED = "Put together from places nearby. We haven’t walked it.";
 
 // looking: a place you just picked has its number and its name already; Google is still being asked where it is.
-// gathering: our own list of places is on its way, and there may be more to offer with it.
+// gathering: our own list of places is on its way, and there may be more to offer with it. onRetry: it couldn't be had and there's nothing
+// to offer without it, which isn't the same as knowing of nothing.
 // aim: { event, buffer, onBuffer }: these walks end at that event's door, in time (lib/around-event.mjs).
-export function StartHere({ start, aim = null, looking = false, gathering = false, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
+export function StartHere({ start, aim = null, looking = false, gathering = false, onRetry = null, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
   popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me", fit = null, fromMap = null, onPickOnMap = null }) {
   const [slow, setSlow] = useState(false);
   // usage data: the walks offered from this start (Near me, Pick a place), whichever list shows, once per start and app
@@ -235,8 +236,9 @@ export function StartHere({ start, aim = null, looking = false, gathering = fals
     {fit && <OutingPickers today={fit.today} limits={fit.limits} onToday={fit.onToday}>{aim && <EarlyPicker value={aim.buffer} onChange={aim.onBuffer}/>}</OutingPickers>}
     {fit?.today.budget != null && <p className="outing-note">Costs here are rough figures for each person, so check before you go.</p>}
     {next && <h4 className="thirds-title" id="thirds-title" tabIndex={-1}>A third stop</h4>}
-    <Swap busy={fit?.busy || waits} set={waits ? "looking" : next ? `2:${thirds.map(stop => stop.placeId)}` : routes.map(routeKey).join("|") || "none"}>
+    <Swap busy={fit?.busy || waits} set={waits ? "looking" : onRetry ? "unreached" : next ? `2:${thirds.map(stop => stop.placeId)}` : routes.map(routeKey).join("|") || "none"}>
     {waits ? <><p key={next ? "looking" : "line"} className="what-now-line is-looking" role="status">Looking…</p></>
+    : onRetry ? <p key="unreached" className="start-here-error" role="alert">Couldn’t load the places nearby. Check your connection. <button type="button" className="inline-link" onClick={onRetry}>Try again</button></p>
     : next ? <ThirdStops thirds={thirds} next={next} onPick={route => { shown(); onPick(route); }} building={building} buildError={buildError} slow={slow}
         onStartTwo={start.placeId ? onStartTwo : null}/>
     : routes.length

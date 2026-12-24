@@ -689,7 +689,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   chosenNow.current = [start, next];
   useEffect(() => { setChoosing(null); }, [view, start]); // a walk opened, or a start named: done choosing
   const setOff = startWhen ?? when;
-  const { kit, due, asking: askingList } = useListKit(Boolean(start?.point) && (kitOn || Boolean(aim)), fromOurList); // where our own walks are few, the rest come from our list
+  const { kit, due, asking: askingList, retry: askForList } = useListKit(Boolean(start?.point) && (kitOn || Boolean(aim)), fromOurList); // where our own walks are few, the rest come from our list
   const thirds = useMemo(() => looking || due || !start || !next ? [] : recommenderOn ? kit?.thirds(start, next, suggestData, setOff, wanted) ?? thirdStopsFor(start, next, suggestData, setOff, wanted)
     : thirdStops(start, next, suggestData, { company, when: setOff }), [start, next, suggestData, company, setOff, wanted, kit, due]); // eslint-disable-line react-hooks/exhaustive-deps -- looking is about start and next
   const nextMin = start && next && !looking ? walkMinutes(start.point[0], start.point[1], next.point[0], next.point[1]) : null;
@@ -700,6 +700,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const startRoutes = useMemo(() => !start?.point || due ? [] : aim ? kit?.before(aim.event, suggestData, { now: clock, buffer: aim.buffer, wants: wanted }) ?? [] : recommenderOn ? kit?.walks(start, suggestData, setOff, wanted) ?? walksFromStart(start, suggestData, setOff, wanted)
     : routesFromStart(start, suggestData, setOff, company), [start, aim, aim && clock, suggestData, setOff, company, wanted, kit, due]); // eslint-disable-line react-hooks/exhaustive-deps -- the minute counts only when there's somewhere to be
   const gathering = due || (kitOn || Boolean(aim)) && askingList === "loading" && (next ? thirds : startRoutes).length < 3; // there may be more: they come together
+  const unreached = Boolean(aim) && askingList === "failed" && !startRoutes.length; // a start has what it had before our list; before an event there's nothing else
   // the places you chose, in order: numbered on the map and beside their names from the moment you pick them
   const anchors = useMemo(() => view !== "list" ? [] : [start?.placeId && start, next].filter(place => place?.point)
     .map(place => ({ ...place, id: `google:${place.placeId}`, primaryType: suggestData.places.find(known => known.placeId === place.placeId)?.primaryType })), [view, start, next, suggestData]);
@@ -2899,7 +2900,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
               onNearMe={startFromLocation} onPickPlace={beginPicking}
               forYou={recommenderOn && !start && catalogWalks.length > 0 ? { saved: likes, open: Boolean(choosing), onToggle: () => setChoosing(was => was ? null : "held"), onPast: () => setChoosing(was => was && "past"),
                 onPick: picked => { saveLikes({ ...cleanPreferences(profile.preferences), likes: picked }); setAnswerDue({ at: ".right-now" }); } } : null}/>}
-            startSlot={<StartHere start={start} aim={aim && { ...aim, onBuffer: buffer => setToward({ ...aim, buffer }) }} looking={looking} gathering={gathering} error={startError} routes={startRoutes} lead={fit ? afterEvent && afterWord(afterEvent) : afterEvent
+            startSlot={<StartHere start={start} aim={aim && { ...aim, onBuffer: buffer => setToward({ ...aim, buffer }) }} looking={looking} gathering={gathering} onRetry={unreached ? () => askForList(fromOurList) : null} error={startError} routes={startRoutes} lead={fit ? afterEvent && afterWord(afterEvent) : afterEvent
               ? [afterWord(afterEvent), whatNowLine(startRoutes[0], company)].filter(Boolean).join(": ") : whatNowLine(startRoutes[0], company)}
               note={afterEvent && lateNight(startWhen) ? (startRoutes.length ? "Most places are closed by then. Here’s what’s open late." : "Most places are closed by then.") : null}
               fit={fit && { ...fit, today, saved: likes, busy: wanted !== asked, onToday: change => setToday(old => ({ ...old, ...change })), onSwap: swapAnchor, onLikes: () => setLikesOpen(true) }}

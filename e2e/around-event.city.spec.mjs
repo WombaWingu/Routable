@@ -69,6 +69,16 @@ test("the walk ends at the event, says when to start, and one you've kept says w
   await expect(walk.getByText("Made-up Quartet isn’t listed any more. It may be off or on another day, so check before you go.")).toBeVisible();
 });
 
+// That Try again then finds the walks was seen on a production build (24 Dec 2026): this server never fetches a piece of code twice.
+test("when what it needs can't be had, it says that, not that nothing is near", async ({ page }) => {
+  await serveTown(page, town());
+  await listings(page, [QUARTET]);
+  await page.route(/list-kit/, route => route.abort());
+  await planBefore(page);
+  await expect(panel(page).getByRole("alert")).toHaveText(/^Couldn’t load the places nearby\. Check your connection\. Try again$/);
+  await expect(panel(page)).not.toContainText("We don’t know of anything");
+});
+
 test("the events can't be loaded: nothing is said about one, and the walks are all there", async ({ page }) => {
   await page.route(/\/rest\/v1\/events/, route => route.abort());
   await page.goto("/");

@@ -20,6 +20,34 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ## Operations
 
+### Op (feat/city, 3) · 2026-12-24 · Stops before an event, and an event that changes
+
+**What it does** (`NEXT_PUBLIC_EVENT_PLANS`, off). "Stops before it" beside "Stops after it", on the day's events and your own: up to three walks that end at the door 15 minutes early, or 0, 30 or 45 if you say so, each with the time to set off. The founder's algorithm searches backwards from the door, so every stop is open at its own time and nobody is sent off before now. A kept walk says when its event has moved, isn't listed any more, or hasn't been confirmed for two days. It never changes the walk.
+
+**The import** (`scripts/import-events.mjs`, a nightly job): leaves out what's called off, put off or undated, keeps an end only when it's a real one, says in one line that there's no key instead of failing, and waits 0.6 s between calls. A Ticketmaster event nobody has confirmed for two days isn't listed (`isStale`), or one called off after the job had stopped would look on.
+
+**Tests:** 300 made-up evenings against every order tried forwards, the same answers; the importer 8, reading a day 3, around an event 9; in a browser 5. **Not checked:** Ticketmaster's real data; nothing was asked of them. **Deployed:** no. **Database:** nothing changed.
+
+### Op (feat/city, 2) · 2026-12-24 · Places on the map while you plan, and walks where we have none
+
+**What it does,** each behind its own switch, all off. **Places** (`NEXT_PUBLIC_PLACES_LAYER`): once a start is chosen, and in the editor, what's around it on the map and as a list, to look at and add. Put away and brought back, nothing else moves. Google is asked nothing until someone taps for hours and photos. **Walks from our list** (`NEXT_PUBLIC_OPEN_PLACES`): where our own walks give fewer than three, the rest are put together from places nearby and say so, with every stop whose hours nobody knows. Ours stay first, stop for stop. Four rules hold for those walks only, each with a name that can be left out (`NEXT_PUBLIC_LIST_RULES`); nobody's budget is raised unless a fifth is asked for by name. **Parks only while there's light** (`NEXT_PUBLIC_DAYLIGHT`).
+
+**What everyone gets, switches or not:** stop names on the map that can be read whole or wait (41 of 124 were cut off or covered at 390 px, now none); a walk opened from a link no longer widens the page for a quarter of a second; "Google Maps" under the places it found, as its terms ask; a place search that reaches Mattapan, Hyde Park and all of Dorchester; "Tea Party to Snowport" ends with its market on 27 December.
+
+**Cause of the jolt:** the walk's name flew in from its card in "Right now", which stood off the side of the screen. It flies only from a card that's in sight.
+
+**Weight, everything off:** 8.0 KB more code in the first load and 1.1 KB of styles, 31 ms on slow 4G with a slow processor. All that needs the list is one piece, fetched when asked for (`app/list-kit.jsx`). Moving Settings and "Log a past walk" out as well was tried and undone: 12 KB less, 10 ms sooner, and an early tap on Settings waited 0.45 s instead of 0.02.
+
+**Tests:** 33,705 answers over the whole city the same as the live version's; 500,004 random towns against every order, none different; in a browser 29 on the app's own map and 6 on a stand-in for Google's. With 45 places on the map and the processor six times slower, pushing it about keeps 60 frames a second. **Not checked:** Google's real map, a phone, a screen reader, whether anyone likes the walks. **Deployed:** no. **Undo:** the switches.
+
+### Op (feat/city, 1) · 2026-12-24 · Our own list of Boston's places
+
+**What it is.** 1,769 places from open data (Overture, the City of Boston, the library's own pages), built by one command with no network (`scripts/places/build.mjs`): the same input gives the same file, ids last, and an input that isn't named with its licence and checksum stops it. Two sources that don't share an origin must agree that a place is there and lets people in. Nothing of Google's is in it but ids, which may be kept: positions, names and hours are checked by a test. What nobody knows is missing, never guessed. [How it works](docs/architecture/places.md).
+
+**It isn't in this repository** until its release is approved, and a build refuses to go out with places nobody has checked, or without the list when a switch needs it.
+
+**Tests:** the build, the rules and the reader, 40; an independent review read forty records and found nine it doubted, which became rules; then every name that could be suggested was read. **Not checked:** nobody has been to these places for this. 27 are ones the founder had checked on 22 December. **Deployed:** no.
+
 ### Op 105 · 2026-12-24 · A neighborhood's first time is published, with the new map in Me
 
 **The founder said yes to publishing it** ("Release it"), after the film of the finished moment and the map before and after. `d60b95e` pushed to `main` at 19:08:07 UTC on 24 December: a plain fast-forward of seven commits, the entry below (M14) and the notes since Op 104. Cloudflare built it, and ontheway.one served it from 19:09:36, a minute and a half later. Version `2a1a05ee-7928-461f-89bb-1a99d71e03db`.
