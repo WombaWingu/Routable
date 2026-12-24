@@ -2912,7 +2912,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       avatarPath={userId ? accountAvatarPath : profile.avatarPath ?? null}
       avatarUrl={userId ? accountAvatarUrl : presetAvatarSource(profile.avatarPath)} canUploadAvatar={Boolean(userId)}
       onSaveProfile={saveProfileSettings} nameLoading={nameLoading} nameError={nameError}
-      signedIn={Boolean(onSignOut)} onExitGuest={onExitGuest} savingOuting={savingOuting}
+      signedIn={Boolean(onSignOut)} settled={saved.settled()} onExitGuest={onExitGuest} savingOuting={savingOuting}
       onOpenWalk={(id, completionId) => { const opened = openWalk(id, false, completionId, "saved"); if (opened) returnTo.current = "profile"; return opened; }}
       notice={doneNote?.profile ? doneNote : null} onSample={data => updateProfile(data)} onReplay={setReplayFor}
       onListToggle={(listId, walkId) => updateProfile(old => ({ lists: toggleInList(old.lists, listId, walkId) }))}

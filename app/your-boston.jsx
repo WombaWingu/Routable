@@ -4,7 +4,7 @@
 // been through, each one a page of its walks and photos; then the photographs, and what you've saved for next.
 // Everything here comes from finished walks and photos you kept. Nothing says what's missing.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icon } from "./icons";
 import { AreaArt } from "./boston-art";
 import { PageSheet } from "./page-sheet";
@@ -13,10 +13,9 @@ import { RoutePicture, YourMap } from "./your-map";
 import { capitalize, duration } from "./route-list";
 import { nearestArea } from "../lib/excursion-card-meta.mjs";
 import { nextUp } from "../lib/walk-days.mjs";
-import { milestoneFor } from "../lib/milestones.mjs";
-import { areasSeen, unseenAreas } from "../lib/own-storage.mjs";
+import { keepOnMap, onYourMap } from "../lib/own-storage.mjs";
 import { areasOf, freshOn, walkedAreas } from "../lib/your-boston.mjs";
-import { cityLine } from "../lib/your-map.mjs";
+import { cityLine, listed } from "../lib/your-map.mjs";
 
 const day = iso => new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", day: "numeric",
   ...(new Date(iso).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
@@ -55,15 +54,15 @@ function NeighborhoodPage({ area, from, completions, walks, photos, onOpenWalk, 
   </PageSheet>;
 }
 
-/** A line for screen readers about the page it's on. It comes after the page, or it wouldn't be heard. */
+/** A line for screen readers about the page it's on, said once the page has come and its heading has been read. */
 function Said({ words }) {
   const [said, setSaid] = useState("");
-  useEffect(() => setSaid(words), [words]);
+  useEffect(() => { const later = setTimeout(() => setSaid(words), 1000); return () => clearTimeout(later); }, [words]);
   return <p className="sr-only" role="status">{said}</p>;
 }
 
-/** The map, and the neighborhoods as a row of pictures (the same pages, for anyone who'd rather read than find). */
-export function YourBoston({ completions, walks, photos, onOpenWalk, onFind, children }) {
+/** The map, and the neighborhoods as a row of pictures (the same pages, for anyone who'd rather read than find). settled: an account has answered, or there's none to wait for. */
+export function YourBoston({ completions, walks, photos, settled, onOpenWalk, onFind, children }) {
   const [open, setOpen] = useState(null); // { name, from }
   const areas = useMemo(() => walkedAreas(completions, walks), [completions, walks]);
   const routes = useMemo(() => {
@@ -71,22 +70,13 @@ export function YourBoston({ completions, walks, photos, onOpenWalk, onFind, chi
     return completions.filter(item => item.path?.length > 1 && !seen.has(item.walkId) && seen.add(item.walkId)).map(({ walkId, path }) => ({ walkId, path }));
   }, [completions]);
   // A neighborhood's first time here plays once. It's forgotten as it starts, so leaving early or a reload never plays it again.
-  const [fresh, setFresh] = useState(() => freshOn(unseenAreas(), areas, completions)), [news] = useState(fresh && `${milestoneFor({ added: [...fresh.names] })}.`);
-  useEffect(() => { if (completions.length) areasSeen(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- as Me opens
-  // In sight before it plays: on a phone the foot of the map lies under the tabs. The page goes no further than it must, and
-  // then on until what's at its top edge has gone, so no line of words is cut in half.
-  const section = useRef(null);
-  useLayoutEffect(() => {
-    if (!fresh) return;
-    const page = [".me-city", ".profile-page"].map(name => section.current.closest(name)).find(el => getComputedStyle(el).overflowY === "auto");
-    const { top, bottom } = page.getBoundingClientRect(), { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(page), feet = names => [...page.querySelectorAll(names)].map(el => el.getBoundingClientRect().bottom);
-    const missing = Math.max(...feet(".is-new-way, .is-new-place .your-map-art, .is-new-place .your-map-name")) + 12 - bottom + (parseFloat(scrollPaddingBottom) || 0);
-    const clock = (parseFloat(scrollPaddingTop) || 0) - 12, above = top + (clock > 12 ? clock : 0); // installed on a phone, the page runs up under the clock
-    if (missing > 0) page.scrollTop += feet(".me-head > :first-child, .your-boston-head > *").map(foot => foot - above).find(gone => gone >= missing) ?? missing;
-  }, [fresh]);
+  // Before the account has answered nobody knows whether it's new: then it waits for the next visit.
+  const [fresh, setFresh] = useState(() => settled ? freshOn(onYourMap().unseen, areas, completions) : null);
+  const [news] = useState(fresh && `${listed([...fresh.names])} ${fresh.names.size > 1 ? "are" : "is"} new on your map.`);
+  useEffect(() => { if (settled && completions.length) keepOnMap({ unseen: {} }); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- as Me opens
   const area = areas.find(item => item.name === open?.name);
   const openArea = (name, picture) => setOpen({ name, from: { picture } });
-  return <section ref={section} className="your-boston" aria-labelledby="your-boston-title">
+  return <section className="your-boston" aria-labelledby="your-boston-title">
     <div className="your-boston-head">
       <h2 id="your-boston-title">Your Boston</h2>
       <p>{cityLine(completions, areas) || "The places you walk through appear here, with your photographs and the way you went."}</p>

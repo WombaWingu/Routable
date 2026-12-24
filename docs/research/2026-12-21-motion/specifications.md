@@ -1095,12 +1095,12 @@ Level C, a handful of times a year · Phase 1 its stillness, 3 the moment · [Pl
 | **If interrupted** | Leave early and it's finished behind you. It never replays |
 | **How to build it** | *In the lab.* `newAreas()` (`lib/your-boston.mjs` 41) already names what a finish added: keep those names on the device (a key of their own, like `routable.company.v1`; not in the profile, which the account carries to other devices), play when Me opens, and clear them as it starts. The movement exists: today's `map-set-down` and `walk-draw` (`app/styles.css` 2795–2798) do it on every visit and to everything. Give it to the new walk and the new picture only |
 | **Its stillness (phase 1)** | Take those two animations off the ordinary visit. One edit, and Me stops performing every day |
-| **Beside, not on top** | *From the source.* `YourMap` keeps the pictures off the walks only up to three neighborhoods (`avoid`, 74). Try it for more, down to the size where they no longer fit; not tried. *Built on 24 December:* pushing isn't enough, a picture on the middle of a line is pushed from both sides and stays. A search finds each the nearest free spot (`beside`), for any number |
+| **Beside, not on top** | *From the source.* `YourMap` keeps the pictures off the walks only up to three neighborhoods (`avoid`, 74). Try it for more, down to the size where they no longer fit; not tried. *Built on 24 December:* pushing isn't enough, a picture on the middle of a line is pushed from both sides and stays. A search (`beside`) finds each a spot near its place; the walk that's drawing itself is kept clear, the others as far as that goes without sending a picture across town |
 | **In view** | *Found on 24 December, in Safari in the simulator.* At a phone's height the lower part of the map lies under the tabs, and Back Bay's picture came down there, unseen. So before anything plays, the page brings the new walk and its picture into view above the tabs |
 | **Said aloud** | "Back Bay is new on your map." The finish page already uses these words |
 | **Less motion** | The line is there; the picture fades in, 160 |
 | **Performance** | One line and one picture, once |
-| **Files** | `app/your-map.jsx` `YourMap` 67. `app/your-boston.jsx` 57. `lib/your-map.mjs` `settle` 45. `lib/your-boston.mjs`. `app/styles.css` 2795. Tests: `me` |
+| **Files** | `app/your-map.jsx` `YourMap`. `app/your-boston.jsx`. `lib/your-map.mjs` `beside`. `lib/your-boston.mjs` `freshOn`. `lib/own-storage.mjs`. `app/styles.css`. Tests: `new-neighborhood`, `me`, `lib/your-map` |
 
 **What doesn't move, and why.** The rest of the city. Nothing says how much is left: a blank part of the map is just the city. Two stronger versions are in the lab and [turned down](report.md#what-we-turned-down), because they claim more than you did: one fills in the whole neighborhood, the other inks in the small streets around your walk.
 

@@ -2938,7 +2938,9 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .your-boston-head p { margin: 10px 0 0; max-width: 34ch; color: var(--muted); font-size: var(--text-md); line-height: 1.45; }
 .your-boston-head .plan-primary { margin-top: 14px; padding: 0 22px; }
 
-.your-map { position: relative; overflow: hidden; background: var(--art-land); }
+.your-map { position: relative; overflow: hidden; background: var(--art-land); font-size: var(--text-xs); }
+@media (max-height: 560px) { .your-map { width: calc((100svh - var(--nav-clear) - 28px) * 390 / 440); min-width: 240px; max-width: calc(100% - 32px); margin: 0 16px; border-radius: 24px; } } /* a phone on its side: as wide as the screen, the city would be two screens high */
+@media (max-height: 560px) and (min-width: 600px) and (max-width: 979px) { .your-boston { display: grid; grid-template-columns: minmax(0, 1fr) auto; } .your-boston > :not(.your-boston-head, .your-map) { grid-column: 1 / -1; } } /* …with its title beside it */
 .your-map > svg { display: block; width: 100%; height: auto; }
 .your-map ul { margin: 0; padding: 0; list-style: none; }
 .your-map li { position: absolute; transform: translate(-50%, -50%); }
@@ -2954,7 +2956,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .your-map .is-new-way { stroke-dasharray: 1; animation: thread-draw var(--dur-moment) var(--ease-thread) 200ms backwards; }
 .your-map g.is-new-place { animation: welcome-fade var(--dur-moderate) var(--ease-out) 1000ms backwards; }
 .your-map .is-new-place button { animation: set-down var(--dur-moderate) var(--ease-out) 1000ms backwards; }
-@keyframes set-down { from { opacity: 0; transform: translateY(-10px) scale(.94); } }
+@keyframes set-down { from { opacity: 0; transform: translateY(-10px) scale(.94); visibility: hidden; } } /* hidden: until it's there, no key and no finger finds it */
 @media (prefers-reduced-motion: reduce) {
   .your-map .is-new-way { animation: none; }
   .your-map g.is-new-place, .your-map .is-new-place button { animation: welcome-fade var(--dur-quick) ease; }

@@ -55,7 +55,8 @@ function openOwnThings(userId, { joins }) {
 
 /**
  * Returns { profile, loaded, updateProfile, recordWalk, accountReady, accountFailed, whereIs(walkId), wasDeleted(id, at), retrySave,
- * unsaved(), signedOut(), deleteWalks({ guestId, keepRun, server }), claim, neverSaved() }. accountReady: the account has answered.
+ * unsaved(), signedOut(), deleteWalks({ guestId, keepRun, server }), claim, settled(), neverSaved() }. accountReady: the account has answered.
+ * settled: it has, or there's none to wait for.
  * neverSaved: no walk has ever had this person's heart, on any of their devices, as far as their account has said; false after a deleted history, which may have held one.
  * openedAsGuest: when a guest's planner that a late sign-in replaced had opened; client is set whenever userId is.
  */
@@ -185,6 +186,7 @@ function useRows({ client, userId, guestName, sessionEnded = false }) {
     whereIs: () => where,
     wasDeleted: (id, at) => (profile.removed ?? []).includes(id) || Date.parse(profile.resetAt ?? "") > at,
     retrySave: () => { keep(latest.current); setSyncTry(value => value + 1); },
+    settled: () => loaded && (!userId || historySynced),
     neverSaved: () => loaded && (!userId || historySynced) && !profile.resetAt && !profile.favorites?.length && !(profile.removed ?? []).some(key => key.startsWith("fav:")),
     /** Signing out: one more try, then what the account still doesn't have ({ walks: titles, others: how many }). */
     async unsaved() {
@@ -250,6 +252,7 @@ function useItems({ client, userId, guestName, sessionEnded = false, openedAsGue
     accountReady: Boolean(userId) && saved.ready(), accountFailed: Boolean(userId) && !saved.ready() && saved.sync.unreachable(),
     whereIs: id => { const where = saved.where(id); return sessionEnded && !["synced", "full"].includes(where) ? "signed_out" : where; }, wasDeleted: saved.wasDeleted,
     retrySave: () => void saved.retry(),
+    settled: () => saved.ready(),
     neverSaved: () => saved.ready() && !saved.store.meta().resetAt && !saved.store.entries().some(([key]) => key.startsWith("fav:")), // one taken back is still a record
     async unsaved() {
       const send = async () => {

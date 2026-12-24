@@ -1,12 +1,13 @@
 "use client";
 
 // Your Boston as an illustrated map: the harbor, the Charles, the parks and bridges cut from paper, with only what you
-// have walked on it. Each neighborhood you've been through is its picture, standing where it is; your routes are drawn
-// between them. A blank part of the map is just the city, never a gap to fill. No Google call, no tiles.
+// have walked on it. Each neighborhood you've been through is its picture, standing beside your walks, near its place; your
+// routes are drawn between them. A blank part of the map is just the city, never a gap to fill. No Google call, no tiles.
 
-import { useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BRIDGES, CHARLES, GREENWAYS, HARBOR, ISLANDS, OCEAN, PARKS, PONDS, RIVERS, STREETS } from "../lib/boston-shape.mjs";
 import { FEATURES, NEIGHBORHOODS, CITIES } from "../lib/area-labels.mjs";
+import { keepOnMap, onYourMap } from "../lib/own-storage.mjs";
 import { beside, curve, frameFor } from "../lib/your-map.mjs";
 import { AreaArt } from "./boston-art";
 
@@ -69,19 +70,47 @@ const sizeFor = n => n <= 2 ? 92 : n <= 5 ? 76 : n <= 9 ? 58 : n <= 16 ? 48 : 40
  * onPlayed says it's over: what stays marked as new would play again whenever its styles come back, as when Less motion goes off.
  */
 export function YourMap({ areas, routes, fresh = null, onPlayed, onOpen }) {
-  const { frame, pictures, size } = useMemo(() => {
-    const known = areas.filter(area => POINT.has(area.name));
-    const frame = frameFor([...known.map(area => POINT.get(area.name)), ...routes.flatMap(route => route.path)], { w: W, h: H });
-    const size = sizeFor(known.length), named = known.length <= 9;
-    const pictures = beside(known.map(area => { const [x, y] = frame.at(POINT.get(area.name)); return { ...area, x, y, home: [x, y] }; }),
-      routes.map(route => route.path.map(frame.at)), { size, gap: size + (named ? 25 : 5), edge: size / 2 + 8, w: W, h: H - 16, named });
-    return { frame, pictures, size };
-  }, [areas, routes]);
+  // How large the names are for the drawing: on a small screen, or with large text, they take more of it. Known before the first frame.
+  const map = useRef(null), [letters, setLetters] = useState(0);
+  useLayoutEffect(() => {
+    const look = () => setLetters(Math.round(parseFloat(getComputedStyle(map.current).fontSize) / 13 * W / map.current.clientWidth * 10) / 10);
+    const watch = new ResizeObserver(look);
+    watch.observe(map.current);
+    look();
+    return () => watch.disconnect();
+  }, []);
+  const [drawing] = useState(fresh), stood = useRef(null); // where the pictures stood when you last looked, in their own size
+  const { frame, pictures, size, named } = useMemo(() => {
+    if (!letters) return { pictures: [] };
+    const known = areas.filter(area => POINT.has(area.name)), size = sizeFor(known.length), named = known.length * letters ** 2 <= 9; // past nine, or as much as nine, the row under the map names them
+    const frame = frameFor([...known.map(area => POINT.get(area.name)), ...routes.flatMap(route => route.path)], { w: W, h: H }), last = stood.current ?? onYourMap().spots;
+    const pictures = beside(known.map(area => { const [x, y] = frame.at(POINT.get(area.name)); return { ...area, x, y, home: [x, y], last: last[area.name]?.map(part => part * size) }; }),
+      routes.map(({ walkId, path }) => ({ line: path.map(frame.at), fresh: drawing?.walks.has(walkId) })), { size, gap: size + (named ? 25 * letters : 5), edge: size / 2 + 8, w: W, h: H - 16, letters: named ? letters : 0 });
+    return { frame, pictures, size, named };
+  }, [areas, routes, letters]); // eslint-disable-line react-hooks/exhaustive-deps -- what was fresh as Me opened stays clear while it's open
+  useEffect(() => {
+    if (!pictures.length) return;
+    stood.current = Object.fromEntries(pictures.map(({ name, x, y, home }) => [name, [(x - home[0]) / size, (y - home[1]) / size].map(part => Math.round(part * 1e4) / 1e4)]));
+    keepOnMap({ spots: stood.current });
+  }, [pictures, size]);
+  // In sight before it plays: on a phone the foot of the map lies under the tabs. The page goes no further than it must, and
+  // then on until what's at its top edge has gone, so no line of words is cut in half.
+  const ready = letters > 0;
+  useLayoutEffect(() => {
+    if (!fresh || !ready) return;
+    const page = [".me-city", ".profile-page"].map(name => map.current.closest(name)).find(el => getComputedStyle(el).overflowY === "auto");
+    const { top, bottom } = page.getBoundingClientRect(), { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(page), foot = el => el.getBoundingClientRect().bottom;
+    const lowest = Math.max(...[...map.current.querySelectorAll(".is-new-way")].map(foot), ...[...map.current.querySelectorAll("li.is-new-place")].map(el => foot(el) + 3 + el.querySelector(".your-map-name").offsetHeight)); // where it will rest: the picture is still a little higher
+    const missing = lowest + 12 - bottom + (parseFloat(scrollPaddingBottom) || 0);
+    const clock = (parseFloat(scrollPaddingTop) || 0) - 12, above = top + (clock > 12 ? clock : 0); // installed on a phone, the page runs up under the clock
+    if (missing > 0) page.scrollTop += [...page.querySelectorAll(".me-head > :first-child, .your-boston-head > *")].map(el => foot(el) - above).find(gone => gone >= missing) ?? missing;
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps -- once, as Me opens
   const way = walkId => fresh?.walks.has(walkId) ? { className: "is-new-way", pathLength: 1 } : null, place = name => fresh?.names.has(name) ? "is-new-place" : undefined;
+  if (!ready) return <div className="your-map" ref={map}><svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true"/></div>;
   const water = FEATURES.filter(({ name }) => ["Charles River", "Boston Harbor"].includes(name))
     .map(feature => ({ ...feature, at: frame.at(feature.point) })).filter(({ at: [x, y] }) => x > 50 && x < W - 60 && y > 20 && y < H - 20)
     .filter(({ at: [x, y] }) => pictures.every(p => Math.hypot(p.x - x, p.y - y) > size * 1.25));
-  return <div className="your-map" onAnimationEnd={event => { if (event.target.localName === "button") onPlayed(); }} data-crowd={pictures.length > 9 || undefined}>
+  return <div className="your-map" ref={map} onAnimationEnd={event => { if (event.target.localName === "button") onPlayed(); }} data-crowd={!named || undefined}>
     <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
       <PaperCity frame={frame} w={W} h={H} detail/>
       <g fill="none" strokeLinejoin="round" strokeLinecap="round">
@@ -89,7 +118,7 @@ export function YourMap({ areas, routes, fresh = null, onPlayed, onOpen }) {
         {routes.map(({ walkId, path }) => <path key={walkId} {...way(walkId)} d={line(path, frame.at)} stroke="var(--walked)" strokeWidth="3"/>)}
       </g>
       {pictures.map(p => Math.hypot(p.x - p.home[0], p.y - p.home[1]) > size * .55 && <g key={p.name} className={place(p.name)}>
-        <path d={`M${p.home.join(" ")}L${p.x} ${p.y}`} stroke="var(--art-night)" strokeWidth="1.5" opacity=".55"/><circle cx={p.home[0]} cy={p.home[1]} r="3" fill="var(--art-night)"/></g>)}
+        <path d={`M${p.home.join(" ")}L${p.x} ${p.y}`} stroke="var(--art-night)" strokeWidth="1.5" opacity=".55"/><circle cx={p.home[0]} cy={p.home[1]} r="2" fill="var(--art-night)" opacity=".7"/></g>)}
     </svg>
     {water.map(({ name, at: [x, y] }) => <span key={name} className="your-map-water" aria-hidden="true" style={{ left: `${x / W * 100}%`, top: `${y / H * 100}%` }}>{name}</span>)}
     <ul>{pictures.map(p => <li key={p.name} className={place(p.name)} style={{ left: `${p.x / W * 100}%`, top: `${p.y / H * 100}%`, width: `${size / W * 100}%` }}>
