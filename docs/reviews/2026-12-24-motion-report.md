@@ -126,7 +126,7 @@ An iPhone first, then an Android phone. Best outdoors.
 ## 10. What waits for you
 
 1. **A release:** all of `feat/motion`, which also holds the other session's mends of Op 102 and 103, or the most urgent mends alone.
-2. **The prototype of the neighborhood moment:** [the lab](../research/2026-12-21-motion/prototypes/index.html), scene "discover". Built only after your yes.
+2. **The prototype of the neighborhood moment:** [the lab](../research/2026-12-21-motion/prototypes/index.html), "A neighborhood joins Your Boston" in its menu; my pick there is "Your walk draws itself". Built only after your yes.
 3. **A real iPhone,** section 8.
 
 **If it's released:** no database change, no new switch and no new library come with it. **Undo** is the release before it, as always ([how](../architecture/deploy-and-rollback.md)). A suggested walk saved in the meantime still shows and opens there (tried with the live code).
