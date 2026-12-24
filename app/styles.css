@@ -1666,9 +1666,13 @@ html.profile-open, html.profile-open body { overflow: hidden; }
   font: 500 var(--text-sm) var(--font-body); box-shadow: 0 4px 14px rgb(6 34 43 / .16); transition: var(--press-ease), opacity var(--dur-quick) ease; }
 .places-note > button { min-height: 44px; border-color: var(--line-strong); font-weight: 600; }
 @starting-style { .places-note > span, .places-note > button { opacity: 0; } }
-@media (max-width: 899px) { .map-pick-note ~ .places-layer, .app:has(.route-list) .map-panel:has(.map-notice) .places-layer { top: calc(var(--top-safe) + 68px); } }
 @media (min-width: 900px) { .places-layer { top: 16px; left: 432px; } .map-pick-note ~ .places-layer { top: 84px; } }
-@media (max-width: 899px) { .map-panel:has(.attribution) .places-layer { top: calc(var(--top-safe) + 32px); } .map-panel:has(.attribution) .map-pick-note ~ .places-layer { top: calc(var(--top-safe) + 68px); } } /* the drawn map's credit stands at the top there */
+/* phones: the drawn map's credit has the top edge, where it covers the least, two lines when the text is large; under it the switch, what that has to say, and what's wrong with the map */
+@media (max-width: 899px) {
+  .map-panel { --under: 0px; } .map-panel:has(.attribution) { --under: max(32px, 6rem - 96px); } .map-panel:has(.map-pick-note) { --under: 68px; }
+  .places-layer { top: calc(var(--top-safe) + var(--under)); }
+  .app:has(.route-list) .map-panel:has(.places-layer) .map-notice { top: calc(var(--top-safe) + var(--under) + 52px); } .app:has(.route-list) .map-panel:has(.places-note > *) .map-notice { top: calc(var(--top-safe) + var(--under) + 104px); }
+}
 
 /* what a place would mean for your walk, in its card */
 .place-profile.is-spot { --place-picture: clamp(72px, 34svh - 168px, 112px); } /* you're weighing it up: what it means for your walk is in sight at once */

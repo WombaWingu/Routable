@@ -279,6 +279,18 @@ test("limits you set yourself are held against the walk, in words, and nothing i
   await expect(button(page, "Save walk")).toBeEnabled();
 });
 
+for (const [width, size] of [[320, 100], [320, 200], [390, 200]]) test(`at ${width} px with text at ${size}%, the switch, the map's credit and what's wrong with the map keep off one another`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await page.route(/^https:\/\/(tile\.openstreetmap\.org|basemaps\.cartocdn\.com)\//, route => route.abort()); // no map pictures: the map says so
+  await page.addInitScript(size => addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: `html { font-size: ${size}% !important }` }))), size);
+  await garden(page);
+  await expect(page.locator(".map-notice")).toBeVisible();
+  await expect(places(page)).toBeVisible();
+  const boxes = await page.evaluate(() => [".places-switch", ".attribution", ".map-notice"].map(what => { const { top, bottom, left, right } = document.querySelector(what).getBoundingClientRect(); return { what, top, bottom, left, right }; }).sort((a, b) => a.top - b.top));
+  expect(boxes.map(({ what }) => what)).toEqual([".attribution", ".places-switch", ".map-notice"]);
+  for (const [i, box] of boxes.slice(1).entries()) expect(box.top, `${box.what} under ${boxes[i].what}`).toBeGreaterThanOrEqual(boxes[i].bottom);
+});
+
 test("when our list can't be had it says so, and nothing is drawn where only Google knows it is; Try again brings them", async ({ page }) => {
   await page.unroute("**/places/boston.json");
   let down = true;
