@@ -4,7 +4,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { founderChecked, hoursFrom, openSource, Refusal, wouldHurt } from "./build.mjs";
+import { chainOf, founderChecked, hoursFrom, isStrip, openSource, Refusal, sameDoor, wouldHurt } from "./build.mjs";
+import { sameOwner, signName, words } from "./names.mjs";
 
 test("a raw file comes in only if sources.json names it, under a licence we may keep and change, with its checksum", () => {
   const raw = mkdtempSync(join(tmpdir(), "places-")), body = "[]", sha256 = createHash("sha256").update(body).digest("hex");
@@ -53,4 +54,31 @@ test("what a page says, for the list's day: the season's hours, and the closures
   assert.deepEqual(winter.closed, [["2026-12-21", "2027-01-01"]], "a closure that's over is no closure");
   assert.equal(summer.closed, undefined);
   assert.deepEqual(pagedFacts({ hours: "Mon 9-17" }, "u", "2026-12-24").hoursBy, "u");
+});
+
+test("a chain is a chain under whatever name its branch goes by; a local place that sounds like one isn't", () => {
+  for (const name of ["Olive Garden", "Boloco Cleveland Circle", "Flour Bakery", "Tasty Burger", "Vivi Bubble Tea on Tremont", "丸作 One Zo", "Genji Sushi Bar", "Capital One Café", "Coco Bubble Tea", "Bbq Chicken", "The Bistro At The Courtyard Marriott"]) assert.ok(chainOf(name), name);
+  for (const name of ["Coco Leaf", "BBQ Joint", "M&M Bbq", "Garlic 'n Lemons", "Happy Rice", "The Capital Bar", "Olive & Thyme", "Lucky Boston Chinese Restaurant", "Tiger Lily", "Cocobeet", "Wolf's Den", "Flourish Cafe", "Joe's Pizza", "Elephantine"]) assert.equal(chainOf(name), null, name);
+});
+
+test("a licence of somebody else at the same corner is nobody's witness", () => {
+  assert.equal(sameOwner(words("Boloco Cleveland Circle"), words("The Circle")), 0);
+  assert.equal(sameOwner(words("State Street Sushi"), words("Al's State Street Cafe")), 0);
+  assert.ok(sameOwner(words("State Street Provisions"), words("STATE STREET PROVISIONS")), "the very same name still is");
+});
+
+test("the name on the sign: a branch in brackets goes, and nothing is cut in the middle", () => {
+  assert.deepEqual(["James Hook & Co", "Gori & Co.", "Tea-Do (Boston Chinatown)", "Lakon Paris Patisserie (Brighton)", "Trillium Brewing Co.", "Noodles (Cold)"].map(signName),
+    ["James Hook & Co", "Gori & Co.", "Tea-Do", "Lakon Paris Patisserie", "Trillium Brewing", "Noodles (Cold)"]);
+});
+
+test("a long thin park has no one point to meet at; a compact one has", () => {
+  assert.deepEqual([[5918, 34], [8028, 78], [1983, 24], [860, 17]].map(size => isStrip(...size)), [true, true, true, true]);
+  assert.deepEqual([[2225, 744], [640, 294], [199, 36], [727, 131]].map(size => isStrip(...size)), [false, false, false, false]);
+});
+
+test("two at one door: the one only a board licence knows waits when an inspector found the other there", () => {
+  const at = (name, inspected, street = "150 Canal St") => ({ key: name, name, street, licence: inspected ? { address: street } : undefined, witnesses: [{}] });
+  assert.deepEqual(sameDoor([at("Hurricane's", false), at("O'Reilly's", true), at("Elsewhere", false, "9 Canal St"), at("No door", false, "Faneuil Hall")]).map(([c, other]) => [c.name, other.name]), [["Hurricane's", "O'Reilly's"]]);
+  assert.deepEqual(sameDoor([at("One", true), at("Two", true)]), [], "both inspected: two places");
 });

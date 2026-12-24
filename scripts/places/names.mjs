@@ -3,7 +3,7 @@
 
 const DROP = new Set("the a an and of at on in by inc llc co corp ltd restaurant ristorante cafe caffe coffee bar grill kitchen house shop store pizza pizzeria bakery boston ma".split(" "));
 // A licence matched on these alone is somebody else's: "Libertine North End" took the 2008 licence of "Carmelina's North End".
-const WHERE = new Set("north south east west end back bay beacon hill hills fenway kenmore allston brighton dorchester roxbury mattapan roslindale jamaica plain jp hyde park charlestown southie seaport downtown chinatown square sq street st ave avenue corner corners center centre harbor harbour waterfront savin fields uphams ashmont adams maverick orient heights mission longwood city hall newbury boylston washington tremont commonwealth cambridge quincy market station plaza theatre theater district new england massachusetts mass faneuil causeway forest garden harvard kendall davis porter inman union assembly ball lechmere central coolidge row".split(" "));
+const WHERE = new Set("north south east west end back bay beacon hill hills fenway kenmore allston brighton dorchester roxbury mattapan roslindale jamaica plain jp hyde park charlestown southie seaport downtown chinatown square sq street st ave avenue corner corners center centre harbor harbour waterfront savin fields uphams ashmont adams maverick orient heights mission longwood city hall newbury boylston washington tremont commonwealth cambridge quincy market station plaza theatre theater district new england massachusetts mass faneuil causeway forest garden harvard kendall davis porter inman union assembly ball lechmere central coolidge row circle cleveland state".split(" "));
 const SERVES = new Set("chinese thai sushi mexican italian vietnamese pho japanese korean indian american seafood fish steak burger burgers sandwich sandwiches deli subs sub bagel bagels donuts doughnuts tea boba bubble juice smoothie ice cream gelato yogurt wings chicken bbq noodle noodles ramen taqueria taco tacos tavern pub lounge bistro trattoria diner cuisine food foods express catering eatery creperie pastry cake cakes sweets dessert desserts breakfast mart convenience fresh hotel inn dinner lunch brunch nearby or brewery cafes".split(" "));
 
 export const plain = text => String(text ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/['’`]/g, "");
@@ -60,7 +60,8 @@ const SMALL = new Set(["and", "of", "the", "a", "at", "in", "on"]);
 export function signName(name) {
   let s = String(name ?? "").replace(/^.*\bd\/?b\/?a\b\.?\s*/i, "").split(" | ")[0]
     .replace(/\s*-\s*(boston|fenway|seaport|back bay|west roxbury|copley place|kenmore square|brighton|logan|south end|north end|downtown|dorchester|jamaica plain)$/i, "")
-    .replace(/,?\s*\b(inc|llc|l\.l\.c|corp|corporation|co|ltd|holdings|enterprises?)\b\.?\s*$/i, "").replace(/\s+/g, " ").trim();
+    .replace(/\s*\(([^()]*)\)\s*$/, (all, where) => [...words(where)].every(word => WHERE.has(word)) ? "" : all) // "Tea-Do (Boston Chinatown)"
+    .replace(/(?<!&\s*),?\s*\b(inc|llc|l\.l\.c|corp|corporation|co|ltd|holdings|enterprises?)\b\.?\s*$/i, "").replace(/\s+/g, " ").trim(); // never "James Hook &"
   if (s && s === s.toUpperCase() && /[A-Z]/.test(s)) s = s.toLowerCase().replace(/[a-z0-9']+/g, (w, i) => i && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1));
   return s;
 }

@@ -6,6 +6,7 @@
 // which the next build lays over the list. Only a person's "fine" makes a place checked.
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { outdoorWindows } from "../../lib/daylight.mjs";
 import { parksByDaylight } from "../../lib/itinerary-data.mjs";
 import { moreWalks } from "../../lib/more-walks.mjs";
 import { isOurs, mayRecommend, readPlaces } from "../../lib/open-places.mjs";
@@ -47,7 +48,7 @@ const walks = [], gaps = [];
 if (process.argv[3]) {
   const blocks = JSON.parse(readFileSync(process.argv[3], "utf8")).rows, routes = JSON.parse(readFileSync(new URL("../../public/routes.json", import.meta.url), "utf8"));
   const libraries = list.places.filter(p => p.kind === "library"), days = new Map(HOURS.map(([, iso]) => [iso, buildSuggestData(normalizeRoutePayload(routes, new Date(iso)))]));
-  parksByDaylight(true);
+  parksByDaylight(outdoorWindows);
   for (const [hood, n] of STARTS) for (const [lat, lng] of shuffle(blocks.filter(row => row[3] === hood)).slice(0, n)) {
     const [library, minutes] = libraries.map(p => [p, walkMinutes(lat, lng, p.lat, p.lng)]).sort((a, b) => a[1] - b[1])[0], from = `${minutes} minutes on foot from the ${library.name}`;
     for (const [label, iso] of HOURS) {
@@ -59,7 +60,7 @@ if (process.argv[3]) {
         unknown: w.stops.filter(stop => stop.status === "unknown" && stop.group !== "outdoors").map(stop => stop.name) });
     }
   }
-  parksByDaylight(false);
+  parksByDaylight(null);
 }
 const all = offered.map(card), waiting = queue.map(w => ({ key: w.key, name: w.name, say: w.kind ?? null, area: w.hood ?? null, why: w.why, site: w.site ?? null, next: plusMonths(list.built, 3) }));
 const safe = value => JSON.stringify(value).replace(/</g, "\\u003c");

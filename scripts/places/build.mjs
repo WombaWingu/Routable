@@ -66,7 +66,7 @@ const OPEN_SPACE = { "Parks, Playgrounds & Athletic Fields": [1, "park"], "Parks
   "Urban Wilds & Natural Areas": [2, "wild"], "Parkways, Reservations & Beaches": [2, "beach_or_park"], "Cemeteries & Burying Grounds": [0.3, "cemetery"] };
 const NOT_OPEN_SPACE_OWNER = new Set(["Private", "BHA", "MassDOT", "Boston Water & Sewer Commission"]);
 // Doors that aren't for the public, as the research found them in the city's inspections (experiment 25).
-const DOORS = [["behind security at the airport", l => /\bterminal rd\b|^1 harborside dr/i.test(l.address)], ["inside the ballpark", l => /^4 jersey st/i.test(l.address)],
+const DOORS = [["behind security at the airport", l => /\bterminal rd\b|^1 harborside dr/i.test(l.address)], ["inside the ballpark", l => /^4 jersey st/i.test(l.address)], ["inside the arena", l => /^150 causeway st|legends way/i.test(l.address)],
   ["a college's or a museum's own dining room", l => /universit|college|@ ?emerson|@ ?b\.u\.|museum/i.test(l.names.join(" "))]];
 const GOOGLE = ["lat", "lng", "point", "route", "hours", "primaryType", "priceLevel", "rating", "photos", "reviews", "placeId"];
 // Chains. Two rules: a brand Overture names, or six or more places under one sign's name in our box (Boston and the towns around it:
@@ -80,8 +80,30 @@ const CHAINS = [
   [/\bgong ?cha\b/i, "Gong Cha: an international tea chain; 18 in our box under several spellings"],
   [/^hey ?tea\b/i, "HeyTea: an international tea chain; 4 in our box"],
   [/\blandwer\b/i, "Cafe Landwer: an international chain; 3 in our box"],
-  [/^bb\.q\b/i, "bb.q Chicken: an international chain; 11 in our box (with its dot: BBQ Joint isn't it)"],
+  [/^bb\.q\b|^bbq chicken$/i, "bb.q Chicken: an international chain; 11 in our box (with its dot, or the whole name: BBQ Joint isn't it)"],
+  // Read name by name on 24 Dec 2026 (all 1,641 that could be suggested), each against its own site or its licence. What each brand is,
+  // is general knowledge, not a source's: a row here that's wrong goes out by a person's word. Groups of a few places in a few cities
+  // (Blue Ribbon, Hawksmoor, Totto Ramen, Momosan, Eventide, Swingers) stay on the list.
+  [/^(olive garden|maggiano'?s|del frisco'?s|wolfgang'?s steakhouse|elephant (&|and) castle|sugar factory|cinnabon|the peach cobbler factory|froyo ?world|kong dog)\b/i, "a national chain"],
+  [/^capital one caf/i, "Capital One Café: a bank's, in many cities"],
+  [/\b(courtyard (by )?marriott|double ?tree|holiday inn|hampton inn|residence inn|embassy suites|best western)\b/i, "a hotel chain's own dining room"],
+  [/^genji( sushi( bar)?)?$/i, "Genji: the sushi counter inside Whole Foods"],
+  [/^(tiger sugar|happy lemon|coco bubble tea|vivi bubble tea|yi ?fang|machi machi|molly tea|tsaocaa|hey! i am yogost|teazzi|matcha cafe maiko|nana'?s green tea|bambu|cotti coffee)\b|\bone zo$/i, "a tea or coffee chain in many cities"],
+  [/^(la maison du chocolat|venchi|van leeuwen|uncle tetsu)\b/i, "a sweets chain in many cities"],
+  [/^(7th street burger|all'?antico vinaio|naya$|for five coffee)/i, "a chain from another city with many branches"],
+  [/^(da long yi|happy lamb|ygf malatang|zhengxin|hokkaido ramen santouka|kajiken|friendship bbq)\b/i, "an international restaurant chain"],
+  [/^(boloco|bon me|flour bakery|tasty burger|emack (&|and) bolio'?s|pressed cafe|saloniki|comella'?s)\b/i, "a local chain: six or more places by its own site, under names that vary"],
 ];
+/** Why a name is a chain's, or null. (A brand Overture names, and six of one name, are the build's own two tests.) */
+export const chainOf = name => CHAINS.find(([test]) => test.test(name))?.[1] ?? null;
+// A park this long and thin (a corridor, a riverbank, a mall along an avenue) has no one point to send a person to: its pin can be five
+// kilometres from its other end. metres: its longest line, and its area over that.
+export const isStrip = (span, width) => span > 400 && width < 40 || span > 900 && width < 80;
+/** Two places to eat at one door, one of them known only from the licensing board: usually whoever was there before. [[it, the other], …] */
+export function sameDoor(places) {
+  const doors = Map.groupBy(places.filter(c => c.witnesses?.length && addressKey(c.licence?.address ?? c.street)), c => addressKey(c.licence?.address ?? c.street));
+  return [...doors.values()].flatMap(there => { const found = there.find(c => c.licence); return found ? there.filter(c => !c.licence).map(c => [c, found]) : []; });
+}
 // Not for the public: inside a hospital, a school, a college or a company, by what its licence calls it.
 const INSIDE = /\bhospital\b|\bmedical center\b|universit|\bcollege\b|\bschool\b|\bacademy\b|\bcampus\b|@ ?(b\.?u\.?|mit|harvard|northeastern|suffolk|emerson|simmons|wentworth|berklee)\b|\(g\.s\.u\.\)/i;
 const CATERER = /\b(flik|sodexo|aramark|bon app[eé]tit management|restaurant associates|compass group|guckenheimer|levy premium|canteen vending|unidine|morrison|chartwells|fooda|eurest)\b/i; // a licence holder's, never a sign's
@@ -158,7 +180,7 @@ export function build({ raw, out, first = false, accept = null, python = process
     if (kind === undefined || kind === null) { tally("not a kind of place we'd send someone to"); continue; }
     if (r.status === "temporarily_closed") { tally("Overture says it's closed for now"); continue; }
     if (!hood) { tally("outside Boston"); continue; }
-    if (r.brand || named.get(chainName(r.name)) >= 6 || CHAINS.some(([name]) => name.test(r.name))) { tally("a chain"); continue; }
+    if (r.brand || named.get(chainName(r.name)) >= 6 || chainOf(r.name) || chainOf(signName(r.name))) { tally("a chain"); continue; }
     if ((FOOD.has(kind) ? NOT_FOOD : NOT_A_STOP).test(r.name)) { tally("a name that isn't a place to go (a food bank, a framer, a gym)"); continue; }
     candidates.push({ ...row, aliases: [] });
   }
@@ -233,8 +255,12 @@ export function build({ raw, out, first = false, accept = null, python = process
   }
   for (const [c, reason] of out_) { tally(reason); note(c.key, "out", reason, "build"); }
   for (const [c, l] of firmOnly) if (!c.witnesses.length && !out_.some(([o]) => o === c)) waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: `the licence of ${l.firm} is close by, and it trades as ${l.trade}: a person says whether that's this place` });
+  for (const [c, other] of sameDoor(kept.filter(c => FOOD.has(c.kind) && !out_.some(([o]) => o === c)))) if (!halls.has(addressKey(other.licence.address)) && !(crowd.get(addressKey(other.licence.address)) >= CROWDED)) {
+    c.gone = true; tally("at one door with a place an inspector found there");
+    waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: `only the licensing board knows it, and the city's inspectors found ${other.name} at the same door (${other.licence.last}): still there? a person decides` });
+  }
   // two places on one licence are one: the one whose name the licence carries stays
-  const byLicence = Map.groupBy(kept.filter(c => c.witnesses?.[0]?.key), c => c.witnesses[0].key);
+  const byLicence = Map.groupBy(kept.filter(c => !c.gone && c.witnesses?.[0]?.key), c => c.witnesses[0].key);
   for (const [, group] of byLicence) if (group.length > 1) {
     const [stay, ...rest] = sortBy(group, c => `${(2 - (c.licence ? named_(c, c.licence) : sameOwner(words(c.name), words(c.witnesses[0].name.split(" / ").at(-1))))).toFixed(4)}${(2 - c.conf).toFixed(6)}${c.key}`);
     for (const c of rest) { stay.aliases.push(c.key, ...c.aliases); c.gone = true; tally("one licence, two names: one place"); }
@@ -252,7 +278,10 @@ export function build({ raw, out, first = false, accept = null, python = process
   // what's in it, by Overture's places inside its outline: only fields, courts and leagues, and it's more likely ball fields than a park to visit
   const onlyFields = (polys, point, span) => { const inside_ = gOverture.near(point, span / 2 + 50).filter(r => r.what && !/^(park|dog_park|public_plaza|geographic_entities)$/.test(r.what) && insideAny(r.at, polys));
     return inside_.length > 0 && inside_.every(r => SPORTY.test(r.what)) ? inside_.map(r => r.name) : null; };
-  for (const [layerName, group] of sortBy([...parts], ([name]) => name)) {
+  // Two parts of one name a kilometre apart are two places of that name (Winthrop Square downtown, and the one in Charlestown), not one long one.
+  // shortcut: the bigger keeps the name and the smaller isn't on the list, until a person asks for it.
+  const namesakes = group => { const [a, b] = group; return group.length === 2 && metres(pointFor(a.polys), pointFor(b.polys)) > 1000 ? [(a.p.ACRES ?? 0) >= (b.p.ACRES ?? 0) ? a : b] : group; };
+  for (const [layerName, group] of sortBy([...parts].map(([name, group]) => [name, namesakes(group)]), ([name]) => name)) {
     const name = layerName.split("_")[0].trim(); // "Boston Nature Center_Visitor Ctr": the place, before the part the city adds after an underscore
     const acres = group.reduce((sum, { p }) => sum + (p.ACRES ?? 0), 0), { p } = group.reduce((a, b) => (a.p.ACRES ?? 0) >= (b.p.ACRES ?? 0) ? a : b), [min, rule] = OPEN_SPACE[p.TypeLong] ?? [Infinity, "park"];
     const point = pointFor(group.flatMap(g => g.polys)), key = `open-space:${layerName}`, city_ = p.OWNERSHIP.trim() === "City of Boston" && [p.OS_Mngmnt, p.OS_Own_Jur, p.AgncyJuris].some(v => /BPRD/.test(v ?? ""));
@@ -261,6 +290,7 @@ export function build({ raw, out, first = false, accept = null, python = process
     const polys = group.flatMap(g => g.polys), corners = polys.flatMap(poly => poly[0]), span = Math.round(metres([Math.min(...corners.map(c => c[1])), Math.min(...corners.map(c => c[0]))], [Math.max(...corners.map(c => c[1])), Math.max(...corners.map(c => c[0]))]));
     const place = { key, name, at: point, kind, layer: "open space", hood: area(point), acres: Math.round(acres * 10) / 10, owner: p.OWNERSHIP.trim(), entry: city_ ? "city" : null, span, width: Math.round(acres * 4047 / Math.max(span, 1)),
       ...(["park", "big_park", "square", "wild", "beach"].includes(kind) && acres < MINOR_ACRES && { minor: true }) };
+    if (["park", "big_park", "square"].includes(kind) && isStrip(place.span, place.width)) place.minor = true; // a beach is walked along: any point of it will do
     everyCity.push(place);
     // the tests read the city's own name, whole: what passed them before still does
     const skip = !OPEN_SPACE[p.TypeLong] ? `not a kind of open space we'd send someone to (${p.TypeLong.trim() || "no kind"})` : kind === "burying_ground" ? (siteFor("burying_ground", name)?.[5].closed ?? (siteFor("burying_ground", name) ? null : "a burying ground the city doesn't list as open"))
@@ -346,9 +376,9 @@ export function build({ raw, out, first = false, accept = null, python = process
     if (row.do === "out") { p.gone = `${row.why} (${row.by}, ${row.on})`; tally("taken out by a correction"); }
     else if (row.do === "hold") { p.gone = true; waits.push({ key: p.key, name: p.name, kind: p.kind, hood: p.hood, why: `${row.why} (${row.by}, ${row.on})` }); }
     else if (row.do === "name") {
-      // a person's word stands; the research's only where the data bears it out: the source's name cut, or the licence's trading name
-      const ground = !/research/i.test(row.by) ? row.why : row.value === signName(p.name) ? "the source's name, its company's ending or branch cut"
-        : p.licence && row.value === signName(p.licence.trade) ? "the licence's trading name" : null;
+      // a person's word stands; the research's and an assistant's only where the data bears it out: the source's name cut, or the licence's trading name
+      const ground = !/research|assistant/i.test(row.by) ? row.why : row.value === signName(p.name) ? "the source's name, its company's ending or branch cut"
+        : p.licence && plain(row.value) === plain(signName(p.licence.trade)) ? "the licence's trading name" : null;
       if (!ground) { tally("a rename the research gave no ground for: the source's own name stays"); continue; }
       note(p.key, "name", row.value, `${row.by}, ${row.on}: ${ground}`); p.name = row.value; p.named = true;
     }
