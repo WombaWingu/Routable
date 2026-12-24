@@ -7,10 +7,9 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { Icon } from "./icons";
 import { TIMES, timeLabel } from "./day-row";
-import { eventKeptLine, eventsOnDay, eventTimeLabel, makeMyEvent } from "../lib/my-events.mjs";
+import { canPlanBefore, eventKeptLine, eventsOnDay, eventTimeLabel, makeMyEvent } from "../lib/my-events.mjs";
 import { planDays, DEFAULT_START_MIN } from "../lib/plan-day.mjs";
 import { GoogleCredit } from "./photo-credit";
-import { canPlanBefore } from "../lib/around-event.mjs";
 import { googlePlaceSuggestions, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
 import { Sheet, useSheet } from "./sheet-head";

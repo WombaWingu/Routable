@@ -7,45 +7,55 @@
 // walk. The map says where it is once it has come to rest (`look`), so pushing it about draws nothing anew.
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { isOurs, loadOpenPlaces } from "../lib/open-places.mjs";
+import { isOurs } from "../lib/our-ids.mjs";
 import { PLACE_FACTS } from "../lib/place-facts.mjs";
-import { around, FIRST_LEVEL, layerPlaces, listOf, spotsFor, wholeNames } from "../lib/places-layer.mjs";
+import { FIRST_LEVEL } from "./map-math";
 
 const KEY = "routable.placesOff", NONE = [];
 const kept = () => { try { return globalThis.sessionStorage?.getItem(KEY) === "1"; } catch { return false; } };
 
-// One list and one request for it, however many parts of the page want it: the map, the walks from a start, the search, the editor.
-let shared = { open: null, asking: null };
+// One list, one piece of code to use it and one request for each, however many parts of the page want them: the map, the walks from a
+// start, the search, the editor. Neither is there until something asks (app/list-kit.jsx).
+let shared = { kit: null, asking: null }, wantsList = false;
 const watchers = new Set(), say = now => { shared = now; for (const tell of watchers) tell(); };
 const watch = tell => { watchers.add(tell); return () => watchers.delete(tell); }, now = () => shared;
-function ask() {
-  if (shared.open || shared.asking === "loading") return;
-  say({ open: null, asking: "loading" });
-  loadOpenPlaces().then(open => say({ open, asking: null }), () => say({ open: null, asking: "failed" })); // the places of our own walks are there all the same
+async function ask(withList = true) {
+  wantsList ||= withList;
+  if (shared.asking === "loading" || shared.kit && (shared.kit.list || !wantsList)) return;
+  say({ ...shared, asking: "loading" });
+  try {
+    const { kitFor, loadOpenPlaces } = await import("./list-kit");
+    if (!shared.kit) say({ kit: kitFor(null), asking: wantsList ? "loading" : null }); // the places of our own walks needn't wait for the list
+    if (wantsList) say({ kit: kitFor(await loadOpenPlaces()), asking: null });
+  } catch { say({ ...shared, asking: "failed" }); } // and they're there without it
 }
-/** Our own list of places, once something needs it: { open: the list, or null; asking: null, "loading" or "failed"; retry }. A failed try is made again the next time it's needed. */
-export function useOpenPlaces(needed) {
-  const { open, asking } = useSyncExternalStore(watch, now, now);
-  useEffect(() => { if (needed) ask(); }, [needed]);
-  return { open, asking, retry: ask };
+/**
+ * What our own list of places answers, once something needs it: { kit: kitFor's (app/list-kit.jsx), or null; asking: null, "loading" or "failed"; retry, due }.
+ * due: it's wanted, and isn't here yet.
+ * withList: false when the code is wanted and the list isn't. A failed try is made again the next time it's needed.
+ */
+export function useListKit(needed, withList = true) {
+  const { kit, asking } = useSyncExternalStore(watch, now, now);
+  useEffect(() => { if (needed) ask(withList); }, [needed, withList]);
+  return { kit, asking, retry: ask, due: needed && !kit && asking !== "failed" };
 }
 
 /**
  * active: a walk is being put together. curated: buildSuggestData's places. stops: the walk so far, [{ placeId, name, point }].
  * from: the point the next stop would be reached from, or null. ownMap: it's the app's own map they're on, not Google's (layerPlaces).
- * Returns { active, on, toggle, look, retry, spots (null while there's no layer), list, note, about, sure }.
+ * Returns { kit, active, on, toggle, look, retry, spots (null while there's no layer), list, note, about, sure }.
  * sure: what about() says is all we know; until our list has come, a stop of ours would be counted at a guess.
  * note: "far" (too far out for pins), "loading", "failed" or "none"; null when the pins speak for themselves.
  */
 export function usePlacesLayer({ active, curated, stops, from, ownMap }) {
   const [off, setOff] = useState(kept), [view, look] = useState(null);
   const on = active && !off, needed = on || active && stops.some(stop => isOurs(stop.placeId)); // put away, a walk with a place of ours still adds up
-  const { open, asking, retry } = useOpenPlaces(needed);
+  const { kit, asking, retry } = useListKit(active, needed); // the switch itself is in it: put away, it still has to be there to press
 
-  const places = useMemo(() => active ? layerPlaces(curated, open, PLACE_FACTS, { ownMap }) : NONE, [active, curated, open, ownMap]);
+  const places = useMemo(() => active && kit ? kit.places(curated, { ownMap }) : NONE, [active, curated, kit, ownMap]);
   const known = useMemo(() => new Map(places.flatMap(place => place.keys.map(key => [key, place]))), [places]);
-  const near = useMemo(() => on && view ? wholeNames(around(spotsFor(places, view.zoom, stops), view), view) : NONE, [on, view, places, stops]);
-  const list = useMemo(() => on && view ? listOf(near, { view, from }) : NONE, [on, view, near, from]);
+  const near = useMemo(() => on && view && kit ? kit.seen(places, view, stops) : NONE, [on, view, kit, places, stops]);
+  const list = useMemo(() => on && view && kit ? kit.rows(near, { view, from }) : NONE, [on, view, kit, near, from]);
   const note = !on || !view ? null : view.zoom < FIRST_LEVEL ? "far" : asking ?? (list.length ? null : "none");
 
   const toggle = useCallback(() => setOff(was => {
@@ -58,5 +68,5 @@ export function usePlacesLayer({ active, curated, stops, from, ownMap }) {
     return { visitTime: facts.visitTime, cost: facts.cost, hours: place?.hours ?? stop.hours ?? null, guess: PLACE_FACTS.has(stop.placeId) ? NONE : place?.guess ?? NONE };
   }, [known]);
 
-  return { active, on, toggle, look, retry, spots: on ? near : null, list, note, about, sure: Boolean(open) || asking === "failed" };
+  return { kit, active, on, toggle, look, retry: () => retry(), spots: on ? near : null, list, note, about, sure: Boolean(kit?.list) || asking === "failed" };
 }

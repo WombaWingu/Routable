@@ -240,3 +240,20 @@ export function tileLayout(view, { width, height }) {
   }
   return { tiles, left, top };
 }
+
+// ---------- the places on the map while you put a walk together (lib/places-layer.mjs) ----------
+export const FIRST_LEVEL = 14, LAST_LEVEL = 19; // from further out a pin would stand for a whole neighborhood: the map offers to go closer instead
+const BESIDE_STOP = 34; // a numbered stop and the ring round it
+/**
+ * Those of them that don't get in the way of other pins: the stops of a walk, [{ placeId, point }], have the map first. (So do their
+ * names, but which side of its pin one stands on only the map that writes them knows: app/google-boston-map.jsx.)
+ */
+export function clearOf(spots, stops, zoom) {
+  if (!stops.length) return spots;
+  const level = Math.min(LAST_LEVEL, Math.floor(zoom)), mine = new Set(stops.map(stop => stop.placeId).filter(Boolean));
+  const pins = stops.filter(stop => stop.point).map(stop => project(stop.point, level));
+  return spots.filter(({ keys, point }) => {
+    const [x, y] = project(point, level);
+    return !keys.some(key => mine.has(key)) && !pins.some(([px, py]) => Math.hypot(px - x, py - y) < BESIDE_STOP);
+  });
+}

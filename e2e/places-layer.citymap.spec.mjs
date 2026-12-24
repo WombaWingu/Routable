@@ -105,3 +105,20 @@ test("a stop's name and pin have the map first, and Google's name stays in sight
   const name = await credit.boundingBox();
   expect(name.y > toggle.y + toggle.height || name.y + name.height < toggle.y).toBe(true);
 });
+
+test("put away and reloaded, the switch is still there to bring them back; and the walks offered are only our own", async ({ page }) => {
+  await lookAround(page);
+  await button(page, "Places").click();
+  await expect(spots(page)).toHaveCount(0);
+  await page.reload();
+  await page.waitForFunction(() => window.__map?.live?.items.size > 3);
+  await button(page, "Pick a place").click();
+  await page.getByPlaceholder("Where are you now?").fill("Public Garden");
+  await page.locator(".place-results").getByRole("button", { name: "Public Garden" }).first().click();
+  await expect(page.locator(".route-card").first()).toBeVisible();
+  await expect(page.getByText(/we haven’t walked/i)).toHaveCount(0);
+  await expect(button(page, "Places")).toHaveAttribute("aria-pressed", "false");
+  await button(page, "Pick on the map").click();
+  await button(page, "Places").click();
+  await expect(spots(page).first()).toBeVisible();
+});

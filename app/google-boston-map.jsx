@@ -6,7 +6,6 @@ import { MetroIcon } from "@hugeicons/core-free-icons";
 import { countMapLoad, loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
 import { HIDE_GOOGLE_PARK_T_NAMES, ICON_PATHS, MAP_STYLES, POPULAR_ROUTE_HALOS, ROUTE_THEME, destinationPin, lineLooks, routeTheme, placeIconFor, popularMapStops, stopMarker, styleMode } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, autoNewCells, colorFor, isRealPark, minZoomFor, parkAndTNames, parkWeight, placesForView } from "../lib/nearby-places.mjs";
-import { clearOf, FIRST_LEVEL } from "../lib/places-layer.mjs";
 import { CITIES, FEATURES, NEIGHBORHOODS, areaLevel } from "../lib/area-labels.mjs";
 import mbtaLines from "./data/mbta-lines.json";
 import { Icon } from "./icons";
@@ -17,7 +16,7 @@ import { useNavigationCamera } from "./use-navigation-camera";
 import { navMapId } from "../lib/features.mjs";
 import { useArrival } from "./use-arrival";
 import { isDraft, joining, joinPin, useThread } from "./use-thread";
-import { allClear, anyInView, BESIDE_BUTTONS, cardBeside, covered, FILTERS_DONE, filtering, framesDraft, messageTop, nameSides, NAME_SPOT, pathOnScreen, roomFor, screenOf, sheetEdge, sideMargins, stopKeys, switchFoot, TURNS, TURNS_FOOT, turnsFoot, walkCard, zoomAt, NONE } from "./map-math";
+import { allClear, anyInView, BESIDE_BUTTONS, cardBeside, clearOf, covered, FILTERS_DONE, FIRST_LEVEL, filtering, framesDraft, messageTop, nameSides, NAME_SPOT, pathOnScreen, roomFor, screenOf, sheetEdge, sideMargins, stopKeys, switchFoot, TURNS, TURNS_FOOT, turnsFoot, walkCard, zoomAt, NONE } from "./map-math";
 import { crossPicture, DUR, leave, move, reducedMotion, restsAt } from "./motion";
 
 // Google's logo and "Map data" line, drawn by its SDK on the map's bottom edge. app/page.jsx keeps them above the sheet.

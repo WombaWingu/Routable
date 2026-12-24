@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
+import { outdoorWindows } from "../../lib/daylight.mjs";
 import { categoryOf, parksByDaylight, walksFromStart } from "../../lib/itinerary-data.mjs";
 import { ASKED, moreWalks, sortOf } from "../../lib/more-walks.mjs";
 import { readPlaces } from "../../lib/open-places.mjs";
@@ -29,7 +30,7 @@ if (!isMainThread) {
   const say = walks => walks.map(({ stops, walkMin, durationMin, cost }) => ({ ids: stops.map(stop => stop.placeId), walkMin, durationMin, cost }));
   parentPort.postMessage(workerData.rows.flatMap(([lat, lng, people, hood]) => Object.entries(TIMES).map(([label, iso]) => {
     const when = new Date(iso), start = { point: [lat, lng] };
-    return { people, hood, label, out: Object.fromEntries(Object.entries(ways).map(([way, rules]) => (parksByDaylight([DARK, MORE, UNSAID].includes(way) || Boolean(top)), [way, say(rules === null ? walksFromStart(start, data[label], when) : moreWalks(start, data[label], when, {}, list, way === CHECKED ? "checked" : "preview", rules))]))) };
+    return { people, hood, label, out: Object.fromEntries(Object.entries(ways).map(([way, rules]) => (parksByDaylight([DARK, MORE, UNSAID].includes(way) || top ? outdoorWindows : null), [way, say(rules === null ? walksFromStart(start, data[label], when) : moreWalks(start, data[label], when, {}, list, way === CHECKED ? "checked" : "preview", rules))]))) };
   })));
 } else {
   const t0 = Date.now(), every = Number(flag("--every", 3)), rows = JSON.parse(readFileSync(blocks, "utf8")).rows.filter((_, i) => i % every === 0), threads = Number(flag("--threads", 5));

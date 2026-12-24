@@ -9,7 +9,7 @@ import { Icon } from "./icons";
 import { DUR, ghost, move } from "./motion";
 import { PageSheet } from "./page-sheet";
 import { learnedLine } from "../lib/for-you.mjs";
-import { BUFFER_MIN, BUFFERS } from "../lib/around-event.mjs";
+import { BUFFER_MIN, BUFFERS } from "../lib/my-events.mjs";
 import { BUDGETS, cleanPreferences, HOURS, INTERESTS, likesLine, likesSay } from "../lib/outing.mjs";
 
 const hours = minutes => `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}`;

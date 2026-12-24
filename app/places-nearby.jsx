@@ -5,9 +5,9 @@
 
 import { useState } from "react";
 import { Icon } from "./icons";
-import { ICON_PATHS } from "../lib/map-style.mjs";
+import { SpotDot } from "./spot-dot";
 import { googlePlaceLink } from "../lib/place-profile.mjs";
-import { isOurs } from "../lib/open-places.mjs";
+import { isOurs } from "../lib/our-ids.mjs";
 
 const NOTES = { loading: "Loading more places…", none: "No places we know of here" };
 
@@ -25,8 +25,6 @@ export function PlacesSwitch({ layer, onCloser }) {
 }
 
 const kindWord = ({ say, primaryType }) => say ?? (primaryType ? primaryType[0].toUpperCase() + primaryType.slice(1).replaceAll("_", " ") : null);
-export const SpotDot = ({ spot, size = 14 }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-  <path d={ICON_PATHS[spot.icon] ?? ICON_PATHS.place}/></svg>;
 
 const FIRST = 6;
 /** The places you can see on the map, as a list: the same ones, the nearest first. from: the name of the stop you'd come from. */

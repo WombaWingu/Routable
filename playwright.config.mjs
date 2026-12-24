@@ -35,7 +35,7 @@ export default defineConfig({
   // "items" saves one record per walk (NEXT_PUBLIC_ITEM_SYNC, off in production until its migration is live), over them too.
   // "map" shows production's Google map with a made-up key: the spec answers for Google (e2e/fake-google-map.js).
   // "city" has what's still off for everyone on: places on the map, our own list in suggestions, plans before an event, the lights in Your Boston; "citymap"
-  // the same on Google's map.
+  // has only the places on the map, on Google's: each switch has to work without the others.
   projects: [
     { name: "app", testIgnore: /(social|items|live-map|city|citymap)\.spec/ },
     { name: "social", testMatch: /social\.spec/, use: { baseURL: `http://localhost:${PORT + 2}` } },
@@ -47,6 +47,6 @@ export default defineConfig({
   webServer: [["app", server(PORT, ".next-e2e", LIVE)], ["app", server(USAGE_PORT, ".next-e2e-usage", { ...LIVE, NEXT_PUBLIC_ANALYTICS: "on" })],
     ["social", server(PORT + 2, ".next-e2e-social", LIVE)], ["items", server(PORT + 3, ".next-e2e-items", { ...LIVE, NEXT_PUBLIC_ITEM_SYNC: "on", NEXT_PUBLIC_KEEP_PHOTOS: "on" })],
     ["map", server(PORT + 4, ".next-e2e-map", { ...LIVE, NEXT_PUBLIC_GOOGLE_MODE: "live", NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "not-a-real-key" })],
-    ["city", server(PORT + 5, ".next-e2e-city", CITY)], ["citymap", server(PORT + 6, ".next-e2e-citymap", { ...CITY, NEXT_PUBLIC_GOOGLE_MODE: "live", NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "not-a-real-key" })],
+    ["city", server(PORT + 5, ".next-e2e-city", CITY)], ["citymap", server(PORT + 6, ".next-e2e-citymap", { ...LIVE, NEXT_PUBLIC_PLACES_LAYER: "on", NEXT_PUBLIC_GOOGLE_MODE: "live", NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "not-a-real-key" })],
   ].filter(([name]) => wanted(name)).map(([, server]) => server),
 });

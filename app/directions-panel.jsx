@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { Icon } from "./icons";
 import { distanceLabel, minutesLabel, timeLabel } from "../lib/directions.mjs";
-import { isOurs } from "../lib/open-places.mjs";
+import { isOurs } from "../lib/our-ids.mjs";
 
 export const TRAVEL_MODES = [["WALKING", "Walk", "walk"], ["BICYCLING", "Bike", "bike"], ["TRANSIT", "T", "train"], ["DRIVING", "Drive", "car"]];
 const APPLE_MODE = { WALKING: "w", TRANSIT: "r", DRIVING: "d" }; // Apple Maps has no bike mode: walking

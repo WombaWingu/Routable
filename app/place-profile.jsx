@@ -12,8 +12,7 @@ import { DUR, ghost, leave, stay } from "./motion";
 import { closers, pressed, useLayer } from "./layers";
 import { PhotoCredit } from "./photo-credit";
 import { fetchPlaceProfile, googlePlaceLink, knownPlace, placeAsked, todaysHours } from "../lib/place-profile.mjs";
-import { isOurs } from "../lib/open-places.mjs";
-import { SpotFacts } from "./places-nearby";
+import { isOurs } from "../lib/our-ids.mjs";
 import { sceneFor } from "../lib/area-art.mjs";
 
 const HOURS_WORD = { open: "Open now", "closes-soon": "Closes soon", closed: "Closed now" };
@@ -88,7 +87,7 @@ const loaded = new Set(); // photos that have been on the screen: the next time 
 
 // addLabel / onAdd: the "Add to walk" action, or none. onWalks: our walks this place is a stop on (each opens its walk).
 // editing: a walk is being edited, so Add to walk leads; otherwise Start here leads when there is one, else Directions.
-function PlaceFacts({ place, shown, close, addLabel, onAdd, onDirections, onStart, onWalks = [], onOpenWalk, editing = false, fit = null }) {
+function PlaceFacts({ place, shown, close, addLabel, onAdd, onDirections, onStart, onWalks = [], onOpenWalk, editing = false, fit = null, SpotFacts = null }) {
   const { placeId, fallback, onWalk, beside, spot } = place;
   const facts = useRef(null);
   const [known] = useState(() => knownPlace(placeId)); // looked at before: nothing to wait for, and nothing fades in
@@ -170,7 +169,7 @@ function PlaceFacts({ place, shown, close, addLabel, onAdd, onDirections, onStar
       <div className="place-actions">{actions.map(action => action.node)}</div>
       {lead === "start" && <p className="place-action-hint">Start here finds short walks that begin at this place.</p>}
 
-      {spot && fit && <SpotFacts spot={spot} fit={fit} asked={!quiet} onAsk={() => setAttempt(1)}/>}
+      {spot && fit && SpotFacts && <SpotFacts spot={spot} fit={fit} asked={!quiet} onAsk={() => setAttempt(1)}/>}
 
       {waiting && <div className="place-loading" aria-hidden="true"><span/><span/></div>}
       {error && <p className="editor-error" role="alert">{error}{" "}

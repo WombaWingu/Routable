@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:live": "NEXT_PUBLIC_GOOGLE_MODE=live next dev",
-    "build": "node scripts/welcome-lines.mjs && next build --webpack && rm -rf out/dev",
+    "build": "node scripts/welcome-lines.mjs && node scripts/places/release.mjs && next build --webpack && rm -rf out/dev && node scripts/places/release.mjs",
     "test": "node --test && node --test .claude/hooks/",
     "e2e": "playwright test",
     "test:pg17": "npm --prefix supabase/pg17 test"

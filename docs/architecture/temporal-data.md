@@ -41,7 +41,7 @@ Tests: `lib/availability`, `what-now`, `plan-day`; `e2e/hours`.
 
 ## Outdoors after dark (`parksByDaylight`, off unless switched on)
 
-The recommender reads a place's windows in one place, `windowsFor` in `lib/itinerary-data.mjs`: its real `hours`, then our list's `usual` hours for its kind (there to rule a stop out, never to promise one), then, for a park, 6 am to 9 pm all year. `parksByDaylight(true, { lit })` (to be wired to `NEXT_PUBLIC_DAYLIGHT`) puts two facts, kept apart, in place of that last rule (`lib/daylight.mjs`):
+The recommender reads a place's windows in one place, `windowsFor` in `lib/itinerary-data.mjs`: its real `hours`, then our list's `usual` hours for its kind (there to rule a stop out, never to promise one), then, for a park, 6 am to 9 pm all year. `parksByDaylight(outdoorWindows, { lit })` (to be wired to `NEXT_PUBLIC_DAYLIGHT`) puts two facts, kept apart, in place of that last rule (`lib/daylight.mjs`):
 
 | Fact | Where it comes from | What it does |
 |---|---|---|

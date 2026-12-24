@@ -12,15 +12,14 @@ import { useNeverShorter } from "./never-shorter";
 import { trackPlanBar } from "./plan-detail";
 import { walkMinutes } from "../lib/suggest.mjs";
 import { minutesLabel } from "../lib/directions.mjs";
-import { openPlaces } from "../lib/features.mjs";
 import { GoogleCredit } from "./photo-credit";
-import { MIN_GOOGLE_CHARS, googlePlaceSuggestions, listMatches, localPlaceMatches, mergePlaceResults } from "../lib/place-search.mjs";
+import { MIN_GOOGLE_CHARS, googlePlaceSuggestions, localPlaceMatches, mergePlaceResults } from "../lib/place-search.mjs";
 
 const point = place => [Number(place.latitude), Number(place.longitude)];
 const legMinutes = (a, b) => walkMinutes(...point(a), ...point(b));
 
 export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, onRemove, lastChange, changed = null, onUndo,
-  onCancel, onSave, building, error, savingOuting, saveFeedback, nearby = [], catalogPlaces = [], ourList = null, canSearchGoogle = false,
+  onCancel, onSave, building, error, savingOuting, saveFeedback, nearby = [], catalogPlaces = [], searchOurs = null, canSearchGoogle = false,
   onAddPlace, onAddSearch, onPickOnMap, unchanged = false, lobbyMode = false, lobbySlot = null, knownLegs = null, signedIn = false, onSuggest = null, check = null, fromMap = null }) {
   const readOnly = Boolean(onSuggest); // a friends' walk you may talk about but not change
   const [adding, setAdding] = useState(false);
@@ -165,7 +164,7 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
           <small>{places.length === maxStops - 1 ? "Room for one more" : "Nearby, by name, or on the map"}</small>
         </span>
       </button>
-      {adding && <AddStop nearby={nearby} catalogPlaces={catalogPlaces} ourList={ourList} canSearchGoogle={canSearchGoogle} busy={busy}
+      {adding && <AddStop nearby={nearby} catalogPlaces={catalogPlaces} searchOurs={searchOurs} canSearchGoogle={canSearchGoogle} busy={busy}
         onAdd={place => { aim.current = undo; onAddPlace(place); }} onAddSearch={result => { aim.current = undo; onAddSearch(result); }} onPickOnMap={onPickOnMap} fromMap={fromMap}/>}
     </>}
 
@@ -212,7 +211,7 @@ const asDraftPlace = place => ({
 });
 
 /** The "Add a stop" panel: stops near the walk first; typing searches our stops, then Google's. */
-export function AddStop({ nearby, catalogPlaces, ourList = null, canSearchGoogle, busy = false, onAdd, onAddSearch, onPickOnMap = null, fromMap = null }) {
+export function AddStop({ nearby, catalogPlaces, searchOurs = null, canSearchGoogle, busy = false, onAdd, onAddSearch, onPickOnMap = null, fromMap = null }) {
   const [query, setQuery] = useState("");
   const [google, setGoogle] = useState({ query: "", results: [] });
   const panel = useNeverShorter();
@@ -229,7 +228,7 @@ export function AddStop({ nearby, catalogPlaces, ourList = null, canSearchGoogle
       .then(results => { if (!stale) setGoogle({ query, results }); }), 300);
     return () => { stale = true; clearTimeout(timer); };
   }, [query, asks]);
-  const results = query.trim() ? mergePlaceResults([...localPlaceMatches(catalogPlaces, query), ...listMatches(ourList, query, openPlaces)], google.query === query ? google.results : []) : [];
+  const results = query.trim() ? mergePlaceResults([...localPlaceMatches(catalogPlaces, query), ...(searchOurs?.(query) ?? [])], google.query === query ? google.results : []) : [];
 
   return <div className="editor-add-panel" id="editor-add-panel" ref={panel}>
     <label className="editor-add-search">

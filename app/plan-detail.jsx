@@ -15,8 +15,7 @@ import { LINES, NOT_WALKED, RouteSketch, lineChipColors, lineFamily, duration, c
 import { groupOf, suggestRoutes, walkMinutes } from "../lib/suggest.mjs";
 import { onTheme } from "../lib/suggest-data.mjs";
 import { walksFromStart } from "../lib/itinerary-data.mjs";
-import { hoursUnknownAt } from "../lib/more-walks.mjs";
-import { isOurs } from "../lib/open-places.mjs";
+import { isOurs } from "../lib/our-ids.mjs";
 import { recommenderOn } from "../lib/features.mjs";
 import { ActivityPhotos, walkedOn } from "./profile";
 import { RoutePicture } from "./your-map";
@@ -26,7 +25,7 @@ import { FINDS, ORDER_LINES } from "../lib/walk-content.mjs";
 import { findsForLeg, findsForWalk, foundCount, shrinkPhoto } from "../lib/finds.mjs";
 import { keepOriginal, loadWalkPhotos, makeShot, originalsFor, saveWalkPhotos, shotsFor, withShot } from "../lib/stop-photos.mjs";
 import { cameoFor, dareFor, hereLabel, promptFor, voiceOf } from "../lib/prompts.mjs";
-import { availabilityLabel, clockWords, hoursCheckedNote, stopHoursLine, walkAvailability } from "../lib/availability.mjs";
+import { availabilityLabel, clockWords, hoursCheckedNote, hoursUnknownAt, stopHoursLine, walkAvailability } from "../lib/availability.mjs";
 import { bostonDayKey, dayWord, planDays } from "../lib/plan-day.mjs";
 import { ConfirmStep } from "./confirm-step";
 import { endedAs, endedEarly } from "../lib/walk-record.mjs";

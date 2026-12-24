@@ -7,7 +7,9 @@ A walk used to know only the places someone had written a walk through, and thos
 | `scripts/places/fetch.py` | The raw open data into a folder outside the repository, with `sources.json`: whose each file is, its licence, when it was read, its checksum |
 | `scripts/places/` (the build) | Raw data and people's corrections in; one file, a report of what changed and a list for a person to look at out. The same input gives the same file |
 | `public/places/boston.json` | What the app reads, once, when something first asks. Not at launch |
-| `lib/open-places.mjs` | Reads it. The only module that knows its shape |
+| `lib/open-places.mjs` | Reads it. The only module that knows its shape. `lib/our-ids.mjs`: whose an id is, for code that asks nothing else |
+| `app/list-kit.jsx` | Everything in the app that only this list needs, as one piece of code fetched when something first asks (`useListKit`). The first screen carries none of it: import from it, never from `more-walks`, `places-layer`, `places-nearby`, `walk-check` or `around-event` directly |
+| `scripts/places/release.mjs` | `npm run build` runs it before and after: no build with `preview`, none with a switch on and the list missing, and the list taken out of a build that doesn't use it |
 | `lib/place-profile.mjs` | **Where Google is kept out:** a card, a picture or a kind asked for one of our ids is answered from our list |
 | `scripts/places/kinds.mjs` | Every kind of place, once: what the map calls it, who may go in, what it's usually good for, its usual hours |
 | `e2e/fixtures/places.json` | A made-up Boston in the same format, for tests and map work (`node scripts/places/fixture.mjs` writes it) |
@@ -74,11 +76,11 @@ The planned line is never shown as where you walked, and the app keeps no track 
 | Where | What it does |
 |---|---|
 | `lib/places-layer.mjs` | Which places have a pin. Settled once for every whole zoom over the whole city (20 ms for 1,700 places), each zoom on top of the last: so nothing blinks as the map is pushed about, and a closer zoom only adds. Pins keep `GAP` px apart, names never lie over one another, a walk's own pins and names have the map first |
-| `app/use-places-layer.js` | Whether they're on, where the map is, the list's coming or failing, what's known of a stop (`about`) |
+| `app/use-places-layer.js` | The kit, once for the whole page (`useListKit`); whether the places are on, where the map is, the list's coming or failing, what's known of a stop (`about`) |
 | `app/places-nearby.jsx` | The switch, the list beside the map, and what a place would mean for the walk in its card |
 | `lib/walk-check.mjs` | What a walk you put together comes to, and what's in its way: shut when you'd get there, longer or dearer than you set, a long way at one go |
 
-Tests: `e2e/places-layer.city.spec.mjs` on the app's own map, `e2e/places-layer.citymap.spec.mjs` on Google's with a stand-in. `E2E_ONLY=city,citymap npx playwright test` starts only their two servers.
+Tests: `e2e/places-layer.city.spec.mjs` on the app's own map, `e2e/places-layer.citymap.spec.mjs` on Google's with a stand-in and no other switch on. `E2E_ONLY=city,citymap npx playwright test` starts only their two servers.
 
 ## Adding a place
 

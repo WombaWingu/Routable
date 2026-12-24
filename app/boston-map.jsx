@@ -4,15 +4,14 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useSt
 import { useResolvedTheme } from "./theme";
 import { Count } from "./count";
 import { Icon } from "./icons";
-import { SpotDot } from "./places-nearby";
+import { SpotDot } from "./spot-dot";
 import { crossPicture, drawer, DUR, ghost, reducedMotion, restsAt } from "./motion";
 import { useArrival } from "./use-arrival";
 import { isDraft, joining, joinPin, useThread } from "./use-thread";
 import { googleMode } from "../lib/google-maps.mjs";
-import { clearOf, FIRST_LEVEL } from "../lib/places-layer.mjs";
 import { ICON_PATHS, POPULAR_ROUTE_HALOS, lineLooks, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, colorFor, isRealPark, minZoomFor, placesForView } from "../lib/nearby-places.mjs";
-import { allClear, anyInView, cardBeside, clamp, covered, FILTERS_DONE, filtering, fitRoute, framesDraft, messageTop, pathOnScreen, project, roomFor, screenOf, stopKeys, sheetEdge, switchFoot, tileLayout, TURNS, TURNS_FOOT, turnsFoot, unproject, walkCard, zoomAt, NONE } from "./map-math";
+import { allClear, anyInView, cardBeside, clamp, clearOf, covered, FILTERS_DONE, FIRST_LEVEL, filtering, fitRoute, framesDraft, messageTop, pathOnScreen, project, roomFor, screenOf, stopKeys, sheetEdge, switchFoot, tileLayout, TURNS, TURNS_FOOT, turnsFoot, unproject, walkCard, zoomAt, NONE } from "./map-math";
 
 const baseURL = "https://basemaps.cartocdn.com/rastertiles/voyager";
 const osmURL = "https://tile.openstreetmap.org";

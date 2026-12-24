@@ -9,7 +9,7 @@ git fetch origin && git log --oneline origin/main..HEAD
 ```
 
 1. Read that list: it's what everyone will be able to see. Look for keys and personal details.
-2. Run everything: `npm test`, `npm run e2e`, `npm run test:pg17`, `npm run build`.
+2. Run everything: `npm test`, `npm run e2e`, `npm run test:pg17`, `npm run build`. The build refuses to go out with our own places in it unless they're meant to be ([places.md](places.md), `scripts/places/release.mjs`).
 3. Push the tested commit:
 
 ```bash
