@@ -70,6 +70,21 @@ test("closed while it's still coming up, it turns round where it is", async ({ p
   expect(rest - highest, "it never got all the way up").toBeGreaterThan(20);
   await expect(sheet(page)).toHaveCount(0);
 });
+test("Escape at a question on a page takes the question away, not the page; the next one the page", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("routable-profile", JSON.stringify({ favorites: ["acorn-street-photo-walk"] }))); // something to delete
+  await list(page);
+  await tap(tab(page, "Settings"));
+  const settings = page.locator(".settings-page"), asks = settings.getByRole("button", { name: "Delete my walk history" }), question = settings.locator(".confirm-step");
+  await asks.focus();
+  await page.keyboard.press("Enter");
+  await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(asks).toBeFocused();
+  await expect(settings).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+});
 test("Back closes Add your event, and nothing with it", async ({ page }) => {
   await list(page);
   await page.getByLabel("Day", { exact: true }).selectOption({ index: 1 });

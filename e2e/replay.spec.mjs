@@ -137,6 +137,23 @@ test("if the replay's code can't load, the page stays and says so", async ({ pag
   await expect(page.getByRole("button", { name: "Replay your journey" })).toBeAttached();
 });
 
+test("if its code comes only after the tap, the film that starts then is the one that goes on, whatever changes behind it", async ({ page }) => {
+  await page.addInitScript(() => { const every = window.setInterval; window.setInterval = (task, ms, ...rest) => { if (ms === 60_000) (window.__minute ??= []).push(task); return every(task, ms, ...rest); }; });
+  let come; const code = new Promise(done => { come = done; });
+  await page.route(/journey-replay/, async route => { await code; await route.continue(); }); // a slow connection
+  await walkAll(page);
+  await page.getByRole("button", { name: "Replay your journey" }).click();
+  await expect(replay(page)).toHaveCount(0);
+  come();
+  await expect(replay(page)).toBeVisible();
+  await replay(page).evaluate(film => { film.dataset.film = "the first"; });
+  expect(await page.evaluate(() => { for (const task of window.__minute) task(); return window.__minute.length; })).toBeGreaterThan(0); // a minute goes by: the page behind is drawn anew
+  await page.waitForTimeout(300);
+  await expect(replay(page)).toHaveAttribute("data-film", "the first");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Replay your journey" })).toBeFocused();
+});
+
 // The social journey: finish a walk signed in, share it with friends, and a friend replays it from their Feed. What goes
 // out is the share projection; the friend's replay is built from that alone.
 async function signedIn(page, id, name) {

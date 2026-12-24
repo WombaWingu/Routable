@@ -92,11 +92,15 @@ async function goesDown(page, close) {
   expect(way.length, way.join(" ")).toBeGreaterThan(5);
   way.slice(1, -1).forEach((at, i) => expect(at, way.join(" ")).toBeGreaterThanOrEqual(way[i] - 1));
 }
-async function walkedOnce(browser) { // Ana, on the page of a walk she took
+async function inMe(browser) { // Ana, in Me, with one walk she took
   const sb = await town();
   await sb.db.query("insert into public.profile_state (user_id, data) values ($1, $2)", [ANA, JSON.stringify({ completions: [walked] })]);
   const { page } = await phone(browser, sb, ANA);
   await nav(page, "Me").click();
+  return page;
+}
+async function walkedOnce(browser) { // on the page of that walk
+  const page = await inMe(browser);
   await page.locator(".profile-page").getByRole("button", { name: /Freedom Trail Lite/ }).first().click();
   await expect(page.locator(".share-open")).toBeVisible();
   return page;
@@ -123,6 +127,21 @@ test("from the replay's Share, Back closes the sheet, and the next Back the walk
   await page.goBack();
   await expect(page.locator(".share-open")).toHaveCount(0);
   await expect(nav(page, "Me")).toBeVisible(); // still in the app
+});
+test("Share from the replay in Me: Escape closes the sheet, and the next one Me", async ({ browser }) => {
+  const page = await inMe(browser), me = page.locator(".profile-page"), replay = me.getByRole("button", { name: /^Replay/ });
+  await replay.click();
+  await page.getByRole("slider", { name: "Replay position" }).focus();
+  await page.keyboard.press("End");
+  await page.getByRole("button", { name: "Share with friends" }).last().click();
+  await expect(dialog(page, "Share this walk")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page, "Share this walk")).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await expect(me).toBeVisible();
+  await expect(replay).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(me).toHaveCount(0);
 });
 test("Back closes Invite, and not the walk being planned under it", async ({ browser }) => {
   const sb = await town();
@@ -174,6 +193,55 @@ test("Escape at a question takes the question away, not the page it's on", async
   await page.waitForTimeout(400);
   await expect(ben).toBeVisible();
   await expect(ben.getByRole("button", { name: "Remove friend" })).toBeFocused();
+});
+for (const how of ["Cancel", "Escape"]) test(`a question on someone's page called off with ${how}: the page stays, and the button that asked has the focus`, async ({ browser }) => {
+  const { page, ben } = await bensPage(browser);
+  for (const [opens, asks] of [["Block", "Block Ben"], ["Report", "Reason for the report"]]) {
+    const button = ben.getByRole("button", { name: opens, exact: true }), question = ben.getByRole("group", { name: asks });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => question.evaluate(el => el.contains(document.activeElement)), opens).toBe(true); // it's heard, and Escape is its own
+    if (how === "Escape") await page.keyboard.press("Escape"); else await question.getByRole("button", { name: "Cancel" }).click();
+    await expect(question).toHaveCount(0);
+    await expect(ben).toBeVisible();
+    await expect(button).toBeFocused();
+  }
+});
+test("a report keeps the focus on its reason while it's asked and when it fails; then its answer has it", async ({ browser }) => {
+  const { page, ben } = await bensPage(browser), question = ben.getByRole("group", { name: "Reason for the report" }), spam = question.getByRole("button", { name: "Spam" });
+  let refuse, sent = 0; const asked = new Promise(done => { refuse = done; });
+  await page.route(/\/rest\/v1\/reports/, async route => { if (sent++) return route.fallback(); await asked; await route.abort(); });
+  await ben.getByRole("button", { name: "Report", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(spam).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(question.getByRole("button", { name: "Offensive" })).toBeDisabled();
+  await page.keyboard.press("Enter"); // pressed again while it waits: nothing more is sent
+  await page.waitForTimeout(100);
+  await expect(spam).toBeFocused();
+  refuse();
+  await expect(question.getByRole("alert")).toBeVisible();
+  await expect(spam).toBeFocused();
+  expect(sent).toBe(1);
+  await page.keyboard.press("Enter");
+  await expect(ben.getByRole("status").filter({ hasText: "Thanks. We’ll take a look." })).toBeFocused();
+});
+test("Report in a walk's menu closes the menu: Cancel gives the focus back to the menu's own button", async ({ browser }) => {
+  const sb = await town(); await sb.share(BEN, { title: "Cannoli", area: "North End", stops: NORTH_END });
+  const { page } = await phone(browser, sb, ANA); await openFeed(page);
+  const card = page.locator(".share-card", { hasText: "Cannoli" }), more = card.locator(".share-more summary"), question = card.getByRole("group", { name: "Reason for the report" });
+  for (const how of ["Escape", "Cancel"]) {
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await card.getByRole("button", { name: "Report", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(question).toBeFocused();
+    if (how === "Escape") await page.keyboard.press("Escape"); else await question.getByRole("button", { name: "Cancel" }).click();
+    await expect(question).toHaveCount(0);
+    await expect(dialog(page, "Feed")).toBeVisible();
+    await expect(more).toBeFocused();
+  }
 });
 test("swiped back from someone's page: it's gone at once, and Friends is there", async ({ browser }) => {
   const { page, friends } = await bensPage(browser);

@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ConfirmStep } from "./confirm-step";
+import { ConfirmStep, useQuestion } from "./confirm-step";
 import { Count } from "./count";
 import { avatarOf } from "./friends";
 import { Icon } from "./icons";
@@ -37,15 +37,19 @@ export const REASONS = [["spam", "Spam"], ["offensive", "Offensive"], ...(social
 export function ReportReasons({ onReport, onDone, block = null }) {
   const [state, setState] = useState("ask"); // ask | busy | sent | failed
   const [blocking, setBlocking] = useState(null); // null | "ask" | "busy" | "failed"
+  const box = useRef(null), thanks = useRef(null), asksBlock = useRef(null);
+  useQuestion(box, box);
+  useEffect(() => { if (state === "sent" && document.activeElement === document.body) thanks.current.focus({ preventScroll: true }); }, [state]); // the reason you pressed is gone
   if (blocking) return <div className="share-report">
-    <ConfirmStep text={block.text} action={`Block ${block.name}`} busy={blocking === "busy"} onCancel={() => setBlocking(null)}
+    <ConfirmStep text={block.text} action={`Block ${block.name}`} busy={blocking === "busy"} home={asksBlock} onCancel={() => setBlocking(null)}
       onConfirm={() => { setBlocking("busy"); block.run().then(onDone, () => setBlocking("failed")); }}/>
     {blocking === "failed" && <p className="editor-error" role="alert">{TRY_AGAIN}</p>}</div>;
-  const blockThem = block && <button type="button" className="inline-link" onClick={() => setBlocking("ask")}>Block {block.name}</button>;
-  if (state === "sent") return <p className="feed-status" role="status">Thanks. We’ll take a look. {blockThem}</p>;
-  return <div className="share-report" role="group" aria-label="Reason for the report">
-    {REASONS.map(([reason, label]) => <button key={reason} type="button" className="chip" disabled={state === "busy"}
-      onClick={() => { setState("busy"); onReport(reason).then(() => setState("sent"), () => setState("failed")); }}>{label}</button>)}
+  const blockThem = block && <button ref={asksBlock} type="button" className="inline-link" onClick={() => setBlocking("ask")}>Block {block.name}</button>;
+  if (state === "sent") return <p ref={thanks} className="feed-status" role="status" tabIndex={-1}>Thanks. We’ll take a look. {blockThem}</p>;
+  return <div ref={box} className="share-report" role="group" aria-label="Reason for the report" tabIndex={-1}
+    onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onDone(); } }} /* as in ConfirmStep */>
+    {REASONS.map(([reason, label]) => <button key={reason} type="button" className="chip" aria-disabled={state === "busy" || undefined}
+      onClick={() => { if (state === "busy") return; setState("busy"); onReport(reason).then(() => setState("sent"), () => setState("failed")); }}>{label}</button>)}
     {blockThem}
     <button type="button" className="inline-link" onClick={onDone}>Cancel</button>
     {state === "failed" && <p className="editor-error" role="alert">{TRY_AGAIN}</p>}

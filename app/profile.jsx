@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { ConfirmStep } from "./confirm-step";
-import { pressed } from "./layers";
+import { openLayers, pressed } from "./layers";
 import { UsageRow } from "./usage";
 import { analytics, usageBuild } from "../lib/analytics.mjs";
 import { walkStats } from "./walks";
@@ -395,7 +395,7 @@ export function usePageDialog({ first, onClose }) {
   useEffect(() => {
     const opener = pressed();
     first()?.focus({ preventScroll: true });
-    const onKey = event => { if (event.key === "Escape" && !event.target.closest?.("dialog")) onClose(); }; // a dialog over the page has its own
+    const onKey = event => { if (event.key === "Escape" && !event.defaultPrevented && !openLayers() && !event.target.closest?.("dialog")) onClose(); }; // a question on the page has its own, and so has what's open over it
     document.addEventListener("keydown", onKey);
     document.documentElement.classList.add("profile-open");
     return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("profile-open");

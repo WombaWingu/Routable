@@ -360,6 +360,16 @@ The photo test counted look-ups, and a photo loads when its card comes near the 
 
 **Class:** developed, on `feat/convergence`. Not deployed, not observed in the real world, not proven valuable. **Undo:** nothing to undo in production; the switch is `NEXT_PUBLIC_RECOMMENDER`.
 
+### Op (feat/motion) · 2026-12-24 · Where the focus goes after a question, and a film that began again
+
+**Found by** going through what was still on the list of small things, with the keyboard, and by a new test that failed 2 times in 12.
+
+- **A question called off gives the focus back to the button that asked it.** On someone's page "Block", then "Cancel", left it on "Remove friend"; after "Report" it was lost. The reasons for a report take the focus now as they open, so a screen reader hears what's asked and Escape is theirs. While a report is on its way its reason keeps the focus, and "Thanks. We’ll take a look." has it then.
+- **One Escape closes one thing.** At a question in Settings or on a card in the Feed it closed the whole page, and in Share, opened from the replay in Me, the sheet and Me under it. Back and the X were right. Live too, by the code.
+- **The replay no longer begins again.** Tapped before its code had come, as on a slow connection, the film started over at the page's next change: when the account answered, or as the minute turned. Closing it then left the focus nowhere. Live since 20 December. In our test it showed as a focus that was sometimes lost: the code came late in 5 of 36 rounds.
+
+**Tests first:** five in `e2e/answer.social.spec.mjs`, one each in `e2e/sheets.spec.mjs` and `e2e/replay.spec.mjs`, all red before. The one that failed now and then: 30 of 30. **API cost:** none. **Not checked:** a screen reader. **Class:** developed, on `feat/motion`. Not deployed, not observed in the real world. **Undo:** revert its commit.
+
 ### Op (feat/motion) · 2026-12-23 · A guest's delete waits for the server
 
 **Found by** two of the browser tests, which failed whenever the computer was busy, twice on the same line.

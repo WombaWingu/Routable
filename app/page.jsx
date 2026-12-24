@@ -286,7 +286,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [replayFor, setReplayFor] = useState(null); // a completion id: Journey Replay is open
   // the replay's code, when the button hasn't fetched it yet; a failed fetch makes a new one, as lazy() keeps its failure
   const [replayTry, setReplayTry] = useState(0);
-  const JourneyReplay = useMemo(() => lazy(() => loadReplay().then(component => ({ default: component }))), [replayTry]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the replay that's open: there at once if its code is (no Suspense round), else once it comes; and the same one until another opens, or its film would start over at the page's next change
+  const Replay = useMemo(() => loadedReplay() ?? lazy(() => loadReplay().then(component => ({ default: component }))), [replayFor, replayTry]); // eslint-disable-line react-hooks/exhaustive-deps
   // Public / Friends: whose walks the list and the map show. Only offered once you have a friend; filters never change it.
   const [scope, setScope] = useState("public");
   const [friendShares, setFriendShares] = useState([]);
@@ -2977,7 +2978,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     {replayFor?.share && (() => {
       // a friend's walk: only what they shared (lib/replay.mjs storyFromShare); nothing of yours goes in, no Share, no postcard
       const { share, photo } = replayFor;
-      const Replay = loadedReplay() ?? JourneyReplay;
       return <ReplayBoundary key={`share:${share.id}`} onFail={() => { setReplayFor(null); setReplayTry(n => n + 1); }}><Suspense fallback={null}>
         <Replay share={share} sharePhoto={photo} sharedOn={share.byLink ? "Shared with you" : `${sharerName(share)} · ${sharedDay(share.shared_on)}`}
           onClose={() => setReplayFor(null)} onWalkThis={() => { setReplayFor(null); walkThis(share); }}/></Suspense></ReplayBoundary>;
@@ -2986,7 +2986,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       const completion = profile.completions.find(item => item.id === replayFor);
       if (!completion) return null;
       const replayOf = allWalks.find(item => item.id === completion.walkId) ?? null;
-      const Replay = loadedReplay() ?? JourneyReplay; // already fetched by the button: no Suspense round
       return <ReplayBoundary key={replayFor} onFail={() => { setReplayFor(null); setReplayTry(n => n + 1); }}><Suspense fallback={null}><Replay completion={completion} walk={replayOf} completions={profile.completions}
         neighborhoods={walkedAreas(profile.completions, allWalks).length} onClose={() => setReplayFor(null)}
         // Share hands over to the share sheet (who sees it is chosen there, as from the finish card)
