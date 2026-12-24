@@ -154,15 +154,15 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   }
   function fitFocus(path = focusPath) {
     if (!element.current || (cardBeside() && path.length > 1)) return; // beside a place's card the map is yours
-    const clear = clearing(), { left } = clear;
+    const clear = clearing(), { left } = clear, { width, height } = sizeNow(); // as tall as it is, not as it was last drawn: the editor has just given it another height
     // clear of the turns, as tall as they'll be (or the Map key and buttons at the top right), and of the route key above the sheet
     const top = clear.top ? Math.max(left ? 0 : TURNS_FOOT, clear.top) + 16 : Math.max(64, clear.roof + 20);
-    const bottom = Math.min(size.height, Math.max(top + 120, Math.min(clear.sheet - (left ? 0 : 52), clear.bottom)));
+    const bottom = Math.min(height, Math.max(top + 120, Math.min(clear.sheet - (left ? 0 : 52), clear.bottom)));
     // 64 px down / 96 px across: a stop marker and its ring stay whole inside the clear band
-    const fit = fitRoute(path, { width: size.width - left, height: bottom - top }, { x: 96, y: 64 });
+    const fit = fitRoute(path, { width: width - left, height: bottom - top }, { x: 96, y: 64 });
     const zoom = path.length > 1 ? fit.zoom : LABEL_ZOOM, [x, y] = project(fit.center, zoom);
     hold();
-    setView({ zoom, center: unproject([x - left / 2, y + (size.height / 2 - (top + bottom) / 2)], zoom) });
+    setView({ zoom, center: unproject([x - left / 2, y + (height / 2 - (top + bottom) / 2)], zoom) });
   }
   const looked = useRef(null);
   useEffect(() => {

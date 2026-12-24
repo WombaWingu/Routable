@@ -53,7 +53,7 @@ const ACCESS = { outside: "To look at from outside", admission: "You need a tick
 const TRUST = {
   walks: null, // it's on a walk of ours, and the card says which
   checked: "We’ve looked at this one ourselves.",
-  confirmed: "From public records. We haven’t been there.",
+  confirmed: "From public sources. We haven’t been there.",
 };
 
 /**
@@ -72,6 +72,7 @@ export function SpotFacts({ spot, fit, asked, onAsk }) {
     </ul>
     {fit.clash && <p className="spot-clash">{fit.clash}</p>}
     {trust && <p className="place-action-hint">{trust}</p>}
+    {spot.theirHours && STATUS[fit.status] && <p className="google-credit">Hours from <span translate="no">Google Maps</span></p>}
     {!asked && (isOurs(spot.placeId) ? <a className="inline-link spot-more" href={googlePlaceLink(spot.googleId ?? spot.placeId, spot.name)} target="_blank" rel="noreferrer">Hours and photos in Google Maps <Icon name="external" size={13}/></a>
       : <button type="button" className="inline-link spot-more" onClick={onAsk}>Hours, photos and reviews from Google</button>)}
   </div>;

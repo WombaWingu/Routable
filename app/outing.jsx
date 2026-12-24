@@ -9,6 +9,7 @@ import { Icon } from "./icons";
 import { DUR, ghost, move } from "./motion";
 import { PageSheet } from "./page-sheet";
 import { learnedLine } from "../lib/for-you.mjs";
+import { BUFFER_MIN, BUFFERS } from "../lib/around-event.mjs";
 import { BUDGETS, cleanPreferences, HOURS, INTERESTS, likesLine, likesSay } from "../lib/outing.mjs";
 
 const hours = minutes => `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}`;
@@ -28,9 +29,14 @@ function Picker({ icon, label, unset, value, options, onChange }) {
   </label>;
 }
 
+const EARLY = { 0: "When it starts", 15: "15 min early", 30: "30 min early", 45: "45 min early" };
+/** For a walk that ends at an event: how long before it starts you'd be at the door. */
+export const EarlyPicker = ({ value, onChange }) => <Picker icon="arrive" label="Be there" unset={EARLY[BUFFER_MIN]} value={value === BUFFER_MIN ? null : value} options={BUFFERS.filter(minutes => minutes !== BUFFER_MIN).map(minutes => [minutes, EARLY[minutes]])} onChange={minutes => onChange(minutes ?? BUFFER_MIN)}/>;
+
 /** limits: what walks are held to right now ({ minutes, budget }), so an unanswered chip says our own limit, never "any". */
-export function OutingPickers({ today, limits, onToday }) {
+export function OutingPickers({ today, limits, onToday, children }) {
   return <div className="outing-pickers" role="group" aria-label="For this walk">
+    {children}
     <Picker icon="clock" label="Time, start to finish" unset={roughHours(limits.minutes)} value={today.minutes} options={HOURS.map(minutes => [minutes, hours(minutes)])} onChange={minutes => onToday({ minutes })}/>
     <Picker icon="ticket" label="Cost for each person, roughly" unset={`About $${Math.ceil(limits.budget / 5) * 5}`} value={today.budget} options={BUDGETS.map(budget => [budget, costs(budget)])} onChange={budget => onToday({ budget })}/>
     <Picker icon="star" label="In the mood for" unset="Any mood" value={today.mood} options={INTERESTS.map(({ key, label }) => [key, label])} onChange={mood => onToday({ mood })}/>

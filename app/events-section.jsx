@@ -10,6 +10,7 @@ import { TIMES, timeLabel } from "./day-row";
 import { eventKeptLine, eventsOnDay, eventTimeLabel, makeMyEvent } from "../lib/my-events.mjs";
 import { planDays, DEFAULT_START_MIN } from "../lib/plan-day.mjs";
 import { GoogleCredit } from "./photo-credit";
+import { canPlanBefore } from "../lib/around-event.mjs";
 import { googlePlaceSuggestions, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
 import { Sheet, useSheet } from "./sheet-head";
@@ -18,7 +19,7 @@ import { friendlyError } from "../lib/friendly-error.mjs";
 const SHOWN = 3;
 const KIND_ICON = { music: "music" };
 
-export function EventsSection({ events, dayKey, onPlanAround, onAdd, onRemove, places, canSearchGoogle, now, account = false }) {
+export function EventsSection({ events, dayKey, onPlanAround, onPlanBefore = null, onAdd, onRemove, places, canSearchGoogle, now, account = false }) {
   const [all, setAll] = useState(false);
   const [adding, setAdding] = useState(false);
   const day = useMemo(() => eventsOnDay(events, dayKey), [events, dayKey]);
@@ -37,6 +38,7 @@ export function EventsSection({ events, dayKey, onPlanAround, onAdd, onRemove, p
             {event.source === "ticketmaster" ? "Tickets on Ticketmaster" : "More info"}<Icon name="external" size={14}/></a>}
         </div>
         <div className="event-actions">
+          {onPlanBefore && canPlanBefore(event, now) && <button type="button" className="chip event-after" onClick={() => onPlanBefore(event)}>Find stops before it</button>}
           <button type="button" className="chip event-after" onClick={() => onPlanAround(event)}>Find stops after it</button>
           {event.source === "mine" && <button type="button" className="event-remove" aria-label={`Remove ${event.name}`}
             onClick={() => onRemove(event.id)}><Icon name="close" size={16}/></button>}

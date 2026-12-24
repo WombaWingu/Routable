@@ -83,6 +83,14 @@ test("a place you add becomes a stop where it stands: the map holds still, the l
   await expect.poll(() => stops(page)).toEqual(["Public Garden", BAKERY, LIBRARY]);
 });
 
+test("without our list the places of our own walks are there all the same, on the map their positions came from", async ({ page }) => {
+  await page.unroute("**/places/boston.json");
+  await page.route("**/places/boston.json", route => route.fulfill({ status: 503 }));
+  await lookAround(page);
+  await expect(page.locator(".places-note")).toContainText("Some places didn’t load.");
+  expect(await spots(page).count()).toBeGreaterThan(3);
+});
+
 test("a stop's name and pin have the map first, and Google's name stays in sight", async ({ page }) => {
   await lookAround(page);
   await add(page, BAKERY);

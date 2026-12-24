@@ -20,8 +20,8 @@ const server = (port, dist, flags = {}) => ({
 const LIVE = { NEXT_PUBLIC_LOBBIES: "on", NEXT_PUBLIC_SHARE_PHOTOS: "on", NEXT_PUBLIC_EVENTS: "on", NEXT_PUBLIC_SOCIAL: "on", NEXT_PUBLIC_RECOMMENDER: "on",
   // every build with a switch that's still off in production: run before that switch goes on
   ...(process.env.E2E_ITEM_SYNC === "on" && { NEXT_PUBLIC_ITEM_SYNC: "on" }),
-  ...(process.env.E2E_CITY === "on" && { NEXT_PUBLIC_PLACES_LAYER: "on", NEXT_PUBLIC_OPEN_PLACES: "preview", NEXT_PUBLIC_LIVING_CITY: "on" }) };
-const CITY = { ...LIVE, NEXT_PUBLIC_PLACES_LAYER: "on", NEXT_PUBLIC_OPEN_PLACES: "preview", NEXT_PUBLIC_LIVING_CITY: "on" };
+  ...(process.env.E2E_CITY === "on" && { NEXT_PUBLIC_PLACES_LAYER: "on", NEXT_PUBLIC_OPEN_PLACES: "preview", NEXT_PUBLIC_LIVING_CITY: "on", NEXT_PUBLIC_EVENT_PLANS: "on" }) };
+const CITY = { ...LIVE, NEXT_PUBLIC_PLACES_LAYER: "on", NEXT_PUBLIC_OPEN_PLACES: "preview", NEXT_PUBLIC_LIVING_CITY: "on", NEXT_PUBLIC_EVENT_PLANS: "on" };
 // E2E_ONLY=city,citymap runs those projects and starts only their servers: the slow part of a short run is the servers it doesn't need
 const only = process.env.E2E_ONLY?.split(","), wanted = name => !only || only.includes(name);
 
@@ -34,7 +34,7 @@ export default defineConfig({
   // "social" (its own port and build folder) has the social features on too, over the real migrations (e2e/social-db.mjs);
   // "items" saves one record per walk (NEXT_PUBLIC_ITEM_SYNC, off in production until its migration is live), over them too.
   // "map" shows production's Google map with a made-up key: the spec answers for Google (e2e/fake-google-map.js).
-  // "city" has what's still off for everyone on: places on the map, our own list in suggestions, the lights in Your Boston; "citymap"
+  // "city" has what's still off for everyone on: places on the map, our own list in suggestions, plans before an event, the lights in Your Boston; "citymap"
   // the same on Google's map.
   projects: [
     { name: "app", testIgnore: /(social|items|live-map|city|citymap)\.spec/ },

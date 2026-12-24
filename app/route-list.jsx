@@ -12,9 +12,10 @@ import { CARD_PHOTOS_MAX } from "../lib/api-budget.mjs";
 import { MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
 import { perPersonCost } from "../lib/routes.mjs";
-import { availabilityLabel, mostlyClosed } from "../lib/availability.mjs";
+import { availabilityLabel, clockWords, mostlyClosed } from "../lib/availability.mjs";
+import { eventTimeLabel } from "../lib/my-events.mjs";
 import { analytics } from "../lib/analytics.mjs";
-import { LikesRow, NothingFits, OutingPickers, PickedHead, ShutStop, Swap } from "./outing";
+import { EarlyPicker, LikesRow, NothingFits, OutingPickers, PickedHead, ShutStop, Swap } from "./outing";
 import { useOnScreen } from "./usage";
 import { useNeverShorter } from "./never-shorter";
 
@@ -187,9 +188,13 @@ function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
   </li>;
 }
 
+/** What a walk put together from our own list says of itself, on its card and on its page. */
+export const NOT_WALKED = "Put together from places nearby. We haven’t walked it.";
+
 // looking: a place you just picked has its number and its name already; Google is still being asked where it is.
 // gathering: our own list of places is on its way, and there may be more to offer with it.
-export function StartHere({ start, looking = false, gathering = false, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
+// aim: { event, buffer, onBuffer }: these walks end at that event's door, in time (lib/around-event.mjs).
+export function StartHere({ start, aim = null, looking = false, gathering = false, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
   popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me", fit = null, fromMap = null, onPickOnMap = null }) {
   const [slow, setSlow] = useState(false);
   // usage data: the walks offered from this start (Near me, Pick a place), whichever list shows, once per start and app
@@ -208,11 +213,12 @@ export function StartHere({ start, looking = false, gathering = false, routes, l
   return <section ref={box} className="keep-going start-here" aria-labelledby="start-here-title">
     <div className="start-here-head">
       {/* a place you picked is stop 1 from this moment, here and on the map; where you're standing is no stop */}
-      <h3 id="start-here-title" tabIndex={-1}>{start.placeId && <span className="anchor-badge" aria-hidden="true">1</span>}<span>Walks from {start.name}</span></h3>
+      <h3 id="start-here-title" tabIndex={-1}>{start.placeId && <span className="anchor-badge" aria-hidden="true">1</span>}<span>{aim ? `Before ${aim.event.name}` : `Walks from ${start.name}`}</span></h3>
       <button type="button" className="start-here-clear" aria-label="Clear starting point" onClick={onClear}><Icon name="close" size={16}/></button>
     </div>
     {error && <p className="start-here-error" role="alert">{error}</p>}
     {note && <p className="day-note">{note}</p>}
+    {aim && <p className="day-note">{eventTimeLabel({ startsAt: aim.event.startsAt })} at {aim.event.venueName}</p>}
     {/* Known stops first. B is optional: one place is enough to start, and a second known place makes the third pick
         fit the whole outing. Nothing here ever swaps a place you chose. */}
     {next && <ol className="anchors" aria-label="Your next stop">
@@ -226,7 +232,7 @@ export function StartHere({ start, looking = false, gathering = false, routes, l
       {/* as good a way on as the walks below: look around and choose for yourself */}
       {onPickOnMap && <button type="button" className="add-anchor to-map" disabled={looking} onClick={onPickOnMap}><Icon name="layers" size={16}/>Pick on the map</button>}
     </div>}
-    {fit && <OutingPickers today={fit.today} limits={fit.limits} onToday={fit.onToday}/>}
+    {fit && <OutingPickers today={fit.today} limits={fit.limits} onToday={fit.onToday}>{aim && <EarlyPicker value={aim.buffer} onChange={aim.onBuffer}/>}</OutingPickers>}
     {fit?.today.budget != null && <p className="outing-note">Costs here are rough figures for each person, so check before you go.</p>}
     {next && <h4 className="thirds-title" id="thirds-title" tabIndex={-1}>A third stop</h4>}
     <Swap busy={fit?.busy || waits} set={waits ? "looking" : next ? `2:${thirds.map(stop => stop.placeId)}` : routes.map(routeKey).join("|") || "none"}>
@@ -234,9 +240,8 @@ export function StartHere({ start, looking = false, gathering = false, routes, l
     : next ? <ThirdStops thirds={thirds} next={next} onPick={route => { shown(); onPick(route); }} building={building} buildError={buildError} slow={slow}
         onStartTwo={start.placeId ? onStartTwo : null}/>
     : routes.length
-      ? <><p key="line" className="what-now-line" role={fit ? "status" : undefined}>{fit ? <>{lead && `${lead}. `}{["One walk fits", "Two walks fit", "Three walks fit"][routes.length - 1]}<span className="sr-only">: {routes.map(route => `to ${route.stops.at(-1).name}`).join(", ")}</span>.</>
-          : lead ? `${lead}.` : ""} Tap one to start it.</p>
-        {routes[0].fromList && <p key="list" className="outing-note">{routes.length > 1 ? "We put these together from places nearby. We haven’t walked them." : "We put this together from places nearby. We haven’t walked it."}</p>}
+      ? <><p key="line" className="what-now-line" role={fit ? "status" : undefined}>{fit ? <>{lead && `${lead}. `}{aim ? `${["One walk gets", "Two walks get", "Three walks get"][routes.length - 1]} you to the door by ${clockWords(new Date(routes[0].thereAt))}` : ["One walk fits", "Two walks fit", "Three walks fit"][routes.length - 1]}<span className="sr-only">: {routes.map(route => aim ? `from ${route.stops[0].name}` : `to ${route.stops.at(-1).name}`).join(", ")}</span>.</>
+          : lead ? `${lead}.` : ""} {aim ? "Tap one to see it." : "Tap one to start it."}</p>
         <ul>
           {routes.map(route => { const key = routeKey(route); const busy = building === key; return <li key={key}>
             <button type="button" className={busy ? "is-building" : ""} aria-busy={busy} disabled={Boolean(building) && !busy}
@@ -244,18 +249,19 @@ export function StartHere({ start, looking = false, gathering = false, routes, l
               {/* Photos first: you choose by what the places look like. The start is the same for every suggestion, so it
                   gets no photo when it's a picked place; from your location every stop is new. Minutes match the walk. */}
               <span className="keep-going-head">
-                <strong>To {route.stops.at(-1)?.name}</strong>
+                <strong>{aim ? `${clockWords(new Date(route.leaveAt))} at ${route.stops[0].name}` : `To ${route.stops.at(-1)?.name}`}</strong>
                 <span className="keep-going-time">{busy
                   ? <><span className="spinner" aria-hidden="true"/>{slow ? "Still building…" : "Building…"}</>
-                  : <><Icon name="walk" size={14}/>{start.placeId ? route.walkMin : Math.max(1, route.walkMin - (route.stops[0]?.walkMin ?? 0))} min</>}</span>
+                  : <><Icon name="walk" size={14}/>{start.placeId || aim ? route.walkMin : Math.max(1, route.walkMin - (route.stops[0]?.walkMin ?? 0))} min</>}</span>
               </span>
               <span className="keep-going-photos">{route.stops.map((stop, index) => <span key={stop.placeId} className="keep-going-stop">
                 <StopThumb stop={stop}/>
                 <small><b>{index + (start.placeId ? 2 : 1)}</b><span>{stop.name}{stop.say && <em>{stop.say}</em>}</span></small>
               </span>)}</span>
               {route.why && <span className="route-why">
-                <small>{capitalize(duration(route.durationMin))}{start.placeId ? " in all · next" : " · first"} stop {Math.max(1, route.stops[0].walkMin)} min away</small>
+                <small>{capitalize(duration(route.durationMin))}{aim ? ` in all · ${route.toEnd} min to the door from the last stop` : <>{start.placeId ? " in all · next" : " · first"} stop {Math.max(1, route.stops[0].walkMin)} min away</>}</small>
                 <strong>{route.why}</strong>
+                {route.fromList && <small>{NOT_WALKED}</small>}
                 {route.check && <small>{route.check}</small>}
               </span>}
               {busy && <span className="sr-only" role="status">{slow ? "Still building your walk" : "Building your walk"}</span>}
@@ -264,6 +270,7 @@ export function StartHere({ start, looking = false, gathering = false, routes, l
           </li>; })}
         </ul></>
       : fit?.help ? <NothingFits help={fit.help} name={start.placeId ? start.name : "you"} onToday={fit.onToday}/>
+      : aim ? <p key="line" className="what-now-line" role="status">We don’t know of anything near {start.name} that fits before it.</p>
       : <BuildFromHere start={start} build={build} onBuild={onBuild} popular={popular} onOpenWalk={id => { shown(); onOpenWalk(id); }}/>}
     </Swap>
     {fit && offered > 0 && <LikesRow saved={fit.saved} onOpen={fit.onLikes}/>}
