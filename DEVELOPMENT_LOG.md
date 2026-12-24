@@ -28,7 +28,9 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 **Checked on the real site, as a guest on an iPhone-sized screen, with a stand-in for Google and our database refused (no bill, no made-up people):** the files carry `0.1.0-d60b95e`. A first walk to its finish, then "See your Boston": the line draws, North End is set down, the page doesn't move, "North End is new on your map." is there for screen readers, and nothing is left to play; the second visit is still. A history through nine neighborhoods, upright and on its side. The everyday round: list, five walks, from place to place, a first save, a walk to its finish, all four tabs. 20 of 20 fresh visits, slowest 1.3 seconds with two other checks running. No page errors, no missing files.
 
-**Not checked:** this version on a real phone, a screen reader, a real account (nobody had used the database in the first minutes). **Class:** deployed; not observed on a physical device, not proven valuable. **Database:** nothing changed. **Undo:** `npx wrangler@4 rollback d183d364-dc10-4dda-8ae8-893cd9124899`, and revert on `main`. Loses nothing.
+**Not checked then:** this version on a real phone, a screen reader, a real account (nobody had used the database in the first minutes).
+
+**Afterwards, the same day:** asked whether the new map in Me looks right on their iPhone, the founder said "It does". Whether they played the moment itself isn't noted. The real service's logs, read only and as counts, show an iPhone loading the app at 19:45 UTC: 34 requests, none refused. Still not checked: Android, a screen reader, a real walk in a new neighborhood. **Class:** deployed, the map observed on a physical device; not proven valuable. **Database:** nothing changed. **Undo:** `npx wrangler@4 rollback d183d364-dc10-4dda-8ae8-893cd9124899`, and revert on `main`. Loses nothing.
 
 ### Op (feat/motion, M14) · 2026-12-24 · A neighborhood's first time on your map
 
