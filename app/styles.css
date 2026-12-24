@@ -1586,6 +1586,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .place-results { margin: 2px 0 14px; }
 .place-results-more { min-height: 44px; }
 /* Google's own rules for its name in words: its font, 12 to 16 px, this gray on white or white on dark, never over two lines */
+.places-nearby .editor-add-list .spot-dot { flex: none; } /* round, whatever the row's other words do */
 .google-credit { margin: 6px 0 0; color: var(--muted); font-size: var(--text-xs); }
 .google-credit span { color: var(--ink); font-family: Roboto, Arial, sans-serif; font-weight: 400; letter-spacing: normal; white-space: nowrap; }
 .place-results h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-family: var(--font-body); font-size: var(--text-sm); font-weight: 500; color: var(--muted); }

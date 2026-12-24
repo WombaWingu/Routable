@@ -11,7 +11,7 @@ import { Scene } from "./boston-art";
 import { DUR, ghost, leave, stay } from "./motion";
 import { closers, pressed, useLayer } from "./layers";
 import { PhotoCredit } from "./photo-credit";
-import { fetchPlaceProfile, knownPlace, placeAsked, todaysHours } from "../lib/place-profile.mjs";
+import { fetchPlaceProfile, googlePlaceLink, knownPlace, placeAsked, todaysHours } from "../lib/place-profile.mjs";
 import { isOurs } from "../lib/open-places.mjs";
 import { SpotFacts } from "./places-nearby";
 import { sceneFor } from "../lib/area-art.mjs";
@@ -116,7 +116,8 @@ function PlaceFacts({ place, shown, close, addLabel, onAdd, onDirections, onStar
     setError("");
     const timer = setTimeout(() => {
       fetchPlaceProfile(placeId).then(result => { if (active) setProfile(result); })
-        .catch(() => { if (active) setError("Couldn’t load this place’s details."); });
+        // one of ours with the list out of reach: the walk has its name and where it is, and that's all there is to say
+        .catch(() => { if (!active) return; if (isOurs(placeId) && fallback?.name) setProfile({ name: fallback.name, address: "", point: fallback.point ?? null, photos: [], hours: [], reviews: [], mapsUrl: googlePlaceLink(placeId, fallback.name) }); else setError("Couldn’t load this place’s details."); });
     }, beside && !attempt && !placeAsked(placeId) ? 300 : 0); // each new place is billed: going from one to the next, Google is asked where you stop
     return () => { active = false; clearTimeout(timer); };
   }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps

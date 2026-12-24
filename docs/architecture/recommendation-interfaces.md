@@ -36,7 +36,7 @@ each later pick = score − γ × likeness to the closest walk already picked
 
 If you set no limit, the usual ones stretch to hold the stops you chose. A limit you set doesn't stretch: then it says nothing fits, and one button names the smallest change that would (`whatWouldHelp`).
 
-## The four ways in
+## The five ways in
 
 | | You have | You get | Function |
 |---|---|---|---|
@@ -44,8 +44,29 @@ If you set no limit, the usual ones stretch to hold the stops you chose. A limit
 | B | A first place | Three walks that begin there | `walksFromStart` with one stop chosen |
 | C | A first and a second | A third stop, three to pick from | `thirdStopsFor` |
 | D | A whole walk | One more place, put where it adds least walking; the rest keeps its order | `addToWalk` |
+| E | Somewhere to be at a time (behind `NEXT_PUBLIC_EVENT_PLANS`, off) | Three walks that end at its door by then | `walksUntil` |
 
 After the last stop, "Keep going" asks for one or two more from there.
+
+**E is the same search asked backwards.** The last stop is looked for first, its walk to the door is the first leg, and the opening hours and the pairing table are turned round with it. So `lib/itinerary.mjs` knows nothing about it, and it's as exact as the others: 300 made-up evenings agree with trying every order forwards (`lib/around-event.test.mjs`). It starts at its first stop, because nobody asked where you'd come from, and never before now. `lib/around-event.mjs` holds the event itself: a quarter of an hour early unless you say otherwise, and a kept walk that says when its event has moved or isn't listed any more (`eventNews`). A kept walk never changes by itself.
+
+## Walks from our own list
+
+`lib/more-walks.mjs`, behind `NEXT_PUBLIC_OPEN_PLACES` (off). Where the places of our own walks give fewer than three, the rest are put together from our own list ([places.md](places.md)): A, B and E as whole walks, C and D as single stops. **Ours stay first, stop for stop.** With the switch off, or three of our own, the answer is the app's own, untouched (`lib/more-walks.test.mjs`).
+
+The formula, the limits, the variety and the search are the founder's. What's added has names (`POLICIES`), and each is a change to what's recommended, so each needs the founder's yes by itself. `NEXT_PUBLIC_LIST_RULES=near,once` asks for some of them; `none` for none; without it the first four.
+
+| Rule | What it does | Why |
+|---|---|---|
+| `near` | The 40 places the search sees are liked *and* near (20 minutes on foot, further only where there's little), twelve of a kind at most, one of each name | The 40 best liked within two miles can be 20 restaurants a mile off |
+| `once` | One meal, one café or something sweet, one library in a walk; two of each to eat if you asked for food | The table only sees neighbours, so café, park, café scored best. What you chose yourself always stays |
+| `apart` | No place in two of the three, where that can be helped | |
+| `sweetLast` | From four in the afternoon the table pays nothing for something sweet straight before a meal | It pays .5 for a café before a restaurant, and an ice cream shop counts as a café. Coffee before a meal still earns it |
+| `evening` | From five, our own guess of what you'd spend is $30 instead of $20 | **Not asked for unless it's named:** nobody's spending is raised for them |
+
+- What the list doesn't know counts for nothing. A price nobody knows is never within a budget. Hours nobody told us are named on the card and on the walk's page; the usual hours of its kind only rule a stop out.
+- With the list, outdoors is only suggested while there's light ([temporal-data.md](temporal-data.md)): it has woods and wilds in it.
+- `node scripts/places/measure.mjs <boston.json> <block groups>` asks the app's own code what people would be offered from every census block group, one rule at a time, and how far a person's checks would take it.
 
 ## The first screen
 
@@ -91,11 +112,11 @@ The search is exact on everything it's given: 800 made-up towns agree with tryin
 - 20 of 130 starts at three hours get fewer than three walks: far places have few neighbours.
 - Nobody outside the team has said whether the walks are good.
 
-## Later: things that happen at a time
+## Things that happen at a time
 
-For concerts, bookings and other fixed times (none built; the `events` table and its import exist for "On this day"):
+Before an event is E above, after it is A, timed for when it's over (`eventEnd`). Both are limits for the search, never a bonus in the score. Not built:
 
-- A stop will need `fixedAt: { starts, ends?, arriveBy? }`. Then a walk has two parts: before it, which must end by `arriveBy`, and after.
-- That's a limit for the search, not a bonus in the score.
-- An event needs its source, when it was checked, and a link for tickets. Times change, so it's asked again before being shown for today.
+- **Both at once**, dinner before and something after, as one walk. A stop would need `fixedAt: { starts, ends?, arriveBy? }`.
+- **A booking.** Nothing is ever booked, and a kept walk with an event keeps its times if you change its stops only by asking again: a changed copy forgets the event.
+- **How fresh a listing is.** The import runs at night; a row says when it was written, and the app doesn't show it.
 - Ticketmaster: nothing until access and terms are approved.

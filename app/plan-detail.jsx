@@ -11,7 +11,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Share08Icon } from "@hugeicons/core-free-icons";
 import { distanceLabel, minutesLabel } from "../lib/directions.mjs";
 import { LEG_MODES, LONG_WALK_M, bikeNotQuicker, navSteps } from "../lib/legs.mjs";
-import { LINES, RouteSketch, lineChipColors, lineFamily, duration, costLabel } from "./route-list";
+import { LINES, NOT_WALKED, RouteSketch, lineChipColors, lineFamily, duration, costLabel } from "./route-list";
 import { groupOf, suggestRoutes, walkMinutes } from "../lib/suggest.mjs";
 import { onTheme } from "../lib/suggest-data.mjs";
 import { walksFromStart } from "../lib/itinerary-data.mjs";
@@ -387,6 +387,7 @@ export function PlanDetail({ walkSession = null, walk, eventNote = null, when = 
           </div>
           {/* what kind of walk and where, under the title (not a shouting label above it) */}
           {label && <p className="plan-theme">{label}</p>}
+          {walk.fromList && <p className="plan-theme">{NOT_WALKED}</p>}
           {onWithFriends && <button type="button" className="inline-link with-friends-link" onClick={onWithFriends}>
             <Icon name="walk" size={16}/>Edit with friends</button>}
           {/* where to meet is the first real-world instruction, so it sits right under the title */}

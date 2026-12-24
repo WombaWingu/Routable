@@ -21,7 +21,7 @@ test("where we have no walk of our own there are three, said to be put together,
   await nearMe(page);
   await expect(offers(page)).toHaveCount(3);
   await expect(start(page)).toContainText("Three walks fit");
-  await expect(start(page)).toContainText("We put these together from places nearby. We haven’t walked them.");
+  await expect(start(page).getByText("Put together from places nearby. We haven’t walked it.")).toHaveCount(3);
   await expect(start(page)).toContainText(/We don’t know the hours at /);
   await expect(start(page)).not.toContainText(/open when you’d get there/i);
   const { details = 0, nearby = 0 } = await calls(page); // the photos counted are the list's behind it
@@ -37,6 +37,7 @@ test("one of them opens as a walk you can start; its page says the same about it
   await expect(button(page, "Start walk")).toBeVisible();
   const page_ = page.locator(".plan-detail");
   await expect(page_.locator(".plan-hours")).toHaveText(/^We don’t know the hours at .+, so check before you go$/);
+  await expect(page_).toContainText("Put together from places nearby. We haven’t walked it.");
   await expect(page_).not.toContainText("Good now");
   await expect(page_.locator(".plan-stops small").first()).toContainText(/ in Dorchester/);
   await button(page, "Start walk").click();

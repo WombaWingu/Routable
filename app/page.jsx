@@ -73,7 +73,7 @@ import { nearestArea, withExcursionCardMeta, withNearestTStop } from "../lib/exc
 import { endedAs, endedEarly, endPanel, keepable, reached, walkRecord } from "../lib/walk-record.mjs";
 import { nameAfter, nameFromEnds } from "../lib/walk-name.mjs";
 import { loadWalkSession, restoredWalk, RESUME_MS, saveWalkSession, sessionWalk, walkSessionKey } from "../lib/walk-session.mjs";
-import { daylightOn, eventPlansOn, eventsOn, feedOn, lobbiesOn, navCameraOn, openPlaces, placesLayerOn, recommenderOn, socialOn } from "../lib/features.mjs";
+import { daylightOn, eventPlansOn, eventsOn, feedOn, listRules, lobbiesOn, navCameraOn, openPlaces, placesLayerOn, recommenderOn, socialOn } from "../lib/features.mjs";
 import { acceptInvite, createLobby, isRefused, leaveLobby, loadLobby, loadMyLobbies, loadPeople, lobbyError, lobbyKey, lobbyStops, mergeWalk, placesFromLobby, remoteChange, removePerson, saveLate, saveLobby, saveOutcome, subscribeLobby, walkedLobby } from "../lib/lobby.mjs";
 import { LobbyBar, WithFriends } from "./lobby-bar";
 import { InviteSheet, JoinSheet } from "./lobby-sheets";
@@ -206,7 +206,8 @@ const untilWords = (at, now) => `${timeLabel(new Date(at))} ${bostonDayKey(new D
 
 // Where the walks we made ourselves give fewer than three, the rest are put together from our own list of places (lib/more-walks.mjs)
 const fromOurList = recommenderOn && openPlaces !== "off";
-parksByDaylight(daylightOn); // which places are fine after dark (`lit`) is the founder's to say: none yet
+// Our list has woods and wilds in it: with it, outdoors is only suggested while there's light. Which places are fine after dark (`lit`) is the founder's to say: none yet.
+parksByDaylight(daylightOn || fromOurList);
 
 const emptyWalk = { id: "no-route", title: "", area: "", category: "", description: "", stops: [], path: [] };
 
@@ -413,7 +414,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const draftNearby = useMemo(() => {
     if (view !== "edit") return [];
     const draft = draftPlaces.map(place => ({ placeId: place.placeId, name: place.name, point: [Number(place.latitude), Number(place.longitude)] }));
-    const ideas = recommenderOn ? addMore(draft, suggestData, when, wanted, ideasList, openPlaces) : nextStopIdeas(suggestData, draft, { company });
+    const ideas = recommenderOn ? addMore(draft, suggestData, when, wanted, ideasList, openPlaces, listRules) : nextStopIdeas(suggestData, draft, { company });
     return ideas.length ? ideas : nearbyForDraft(suggestData.places, draft);
   }, [view, draftPlaces, suggestData, company, when, wanted, ideasList]);
   // "Start here" after an event uses the event's end; everything else keeps the day you picked
@@ -694,16 +695,16 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   useEffect(() => { setChoosing(null); }, [view, start]); // a walk opened, or a start named: done choosing
   const setOff = startWhen ?? when;
   const { open: ourList, asking: askingList } = useOpenPlaces(fromOurList && Boolean(start?.point)); // where our own walks are few, the rest come from it
-  const thirds = useMemo(() => looking || !start || !next ? [] : recommenderOn ? thirdMore(start, next, suggestData, setOff, wanted, ourList, openPlaces)
+  const thirds = useMemo(() => looking || !start || !next ? [] : recommenderOn ? thirdMore(start, next, suggestData, setOff, wanted, ourList, openPlaces, listRules)
     : thirdStops(start, next, suggestData, { company, when: setOff }), [start, next, suggestData, company, setOff, wanted, ourList]); // eslint-disable-line react-hooks/exhaustive-deps -- looking is about start and next
   const nextMin = start && next && !looking ? walkMinutes(start.point[0], start.point[1], next.point[0], next.point[1]) : null;
   // "Build from here": no curated walk near the start, so one is put together from Google's places nearby on request.
   const [build, setBuild] = useState(null); // { intent, status: "building" | "none" | "error", mapsLink }
   useEffect(() => { setBuild(null); }, [start]);
   useEffect(() => { if (!start) setAfterEvent(null); }, [start]);
-  const startRoutes = useMemo(() => !start?.point ? [] : aim ? planBefore(aim.event, suggestData, { now: clock, buffer: aim.buffer, wants: wanted, list: ourList, level: openPlaces }) : recommenderOn ? moreWalks(start, suggestData, setOff, wanted, ourList, openPlaces)
+  const startRoutes = useMemo(() => !start?.point ? [] : aim ? planBefore(aim.event, suggestData, { now: clock, buffer: aim.buffer, wants: wanted, list: ourList, level: openPlaces, policies: listRules }) : recommenderOn ? moreWalks(start, suggestData, setOff, wanted, ourList, openPlaces, listRules)
     : routesFromStart(start, suggestData, setOff, company), [start, aim, aim && clock, suggestData, setOff, company, wanted, ourList]); // eslint-disable-line react-hooks/exhaustive-deps -- the minute counts only when there's somewhere to be
-  const gathering = askingList === "loading" && (next ? thirds : startRoutes).length < 3; // two of ours aren't shown first and swapped for three others a moment later
+  const gathering = askingList === "loading" && (next ? thirds : startRoutes).length < 3; // there may be more: they come together
   // the places you chose, in order: numbered on the map and beside their names from the moment you pick them
   const anchors = useMemo(() => view !== "list" ? [] : [start?.placeId && start, next].filter(place => place?.point)
     .map(place => ({ ...place, id: `google:${place.placeId}`, primaryType: suggestData.places.find(known => known.placeId === place.placeId)?.primaryType })), [view, start, next, suggestData]);
@@ -715,7 +716,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const planStops = planning ? view === "edit" ? draftWalk.stops : anchors : NONE;
   const afterStop = view === "edit" && selected != null && selected < planStops.length ? selected : planStops.length - 1;
   const setsOffAt = view === "list" && !start?.placeId ? start?.point ?? null : null; // where you're standing is no stop
-  const layer = usePlacesLayer({ active: planning, curated: suggestData.places, stops: planStops, from: planStops[afterStop]?.point ?? setsOffAt });
+  const layer = usePlacesLayer({ active: planning, curated: suggestData.places, stops: planStops, from: planStops[afterStop]?.point ?? setsOffAt, ownMap: !googleMapRenders || mapFailed });
   const closer = useRef(null); // the map's way to come closer, for someone who's too far out to see any
   const holds = useMemo(() => { // only what you set yourself is held against a walk you put together
     const { asked, constraints, stay } = outingFor(wanted.saved, wanted.today);
@@ -738,7 +739,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const { saved, today } = wanted, chosen = [start.placeId && start, next].filter(place => place?.point), facts = factsWith(ourList, chosen);
     return { limits: limitsFrom(chosen, suggestData, setOff, { saved, facts, today: { ...today, minutes: null, budget: null } }), // what holds while a chip is unanswered
       shut: start.point ? shutOnArrival(chosen, start, suggestData, setOff, wanted) : null,
-      help: start.point && !next && !startRoutes.length ? whatWouldHelp(start, suggestData, setOff, { ...wanted, search: (from, data, at, asked) => aim ? planBefore(aim.event, data, { now: clock, buffer: aim.buffer, wants: asked, list: ourList, level: openPlaces }) : moreWalks(from, data, at, asked, ourList, openPlaces) }) : null };
+      help: start.point && !next && !startRoutes.length ? whatWouldHelp(start, suggestData, setOff, { ...wanted, search: (from, data, at, asked) => aim ? planBefore(aim.event, data, { now: clock, buffer: aim.buffer, wants: asked, list: ourList, level: openPlaces, policies: listRules }) : moreWalks(from, data, at, asked, ourList, openPlaces, listRules) }) : null };
   }, [start, next, suggestData, setOff, wanted, startRoutes, ourList]);
   // The Near me error belongs to that tap: it goes after a few seconds, or with the next search or tab.
   useEffect(() => {
@@ -889,8 +890,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     // Named after where it goes, so Profile isn't a column of "From …". straightEstimate: time it the way its
     // suggestion card did, so the card's minutes and the walk page's agree.
     const walk = { ...built, id: `preview:${crypto.randomUUID()}`, title: nameFromEnds(stops), area: "Suggested for you",
-      category: "Custom walk", symbol: "route", description: route.fromList ? "Put together for you from places nearby. We haven’t walked it, so check what’s open before you go." : "Stops picked from where you are.", stops, straightEstimate: true,
-      ...(recommenderOn && { arriveMin: arriveAt(stops, start, suggestData, setOff, { ...wanted, facts: factsWith(ourList, stops) }) }), // the card's minutes, so the page's hours are the card's
+      category: "Custom walk", symbol: "route", description: "Stops picked from where you are.", stops, straightEstimate: true,
+      ...(route.fromList && { fromList: true }), ...(recommenderOn && { arriveMin: arriveAt(stops, start, suggestData, setOff, { ...wanted, facts: factsWith(ourList, stops) }) }), // the card's minutes, so the page's hours are the card's
       // before an event: it's timed back from the door, and its hours are judged for when you'd leave (walkWhen)
       ...(route.event && { title: `Before ${route.event.name}`, event: route.event, leaveAt: route.leaveAt, thereAt: route.thereAt, afterEventAt: route.leaveAt, arriveMin: [...route.stops.map(stop => stop.arriveMin), route.durationMin] }),
       ...(startWhen && { afterEventAt: startWhen.toISOString() }), ...meta }; // its hours are judged when the event lets out

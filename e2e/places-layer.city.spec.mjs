@@ -4,7 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./test.mjs";
 import { tap } from "./frames.mjs";
-import { calls, serveTown, town } from "./places-town.mjs";
+import { calls, GARDEN, serveTown, town } from "./places-town.mjs";
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const spots = page => page.locator(".spot"), places = page => button(page, "Places"), card = page => page.locator(".place-profile");
@@ -115,6 +115,22 @@ test("five pins, one after the other: the card stays and its words change, nothi
   await expect(card(page)).toHaveCount(0);
   await expect(page.locator(".plan-editor")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Walks from Public Garden", exact: true })).toBeAttached();
+});
+
+test("a place by the edge of the map, added: the map frames both stops where nothing covers them, the switch neither", async ({ page }) => {
+  await page.unroute("**/places/boston.json");
+  const list = town(), museum = [990, "The Edge Museum", +(GARDEN[0] + .43 * .00178).toFixed(5), +(GARDEN[1] - 1.54 * .0024).toFixed(5), ...list.places.at(-1).slice(4)];
+  await serveTown(page, { ...list, places: [museum] });
+  await lookAround(page);
+  await tapSpot(page, "The Edge Museum");
+  await expect(card(page).getByRole("heading", { name: "The Edge Museum" })).toBeVisible();
+  await button(page, "Add stop").click();
+  await expect(card(page)).toHaveCount(0);
+  await still(page);
+  const [foot, sheet] = await page.evaluate(() => [document.querySelector(".places-switch").getBoundingClientRect().bottom, document.querySelector(".bottom-sheet").getBoundingClientRect().top]);
+  const stand = await pins(page);
+  expect(stand).toHaveLength(2);
+  for (const [name, left, top] of stand) { expect(top, name).toBeGreaterThan(foot - 8); expect(top + 30, name).toBeLessThan(sheet); expect(left, name).toBeGreaterThan(0); }
 });
 
 test("the card says what a place would mean for the walk, and what nobody knows", async ({ page }) => {
@@ -250,13 +266,14 @@ test("limits you set yourself are held against the walk, in words, and nothing i
   await expect(button(page, "Save walk")).toBeEnabled();
 });
 
-test("when our list can't be had, the places of our own walks are there, and it says so", async ({ page }) => {
+test("when our list can't be had it says so, and nothing is drawn where only Google knows it is; Try again brings them", async ({ page }) => {
   await page.unroute("**/places/boston.json");
   let down = true;
   await page.route("**/places/boston.json", route => down ? route.fulfill({ status: 503 }) : route.fulfill({ json: town() }));
   await garden(page);
   await button(page, "Pick on the map").click();
   await expect(page.locator(".places-note")).toContainText("Some places didn’t load.");
+  await expect(spots(page)).toHaveCount(0); // this is the app's own map: on Google's the places of our walks are there (places-layer.citymap)
   down = false;
   await button(page, "Try again").click();
   await expect(page.locator(".places-note")).toBeEmpty();

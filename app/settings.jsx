@@ -13,7 +13,7 @@ import { usePageDialog } from "./profile";
 import { UsageRow } from "./usage";
 import { analytics, usageBuild } from "../lib/analytics.mjs";
 import { tasteDetail } from "../lib/discover.mjs";
-import { legalOn, socialOn, supportEmail } from "../lib/features.mjs";
+import { legalOn, openPlaces, placesLayerOn, socialOn, supportEmail } from "../lib/features.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
 import { keptLine } from "../lib/kept-photos.mjs";
 import { likesLine } from "../lib/outing.mjs";
@@ -173,6 +173,9 @@ const CREDITS = [
   ["Icons", "Hugeicons, MIT License", "https://hugeicons.com"],
   ["Accounts and sync", "Supabase", "https://supabase.com"],
   ["Built with", "React, Next.js and three.js (MIT License), GSAP (Standard License)", "https://gsap.com/standard-license"],
+  // the list public/places/boston.json, wherever it's served (docs/architecture/places.md); its licence asks for a link to itself
+  ...(placesLayerOn || openPlaces !== "off" ? [["Places nearby", "Overture Maps Foundation, CDLA Permissive 2.0 and Apache 2.0", "https://docs.overturemaps.org/attribution/"],
+    ["Parks, libraries and landmarks", "City of Boston, Analyze Boston (public domain)", "https://data.boston.gov"]] : []),
 ];
 const Credits = ({ onClose }) => <PageSheet title="Credits" onClose={onClose}>
   <p className="page-sheet-lede">The drawings of Boston were made for ontheway. These come from others:</p>
