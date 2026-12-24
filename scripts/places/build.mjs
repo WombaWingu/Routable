@@ -77,7 +77,8 @@ const DAYS = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 export function hoursFrom(text) {
   const t = s => { const [h, m = 0] = s.split(":").map(Number); return { hour: h, minute: m }; };
   return { periods: text.split(";").map(part => part.trim().split(/\s+/)).filter(([, span]) => span !== "closed").map(([day, span]) => {
-    const [from, to] = span.split("-"); return { open: { day: DAYS[day], ...t(from) }, close: { day: DAYS[day], ...t(to) } };
+    const [from, to] = span.split("-"), close = t(to), late = close.hour >= 24; // "9-26": until 2 am
+    return { open: { day: DAYS[day], ...t(from) }, close: { day: late ? (DAYS[day] + 1) % 7 : DAYS[day], hour: close.hour % 24, minute: close.minute } };
   }) };
 }
 /** Why a new list would do harm beside the last one, or null: more than 5% of its places gone, or a neighborhood left empty. now: [[n, neighborhood]]. */
@@ -249,8 +250,9 @@ export function build({ raw, out, first = false, python = process.env.PYTHON ?? 
     if (["library", "burying_ground"].includes(kind)) continue;
     const c = kept.find(k => k.key === info.key) ?? kept.find(k => alike(words(k.name), words(name)) >= 0.75 && (!address || addressKey(k.street) === addressKey(address.split(",")[0])));
     if (!c) { waits.push({ key: info.key ?? `site:${url}`, name, why: "its own page was read, and our list doesn't have it" }); continue; }
+    if (info.unclear) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, site: url, why: `its own page was read (${seenOn}): ${info.unclear}` }); continue; }
+    if (info.closed) { c.gone = true; tally("its own page says it's closed"); note(c.key, "out", info.closed, url); waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, site: url, why: `closed, its own page says (${seenOn}): ${info.closed}` }); continue; }
     c.witnesses.push({ by: "its own page", url, seen: seenOn, says: info.says });
-    if (info.closed) { c.gone = true; tally("its own page says it's closed"); note(c.key, "out", info.closed, url); continue; }
     for (const field of ["access", "season"]) if (info[field] !== undefined) c[field] = info[field];
     if (info.hours) { c.hours = hoursFrom(info.hours); c.hoursBy = url; }
   }

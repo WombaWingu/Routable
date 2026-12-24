@@ -30,6 +30,7 @@ test("a list that would empty a neighborhood or lose more than 5% of its places 
 
 test("hours as a page lists them become Google's way of writing a week, and a closed day is no day", () => {
   const { periods } = hoursFrom("Mon 10-18; Tue 12-20; Wed 9:30-17; Sun closed");
+  assert.deepEqual(hoursFrom("Fri 9-26").periods, [{ open: { day: 5, hour: 9, minute: 0 }, close: { day: 6, hour: 2, minute: 0 } }], "until 2 am is the next morning");
   assert.deepEqual(periods, [{ open: { day: 1, hour: 10, minute: 0 }, close: { day: 1, hour: 18, minute: 0 } }, { open: { day: 2, hour: 12, minute: 0 }, close: { day: 2, hour: 20, minute: 0 } },
     { open: { day: 3, hour: 9, minute: 30 }, close: { day: 3, hour: 17, minute: 0 } }]);
 });

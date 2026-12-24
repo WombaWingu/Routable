@@ -52,6 +52,8 @@ No script and no assistant writes `checked`. What an assistant read on a place's
 
 `2006` as the year on the city's food list means 2006 or earlier: the list starts there.
 
+**For a person to read** (all into the same private folder): `node scripts/places/report.mjs <out> <block groups>` models how often today's engine would offer each place, from the middle of every census block group at four times of a January week (`exposure.json`), and writes `numbers.md`, every number with what it counts out of. `node scripts/places/review.mjs <out>` writes `review/index.html`, offline: forty in Dorchester, Mattapan and Hyde Park first (the twenty most offered and twenty by lot, mixed, no score shown), then everything, most offered first, then what waits; each answer (fine, change, hold, take out) exports as rows for `corrections.json`. `node scripts/places/evenings.mjs <out> <raw>` drafts leads for after nine that aren't a bar (`evenings.json`): a licence's closing time is a limit, never shown as hours.
+
 ## Your visits
 
 Your map of Boston (`NEXT_PUBLIC_LIVING_CITY`) is worked out each time from the walks you've finished (`completions`, [journey-data.md](journey-data.md)). It's never saved, so deleting a walk is enough.
