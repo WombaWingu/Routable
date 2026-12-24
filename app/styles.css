@@ -3435,4 +3435,19 @@ details.city-area { padding-top: 0; border-top: 1px solid var(--line); }
   .city-foot { left: 392px; right: 20px; bottom: 20px; }
   .city-side { order: 2; } .city-bar { order: 1; justify-self: end; }
 }
+/* the end of a replay, when it's your map of Boston */
+.replay-lights { position: absolute; inset: 0; overflow: clip; opacity: 0; pointer-events: none; font-size: var(--text-md); }
+.replay-lights canvas { position: absolute; top: 0; left: 0; }
+.replay-lights .city-names span { -webkit-text-stroke-color: var(--harbor-night); }
+.replay[data-lit][data-beat="end"] .replay-lights { opacity: 1; }
+.replay[data-lit][data-beat="end"] .replay-map { opacity: 0; transition: opacity var(--dur-map) var(--ease-out); }
+.replay[data-lit][data-beat="end"] .replay-stop { visibility: hidden; } /* drawn with the lights they become */
+.replay-end.is-lit { gap: 12px; padding-top: 60px; background: linear-gradient(to bottom, transparent, var(--harbor-night) 56px); }
+.replay-end.is-lit .replay-primary { flex: 1 1 auto; }
+.replay-end.is-lit .replay-actions button { padding: 0 14px; }
+.replay-end.is-lit > .replay-arrival { animation: replay-set var(--dur-large) var(--at) var(--ease-out) both; }
+.replay-arrival p { margin: 4px 0 0; color: var(--replay-muted); font-size: var(--text-md); line-height: 1.4; }
+.replay-arrival p:first-child { margin: 0; color: var(--city-lamp); font-family: var(--font-display); font-size: var(--text-lg); line-height: 1.2; }
+.replay-end.is-unseen { visibility: hidden; } .replay-end.is-lit.is-unseen > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .replay-end.is-lit > .replay-arrival { animation: walk-fade 300ms; } }
 @media (prefers-reduced-motion: reduce) { .city-sheet, .city-view[data-sheet] .city-sheet { transform: none; opacity: 0; transition: opacity var(--dur-quick) ease, visibility 0s var(--dur-quick); } .city-view[data-sheet] .city-sheet { opacity: 1; transition: opacity var(--dur-quick) ease, visibility 0s; } .city-area summary svg { transition: none; } }

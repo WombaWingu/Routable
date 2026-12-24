@@ -4,4 +4,5 @@
 // counts as a light. Fetched through load.js, never from the first screen.
 
 export { default as YourCity } from "./your-city";
+export { arriving, paintEnding } from "./ending";
 export { loadTown as ready } from "./town";
