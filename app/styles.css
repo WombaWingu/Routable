@@ -3182,8 +3182,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .usage-notice p { margin: 0; color: var(--ink); font-size: var(--text-md); line-height: 1.4; text-wrap: pretty; }
 .usage-notice-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 18px; border-bottom: 1px solid var(--line); }
 .usage-notice .inline-link { min-height: 44px; text-align: left; }
-/* Start walk, I'm here and Walk to … take each other's place, and a question can open where a button was: for a moment the new
-   one takes no tap, so a double tap on Start doesn't also say you've arrived, or answer a question nobody has read
-   (app/confirm-step.jsx). Keys and screen readers aren't held up. */
+/* Start walk, I'm here and Walk to … take each other's place: for a moment the new one takes no tap, so a double tap on Start
+   doesn't also say you've arrived. Keys and screen readers aren't held up. */
 @keyframes under-thumb { from, to { pointer-events: none; } }
 .is-under-thumb { animation: under-thumb 350ms; }
