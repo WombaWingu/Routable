@@ -81,22 +81,24 @@ ok("D3: a tester code on events is 6-12 lowercase letters or digits; an enrolled
   `${JSON.stringify(codes)}; ${enrolBad}; ${enrolGuessable}`);
 
 // --- D2: the 31 January gate (the memo's definition), testers only, all traffic secondary ---------------------------------
-await db.query(`insert into analytics.pilot_testers (code, joined_on) values ('testercoda', $1), ('testercodb', $1), ('testercodc', $1), ('testercodd', $1), ('testercode', $1), ('testercodg', $1)`, [dayMinus(45)]);
+// The gate has a date. Once it's past, these people walked before it, not before today, or what they did wouldn't count.
+const past = Math.max(0, Math.ceil((Date.now() - Date.parse("2027-01-31T12:00:00-05:00")) / 86_400_000)), before = n => n + past;
+await db.query(`insert into analytics.pilot_testers (code, joined_on) values ('testercoda', $1), ('testercodb', $1), ('testercodc', $1), ('testercodd', $1), ('testercode', $1), ('testercodg', $1)`, [dayMinus(before(45))]);
 const T = {};
 for (const n of ["01", "02", "03", "04", "07", "08"]) T[n] = await person(`tester ${n}`);
 const N1 = await person("not a tester");
 const T1b = await person("tester 01 on a second device");
 await insert([
-  ...walk(T["01"], 20, { tester: "testercoda" }), ...walk(T1b, 10, { walk_id: "harbor", status: null, tester: "testercoda" }), // a different walk, started on another device
-  ...walk(T["02"], 40, { tester: "testercodb" }), ...walk(T["02"], 10, { tester: "testercodb" }),                            // the same walk again
-  ...walk(T["03"], 5, { tester: "testercodc" }), ...walk(T["03"], 2, { walk_id: "harbor", origin: "today", status: null, tester: "testercodc" }), // a day they picked
-  ...walk(T["04"], 20, { tester: "testercodd" }), ...walk(T["04"], 10, { walk_id: "harbor", status: null, tester: "testercodd" }),  // after a team prompt
-  ...walk(T["07"], 20, { tester: "testercodg" }), ev(T["07"], "analytics_off", 15, {}, "testercodg"),
-  ...walk(T["08"], 20, { tester: "notenrol" }), ...walk(T["08"], 10, { walk_id: "harbor", status: null, tester: "notenrol" }), // a code nobody enrolled
-  ...walk(N1, 20), ...walk(N1, 10, { walk_id: "harbor", origin: "link", status: null }),
+  ...walk(T["01"], before(20), { tester: "testercoda" }), ...walk(T1b, before(10), { walk_id: "harbor", status: null, tester: "testercoda" }), // a different walk, started on another device
+  ...walk(T["02"], before(40), { tester: "testercodb" }), ...walk(T["02"], before(10), { tester: "testercodb" }),                            // the same walk again
+  ...walk(T["03"], before(5), { tester: "testercodc" }), ...walk(T["03"], before(2), { walk_id: "harbor", origin: "today", status: null, tester: "testercodc" }), // a day they picked
+  ...walk(T["04"], before(20), { tester: "testercodd" }), ...walk(T["04"], before(10), { walk_id: "harbor", status: null, tester: "testercodd" }),  // after a team prompt
+  ...walk(T["07"], before(20), { tester: "testercodg" }), ev(T["07"], "analytics_off", before(15), {}, "testercodg"),
+  ...walk(T["08"], before(20), { tester: "notenrol" }), ...walk(T["08"], before(10), { walk_id: "harbor", status: null, tester: "notenrol" }), // a code nobody enrolled
+  ...walk(N1, before(20)), ...walk(N1, before(10), { walk_id: "harbor", origin: "link", status: null }),
 ]);
 // the team knows a tester only by code (review F13), so a prompt to a tester is logged by code
-await db.query(`insert into analytics.tester_prompts (code, prompted_on) values ('testercodd', $1)`, [dayMinus(12)]);
+await db.query(`insert into analytics.tester_prompts (code, prompted_on) values ('testercodd', $1)`, [dayMinus(before(12))]);
 // a different walk started after 31 January doesn't count (inserted as if received then)
 await db.query(`insert into public.analytics_events (event_id, install_id, user_id, session_id, seq, name, props, occurred_on, received_on, app_version, tester)
   values ($1, gen_random_uuid(), $2, gen_random_uuid(), 0, 'walk_started', $3, '2027-02-01', '2027-02-01', 't', 'testercodb')`,
@@ -108,7 +110,8 @@ ok("D2: the gate counts enrolled testers by code (6 enrolled, 5 finished, 2 star
   JSON.stringify(got) === "[6,5,2,1,0,4,1]" && /existence, not a rate/.test(t.reading), JSON.stringify(got));
 const all = gate["all traffic"];
 ok("D2: all traffic is reported too, as a secondary line (it includes the unenrolled code and the shared-link start)",
-  Number(all?.started_a_different_walk) === 5 && Number(all?.of_which_from_link_or_feed_can_overlap) === 1, JSON.stringify(all));
+  Number(all?.started_a_different_walk) === (past > 30 ? 3 : 5) && // two are F5's people, whose second walk was 30 days ago: by March that's after the gate
+  Number(all?.of_which_from_link_or_feed_can_overlap) === 1, JSON.stringify(all));
 
 // --- F16: a pilot condition (H1 list vs intent path, H3 cameo on/off) is readable from events ---------------------------
 const cond = (await as(null, `select public.log_events($1::jsonb) j`, [JSON.stringify([
