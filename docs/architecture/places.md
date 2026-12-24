@@ -56,13 +56,14 @@ No script and no assistant writes `checked`. What an assistant read on a place's
 
 ## Your visits
 
-Your map of Boston (`NEXT_PUBLIC_LIVING_CITY`) is worked out each time from the walks you've finished (`completions`, [journey-data.md](journey-data.md)). It's never saved, so deleting a walk is enough.
+Your map of Boston (`NEXT_PUBLIC_LIVING_CITY`) is worked out each time from the walks you've finished (`placesVisited` in `lib/visits.mjs`, from `completions`, [journey-data.md](journey-data.md)). It's never saved, so deleting a walk is enough. The map, its list and the end of a replay all read that one function; none of them reads a stop's own `point`, which may be Google's.
 
 | What's kept | On the map |
 |---|---|
 | A stop you said you'd reached, on a walk you finished or ended early | A light, at our own position. Without one: its name in the list |
 | A walk you logged by hand | A mark that looks different: on your word |
 | A stop you skipped, a plan, a heart, a friend's walk, a place you only looked at, a leg you rode | Nothing |
+| A walk where nobody knows which stops were reached: a friends' walk only marked as walked, a finish from before 20 December 2026 | Nothing, as the replay calls those stops planned (`stopsSource`) |
 
 The planned line is never shown as where you walked, and the app keeps no track (`journey-data.md`).
 
