@@ -203,6 +203,7 @@ export function build({ raw, out, first = false, accept = null, python = process
       const club = witness(gBoard, c, 60, l => l.category === "Club"), liquor = witness(gBoard, c, 60, l => /^Retail/.test(l.type ?? ""));
       if (club) { out_.push([c, `a members' club (the licensing board's ${club.type})`]); continue; }
       if (["food_shop", "shop", "chocolate"].includes(c.kind) && LIQUOR.test(c.name)) { out_.push([c, "a liquor shop, by its name"]); continue; }
+      if (LIQUOR.test(c.name)) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: "its name says it sells liquor: a liquor shop with a counter, or somewhere to eat? a person decides" }); continue; }
       if (c.kind === "food_shop" && liquor && sameName(c.name, liquor.trade)) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: `it holds the licensing board's ${liquor.type} licence, to sell alcohol to take away: a liquor shop or a food shop? a person decides` }); continue; }
       const said = [c.name, ...(lic ?? cv)?.names ?? []].join(" | "), licensed = ((lic ?? cv)?.names ?? []).join(" | ");
       if (INSIDE.test(licensed)) { out_.push([c, "inside a hospital, a school or a college, by its licence: for its patients, staff or students"]); continue; }
@@ -251,23 +252,25 @@ export function build({ raw, out, first = false, accept = null, python = process
   // what's in it, by Overture's places inside its outline: only fields, courts and leagues, and it's more likely ball fields than a park to visit
   const onlyFields = (polys, point, span) => { const inside_ = gOverture.near(point, span / 2 + 50).filter(r => r.what && !/^(park|dog_park|public_plaza|geographic_entities)$/.test(r.what) && insideAny(r.at, polys));
     return inside_.length > 0 && inside_.every(r => SPORTY.test(r.what)) ? inside_.map(r => r.name) : null; };
-  for (const [name, group] of sortBy([...parts], ([name]) => name)) {
+  for (const [layerName, group] of sortBy([...parts], ([name]) => name)) {
+    const name = layerName.split("_")[0].trim(); // "Boston Nature Center_Visitor Ctr": the place, before the part the city adds after an underscore
     const acres = group.reduce((sum, { p }) => sum + (p.ACRES ?? 0), 0), { p } = group.reduce((a, b) => (a.p.ACRES ?? 0) >= (b.p.ACRES ?? 0) ? a : b), [min, rule] = OPEN_SPACE[p.TypeLong] ?? [Infinity, "park"];
-    const point = pointFor(group.flatMap(g => g.polys)), key = `open-space:${name}`, city_ = p.OWNERSHIP.trim() === "City of Boston" && [p.OS_Mngmnt, p.OS_Own_Jur, p.AgncyJuris].some(v => /BPRD/.test(v ?? ""));
+    const point = pointFor(group.flatMap(g => g.polys)), key = `open-space:${layerName}`, city_ = p.OWNERSHIP.trim() === "City of Boston" && [p.OS_Mngmnt, p.OS_Own_Jur, p.AgncyJuris].some(v => /BPRD/.test(v ?? ""));
     let kind = rule === "beach_or_park" ? (/beach/i.test(name) ? "beach" : acres >= 10 ? "big_park" : "park") : rule === "park" && acres >= 10 ? "big_park" : rule;
     if (rule === "cemetery") kind = /burying/i.test(name) || siteFor("burying_ground", name) ? "burying_ground" : "cemetery";
     const polys = group.flatMap(g => g.polys), corners = polys.flatMap(poly => poly[0]), span = Math.round(metres([Math.min(...corners.map(c => c[1])), Math.min(...corners.map(c => c[0]))], [Math.max(...corners.map(c => c[1])), Math.max(...corners.map(c => c[0]))]));
     const place = { key, name, at: point, kind, layer: "open space", hood: area(point), acres: Math.round(acres * 10) / 10, owner: p.OWNERSHIP.trim(), entry: city_ ? "city" : null, span, width: Math.round(acres * 4047 / Math.max(span, 1)),
       ...(["park", "big_park", "square", "wild", "beach"].includes(kind) && acres < MINOR_ACRES && { minor: true }) };
     everyCity.push(place);
+    // the tests read the city's own name, whole: what passed them before still does
     const skip = !OPEN_SPACE[p.TypeLong] ? `not a kind of open space we'd send someone to (${p.TypeLong.trim() || "no kind"})` : kind === "burying_ground" ? (siteFor("burying_ground", name)?.[5].closed ?? (siteFor("burying_ground", name) ? null : "a burying ground the city doesn't list as open"))
-      : kind === "cemetery" && !/forest hills|mt\.? hope|mount hope/i.test(name) ? "a cemetery, not somewhere the city invites a walk"
-      : /\bzoo\b/i.test(name) ? "a zoo: a gate and a ticket" : /\b(street|road)$/i.test(name) ? "a scrap of land named after a street"
+      : kind === "cemetery" && !/forest hills|mt\.? hope|mount hope/i.test(layerName) ? "a cemetery, not somewhere the city invites a walk"
+      : /\bzoo\b/i.test(layerName) ? "a zoo: a gate and a ticket" : /\b(street|road)$/i.test(layerName) ? "a scrap of land named after a street"
       : p.DISTRICT?.trim() === "Harbor Islands" ? "on the harbor islands: a boat away" : acres < min ? "too small to be a stop"
-      : !["burying_ground", "cemetery"].includes(kind) && OPEN_SPACE_SKIP.test(name) ? "not a park to visit (a campus, a ramp, a median)"
+      : !["burying_ground", "cemetery"].includes(kind) && OPEN_SPACE_SKIP.test(layerName) ? "not a park to visit (a campus, a ramp, a median)"
       : !["burying_ground", "cemetery"].includes(kind) && NOT_OPEN_SPACE_OWNER.has(p.OWNERSHIP.trim()) ? `land owned by ${p.OWNERSHIP.trim()}`
       : kind === "wild" && !["City of Boston", "Commonwealth of Massachusetts"].includes(p.OWNERSHIP.trim()) ? "an urban wild that isn't public land"
-      : ["park", "big_park"].includes(kind) && PLAY.test(name) ? "a ball field, a court or a playground" : SCRAP.test(name) ? "a scrap of land by a road" : !place.hood ? "outside Boston" : null;
+      : ["park", "big_park"].includes(kind) && PLAY.test(layerName) ? "a ball field, a court or a playground" : SCRAP.test(layerName) ? "a scrap of land by a road" : !place.hood ? "outside Boston" : null;
     if (skip) { tally(skip); continue; }
     const fields = ["park", "big_park"].includes(kind) && acres < 10 ? onlyFields(polys, point, span) : null;
     if (fields) { waits.push({ key, name, kind, hood: place.hood, why: `everything a source names inside it is a field, a court or a league (${fields.join(", ")}): a park to visit, or ball fields? a person decides` }); continue; }
