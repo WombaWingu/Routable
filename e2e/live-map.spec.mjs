@@ -377,7 +377,7 @@ test("nor does it lie on a stop's name, close in where those show", async ({ pag
   await still(page);
   const boxes = what => page.evaluate(what => [...document.querySelectorAll(`.map-panel :is(${what})`)].filter(el => el.checkVisibility({ visibilityProperty: true })).map(el => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { name: el.textContent, left, right, top, bottom }; }), what);
   const stops = await boxes(".stop-label"), areas = await boxes(".city-label, .hood-label, .feature-label");
-  expect(stops).toHaveLength(4);
+  expect(stops.length, "the names show; one of the four stands too close to the others for its own").toBeGreaterThanOrEqual(3);
   expect(areas.filter(a => stops.some(b => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)).map(({ name }) => name)).toEqual([]);
 });
 
@@ -1326,4 +1326,48 @@ test("they come a moment after the map's first picture, and the map isn't cut sh
   await expect(page.locator(".map-panel .gm-style-cc")).toBeAttached();
   await page.waitForTimeout(5500); // longer than the app waits for them
   expect(await page.locator(".map-panel").getAttribute("data-credits")).toBeNull();
+});
+
+// ---------- a stop's name on a phone ----------
+const { normalizeRoutePayload } = await import("../lib/routes.mjs"), { PAGE_NOW } = await import("./test.mjs");
+const SHOWN = normalizeRoutePayload(JSON.parse(readFileSync(new URL("../public/routes.json", import.meta.url), "utf8")), PAGE_NOW).map(walk => walk.id);
+const PARTS = 6;
+/** The map's camera has stood still for a third of a second, in the page's own time: the app has framed the walk and placed the names. */
+const mapRests = page => page.evaluate(() => new Promise(done => {
+  let was = "", same = 0;
+  const look = () => { const map = window.__map.live, c = map.getCenter(), now = `${map.z} ${c.lat()} ${c.lng()}`; same = now === was ? same + 1 : 0; was = now; if (same > 24) done(); else requestAnimationFrame(look); };
+  look();
+}));
+/** Every stop's name that shows, with what's wrong with it: cut off at the map's edge, on another stop's pin, on another name. A pin that's out of sight counts for nothing. */
+const badNames = page => page.evaluate(() => {
+  const box = el => el.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1, foot = box(document.querySelector(".bottom-sheet")).top;
+  const pins = new Map([...document.querySelectorAll(".map-panel .pin")].map(pin => { const { left, top } = box(pin), style = getComputedStyle(pin), x = left + parseFloat(style.getPropertyValue("--x")), y = top + parseFloat(style.getPropertyValue("--y"));
+    return [pin.getAttribute("aria-label").replace(/^Stop \d+: /, ""), { x, y, left: x - 13, right: x + 13, top: y - 13, bottom: y + 13 }]; }));
+  const seen = [...pins].filter(([, { x, y }]) => x > 0 && x < innerWidth && y > 0 && y < foot).map(([name]) => name);
+  const names = [...document.querySelectorAll(".map-panel .stop-label")].filter(el => el.checkVisibility({ visibilityProperty: true }) && seen.includes(el.textContent));
+  return { shown: names.length, stops: names.length ? seen.length : 0, bad: names.flatMap((el, i) => { const b = box(el), what = `${el.textContent} (${el.dataset.side})`; return [
+    (b.left < 0 || b.right > innerWidth) && `${what}: cut off by ${Math.round(Math.max(-b.left, b.right - innerWidth))} px`,
+    [...pins.values()].some(pin => hit(b, pin)) && `${what}: on a pin`, names.some((other, j) => j > i && hit(b, box(other))) && `${what}: on a name`].filter(Boolean); }) };
+});
+for (let part = 0; part < PARTS; part++) test(`every walk on a phone, ${part + 1} of ${PARTS}: no stop's name is cut off or lies on a pin or another name, at 390 and 320 px`, async ({ page }) => {
+  test.slow();
+  await page.addInitScript(() => sessionStorage.removeItem("routable.googleCalls.v2")); // a tab may load Google's map only a few times (lib/api-budget.mjs)
+  const wrong = [], count = { shown: 0, stops: 0 };
+  for (const id of SHOWN.filter((_, i) => i % PARTS === part)) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/?walk=${id}`);
+    await page.waitForFunction(() => document.querySelector("#walk-title") && window.__map?.live && document.querySelectorAll(".map-panel .pin").length > 1);
+    // names show from zoom 15: a walk framed from further off is looked at close up too, round its middle
+    for (const [width, height, zoom] of [[390, 844], [390, 844, 16], [320, 568], [320, 568, 16]]) {
+      if (zoom) await page.evaluate(zoom => window.__map.live.setZoom(zoom), zoom);
+      else { await page.setViewportSize({ width, height }); await page.waitForTimeout(100); }
+      await mapRests(page);
+      const { shown, stops, bad } = await badNames(page);
+      count.shown += shown; count.stops += stops;
+      wrong.push(...bad.map(what => `${id} at ${width}${zoom ? ", close up" : ""}: ${what}`));
+    }
+  }
+  test.info().annotations.push({ type: "names", description: `${count.shown} of ${count.stops}` });
+  expect(wrong).toEqual([]);
+  expect(count.shown / count.stops, `${count.shown} of ${count.stops} names are there`).toBeGreaterThan(.85);
 });

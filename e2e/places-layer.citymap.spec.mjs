@@ -89,7 +89,7 @@ test("a stop's name and pin have the map first, and Google's name stays in sight
   const over = await page.evaluate(() => {
     const box = el => el.getBoundingClientRect(), hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const stops = [...document.querySelectorAll(".stop-label, .pin img")].map(box).filter(b => b.width);
-    return [...document.querySelectorAll(".spot-dot")].filter(dot => stops.some(stop => hit(box(dot), stop))).map(dot => dot.parentElement.getAttribute("aria-label"));
+    return [...document.querySelectorAll(".spot-dot")].filter(dot => dot.checkVisibility({ visibilityProperty: true }) && stops.some(stop => hit(box(dot), stop))).map(dot => dot.parentElement.getAttribute("aria-label"));
   });
   expect(over).toEqual([]);
   const credit = page.locator('.gm-style a[href*="google"]').first(), toggle = await button(page, "Places").boundingBox();

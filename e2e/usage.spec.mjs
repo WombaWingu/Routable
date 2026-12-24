@@ -393,7 +393,9 @@ test("AC-34, AC-35: signed in with a code it says signing out removes it, and af
 });
 
 // ---- AC-39: axe, light and dark; 320px with 200% text: no sideways scroll, 44px targets, no type under 13px -------------------
-const axe = async page => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+// Once everything that's fading in is there: half way it has half its contrast.
+const axe = async page => await page.waitForFunction(() => !document.getAnimations().some(({ playState, effect }) => playState === "running" && effect.getComputedTiming().endTime !== Infinity))
+  && (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
   .exclude(".leaflet-tile-pane").exclude(".map-tiles").analyze()).violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")}`);
 async function fits(page, scope) {
   expect(await page.evaluate(() => document.querySelector(".profile-page, html").scrollWidth <= innerWidth)).toBe(true);

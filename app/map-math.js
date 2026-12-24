@@ -186,6 +186,39 @@ export function framesDraft(was, draft, shows, yours = false) {
 }
 /** How far down the screen the switch for the places reaches (app/places-nearby.jsx), 0 without one: a stop under it isn't in sight. */
 export const switchFoot = () => document.querySelector(".places-switch")?.getBoundingClientRect().bottom ?? 0;
+/**
+ * Where a stop's name, `wide` by `tall`, would stand beside its pin at x, y (px): its box for each side. A chosen pin has a ring round it, which the
+ * name makes room for (styles.css › .stop-label). Under or over a pin near the edge of `area` it moves along as far as it must to be there whole.
+ */
+const along = ({ x, wide }, area) => { const left = area && x > area.left && x < area.right ? Math.max(area.left + 4, Math.min(x - wide / 2, area.right - 4 - wide)) : x - wide / 2; return { left, right: left + wide }; };
+export const NAME_SPOT = {
+  right: ({ x, y, wide, tall = 18 }, chosen) => { const at = x + 18 + (chosen ? 12 : 0); return { left: at, right: at + wide, top: y - tall / 2, bottom: y + tall / 2 }; },
+  left: ({ x, y, wide, tall = 18 }, chosen) => { const at = x - 18 - (chosen ? 12 : 0); return { left: at - wide, right: at, top: y - tall / 2, bottom: y + tall / 2 }; },
+  below: (stop, chosen, area) => { const at = stop.y + 17 + (chosen ? 12 : 0); return { ...along(stop, area), top: at, bottom: at + (stop.tall ?? 18) }; },
+  above: (stop, chosen, area) => { const at = stop.y - 24 - (chosen ? 12 : 0); return { ...along(stop, area), top: at - (stop.tall ?? 18), bottom: at }; }, // over its number, too
+};
+const meets = (a, b, gap = 2) => a.left < b.right + gap && a.right + gap > b.left && a.top < b.bottom + gap && a.bottom + gap > b.top;
+/**
+ * The side of its pin each stop's name stands on: right of it, else left, under or over it, whichever is the first to be in sight whole and
+ * on no pin, no other name and none of `blocked` (the map's buttons). A side it has is kept as long as it does, so nothing hops about.
+ * stops: [{ x, y, wide, tall, was }], in the walk's order; area: the part of the map that shows. first: the stop you've chosen; it's placed before the others, and is
+ * there even when there's no good place for it. null: no room, it waits for a closer zoom, and the pin says it to a screen reader all the same.
+ */
+export function nameSides(stops, { area, blocked = [], first = null }) {
+  const sides = stops.map(() => null), here = ({ x, y }) => x > area.left && x < area.right && y > area.top && y < area.bottom;
+  const pins = stops.map((stop, i) => { const r = i === first ? 26 : 16; return here(stop) && { left: stop.x - r, right: stop.x + r + 4, top: stop.y - r - 4, bottom: stop.y + r }; }), names = [];
+  const whole = box => box.left >= area.left + 4 && box.right <= area.right - 4 && box.top >= area.top && box.bottom <= area.bottom;
+  const order = stops.map((_, i) => i).sort((a, b) => (b === first) - (a === first) || a - b);
+  for (const i of order) {
+    const { was } = stops[i], at = side => NAME_SPOT[side](stops[i], i === first, area);
+    if (!pins[i]) { sides[i] = was ?? "right"; continue; }
+    const free = side => { const box = at(side); return whole(box) && ![...blocked, ...names].some(other => meets(box, other)) && !pins.some((pin, j) => j !== i && pin && meets(box, pin)); };
+    const showing = side => { const box = at(side); return Math.min(box.right, area.right) - Math.max(box.left, area.left); };
+    sides[i] = [...new Set([was, "right", "left", "below", "above"])].find(side => side && free(side)) ?? (i === first ? ["right", "left"].sort((a, b) => showing(b) - showing(a))[0] : null);
+    if (sides[i]) names.push(at(sides[i]));
+  }
+  return sides;
+}
 /** While someone is choosing filters the camera waits; when they're done, this event says so. */
 export const filtering = () => Boolean(document.querySelector("#filter-panel:not([hidden])"));
 export const FILTERS_DONE = "routable-filters-done";

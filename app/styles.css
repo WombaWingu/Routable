@@ -1610,6 +1610,10 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 /* the chosen place's name makes room for its ring */
 .stop-label, .park-label { transition: translate var(--dur-answer) var(--ease-out); }
 .stop-label[data-chosen] { translate: 12px; }
+.stop-label[data-side="left"][data-chosen] { translate: -12px; }
+.stop-label[data-side="below"][data-chosen] { translate: 0 12px; }
+.stop-label[data-side="above"][data-chosen] { translate: 0 -12px; }
+.map-text.stop-label[data-side="none"], .spot.makes-way { visibility: hidden; } /* no room for it: its pin says it */
 .park-label[data-chosen] { translate: 16px; }
 .stop-label[data-chosen], .park-label[data-chosen] { transition-duration: var(--dur-quick); }
 @media (prefers-reduced-motion: reduce) { .stop-label, .park-label, .map-photo-card { transition: none; } }

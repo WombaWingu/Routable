@@ -360,6 +360,23 @@ test("swiped back from a stop's card, it's simply gone", async ({ page }) => {
   await swiping(page);
   expect(steps(await frames(page, cardAt, () => page.goBack(), 700))).toHaveLength(2);
 });
+// "Right now" scrolls sideways. A name that set off from beyond the edge made the page wider than the phone, which drew all of it smaller for a quarter of a second.
+for (const how of ["opened by its link", "tapped where it peeks in"]) test(`a walk whose card lies past the edge of the screen, ${how}: the page is never wider than the phone`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); // "Right now" is in sight as the list opens
+  await list(page);
+  await page.addInitScript(() => { window.widest = 0; const look = () => { window.widest = Math.max(window.widest, document.documentElement?.scrollWidth ?? 0); requestAnimationFrame(look); }; look(); });
+  const picks = page.locator(".right-now-list button[data-walk]"), link = how.startsWith("opened");
+  await page.goto(link ? `/?walk=${await picks.last().getAttribute("data-walk")}` : "/");
+  if (!link) {
+    await bring(picks.nth(1));
+    const { x, y, width } = await picks.nth(1).boundingBox();
+    expect(x + width, "it peeks in").toBeGreaterThan(400);
+    await page.touchscreen.tap(x + 20, y + 40);
+  }
+  await expect(page.locator("#walk-title")).toBeVisible();
+  await still(page);
+  expect(await page.evaluate(() => window.widest)).toBe(await page.evaluate(() => document.documentElement.clientWidth));
+});
 test("swiped forward to a walk again, its name is simply there", async ({ page }) => {
   await list(page);
   const card = page.locator(".route-card").nth(4);

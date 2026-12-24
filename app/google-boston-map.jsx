@@ -17,7 +17,7 @@ import { useNavigationCamera } from "./use-navigation-camera";
 import { navMapId } from "../lib/features.mjs";
 import { useArrival } from "./use-arrival";
 import { isDraft, joining, joinPin, useThread } from "./use-thread";
-import { allClear, anyInView, BESIDE_BUTTONS, cardBeside, covered, FILTERS_DONE, filtering, framesDraft, messageTop, pathOnScreen, roomFor, screenOf, sheetEdge, sideMargins, stopKeys, switchFoot, TURNS, TURNS_FOOT, turnsFoot, walkCard, zoomAt, NONE } from "./map-math";
+import { allClear, anyInView, BESIDE_BUTTONS, cardBeside, covered, FILTERS_DONE, filtering, framesDraft, messageTop, nameSides, NAME_SPOT, pathOnScreen, roomFor, screenOf, sheetEdge, sideMargins, stopKeys, switchFoot, TURNS, TURNS_FOOT, turnsFoot, walkCard, zoomAt, NONE } from "./map-math";
 import { crossPicture, DUR, leave, move, reducedMotion, restsAt } from "./motion";
 
 // Google's logo and "Map data" line, drawn by its SDK on the map's bottom edge. app/page.jsx keeps them above the sheet.
@@ -206,6 +206,17 @@ function drawSegments({ map, maps }, segments, palette = ROUTE_THEME) {
   return overlays;
 }
 
+// A stop's name beside its pin, as NAME_SPOT in map-math.js reckons it
+const BESIDE = { right: () => "translate(18px,-50%)", left: () => "translate(calc(-100% - 18px),-50%)", below: along => `translate(calc(-50% + ${along}px),17px)`, above: along => `translate(calc(-50% + ${along}px),calc(-100% - 24px))` };
+let pen = null;
+/** The size of a stop's name in px, also while it isn't shown: from far out it has no box to measure. */
+function nameSize(text) {
+  pen ??= document.createElement("canvas").getContext("2d");
+  const root = getComputedStyle(document.documentElement), size = parseFloat(root.getPropertyValue("--text-xs")) * parseFloat(root.fontSize); // the token is in rem
+  pen.font = `600 ${size}px ${getComputedStyle(document.body).fontFamily}`;
+  return { wide: Math.ceil(pen.measureText(text).width - text.length * size * .01) + 1, tall: Math.ceil(size * 1.4) }; // the letters stand .01em closer (.stop-label)
+}
+
 // HTML markers drawn with an OverlayView (Advanced Markers need a mapId, which this map can't have): your location
 // dot, a walk's stops, our place markers and our text labels. Centered on the point unless `transform` says
 // otherwise; `content` is an element to show instead of an empty span; `onClick` makes it tappable.
@@ -260,6 +271,8 @@ function htmlMarkerClass(maps) {
       this.div.style.top = `${at.y}px`;
     }
     setPoint(point) { this.position = new maps.LatLng(point[0], point[1]); this.draw(); }
+    /** A name on another side of its pin (nameSides, map-math.js); without one it waits. */
+    stand(side, along) { this.div.firstElementChild.dataset.side = side ?? "none"; if (side) this.div.style.transform = BESIDE[side](along); }
     onRemove() { this.div.remove(); }
   };
 }
@@ -591,6 +604,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     wish.current = null;
     view();
     if (atOnce) map.moveCamera(aimed(viewOf(map)));
+    placeNames.current?.();
   }
   useEffect(() => { // heights no step of ours brought: the window's own
     if (!context || typeof ResizeObserver === "undefined") return;
@@ -738,6 +752,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     if (!context) return;
     keep(spotMarkers.current, new Map(spotted.map(spot => [spot.placeId, spot])), spot => spotMarker(context, spot, () => spotClick.current?.(spot)), fadeOff);
     for (const spot of spotted) spotMarkers.current.get(spot.placeId).div.firstElementChild.classList.toggle("is-named", spot.named);
+    placeNames.current?.();
   }, [context, spotted]);
   // Where the map has come to rest, for whoever says which places are on it. It holds still meanwhile, and nothing is asked of Google.
   const tellsView = Boolean(onView);
@@ -1194,6 +1209,31 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     ask(() => fitPoints(context, points));
   }, [context, directions]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Each stop's name stands where it isn't cut off and lies on nothing. Looked at when the walk or its view changes and when the map comes
+  // to rest; pushed about, a name goes along with its pin. What you could add to the walk makes way for the names.
+  const placeNames = useRef(null), firstName = useRef(null);
+  placeNames.current = first => {
+    if (first !== undefined) firstName.current = first;
+    if (!context) return;
+    const { map } = context, view = viewOf(map), at = screenOf(view), box = map.getDiv().getBoundingClientRect(), { left = 0, bottom } = covered(view.width);
+    const all = stopKeys(numbered), keys = all.filter(key => pinNames.current.has(key)), chosen = keys.indexOf(all[firstName.current]), names = keys.map(key => pinNames.current.get(key));
+    const stops = names.map(name => { const { lat, lng } = name.position.toJSON(), [x, y] = at([lat, lng]); return { x, y, ...(name.size ??= nameSize(name.div.firstElementChild.textContent)), was: name.side }; });
+    const blocked = [...container.current.closest(".map-panel")?.querySelectorAll(".map-legend, .places-switch, .transit-toggle:not([data-aside])") ?? []].map(el => el.getBoundingClientRect())
+      .filter(rect => rect.width).map(rect => ({ left: rect.left - box.left, right: rect.right - box.left, top: rect.top - box.top, bottom: rect.bottom - box.top }));
+    const area = { left, right: view.width, top: 0, bottom: view.height - (left ? bottom : sheetInset(map)) }, sides = nameSides(stops, { area, blocked, first: chosen < 0 ? null : chosen });
+    const boxes = sides.map((side, i) => side && NAME_SPOT[side](stops[i], i === chosen, area)), written = view.zoom < 15 ? [] : boxes.filter(Boolean);
+    names.forEach((name, i) => { name.stand(sides[i], boxes[i] && (boxes[i].left + boxes[i].right) / 2 - stops[i].x); name.side = sides[i] ?? undefined; });
+    for (const marker of spotMarkers.current.values()) {
+      const { lat, lng } = marker.position.toJSON(), [x, y] = at([lat, lng]);
+      marker.div.firstElementChild.classList.toggle("makes-way", written.some(name => x + 14 > name.left && x - 14 < name.right && y + 14 > name.top && y - 14 < name.bottom));
+    }
+  };
+  useEffect(() => {
+    if (!context) return;
+    const idle = context.map.addListener("idle", () => placeNames.current());
+    return () => idle.remove();
+  }, [context]);
+
   // The numbered pins, one for each place, whatever changes around it: the open walk's stops or, on the list, the places you
   // plan around, which are the same pins once they're a walk. The chosen one is bigger, in its ring; the ones you've done turn
   // green with a check (a skipped one keeps its number).
@@ -1205,7 +1245,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     strung.current = planned && keys;
     const joined = (key, marker) => { joinPin(marker.div.firstElementChild, joins?.get(key)); return marker; };
     keep(pins.current, wanted, (stop, key) => joined(key, stopPin(context, stop, 30, stopClick.current)), off);
-    keep(pinNames.current, wanted, (stop, key) => joined(key, textLabel(context, { point: stop.point, text: stop.name, className: "stop-label", transform: "translate(18px,-50%)" })), off);
+    keep(pinNames.current, wanted, (stop, key) => joined(key, textLabel(context, { point: stop.point, text: stop.name, className: "stop-label", transform: BESIDE.right() })), off);
     const order = () => inOrder([...wanted.keys()].map(key => pins.current.get(key)).filter(Boolean));
     [...wanted].forEach(([key, stop], index) => {
       const pin = pins.current.get(key), looks = { popular: popularIds?.has(walk.id), favorite: favoriteIds?.has(walk.id), completed: completedIds?.has(walk.id) && !underWay, theme };
@@ -1217,6 +1257,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       for (const marker of [pin, pinNames.current.get(key)]) marker.choose(numbered === anchors ? stop.placeId === markedId : selected === index);
     });
     order();
+    placeNames.current(numbered === anchors ? numbered.findIndex(stop => stop.placeId === markedId) : selected);
     if (joins) sortNames.current?.();
   }, [context, walk, numbered, markedId, selected, underWay, doneStops, skippedStops, popularIds, favoriteIds, completedIds, theme]);
 

@@ -41,7 +41,7 @@ async function lookAround(page, name) {
 }
 async function still(page) {
   let was = "";
-  await expect.poll(async () => { const now = JSON.stringify([await pins(page), await page.evaluate(() => scrollY)]), same = now === was; was = now; return same; }, { intervals: [120] }).toBe(true);
+  await expect.poll(async () => { const now = JSON.stringify([await pins(page), await page.evaluate(() => [scrollY, document.querySelector(".place-profile")?.getBoundingClientRect().top])]), same = now === was; was = now; return same; }, { intervals: [120] }).toBe(true);
   await page.waitForTimeout(200); // the map says where it is 120 ms after it has come to rest
 }
 /** A pin that nothing lies over, by name or whichever comes first. */
@@ -99,9 +99,9 @@ test("five pins, one after the other: the card stays and its words change, nothi
   await tapSpot(page, first);
   await expect(card(page).getByRole("heading", { name: first })).toBeVisible();
   await page.evaluate(() => { document.querySelector(".place-profile").__same = true; });
-  await still(page);
   const seen = [first];
   while (seen.length < 5) {
+    await still(page); // the card may still be on its way up, over the next one
     const [next] = await free(page, seen);
     expect(next, `a ${seen.length + 1}th pin to tap beside the card`).toBeTruthy();
     await tapSpot(page, next);

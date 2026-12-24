@@ -693,7 +693,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const planStops = planning ? view === "edit" ? draftWalk.stops : anchors : NONE;
   const afterStop = view === "edit" && selected != null && selected < planStops.length ? selected : planStops.length - 1;
   const setsOffAt = view === "list" && !start?.placeId ? start?.point ?? null : null; // where you're standing is no stop
-  const layer = usePlacesLayer({ active: planning, curated: suggestData.places, stops: planStops, named: googleMapRenders && !mapFailed, from: planStops[afterStop]?.point ?? setsOffAt });
+  const layer = usePlacesLayer({ active: planning, curated: suggestData.places, stops: planStops, from: planStops[afterStop]?.point ?? setsOffAt });
   const closer = useRef(null); // the map's way to come closer, for someone who's too far out to see any
   const holds = useMemo(() => { // only what you set yourself is held against a walk you put together
     const { asked, constraints, stay } = outingFor(wanted.saved, wanted.today);
@@ -1763,7 +1763,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   function shownTitle(id) {
     return [...document.querySelectorAll(`[data-walk="${CSS.escape(id)}"] [data-walk-title]`)]
       .map(el => ({ box: el.getBoundingClientRect(), size: parseFloat(getComputedStyle(el).fontSize) }))
-      .find(({ box }) => box.width && box.bottom > 0 && box.top < window.innerHeight) ?? null;
+      .find(({ box }) => box.width && box.bottom > 0 && box.top < window.innerHeight && box.left >= 0 && box.right <= window.innerWidth) ?? null; // from beyond the side ("Right now" scrolls) it would stretch the page as it came
   }
   // Before anything is measured or painted: the page in its place, and the sheet on its way there from the top edge you could see.
   useLayoutEffect(() => {

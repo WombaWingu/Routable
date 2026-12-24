@@ -16,12 +16,12 @@ const kept = () => { try { return globalThis.sessionStorage?.getItem(KEY) === "1
 
 /**
  * active: a walk is being put together. curated: buildSuggestData's places. stops: the walk so far, [{ placeId, name, point }].
- * named: the map writes each stop's name beside it (Google's does, our own doesn't). from: the point the next stop would be reached from, or null.
+ * from: the point the next stop would be reached from, or null.
  * Returns { active, on, toggle, look, retry, spots (null while there's no layer), list, note, about, sure }.
  * sure: what about() says is all we know; until our list has come, a stop of ours would be counted at a guess.
  * note: "far" (too far out for pins), "loading", "failed" or "none"; null when the pins speak for themselves.
  */
-export function usePlacesLayer({ active, curated, stops, named, from }) {
+export function usePlacesLayer({ active, curated, stops, from }) {
   const [off, setOff] = useState(kept);
   const [open, setOpen] = useState(openPlacesNow), [asking, setAsking] = useState(null), [tries, setTries] = useState(0);
   const [view, look] = useState(null);
@@ -38,8 +38,7 @@ export function usePlacesLayer({ active, curated, stops, named, from }) {
 
   const places = useMemo(() => active ? layerPlaces(curated, open, PLACE_FACTS) : NONE, [active, curated, open]);
   const known = useMemo(() => new Map(places.flatMap(place => place.keys.map(key => [key, place]))), [places]);
-  const pins = useMemo(() => named ? stops : stops.map(({ placeId, point }) => ({ placeId, point })), [named, stops]);
-  const near = useMemo(() => on && view ? around(spotsFor(places, view.zoom, pins), view) : NONE, [on, view, places, pins]);
+  const near = useMemo(() => on && view ? around(spotsFor(places, view.zoom, stops), view) : NONE, [on, view, places, stops]);
   const list = useMemo(() => on && view ? listOf(near, { view, from }) : NONE, [on, view, near, from]);
   const note = !on || !view ? null : view.zoom < FIRST_LEVEL ? "far" : asking ?? (list.length ? null : "none");
 
