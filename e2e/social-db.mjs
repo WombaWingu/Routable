@@ -48,6 +48,8 @@ export async function socialDb({ community = true } = {}) {
   const columns = await db.query("select table_name || '.' || column_name as key, udt_name from information_schema.columns where table_schema = 'public'");
   const types = new Map(columns.rows.map(row => [row.key, row.udt_name]));
   const cast = (table, column, n) => `$${n}::${types.get(`${table}.${column}`) ?? "text"}`;
+  const own = await db.query("select t.relname as name, a.attname as key from pg_index i join pg_class t on t.oid = i.indrelid join pg_attribute a on a.attrelid = t.oid and a.attnum = any(i.indkey) where i.indisprimary and t.relnamespace = 'public'::regnamespace");
+  const keysOf = table => own.rows.filter(row => row.name === table).map(row => row.key);
   const plain = value => value !== null && typeof value === "object" ? JSON.stringify(value) : value;
 
   async function person(id, name, username) {
@@ -86,11 +88,11 @@ export async function socialDb({ community = true } = {}) {
       return rows[0] ? [200, rows[0].row] : [406, { code: "PGRST116", message: "0 rows" }];
     }
     if (method === "POST") {
-      const made = [], conflict = params.get("on_conflict");
+      const made = [], conflict = params.get("on_conflict")?.split(",") ?? keysOf(name); // unnamed: the table's own key, as Supabase does it
       for (const row of [body].flat()) {
         const keys = Object.keys(row);
         const merge = prefer.includes("resolution=merge") ? `do update set ${keys.map(key => `${ident(key)} = excluded.${ident(key)}`)}` : "do nothing";
-        const upsert = conflict && prefer.includes("resolution=") ? ` on conflict (${conflict.split(",").map(ident)}) ${merge}` : "";
+        const upsert = conflict.length && prefer.includes("resolution=") ? ` on conflict (${conflict.map(ident)}) ${merge}` : "";
         const { rows } = await as(id, `insert into ${table} (${keys.map(ident)}) values (${keys.map((key, i) => cast(name, key, i + 1))})${upsert}${back}`, keys.map(key => plain(row[key])));
         made.push(...rows);
       }

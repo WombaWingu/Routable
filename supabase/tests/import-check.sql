@@ -13,7 +13,7 @@ legacy as (
   union all select user_id, 'event:' || (e ->> 'id') from s, jsonb_array_elements(coalesce(data -> 'myEvents', '[]')) e
   union all select user_id, 'ranking:all' from s where jsonb_array_length(coalesce(data -> 'ranking', '[]')) > 0
   union all select user_id, 'setting:' || k from s, jsonb_object_keys(data) k
-    where k not in ('completions','customWalks','favorites','ranking','plans','lists','taste','myEvents','removed','resetAt','name','owner')
+    where k not in ('completions','customWalks','favorites','ranking','plans','lists','taste','myEvents','removed','resetAt','rankedAt','turnedAt','name','owner')
 )
 select l.user_id, l.k from legacy l
 where not exists (select 1 from public.profile_items i where i.user_id = l.user_id and i.key = l.k)

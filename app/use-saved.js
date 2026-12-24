@@ -14,7 +14,7 @@ import { moveNamespace } from "../lib/item-store.mjs";
 import { dropPhotos, onePhoto } from "../lib/kept-photos.mjs";
 import { clearPerson, forgetMemories, loadMark, photosChanged, photosHere, saveMark, sessionHere, setAside, setOwner, showAccountPhotos, takeBack, takeGuestThings } from "../lib/own-storage.mjs";
 import { emptyProfile, loadProfile, saveProfile, storedOwner, withCompletion } from "../lib/profile-store.mjs";
-import { accountMark, deleteHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, remoteShape, sameProfile, unsavedIn, withRetries } from "../lib/profile-sync.mjs";
+import { accountMark, deleteHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, remoteShape, sameProfile, unsavedIn, withRetries, withTurns } from "../lib/profile-sync.mjs";
 import { roomy } from "../lib/roomy-storage.mjs";
 import { backToProfile, createSaved } from "../lib/saved.mjs";
 import { cleanSharePhoto } from "../lib/social.mjs";
@@ -150,7 +150,7 @@ function useRows({ client, userId, guestName, sessionEnded = false }) {
 
   const latest = useRef(profile);
   latest.current = profile;
-  const updateProfile = change => setProfile(old => ({ ...old, ...(typeof change === "function" ? change(old) : change) }));
+  const updateProfile = change => setProfile(old => withTurns(old, { ...old, ...(typeof change === "function" ? change(old) : change) }));
   return {
     profile, loaded, updateProfile, accountReady: historySynced, accountFailed: pullFailed,
     recordWalk: walk => updateProfile(old => ({ completions: withCompletion(old.completions, walk) })),

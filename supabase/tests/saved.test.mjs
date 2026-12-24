@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { boot } from "./pglite.mjs";
 import { memoryStorage, postgrestOver } from "./postgrest.mjs";
 import { roomy } from "../../lib/roomy-storage.mjs";
+import { mergeProfiles } from "../../lib/profile-sync.mjs";
 import { backToProfile, createSaved } from "../../lib/saved.mjs";
 
 const db = await boot();
@@ -180,6 +181,39 @@ test("the way back: with item saving off again, what's here becomes the old prof
   assert.deepEqual([back.profile.owner, back.profile.name, back.profile.favorites], [me, "Sam", ["esplanade"]]);
   assert.deepEqual(back.profile.removed, [gone.id]);
   assert.equal(backToProfile({ storage: memoryStorage() }), null);
+  // the account's old row still says it was given again, before item saving
+  assert.deepEqual(mergeProfiles(back.profile, { completions: [gone], turnedAt: { [gone.id]: Date.now() - 1000 } }).completions.map(c => c.title), ["Kept"]);
+});
+
+test("the way back on two phones: what you gave again since stays, what you took back stays gone, whichever of them opens first", async () => {
+  const me = await account(), pause = () => new Promise(done => setTimeout(done, 5));
+  const row = { removed: ["fav:esplanade", "plan:seaport"], turnedAt: { "fav:esplanade": Date.now() - 1000 } }; // the account's old row: both taken back before item saving
+  await db.query("insert into public.profile_state (user_id, data) values ($1, $2)", [me, JSON.stringify(row)]);
+  const iphone = phone(me), laptop = phone(me);
+  await iphone.sync();
+  iphone.saved.update({ favorites: ["esplanade", "north-end", "common"], plans: [{ walkId: "seaport", day: "2026-12-30", savedAt: new Date().toISOString() }] });
+  await iphone.sync();
+  await laptop.sync(); // hears of it all, then stays away
+  await pause();
+  iphone.saved.update({ favorites: ["esplanade", "common"] });
+  await iphone.sync();
+  iphone.net.up = false;
+  iphone.saved.update({ favorites: ["esplanade"] }); // never sent
+  await pause();
+  const old = async ({ disk }) => { await pause(); return backToProfile({ storage: disk, userId: me }).profile; };
+  for (const [first, second] of [[iphone, laptop], [laptop, iphone]]) {
+    const saved = mergeProfiles(await old(first), row), { favorites, plans } = mergeProfiles(await old(second), saved);
+    assert.deepEqual([favorites, plans.map(plan => plan.walkId)], [["esplanade"], ["seaport"]]);
+  }
+});
+
+test("the way back before the import ever went up: the old copy, still here, knows when, so nothing taken back elsewhere returns", async () => {
+  const me = await account(), disk = memoryStorage(), early = Date.now() - 2000;
+  const copy = { owner: me, favorites: ["esplanade"], removed: ["fav:common"], turnedAt: { "fav:esplanade": early, "fav:common": early } };
+  disk.setItem(PROFILE, JSON.stringify(copy));
+  assert.deepEqual(phone(me, { disk, answered: false }).profile().favorites, ["esplanade"]); // item saving, no answer yet
+  const row = { favorites: ["common"], removed: ["fav:esplanade"], turnedAt: { "fav:esplanade": early + 1000, "fav:common": early + 1000 } };
+  assert.deepEqual(mergeProfiles(mergeProfiles(backToProfile({ storage: disk, userId: me }).profile, copy), row).favorites, ["common"]);
 });
 
 test("a guest's walks stay in this browser, and are offered (not added) when somebody signs in", async () => {
