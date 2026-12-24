@@ -19,7 +19,7 @@ They describe the app **with the social features on**, which the live site has h
 
 | Data | Where | Who can read it | How it goes |
 |---|---|---|---|
-| Finished walks (stops, planned route, day and time finished, ratings), hearts, lists, plans, forgotten tastes; which of them you deleted or took back, and when | This browser; for an account also `profile_state` | You | Delete my walk history; delete account |
+| Finished walks (stops, planned route, day and time finished, ratings), hearts, lists, plans, forgotten tastes, walks marked "Not for me"; what you deleted or took back, and when; when you last gave each heart, day, kept walk and "Not for me" | This browser; for an account also `profile_state` | You | Delete my walk history; delete account |
 | Walk starts and finishes: walk id, Boston day, where it was opened from. `created_at` keeps the exact time | `walk_events` | You; the operator | Both |
 | Saved and logged walks: title, notes, stops, day, group size, price band | `activities`, `activity_stops` (a guest's too, under an anonymous session) | You; the operator | Both |
 | Photos on a logged walk | `activity-photos` bucket, private. Redrawn first, so no location, time or camera data | You; the operator | Both |
