@@ -27,7 +27,7 @@ import { findsForLeg, findsForWalk, foundCount, shrinkPhoto } from "../lib/finds
 import { keepOriginal, loadWalkPhotos, makeShot, originalsFor, saveWalkPhotos, shotsFor, withShot } from "../lib/stop-photos.mjs";
 import { cameoFor, dareFor, hereLabel, promptFor, voiceOf } from "../lib/prompts.mjs";
 import { availabilityLabel, clockWords, hoursCheckedNote, stopHoursLine, walkAvailability } from "../lib/availability.mjs";
-import { dayWord, planDays } from "../lib/plan-day.mjs";
+import { bostonDayKey, dayWord, planDays } from "../lib/plan-day.mjs";
 import { ConfirmStep } from "./confirm-step";
 import { endedAs, endedEarly } from "../lib/walk-record.mjs";
 import { ArrivalCard, ColorCameo, FindsRow, FinishCard, NextLeg, SnapButton } from "./walk-moments";
@@ -269,7 +269,7 @@ function ShareButton({ onShare, title, url }) {
   </span>;
 }
 
-export function PlanDetail({ walkSession = null, walk, when = undefined, now = when, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
+export function PlanDetail({ walkSession = null, walk, eventNote = null, when = undefined, now = when, planDay = null, stats, suggestData, step, arrived = false, location = null, shareUrl = null, complete, selected, onDirections,
   onBack, onSelectStop, onAdvance, onEndWalk, onSkip = null, skipped = [], onGoBack, skipNote = null, resume = null, record = null, endWords, madeHere, linkNote = null, walkedNote = null, recordId, deleteConfirm, company = null, likes = null, onFork, onHowItWorks, onNextTurn = null, savedWhere = "device", onRetrySave, onSignInAgain, firstWalk = false, rankSlot, shareSlot = null, notices, routing, legs = [], travel, onLegMode, onLegSteps, navHidden, onShowNav, calm = true,
   favorite = false, onFavorite, savedWords = [], firstSave = null, screenPath = null, onShare, onWithFriends = null, onDeleteActivity, onDeleteWalk = null,
   milestone = null, onSeeBoston = null, fromHere = [], onOpenWalk = null, onPickDay = null, plannedDay = null, onAddToList = null, inLists = [], onReplay = null, finishSeen = false, runId = null, keeping = null, onKeepPhotos = null, photoRemoval = null }) {
@@ -401,6 +401,8 @@ export function PlanDetail({ walkSession = null, walk, when = undefined, now = w
             <Icon name="calendar" size={16}/>{plannedDay ? `Planned for ${planDays(new Date()).find(item => item.key === plannedDay)?.label ?? "a day"} · Change` : "Pick a day"}</button>}
           {onAddToList && <button type="button" className="inline-link pick-day-link" onClick={onAddToList}>
             <Icon name="bookmark" size={16}/>{inLists.length ? `In ${inLists.map(list => list.name).join(", ")} · Change` : "Add to a list"}</button>}
+          {walk.event && new Date(walk.thereAt) > now && <p className="plan-hours">Start at {clockWords(new Date(walk.leaveAt))}{bostonDayKey(new Date(walk.leaveAt)) === bostonDayKey(now) ? "" : ` ${dayWord(bostonDayKey(new Date(walk.leaveAt)))}`} to be at {walk.event.venueName} by {clockWords(new Date(walk.thereAt))}</p>}
+          {eventNote && <p className="plan-hours is-closes-soon" role="status">{eventNote}</p>}
           <PlanHours walk={walk} availability={availability} when={when} planDay={planDay} onSwap={step == null ? () => onFork([]) : null}/>
           {/* the first thing to do is get to stop 1, so Directions sits up here, not under the stops */}
           {routing}

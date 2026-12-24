@@ -2442,7 +2442,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .event-text small { color: var(--muted); font-size: var(--text-sm); }
 .event-tag { justify-self: start; padding: 1px 8px; border-radius: 99px; background: var(--sunk); color: var(--accent-dark); font-size: var(--text-xs); font-weight: 500; }
 .event-link { display: inline-flex; align-items: center; gap: 4px; justify-self: start; min-height: 32px; color: var(--accent-dark); font-size: var(--text-sm); font-weight: 500; }
-.event-actions { grid-column: 2; display: flex; align-items: center; gap: 8px; }
+.event-actions { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .event-after { min-height: 44px; color: var(--accent-dark); }
 .event-remove { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; border: 0; border-radius: 50%; background: none; color: var(--muted); }
 .event-more { justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent-dark); font: inherit; font-size: var(--text-sm); font-weight: 600; }
