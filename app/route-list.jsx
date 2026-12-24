@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Count } from "./count";
 import { fetchPlacePhoto } from "../lib/place-profile.mjs";
 import { AreaArt, PlaceArt } from "./boston-art";
+import { GoogleCredit } from "./photo-credit";
 import { CARD_PHOTOS_MAX } from "../lib/api-budget.mjs";
 import { MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { sketchRoute } from "../lib/route-sketch.mjs";
@@ -80,6 +81,7 @@ function PlaceResults({ places, loading, onPick, limit = Infinity }) {
       {Array.from({ length: coming }, (_, i) => <li key={i} className="place-coming" aria-hidden="true"><div>
         <span className="place-result-icon"/><span className="place-result-text"><strong>&nbsp;</strong><small>&nbsp;</small></span></div></li>)}
     </ul>
+    <GoogleCredit results={shown}/>
     {shown.length < places.length && <button type="button" className="inline-link place-results-more" onClick={() => setAll(true)}>More places</button>}
   </section>;
 }
@@ -249,7 +251,7 @@ export function StartHere({ start, looking = false, gathering = false, routes, l
               </span>
               <span className="keep-going-photos">{route.stops.map((stop, index) => <span key={stop.placeId} className="keep-going-stop">
                 <StopThumb stop={stop}/>
-                <small><b>{index + (start.placeId ? 2 : 1)}</b>{stop.name}</small>
+                <small><b>{index + (start.placeId ? 2 : 1)}</b><span>{stop.name}{stop.say && <em>{stop.say}</em>}</span></small>
               </span>)}</span>
               {route.why && <span className="route-why">
                 <small>{capitalize(duration(route.durationMin))}{start.placeId ? " in all · next" : " · first"} stop {Math.max(1, route.stops[0].walkMin)} min away</small>

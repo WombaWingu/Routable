@@ -6,26 +6,28 @@
 // It's there the first time you plan. Put away, it stays away for as long as this tab is open, whatever you change about the
 // walk. The map says where it is once it has come to rest (`look`), so pushing it about draws nothing anew.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { isOurs, loadOpenPlaces, openPlacesNow } from "../lib/open-places.mjs";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { isOurs, loadOpenPlaces } from "../lib/open-places.mjs";
 import { PLACE_FACTS } from "../lib/place-facts.mjs";
 import { around, FIRST_LEVEL, layerPlaces, listOf, spotsFor } from "../lib/places-layer.mjs";
 
 const KEY = "routable.placesOff", NONE = [];
 const kept = () => { try { return globalThis.sessionStorage?.getItem(KEY) === "1"; } catch { return false; } };
 
-/** Our own list of places, read once and only when it's needed: { open: the list, or null; asking: null, "loading" or "failed"; retry }. */
+// One list and one request for it, however many parts of the page want it: the map, the walks from a start, the search, the editor.
+let shared = { open: null, asking: null };
+const watchers = new Set(), say = now => { shared = now; for (const tell of watchers) tell(); };
+const watch = tell => { watchers.add(tell); return () => watchers.delete(tell); }, now = () => shared;
+function ask() {
+  if (shared.open || shared.asking === "loading") return;
+  say({ open: null, asking: "loading" });
+  loadOpenPlaces().then(open => say({ open, asking: null }), () => say({ open: null, asking: "failed" })); // the places of our own walks are there all the same
+}
+/** Our own list of places, once something needs it: { open: the list, or null; asking: null, "loading" or "failed"; retry }. A failed try is made again the next time it's needed. */
 export function useOpenPlaces(needed) {
-  const [open, setOpen] = useState(openPlacesNow), [asking, setAsking] = useState(null), [tries, setTries] = useState(0);
-  useEffect(() => {
-    if (!needed || open) return;
-    let stale = false;
-    setAsking("loading");
-    loadOpenPlaces().then(list => { if (!stale) { setOpen(list); setAsking(null); } })
-      .catch(() => { if (!stale) setAsking("failed"); }); // the places of our own walks are there all the same
-    return () => { stale = true; };
-  }, [needed, open, tries]);
-  return { open, asking, retry: () => setTries(n => n + 1) };
+  const { open, asking } = useSyncExternalStore(watch, now, now);
+  useEffect(() => { if (needed) ask(); }, [needed]);
+  return { open, asking, retry: ask };
 }
 
 /**

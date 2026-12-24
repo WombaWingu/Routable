@@ -1,5 +1,5 @@
 // The page a person reads the list on, offline: review/index.html in the build's private folder. Asks no server for anything.
-//   node scripts/places/review.mjs <the build's --out folder>      (after build.mjs and report.mjs)
+//   node scripts/places/review.mjs <the build's --out folder>      (after build.mjs and measure.mjs)
 // Three parts. Forty to look at first, in Dorchester, Mattapan and Hyde Park: the 20 the model would offer most and 20 more by
 // lot, mixed, with no score shown (VALIDATION: two populations, read blind). Then everything that may be suggested, most offered
 // first. Then what waits for a person. Each answer is fine, change, hold or take out; "Export" gives rows for corrections.json,

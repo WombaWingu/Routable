@@ -1,0 +1,100 @@
+// Walks from our own list of places, where the walks we made ourselves have nothing near (NEXT_PUBLIC_OPEN_PLACES). The places are made up
+// (e2e/places-town.mjs). Which walks come out is tested in lib/more-walks.test.mjs; here it's what a person sees, and what's asked of Google.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "./test.mjs";
+import { calls, CORNER, serveTown, town } from "./places-town.mjs";
+
+test.describe.configure({ mode: "parallel" });
+test.use({ viewport: { width: 390, height: 844 }, geolocation: { latitude: CORNER[0], longitude: CORNER[1] }, permissions: ["geolocation"] });
+const button = (page, name) => page.getByRole("button", { name, exact: true }), offers = page => page.locator(".start-here .keep-going-head"), start = page => page.locator(".start-here");
+async function nearMe(page) {
+  await page.goto("/");
+  await button(page, "See the walks").click();
+  await button(page, "Near me").click();
+  await expect(page.getByRole("heading", { name: "Walks from your location" })).toBeVisible();
+}
+
+test("where we have no walk of our own there are three, said to be put together, with what nobody knows; and Google is asked nothing for them", async ({ page }) => {
+  await serveTown(page, town(CORNER, "Dorchester"));
+  await page.goto("/");
+  const before = await calls(page);
+  await nearMe(page);
+  await expect(offers(page)).toHaveCount(3);
+  await expect(start(page)).toContainText("Three walks fit");
+  await expect(start(page)).toContainText("We put these together from places nearby. We haven’t walked them.");
+  await expect(start(page)).toContainText(/We don’t know the hours at /);
+  await expect(start(page)).not.toContainText(/open when you’d get there/i);
+  const { details = 0, nearby = 0 } = await calls(page); // the photos counted are the list's behind it
+  expect({ details, nearby }).toEqual({ details: before.details ?? 0, nearby: before.nearby ?? 0 });
+  await expect(start(page).locator(".keep-going-stop img"), "their pictures are drawn").toHaveCount(0);
+  await expect(page.getByText("Build from here")).toHaveCount(0);
+});
+
+test("one of them opens as a walk you can start; its page says the same about its hours, and what sort of place each stop is", async ({ page }) => {
+  await serveTown(page, town(CORNER, "Dorchester"));
+  await nearMe(page);
+  await offers(page).first().click();
+  await expect(button(page, "Start walk")).toBeVisible();
+  const page_ = page.locator(".plan-detail");
+  await expect(page_.locator(".plan-hours")).toHaveText(/^We don’t know the hours at .+, so check before you go$/);
+  await expect(page_).not.toContainText("Good now");
+  await expect(page_.locator(".plan-stops small").first()).toContainText(/ in Dorchester/);
+  await button(page, "Start walk").click();
+  await expect(page.getByRole("button", { name: /^(I’m here|I'm here)$/ })).toBeVisible();
+});
+
+test("a place you search for comes from our own list first, asks Google nothing more, and three walks start there", async ({ page }) => {
+  await serveTown(page, town(CORNER, "Dorchester"));
+  await page.goto("/");
+  await button(page, "See the walks").click();
+  await button(page, "Pick a place").click();
+  await page.getByPlaceholder("Where are you now?").fill("Paper Lantern");
+  const result = page.locator(".place-results").getByRole("button", { name: /Paper Lantern Library/ }).first();
+  await expect(result).toContainText("Library in Dorchester");
+  const before = await calls(page);
+  await result.click();
+  await expect(page.getByRole("heading", { name: "Walks from Paper Lantern Library" })).toBeVisible();
+  await expect(offers(page)).toHaveCount(3);
+  await expect(start(page).locator(".keep-going-stop").filter({ hasText: "Paper Lantern Library" })).toHaveCount(0);
+  expect((await calls(page)).details ?? 0, "we know where it is").toBe(before.details ?? 0);
+});
+
+test("Google's name stands beside what Google found, and not beside what's ours", async ({ page }) => {
+  await serveTown(page, town(CORNER, "Dorchester"));
+  await page.goto("/");
+  await button(page, "See the walks").click();
+  const search = page.locator(".route-filter-bar input[type=search]");
+  await search.fill("Pa");
+  await expect(page.locator(".place-results li").first()).toBeVisible();
+  await expect(page.locator(".google-credit")).toHaveCount(0);
+  await search.fill("Pastry");
+  await expect(page.locator(".google-credit")).toHaveText(/from Google Maps$/);
+});
+
+test("while the list is on its way it says so, and nothing is shown first and swapped after; when it can't be had, it's as it was without it", async ({ page }) => {
+  let go;
+  await page.route("**/places/boston.json", async route => { await new Promise(done => { go = done; }); await route.fulfill({ json: town(CORNER, "Dorchester") }); });
+  await nearMe(page);
+  await expect(start(page)).toContainText("Looking…");
+  await expect(offers(page)).toHaveCount(0);
+  go();
+  await expect(offers(page)).toHaveCount(3);
+});
+test("no list to be had: what there was without it, and no error", async ({ page }) => {
+  await page.route("**/places/boston.json", route => route.abort());
+  await nearMe(page);
+  await expect(start(page)).not.toContainText("Looking…");
+  await expect(offers(page)).toHaveCount(0);
+  await expect(start(page).getByRole("alert")).toHaveCount(0);
+});
+
+for (const colorScheme of ["light", "dark"]) test(`at 320 px, ${colorScheme}: nothing runs off the side, and no WCAG A or AA violations`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await serveTown(page, town(CORNER, "Dorchester"));
+  await nearMe(page);
+  await expect(offers(page)).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.waitForFunction(() => !document.getAnimations().some(({ playState, effect }) => playState === "running" && effect.getComputedTiming().endTime !== Infinity));
+  expect((await new AxeBuilder({ page }).include(".start-here").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map(({ id, nodes }) => `${id}: ${nodes[0].target}`)).toEqual([]);
+});

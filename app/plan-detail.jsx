@@ -15,6 +15,8 @@ import { LINES, RouteSketch, lineChipColors, lineFamily, duration, costLabel } f
 import { groupOf, suggestRoutes, walkMinutes } from "../lib/suggest.mjs";
 import { onTheme } from "../lib/suggest-data.mjs";
 import { walksFromStart } from "../lib/itinerary-data.mjs";
+import { hoursUnknownAt } from "../lib/more-walks.mjs";
+import { isOurs } from "../lib/open-places.mjs";
 import { recommenderOn } from "../lib/features.mjs";
 import { ActivityPhotos, walkedOn } from "./profile";
 import { RoutePicture } from "./your-map";
@@ -626,6 +628,9 @@ function PlanHours({ walk, availability, when, planDay = null, onSwap }) {
 function PlanHoursLine({ walk, availability, planDay = null, onSwap }) {
   const { status, stops, arrivals, holiday } = availability;
   const then = planDay ? ` ${dayWord(planDay)}` : ""; // "when you'd get there on Sat"
+  // a stop from our own list nearly never has hours: a walk with one isn't "good now" because the others are open
+  const blank = hoursUnknownAt(walk.stops.filter(stop => isOurs(stop.placeId) && !stop.hours && groupOf(stop.primaryType) !== "outdoors").map(stop => stop.name));
+  if (blank && ["good", "unknown"].includes(status)) return <p className="plan-hours">{blank}, so check before you go</p>;
   // a holiday's hours aren't the usual ones: no tick, and nothing is "good now"
   if (status === "good" && holiday) return <p className="plan-hours">On a usual day, every stop with hours is open when you’d get there</p>;
   if (status === "good") return <p className="plan-hours is-good"><Icon name="check" size={14}/><span>{availabilityLabel("good", planDay)}: every stop with hours is open when you’d get there{then}</span></p>;

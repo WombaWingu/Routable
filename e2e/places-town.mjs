@@ -8,10 +8,11 @@ const NAMES = [["Paper Lantern Library", "library"], ["Blue Heron Bakery", "bake
   ["Granite Square", "square"], ["Harbor Table", "restaurant"], ["Night Owl Café", "cafe"], ["Little Fern Park", "park"], ["Union Noodle House", "restaurant"], ["Maple Corner Bakery", "bakery"], ["Lantern Grill", "restaurant"], ["Quiet Steps", "square"], ["Second Story Records", "shop"]];
 // Where they stand, in steps of about 200 m from the garden, across and up: wide enough apart that each has its pin at zoom 16.
 const SPOTS = [[-1, 1], [0.1, 1.05], [1.1, 0.95], [-1.05, -0.1], [1.2, -0.55], [-0.9, -1.1], [0.15, -1], [1.3, 2], [-1.2, 2.1], [0, 2.2], [2.2, 1.1], [2.3, 0], [2.2, -1.2], [-2.2, 1], [-2.2, -0.2], [-2.1, -1.2]];
-/** The fixture with sixteen more round the garden. Nobody has been to any of them, and nobody knows their hours. */
-export function town() {
+/** The fixture with sixteen more round the garden, or round another point. Nobody has been to any of them, and nobody knows their hours. */
+export const CORNER = [42.3001, -71.0597]; // Fields Corner, Dorchester: none of our own walks is near it
+export function town(at = GARDEN, area = "Back Bay") {
   const kinds = Object.keys(file.kinds), kindOf = want => kinds.find(kind => kind === want) ?? kinds.find(kind => kind.includes(want)) ?? kinds[0];
-  const more = NAMES.map(([name, want], i) => [900 + i, name, +(GARDEN[0] + SPOTS[i][1] * .00178).toFixed(5), +(GARDEN[1] + SPOTS[i][0] * .0024).toFixed(5), kindOf(want), "Back Bay", "confirmed", 2010]);
+  const more = NAMES.map(([name, want], i) => [900 + i, name, +(at[0] + SPOTS[i][1] * .00178).toFixed(5), +(at[1] + SPOTS[i][0] * .0024).toFixed(5), kindOf(want), area, "confirmed", 2010]);
   return { ...file, places: [...file.places, ...more] };
 }
 export const serveTown = (page, body = town()) => page.route("**/places/boston.json", route => route.fulfill({ json: body }));

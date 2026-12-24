@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadGoogleMaps } from "../lib/google-maps.mjs";
+import { GoogleCredit } from "./photo-credit";
 import { distanceLabel, fetchDirections, minutesLabel } from "../lib/directions.mjs";
 import { getLocationOnce, watchUserLocation } from "../lib/location.mjs";
 import { endPlaceSearchSession, googlePlaceSuggestions, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
@@ -69,6 +70,7 @@ function PlaceField({ fieldId, location, number, onChange }) {
           {result.detail && <span>{result.detail}</span>}
         </button>
       </li>)}
+      <GoogleCredit results={search.results} row/>
     </ul>}
     {location.point && <span className="log-place-selected">✓ Stop {number} set</span>}
   </div>;

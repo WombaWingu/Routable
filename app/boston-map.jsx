@@ -8,6 +8,7 @@ import { SpotDot } from "./places-nearby";
 import { crossPicture, drawer, DUR, ghost, reducedMotion, restsAt } from "./motion";
 import { useArrival } from "./use-arrival";
 import { isDraft, joining, joinPin, useThread } from "./use-thread";
+import { googleMode } from "../lib/google-maps.mjs";
 import { clearOf, FIRST_LEVEL } from "../lib/places-layer.mjs";
 import { ICON_PATHS, POPULAR_ROUTE_HALOS, lineLooks, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, colorFor, isRealPark, minZoomFor, placesForView } from "../lib/nearby-places.mjs";
@@ -294,14 +295,15 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   const overviewStops = draft || walk.stops.length ? [] : popularMapStops(walks, popularIds);
   // Places around you once zoomed in (same data and rules as the Google map's markers); a tap opens the place,
   // which can start a walk from there. Not while a walk is open: its own stops lead then, unless you're picking one for it.
-  const exploring = !spots && (!activeWalkId || picking) && Boolean(onPlaceClick) && view.zoom >= PLACES_MIN_ZOOM; // with our own places on the map nothing is searched for
+  // Google's places belong on Google's map: when that one has failed (live), this one neither asks for them nor draws them.
+  const exploring = googleMode === "mock" && !spots && (!activeWalkId || picking) && Boolean(onPlaceClick) && view.zoom >= PLACES_MIN_ZOOM; // with our own places on the map nothing is searched for
   const [nearby, setNearby] = useState([]);
   useEffect(() => {
     if (!exploring || !size.width) return;
     let stale = false;
     const timer = setTimeout(() => {
       const [north, west] = unproject([left, top], view.zoom), [south, east] = unproject([left + size.width, top + size.height], view.zoom);
-      // shortcut: searches every unsearched cell on screen (no "Search this area" here); this map only runs on mock data or when Google's map failed
+      // shortcut: searches every unsearched cell on screen (no "Search this area" here): they're made up (lib/google-mock.mjs)
       placesForView({ north, south, east, west }, view.center, { maxNew: anchors.length ? 0 : MAX_NEW_CELLS }) // framing a place you picked shows what is known, and asks for nothing
         .then(({ places }) => { if (!stale) setNearby(places); }).catch(() => {});
     }, SETTLE_MS);

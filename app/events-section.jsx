@@ -9,6 +9,7 @@ import { Icon } from "./icons";
 import { TIMES, timeLabel } from "./day-row";
 import { eventKeptLine, eventsOnDay, eventTimeLabel, makeMyEvent } from "../lib/my-events.mjs";
 import { planDays, DEFAULT_START_MIN } from "../lib/plan-day.mjs";
+import { GoogleCredit } from "./photo-credit";
 import { googlePlaceSuggestions, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
 import { Sheet, useSheet } from "./sheet-head";
@@ -124,6 +125,6 @@ function PlaceField({ id, place, onPlace, places, canSearchGoogle }) {
       onChange={event => setQuery(event.target.value)}/>
     {results.length > 0 && <ul className="event-place-results">{results.map(result => <li key={result.placeId}>
       <button type="button" onClick={() => onPlace(result)}><strong>{result.name}</strong>{result.detail && <small>{result.detail}</small>}</button>
-    </li>)}</ul>}
+    </li>)}<GoogleCredit results={results} row/></ul>}
   </>;
 }

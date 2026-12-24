@@ -48,7 +48,7 @@ import { MapKey } from "./map-key";
 import { FINDS } from "../lib/walk-content.mjs";
 import { findsForWalk, loadFound } from "../lib/finds.mjs";
 import { loadSharedRoutes, popularWalkIds, rankSharedWalks } from "../lib/popular.mjs";
-import { endPlaceSearchSession, googlePlaceSuggestions, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
+import { endPlaceSearchSession, googlePlaceSuggestions, listMatches, localPlaceMatches, mergePlaceResults, MIN_GOOGLE_CHARS } from "../lib/place-search.mjs";
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
 import { fetchDirections, timeLabel } from "../lib/directions.mjs";
 import { getLocationOnce, LOCATION_OFF, locationErrorMessage, locationRetryable, LOST_MS, watchUserLocation } from "../lib/location.mjs";
@@ -632,7 +632,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [placeSearch, setPlaceSearch] = useState({ query: "", google: [] }); // Google's answer, and what it answers
   const asksGoogle = googleMapsConfigured && filters.query.trim().length >= MIN_GOOGLE_CHARS;
   const [searchedPlace, setSearchedPlace] = useState(null); // { placeId, name, point }: pinned on the map
-  const localPlaces = useMemo(() => localPlaceMatches(suggestData.places, filters.query), [suggestData, filters.query]);
+  const { open: searchList } = useOpenPlaces(fromOurList && Boolean(filters.query.trim()));
+  const localPlaces = useMemo(() => [...localPlaceMatches(suggestData.places, filters.query), ...listMatches(searchList, filters.query, openPlaces)], [suggestData, filters.query, searchList]);
   const placeResults = useMemo(() => filters.query.trim()
     ? mergePlaceResults(localPlaces, placeSearch.query === filters.query ? placeSearch.google : []) : [],
   [filters.query, localPlaces, placeSearch]);
@@ -806,7 +807,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       if (stops.length < 2) { setBuild({ intent, status: failed ? "error" : "none", mapsLink }); return; }
       setBuild(null);
       await planFromStart({ stops }, { category: "Nearby places", area: "not an ontheway walk", // said under the title
-        description: "Not an ontheway walk: nearby places from Google, put in walking order. Their hours and the paths between them aren’t checked." });
+        description: "Not an ontheway walk: nearby places from Google Maps, put in walking order. Their hours and the paths between them aren’t checked." });
     } catch {
       setBuild({ intent, status: "error", mapsLink });
     }
@@ -854,7 +855,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const startStop = start.placeId ? { ...withDetails([start])[0], note: withDetails([start])[0].note || "Your starting point." } : null;
     const stops = [...(startStop ? [startStop] : []), ...details].map(stop => ({
       id: stop.placeId ? `google:${stop.placeId}` : stop.name, placeId: stop.placeId ?? null, name: stop.name,
-      point: stop.point ?? [stop.lat, stop.lng], address: stop.address ?? "", note: stop.note || "A stop picked from where you are.",
+      point: stop.point ?? [stop.lat, stop.lng], address: stop.address ?? "", note: stop.note || (stop.say && stop.area ? `${stop.say} in ${stop.area}` : "A stop picked from where you are."),
       hours: stop.hours ?? null, primaryType: stop.primaryType ?? null, // so the walk page can say what's open
     }));
     let built;
@@ -2801,7 +2802,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         ? <PlanEditor signedIn={signedIn} heading={forkOf?.heading ?? "New walk"} title={draftTitle} onTitle={setDraftTitle}
             places={draftPlaces} maxStops={maxStops} onMove={moveStop} onRemove={removeStop}
             lastChange={editHistory.at(-1)?.message ?? null} changed={changedStop} onUndo={undoEdit} onCancel={lobby ? () => closeLobby() : cancelEditing} onSave={lobby ? walkLobby : savePlan}
-            nearby={draftNearby} catalogPlaces={suggestData.places} canSearchGoogle={googleMapsConfigured}
+            nearby={draftNearby} catalogPlaces={suggestData.places} ourList={ideasList} canSearchGoogle={googleMapsConfigured}
             onAddPlace={addPlace} onAddSearch={addFromSearch} onPickOnMap={() => { setMapPicking(true); collapseSheet(); }}
             unchanged={forkOf?.heading?.startsWith("Modifying") && draftPlaces.map(place => place.osm_id).join("|") === editStart?.ids && draftTitle === editStart?.title}
             lobbyMode={Boolean(lobby)} knownLegs={knownLegs}

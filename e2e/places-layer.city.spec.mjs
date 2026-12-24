@@ -252,11 +252,12 @@ test("limits you set yourself are held against the walk, in words, and nothing i
 
 test("when our list can't be had, the places of our own walks are there, and it says so", async ({ page }) => {
   await page.unroute("**/places/boston.json");
-  let tries = 0;
-  await page.route("**/places/boston.json", route => ++tries === 1 ? route.fulfill({ status: 503 }) : route.fulfill({ json: town() }));
+  let down = true;
+  await page.route("**/places/boston.json", route => down ? route.fulfill({ status: 503 }) : route.fulfill({ json: town() }));
   await garden(page);
   await button(page, "Pick on the map").click();
   await expect(page.locator(".places-note")).toContainText("Some places didn’t load.");
+  down = false;
   await button(page, "Try again").click();
   await expect(page.locator(".places-note")).toBeEmpty();
   expect((await free(page)).length).toBeGreaterThan(4);
