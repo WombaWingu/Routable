@@ -44,3 +44,13 @@ test("the founder's 38 checked places are all found in lib/place-facts.mjs", asy
   const { readFileSync } = await import("node:fs");
   assert.ok(founderChecked(readFileSync(new URL("../../lib/place-facts.mjs", import.meta.url), "utf8")).size >= 38);
 });
+
+test("what a page says, for the list's day: the season's hours, and the closures still to come", async () => {
+  const { pagedFacts } = await import("./build.mjs");
+  const info = { seasons: [["11-01", "04-14", "Sun 10-16:15"], ["04-15", "10-31", "Sun 10-17:15"]], closures: [["2026-12-21", "2027-01-01"], ["2026-11-01", "2026-11-02"]] };
+  const winter = pagedFacts(info, "https://example.org", "2026-12-24"), summer = pagedFacts(info, "https://example.org", "2027-06-01");
+  assert.deepEqual([winter.hours.periods[0].close, summer.hours.periods[0].close], [{ day: 0, hour: 16, minute: 15 }, { day: 0, hour: 17, minute: 15 }], "winter's hours in winter, across the new year too");
+  assert.deepEqual(winter.closed, [["2026-12-21", "2027-01-01"]], "a closure that's over is no closure");
+  assert.equal(summer.closed, undefined);
+  assert.deepEqual(pagedFacts({ hours: "Mon 9-17" }, "u", "2026-12-24").hoursBy, "u");
+});

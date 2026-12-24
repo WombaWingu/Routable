@@ -32,6 +32,16 @@ export function pointFor(polys) {
   return [lat, (wide[0] + wide[1]) / 2].map(v => +v.toFixed(5));
 }
 
+/** Metres from a point to the nearest of some lines, each [[lat, lng], …]; Infinity with none. */
+export function toLines(point, lines) {
+  const xy = ([lat, lng]) => [lng * KX, lat * KY], [px, py] = xy(point);
+  let best = Infinity;
+  for (const line of lines) for (let i = 1; i < line.length; i++) {
+    const [ax, ay] = xy(line[i - 1]), [bx, by] = xy(line[i]), dx = bx - ax, dy = by - ay, t = dx || dy ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))) : 0;
+    best = Math.min(best, Math.hypot(px - ax - t * dx, py - ay - t * dy));
+  }
+  return best;
+}
 /** Which of the named outlines a point is in, or null. outlines: [[name, polys]]. */
 export function outlineFinder(outlines) {
   const boxed = outlines.map(([name, polys]) => { const pts = polys.flatMap(p => p[0]); return { name, polys, s: Math.min(...pts.map(p => p[1])), n: Math.max(...pts.map(p => p[1])), w: Math.min(...pts.map(p => p[0])), e: Math.max(...pts.map(p => p[0])) }; });

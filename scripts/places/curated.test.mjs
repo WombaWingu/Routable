@@ -64,3 +64,14 @@ test("what the research wrote is read into name, address and town", () => {
   assert.deepEqual(readQuery("10 Summer St, Boston, MA").name, null);
   assert.equal(readQuery("Cambridge Common, Cambridge, MA 02138").town, "cambridge");
 });
+
+test("a strip is no one point, and a stop more than 250 m from the street its words name is somewhere else", () => {
+  const strip = { key: "open-space:Made-up Harborwalk", name: "Made-up Harborwalk", at: [42.35, -71.05], kind: "square", layer: "open space", hood: "Downtown", span: 700, width: 12 };
+  const lawn = { key: "open-space:Made-up Lawn", name: "Made-up Lawn", at: [42.352, -71.06], kind: "park", layer: "open space", hood: "Downtown", span: 600, width: 160 };
+  const stops = [{ placeId: "a", name: "Made-up Harborwalk", queries: ["Made-up Harborwalk, Boston, MA"], walks: [] }, { placeId: "b", name: "Made-up Lawn", queries: ["Made-up Lawn, Boston, MA"], walks: [] },
+    { placeId: "c", name: "Made-up Lawn crossing", queries: ["Made-up Lawn, Made St, Boston MA"], walks: [] }];
+  const got = resolveStops(stops, { overture: [], city: [strip, lawn], addresses: [], streets: new Map(), streetLines: new Map([["made st", [[[42.36, -71.07], [42.361, -71.07]]]]]) });
+  assert.match(got[0].unresolved, /a strip 700 m long/);
+  assert.equal(got[1].key, "open-space:Made-up Lawn", "a big lawn's middle stands for it");
+  assert.match(got[2].unresolved, /m from Made St, where the walk's own words put it/);
+});
