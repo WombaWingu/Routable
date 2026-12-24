@@ -90,7 +90,7 @@ function useRows({ client, userId, guestName, sessionEnded = false }) {
     setProfile(guestName === null ? stored : { ...stored, name: guestName }); // browser-only, so after the first render
     setLoaded(true);
   }, [guestName, userId]);
-  // Every save goes through here: this tab's copy may be older than what's there, and written over it, it took a walk
+  // Every change is saved through here: this tab's copy may be older than what's there, and written over it, it took a walk
   // finished in another tab with it. What came from there shows here too.
   const keep = mine => {
     const all = withOtherTab(mine);

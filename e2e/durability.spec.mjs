@@ -259,14 +259,16 @@ test("a guest's walk finished in a second tab stays, whatever the first saves ne
   await expect.poll(() => kept(page)).toEqual({ walks: [ESPLANADE], hearts: [TRAIL] });
 });
 
-test("back on a tab, a guest finds the walk they finished in another one", async ({ page, context }) => {
-  await page.goto(`/?walk=${TRAIL}`);
-  await expect(button(page, "Start walk")).toBeVisible();
-  await walkInSecondTab(context);
-  await returnTo(page);
-  await button(page, "All walks").click();
-  await oneWalk(page);
-});
+for (const [place, back] of [["tab", returnTo], ["window beside it", page => page.evaluate(() => window.dispatchEvent(new Event("focus")))]]) {
+  test(`back on a ${place}, a guest finds the walk they finished in another one`, async ({ page, context }) => {
+    await page.goto(`/?walk=${TRAIL}`);
+    await expect(button(page, "Start walk")).toBeVisible();
+    await walkInSecondTab(context);
+    await back(page);
+    await button(page, "All walks").click();
+    await oneWalk(page);
+  });
+}
 
 test("a guest's walk history deleted in one tab stays deleted, whatever another tab saves next", async ({ page, context }) => {
   await start(page, { stops: 1 });
@@ -301,6 +303,27 @@ test("the account out of reach: a walk finished in a second tab is named when th
   await page.locator(".heart-button").first().click();
   await expect.poll(async () => (await kept(page)).hearts.length).toBe(1);
   expect((await kept(page)).walks).toEqual([ESPLANADE]);
+});
+
+test("a walk finished in a second tab while the first asks about signing out is asked about too, before it goes", async ({ page, context }) => {
+  const sb = await account(page), other = await secondTab(context), sbOther = await fakeSupabase(other, { account: fakeUser("acct-1") });
+  await page.goto(`/?walk=${TRAIL}`);
+  await expect.poll(() => sb.log.some(entry => PROFILE_URL.test(entry.path))).toBe(true);
+  sb.flags.failRest = sbOther.flags.failRest = true;
+  await page.locator(".heart-button").first().click();
+  await button(page, "All walks").click();
+  await settings(page);
+  await button(page, "Sign out").click();
+  await expect(page.getByText("Your latest changes haven’t reached your account yet, so signing out now would remove them from this browser.")).toBeVisible();
+  await start(other, { stops: 0 });
+  await finish(other);
+  await expect(other.locator(".finish-saved")).toBeVisible();
+  await button(page, "Sign out and remove them").click(); // said of the heart
+  await expect(page.getByText("Esplanade Sunset Loop and your latest changes haven’t reached your account yet, so signing out now would remove them from this browser.")).toBeVisible();
+  await expect(button(page, "Stay signed in")).toBeFocused();
+  expect((await kept(page)).walks).toEqual([ESPLANADE]);
+  await button(page, "Sign out and remove them").click(); // of both
+  await expect(page.getByText("Signed out.", { exact: true })).toBeVisible();
 });
 
 test("photos are only in this browser, so signing out offers to save them first", async ({ page }) => {

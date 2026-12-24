@@ -39,7 +39,7 @@ A guest has the browser half. Starting, saving and logging also write under a ra
 | 8 | Delete my walk history removes the server's rows, uploaded files and shares, and a phone that was offline applies it when it's back | `supabase/tests/hardening`, `profile-items`, `e2e/sync.items` |
 | 9 | "Saved" is said only for what's saved where it says | `e2e/save-delete`, `lib/save-outing` |
 | 10 | A full or blocked browser never stops a walk; what's only in memory is said | `lib/roomy-storage`, `e2e/durability` |
-| 11 | With the app open in two tabs, what one saves never wipes what the other kept, a finished walk above all, and what's deleted in one stays deleted in both | `e2e/durability` ("second tab", "another tab"), `lib/profile-store`, `lib/profile-sync` ("two tabs") |
+| 11 | With the app open in two tabs, what one saves doesn't wipe what the other kept, a finished walk above all, and what's deleted in one stays deleted in both. Signing out in one names what the other kept, also when that came after it asked. What this can't reach: [sync.md](sync.md) | `e2e/durability` ("second tab", "another tab", "back on a"), `lib/profile-store`, `lib/profile-sync` ("two tabs") |
 
 ## Why it's this way
 
