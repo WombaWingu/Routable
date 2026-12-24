@@ -187,7 +187,7 @@ function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
 
 // looking: a place you just picked has its number and its name already; Google is still being asked where it is.
 export function StartHere({ start, looking = false, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
-  popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me", fit = null, fromMap = null }) {
+  popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me", fit = null, fromMap = null, onPickOnMap = null }) {
   const [slow, setSlow] = useState(false);
   // usage data: the walks offered from this start (Near me, Pick a place), whichever list shows, once per start and app
   // open; every one of them opens as a suggestion (review M2)
@@ -217,8 +217,12 @@ export function StartHere({ start, looking = false, routes, lead = null, note = 
         onRemove={onRemoveNext} label={`Remove ${next.name}`}/>
     </ol>}
     {fit?.shut && <ShutStop shut={fit.shut} onSwap={fit.onSwap}/>}
-    {!next && onAddNext && <button type="button" className="add-anchor" disabled={looking} onClick={onAddNext}>
-      <Icon name="plus" size={16}/>Add a place you already know</button>}
+    {(!next && onAddNext || onPickOnMap) && <div className="add-anchors">
+      {!next && onAddNext && <button type="button" className="add-anchor" disabled={looking} onClick={onAddNext}>
+        <Icon name="plus" size={16}/>Add a place you already know</button>}
+      {/* as good a way on as the walks below: look around and choose for yourself */}
+      {onPickOnMap && <button type="button" className="add-anchor to-map" disabled={looking} onClick={onPickOnMap}><Icon name="layers" size={16}/>Pick on the map</button>}
+    </div>}
     {fit && <OutingPickers today={fit.today} limits={fit.limits} onToday={fit.onToday}/>}
     {fit?.today.budget != null && <p className="outing-note">Costs here are rough figures for each person, so check before you go.</p>}
     {next && <h4 className="thirds-title" id="thirds-title" tabIndex={-1}>A third stop</h4>}

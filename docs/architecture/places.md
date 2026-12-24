@@ -50,6 +50,19 @@ Your map of Boston (`NEXT_PUBLIC_LIVING_CITY`) is worked out each time from the 
 
 The planned line is never shown as where you walked, and the app keeps no track (`journey-data.md`).
 
+## On the map, while you put a walk together
+
+`NEXT_PUBLIC_PLACES_LAYER`, from the first place you choose on, and in the editor. The places are those of our own walks and this list, each once. None of it asks Google anything: not the switch, not pushing or zooming the map, not a place's card.
+
+| Where | What it does |
+|---|---|
+| `lib/places-layer.mjs` | Which places have a pin. Settled once for every whole zoom over the whole city (20 ms for 1,700 places), each zoom on top of the last: so nothing blinks as the map is pushed about, and a closer zoom only adds. Pins keep `GAP` px apart, names never lie over one another, a walk's own pins and names have the map first |
+| `app/use-places-layer.js` | Whether they're on, where the map is, the list's coming or failing, what's known of a stop (`about`) |
+| `app/places-nearby.jsx` | The switch, the list beside the map, and what a place would mean for the walk in its card |
+| `lib/walk-check.mjs` | What a walk you put together comes to, and what's in its way: shut when you'd get there, longer or dearer than you set, a long way at one go |
+
+Tests: `e2e/places-layer.city.spec.mjs` on the app's own map, `e2e/places-layer.citymap.spec.mjs` on Google's with a stand-in. `E2E_ONLY=city,citymap npx playwright test` starts only their two servers.
+
 ## Adding a place
 
 One of ours becomes a stop like any other: `{ placeId, name, point: [lat, lng], primaryType }`, with no hours unless they're real. A walk never holds the same place twice, also when it's known by two ids: compare `list.own.get(id) ?? id`.

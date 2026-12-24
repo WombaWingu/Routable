@@ -174,12 +174,18 @@ export function stopKeys(stops) {
   return keys;
 }
 /** Whether the map has to go and frame the walk you're changing. Yes as you open it, and for the same one again: you're done picking a place on
- *  the map, or the map's size has changed. After a change of yours only if the stop you've added is out of sight, which `shows(point)` knows. */
-export function framesDraft(was, draft, shows) {
+ *  the map, or the map's size has changed. After a change of yours only if the stop you've added is out of sight, which `shows(point)` knows; and
+ *  so it is when it's opened by the place you've just added from the map. `yours`: the places are on the map (app/use-places-layer.js) and you're
+ *  looking around: it goes only as you open a walk, or add a stop, that isn't all in sight. */
+export function framesDraft(was, draft, shows, yours = false) {
+  if (yours && was === draft) return false;
+  if (was?.id !== draft.id && (yours || draft.changed)) return !draft.stops.every(stop => shows(stop.point));
   if (was === draft || was?.id !== draft.id) return true;
   const added = draft.stops.find(stop => stop.id === draft.changed && !was.stops.some(({ id }) => id === stop.id));
   return Boolean(added) && !shows(added.point);
 }
+/** How far down the screen the switch for the places reaches (app/places-nearby.jsx), 0 without one: a stop under it isn't in sight. */
+export const switchFoot = () => document.querySelector(".places-switch")?.getBoundingClientRect().bottom ?? 0;
 /** While someone is choosing filters the camera waits; when they're done, this event says so. */
 export const filtering = () => Boolean(document.querySelector("#filter-panel:not([hidden])"));
 export const FILTERS_DONE = "routable-filters-done";

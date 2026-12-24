@@ -11,7 +11,7 @@ import { isDraft, joining, joinPin, useThread } from "./use-thread";
 import { clearOf, FIRST_LEVEL } from "../lib/places-layer.mjs";
 import { ICON_PATHS, POPULAR_ROUTE_HALOS, lineLooks, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, colorFor, isRealPark, minZoomFor, placesForView } from "../lib/nearby-places.mjs";
-import { allClear, anyInView, cardBeside, clamp, covered, FILTERS_DONE, filtering, fitRoute, framesDraft, messageTop, pathOnScreen, project, roomFor, screenOf, stopKeys, sheetEdge, tileLayout, TURNS, TURNS_FOOT, turnsFoot, unproject, walkCard, zoomAt, NONE } from "./map-math";
+import { allClear, anyInView, cardBeside, clamp, covered, FILTERS_DONE, filtering, fitRoute, framesDraft, messageTop, pathOnScreen, project, roomFor, screenOf, stopKeys, sheetEdge, switchFoot, tileLayout, TURNS, TURNS_FOOT, turnsFoot, unproject, walkCard, zoomAt, NONE } from "./map-math";
 
 const baseURL = "https://basemaps.cartocdn.com/rastertiles/voyager";
 const osmURL = "https://tile.openstreetmap.org";
@@ -149,13 +149,13 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     const box = element.current.getBoundingClientRect(), foot = turnsFoot(), card = cardBeside();
     const { left = 0, bottom } = covered(size.width); // wide screens: the sheet stands beside the map, and the tabs over its foot
     const sheet = left ? box.bottom - bottom : (card ? restsAt(card) : sheetEdge()) ?? box.bottom, message = messageTop(element.current, walkCard.low); // this map's own message: the hidden Log page has another
-    return { left, width: size.width, top: foot ? foot - box.top : 0, bottom: Math.min(sheet, message) - box.top, sheet: sheet - box.top };
+    return { left, width: size.width, top: foot ? foot - box.top : 0, roof: Math.max(0, (foot ?? 0) - box.top, switchFoot() - box.top), bottom: Math.min(sheet, message) - box.top, sheet: sheet - box.top };
   }
   function fitFocus(path = focusPath) {
     if (!element.current || (cardBeside() && path.length > 1)) return; // beside a place's card the map is yours
     const clear = clearing(), { left } = clear;
     // clear of the turns, as tall as they'll be (or the Map key and buttons at the top right), and of the route key above the sheet
-    const top = clear.top ? Math.max(left ? 0 : TURNS_FOOT, clear.top) + 16 : 64;
+    const top = clear.top ? Math.max(left ? 0 : TURNS_FOOT, clear.top) + 16 : Math.max(64, clear.roof + 20);
     const bottom = Math.min(size.height, Math.max(top + 120, Math.min(clear.sheet - (left ? 0 : 52), clear.bottom)));
     // 64 px down / 96 px across: a stop marker and its ring stay whole inside the clear band
     const fit = fitRoute(path, { width: size.width - left, height: bottom - top }, { x: 96, y: 64 });
@@ -169,7 +169,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     if (!draft || picking || !size.width) return;
     const was = looked.current;
     looked.current = draft;
-    if (draft.path.length && framesDraft(was, draft, point => allClear([screenNow.current(point)], clearing()))) fitFocus(draft.path);
+    if (draft.path.length && framesDraft(was, draft, point => allClear([screenNow.current(point)], { ...clearing(), top: clearing().roof }), Boolean(spots))) fitFocus(draft.path);
   }, [draft, picking, size.width, size.height]); // eslint-disable-line react-hooks/exhaustive-deps
   // Picking a place for your walk: close enough in to see some, about the middle of the map you see.
   useEffect(() => { if (picking) setView(old => zoomAt(old, Math.max(0, LABEL_ZOOM - old.zoom), (covered(size.width).left ?? 0) / 2)); }, [picking]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -693,14 +693,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const planStops = planning ? view === "edit" ? draftWalk.stops : anchors : NONE;
   const afterStop = view === "edit" && selected != null && selected < planStops.length ? selected : planStops.length - 1;
   const setsOffAt = view === "list" && !start?.placeId ? start?.point ?? null : null; // where you're standing is no stop
-  const layer = usePlacesLayer({ active: planning, curated: suggestData.places, stops: planStops, from: planStops[afterStop]?.point ?? setsOffAt });
+  const layer = usePlacesLayer({ active: planning, curated: suggestData.places, stops: planStops, named: googleMapRenders && !mapFailed, from: planStops[afterStop]?.point ?? setsOffAt });
   const closer = useRef(null); // the map's way to come closer, for someone who's too far out to see any
   const holds = useMemo(() => { // only what you set yourself is held against a walk you put together
     const { asked, constraints, stay } = outingFor(wanted.saved, wanted.today);
     return { stay, limits: { minutes: asked.maxTime ? constraints.maxTime : null, budget: asked.maxBudget && Number.isFinite(constraints.maxBudget) ? constraints.maxBudget : null, leg: asked.maxWalkingTime ? constraints.maxLeg : null } };
   }, [wanted]);
   const checked = useCallback(stops => checkWalk(stops, { start: setsOffAt, when: setOff, about: layer.about, ...holds }), [setsOffAt, setOff, layer.about, holds]);
-  const planCheck = useMemo(() => planning && view === "edit" && planStops.length ? checked(planStops) : null, [planning, view, planStops, checked]);
+  const planCheck = useMemo(() => planning && layer.sure && view === "edit" && planStops.length ? checked(planStops) : null, [planning, layer.sure, view, planStops, checked]);
   /** What a place would mean for the walk: where it goes in, how far it is, when you'd be there, and the first thing it would break. */
   const fitOf = spot => {
     const at = afterStop + 1, was = checked(planStops), now = checked([...planStops.slice(0, at), spot, ...planStops.slice(at)]), facts = layer.about(spot);
@@ -709,6 +709,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       status: now.status[at], minutes: facts.visitTime ?? null, cost: facts.cost ?? null, clash: clash?.text ?? null };
   };
   const openSpot = (spot, back = null) => openCard({ placeId: spot.placeId, spot, fallback: { name: spot.name, address: spot.address, point: spot.point, primaryType: spot.primaryType } }, back);
+  const lookAround = () => { if (!layer.on) layer.toggle(); collapseSheet(); }; // to the map, with the places on it
   const fromMap = planning && <PlacesNearby layer={layer} from={planStops[afterStop]?.name} onOpen={spot => openSpot(spot, window.scrollY)}/>;
   const fit = useMemo(() => {
     if (!recommenderOn || !start) return null;
@@ -2877,7 +2878,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
               onClear={() => { beginAt(null); document.getElementById("what-now-title")?.focus({ preventScroll: true }); }} onPick={planFromStart} building={suggesting} buildError={buildError}
               company={company} onCompany={chooseCompany} popular={catalogWalks.filter(item => popularIds.has(item.id)).slice(0, 3)} onOpenWalk={id => openWalk(id, false, null, "suggestion")}
               next={next} nextMin={nextMin} onAddNext={() => beginPicking("next")} onRemoveNext={() => setNext(null)} thirds={thirds}
-              onStartTwo={() => planFromStart({ stops: [next] }, undefined, "made")} build={build} onBuild={buildFromHere} fromMap={fromMap}
+              onStartTwo={() => planFromStart({ stops: [next] }, undefined, "made")} build={build} onBuild={buildFromHere} fromMap={fromMap} onPickOnMap={planning ? lookAround : null}
               surface={afterEvent ? "after_event" : start?.placeId ? "pick_a_place" : "near_me"}/>}
             availability={availability} companyNote={[{ date: "date walks first", friends: "group walks first", solo: "solo walks first", family: "family walks first" }[company], cleanPreferences(listLikes).likes.length > 0 && (company ? "then what you like" : "what you like first")].filter(Boolean).join(", ")}
             filtered={anyActive(filters) || openNow} onClear={() => { setFilters(emptyFilters); setOpenNow(false); }}

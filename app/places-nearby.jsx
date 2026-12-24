@@ -24,7 +24,7 @@ export function PlacesSwitch({ layer, onCloser }) {
   </div>;
 }
 
-const kindWord = ({ kindName, primaryType }) => kindName ?? (primaryType ? primaryType[0].toUpperCase() + primaryType.slice(1).replaceAll("_", " ") : null);
+const kindWord = ({ say, primaryType }) => say ?? (primaryType ? primaryType[0].toUpperCase() + primaryType.slice(1).replaceAll("_", " ") : null);
 export const SpotDot = ({ spot, size = 14 }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
   <path d={ICON_PATHS[spot.icon] ?? ICON_PATHS.place}/></svg>;
 
@@ -48,6 +48,8 @@ export function PlacesNearby({ layer, from, onOpen, title = "Places on the map" 
 }
 
 const STATUS = { open: "Open when you’d get there", "closes-soon": "Closes soon after you’d get there", closed: "Closed when you’d get there" };
+// how you get in, where it isn't simply by the door
+const ACCESS = { outside: "To look at from outside", admission: "You need a ticket", event: "Only when something’s on" };
 const TRUST = {
   walks: null, // it's on a walk of ours, and the card says which
   checked: "We’ve looked at this one ourselves.",
@@ -60,12 +62,11 @@ const TRUST = {
  */
 export function SpotFacts({ spot, fit, asked, onAsk }) {
   const guess = spot.guess?.length > 0, stay = fit.minutes && `About ${fit.minutes} min there`, cost = fit.cost === 0 ? "free" : fit.cost != null ? `about $${fit.cost}` : null;
-  const place = [kindWord(spot), spot.area].filter(Boolean).join(" · "), trust = TRUST[spot.trust];
+  const place = [kindWord(spot), spot.area, ACCESS[spot.access]].filter(Boolean).join(" · "), trust = TRUST[spot.trust];
   return <div className="spot-facts">
-    <p className="place-action-hint">{fit.after ? `Stop ${fit.number}, after ${fit.after}.` : `Stop ${fit.number}.`}</p>
     {place && <p className="place-line">{place}</p>}
     <ul>
-      {fit.after && <li><Icon name="walk" size={16}/>{Math.max(1, fit.walkMin)} min on foot from {fit.after}</li>}
+      <li><Icon name="walk" size={16}/>{`Stop ${fit.number}`}{fit.after && `, ${Math.max(1, fit.walkMin)} min on foot from ${fit.after}`}</li>
       <li data-status={fit.status}><Icon name="clock" size={16}/>{STATUS[fit.status] ? `${STATUS[fit.status]}, about ${fit.clock}` : "We don’t know its hours"}</li>
       {(stay || cost) && <li><Icon name="ticket" size={16}/>{[stay, cost].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase())}{guess ? ": usual for a place like this" : ""}</li>}
     </ul>

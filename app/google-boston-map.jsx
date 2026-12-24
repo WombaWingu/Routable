@@ -17,7 +17,7 @@ import { useNavigationCamera } from "./use-navigation-camera";
 import { navMapId } from "../lib/features.mjs";
 import { useArrival } from "./use-arrival";
 import { isDraft, joining, joinPin, useThread } from "./use-thread";
-import { allClear, anyInView, BESIDE_BUTTONS, cardBeside, covered, FILTERS_DONE, filtering, framesDraft, messageTop, pathOnScreen, roomFor, screenOf, sheetEdge, sideMargins, stopKeys, TURNS, TURNS_FOOT, turnsFoot, walkCard, zoomAt, NONE } from "./map-math";
+import { allClear, anyInView, BESIDE_BUTTONS, cardBeside, covered, FILTERS_DONE, filtering, framesDraft, messageTop, pathOnScreen, roomFor, screenOf, sheetEdge, sideMargins, stopKeys, switchFoot, TURNS, TURNS_FOOT, turnsFoot, walkCard, zoomAt, NONE } from "./map-math";
 import { crossPicture, DUR, leave, move, reducedMotion, restsAt } from "./motion";
 
 // Google's logo and "Map data" line, drawn by its SDK on the map's bottom edge. app/page.jsx keeps them above the sheet.
@@ -136,7 +136,7 @@ function bannerInset(map, least = 0) {
 // Whether a stretch that has been framed still shows, clear of the turns, the sheet and a message.
 function stillClear({ map }, points) {
   const view = viewOf(map), { left, bottom } = covered(view.width);
-  return allClear(points.map(screenOf(view)), { left, width: view.width, top: bannerInset(map) - 16, bottom: view.height - (left ? bottom : sheetInset(map)) });
+  return allClear(points.map(screenOf(view)), { left, width: view.width, top: Math.max(bannerInset(map) - 16, switchFoot() - map.getDiv().getBoundingClientRect().top), bottom: view.height - (left ? bottom : sheetInset(map)) });
 }
 
 const aimed = ({ center: [lat, lng], zoom }) => ({ center: { lat, lng }, zoom }); // a view, as Google takes it
@@ -563,10 +563,10 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const focusRef = useRef(focusPath); // during a walk the frame is the stretch or the stop, not every walk
   focusRef.current = draft?.path ?? focusPath;
   const pickingRef = useRef(picking), focusOfRef = useRef(focusOf);
-  pickingRef.current = picking;
+  pickingRef.current = picking || Boolean(spots);
   focusOfRef.current = focusOf;
   function reframe() {
-    if (cameraOwned.current || pickingRef.current || focusOfRef.current === "plan") return; // the walking camera re-aims itself; picking a place, or with places to plan around, you look around
+    if (cameraOwned.current || pickingRef.current || focusOfRef.current === "plan") return; // the walking camera re-aims itself; picking a place, with places on the map, or with some to plan around, you look around
     if (focusRef.current?.length) ask(() => fitPoints(context, focusRef.current)); // a walk's stretch or stop keeps its frame
     else if (!putBack.current) ask(() => fitWalks(context, walksRef.current));
   }
@@ -1105,7 +1105,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     if (!context || !draft || picking) return;
     const was = looked.current;
     looked.current = draft;
-    if (framesDraft(was, draft, point => stillClear(context, [point]))) ask(() => fitPoints(context, draft.path));
+    if (framesDraft(was, draft, point => stillClear(context, [point]), Boolean(spots))) ask(() => fitPoints(context, draft.path));
   }, [context, draft, picking]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // In-app directions: dotted walking legs, solid bike and car legs, rides in their line's color, you and the destination.

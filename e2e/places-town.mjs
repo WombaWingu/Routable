@@ -1,0 +1,19 @@
+// Made-up places round a real start, for the specs about places on the map: thick enough to look around in, the same every time.
+// The list itself is e2e/fixtures/places.json, in the format the app reads; the real one is never in this repository.
+import { readFileSync } from "node:fs";
+
+const file = JSON.parse(readFileSync(new URL("./fixtures/places.json", import.meta.url), "utf8"));
+export const GARDEN = [42.3541, -71.0704]; // about the middle of the Public Garden
+const NAMES = [["Paper Lantern Library", "library"], ["Blue Heron Bakery", "bakery"], ["Marigold Kitchen", "restaurant"], ["Copper Kettle", "cafe"], ["Tidewater Gallery", "gallery"], ["Sparrow Books", "bookshop"], ["Old Mill Pizza", "pizza"],
+  ["Granite Square", "square"], ["Harbor Table", "restaurant"], ["Night Owl Café", "cafe"], ["Little Fern Park", "park"], ["Union Noodle House", "restaurant"], ["Maple Corner Bakery", "bakery"], ["Lantern Grill", "restaurant"], ["Quiet Steps", "square"], ["Second Story Records", "shop"]];
+// Where they stand, in steps of about 200 m from the garden, across and up: wide enough apart that each has its pin at zoom 16.
+const SPOTS = [[-1, 1], [0.1, 1.05], [1.1, 0.95], [-1.05, -0.1], [1.2, -0.55], [-0.9, -1.1], [0.15, -1], [1.3, 2], [-1.2, 2.1], [0, 2.2], [2.2, 1.1], [2.3, 0], [2.2, -1.2], [-2.2, 1], [-2.2, -0.2], [-2.1, -1.2]];
+/** The fixture with sixteen more round the garden. Nobody has been to any of them, and nobody knows their hours. */
+export function town() {
+  const kinds = Object.keys(file.kinds), kindOf = want => kinds.find(kind => kind === want) ?? kinds.find(kind => kind.includes(want)) ?? kinds[0];
+  const more = NAMES.map(([name, want], i) => [900 + i, name, +(GARDEN[0] + SPOTS[i][1] * .00178).toFixed(5), +(GARDEN[1] + SPOTS[i][0] * .0024).toFixed(5), kindOf(want), "Back Bay", "confirmed", 2010]);
+  return { ...file, places: [...file.places, ...more] };
+}
+export const serveTown = (page, body = town()) => page.route("**/places/boston.json", route => route.fulfill({ json: body }));
+/** Everything Google has been asked, by kind of call, as the app counts it (lib/api-budget.mjs). */
+export const calls = page => page.evaluate(() => JSON.parse(sessionStorage.getItem("routable.googleCalls.v2") ?? "null")?.counts ?? {});

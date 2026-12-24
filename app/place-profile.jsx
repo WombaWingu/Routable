@@ -74,7 +74,7 @@ export function PlaceProfile({ place, onLeave, onClose, closer, ...rest }) {
     return () => { root.style.overflow = before; document.removeEventListener("keydown", onKey); };
   }, [beside, leaving, closer]);
 
-  return <dialog ref={dialog} className="place-profile" aria-labelledby="place-profile-name" {...closers(() => close(), leaving)}
+  return <dialog ref={dialog} className={place.spot ? "place-profile is-spot" : "place-profile"} aria-labelledby="place-profile-name" {...closers(() => close(), leaving)}
     onClose={() => { if (!dialog.current?.open) onClose(); }} // told a moment late: by then it may be up again
     onClick={event => { if (!beside && event.target === dialog.current) close(); }}>
     <button type="button" className="place-close" aria-label="Close place" onClick={() => close()}><Icon name="close" size={18}/></button>
