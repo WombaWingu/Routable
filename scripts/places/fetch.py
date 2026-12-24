@@ -28,7 +28,7 @@ def overture():
     import duckdb
     c = duckdb.connect(); c.execute("install httpfs; load httpfs; install spatial; load spatial; set s3_region='us-west-2'; set http_timeout=60000")
     path = os.path.join(out, "overture-places.parquet")
-    c.execute(f"""copy (select id, names.primary as name, cast(taxonomy as json) as taxonomy, confidence, operating_status, websites,
+    c.execute(f"""copy (select id, names.primary as name, cast(taxonomy as json) as taxonomy, confidence, operating_status, websites, cast(addresses as json) as addresses,
         cast(brand as json) as brand, cast(sources as json) as sources, ST_X(geometry) as lng, ST_Y(geometry) as lat
         from read_parquet('s3://overturemaps-us-west-2/release/{RELEASE}/theme=places/type=place/*', hive_partitioning=1)
         where bbox.xmin between -71.20 and -70.92 and bbox.ymin between 42.225 and 42.435 order by id) to '{path}' (format parquet)""")
