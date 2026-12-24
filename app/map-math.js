@@ -49,11 +49,13 @@ export function pathOnScreen(el, at, path) {
 /** Where a stop stands clear of the buttons at the left of a phone's live map: they end at 66 px, and the ring round the one you've chosen is 26 px. */
 export const BESIDE_BUTTONS = 92;
 /** The margins at a phone's sides for a walk or a stretch of it: 40 px, and 70 at the right, where the names of its stops go. What would lie under
- *  the buttons then (up to `high` px from the map's foot; Google shows it at a whole zoom) moves over as far as it has to, at the same zoom. */
+ *  the buttons then (up to `high` px from the map's foot; Google shows it at a whole zoom) moves over as far as it has to, at the same zoom, and as
+ *  far as it can: a pin's picture, with its number, ends 20 px right of the spot it's on. */
 export function sideMargins(points, { width, height, top, bottom }, high) {
   const left = 40, right = 70, { center, zoom } = fitRoute(points, { width, height }, { x: left + right, y: top + bottom });
   const at = screenOf({ center, zoom: Math.floor(zoom), width: width + left - right, height: height + top - bottom }); // in the middle of what the margins leave
-  const over = Math.max(0, ...points.map(at).map(([x, y]) => y + 26 > height - high ? Math.ceil(BESIDE_BUTTONS - x) : 0));
+  const spots = points.map(at), wanted = Math.max(0, ...spots.map(([x, y]) => y + 26 > height - high ? Math.ceil(BESIDE_BUTTONS - x) : 0));
+  const over = Math.min(wanted, Math.max(0, Math.floor(width - 22 - Math.max(...spots.map(([x]) => x)))));
   return { left: left + over, right: right - over };
 }
 

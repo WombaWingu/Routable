@@ -91,6 +91,7 @@ On a phone a place's card (`app/place-profile.jsx`) stands beside the map, up to
 What each of these got wrong once:
 
 - **`show()` gives nothing that `showModal()` does.** No Escape, no Back on Android, nothing behind it out of reach. So the card listens for Escape on the document, it's a layer like any other (`useLayer`), and what it covers is `inert`: the sheet and the tab bar, never the map.
+- **The list's own rule must end with the list's view.** On a phone the map never shows the list from further off than zoom 13, and a map that hasn't drawn yet can't say its zoom, so that is looked at once more when it has. By then a link may have opened a walk that needs zoom 12, and it was cut off (`context.near` in `app/google-boston-map.jsx`).
 - **The last place's words fade over the next one's** (`ghost`), so the card is never empty, and nothing you can tap moves when Google answers: what Google adds comes after what was there.
 - **Google is asked where you stop,** 300 ms after the last tap, because each new place is billed. A place looked at before is simply there. A pin's kind comes from what we know: `fetchPlaceType` is a paid call of its own unless the card has asked already.
 - **A tap within half a second of the map's own move only stops the map.** It was aimed at a pin that has just gone, and would have closed the card.
@@ -130,7 +131,7 @@ What each of these got wrong once:
 | `walkedLegs(walk)` in `lib/thread.mjs`, `ways` on the walk the maps get (`app/page.jsx`) | A line for each leg you've walked, as far as the last stop you were at. A leg by T or bike has none |
 | `roomForWay(...)`, `roomWithCard(...)` in `app/map-math.js` | Between the note and the card's edge the stop has 44 px to itself, and of a longer way as much shows as there's room for. The room is lent: it goes with the card, with Undo and at the next stretch, unless you've moved the map yourself |
 | `turnsFoot()`, `noteFoot()` in `app/map-math.js` | Where the turns and the note end once they're in, asked while they may still be on their way |
-| `sideMargins(...)`, `BESIDE_BUTTONS` in `app/map-math.js` | The live map's buttons stand at the left, just where a walk's south-western stop comes to lie. A walk, or a stretch of it, moves over as far as that stop needs and no further: the room at the right is for the names |
+| `sideMargins(...)`, `BESIDE_BUTTONS` in `app/map-math.js` | The live map's buttons stand at the left, just where a walk's south-western stop comes to lie. A walk, or a stretch of it, moves over as far as that stop needs and no further, and never so far that a pin is cut at the other side: the room at the right is for the names |
 | `paintGreen` in `app/google-boston-map.jsx`, `green` in `app/boston-map.jsx` | The green lies over the walk's own line, as wide as that. On Google's map each leg keeps the line it has |
 | `.pin-face[data-done]` in `app/styles.css`, `crossPicture` in `app/motion.js` | The number and the check cross where the pin stands (160) |
 | `useFadesOut(ref)` in `app/fades-out.js` | What stands over the map fades in its place when it goes (100), and what comes instead waits for that: the turns, the note that you've arrived |

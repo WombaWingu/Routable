@@ -808,6 +808,13 @@ for (const [size, walks] of [[{ width: 390, height: 664 }, ["acorn-street-photo-
       expect(await underButtons(page)).toEqual([]);
     });
   });
+test("a walk its link opens shows whole, also one too wide for the closest view the list has", async ({ page }) => {
+  await ready(page, "/?walk=community-path-glx-walk"); // four and a half kilometres: the list never goes that far out, and asks for its view first
+  await page.waitForTimeout(500);
+  const stops = await page.evaluate(pinsAt), sheet = await page.evaluate(() => document.querySelector(".bottom-sheet").getBoundingClientRect().top);
+  expect(stops).toHaveLength(4);
+  for (const [x, y] of stops) { expect(x).toBeGreaterThan(14); expect(x).toBeLessThan(376); expect(y + 14, "clear of the sheet").toBeLessThan(sheet); }
+});
 for (const [id, n] of [["first-week-in-boston", 1], ["first-week-in-boston", 3], ["brewery-and-centre-street", 1], ["mount-auburn-cemetery-walk", 1]])
   test(`nor on the one you walk to, or are at: ${id}, stop ${n + 1}`, async ({ page }) => {
     await ready(page, `/?walk=${id}`);

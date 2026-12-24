@@ -10,7 +10,7 @@ What was really asked for, run by run
   3  measuring     1 map load   everything below in one page: 32 pieces of code, 18 icons and fonts, 150 tiles
   Map loads 3 of 10, about $0.02 at list price. Place Details 0 (21 were asked for by the app and stopped before they left
   this computer), photos 0, nearby 0, directions 0, autocomplete 0. Supabase 0.
-  The other 7 are kept for one last look after phase 2.
+  The other 7 are kept for one last look after phase 2 (below, 23 and 24 December).
 
 What it does (a dot fixed to the map, read in every painted frame; no frame took longer than 50 ms, and none longer than
 19 ms while only the camera moved)
@@ -35,3 +35,82 @@ Decided from this
   A pin under the card: panBy, Google's own glide. Opening, going back: fitBounds and setCenter as they are. No camera of ours,
   no fractional zoom. The City Thread may change a line's path in every frame.
 Not seen here: a phone, a slow connection, the vector map with the walking camera.
+
+
+The finished work on the real map
+23 and 24 December 2026 · Google Maps raster · headless Chromium on a Mac, phone size 390x664 and wide 1280x800. Still not a phone.
+
+COST: the same yes, the same cap of 10 map loads over all runs, counted in a file that the script reads before each load. Only the map
+itself may leave this computer. Whatever is billed by the question (places, photos, search, directions, geocoding) is stopped before it
+leaves, and counted. So is everything meant for the app's own server.
+
+What was really asked for, run by run
+                                        map loads   its own code, data   icons, fonts   tiles   stopped: Place Details   directions
+  4  the whole walk-through, phone          1               60                 9          293             26                 2
+  5  the map's box, first look              1               39                11          124             20                 1
+  6  the map's box, second look             1               42                 8          201             20                 0
+  7  the whole walk-through, phone          1               55                 9          282             26                 2
+  8  the whole walk-through, wide           1               48                 9          896             22                 4
+  Stopped in each run as well: Google's own usage ping (1), the app's events (4) and popular walks (4). In run 8 also two searches
+  while typing a place's name (Autocomplete) and one sign-up of a guest at the made-up server.
+  ALL RUNS TOGETHER, 22 TO 24 DECEMBER: 8 of the 10 map loads allowed, $0.056 at list price (the first 10,000 a month are free; one of
+  the eight was refused by Google and drew no map). Places, photos, searches and directions: none let through. The two loads left
+  over weren't needed.
+
+Run 4: what works as it does on the stand-in
+  14 walks opened one after the other     the same zooms (15 14 14 15 16 15 15 14 17 15 14 14 15 17); no stop under our buttons, the
+                                          sheet or Google's words. A stop's name lies on another stop's pin on 2 of them (Market to
+                                          Harbor, Tree Lights to Supper Club). It always did; left.
+  from place to place, the card up        the map goes on by itself only if the place is covered (panBy, 78 to 194 ms)
+  a tap on a pin of a gliding map         opens that pin's card
+  a drag that starts on a pin             moves the map, opens nothing
+  the keyboard goes to a pin out of sight no frame of the page scrolls away
+  zoom by one, in and out                 the pins go along in every one of 20 frames (188 to 375 px apart, and back)
+  the first walk saved                    the copy of its line lies on Google's own: 55 of 60 points on it, half of them within 0.75 px
+                                          of its middle (it's 6 px wide), the other 5 under a pin or a name
+  longest gap between two frames          18 to 53 ms
+What it found that no test had (mended in dbff387)
+  Google's name lay under the list's sheet, a walk's page and the walking card, and its credits were taken for missing
+  everything on the map jumped as the sheet's height changed
+
+Runs 5 and 6: why it jumped, and what holds it
+  Google's credits and name come 11 ms after the map says it's drawn (tilesloaded)
+  moveCamera is drawn in the next frame; asked at once, the map says where it's going
+  the box 262 px higher, nothing else                          everything 131 px lower in that frame (10 ms); the app's view, asked
+                                                               for at 160 ms, glided it back until 410 ms
+  the same, and moveCamera in the same step                    nothing moves
+  moveCamera when a ResizeObserver hears of it                 one frame 131 px off (6 to 25 ms)
+  the hold and a new view (fitBounds) in the same step         the hold is forgotten: the jump, then the way (18 to 382 ms)
+  the hold, and the new view one frame later                   no jump, and the way (22 to 434 ms)
+  fitBounds, then moveCamera to what the map says it's at      there in one frame, at any zoom
+  two views in one step                                        exactly the last one
+
+Run 7, 24 December: the phone again, with everything mended
+  Google's name and credits               in sight on every page, and nothing of ours on them: the list (266 to 292 px down), a walk's
+                                          page, beside a stop's card, on the way (422 to 448), at a stop (385 to 411). In run 4 they lay
+                                          under the list's sheet, a walk's page and the walking card.
+  14 walks opened                         as in run 4: no stop under anything. The same two walks have a stop's name on another's pin.
+  the message "Arrived at ..."            no longer lies on a stop (in run 4 it lay on Bova's Bakery)
+  setting off, the map 262 px higher      the pins move in 5 frames (48 to 144 ms) at the same zoom; nothing jumps
+  the first load                          the map fades in over its ground from about 1.3 s, with Google's name in its place. The small
+                                          credits line is gone for half a second while Google's own font loads: that's Google's.
+  "Walk to Modern Pastry"                 the raster map cuts to the closer zoom, and that stop, to the south, stands at the sheet's edge
+                                          until you walk. It always did; left.
+Run 8, 24 December: a computer's width
+  Google's name                           beside the panel (437 to 503 px from the left), the credits at the right; never covered
+  9 walks opened                          no stop under anything, no name on a pin or on another name; the turns lie on no stop
+  Start walk, "I'm here", arriving        ask the map for nothing
+  a new stop in the walk being changed    the line goes there with the camera (41 to 392 ms)
+  saving it                               the full line runs over the dashes, and no pin moves
+  a suggested walk                        its line runs out as the camera goes to it (87 to 589 ms)
+  walking on                              the map follows in 71 of 184 frames, none over 26 ms apart
+  the keepsake's copy                     56 of its 60 points on Google's line, half of them within 0.75 px of its middle, none more than
+                                          2 off; the other 4 are where the line runs behind the panel
+  Seen in a picture and looked into: one walk's line (Library and Lit Crawl) runs a little behind the panel, because a walk is framed by
+  its stops. Counted on the stand-in over 54 walks at four sizes: this one at 1280x800 (8% of its line), one other at 390x844 (2%).
+  Left. The count found two real faults: a walk its link opens, too wide for the closest view the list allows, was cut off (3 of 216:
+  on the smallest phone two of its four stops were off the screen; live too, by the code), and one stop's pin was cut at the right
+  edge (1 of 216, ours since 23 December). Both mended with tests. Now none of the 216 has a stop off the screen or under anything.
+
+What none of this says: how it is on a phone, outdoors, on a slow connection, or on a battery.
+

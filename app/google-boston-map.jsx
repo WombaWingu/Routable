@@ -71,9 +71,11 @@ function nearDowntown(walk) {
 }
 
 const WIDE = { top: 100, left: 450, right: 80, bottom: 112 }; // a wide screen's margins: right of the list, and above the tabs at the map's foot
-function fitWalks({ map, maps }, walks) {
+function fitWalks(context, walks) {
+  const { map, maps } = context;
   let visible = walks.filter(walk => walk?.path?.length);
   if (!visible.length || cardBeside()) return; // beside a place's card the map is yours
+  context.near?.remove();
   let browsing = false;
   if (visible.length > 3) {
     const core = visible.filter(nearDowntown);
@@ -91,9 +93,10 @@ function fitWalks({ map, maps }, walks) {
   const wide = map.getDiv().clientWidth >= 900;
   map.fitBounds(bounds, wide ? WIDE
     : visible.length > 1 ? { top: 120, left: 40, right: 70, bottom: bottomInset(map, 120) } : phonePadding(map, points));
-  // On a phone downtown is wider than the screen (MIT to East Boston): stay at city level, centered on it. A map that hasn't drawn yet can't say its zoom.
+  // On a phone downtown is wider than the screen (MIT to East Boston): stay at city level, centered on it. A map that hasn't drawn yet can't say
+  // its zoom, so once more when it has; unless another view was asked for meanwhile: the walk a link opens may need to be seen from further off.
   const near = () => { if (map.getZoom() < BROWSE_MIN_ZOOM) map.setZoom(BROWSE_MIN_ZOOM); };
-  if (browsing) { near(); maps.event.addListenerOnce(map, "idle", near); }
+  if (browsing) { near(); context.near = maps.event.addListenerOnce(map, "idle", near); }
 }
 
 // How much of the map the bottom sheet covers (phones: the Explore sheet sits over a full-height map), so framing keeps
@@ -156,9 +159,10 @@ function phonePadding(map, points) {
 // Beside the list: below the turns as well. A phone on its side is as wide and hardly high: at least 100 px are left for the points.
 const widePadding = map => ({ ...WIDE, top: Math.max(WIDE.top, Math.min(bannerInset(map, TURNS_FOOT), map.getDiv().clientHeight - WIDE.bottom - 100)) });
 
-function fitPoints({ map, maps }, points, padding) {
-  const edge = cardEdge(map);
+function fitPoints(context, points, padding) {
+  const { map, maps } = context, edge = cardEdge(map);
   if (!points.length || edge != null && points.length > 1) return; // beside a place's card the map is yours
+  context.near?.remove(); // the list's own rule, above
   if (edge != null) { // the place it's about: at once, in the middle of what the card leaves
     map.moveCamera(aimed(zoomAt({ center: points[0], zoom: 16 }, 0, 0, 0, 0, (edge + 12 - map.getDiv().clientHeight) / 2)));
     return;
