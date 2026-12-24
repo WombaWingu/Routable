@@ -16,9 +16,57 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 102.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 103.**
 
 ## Operations
+
+### Op 102 · 2026-12-23 · What you take back and give again stays, for signed-in people
+
+**Found by** the session doing the motion work, reading the code: a signed-in person's heart is lost if they take it back and give it again. **Seen here** on the live page's code with a made-up account: the third tap's heart goes out by itself after 1.6 seconds, is off after a reload, and so is every later try. It's wider than hearts: a day for a walk, a friend's walk you kept, and "Not for me" once you've shown hidden walks again. In the app since 18 December. Guests aren't affected. How many people met it isn't known: people's own rows weren't looked at for this.
+
+**Cause:** what you take back is kept in a list, so that another phone can't bring it back. The account's list and this phone's were joined at every save, so an entry never left the account's, and whatever is on it goes out of your profile.
+
+**Now** each of these things carries when it was last given or taken back (`turnedAt` in `lib/profile-sync.mjs`), and whichever came last wins. What people took back before this has no time and counts as the older one, so giving it again works for them too. What you made yourself (a walk, an event, a list) can't be given again, so a delete is still final. **Rejected:** letting a heart win whenever one side has it, because a phone that hasn't heard yet would bring back what you deleted; and waiting for the sync release, which has the server's own order, because that needs a new backup and its own yes.
+
+**A second one, same cause:** a walk you finish on the day you planned it for left the phone's days, but the account gave the day back, so Me said "Today" until midnight. That a day is done isn't saved any more. The app works it out from the walks you've finished (`stillPlanned` in `lib/walk-days.mjs`) and gives every screen only the days still ahead. A day you picked for later stays, and so does today if you pick it again after the walk.
+
+**It took four versions, with an independent review after each of the first three.**
+
+- `bf44927` gave only taking back a time. A heart given for the *first* time, on a phone that hadn't heard of the other one's take-back, went out once more.
+- `60feeb0` gave giving a time too, but the finish still marked the day as taken back. Finished on a phone that hadn't heard of the day, the walk stayed planned. A day picked for next week went when the walk was finished elsewhere. And a day picked again would have gone after a return to the live version.
+- `4a00267` stopped saving that at all. Also, of two days for one walk the one picked last now wins on a phone whose clock is behind. But "Download my walks" was given the screens' list, so the days you've walked were missing from it.
+- `b5f56c2` gives the download what's saved. And a walk's page stops saying "Planned for a day" once that day has passed, which the live app does too.
+
+From the same reviews: somebody with nothing but hidden walks never had them saved, and switching item saving off again lost what was given again meanwhile, or refused by the account.
+
+**What this can't reach:**
+
+- A page that's still open on an older version. Until it's reloaded, each time it syncs it can take out something you gave again, and something you took back can return.
+- Phones whose clocks disagree by more than the time between a walk and picking its day: today can show too long, or not show again, until midnight.
+- Delete a walk you did today, and the day you'd picked for it shows again until midnight.
+- Item saving switched on and off again: what one browser deleted shows again on the others until that browser has opened too. It's in the notes for that release.
+- As before: a heart given right after "Delete my walk history", on a phone that hadn't heard of it, goes with the rest.
+
+**Along the way:** the check planned for after the sync release would have named everyone who ranked a walk as wrongly moved (`import-check.sql` didn't know `rankedAt`). The made-up database for the browser tests refused the app's second save of a profile, where the real one takes it.
+
+**Seen, not mended** (both told by the motion session, both live):
+
+- As a guest with the app open in two tabs, the older tab's next save wipes what the newer one kept. Op 48 knew it for a delete. Tried now: a walk finished in the newer tab is gone for good after a heart in the older one. The sync release cures it; reading in what the other tab saved, with the same merge as for an account, would cure it sooner.
+- "About 5 min" for a walk with several stops, under "More walks through…" in Your Boston: only the walking between them is counted.
+
+**Checked** (made-up accounts and data, mock Google, nothing live touched), at `b5f56c2` unless it says otherwise:
+
+- Two phones, every order of five taps, saves and lost answers, for each of the four kinds of thing (37,500 orders, on `60feeb0`): both phones and the account end as last left. Before giving had a time, some didn't. The reviewer's 8,000 random orders on three phones, on `4a00267`: the same.
+- Planned days on three phones, 12,000 random orders of picking, clearing, walking and saving: 859 ended wrong on `60feeb0`, none now. Picking and clearing only, with clocks up to two hours off: 147 of 8,000 before, none now. Two new phones beside a page still open on the live version: 2,016 of 12,000 before, 778 now, which is the first limit above.
+- Unit and database tests 1018 of 1018, guard rails 7 of 7. The new ones were seen failing first.
+- The whole browser suite, twice: on `4a00267` 824 passed, 1 failed, 1 skipped; on `b5f56c2` 823 passed, 2 failed, 1 skipped. Three different tests, each failing once because the computer was busy: one measured the welcome screen's colours halfway through its fade, one tapped a button that was still sliding in, one flicked the sheet too slowly. All three passed 6 of 6 when run again. The second one waits for the sheet now (`1da0623`); `feat/motion` has mended the other two. The new tests fail without this.
+- A production build.
+- With `feat/motion` (`1ef3879`) merged in as a trial: no conflicts, 1066 of 1066 unit and database tests. Of the 261 browser tests that both branches touch, 260 passed. The other one looked whether signing out had cleared the browser right after the message, and the app clears it 2 ms later. It waits for that now (`da226e8`), and passed 24 of 24.
+- With item saving on, the browser tests for accounts, finishing and Next up: 21 passed, 2 that don't apply skipped. Earlier, on `60feeb0`, one older test failed once ("signing out in one tab signs the other out"). It isn't from this: repeated 16 times on each, it failed once on the live code and never here. The second tab can hear that the session ended before it can read that someone asked for it, and then says "You've been signed out" where "Signed out" belongs. Not mended.
+
+**Not checked:** a real phone, signing in on the live site, two real devices.
+
+**Privacy:** the account now holds when you last gave or took back each of these, and when you deleted something. It's in the list for the lawyer ([docs/legal](docs/legal/README.md)), in "Download my walks", and goes with "Delete my walk history" and "Delete account". **Cost, database:** nothing changed. **Not deployed:** on `feat/personal`, waiting for a yes. **Undo:** revert `b5f56c2`, `4a00267`, `60feeb0` and `bf44927`, newest first. The version before carries the times along unread (tried), so nothing in people's rows has to change, and no day picked meanwhile is lost. The faults come back with it, so days walked meanwhile show as planned there, as they do now.
 
 ### Op 101 · 2026-12-23 · The list's opening hours are worked out in 1 ms, not 16
 

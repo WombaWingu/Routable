@@ -1,4 +1,5 @@
 import { test, expect, ITEMS, PAGE_NOW, keptHere } from "./test.mjs";
+import { still } from "./frames.mjs";
 import { authKey, fakeSupabase, fakeUser, sessionFor, PROFILE_URL } from "./fake-supabase.mjs";
 // What a person is promised about their walks (docs/architecture/journey-data.md): a walk is kept as far as it went, it's one
 // entry however it ends, and nothing leaves this browser unsaid. Saving as production does it today: one row per account.
@@ -129,6 +130,7 @@ test("starting over, or starting another walk, keeps the interrupted one", async
   await start(page, { stops: 1 });
   await page.reload();
   await expect(button(page, "Resume walk")).toBeVisible();
+  await still(page); // the sheet slides in: tapped on the way, the button is somewhere else by then
   await button(page, "Start over").click();
   await expect(button(page, "I’m here")).toBeVisible();
   await expect.poll(async () => (await walks(page)).map(item => [item.status, item.endReason])).toEqual([["ended_early", "replaced"]]);
@@ -173,7 +175,7 @@ test("signing out with everything saved asks nothing, says where the walks are, 
   await button(page, "Sign out").click();
   await expect(page.getByText("Signed out. Your walks are in your account.")).toBeVisible();
   await shoot(page, "signed-out");
-  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => /profile|walkSession|walkPhotos|finds|synced|kept/.test(key)))).toEqual([]);
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(key => /profile|walkSession|walkPhotos|finds|synced|kept/.test(key)))).toEqual([]); // cleared just after it says so
 });
 
 test("signing out in the middle of a walk keeps it, in the account, as far as it went", async ({ page }) => {
