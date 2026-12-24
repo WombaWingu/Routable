@@ -175,7 +175,7 @@ test("signing out with everything saved asks nothing, says where the walks are, 
   await button(page, "Sign out").click();
   await expect(page.getByText("Signed out. Your walks are in your account.")).toBeVisible();
   await shoot(page, "signed-out");
-  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => /profile|walkSession|walkPhotos|finds|synced|kept/.test(key)))).toEqual([]);
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(key => /profile|walkSession|walkPhotos|finds|synced|kept/.test(key)))).toEqual([]); // cleared just after it says so
 });
 
 test("signing out in the middle of a walk keeps it, in the account, as far as it went", async ({ page }) => {
