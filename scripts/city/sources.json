@@ -1,0 +1,55 @@
+{
+ "made with": "scripts/city/build.py",
+ "from": {
+  "outline.geojson": {
+   "who": "City of Boston",
+   "licence": "PDDL 1.0 (public domain), as data.boston.gov states for it",
+   "url": "https://data.boston.gov/dataset/city-of-boston-outline-boundary-water-excluded",
+   "read": "2026-12-24",
+   "sha256": "c29bcb42e12ca8e6db270404999b08056e1dd8138ac3a12890f21eb2919db212"
+  },
+  "water.geojson": {
+   "who": "City of Boston",
+   "licence": "PDDL 1.0 (public domain), as data.boston.gov states for it",
+   "url": "https://data.boston.gov/dataset/hydrography-polygon",
+   "read": "2026-12-24",
+   "sha256": "e6683891e23b6bedf1b45624526a744d584433408ebb5d4845571c012cb2ce71"
+  },
+  "neighborhoods.geojson": {
+   "who": "City of Boston",
+   "licence": "PDDL 1.0 (public domain), as data.boston.gov states for it",
+   "url": "https://data.boston.gov/dataset/bpda-neighborhood-boundaries",
+   "read": "2026-12-24",
+   "sha256": "db4228175f77387fa6c7120909d28769bdf179ed5d696e5c76d881137e6def08"
+  },
+  "open-space.geojson": {
+   "who": "City of Boston",
+   "licence": "PDDL 1.0 (public domain), as data.boston.gov states for it",
+   "url": "https://data.boston.gov/dataset/open-space",
+   "read": "2026-12-24",
+   "sha256": "eb689b92bb5577c1d5dacb820fc9a50823ec298a79408c27596bdb834e7bfec1"
+  },
+  "streets.geojson": {
+   "who": "City of Boston",
+   "licence": "PDDL 1.0 (public domain), as data.boston.gov states for it",
+   "url": "https://data.boston.gov/dataset/boston-street-segments-sam-system",
+   "read": "2026-12-24",
+   "sha256": "ec40eb619b44b6251fec93607a8046214345e6644eca8192eb483514e235d3c0"
+  },
+  "lib/boston-shape.mjs": {
+   "who": "ontheway, drawn by hand",
+   "what": "OCEAN, the sea off Winthrop and Revere Beach",
+   "sha256": "027e910d24cac53dc11a25cddd182229b994e7709baad9256da2c72ebade76d3"
+  }
+ },
+ "files": {
+  "middle.json": {
+   "sha256": "ae6baf9419aebd82666a2de14465c5f94d4484b809fe8c82c69082971100990c",
+   "bytes": 70430
+  },
+  "outer.json": {
+   "sha256": "765ab7fbe140af342c633180b78adc54b84b97655375bd4ddee9ce708b1ab58a",
+   "bytes": 67160
+  }
+ }
+}
