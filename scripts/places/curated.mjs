@@ -4,7 +4,7 @@
 // A stop's lat, lng, point and the walk's route came from Google: they're never read here, not even to choose between two
 // places or to check an answer (docs/architecture/places.md, rule 2). What's ambiguous stays unresolved, for a person.
 import { addressKey, describes, plain, sameName, sameNameAlone } from "./names.mjs";
-import { metres } from "./geo.mjs";
+import { metres, toLines } from "./geo.mjs";
 
 /** The stops of our walks as the place list may know them: id, name, the research's words for where, and which walks. Nothing else is read. */
 export function stopsOf(routes) {
@@ -56,7 +56,17 @@ const isChoice = name => { const all = plain(name).match(/[a-z0-9]+/g) ?? []; re
  * Two names are the same place only when what's left of them, once the words that say where or what are gone, is the same,
  * give or take one word ("Giacomo's" and "Giacomos Boston North End"; never "Old North Church" and "Old North Illuminated").
  */
-export function resolveStops(stops, { overture, city, addresses, streets, categoryOf = () => null }) {
+export function resolveStops(stops, sources) {
+  const lines = sources.streetLines ?? new Map(), named = name => lines.get(plain(name).replace(/\bstreet$/, "st").replace(/\bavenue$/, "ave")) ?? [];
+  // Where the walk's own words put a stop, when they name a street but no number ("Fort Point Channel, Congress St"): an answer more
+  // than 250 m from that street is somewhere else, and stays unresolved.
+  return resolveEach(stops, sources).map(r => {
+    const street = r.at && r.by !== "street" && readQuery(r.queries[0] ?? "").area, near = street && STREETY.test(street) ? named(street) : []; // a bridge carries its avenue under another name
+    const off = near.length ? Math.round(toLines(r.at, near)) : 0;
+    return off > 250 ? { ...r, at: null, key: null, by: null, unresolved: `${off} m from ${street}, where the walk's own words put it: ${r.evidence.join("; ")} is somewhere else` } : r;
+  });
+}
+function resolveEach(stops, { overture, city, addresses, streets, categoryOf = () => null }) {
   const index = (rows, street) => { const map = new Map(); for (const row of rows) { const key = addressKey(street(row)); if (key) map.set(key, [...(map.get(key) ?? []), row]); } return map; };
   const samAt = index(addresses.map(row => ({ full_address: row.full_address, at: [+row.POINT_Y, +row.POINT_X], hood: plain(row.mailing_neighborhood) })), row => row.full_address);
   const ovAt = index(overture, row => row.street), cityAt = index(city.filter(row => row.street), row => row.street);
@@ -76,6 +86,8 @@ export function resolveStops(stops, { overture, city, addresses, streets, catego
       const layer = LAYERS.find(l => hits.some(row => row.layer === l)), mine = hits.filter(row => row.layer === layer);
       if (!pointsAgree(mine.map(row => row.at), 150)) return out(`the city has more than one ${name}: ${mine.map(row => row.name).join(", ")}`);
       const one = sortKeys(mine)[0];
+      // a strip (a harborwalk, a mall along an avenue): long and narrow, so its middle is no more the stop than any other point of it
+      if (one.span > 400 && one.width < 40 && !q.street) return out(`the city's ${one.name} is a strip ${one.span} m long and about ${one.width} m wide: no one point of it is the stop`);
       return found(one.at, one.layer, one.key, [`the city's ${one.layer}: ${one.name}`]);
     }
     // 2. a street address: the city's point for it, and the place of that name there
