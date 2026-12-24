@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 24 December 2026 (Op 104: the motion work is live, with Op 101 to 103 and the mends for thirteen of the faults that were listed here). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 24 December 2026 (Op 104: the motion work is live, with Op 101 to 103 and the mends for thirteen of the faults that were listed here. The moment for a new neighborhood is built since, and not live). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -25,7 +25,7 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | `feat/foundation` | Op 87 and the notes about its release | Finished, all of it in `feat/convergence` |
 | **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Live since 23 Dec, 00:52 UTC, and part of `main` (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
-| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live: it is `main`,** since 24 Dec, 16:44 UTC (Op 104), except the notes about that release. All of the approved plan but the one-time moment for a new neighborhood ([report](docs/reviews/2026-12-24-motion-report.md)). Four independent reviews. Seen on the live site with Google's real map from this Mac, in Apple's iPhone simulator, and on the founder's iPhone, where it works well in their word (24 Dec). **Next:** the founder's look at the prototype for that moment, and an Android phone. **New work starts from here** |
+| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live: it is `main`,** since 24 Dec, 16:44 UTC (Op 104): all of the approved plan but its last piece ([report](docs/reviews/2026-12-24-motion-report.md)). **Not live yet:** that piece, the one-time moment for a new neighborhood, and with it a map in Me whose pictures no longer stand on your walks; and notes. Four independent reviews. Seen on the live site with Google's real map from this Mac, in Apple's iPhone simulator, and on the founder's iPhone, where it works well in their word (24 Dec). **Next:** its release (a yes), and an Android phone. **New work starts from here** |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
 | `feat/p0-sync`, `fix/settings-closes`, `feat/hardening`, `feat/journey-replay`, `fix/late-deletes`, `hotfix/common-hours` | Nothing that isn't in `feat/foundation` | Finished |
 | `compass`, `feat/lobbies` | Early versions, two commits each, replaced since | Old. Delete only on the founder's word |
@@ -93,7 +93,7 @@ Mended by the release of 23 Dec: the unexplained Welcome in a full browser, the 
 
 Each touches production, real people or money, so each needs a yes. **All sixteen, with costs, steps, checks and the way back: [what only you can decide](docs/memos/2026-12-22-founder-decisions.md).** The order we suggest:
 
-1. **Now, free:** ~~a backup we know we can restore~~ (done 22 Dec); a real walk with the live app; an address people can write to; a look at the prototype for a new neighborhood's moment.
+1. **Now, free:** ~~a backup we know we can restore~~ (done 22 Dec); a real walk with the live app; an address people can write to.
 2. **Then, one at a time:** ~~publish the candidate with its new switches off~~ (done 22 Dec); ~~the recommender~~ (on since 22 Dec); the sync release; the limits on places and "Walked by". The founder has read the recommender's facts for the 38 places people will see most.
 3. **Before the first outside tester:** the paid database plan with leaked-password protection ($25 a month); the words testers agree to; a second moderator; Google's budget and daily limits; the two old pictures.
 4. **After the first week:** walk photos in the account; usage data; a separate project for tests.

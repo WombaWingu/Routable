@@ -79,7 +79,7 @@ import { takesMore } from "../lib/sign-out.mjs";
 import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
 import { excursionSession } from "../lib/log-excursion.mjs";
 import { deleteWalkHistory, exportHistory, guestOwner, hasHistory, walkSource, withTombstone } from "../lib/profile-sync.mjs";
-import { COMPANY, keepEdit, ownKey } from "../lib/own-storage.mjs";
+import { COMPANY, keepEdit, keepUnseen, ownKey } from "../lib/own-storage.mjs";
 import { removeShots, useSaved } from "./use-saved";
 import { ClaimStep } from "./claim-step";
 import { newAreas, routablePicks, walkedAreas, walksFromHere } from "../lib/your-boston.mjs";
@@ -1429,6 +1429,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }
   const newOnMap = record => {
     const earlier = profile.completions.filter(item => item.id !== record.id);
+    // For Me, which sets them down once. This walk counts as earlier here, as far as it went before you took it up again.
+    const unseen = newAreas(record, profile.completions, allWalks);
+    if (unseen.length) keepUnseen(unseen, record.id);
     return milestoneFor({ count: earlier.length + 1, added: newAreas(record, earlier, allWalks) });
   };
   // An ended or interrupted walk makes way (another starts, this one starts over, or you sign out): never dropped unseen.

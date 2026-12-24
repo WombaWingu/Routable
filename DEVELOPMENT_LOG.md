@@ -16,9 +16,20 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. The motion work kept its "Op (feat/motion …)" names; Op 104 released it. **Next free: 105.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. The motion work kept its "Op (feat/motion …)" names; Op 104 released it. **Next free: 105.** (M14, after that release, is still on `feat/motion`.)
 
 ## Operations
+
+### Op (feat/motion, M14) · 2026-12-24 · A neighborhood's first time on your map
+
+**The founder said "Build it"** after looking at the prototype. The last piece of the approved motion plan; on this Mac only.
+
+**What it does.** The first time you've walked in a neighborhood, "See your Boston" (or Me, whenever you open it next) draws the walk that took you there, 900 ms from its first stop, and sets the neighborhood's picture down beside it as the line ends. Two new ones in one walk come together. Once: not at the next visit, not after a reload, not on another phone, and leaving early is no reason to play it again. With Less motion the line is there and the picture fades in. A screen reader hears "Back Bay is new on your map."
+
+**Found while building:**
+- **Your Boston hid most of what you'd walked.** With four or more neighborhoods the pictures stood on their places and covered 58 to 74% of the newest walk and 62 to 70% of the older ones (480 made-up histories of the app's own walks). The moment would have played under them. Each picture now takes the nearest spot where it hides no walk, on its own side of its neighbors: 0% of the newest, 0 to 7% of the older ones. This changes everybody's map in Me, not only the moment. The largest one (16 neighborhoods, 65 walks) takes 3 to 6 ms to work out; laid out point by point it took 45.
+- **On an iPhone the tabs lay over the spot** where Back Bay came down (seen in the simulator). The page now moves there before the first frame, only if it must, and never so that a heading is cut in half at the top.
+- **Played, it could have played again** when Less motion is switched off while Me is open. It leaves nothing behind now.
 
 ### Op 104 · 2026-12-24 · The motion work is published, with Op 101 to 103
 

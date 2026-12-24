@@ -21,6 +21,7 @@
 | Friends, blocks | Account | The database | Remove, unblock | No | Yes |
 | Shared walks, who sees them, comments | Account | The database | Stop sharing, remove | No; words you wrote wait in the browser | Yes |
 | A walk planned with friends, its conversation | Account (`lobbies`, versioned) | The database; a stale edit is refused and merged | Its owner | No; a change and half a message wait in the browser | Yes |
+| Which neighborhoods Me hasn't set down on your map yet: their names, and the finish that got there first | Browser only (`routable.unseenAreas.v1`, per account) | This browser | Opening Me; Delete my walk history; signing out | Works | No, on purpose: it plays on the phone you walked with |
 | Theme, motion, buzz, recent searches, who you walk with | Browser only | This browser | Clearing site data | Works | No |
 
 A guest has the browser half. Starting, saving and logging also write under a random guest id in the account tables, with no name or email.

@@ -104,7 +104,9 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   Why: the eye follows the object, so nobody has to work out where they are.
 - **A heart fills where it stands: no pop, no burst. The walk turning rose on the map is the reward.** A screen reader hears where to find it again. Only the first walk someone ever saves shows them where it went: its line comes off the map and lands, small, in a row of the walk's bar with the same words, for four seconds. Once a person, not once a phone.
   Why: people save many walks in a row, and a small firework is fun twice. The colour on the map is still there tomorrow.
-- **Me stands still. A map of all you've walked that draws itself at every visit makes a new neighborhood look like any Tuesday.**
+- **Me stands still, but for one moment: the first time you've walked in a neighborhood, the walk that took you there draws itself on your map, and the neighborhood's picture is set down beside it. Once, on the phone you walked with.** The page has the spot in sight before anything moves, and nothing else on it does.
+  Why: a map of all you've walked that drew itself at every visit made a new neighborhood look like any Tuesday.
+  <!-- 2026-12-24: "Build it", after the prototype -->
 - **A finish is saved before anything moves.** The walk is written first, in the same tap; the card, the drawing and the shared-route count come after. A second tap finds nothing left to finish.
 - **The finish page comes up whole, and one thing on it plays, once: the walk draws itself in `--dur-moment`, and each stop lights as the line touches it.** Only the stops you were at are lit. The words are there from the first frame, and nothing waits for the line. Picking a favorite stop changes only that place on the page: the list gives way to the stop's picture where it stood, and what's below closes up.
   Why: it used to come in three layers for 1.3 seconds, with the stops lighting on a beat of their own, up to a third of a second after the line had passed.
@@ -179,7 +181,8 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
 - **Me is a journal of the city, not an account page. The drawn city map comes first (`app/your-map.jsx`), then neighborhoods, photographs, journeys, what's next. Anything about the account, data or appearance is in Settings.**
   Why: the page has to be worth opening when nothing needs managing (experience brief, 2026-12-20).
 - **The map shows only what was walked: a neighborhood's picture appears once a stop reached there is on record, a skipped stop's doesn't, and planned walks sit under "Saved and next". Blank paper is just the city: never a gap, a count left, a lock or a grey silhouette.**
-- **A picture may step aside for its neighbors, but stays on its own side of town, with a line back to its place (`settle` in `lib/your-map.mjs`). Past nine, the names move to the row under the map.**
+- **The pictures stand beside the walks, never on the one you've just come from: each as near its place as it can, on its own side of its neighbors, with a line back to it (`beside` in `lib/your-map.mjs`). Past nine, the names move to the row under the map.**
+  Why: standing on their places, they hid two thirds of what you'd walked as soon as there were four of them.
 - **The coast, river, parks and streets are hand-drawn from real coordinates (`lib/boston-shape.mjs`). Check a change against map tiles before keeping it. It's a drawing: no Google call, no tiles, and never used to find the way.**
 - **Me is private. What someone else sees of a person is built from their shares alone, never from this page.**
 - **A page over a page is a `PageSheet`, or `useLayer` for anything else: one Back closes one layer, and focus returns to what opened it.**
