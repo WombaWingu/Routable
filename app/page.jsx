@@ -1184,7 +1184,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       setFollowing(false);
       return;
     }
-    setLocationStatus("Finding your location…");
+    setLocationStatus("");
     const stop = watchUserLocation(navigator.geolocation, {
       onLocation: (nextLocation, nextAccuracy, nextMotion) => {
         setLocation(nextLocation);
@@ -1223,10 +1223,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
 
   // Location messages ("Allow location access…") get out of the way after a few seconds.
   useEffect(() => {
-    if (!locationStatus || locationStatus === "Finding your location…") return;
+    if (!locationStatus) return;
     const timer = setTimeout(() => setLocationStatus(""), locationRetryable(locationStatus) ? 10000 : 6000); // a Retry gets longer to reach
     return () => clearTimeout(timer);
   }, [locationStatus]);
+  // Said from the step on that starts looking for you: that step's view of the map counts it (map-math.js, messageTop).
+  const locationNote = locationStatus || (trackLocation && !location && !locationLost ? "Finding your location…" : "");
 
   const sheet = useRef(null);
   // Phones scroll the page to move the sheet; on desktop the sheet scrolls by itself.
@@ -1321,7 +1323,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     liftedFor.current = { view, underCard };
     if (!underCard && curtain.current?.opens) dropCurtain();
     lift(was.view === view && was.underCard !== underCard && !curtain.current && !swiped()); // only a card that comes or goes takes them along
-  }, [view, underCard, locationStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view, underCard, locationNote]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let frame = 0;
     const next = () => { frame ||= requestAnimationFrame(() => { frame = 0; lift(); }); }, onScroll = () => { if (peekMark.current?.offsetParent) next(); }, now = () => lift();
@@ -2688,7 +2690,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         marked={selectedPlace ?? markedPlace} anchors={anchors}
         stopNow={stopNow} doneStops={doneStops} skippedStops={step != null ? skipped : finishRecord?.skipped ?? NONE} popularIds={popularIds} favoriteIds={favoriteIds} completedIds={completedIds} screenPath={screenPath}
         onPlaceClick={openPlace} directions={directionsMap} justMade={view === "detail" ? justMade : null}
-        following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" || hushed ? "" : locationStatus} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
+        following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" || hushed ? "" : locationNote} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
       {view === "edit" && mapPicking && <div className="map-pick-note" role="status">

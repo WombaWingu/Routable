@@ -22,6 +22,22 @@ import { crossPicture, DUR, leave, move, reducedMotion, restsAt } from "./motion
 // Google's logo and "Map data" line, drawn by its SDK on the map's bottom edge. app/page.jsx keeps them above the sheet.
 export const GOOGLE_CREDITS = '.gm-style .gm-style-cc, .gm-style a[href*="maps.google.com/maps"]';
 export const MAP_DRAWN = "routable-map-drawn";
+/** The map runs under the sheet and lifts Google's name and credits to stay visible. They come a moment after the first tiles; should they
+ *  not, Google has changed its markup, and nothing may be covered (styles.css). Returns how to stop waiting. */
+function awaitCredits(panel) {
+  let late = 0;
+  const look = () => {
+    if (!GOOGLE_CREDITS.split(", ").every(one => panel.querySelector(one))) return;
+    stop();
+    delete panel.dataset.credits;
+    window.dispatchEvent(new Event(MAP_DRAWN));
+  };
+  const coming = new MutationObserver(look), stop = () => { coming.disconnect(); clearTimeout(late); };
+  coming.observe(panel, { childList: true, subtree: true });
+  late = setTimeout(() => { panel.dataset.credits = "unknown"; }, 5000);
+  look();
+  return stop;
+}
 
 // Most places and park names on screen at once, at zoom 15 / 16 / 17+, whatever the screen size (a phone's screen
 // size usually allows fewer: about 10 / 15 / 24 places and 4 / 5 / 9 park names).
@@ -75,8 +91,9 @@ function fitWalks({ map, maps }, walks) {
   const wide = map.getDiv().clientWidth >= 900;
   map.fitBounds(bounds, wide ? WIDE
     : visible.length > 1 ? { top: 120, left: 40, right: 70, bottom: bottomInset(map, 120) } : phonePadding(map, points));
-  // On a phone downtown is wider than the screen (MIT to East Boston): stay at city level, centered on it.
-  if (browsing) maps.event.addListenerOnce(map, "idle", () => { if (map.getZoom() < BROWSE_MIN_ZOOM) map.setZoom(BROWSE_MIN_ZOOM); });
+  // On a phone downtown is wider than the screen (MIT to East Boston): stay at city level, centered on it. A map that hasn't drawn yet can't say its zoom.
+  const near = () => { if (map.getZoom() < BROWSE_MIN_ZOOM) map.setZoom(BROWSE_MIN_ZOOM); };
+  if (browsing) { near(); maps.event.addListenerOnce(map, "idle", near); }
 }
 
 // How much of the map the bottom sheet covers (phones: the Explore sheet sits over a full-height map), so framing keeps
@@ -136,6 +153,9 @@ function phonePadding(map, points) {
   return { top, bottom, ...sideMargins(points, { width, height, top, bottom }, sheetInset(map) + buttons) };
 }
 
+// Beside the list: below the turns as well. A phone on its side is as wide and hardly high: at least 100 px are left for the points.
+const widePadding = map => ({ ...WIDE, top: Math.max(WIDE.top, Math.min(bannerInset(map, TURNS_FOOT), map.getDiv().clientHeight - WIDE.bottom - 100)) });
+
 function fitPoints({ map, maps }, points, padding) {
   const edge = cardEdge(map);
   if (!points.length || edge != null && points.length > 1) return; // beside a place's card the map is yours
@@ -154,7 +174,7 @@ function fitPoints({ map, maps }, points, padding) {
   const wide = map.getDiv().clientWidth >= 900;
   // Never fit closer than street level: past zoom 17 the map fills with house numbers you can't read while walking.
   map.setOptions({ maxZoom: 17 });
-  map.fitBounds(bounds, padding ?? (wide ? WIDE : phonePadding(map, points)));
+  map.fitBounds(bounds, padding ?? (wide ? widePadding(map) : phonePadding(map, points)));
   maps.event.addListenerOnce(map, "idle", () => map.setOptions({ maxZoom: 20 })); // pinch-zoom stays free
 }
 
@@ -445,14 +465,14 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       const left = panel ? Math.max(0, Math.round(panel.right - div.getBoundingClientRect().left)) : 0;
       return { width, height, top: bannerInset(map), left: Math.min(left, width - 200) };
     },
-    fit: points => context && fitPoints(context, points),
+    fit: points => context && ask(() => fitPoints(context, points)),
   });
   const cameraOwned = camera.owned;
 
   const [tilesLoaded, setTilesLoaded] = useState(false); // until then the canvas shimmers instead of sitting flat grey
   useEffect(() => {
     let disposed = false;
-    let poiClickListener, zoomListener;
+    let poiClickListener, zoomListener, forgetCredits;
     // Key and API details go to the console; the walker gets plain words and, where the page supports it, a fallback map.
     const fail = detail => {
       console.warn(`Google Maps unavailable: ${detail}`);
@@ -492,10 +512,9 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       maps.event.addListenerOnce(map, "tilesloaded", () => {
         if (disposed) return;
         setTilesLoaded(true);
-        // the map runs under the sheet's corners and lifts these to stay visible; if Google changed its markup, don't
-        const panel = map.getDiv().closest(".map-panel");
-        if (panel && !panel.querySelector(GOOGLE_CREDITS)) panel.dataset.credits = "unknown";
         window.dispatchEvent(new Event(MAP_DRAWN));
+        const panel = map.getDiv().closest(".map-panel");
+        if (panel) forgetCredits = awaitCredits(panel);
       });
       setContext({ map, maps, HtmlMarker: htmlMarkerClass(maps) });
     }).catch(() => {
@@ -504,13 +523,14 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
 
     return () => {
       disposed = true;
+      forgetCredits?.();
       poiClickListener?.remove();
       zoomListener?.remove();
       window.removeEventListener("routable-google-auth-failure", handleAuthFailure);
     };
   }, []);
 
-  // The map area changes size when the sheet's resting height changes (e.g. opening a walk): frame the walks again.
+  // The map gets another height as the sheet does (a walk opened, changed, set off on): what it shows is framed anew.
   const walksRef = useRef(walks);
   walksRef.current = walks;
   const focusRef = useRef(focusPath); // during a walk the frame is the stretch or the stop, not every walk
@@ -518,26 +538,46 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const pickingRef = useRef(picking), focusOfRef = useRef(focusOf);
   pickingRef.current = picking;
   focusOfRef.current = focusOf;
-  useEffect(() => {
+  function reframe() {
+    if (cameraOwned.current || pickingRef.current || focusOfRef.current === "plan") return; // the walking camera re-aims itself; picking a place, or with places to plan around, you look around
+    if (focusRef.current?.length) ask(() => fitPoints(context, focusRef.current)); // a walk's stretch or stop keeps its frame
+    else if (!putBack.current) ask(() => fitWalks(context, walksRef.current));
+  }
+  // Google centers what it shows in the new box at once, so all of it would jump by half the change: the camera goes along, and nothing moves.
+  // But Google glides to a view from what it drew last, as if the camera hadn't gone along. So a view asked for in the same step waits until
+  // that has been drawn (below, after everyone who asks for one). The last one counts: each step has one view.
+  const high = useRef(0), wish = useRef(null), under = useRef(false);
+  useLayoutEffect(() => {
+    const was = high.current;
+    high.current = container.current.clientHeight;
+    under.current = document.documentElement.classList.contains("profile-open"); // a page lay over the map until this step, or still does
+    if (!context || !was || was === high.current) return;
+    context.map.moveCamera(aimed(zoomAt(viewOf(context.map), 0, 0, 0, 0, (was - high.current) / 2)));
+    wish.current = reframe;
+  });
+  /** Asks Google for a view. Where nobody sees the map go (a page or the pulled-up sheet is only just leaving it), and with Less motion, it's there at once. */
+  function ask(view) {
+    const { map } = context, box = map.getDiv().getBoundingClientRect(), sheet = document.querySelector(".bottom-sheet")?.getBoundingClientRect().top;
+    const unseen = map.getDiv().closest(".map-panel") && (under.current || box.width < 900 && sheet < box.top + box.height / 4); // the walk logger's map is on such a page itself
+    const atOnce = unseen || reducedMotion();
+    if (wish.current && !atOnce) { wish.current = view; return; }
+    wish.current = null;
+    view();
+    if (atOnce) map.moveCamera(aimed(viewOf(map)));
+  }
+  useEffect(() => { // heights no step of ours brought: the window's own
     if (!context || typeof ResizeObserver === "undefined") return;
-    let lastHeight = container.current.clientHeight;
     let timer;
     const observer = new ResizeObserver(() => {
       const height = container.current?.clientHeight ?? 0;
-      if (Math.abs(height - lastHeight) < 4) return;
-      lastHeight = height;
-      // give Google a moment to pick up the new size first, or it frames for the old one
+      if (Math.abs(height - high.current) < 4) return;
+      high.current = height;
       clearTimeout(timer);
-      // a walk's stretch or stop keeps its frame when the card under the map grows, shrinks or is dragged down
-      timer = setTimeout(() => {
-        if (cameraOwned.current || pickingRef.current || focusOfRef.current === "plan") return; // the walking camera re-aims itself; picking a place, or with places to plan around, you look around
-        if (focusRef.current?.length) fitPoints(context, focusRef.current);
-        else if (!putBack.current) fitWalks(context, walksRef.current);
-      }, 150);
+      timer = setTimeout(reframe, 150);
     });
     observer.observe(container.current);
     return () => { observer.disconnect(); clearTimeout(timer); };
-  }, [context]);
+  }, [context]); // eslint-disable-line react-hooks/exhaustive-deps -- it only asks refs
 
   // Exploring: our own place markers instead of Google's icons (or Google's if ours can't load). With a walk open: no place
   // icons at all, so only its stops show, unless you're picking a place for it.
@@ -967,10 +1007,10 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   // Done choosing filters, and none of the walks left can be seen: one move brings them in.
   useEffect(() => {
     if (!context || !listShown) return;
-    const look = () => { if (framed.current.length && !anySeen(context, framed.current)) fitWalks(context, framed.current); };
+    const look = () => { if (framed.current.length && !anySeen(context, framed.current)) ask(() => fitWalks(context, framed.current)); };
     window.addEventListener(FILTERS_DONE, look);
     return () => window.removeEventListener(FILTERS_DONE, look);
-  }, [context, listShown]);
+  }, [context, listShown]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!context) return;
     const { map } = context;
@@ -1001,13 +1041,13 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       // for as long as it shows one of the walks; with places to plan around it goes to those (the focus, below), not to the walks from there.
       // The walk you're changing has a rule of its own (below)
     } else if (cameBack && browseView.current) {
-      map.setCenter(browseView.current.center);
-      map.setZoom(browseView.current.zoom);
+      wish.current = null;
+      map.moveCamera(browseView.current); // at once: it's the map you left
       putBack.current = true;
     } else {
       putBack.current = false;
       if (listShown && walks.length) { browseView.current = null; settled.current = true; } // the list shows other walks, and the kept view isn't theirs
-      fitWalks(context, walks);
+      ask(() => fitWalks(context, walks));
     }
     previousActiveWalk.current = activeWalkId;
   }, [context, walks, activeWalkId, underWay, popularIds, favoriteIds, completedIds, palette]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1017,8 +1057,8 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     if (!context || !draft || picking) return;
     const was = looked.current;
     looked.current = draft;
-    if (framesDraft(was, draft, point => stillClear(context, [point]))) fitPoints(context, draft.path);
-  }, [context, draft, picking]);
+    if (framesDraft(was, draft, point => stillClear(context, [point]))) ask(() => fitPoints(context, draft.path));
+  }, [context, draft, picking]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // In-app directions: dotted walking legs, solid bike and car legs, rides in their line's color, you and the destination.
   useEffect(() => {
@@ -1074,14 +1114,14 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     return () => { for (const line of overlays) line.setMap(null); };
   }, [context, legSegments, palette]);
 
-  // During a walk: frame the turn-by-turn step you're on, once (the resize observer above keeps it framed as the map changes).
+  // During a walk: frame the turn-by-turn step you're on, once (reframe, above, keeps it framed as the map changes).
   // After that the map moves only if something now covers part of it: its directions have come, the turns have grown taller.
   const framedFor = useRef(null);
   useEffect(() => {
     if (!context || !focusPath?.length || picking || cameraOwned.current) return;
-    const again = () => { if (!cameraOwned.current && walkCard.edge >= walkCard.low && !stillClear(context, focusPath)) fitPoints(context, focusPath); };
+    const frame = () => ask(() => fitPoints(context, focusPath)), again = () => { if (!cameraOwned.current && walkCard.edge >= walkCard.low && !stillClear(context, focusPath)) frame(); };
     // the same stretch, whose directions have come; or, on the list, places you may be looking at already, close enough to see where they are
-    if (focusOf === "plan" ? context.map.getZoom() >= PLACES_MIN_ZOOM : focusOf && focusOf === framedFor.current) again(); else fitPoints(context, focusPath);
+    if (focusOf === "plan" ? context.map.getZoom() >= PLACES_MIN_ZOOM : focusOf && focusOf === framedFor.current) again(); else frame();
     framedFor.current = focusOf;
     const turns = focusOf && document.querySelector(TURNS);
     if (!turns || typeof ResizeObserver === "undefined") return;
@@ -1096,15 +1136,15 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     if (!context || !directions || cameraOwned.current) return;
     if (directions.excursionLegs) {
       const points = directions.excursionLegs.flatMap(leg => [...leg.path, leg.destination]);
-      fitPoints(context, points, 44);
+      ask(() => fitPoints(context, points, 44));
       return;
     }
     const segment = directions.focus != null ? directions.segments?.[directions.focus] : null;
     const points = segment?.path.length ? segment.path
       : [...(directions.origin ? [directions.origin] : []), directions.destination,
         ...(directions.approachPath ?? []), ...(directions.segments ?? []).flatMap(item => item.path)];
-    fitPoints(context, points);
-  }, [context, directions]);
+    ask(() => fitPoints(context, points));
+  }, [context, directions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The numbered pins, one for each place, whatever changes around it: the open walk's stops or, on the list, the places you
   // plan around, which are the same pins once they're a walk. The chosen one is bigger, in its ring; the ones you've done turn
@@ -1145,11 +1185,14 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     if (dot.current) dot.current.setPoint(location);
     else dot.current = locationDot(context, location);
     if (following && centerOnNextLocation.current) {
-      context.map.panTo(mapPoint(location));
+      ask(() => context.map.panTo(mapPoint(location)));
       centerOnNextLocation.current = false;
     }
-  }, [context, location, following, camera.active]);
+  }, [context, location, following, camera.active]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => dot.current?.setMap(null), []);
+
+  // This step's view, if the map holds still for it: once Google has drawn that.
+  useEffect(() => { if (wish.current) requestAnimationFrame(() => { const view = wish.current; wish.current = null; view?.(); }); });
 
   // A message of our own and the camera's buttons stand along the foot like Google's credits: the page keeps them clear of what covers the map, from the first frame.
   useLayoutEffect(() => { window.dispatchEvent(new Event(MAP_DRAWN)); }, [camera.status, camera.active, camera.mode, camera.canRotate]);

@@ -80,11 +80,15 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   const [loadedTile, setLoadedTile] = useState(false);
   const [failedTile, setFailedTile] = useState(false);
 
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      setSize({ width, height });
-    });
+  const sizeNow = () => ({ width: element.current.clientWidth, height: element.current.clientHeight });
+  useLayoutEffect(() => { // the sheet gives the map another height: all of it stays where it is on the screen until it's framed anew (as on Google's map)
+    const now = sizeNow();
+    if (now.width === size.width && now.height === size.height) return;
+    setSize(now);
+    if (size.height) setView(old => zoomAt(old, 0, 0, 0, 0, (size.height - now.height) / 2));
+  });
+  useEffect(() => { // heights no step of ours brought: the window's own
+    const observer = new ResizeObserver(() => setSize(old => { const now = sizeNow(); return now.width === old.width && now.height === old.height ? old : now; }));
     observer.observe(element.current);
     return () => observer.disconnect();
   }, []);
@@ -103,7 +107,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
       const listChanged = lastFit.current && !activeWalkId && !previousActiveWalk.current;
       if (listChanged && filtering()) return; // looked at again when they're done
       lastFit.current = fitKey;
-      if (!listChanged || !anyInView(walks, { ...view, ...size }, covered(size.width))) setView(fitRoute(path, size));
+      if (!listChanged || !anchors.length && !anyInView(walks, { ...view, ...size }, covered(size.width))) setView(fitRoute(path, size)); // with places to plan around it's at those (below)
     }
   }, [size, walks, filtered]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new list moves the map
 

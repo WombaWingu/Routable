@@ -718,6 +718,14 @@ test("the map holds still under your finger; let go, a covered stop comes into s
   expect(await page.evaluate(mapAt)).toBe(was);
 });
 
+test("our own map: nothing on it jumps as it gets more room, or less; it's as it was, and then it has its new view", async ({ page }) => {
+  await walk(page, "cannoli-showdown");
+  for (const name of ["Modify", "Cancel", "Start walk"]) {
+    expect(steps((await frames(page, pinsNow, () => tap(button(page, name)))).map(pins => pins.map(at => at.map(Math.round)).join(" "))).length, name).toBeLessThanOrEqual(2);
+    await still(page);
+  }
+});
+
 test("a stop that isn’t covered moves no map", async ({ page }) => {
   await setOff(page, "uyghur-noodles-and-the-river"); // its first stop is clear of this card; what arriving there does is arrive.spec.mjs's
   const seen = await frames(page, mapAt, async () => { await toggle(page); await toggle(page); }, 900);

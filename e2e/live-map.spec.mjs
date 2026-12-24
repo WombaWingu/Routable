@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { ROUTE_THEME } from "../lib/map-style.mjs";
 import { test, expect } from "./test.mjs";
-import { addressBar, asked, bareMap, bead, beads, both, bring, card, cardAt, comesOff, drawsOnce, edgeAt, finger, found, frames, joins, keepsake, lengthOf, likeSafari, mapAt, nameOf, offLine, oneWay, onTheLine, onTheWayTo, opened, partlyCovered, penned, peopleFinished, pin, pinColors, plan, rested, ringOff, runsOut, SECOND, shapes, share, shownAs, slowly, standInForGoogle, steps, still, strung, suggestion, tap, title, up, walked } from "./frames.mjs";
+import { addressBar, asked, bareMap, bead, beads, both, bring, card, cardAt, comesOff, drawsOnce, edgeAt, finger, found, frames, joins, keepsake, lengthOf, likeSafari, mapAt, nameOf, offLine, oneWay, onTheLine, onTheWayTo, opened, partlyCovered, penned, peopleFinished, pin, pinColors, plan, rested, ringOff, runsOut, SECOND, shapes, share, shownAs, slowly, standInForGoogle, steps, still, strung, suggestion, tab, tap, title, up, walked } from "./frames.mjs";
 
 // The live map (app/google-boston-map.jsx), which production shows: what the app asks of it, with a stand-in in Google's
 // place (e2e/fake-google-map.js). Its own server runs in live mode with a made-up key; nothing reaches Google. How the
@@ -16,6 +16,7 @@ const button = (page, name) => page.getByRole("button", { name, exact: true });
 async function ready(page, url) {
   await page.goto(url);
   await page.waitForFunction(() => window.__map?.live?.items.size > 3);
+  if (url.includes("walk=")) await expect(page.locator("#walk-title")).toBeVisible(); // on a busy computer the list is there for a while first
   await still(page);
   await page.waitForTimeout(400);
   await page.evaluate(() => {
@@ -167,7 +168,7 @@ test("the places you plan around are pins to tap; the map goes to one as you cho
   await expect(pin(page, 2)).toHaveCount(0);
   expect(await camera(page)).toEqual([]);
   await pick(second, "Boston Public Library"); // a mile and a half away; the walks that go there don't come first
-  expect((await camera(page)).map(call => call.split(" ")[0])).toEqual(["fitBounds"]);
+  expect(new Set((await camera(page)).map(call => call.replace(/^\w+ /, ""))).size, "one view").toBe(1);
   await inSight(1);
   await inSight(2);
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
@@ -184,6 +185,27 @@ test("the places you plan around are pins to tap; the map goes to one as you cho
   await pick("Pick a place", "Mock Corner Café"); // no walk of ours goes there
   expect(await zoom()).toBe(16);
   await inSight(1);
+});
+
+test("a message at the map's top, on the list, takes no room from what a search brings into view", async ({ page }) => {
+  await ready(page, "/");
+  const from = await page.evaluate(() => { const { live } = window.__map; return { zoom: live.z, center: live.getCenter().toJSON() }; });
+  const field = page.getByRole("searchbox", { name: "Search walks and places" }), found = [];
+  for (const message of [false, true]) {
+    if (message) {
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+      await still(page);
+      await tap(page.locator(".locate-toggle"));
+      await expect(page.locator(".map-panel .map-notice")).toContainText("Location is off");
+    }
+    await page.evaluate(from => window.__map.live.moveCamera(from), from);
+    await bring(field);
+    await field.fill("Harvard");
+    await page.waitForTimeout(700);
+    found.push(await view(page));
+    await page.getByLabel("Clear search").click();
+  }
+  expect(found[1]).toBe(found[0]);
 });
 
 const filters = async page => { await bring(button(page, "Filters")); await tap(button(page, "Filters")); await expect(page.locator("#filter-panel")).toBeVisible(); await still(page); };
@@ -491,7 +513,7 @@ test("the window changes its height while the list is pulled up over the map: th
   await bring(page.locator(".plan-stop > button").nth(1));
   await camera(page);
   await page.setViewportSize({ width: 390, height: 744 });
-  expect((await camera(page, 900)).at(-1)).toBe(`fitBounds ${rest}`);
+  expect((await camera(page, 900)).at(-1).replace(/^\w+ /, "")).toBe(rest);
 });
 
 /** A tap on one of Google's own icons: it tells us which place, and where. */
@@ -797,6 +819,19 @@ for (const [id, n] of [["first-week-in-boston", 1], ["first-week-in-boston", 3],
     await page.waitForTimeout(500);
     await expect(button(page, "Undo")).toBeVisible();
     expect(await yours()).toEqual([]);
+  });
+for (const [size, id, n] of [[{ width: 1280, height: 800 }, "harvard-museums-afternoon", 1], [{ width: 1280, height: 800 }, "waterfront-parks-to-prima", 2], [{ width: 932, height: 400 }, "waterfront-parks-to-prima", 2]])
+  test.describe(`beside the list, ${size.width} × ${size.height}`, () => {
+    test.use({ viewport: size, isMobile: false });
+    test(`a stretch stands below the turns: ${id}, to stop ${n + 1}`, async ({ page }) => {
+      await ready(page, `/?walk=${id}`);
+      await onTheWayTo(page, n);
+      const { turns, stops, map } = await page.evaluate(n => ({ turns: document.querySelector(".nav-banner").getBoundingClientRect().bottom, map: document.querySelector(".map-panel").offsetHeight,
+        stops: [n, n + 1].map(k => { const { y, height } = document.querySelector(`.map-panel .pin[aria-label^="Stop ${k}: "] :is(.pin-face, img)`).getBoundingClientRect(); return y + height / 2; }) }), n);
+      if (map > turns + 230) expect(Math.min(...stops) - 14, "the upper stop, below the turns").toBeGreaterThan(turns); // a low window has no room for both
+      expect(Math.max(...stops) + 14, "the lower one, above the tabs").toBeLessThan(await page.locator(".bottom-nav").evaluate(el => el.getBoundingClientRect().top));
+      expect(await page.evaluate(() => window.__map.live.z), "and it's no city view").toBeGreaterThan(12);
+    });
   });
 test("with your location off the turns say so and are a line taller: a stretch is framed for that, once, with its stop below them", async ({ page }) => {
   await ready(page, "/?walk=chinatown-dessert-run"); // its last stretch just fits under shorter ones, at a zoom closer in
@@ -1185,4 +1220,103 @@ test.describe("on a wide screen, where the tabs stand at the map's foot", () => 
     expect(await page.locator(".map-panel button.pin").count()).toBeGreaterThan(2);
     expect(await partlyCovered(page)).toEqual([]);
   });
+});
+
+// ---------- the map's box gets another height ----------
+// Google centers a new box anew at once, and glides to a view from what it has drawn last (fake-google-map.js, __mapGlides).
+test.describe("the sheet changes, and with it how high the map is", () => {
+  test.beforeEach(({ page }) => page.addInitScript(() => { window.__mapGlides = true; }));
+  /** For `frames`: how high the map is, where one spot in the North End shows on the screen, and whether a walk is open. */
+  const spot = () => {
+    const map = window.__map.live, box = map.div.getBoundingClientRect(), { x, y } = map.px({ lat: 42.3637, lng: -71.0542 });
+    return { high: box.height, at: [Math.round(box.x + x), Math.round(box.y + y)], open: Boolean(document.querySelector("#walk-title")) };
+  };
+  const spots = seen => steps(seen.map(({ at }) => String(at)));
+  /** How far the spot jumps in the frame that gives the map its new height. */
+  const jump = seen => {
+    const i = seen.findIndex(({ high }, i) => i && high !== seen[i - 1].high);
+    expect(i, "the map has another height").toBeGreaterThan(0);
+    return Math.hypot(...seen[i].at.map((value, axis) => value - seen[i - 1].at[axis]));
+  };
+  const views = async page => (await asks(page)).filter(call => !call.startsWith("moveCamera"));
+
+  test("nothing on the map jumps: it holds still, and then goes to its view, once", async ({ page }) => {
+    await ready(page, "/?walk=cannoli-showdown");
+    for (const name of ["Modify", "Cancel", "Start walk"]) {
+      await asks(page);
+      const seen = await frames(page, spot, () => tap(button(page, name)));
+      expect(jump(seen), name).toBeLessThan(2);
+      expect(spots(seen).length, `${name}: on its way`).toBeGreaterThan(4);
+      oneWay(seen.map(({ at }) => at[1]));
+      expect(await views(page), `${name}: one view`).toHaveLength(1);
+      await rested(page);
+    }
+  });
+
+  for (const [size, id] of [[{ width: 390, height: 664 }, "brewery-and-centre-street"], [{ width: 320, height: 568 }, "cannoli-showdown"]])
+    test(`setting off, a message comes about where you are: it lies over no stop (${id}, ${size.width} px wide)`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await ready(page, `/?walk=${id}`);
+      await asks(page);
+      const seen = await frames(page, spot, () => tap(button(page, "Start walk")));
+      await rested(page);
+      expect(jump(seen)).toBeLessThan(2);
+      oneWay(seen.map(({ at }) => at[1]));
+      expect(await views(page), "one view").toHaveLength(1);
+      const { top, feet } = await page.evaluate(() => ({ top: document.querySelector(".map-notice").getBoundingClientRect().top, feet: [...document.querySelectorAll(".map-panel .pin img")].map(img => img.getBoundingClientRect().bottom) }));
+      expect(Math.max(...feet)).toBeLessThan(top);
+    });
+
+  test("a walk you tap on the map: the same", async ({ page }) => {
+    await ready(page, "/");
+    await page.evaluate(() => window.__map.live.moveCamera({ center: { lat: 42.3600, lng: -71.0560 }, zoom: 14 }));
+    await page.waitForTimeout(400);
+    const line = await page.evaluate(() => { for (let y = 90; y < 420; y += 4) for (let x = 100; x < innerWidth - 60; x += 4) if (document.elementFromPoint(x, y)?.matches("polyline")) return [x, y]; });
+    await asks(page);
+    const seen = await frames(page, spot, () => page.touchscreen.tap(...line));
+    await expect(button(page, "Start walk")).toBeVisible();
+    expect(jump(seen)).toBeLessThan(2);
+    expect(await views(page), "one view").toHaveLength(1);
+  });
+
+  for (const [from, there] of [
+    ["the list that's pulled up over it", async page => { const card = page.locator('.route-card[data-walk="cannoli-showdown"]'); await bring(card); return card; }],
+    ["Me", async page => { await tap(tab(page, "Me")); await expect(page.locator(".profile-page")).toBeVisible(); const row = page.locator(".profile-page").getByRole("button", { name: /Cannoli Showdown/ }).first(); await bring(row); return row; }],
+  ]) test(`a walk opened from ${from}: the map is there before you see it`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("routable-profile", JSON.stringify({ completions: [], ranking: [], favorites: ["cannoli-showdown"] })));
+    await ready(page, "/");
+    const card = await there(page);
+    const seen = await frames(page, spot, () => tap(card));
+    const on = seen.filter(({ open }) => open);
+    expect(on.length).toBeGreaterThan(10);
+    expect(spots(on), "the map stands still from the walk's first frame on").toHaveLength(1);
+  });
+
+  test("with Less motion it's there at once", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await ready(page, "/?walk=cannoli-showdown");
+    for (const name of ["Modify", "Cancel", "Start walk"]) {
+      const seen = await frames(page, spot, () => tap(button(page, name)));
+      expect(spots(seen).length, `${name}: before and after, nothing between`).toBeLessThanOrEqual(2);
+      await rested(page);
+    }
+  });
+});
+
+test("Google's credits stay out of reach (it has built them another way): then the map ends where the sheet begins, and nothing of them is covered", async ({ page }) => {
+  await page.addInitScript(() => { window.__mapNoCredits = true; });
+  await ready(page, WALK);
+  await expect(page.locator(".map-panel")).toHaveAttribute("data-credits", "unknown", { timeout: 8000 });
+  const both = () => page.evaluate(() => [document.querySelector(".map-panel").getBoundingClientRect().bottom, document.querySelector(".bottom-sheet").getBoundingClientRect().top]);
+  for (const name of [null, "Start walk"]) {
+    if (name) { await tap(button(page, name)); await rested(page); }
+    const [foot, edge] = await both();
+    expect(foot, name ?? "the walk's page").toBeLessThanOrEqual(edge + 1);
+  }
+});
+test("they come a moment after the map's first picture, and the map isn't cut short for that", async ({ page }) => {
+  await page.goto(WALK);
+  await expect(page.locator(".map-panel .gm-style-cc")).toBeAttached();
+  await page.waitForTimeout(5500); // longer than the app waits for them
+  expect(await page.locator(".map-panel").getAttribute("data-credits")).toBeNull();
 });

@@ -525,6 +525,7 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .app:is(:has(.route-list), :has(.directions-panel)) .sheet-peek-mark { display: block; position: absolute; left: 0; top: calc(var(--rest) - var(--sheet-low)); width: 1px; height: 1px; scroll-snap-align: start; }
 .map-panel .transit-toggle { will-change: transform; }
 .map-panel .gm-style a { transition: none; } /* Google's name: the press's transition would let it trail behind the sheet */
+.map-panel .gm-style a[href*="maps.google.com/maps"] { display: block !important; } /* Google makes it inline, and nothing moves an inline box */
 /* the keyboard's focus on a marker that's out of sight would scroll the map's frame: the map itself comes to it */
 .map-panel .map, .map-panel .google-map-canvas, .map-panel .gm-style { overflow: clip !important; }
 @media (min-width: 900px) { .map-panel .gm-style a[href*="maps.google.com/maps"] { translate: 432px 0; } } /* Google's name, beside the list instead of under it */

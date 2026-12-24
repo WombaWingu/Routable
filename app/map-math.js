@@ -150,10 +150,14 @@ export const sheetEdge = () => {
   const top = restsAt(document.querySelector(".bottom-sheet"));
   return top === undefined ? undefined : top + Math.max(0, scrollY - (document.querySelector(".sheet-peek-mark")?.offsetTop ?? 0));
 };
-/** Where a message on the map starts, px down the screen, with the walking card's edge at `edge`. As soon as that is above its strip, the message has stepped aside. */
+/** Where a message at the map's foot starts, px down the screen, with the walking card's edge at `edge`. As soon as that is above its strip, the message has
+ *  stepped aside; and on a phone's list it stands at the map's top, where nothing is framed. Two lines at least: "Finding your location…" is one, and
+ *  "Location is off for this site…" often comes right after it. */
 export const messageTop = (map, edge) => {
-  const message = map.querySelector(".map-notice");
-  return !message?.offsetHeight || edge < walkCard.low ? Infinity : walkCard.low == null ? message.getBoundingClientRect().top : edge - 12 - message.offsetHeight;
+  const message = map.querySelector(".map-notice"), box = map.getBoundingClientRect(), top = message?.getBoundingClientRect().top;
+  if (!message?.offsetHeight || edge < walkCard.low) return Infinity;
+  if (walkCard.low != null) return edge - 12 - Math.max(56, message.offsetHeight);
+  return top > box.top + box.height / 2 ? top : Infinity;
 };
 /** A place's card while it stands beside a phone's map: it covers more of the map than the sheet does. */
 export const cardBeside = () => document.querySelector(".place-profile[open]:not(:modal, .is-leaving)");

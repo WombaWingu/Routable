@@ -2,7 +2,7 @@
 // has the rule and its own tests). Here: what is drawn in every painted frame, on the app's own map; the live map's are in live-map.spec.mjs.
 import { devices } from "@playwright/test";
 import { test, expect } from "./test.mjs";
-import { bead, beads, both, bring, button, drawsOnce, found, frames, joins, lengthOf, list, offLine, onTheLine, oneWay, opened, penned, pin, plan, runsOut, SECOND, shapes, shownAs, steps, still, strung, suggestion, tap, walk } from "./frames.mjs";
+import { bead, beads, both, bring, button, drawsOnce, found, frames, joins, lengthOf, list, mapAt, offLine, onTheLine, oneWay, opened, penned, pin, plan, runsOut, SECOND, shapes, shownAs, steps, still, strung, suggestion, tap, walk } from "./frames.mjs";
 
 test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1")); });
 
@@ -178,6 +178,20 @@ test.describe("on a computer, with the map beside the list", () => {
     expect(back.at(-1)).toBe(0);
     onTheLine(goes.filter(({ line }) => line.length), [NORTH]);
     expect(bead(goes, PASTRY, true).length, "its pin fades").toBeGreaterThan(2);
+  });
+
+  test("a search while you plan around a place leaves the map with it, on the way there and back", async ({ page }) => {
+    await list(page);
+    await plan(page, NORTH);
+    await page.waitForTimeout(500);
+    const was = await page.evaluate(mapAt), field = page.getByRole("searchbox", { name: "Search walks and places" });
+    await bring(field);
+    await field.fill("Harvard"); // its walks are across the river
+    await page.waitForTimeout(700);
+    expect(await page.evaluate(mapAt)).toBe(was);
+    await page.getByLabel("Clear search").click();
+    await page.waitForTimeout(700);
+    expect(await page.evaluate(mapAt)).toBe(was);
   });
 
   test("the first place you choose is a 1 on the map and in the list in the same frame, and its pin comes up where it stands", async ({ page }) => {
