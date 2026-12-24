@@ -9342,8 +9342,12 @@
         "visitors",
         "families"
       ],
-      "status": "active",
-      "season": null,
+      "status": "seasonal",
+      "season": {
+        "start": "2026-11-06",
+        "end": "2026-12-27",
+        "note": "Nov 6 - Dec 27, 2026: the market's dates (bostonseaport.xyz, read Dec 24)"
+      },
       "reservation": null,
       "notes": null,
       "needsVerify": false,
