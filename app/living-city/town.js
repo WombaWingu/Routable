@@ -22,7 +22,9 @@ export function readLines(text, step) {
 }
 
 const get = async name => { const response = await fetch(`/city/${name}.json`); if (!response.ok) throw new Error(`city/${name}: ${response.status}`); return response.json(); };
-let asked = null;
+let asked = null, town = null;
+/** The town, for whoever draws it: there once loadTown has resolved. */
+export const theTown = () => town;
 /**
  * The town, once its middle is here; a failed try is made again the next time. It fails too where a canvas doesn't give back what was drawn on it
  * (none at all, or a browser that scrambles it against tracking): the houses are placed by reading one. Whoever asks then shows the map there was before.
@@ -31,7 +33,7 @@ export const loadTown = () => asked ??= (async () => {
   const pen = canvas(4, 4, { willReadFrequently: true });
   pen.fillStyle = "#c80a50"; pen.fillRect(0, 0, 4, 4);
   if ([...pen.getImageData(1, 1, 2, 2).data].some((value, i) => Math.abs(value - [200, 10, 80, 255][i % 4]) > 6)) throw new Error("This browser’s canvas can’t be read.");
-  return makeTown(await get("middle"));
+  return town = makeTown(await get("middle"));
 })().catch(error => { asked = null; throw error; });
 
 /** A canvas of that many pixels, by its 2D context. */

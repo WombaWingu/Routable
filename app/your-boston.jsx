@@ -4,7 +4,8 @@
 // been through, each one a page of its walks and photos; then the photographs, and what you've saved for next.
 // Everything here comes from finished walks and photos you kept. Nothing says what's missing.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { preload } from "react-dom";
 import { Icon } from "./icons";
 import { AreaArt } from "./boston-art";
 import { PageSheet } from "./page-sheet";
@@ -16,6 +17,8 @@ import { nextUp } from "../lib/walk-days.mjs";
 import { keepOnMap, onYourMap } from "../lib/own-storage.mjs";
 import { areasOf, freshOn, walkedAreas } from "../lib/your-boston.mjs";
 import { cityLine, listed } from "../lib/your-map.mjs";
+import { livingCityOn } from "../lib/features.mjs";
+import { cityKit, loadCity } from "./living-city/load";
 
 const day = iso => new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", day: "numeric",
   ...(new Date(iso).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
@@ -61,6 +64,21 @@ function Said({ words }) {
   return <p className="sr-only" role="status">{said}</p>;
 }
 
+const EMPTY = "The whole city is here. Each place you stop at gets a light.";
+/** Your Boston as lights (NEXT_PUBLIC_LIVING_CITY): null while it's on its way, false where it's off or can't come. Then the map is the one below. n: how many walks. */
+function useCity(n) {
+  const [City, setCity] = useState(() => livingCityOn && (cityKit()?.YourCity ?? null));
+  useEffect(() => {
+    if (!livingCityOn || cityKit()) return;
+    let here = true;
+    const give = found => { if (here) setCity(() => found); here = false; }, soon = setTimeout(give, 8000, false); // nobody waits longer than that for a map
+    for (const file of [n && "places/boston", "city/middle", (!n || n > 3) && "city/outer"]) if (file) preload(`/${file}.json`, { as: "fetch", crossOrigin: "anonymous" }); // on their way together with the code that reads them
+    loadCity().then(kit => give(kit.YourCity), () => give(false));
+    return () => { here = false; clearTimeout(soon); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- as Me opens
+  return [City, () => setCity(false)];
+}
+
 /** The map, and the neighborhoods as a row of pictures (the same pages, for anyone who'd rather read than find). settled: an account has answered, or there's none to wait for. */
 export function YourBoston({ completions, walks, photos, settled, onOpenWalk, onFind, children }) {
   const [open, setOpen] = useState(null); // { name, from }
@@ -74,15 +92,25 @@ export function YourBoston({ completions, walks, photos, settled, onOpenWalk, on
   const [fresh, setFresh] = useState(() => settled ? freshOn(onYourMap().unseen, areas, completions) : null);
   const [news] = useState(fresh && `${listed([...fresh.names])} ${fresh.names.size > 1 ? "are" : "is"} new on your map.`);
   useEffect(() => { if (settled && completions.length) keepOnMap({ unseen: {} }); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- as Me opens
-  const area = areas.find(item => item.name === open?.name);
+  const [City, noCity] = useCity(completions.length), arrived = fresh && new Set(areas.filter(item => fresh.names.has(item.name)).map(item => completions.find(done => done.completedAt === item.firstOn)?.id));
+  const area = areas.find(item => item.name === open?.name), line = cityLine(completions, areas);
+  const section = useRef(null);
+  useLayoutEffect(() => { // lights that will come on are in sight before they do, clear of the clock and the tabs, and no line of words is cut in half (YourMap does this for itself)
+    if (!fresh || City === false) return;
+    const map = section.current.querySelector(".your-map"), page = [".me-city", ".profile-page"].map(name => map.closest(name)).find(el => getComputedStyle(el).overflowY === "auto"), top = page.getBoundingClientRect().top;
+    map.scrollIntoView({ block: "nearest" });
+    const cut = [...page.querySelectorAll(".me-head > :first-child, .your-boston-head > *")].map(el => el.getBoundingClientRect()).find(box => box.top < top && box.bottom > top);
+    if (cut) page.scrollTop += cut.bottom - top;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- as Me opens
   const openArea = (name, picture) => setOpen({ name, from: { picture } });
-  return <section className="your-boston" aria-labelledby="your-boston-title">
+  return <section ref={section} className="your-boston" aria-labelledby="your-boston-title">
     <div className="your-boston-head">
       <h2 id="your-boston-title">Your Boston</h2>
-      <p>{cityLine(completions, areas) || "The places you walk through appear here, with your photographs and the way you went."}</p>
+      <p>{line || (City === false ? "The places you walk through appear here, with your photographs and the way you went." : EMPTY)}</p>
       {!completions.length && <button type="button" className="plan-primary" onClick={onFind}>Find a walk</button>}
     </div>
-    <YourMap areas={areas} routes={routes} fresh={fresh} onPlayed={() => setFresh(null)} onOpen={openArea}/>
+    {City === false ? <YourMap areas={areas} routes={routes} fresh={fresh} onPlayed={() => setFresh(null)} onOpen={openArea}/>
+      : City ? <City {...{ completions, walks, onOpenWalk, onFind }} fresh={arrived} onPlayed={() => setFresh(null)} onFail={noCity}/> : <div className="your-map is-city" aria-busy="true"/>}
     {news && <Said words={news}/>}
     {areas.length > 0 && <div className="hoods">
       <h3 id="hoods-title">Neighborhoods</h3>
