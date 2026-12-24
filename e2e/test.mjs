@@ -38,17 +38,18 @@ const TILES = /^https:\/\/(tile\.openstreetmap\.org|basemaps\.cartocdn\.com)\//;
 const TILE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN48ewhAAVpArB44nOfAAAAAElFTkSuQmCC", "base64"); // one light grey pixel
 // ontheway.one with a port is this machine too, for the specs that open it (e2e/usage.mjs maps the name); the live site has none
 const LOCAL = /^(localhost|127\.0\.0\.1)(:\d+)?$|^ontheway\.one:\d+$/;
-export const test = base.extend({
-  page: async ({ page }, use) => {
-    await pinDate(page);
-    // refused first, so a route added later (the ones below, or a spec's) still answers: nothing but this machine is asked
-    await page.route(url => Boolean(url.host) && !LOCAL.test(url.host) && !(process.env.UPDATE_SHOTS && TILES.test(url.href)), route => route.abort());
-    await page.route(SUPABASE, route => route.abort());
-    await page.routeWebSocket(SUPABASE, ws => ws.close());
-    if (!process.env.UPDATE_SHOTS) await page.route(TILES, route => route.fulfill({ contentType: "image/png", body: TILE }));
-    await use(page);
-  },
-});
+async function offline(page) {
+  await pinDate(page);
+  // refused first, so a route added later (the ones below, or a spec's) still answers: nothing but this machine is asked
+  await page.route(url => Boolean(url.host) && !LOCAL.test(url.host) && !(process.env.UPDATE_SHOTS && TILES.test(url.href)), route => route.abort());
+  await page.route(SUPABASE, route => route.abort());
+  await page.routeWebSocket(SUPABASE, ws => ws.close());
+  if (!process.env.UPDATE_SHOTS) await page.route(TILES, route => route.fulfill({ contentType: "image/png", body: TILE }));
+  return page;
+}
+export const test = base.extend({ page: async ({ page }, use) => use(await offline(page)) });
+/** A second tab of the same browser, set up like the first. */
+export const secondTab = async context => offline(await context.newPage());
 /** The build under test keeps one record per walk (E2E_ITEM_SYNC=on): the same specs, asked of the way it saves. */
 export const ITEMS = process.env.E2E_ITEM_SYNC === "on";
 /** What this browser keeps for whoever is using it, in the shape the app reads, on either build. */

@@ -1,4 +1,4 @@
-import { test, expect, ITEMS, PAGE_NOW, keptHere } from "./test.mjs";
+import { test, expect, ITEMS, PAGE_NOW, keptHere, secondTab } from "./test.mjs";
 import { still } from "./frames.mjs";
 import { authKey, fakeSupabase, fakeUser, sessionFor, PROFILE_URL } from "./fake-supabase.mjs";
 // What a person is promised about their walks (docs/architecture/journey-data.md): a walk is kept as far as it went, it's one
@@ -228,6 +228,79 @@ test("signing out names a comment that never went, and keeps the walk another ta
   await expect.poll(() => inAccount(sb), { timeout: 8000 }).toEqual(["ended_early"]); // the other tab's walk, as far as it went
   await button(page, "Sign out and remove them").click();
   await expect(page.getByText("Signed out.", { exact: true })).toBeVisible();
+});
+
+// ---------- two tabs of one browser: the first was open all along and hasn't been loaded since ----------
+const TRAIL = "freedom-trail-lite";
+const returnTo = page => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // you're on that tab again
+const kept = async page => { const { completions = [], favorites = [] } = await profile(page); return { walks: completions.map(item => item.walkId), hearts: favorites }; };
+
+async function walkInSecondTab(context) {
+  const other = await secondTab(context);
+  await start(other, { stops: 0 });
+  await finish(other);
+  await expect(other.locator(".finish-saved")).toBeVisible();
+  return other;
+}
+const oneWalk = async page => {
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
+  await expect(page.locator(".your-boston-head p")).toHaveText(/^One walk/);
+};
+
+test("a guest's walk finished in a second tab stays, whatever the first saves next", async ({ page, context }) => {
+  await page.goto(`/?walk=${TRAIL}`);
+  await expect(button(page, "Start walk")).toBeVisible();
+  await walkInSecondTab(context);
+  await page.locator(".heart-button").first().click();
+  await expect.poll(() => kept(page)).toEqual({ walks: [ESPLANADE], hearts: [TRAIL] });
+  await button(page, "All walks").click();
+  await oneWalk(page);
+  await page.reload();
+  await expect.poll(() => kept(page)).toEqual({ walks: [ESPLANADE], hearts: [TRAIL] });
+});
+
+test("back on a tab, a guest finds the walk they finished in another one", async ({ page, context }) => {
+  await page.goto(`/?walk=${TRAIL}`);
+  await expect(button(page, "Start walk")).toBeVisible();
+  await walkInSecondTab(context);
+  await returnTo(page);
+  await button(page, "All walks").click();
+  await oneWalk(page);
+});
+
+test("a guest's walk history deleted in one tab stays deleted, whatever another tab saves next", async ({ page, context }) => {
+  await start(page, { stops: 1 });
+  await end(page);
+  await button(page, "Done").click();
+  const other = await secondTab(context);
+  await other.goto(`/?walk=${TRAIL}`);
+  await expect(button(other, "Start walk")).toBeVisible();
+  await settings(page);
+  await page.locator(".settings-page").getByRole("button", { name: "Delete my walk history" }).click();
+  await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();
+  await expect.poll(() => kept(page)).toEqual({ walks: [], hearts: [] });
+  await returnTo(other);
+  await other.locator(".heart-button").first().click();
+  await expect.poll(() => kept(other)).toEqual({ walks: [], hearts: [TRAIL] });
+});
+
+test("the account out of reach: a walk finished in a second tab is named when the first signs out, and stays when it saves something", async ({ page, context }) => {
+  const sb = await account(page), other = await secondTab(context), sbOther = await fakeSupabase(other, { account: fakeUser("acct-1") });
+  await page.goto("/");
+  await expect.poll(() => sb.log.some(entry => PROFILE_URL.test(entry.path))).toBe(true); // the account has answered here
+  sb.flags.failRest = sbOther.flags.failRest = true;
+  await start(other, { stops: 1 });
+  await end(other);
+  await other.close();
+  await settings(page);
+  await button(page, "Sign out").click();
+  await expect(page.getByRole("group", { name: "Sign out and remove it" })).toContainText("Esplanade Sunset Loop hasn’t reached your account yet");
+  await button(page, "Stay signed in").click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Map", exact: true }).click();
+  await page.locator(".route-card").first().click();
+  await page.locator(".heart-button").first().click();
+  await expect.poll(async () => (await kept(page)).hearts.length).toBe(1);
+  expect((await kept(page)).walks).toEqual([ESPLANADE]);
 });
 
 test("photos are only in this browser, so signing out offers to save them first", async ({ page }) => {
