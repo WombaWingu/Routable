@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 24 December 2026 (Op 102 and 103: faults in the live app, mended and not live; what's live is Op 100). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 24 December 2026 (the approved motion work is finished on `feat/motion`, with Op 102, 103 and the mends for thirteen rows of the faults below; none of it is live. What's live is Op 100). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -25,7 +25,7 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | `feat/foundation` | Op 87 and the notes about its release | Finished, all of it in `feat/convergence` |
 | **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Live since 23 Dec, 00:52 UTC, and part of `main` (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
-| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live, as part of `main`:** the mending and the first milestone (every touch answers, sheets close the way they opened, a friend's walk and a neighborhood open out of their picture). **Built, on this branch only:** from place to place without closing anything, both maps holding still, a walking card you can catch, the walk's line going along with every change, a place you pick being there at once, a friend's idea joining the walk, what you say or take back in a conversation or a comment, a finish page that comes up whole and draws the walk once, the stretch you've just walked turning green as you arrive, with the map making room for it, and the first walk you ever save showing where it went; everything up to Op 101 is merged in. **Next:** an independent review of the whole, and the founder's look at the prototype for a new neighborhood's moment. Google's own map was seen once, from this Mac, before most of this; the iPhone simulator several times; a real phone never |
+| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live, as part of `main`:** the mending and the first milestone (every touch answers, sheets close the way they opened, a friend's walk and a neighborhood open out of their picture). **Built, on this branch only:** all the rest of the approved plan, except the one-time moment for a new neighborhood, and the mends for rows 10 and 12 to 21 below ([report](docs/reviews/2026-12-24-motion-report.md)); everything up to Op 103 is merged in. Four independent reviews. Seen on Google's real map from this Mac and in Apple's iPhone simulator, on a real phone never. **Next:** the founder's yes for its release, their look at the prototype for that moment, and a real iPhone |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
 | `feat/p0-sync`, `fix/settings-closes`, `feat/hardening`, `feat/journey-replay`, `fix/late-deletes`, `hotfix/common-hours` | Nothing that isn't in `feat/foundation` | Finished |
 | `compass`, `feat/lobbies` | Early versions, two commits each, replaced since | Old. Delete only on the founder's word |
@@ -66,6 +66,8 @@ On the live code, `0a2ec67`, 22 Dec 2026, made-up data and mock Google. The two 
 
 Not tested by anything: a real phone, a real walk, two real devices, a signed-in account on the real service, live Google.
 
+On `feat/motion`, `a9eb5e0`, 24 Dec, not live: unit 1,076 of 1,076 and 7 of 7; browser 1,245 passed, none failed, 1 skipped as on `main`; the production build opens. Google's real map was looked at from this Mac (8 map loads), Safari in the iPhone simulator, no phone.
+
 ## Open, most serious first
 
 | | What | Where | What fixes it |
@@ -90,7 +92,7 @@ Not tested by anything: a real phone, a real walk, two real devices, a signed-in
 | 16 | Tap the list's handle on an iPhone and swipe on at once: the page jumps under your finger, 144 px at 0.7 s. Seen in Safari in the simulator on a build of the live code. And, by the code, a scroll longer than a screen sometimes cuts instead of gliding, since 22 Dec (seen on `feat/motion`, in Chrome's engine) | Live | Written and tested on `feat/motion`. Its release (a yes) |
 | 17 | A guest who deletes a saved walk, or all their history, while the app is still loading (or after a part of it failed to load) loses this browser's copy only. What the server holds under their random id stays, and the app says "Your walk history is deleted from this browser." Seen on a build of the live code with a made-up server. The same for anyone, account or guest, who deletes a walk without a connection once their session has run out (an hour), by the code | Live | Written and tested on `feat/motion`: `d5ec23e`, which passes its tests on the live code too, and the session's part in the commit after the reviews. Its release (a yes) |
 | 18 | On an iPhone, swiping back from a walk goes over bare ground, and the list is there only 0.4 s after the walk has slid away. Our own change of 22 Dec (phase 0 of the motion work). Seen in Safari in the simulator on a build of the live code, not on a phone | Live, since 22 Dec | Written and tested on `feat/motion`, and looked at in the simulator. Its release (a yes), then a real iPhone |
-| 19 | On Google's map: its name lies under the list's sheet on a phone (on a wide screen under the list, by the code), and Google's terms want it in sight; everything on the map jumps, by up to 131 px, as you set off on a walk or change one; on a wide screen the turns lie over a stop on 9 of 40 stretches. The first two seen on the real map from this Mac on 23 Dec, the third on a stand-in | Live | Written and tested on `feat/motion`. Its release (a yes) |
+| 19 | On Google's map: its name lies under the list's sheet on a phone (on a wide screen under the list, by the code), and Google's terms want it in sight; everything on the map jumps, by up to 131 px, as you set off on a walk or change one; on a wide screen the turns lie over a stop on 9 of 40 stretches; and a wide walk opened by its link on a small phone is cut off (Medford to Lechmere at 320 px: two of four stops off the screen). The first two seen on the real map from this Mac on 23 Dec, the others on a stand-in | Live | Written and tested on `feat/motion`. Its release (a yes) |
 | 20 | A second tap on "Finish the walk" opens "Share this walk", which comes up under the thumb. And after a reload, or when the phone has thrown the tab away, the browser's Back does nothing once, Forward is gone, and the list isn't where you left it. The first seen on `feat/motion`'s code by an independent reviewer, both live by the code | Live | Written and tested on `feat/motion`. Its release (a yes) |
 | 21 | A replay opened before its code has come, as on a slow connection, begins again at the page's next change, a minute later at the latest. And one Escape closes two things: a question in Settings, Me or the Feed and that whole page, or Share and Me under it. Forward, after a sheet you closed, closes the walk. The first seen on `feat/motion`'s code and a slow connection made by a test; all live by the code | Live, the replay since 20 Dec | Written and tested on `feat/motion`. Its release (a yes) |
 
@@ -113,9 +115,9 @@ Decided, not to be asked again: guests don't sync; Community stays open; testers
 
 1. The founder's 16 steps on a real iPhone, then steps 17 to 25 as each switch goes on ([beta.md](docs/operations/beta.md)). Nothing else tells us as much.
 2. The sync release, with the two-device check.
-3. One switch at a time. What's left of motion joins it as it lands.
+3. One switch at a time. What was left of motion is finished and waits for its release: a yes ([report](docs/reviews/2026-12-24-motion-report.md)).
 4. About ten outside testers. The date that matters is 31 January ([what we'll decide](docs/memos/go-no-go-measurement.md)).
-5. Then the walking bar (decision 14: a walk in progress stays in reach while you browse) and the motion work.
+5. Then the walking bar (decision 14: a walk in progress stays in reach while you browse).
 
 ## Known limits
 

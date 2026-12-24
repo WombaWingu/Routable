@@ -23,6 +23,7 @@ Research, prototypes and specifications for how ontheway moves. Nothing here shi
 - [tools/press-recipe.css](tools/press-recipe.css): how every control answers (M4). Tried on the running app, [53 kinds of control](evidence/press-recipe.txt).
 - [tools/motion-helper.mjs](tools/motion-helper.mjs): what `app/motion.js` gained on 22 December, as it was drafted. Its tests are `e2e/motion-helper.spec.mjs` now.
 - [evidence/live-map.txt](evidence/live-map.txt): what Google's real map does with the calls we make, and what the look cost.
+- [evidence/speed-after.txt](evidence/speed-after.txt): the finished work against the budgets of the report, beside the live version. The download is over its budget.
 
 ## Starting the app for the tools
 

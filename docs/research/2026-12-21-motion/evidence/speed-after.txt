@@ -1,0 +1,59 @@
+Speed after the work, against the budgets of the approved report
+24 December 2026 · production builds with made-up data, headless Chromium on a Mac, phone size 390x664, processor slowed 4 times.
+Not a phone. "Before" is the code the work began from, "live" is main at 0a2ec67 (which holds the first part of the work), "now" is
+feat/motion at a9eb5e0. Live and now were measured one after the other on a quiet computer; "before" a few hours earlier.
+
+THE BUDGETS                                                       RESULT
+Touch to a visible answer, 100 ms                                 met: 32 to 96 ms
+Longest task after a tap, 50 ms                                   missed three times: choosing a place 64 to 72 ms, finishing 52 ms
+                                                                  (live 74 to 91, and 78)
+Frames missed in one movement, 2 at most                          met, except 3 in two rounds of five as the first place is chosen,
+                                                                  before anything moves (live 3 to 5)
+Things shifting after they've loaded, none                        met: 0.000 at every step on a phone and at 1280x800, live too
+Download, 3 kB more at most for all phases together               MISSED: 20.4 kB more than live on a first visit (+4.4%)
+Camera moves as the camera table says                             held by e2e/live-map.spec.mjs, on a stand-in for Google's map
+Requests to Google per journey, no more than before               met, counted by e2e/usage.spec.mjs
+Battery, one point more at most on a 30-minute walk               never measured: that needs a phone
+
+1  A TAP, median of 5 rounds: the whole wait until the screen has changed (of it, script), in ms
+                        before       live        now
+  Open Filters         40  (1)    40  (8)    40  (8)
+  A chip               32 (11)    48 (24)    40 (15)
+  Take it off          56 (31)    80 (52)    64 (32)
+  Show                 40  (1)    40 (10)    40 (11)
+  Open a walk          64 (34)    72 (33)    72 (35)
+  Heart                48 (25)    48 (26)    40 (16)
+  Tap a stop           40 (16)    40 (16)    40 (16)
+  Close the card       40  (4)    32  (5)    32  (9)
+  Back to the list     72 (41)    80 (48)    80 (48)
+  Me                  104 (72)   104 (72)    96 (68)
+
+2  FRAMES MISSED in each round · longest gap · longest task
+                                      now, 5 rounds                      live, 5 rounds
+  Finish the walk                     1 1 1 1 1 · 33 ms · 52 ms          3 3 3 3 3 · 67 ms · 78 ms
+  A favorite stop, Change, Skip       0 each round                       0 each round
+  The first save, taken back, again   0 each round                       not there
+  The first place chosen              3 2 3 2 2 · 50 ms · 72 ms          5 3 5 3 4 · 67 ms · 91 ms
+  The second: the line runs to it     2 2 2 2 2 · 50 ms · 64 ms          3 3 3 3 3 · 67 ms · 74 ms
+  A suggestion opens                  0 0 0 0 0                          1 1 1 1 1 · 33 ms
+  now, 3 rounds: all 18 movements of a walk under way 0 · Modify 1 1 1 · a stop off, Undo, moved, the last off, Undo, saved 0
+  In a movement itself nothing is missed: the frames go while the page works out what changed, before it starts.
+  On a busy computer the same runs gave up to 5 at Finish, now and live alike.
+
+3  THE DOWNLOAD, gzipped
+                               before       live        now
+  Scripts of the first visit  434,937    465,394    485,825 bytes
+  Styles                       39,080     40,100     41,671
+  All scripts of the app      776,745    807,821    828,252
+
+  What that costs: a first visit on slow 4G (1.6 Mbit/s, 150 ms), 5 rounds
+                  first paint    list ready    loaded by then
+  live               596 ms       3,877 ms         606 kB
+  now                608 ms       3,887 ms         627 kB
+
+  Tried and not done: Settings and "Log a walk" loaded only when they're opened. 13 kB less at the start and the list ready 60 ms
+  sooner, but both would then wait for the connection at the moment you tap. That's the cure if the download matters more.
+
+4  WHAT SHIFTS BY ITSELF (the browser's own layout-shift record), median of 3 rounds
+  Opening the app, a walk, a stop's card, closing it, back, Me, Feed, Map: 0.000 at 390x844 and at 1280x800, now and live.
+  An earlier run gave 0.037 now and 0.032 live as the app opens at 1280x800.
