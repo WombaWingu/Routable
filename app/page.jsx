@@ -2836,7 +2836,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onUnhideAll={() => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, notFor: [] },
         removed: [...(old.removed ?? []), ...(old.taste?.notFor ?? []).map(id => `notfor:${id}`)] }))}
       onDownload={async () => {
-        const json = await exportHistory(signedIn ? client : null, userId, profile);
+        const json = await exportHistory(signedIn ? client : null, userId, saved.kept);
         const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([json], { type: "application/json" })), download: "ontheway-walks.json" });
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 4000);

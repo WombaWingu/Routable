@@ -197,6 +197,9 @@ for (const elsewhere of [false, true]) test(`a walk planned for today${elsewhere
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
   await expect(page.locator(".next-up")).toHaveCount(0);
+  await button(page, "Settings").click(); // the day is still kept, so "Download my walks" has it
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download my walks" }).click()]);
+  expect(JSON.parse((await (await download.createReadStream()).toArray()).join("")).profile.plans.map(plan => plan.walkId)).toEqual([WALK]);
 });
 
 async function edit(page) {

@@ -19,7 +19,7 @@ import { roomy } from "../lib/roomy-storage.mjs";
 import { backToProfile, createSaved } from "../lib/saved.mjs";
 import { cleanSharePhoto } from "../lib/social.mjs";
 import { originalOf, photosInBrowser, saveWalkPhotos } from "../lib/stop-photos.mjs";
-import { stillPlanned } from "../lib/walk-days.mjs";
+import { stillPlanned, upcoming } from "../lib/walk-days.mjs";
 
 const within = (promise, ms) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error("Took too long.")), ms))]);
 const photosIn = who => ({ // this browser's photos, for lib/kept-photos.mjs
@@ -60,8 +60,8 @@ function openOwnThings(userId, { joins }) {
  */
 export function useSaved(options) {
   const saved = useKept(options), { profile } = saved;
-  // plans: only the days still ahead, for every screen at once; what's kept has the walked ones too (updateProfile's `old`)
-  return { ...saved, profile: useMemo(() => ({ ...profile, plans: stillPlanned(profile.plans, profile.completions) }), [profile]) };
+  // plans: only the days still ahead, for every screen at once. kept: what's saved, with the days that are done (as updateProfile's `old`)
+  return { ...saved, kept: profile, profile: useMemo(() => ({ ...profile, plans: upcoming(stillPlanned(profile.plans, profile.completions)) }), [profile]) };
 }
 const useKept = itemSyncOn ? useItems : useRows;
 
