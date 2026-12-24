@@ -110,6 +110,7 @@ The search is exact on everything it's given: 800 made-up towns agree with tryin
 - Walking times are estimates: straight line × 1.3 at 80 m a minute. Street times cost $0.005 a leg, so they're asked only for the walk someone opens.
 - The table `place_facts` (`supabase/proposed/`) is for editing facts without a deploy. Nothing reads it and it isn't applied.
 - 20 of 130 starts at three hours get fewer than three walks: far places have few neighbours.
+- **Changing a walk on the way.** `waysOn` (`lib/ways-on.mjs`) says what you could do when a stop ahead will be shut, or you're late for somewhere you have to be: go to one like it, skip one, finish sooner. It only offers, never leaves out an event, and never touches what you've walked. No screen uses it: the walking bar comes first, and testers saying they need it.
 - Nobody outside the team has said whether the walks are good.
 
 ## Things that happen at a time
