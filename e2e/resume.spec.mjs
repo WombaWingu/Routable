@@ -306,3 +306,28 @@ for (const [what, before, meanwhile] of [
   await expect(page).toHaveURL(new RegExp(`walk=${id}`));
   await expect(page.locator("#walk-title")).toBeVisible();
 });
+
+// The sheet you closed leaves its entry ahead of the walk's. Forward used to count as Back there: the walk closed, and the next Back opened it again.
+test("Forward after a sheet you've closed changes nothing, and Back still leads to the list, then out", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
+  await page.goto("about:blank");
+  await page.goto("/");
+  await page.locator(".route-card").nth(2).click();
+  await expect(page.locator("#walk-title")).toBeVisible();
+  await page.getByRole("button", { name: "Pick a day", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.waitForTimeout(300);
+  for (let i = 0; i < 2; i++) {
+    await page.goForward();
+    await page.waitForTimeout(500);
+    await expect(page.locator("#walk-title")).toBeVisible();
+    await expect(page).toHaveURL(/walk=/);
+  }
+  await page.goBack();
+  await onList(page);
+  await page.waitForTimeout(300);
+  await page.goBack();
+  expect(page.url()).toBe("about:blank");
+});

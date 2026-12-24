@@ -221,17 +221,40 @@ test.describe("saying yes to a friend's idea", () => {
   });
 
   test("when no answer comes, the card says so after a while, and you can say yes again", async ({ browser }) => {
-    const { page, talk, card } = await asked(browser), answer = await hold(page, DECIDE);
+    const { page, talk, card } = await asked(browser);
+    await page.route(to(DECIDE), () => {}, { times: 1 });
     await button(card, ADD).tap();
     await expect(button(card, "Adding…")).toBeVisible();
     await expect(card.getByRole("alert")).toHaveText("Couldn’t reach ontheway. Try again.", { timeout: 12_000 });
     await expect(button(card, NO)).toBeEnabled();
     await expect(strip(talk)).toHaveCount(2);
-    answer();
     await button(card, ADD).tap();
     await expect(strip(talk)).toHaveCount(3);
     await expect(card.getByRole("alert")).toHaveCount(0);
   });
+
+  test("an answer that comes after all counts: the stop is in the walk, and the card takes back that it couldn't be reached", async ({ browser }) => {
+    const { page, talk, card } = await asked(browser), answer = await hold(page, DECIDE);
+    await button(card, ADD).tap();
+    await expect(card.getByRole("alert")).toHaveText("Couldn’t reach ontheway. Try again.", { timeout: 12_000 });
+    answer();
+    await expect(card.getByRole("alert")).toHaveText("Your yes got through after all.", { timeout: 2000 }); // by itself: nothing is asked again before 15 s
+    await expect(card).toContainText("Stop 3, added by you");
+    await expect(strip(talk)).toHaveCount(3);
+  });
+
+  for (const [first, then, word, status, stops] of [[ADD, NO, "yes", "Stop 3, added by you", 3], [NO, ADD, "no", "Not this time, said you", 2]])
+    test(`a ${word} that got through unheard, and then the opposite: the first one counts, and the card says so`, async ({ browser }) => {
+      const { sb, idea: id, page, talk, card, walk } = await asked(browser);
+      await page.route(to(DECIDE), async route => { await sb.as(ANA, `select public.${DECIDE}($1, $2)`, [id, first === ADD]); return route.abort(); }, { times: 1 });
+      await button(card, first).tap();
+      await expect(card.getByRole("alert")).toHaveText("Couldn’t reach ontheway. Try again.");
+      await button(card, then).tap();
+      await expect(card.getByRole("alert")).toHaveText(`Your ${word} got through after all.`);
+      await expect(card).toContainText(status);
+      await expect(strip(talk)).toHaveCount(stops);
+      expect(await inWalk(sb, walk)).toHaveLength(stops);
+    });
 
   test("Not this time waits in the same way, and leaves the walk alone", async ({ browser }) => {
     const { page, talk, card } = await asked(browser), answer = await hold(page, DECIDE);

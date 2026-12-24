@@ -2647,6 +2647,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         if (forwardTo && openWalkRef.current) { pushedLayers.current = 1; if (!openWalkRef.current(forwardTo)) pushedLayers.current = 0; }
         return;
       }
+      const ahead = (event.state?.layers ?? 0) - pushedLayers.current;
+      if (ahead > 0) { ignorePop.current = true; window.history.go(-ahead); return; } // Forward, onto a sheet or an edit that's been closed: nothing opens again, so quietly back
       pushedLayers.current -= 1;
       closeTopLayer.current();
     };

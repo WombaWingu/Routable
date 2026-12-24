@@ -409,6 +409,23 @@ The photo test counted look-ups, and a photo loads when its card comes near the 
 
 **Class:** developed, on `feat/convergence`. Not deployed, not observed in the real world, not proven valuable. **Undo:** nothing to undo in production; the switch is `NEXT_PUBLIC_RECOMMENDER`.
 
+### Op (feat/motion) · 2026-12-24 · A third independent review, of the newest mends
+
+**What:** a reviewer in a fresh context read and used `8f7ee91..6d22776` (the map's box, the first two reviews' mends, the walk its link opens). Scores 3 of 4 on all five counts. It broke ten mends on purpose to see whether a test notices: nine times one did, and the tenth is caught by a unit test it hadn't run.
+
+| It said | Checked | Now |
+|---|---|---|
+| **P1: two reloads with a sheet open lose the way back to the list** | Only on the development server, where Next asks for the page anew after a reload and wipes what the app keeps on the entry. Its eight sequences on a production build: right, card and focus included | Nothing to mend; noted in `motion.md`, rule 39 |
+| Forward after a sheet you closed counts as Back: the walk closes, the next Back opens it again | Yes, also on a build, and on the live code | Mended: the app steps back without a word |
+| A yes that gets through after the 8 seconds: the card goes on saying "Couldn’t reach ontheway" until it asks again, up to 15 s; and "Not this time" tapped meanwhile is ignored without a word | Yes | Mended: a late answer counts, and the card says "Your yes got through after all." |
+| A test passes without the delete's check for a session that couldn't be renewed | The browser's does, `lib/save-outing.test.mjs` doesn't | Left |
+| 2 px of drift on a wide screen after Back | It's the card's own lift under the mouse | Nothing to mend |
+| A double tap on Finish leaves the focus on the sheet instead of the walk's name | Yes. Nothing shows, and nobody with a keyboard or a screen reader taps twice there | Left |
+| A guest whose session the server won't renew is told a walk is deleted, and its row stays there | On purpose since before this branch: nothing can reach that row any more | Left, for the founder to know |
+| Suspected: names of stops cut off at the map's right edge | Counted on the stand-in for Google, 54 walks at two sizes, live code and this: 21 and 21 walks at 390 × 664, 13 and 14 at 320 × 568. Six of the 21 are cut by 5 to 40 px more, because no stop stands under the map's buttons any more | Left: a name always goes to the right of its pin |
+
+**Tests first:** one in `e2e/resume.spec.mjs`, three in `e2e/talk.social.spec.mjs`, all red before. **API cost:** none. **Not checked:** a real phone, Safari's own Forward swipe, the real server's live changes. **Class:** developed, on `feat/motion`. Not deployed, not observed in the real world. **Undo:** revert its commit.
+
 ### Op (feat/motion) · 2026-12-24 · Where the focus goes after a question, and a film that began again
 
 **Found by** going through what was still on the list of small things, with the keyboard, and by a new test that failed 2 times in 12.

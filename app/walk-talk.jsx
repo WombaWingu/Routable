@@ -31,8 +31,9 @@ export function useTalk(client, lobbyId, me, onAsk) {
   const [status, setStatus] = useState("loading"); // loading | ready | error
   const [seen, setSeen] = useState(null);
   // your yes or no to a suggestion, by its message: { waits: "add" | "decline", had } while the server is being asked, { why } when it
-  // didn't go through. It's kept here, so it still says so when you've closed the conversation meanwhile.
+  // didn't go through. It's kept here, so it still says so when you've closed the conversation meanwhile. late: it's decided all the same; calm: and that's good news.
   const [asked, setAsked] = useState({}), asking = useRef(new Set()); // asking: the same at once, for a second tap before the page is drawn again
+  const askedNow = useRef(asked); askedNow.current = asked;
   const id = client && lobbyId ? lobbyId : null;
   const now = useRef(id); now.current = id;
   const ask = useRef(onAsk); ask.current = onAsk;
@@ -94,20 +95,25 @@ export function useTalk(client, lobbyId, me, onAsk) {
       if (asking.current.has(item.id)) return;
       asking.current.add(item.id);
       const say = state => setAsked(({ [item.id]: _, ...old }) => state ? { ...old, [item.id]: state } : old);
+      const sayAfterAll = yes => say({ why: `Your ${yes ? "yes" : "no"} got through after all.`, late: true, calm: true });
+      const land = ({ applied, lobby }) => { // the card and the walk change together
+        if (now.current !== id) return;
+        changed(lobby);
+        if (applied) { setRows(old => withRow(old, { ...item, status: add ? "added" : "declined", decided_by: me })); void load(); }
+      };
       say({ waits: add ? "add" : "decline", had });
+      let sent;
       try {
         await answered(before()); // each for so long: your yes or no may have got through, and then the next one hears of it
-        const { applied, lobby } = await answered(decidePlace(client, item.id, add)), found = applied ? null : await answered(load()); // not done: who did?
-        const mine = applied || found?.find(row => row.id === item.id)?.decided_by === me; // an answer that got lost was still a yes
-        // the card and the walk change together
-        if (now.current === id) {
-          changed(lobby);
-          if (applied) { setRows(old => withRow(old, { ...item, status: add ? "added" : "declined", decided_by: me })); void load(); }
-        }
-        say(mine ? null : { why: "Someone else had already decided that one.", late: true });
+        sent = decidePlace(client, item.id, add);
+        const { applied, lobby } = await answered(sent), row = applied ? null : (await answered(load()))?.find(row => row.id === item.id); // not done: who did?
+        const yours = row?.decided_by === me, mine = applied || (yours && row.status === (add ? "added" : "declined")); // an answer that got lost still counted
+        land({ applied, lobby });
+        if (mine) say(null); else if (yours) sayAfterAll(!add); else say({ why: "Someone else had already decided that one.", late: true });
         return mine ? lobby : null;
       } catch (error) {
         say({ why: lobbyError(error) });
+        sent?.then(answer => { if (answer.applied && askedNow.current[item.id]?.why) { land(answer); sayAfterAll(add); } }, () => {}); // only slow, and you haven't asked again
         if (isRefused(error)) ask.current?.(); // full by now, perhaps, or not yours to change any more
         return null;
       } finally { asking.current.delete(item.id); }
@@ -233,7 +239,7 @@ export function WalkTalk({ client, talk, lobby, stops: all, people, me, canEdit,
 /** A place someone thinks belongs in the walk. Dashed until it's decided; its stop number once it's in. asked: what became of your yes or no so far. */
 function Suggestion({ item, who, by, mine, canEdit, stops, asked = {}, onDecide, onPlace }) {
   const at = stops.findIndex(stop => stop.placeId === item.place.placeId), here = useMemo(() => [item.place], [item.place]);
-  const open = item.status === "suggested" && !item.state, area = areaAt(item.place.point), { waits, why, late } = asked;
+  const open = item.status === "suggested" && !item.state, area = areaAt(item.place.point), { waits, why, late, calm } = asked;
   // the one you pressed says it's asking, in its own place, and keeps the focus; the other can't be pressed meanwhile
   const choice = (kind, own, waiting, look) => <button type="button" className={look} disabled={Boolean(waits) && waits !== kind} aria-disabled={waits === kind || undefined} onClick={() => { if (!waits) onDecide(kind === "add"); }}>
     <span className="says"><span aria-hidden={waits === kind}>{own}</span><span aria-hidden={waits !== kind}>{waiting}</span></span></button>;
@@ -247,6 +253,6 @@ function Suggestion({ item, who, by, mine, canEdit, stops, asked = {}, onDecide,
     {item.body && <p>{item.body}</p>}
     {open && (canEdit ? <div className="suggested-do">{choice("add", "Add to the walk", "Adding…", "plan-primary")}{choice("decline", "Not this time", "Declining…", "plan-secondary")}</div>
       : <p className="suggested-wait">{mine ? "Waiting for someone who can change the walk." : "Someone who can change the walk decides."}</p>)}
-    {why && (open || late) && <p className="editor-error" role="alert">{why}</p>}
+    {why && (open || late) && <p className={calm ? "suggested-wait" : "editor-error"} role="alert">{why}</p>}
   </article>;
 }
