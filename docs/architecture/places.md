@@ -9,6 +9,10 @@ A walk used to know only the places someone had written a walk through, and thos
 | `public/places/boston.json` | What the app reads, once, when something first asks. Not at launch |
 | `lib/open-places.mjs` | Reads it. The only module that knows its shape |
 | `lib/place-profile.mjs` | **Where Google is kept out:** a card, a picture or a kind asked for one of our ids is answered from our list |
+| `scripts/places/kinds.mjs` | Every kind of place, once: what the map calls it, who may go in, what it's usually good for, its usual hours |
+| `e2e/fixtures/places.json` | A made-up Boston in the same format, for tests and map work (`node scripts/places/fixture.mjs` writes it) |
+
+**The file, packed** (`v: 2`): `kinds` says once what every place of a kind shares; `places` is a row a place, `[n, name, lat, lng, kind, neighborhood, trust, on the city's food list since, { what's its own }]`; `same` maps another id (Google's, or ours for a place that was in the list twice) to `n`. A place's id is `ourId(n)`, `otw_bos` and seventeen digits. Who said what, and when, isn't in it: that's the build's audit file, kept privately.
 
 ## Rules every part keeps
 
