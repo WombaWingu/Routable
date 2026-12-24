@@ -272,3 +272,16 @@ test("the page reloaded while a message is on its way: it arrives once, whether 
   await page.reload();
   await expect.poll(said).toEqual(["At ten?", "Or eleven"]);
 });
+
+test("a heart you give on one phone, take back on another and give again on the first is on for both", async ({ browser }) => {
+  const sb = await town(), heart = page => page.locator(".heart-button").first();
+  const [one, two] = (await Promise.all([phone(browser, sb, ANA), phone(browser, sb, ANA)])).map(({ page }) => page);
+  for (const page of [one, two]) await page.goto("/?walk=esplanade-sunset-loop");
+  const inAccount = async () => (await sb.db.query("select data -> 'favorites' as ids from public.profile_state")).rows[0]?.ids.length === 1;
+  for (const [here, there, on] of [[one, two, true], [two, one, false], [one, two, true]]) {
+    await heart(here).click();
+    await expect.poll(inAccount, { timeout: 8000 }).toBe(on);
+    await wake(there);
+    for (const page of [there, here]) await expect(heart(page)).toHaveAttribute("aria-pressed", String(on));
+  }
+});

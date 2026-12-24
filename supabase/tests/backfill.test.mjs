@@ -8,7 +8,7 @@ const db = await boot();
 const as = actor(db);
 const { A } = ids;
 
-const KNOWN = new Set(["completions", "customWalks", "favorites", "ranking", "plans", "lists", "taste", "myEvents", "removed", "resetAt", "name", "owner"]);
+const KNOWN = new Set(["completions", "customWalks", "favorites", "ranking", "plans", "lists", "taste", "myEvents", "removed", "resetAt", "rankedAt", "turnedAt", "name", "owner"]);
 const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s);
 /** Legacy profile (already merged with the account row by the old mergeProfiles) -> items, in push order. */
 export function explodeLegacy(p) {
@@ -60,6 +60,7 @@ const variety = {
   lists: [{ id: "list:" + uuid(200), name: "Rainy days", walkIds: ["a", "custom:" + uuid(201)], createdAt: "2026-12-01T00:00:00Z" }],
   taste: { off: ["Food & drink"], notFor: ["c"] },
   removed: ["fav:z", "plan:y", uuid(400), "custom:" + uuid(401), "list:" + uuid(402), "taste:Museums"],
+  rankedAt: "2026-12-20T10:00:00Z", turnedAt: { "fav:z": 1766225000000 }, // when, for the old merge: no record's business
 };
 
 // The read-only production check: every legacy id must exist as an item key (live, or deleted later by the user).

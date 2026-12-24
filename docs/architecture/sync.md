@@ -2,7 +2,7 @@
 
 ## Today: the whole profile (row mode, live)
 
-`localStorage["routable-profile"]` and the account's one `profile_state` row are merged whole by `mergeProfiles` (`lib/profile-sync.mjs`): when the app opens, when it comes back to the front, when the signal returns, and before each save. Walks are joined by id. Deletes travel as a list (`removed`) and "Delete my walk history" as a time (`resetAt`).
+`localStorage["routable-profile"]` and the account's one `profile_state` row are merged whole by `mergeProfiles` (`lib/profile-sync.mjs`): when the app opens, when it comes back to the front, when the signal returns, and before each save. Walks are joined by id. What you delete or take back travels as a list (`removed`), with when each thing was last taken back or given again (`turnedAt`): whichever came last wins. "Delete my walk history" travels as a time (`resetAt`). A page still open on a version from before the times doesn't know them: until it's reloaded it can take a heart you gave again out once more.
 
 Good enough for one person with one phone. Its limits are why it's being replaced: the newest device clock wins, two edits to one list keep one of them, and two saves at the same moment can drop one.
 

@@ -1,5 +1,5 @@
 import { test, expect, ITEMS } from "./test.mjs";
-import { authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
+import { asksForProfile, authKey, fakeSupabase, fakeUser, sessionFor } from "./fake-supabase.mjs";
 // What happens to an open walk, an edit and what's kept here when the account's session changes under the app
 // (docs/architecture/auth-lifecycle.md): it ends by itself, it can't be reached, it's ended in another tab, someone else signs in.
 test.use({ viewport: { width: 390, height: 844 } });
@@ -133,6 +133,40 @@ test("signing out in one tab signs the other out, and neither leaves anything be
   await other.waitForTimeout(2000);
   const left = await other.evaluate(() => Object.entries(localStorage).filter(([key, value]) => key !== "routable-left" && /acct-1|completions/.test(key + value)));
   expect(left).toEqual([]);
+});
+
+const saved = sb => sb.db.profile_state.find(row => row.user_id === "acct-1")?.data ?? {};
+
+test("a heart you take back and give again stays, here and in the account", async ({ page }) => {
+  const sb = await account(page), heart = page.locator(".heart-button").first();
+  await page.goto(`/?walk=${WALK}`);
+  for (const on of [true, false, true]) {
+    await heart.click();
+    await expect.poll(() => (saved(sb).favorites ?? []).includes(WALK), { timeout: 8000 }).toBe(on);
+    await expect(heart).toHaveAttribute("aria-pressed", String(on));
+  }
+  const asked = sb.log.filter(asksForProfile).length;
+  await page.reload();
+  await expect.poll(() => sb.log.filter(asksForProfile).length).toBeGreaterThan(asked);
+  await page.waitForTimeout(500);
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a walk you planned for today and walked isn't next any more", async ({ page }) => {
+  const sb = await account(page);
+  await page.goto(`/?walk=${WALK}`);
+  await button(page, "Pick a day").click();
+  await page.getByRole("button", { name: /^Today/ }).click();
+  await button(page, "Save the day").click();
+  await expect.poll(() => (saved(sb).plans ?? []).map(plan => plan.walkId), { timeout: 8000 }).toEqual([WALK]);
+  await walkOn(page);
+  await finish(page);
+  await expect.poll(() => kept(sb), { timeout: 8000 }).toEqual([WALK]);
+  expect(saved(sb).plans.filter(plan => plan.day)).toEqual([]);
+  await button(page, "Done").click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
+  await expect(page.locator(".profile-page").getByText("Esplanade Sunset Loop").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Saved and next" })).toHaveCount(0);
 });
 
 async function edit(page) {

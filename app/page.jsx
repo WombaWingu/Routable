@@ -1858,8 +1858,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       setFinishId(completion.id);
       // one quiet line for the finish card, only when true: a first, fifth or tenth walk, or a new neighborhood
       setFinishMilestone(newOnMap(completion));
-      // done: a day planned for this walk (today or before) has happened, so Home stops showing it
-      updateProfile(old => ({ plans: (old.plans ?? []).filter(item => !(item.walkId === walk.id && item.day && item.day <= bostonDayKey(new Date()))) }));
+      // done: a day planned for this walk (today or before) has happened, so nothing shows it any more. It's kept without its
+      // day, the newer of the two when it meets the account's copy: taken out, the account would bring the day back
+      updateProfile(old => (old.plans ?? []).some(item => item.walkId === walk.id && item.day && item.day <= bostonDayKey(new Date()))
+        ? { plans: withPlan(old.plans, { walkId: walk.id }) } : {});
       analytics.track("walk_ended", walkEnd(run, "completed", walk.stops.length - skipped.length));
       walkRun.current = null;
       setStep(null);

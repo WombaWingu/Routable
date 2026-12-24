@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { boot } from "./pglite.mjs";
 import { memoryStorage, postgrestOver } from "./postgrest.mjs";
 import { roomy } from "../../lib/roomy-storage.mjs";
+import { mergeProfiles } from "../../lib/profile-sync.mjs";
 import { backToProfile, createSaved } from "../../lib/saved.mjs";
 
 const db = await boot();
@@ -180,6 +181,8 @@ test("the way back: with item saving off again, what's here becomes the old prof
   assert.deepEqual([back.profile.owner, back.profile.name, back.profile.favorites], [me, "Sam", ["esplanade"]]);
   assert.deepEqual(back.profile.removed, [gone.id]);
   assert.equal(backToProfile({ storage: memoryStorage() }), null);
+  // the account's old row still says it was given again, before item saving
+  assert.deepEqual(mergeProfiles(back.profile, { completions: [gone], turnedAt: { [gone.id]: Date.now() - 1000 } }).completions.map(c => c.title), ["Kept"]);
 });
 
 test("a guest's walks stay in this browser, and are offered (not added) when somebody signs in", async () => {
