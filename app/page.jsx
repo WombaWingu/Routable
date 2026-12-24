@@ -74,6 +74,7 @@ import { InviteSheet, JoinSheet } from "./lobby-sheets";
 import { TalkButton, useTalk, WalkTalk } from "./walk-talk";
 import { sendMessage, setEditing, suggestion, unreadTalk } from "../lib/talk.mjs";
 import { keep, kept, keptOf, sendWords } from "../lib/unsent.mjs";
+import { takesMore } from "../lib/sign-out.mjs";
 import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
 import { excursionSession } from "../lib/log-excursion.mjs";
 import { deleteWalkHistory, exportHistory, guestOwner, hasHistory, walkSource, withTombstone } from "../lib/profile-sync.mjs";
@@ -2488,10 +2489,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (step != null) keepEnded(walk, sessionNow(), "user"); // a walk that's on is kept as far as it's gone; Stay signed in goes on with it
     else keepLeftBehind("user", loadWalkSession(sessionKey) ?? ended); // the one another tab is on, too
     await new Promise(done => setTimeout(done)); // that record is in the profile before it's compared with the account
-    const left = { ...await saved.unsaved(), photos: saved.photosOnlyHere().length };
+    const left = { ...await saved.unsaved(), photos: saved.photosOnlyHere().length, offline: navigator.onLine === false };
     // a change to a shared walk, or a comment, that was sent and never got there
     left.others += keptOf("walk", userId).length + ["talk", "share"].flatMap(kind => keptOf(kind, userId)).filter(([, words]) => words.items?.length).length;
-    if (left.walks.length > asked.walks.length || left.others > asked.others || left.photos > asked.photos) return { ...left, offline: navigator.onLine === false };
+    if (takesMore(left, asked)) return left;
     await onSignOut({ said: left.walks.length || left.others || left.photos ? "Signed out." : "Signed out. Your walks are in your account." });
     await saved.signedOut();
     return null;

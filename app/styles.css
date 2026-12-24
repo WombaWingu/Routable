@@ -2178,7 +2178,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .confirm-step-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .confirm-step-actions button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); font: inherit; font-size: var(--text-sm); font-weight: 600; text-align: center; }
 .confirm-step-actions .is-danger { border-color: var(--danger); background: var(--danger); color: var(--on-ink); } /* --on-ink flips with the theme: 6.6:1 light, 8.8:1 dark */
-.confirm-step-actions button { }
+.confirm-step button:disabled:not(.is-danger, .is-go) { opacity: .55; cursor: default; } /* the main one keeps its color: it says what's happening */
 /* nothing is lost by it (ending a walk): the quiet ground and the usual main button, not red */
 .confirm-step.is-calm { background: var(--sunk); }
 .confirm-step > strong { font-size: var(--text-md); font-weight: 600; }
@@ -3182,7 +3182,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .usage-notice p { margin: 0; color: var(--ink); font-size: var(--text-md); line-height: 1.4; text-wrap: pretty; }
 .usage-notice-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 18px; border-bottom: 1px solid var(--line); }
 .usage-notice .inline-link { min-height: 44px; text-align: left; }
-/* Start walk, I'm here and Walk to … take each other's place: for a moment the new one takes no tap, so a double tap on Start
-   doesn't also say you've arrived. Keys and screen readers aren't held up. */
+/* Start walk, I'm here and Walk to … take each other's place, and a question can open where a button was: for a moment the new
+   one takes no tap, so a double tap on Start doesn't also say you've arrived, or answer a question nobody has read
+   (app/confirm-step.jsx). Keys and screen readers aren't held up. */
 @keyframes under-thumb { from, to { pointer-events: none; } }
 .is-under-thumb { animation: under-thumb 350ms; }

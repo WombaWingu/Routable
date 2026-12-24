@@ -200,14 +200,20 @@ test("signing out with a walk the account doesn't have names it, and keeps it un
   const step = page.getByRole("group", { name: "Sign out and remove it" });
   await expect(step).toContainText("Esplanade Sunset Loop hasn’t reached your account yet, so signing out now would remove it from this browser.");
   await expect(button(page, "Stay signed in")).toBeFocused();
+  await expect(button(page, "Stay signed in")).toHaveAccessibleDescription(/^Esplanade Sunset Loop hasn’t reached your account yet/); // heard, not only seen
   await shoot(page, "sign-out");
   await button(page, "Stay signed in").click();
   await expect(button(page, "Sign out")).toBeFocused();
   expect(await walks(page)).toHaveLength(1);
   await button(page, "Sign out").click();
   await expect(step).toBeVisible();
-  sb.flags.failRest = false; // the account can be reached again
+  sb.flags.failRest = false; // the account can be reached again, slowly
+  let answer;
+  const slow = new Promise(done => { answer = done; });
+  await page.route(/\/rest\/v1\//, async route => { await slow; await route.fallback(); });
   await button(page, "Try saving it again").click();
+  await expect(button(page, "Stay signed in")).toBeDisabled(); // it's on its way: there's no staying any more
+  answer();
   await expect(page.getByText("Signed out. Your walks are in your account.")).toBeVisible();
   expect(inAccount(sb)).toEqual(["ended_early"]);
 });
@@ -318,11 +324,19 @@ test("a walk finished in a second tab while the first asks about signing out is 
   await start(other, { stops: 0 });
   await finish(other);
   await expect(other.locator(".finish-saved")).toBeVisible();
-  await button(page, "Sign out and remove them").click(); // said of the heart
+  const box = await button(page, "Sign out and remove them").boundingBox(), tap = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await tap(); // said of the heart
+  await page.waitForTimeout(150);
+  await tap(); // a thumb that bounces says nothing of the question that's there now
+  await expect(button(page, "Sign out and remove them")).toBeEnabled();
   await expect(page.getByText("Esplanade Sunset Loop and your latest changes haven’t reached your account yet, so signing out now would remove them from this browser.")).toBeVisible();
-  await expect(button(page, "Stay signed in")).toBeFocused();
   expect((await kept(page)).walks).toEqual([ESPLANADE]);
-  await button(page, "Sign out and remove them").click(); // of both
+  // a photo taken in the other tab, too, and this time the answer is a key
+  await page.evaluate(photo => localStorage.setItem("routable.walkPhotos.v1:acct-1", JSON.stringify({ x: { title: "X", shots: [{ photo, at: "2026-12-20T10:00:00Z", run: "r" }] } })), PHOTO);
+  await button(page, "Sign out and remove them").press("Enter");
+  await expect(page.getByText("A photo from your walks is kept only in this browser.")).toBeVisible();
+  await expect(button(page, "Stay signed in")).toBeFocused();
+  await button(page, "Sign out and remove them").click(); // of all of it
   await expect(page.getByText("Signed out.", { exact: true })).toBeVisible();
 });
 

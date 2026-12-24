@@ -221,7 +221,7 @@ export function SettingsPage({ client, email, signedIn, profile, walks, onClose,
           <Row icon="devices" label={busy === "others" ? "Signing out…" : "Sign out everywhere else"} note={note || "Keeps you signed in here"} disabled={Boolean(busy)}
             onClick={async () => { if (await run("others", "account", async () => { const { error } = await client.auth.signOut({ scope: "others" }); if (error) throw error; }, "Couldn’t sign out your other devices. Try again.")) setNote("Done. Only this browser is signed in."); }}/>
           {bye
-            ? <ConfirmStep key={bye.text} text={bye.text} action={busy === "out" ? "Signing out…" : bye.action} stay={bye.stay} busy={Boolean(busy)} home={outButton} onCancel={() => setGoodbye(null)} onConfirm={() => signOut(goodbye)}>
+            ? <ConfirmStep key={bye.text} text={bye.text} action={busy === "out" ? "Signing out…" : bye.action} stay={bye.stay} busy={Boolean(busy)} home={outButton} onCancel={busy === "out" ? null : () => setGoodbye(null)} onConfirm={() => signOut(goodbye)}>
                 {bye.save && <button type="button" className="plan-secondary" disabled={Boolean(busy)} onClick={() => run("photos", "account", () => savePhotos(photosHere()), "Couldn’t save your photos. Try again.")}>{bye.save}</button>}
                 {bye.again && <button type="button" className="inline-link" disabled={Boolean(busy)} onClick={() => signOut()}>{bye.again}</button>}
               </ConfirmStep>
