@@ -25,14 +25,14 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | `feat/foundation` | Op 87 and the notes about its release | Finished, all of it in `feat/convergence` |
 | **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Live since 23 Dec, 00:52 UTC, and part of `main` (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
-| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live: it is `main`,** since 24 Dec, 16:44 UTC (Op 104), except the notes about that release. All of the approved plan but the one-time moment for a new neighborhood ([report](docs/reviews/2026-12-24-motion-report.md)). Four independent reviews. Seen on the live site with Google's real map from this Mac, and in Apple's iPhone simulator; on a real phone never. **Next:** a real iPhone, and the founder's look at the prototype for that moment. **New work starts from here** |
+| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live: it is `main`,** since 24 Dec, 16:44 UTC (Op 104), except the notes about that release. All of the approved plan but the one-time moment for a new neighborhood ([report](docs/reviews/2026-12-24-motion-report.md)). Four independent reviews. Seen on the live site with Google's real map from this Mac, in Apple's iPhone simulator, and on the founder's iPhone, where it works well in their word (24 Dec). **Next:** the founder's look at the prototype for that moment, and an Android phone. **New work starts from here** |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
 | `feat/p0-sync`, `fix/settings-closes`, `feat/hardening`, `feat/journey-replay`, `fix/late-deletes`, `hotfix/common-hours` | Nothing that isn't in `feat/foundation` | Finished |
 | `compass`, `feat/lobbies` | Early versions, two commits each, replaced since | Old. Delete only on the founder's word |
 
 ## Features
 
-"Verified" is by automated tests on made-up data. **Nothing has been observed on a real walk, and nothing has demonstrated user value.** The one physical-device observation: the live site opened on the founder's iPhone, with Google's map (20 Dec).
+"Verified" is by automated tests on made-up data. **Nothing has been observed on a real walk, and nothing has demonstrated user value.** Observed on a physical device, the founder's iPhone: the live site opened, with Google's map (20 Dec); and the version with the motion work "does" work well there, in the founder's word (24 Dec), without a note of which steps were tried.
 
 | Feature | Live | Tested |
 |---|---|---|
@@ -64,7 +64,7 @@ On the live code, 24 Dec 2026, made-up data and mock Google (`a9eb5e0`; only not
 | With item saving on, all the app's browser tests | 677 of 677, on the code before Op 95 (22 Dec) |
 | Production build, from a clean copy as Cloudflare makes it (`bbf6e0c`) | Passes, and the live site opens (20 of 20 fresh visits) |
 
-Not tested by anything: a real phone, a real walk, two real devices, a signed-in account on the real service. **Live Google:** the live site with its real map, once, from this Mac (24 Dec); its places, photos and directions not.
+**The real service,** by its own logs of 24 Dec, 16:57 to 17:02 UTC: from an iPhone, two sign-ins, nine saves of a profile, one walk finished and one deleted; 166 requests, none refused. Not tested by anything: an Android phone, a real walk, two real devices. **Live Google:** the live site with its real map, once, from this Mac (24 Dec); its places, photos and directions not.
 
 ## Open, most serious first
 
@@ -84,7 +84,7 @@ Not tested by anything: a real phone, a real walk, two real devices, a signed-in
 **Mended by the release of 24 Dec (Op 104),** with the numbers they had here, so older documents still find them:
 
 - **Shown by automated tests:** what you take back and give again going out by itself, signed in (3a). Two tabs wiping each other's saves (3b). The Feed's Back button above the screen's edge (10). A suggested walk gone after a reload (12); one lost before can't be brought back. "Add event" under the tabs (13). A guest told "deleted" while the server kept the walk (17). Google's name under the sheet, and the map jumping (19). A second tap on Finish opening Share, and Back after a reload (20). A replay starting over, and one Escape closing two things (21).
-- **Seen in Apple's simulator, and about an iPhone, so a real one has the last word:** the keyboard over the box you write in (14) and over "Where are you now?" (15), the jump after a tap on the list's handle (16), and bare ground as you swipe back from a walk (18).
+- **Seen in Apple's simulator, and about an iPhone.** The founder's own works well with this version, in their word (24 Dec); these four weren't named one by one: the keyboard over the box you write in (14) and over "Where are you now?" (15), the jump after a tap on the list's handle (16), and bare ground as you swipe back from a walk (18).
 - **A page still open on the version before** keeps its faults until it's reloaded, and in a browser with two tabs (3b), or signed in (3a), it can still undo what the new version keeps.
 
 Mended by the release of 23 Dec: the unexplained Welcome in a full browser, the untold refused sign-in, and photos left behind by a deleted walk (Op 95).
