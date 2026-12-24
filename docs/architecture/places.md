@@ -1,0 +1,51 @@
+# Places of our own
+
+A walk used to know only the places someone had written a walk through, and those carry Google's names, positions and hours. This is the other list: ours, made from open data and from what people have checked. **All of it is switched off** (`lib/features.mjs`) and its data isn't in this repository: `public/places/` is ignored until its release is approved.
+
+| File | Its one job |
+|---|---|
+| `scripts/places/fetch.py` | The raw open data into a folder outside the repository, with `sources.json`: whose each file is, its licence, when it was read, its checksum |
+| `scripts/places/` (the build) | Raw data and people's corrections in; one file, a report of what changed and a list for a person to look at out. The same input gives the same file |
+| `public/places/boston.json` | What the app reads, once, when something first asks. Not at launch |
+| `lib/open-places.mjs` | Reads it. The only module that knows its shape |
+| `lib/place-profile.mjs` | **Where Google is kept out:** a card, a picture or a kind asked for one of our ids is answered from our list |
+
+## Rules every part keeps
+
+**1. Whose id.** A place of ours is `otw_` and 20 letters or digits, made once and never used again for another place. It goes wherever a stop's `placeId` goes: walks, shares, walks with friends, saved walks. The database already takes it. Ask `isOurs(id)`; never look at the letters elsewhere. A place that's gone or was in the list twice keeps its id, marked, so a walk that has it still opens: a walk carries its own copy of each stop's name and position.
+
+**2. Whose position.** A position that came from Google may be put on Google's map and nothing else. It is never held against an outline, never drawn on a map of ours, and never used to match, check or correct a place of ours, by a script or by hand. `ownPoint(list, id)` gives our own position for a place, also for one a walk knows by Google's id (`same` in the file), or `null`. No answer means words and no mark, never a guess.
+
+**3. Who says so.** The build keeps, for every field, which source or person it came from and when. It stops if a source isn't named in `sources.json`, or states no licence that lets us keep and change it. Left out: the city's layers without a licence, OpenStreetMap (its licence would follow the list), anything of Google's but the id.
+
+**4. Unknown is unknown.** Nothing in the file means nobody knows. It isn't zero, isn't "closed", and is no reason to recommend a place. What comes only from the kind of place (a bakery takes about 20 minutes) is in `guess`, and said as "about". `hours` holds real hours only. `usual` holds the kind's, which may rule a stop out and never promises one.
+
+**5. Two sources say it exists; a person says it's good.**
+
+| `trust` | How it's earned | On the map, to look at | In a walk we suggest |
+|---|---|---|---|
+| `checked` | A person looked, with the date | Yes | Yes |
+| `confirmed` | Two sources that don't share an origin, or the city's own public place | Yes, said to be unvisited | Only in the private preview |
+| anything less | | No | No |
+
+No script and no assistant writes `checked`. What an assistant read on a place's own site is a source with a date, not a visit.
+
+**6. What a person put right stays right.** Corrections are a file of their own, laid over every build. A new month's data never changes one, and never takes a place out of a walk someone has saved.
+
+**7. A build that looks wrong isn't used.** More than 5% of the places gone, a neighborhood emptied, or a source that isn't allowed: it stops, says so, and the last good file stays.
+
+## Your visits
+
+Your map of Boston (`NEXT_PUBLIC_LIVING_CITY`) is worked out each time from the walks you've finished (`completions`, [journey-data.md](journey-data.md)). It's never saved, so deleting a walk is enough.
+
+| What's kept | On the map |
+|---|---|
+| A stop you said you'd reached, on a walk you finished or ended early | A light, at our own position. Without one: its name in the list |
+| A walk you logged by hand | A mark that looks different: on your word |
+| A stop you skipped, a plan, a heart, a friend's walk, a place you only looked at, a leg you rode | Nothing |
+
+The planned line is never shown as where you walked, and the app keeps no track (`journey-data.md`).
+
+## Adding a place
+
+One of ours becomes a stop like any other: `{ placeId, name, point: [lat, lng], primaryType }`, with no hours unless they're real. A walk never holds the same place twice, also when it's known by two ids: compare `list.own.get(id) ?? id`.

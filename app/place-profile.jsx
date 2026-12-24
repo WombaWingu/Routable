@@ -12,6 +12,7 @@ import { DUR, ghost, leave, stay } from "./motion";
 import { closers, pressed, useLayer } from "./layers";
 import { PhotoCredit } from "./photo-credit";
 import { fetchPlaceProfile, knownPlace, placeAsked, todaysHours } from "../lib/place-profile.mjs";
+import { isOurs } from "../lib/open-places.mjs";
 import { sceneFor } from "../lib/area-art.mjs";
 
 const HOURS_WORD = { open: "Open now", "closes-soon": "Closes soon", closed: "Closed now" };
@@ -134,7 +135,7 @@ function PlaceFacts({ place, shown, close, addLabel, onAdd, onDirections, onStar
       ? <button key="directions" type="button" className={lead === "directions" ? "is-lead" : ""} disabled={!p.point}
           onClick={() => { onDirections({ ...p }); close(true); }}><span><Icon name="route" size={18}/></span>Directions</button>
       : <a key="directions" className={lead === "directions" ? "is-lead" : ""} target="_blank" rel="noreferrer"
-          href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.point?.join(",") ?? p.name)}&destination_place_id=${placeId}&travelmode=walking`}><span><Icon name="route" size={18}/></span>Directions</a> },
+          href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.point?.join(",") ?? p.name)}${isOurs(placeId) ? "" : `&destination_place_id=${placeId}`}&travelmode=walking`}><span><Icon name="route" size={18}/></span>Directions</a> },
     startable && { id: "start", node: <button key="start" type="button" className={lead === "start" ? "is-lead" : ""} disabled={!p.point}
       onClick={() => { onStart({ name: p.name, point: p.point, placeId }); close(true); }}><span><Icon name="walk" size={18}/></span>Start here</button> },
     onAdd && { id: "add", node: <button key="add" type="button" className={lead === "add" && canAdd ? "is-lead" : ""} disabled={!canAdd || !p.point}

@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { Icon } from "./icons";
 import { distanceLabel, minutesLabel, timeLabel } from "../lib/directions.mjs";
+import { isOurs } from "../lib/open-places.mjs";
 
 export const TRAVEL_MODES = [["WALKING", "Walk", "walk"], ["BICYCLING", "Bike", "bike"], ["TRANSIT", "T", "train"], ["DRIVING", "Drive", "car"]];
 const APPLE_MODE = { WALKING: "w", TRANSIT: "r", DRIVING: "d" }; // Apple Maps has no bike mode: walking
@@ -58,7 +59,7 @@ export function DirectionsPanel({ target, mode, onMode, state, focus, onFocus, o
   const { status, result, error, noLocation = false, denied = false } = state;
   const lost = status === "error" && noLocation;
   const appleMaps = `https://maps.apple.com/?daddr=${target.point.join(",")}&dirflg=${APPLE_MODE[mode] ?? "w"}`;
-  const googleMaps = `https://www.google.com/maps/dir/?api=1&destination=${target.point.join(",")}${target.placeId ? `&destination_place_id=${target.placeId}` : ""}&travelmode=${GOOGLE_MODE[mode] ?? "walking"}`;
+  const googleMaps = `https://www.google.com/maps/dir/?api=1&destination=${target.point.join(",")}${target.placeId && !isOurs(target.placeId) ? `&destination_place_id=${target.placeId}` : ""}&travelmode=${GOOGLE_MODE[mode] ?? "walking"}`;
 
   return <div className="directions-panel">
     <button type="button" className="back-link" onClick={onBack}><Icon name="arrowLeft" size={18}/>Back</button>

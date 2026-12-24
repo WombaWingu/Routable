@@ -30,3 +30,7 @@ playwright-report/
 .next-e2e-items/
 .next-e2e-map/
 .next-e2e-usage/
+.next-e2e-city/
+
+# our list of places: made by scripts/places, kept privately until its release is approved (docs/architecture/places.md)
+/public/places/
