@@ -161,6 +161,7 @@ for (const [what, { done, customWalks }] of Object.entries(past)) {
       localStorage.setItem("routable-profile", JSON.stringify({ completions: [done], customWalks, ranking: [done.walkId] }));
     }, [done, customWalks]);
     await page.goto("/");
+    await expect(page.locator("#more-walks")).toContainText(/\d walks/); // before them it opens from its own record, and as they come its page is another
     await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
     await page.getByRole("dialog", { name: "You" }).getByRole("button", { name: done.title }).first().click();
     await page.getByRole("button", { name: "Remove from your history" }).click();

@@ -1,5 +1,5 @@
 import { test, expect } from "./test.mjs";
-import { bring, button, finger, frames, list, oneWay, slowly, steps, still, tab, tap, walk } from "./frames.mjs";
+import { bring, button, finger, frames, keyboard, list, oneWay, slowly, steps, still, tab, tap, walk } from "./frames.mjs";
 
 // The approved motion language (docs/research/2026-12-21-motion/specifications.md), "Answer": whatever you touch shows it
 // was touched, in place, before anything else happens (M4). Real fingers and real frames, as in motion.spec.mjs.
@@ -131,6 +131,24 @@ test("on its way out the tab bar takes no taps", async ({ page }) => {
   const [x, y] = await middle(tab(page, /^Feed/));
   const under = await frames(page, `() => { const away = document.querySelector(".plan-bar"), hit = document.elementFromPoint(${x}, ${y}); return !away ? "still the list" : hit?.closest(".bottom-nav") ? "a tab" : "the walk"; }`, () => tap(card), 500);
   expect(steps(under)).toEqual(["still the list", "the walk"]);
+});
+test("while a phone's keyboard is up the tab bar is away, and it's back with the keys gone, also if the field keeps the focus", async ({ page }) => {
+  await list(page);
+  const keys = await keyboard(page), search = page.getByLabel("Search walks and places");
+  await bring(search);
+  await tap(search);
+  await still(page);
+  await expect(search).toBeFocused();
+  await expect(tab(page, /^Me$/)).toBeVisible(); // a field with the focus is no keyboard: there may be one on a cable
+  await keys.up();
+  await expect(tab(page, /^Me$/)).toBeHidden(); // it lay across the keyboard's edge
+  await page.evaluate(() => { delete visualViewport.height; visualViewport.dispatchEvent(new Event("resize")); }); // Android's Back
+  await expect(search).toBeFocused();
+  await expect(tab(page, /^Me$/)).toBeVisible();
+  await keys.up();
+  await expect(tab(page, /^Me$/)).toBeHidden();
+  await keys.down();
+  await expect(tab(page, /^Me$/)).toBeVisible();
 });
 
 test("a tab held just after another was tapped stays on under the finger", async ({ page }) => {

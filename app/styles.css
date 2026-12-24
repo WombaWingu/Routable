@@ -191,7 +191,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, a { -webkit-tap-highlight-color: transparent; }
+button, a, input, textarea { -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; cursor: pointer; }
 a { color: inherit; }
 button:focus-visible, a:focus-visible, .map:focus-visible { outline: 3px solid var(--accent-dark); outline-offset: 3px; }
@@ -488,6 +488,10 @@ h2 { margin: 6px 0 12px; font-size: clamp(var(--text-xl), 3.1vw, var(--text-2xl)
 /* full-screen map with a sheet over it (Strava-style) */
 .app { --peek: min(440px, 56svh); min-height: 100svh; } /* collapsed sheet: title, tabs, search + Filters, Start here and the first walk card show above the floating nav */
 html:has(.app) { scroll-snap-type: y proximity; }
+/* An iPhone scrolls the page to lift what you type in over its keyboard: snapping, Safari takes it back at once, and the keyboard
+   covers the box. Other browsers go on snapping: the page could rest between two places, and as you left the field it would go from
+   under your finger, and the tap be lost. */
+@supports (-webkit-touch-callout: none) { html:has(:read-write:focus) { scroll-snap-type: none; } }
 .map-panel { position: fixed; top: 0; left: 0; right: 0; bottom: var(--sheet-low, var(--rest)); z-index: 0; }
 /* Phones: the map runs on under the sheet by the sheet's corner radius, so its rounded corners sit on the map and never
    on the empty page (which showed as black wedges in dark). Everything pinned to the map's bottom edge, Google's logo
@@ -961,7 +965,9 @@ button.editor-add[aria-expanded="true"] { border-style: solid; border-color: var
 @media (max-width: 899px) {
   .app:has(.plan-detail) { --peek: 316px; } /* phones, collapsed sheet on a walk: its title and info line end right above the plan bar */
   /* phones, on a walk or its editor: the plan bar owns the bottom; "All walks" / Back gets you out, so the nav steps aside,
-     and for the filters' pinned footer. Log and Profile cover the walk: there the nav stays, or there's no way back */
+     and for the filters' pinned footer. Log and Profile cover the walk: there the nav stays, or there's no way back.
+     And everywhere for as long as a phone's keyboard is up (layers.js): it would lie across the keyboard's edge */
+  :root[data-keys] .bottom-nav,
   .app:is(:not([data-page]):has(.plan-bar), :has(#filter-panel:not([hidden]))) .bottom-nav { translate: 0 calc(100% + max(14px, env(safe-area-inset-bottom))); visibility: hidden; pointer-events: none; }
   .plan-bar { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
   .app:has(.plan-detail .plan-bar) { --peek: 284px; } /* "Meet at …" clears the bar with room to spare when the serif title wraps to two lines (e2e measures it) */
@@ -1334,6 +1340,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 
 /* route filters */
 .route-filter-bar { position: relative; display: grid; gap: 8px; margin-bottom: 12px; scroll-margin-top: var(--top-safe); }
+@media (max-width: 899px) { .list-search { min-height: calc(100svh - 64px - var(--nav-clear)); } } /* a screenful from the search on, however few its answers: it can stay at the top (expandSheet) */
 .filter-top { display: flex; gap: 8px; align-items: stretch; }
 .filter-top .filter-search { flex: 1; min-width: 0; }
 .filter-top .filter-toggle { flex-shrink: 0; border-radius: 12px; }
@@ -3013,7 +3020,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 }
 
 /* ---------- a page over the page (app/page-sheet.jsx) ---------- */
-.page-sheet { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--canvas); color: var(--ink); overflow: clip; } /* clip, not hidden: a script or a focus that scrolls to something would move the frame too, and Back out of sight with it */
+.page-sheet { --high: 100dvh; width: 100vw; height: var(--high); max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--canvas); color: var(--ink); overflow: clip; } /* clip, not hidden: a script or a focus that scrolls to something would move the frame too, and Back out of sight with it */
 .page-sheet::backdrop { background: none; } /* on a phone the page covers it all: dimmed, the screen would only flash dark on the way */
 .page-sheet-scroll { position: relative; height: 100%; overflow: hidden auto; overscroll-behavior: contain; padding-bottom: max(32px, env(safe-area-inset-bottom)); }
 .page-sheet-close { position: sticky; z-index: 3; top: max(12px, env(safe-area-inset-top)); display: grid; place-items: center; width: 44px; height: 44px; margin: max(12px, env(safe-area-inset-top)) 0 0 12px; border: 0; border-radius: 50%; background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgb(6 34 43 / .22); }
@@ -3025,7 +3032,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .page-sheet-body p { margin: 0; line-height: 1.5; }
 .page-sheet-lede { margin: -18px 0 0 !important; color: var(--muted); font-size: var(--text-md); }
 @media (min-width: 720px) {
-  .page-sheet { width: min(640px, 100vw - 48px); height: min(860px, 100dvh - 48px); margin: auto; border-radius: 24px; }
+  .page-sheet { --high: min(860px, 100dvh - 48px); width: min(640px, 100vw - 48px); margin: auto; border-radius: 24px; }
   .page-sheet::backdrop { background-color: rgb(6 34 43 / .5); transition: background-color var(--dur-base) ease; }
   .page-sheet.is-leaving::backdrop { background-color: transparent; transition-duration: var(--dur-exit); }
   @starting-style { .page-sheet[open]::backdrop { background-color: transparent; } }
@@ -3156,7 +3163,9 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .shared-stops button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 2px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; }
  .shared-stops strong { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; } .shared-stops svg { flex: none; color: var(--muted); }
 .shared-edit { display: grid; gap: 10px; } .shared-edit .share-title-input { background: var(--surface); color: var(--ink); }
-.share-talk { display: grid; gap: 14px; scroll-margin-top: 70px; padding-bottom: 24px; }
+.share-talk { --clear: calc(58px + max(12px, env(safe-area-inset-top))); display: grid; align-content: start; gap: 14px; scroll-margin-top: var(--clear); padding-bottom: 24px; } /* --clear: under the buttons at the page's top */
+/* opened at the comments: room for them from the start, so their heading is at the top before they've loaded and nothing moves as they come; and what stands over them is just out of sight, not half behind the buttons */
+.share-talk.is-first { min-height: calc(var(--high) - var(--clear) - max(32px, env(safe-area-inset-bottom))); margin-top: calc(var(--clear) - 19px); } /* the page's own gap is 20; one more, for a browser scrolls to whole pixels */
 .comments { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .comments li { display: grid; gap: 2px; } .comments p { overflow-wrap: anywhere; white-space: pre-line; } .comments [data-state] > p { opacity: .6; }
 .comment-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 32px; } /* its buttons' height, so "Sending…" becoming "sent" moves nothing */

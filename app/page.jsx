@@ -5,7 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { MapIcon, Settings02Icon, UserGroupIcon, UserIcon } from "@hugeicons/core-free-icons";
 import { AuthGate } from "./auth-gate";
 import { BostonMap } from "./boston-map";
-import { openLayers, useLayers } from "./layers";
+import { letGo, lifts, openLayers, useLayers } from "./layers";
 import { GoogleBostonMap, MAP_DRAWN } from "./google-boston-map";
 import { ApiMonitor } from "./api-monitor";
 import { Icon } from "./icons";
@@ -123,29 +123,53 @@ let sheetMove = 0;
 function scrollSheetTo(to, instant = false) {
   const at = () => typeof to === "function" ? to() : to, top = at();
   const root = document.documentElement;
-  const move = ++sheetMove;
-  let start = window.scrollY;
-  const there = Math.abs(window.scrollY - Math.max(0, Math.min(top, root.scrollHeight - root.clientHeight))) <= 2;
+  const there = () => Math.abs(window.scrollY - Math.max(0, Math.min(at(), root.scrollHeight - root.clientHeight))) <= 2;
+  const move = ++sheetMove, behavior = instant ? "auto" : scrollBehavior(), rests = there(), far = window.scrollY - top;
+  letGo(); // still held for a keyboard on its way out
+  let timer = 0;
   root.style.scrollSnapType = "none";
-  if (!instant && Math.abs(start - top) > window.innerHeight) { // further than a screen: go near first, so the glide ends before the timeout does
-    window.scrollTo({ top: top + Math.sign(start - top) * window.innerHeight, behavior: "instant" });
-    start = window.scrollY;
-  }
-  window.scrollTo({ top, behavior: instant ? "auto" : scrollBehavior() });
+  // further than a screen: go near first, so the glide ends before the timeout does
+  if (!instant && Math.abs(far) > window.innerHeight) window.scrollTo({ top: top + Math.sign(far) * window.innerHeight, behavior: "instant" });
+  window.scrollTo({ top, behavior });
+  /** Whether the page is still this move's: a newer one may have taken over. */
+  const over = () => {
+    window.removeEventListener("scrollend", land);
+    window.removeEventListener("touchstart", stop);
+    window.removeEventListener("wheel", turned);
+    clearTimeout(timer);
+    return move === sheetMove;
+  };
   // Once only, at scrollend or the timeout, whichever comes first: the later one would pull a scroll the person (or
   // keyboard focus) made since back to `top`.
-  let timer = 0;
   const land = event => {
-    if (event && window.scrollY === start) return; // the end of an earlier scroll: this one hasn't moved yet
-    window.removeEventListener("scrollend", land);
-    clearTimeout(timer);
-    if (move !== sheetMove) return; // a newer move took over
-    const end = at();
-    if (Math.abs(window.scrollY - end) > 2) window.scrollTo(0, end);
+    if (event && behavior === "smooth" && !there()) { // the end of an earlier scroll, or of the jump. Or the browser broke it off, to show the first letter you typed: on it goes
+      const y = window.scrollY, on = () => { if (move === sheetMove && window.scrollY === y) window.scrollTo({ top: at(), behavior }); };
+      return void requestAnimationFrame(() => requestAnimationFrame(on));
+    }
+    if (!over()) return;
+    if (!there()) window.scrollTo(0, at());
     root.style.scrollSnapType = "";
   };
-  if (there) return land(); // nothing will scroll, so no scrollend: don't leave one waiting for the next scroll
+  const turned = ({ target }) => { if (target.closest(".bottom-sheet") && over()) root.style.scrollSnapType = ""; }; // a wheel: from now on the page is yours
+  // A finger on the sheet stops it there and then: the page would run on under it, and Safari pull it back and forth. Once the
+  // finger scrolls, the page is its own (and snaps again: Safari settles where it comes to rest as you let go). If it only touched,
+  // the sheet goes on.
+  const stop = ({ target, changedTouches: [finger] }) => {
+    if (!target.closest(".bottom-sheet") || !over()) return;
+    window.scrollTo({ top: window.scrollY + Math.sign(at() - window.scrollY), behavior: "instant" }); // a pixel on: Safari doesn't hear one that's where it is, and glides
+    const what = ["touchmove", "touchend", "touchcancel"], next = ({ type, touches, changedTouches: [now] }) => {
+      const scrolls = Math.abs(now.clientY - finger.clientY) > 8;
+      if (type === "touchmove" ? !scrolls : touches.length) return;
+      for (const type of what) window.removeEventListener(type, next);
+      if (move !== sheetMove) return;
+      if (scrolls) root.style.scrollSnapType = ""; else scrollSheetTo(to, instant);
+    };
+    for (const type of what) window.addEventListener(type, next, { passive: true });
+  };
+  if (rests) return land(); // nothing will scroll, so no scrollend: don't leave one waiting for the next scroll
   if ("onscrollend" in window) window.addEventListener("scrollend", land);
+  window.addEventListener("touchstart", stop, { passive: true });
+  window.addEventListener("wheel", turned, { passive: true });
   timer = setTimeout(land, 700); // older Safari has no scrollend
 }
 
@@ -701,10 +725,13 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       setStartLocating(false);
     }
   }
-  // "Pick a place": focus search straight from the tap (iOS opens the keyboard only then), and ask where you are.
+  // "Pick a place": focus search straight from the tap (iOS opens the keyboard only then), and ask where you are. On a phone the page
+  // glides there: the browser's own way is a cut.
   function beginPicking(kind = true) {
     setPicking(kind);
-    document.querySelector(".route-filter-bar input[type=search]")?.focus();
+    const glides = onPhone() && !lifts();
+    document.querySelector(".route-filter-bar input[type=search]")?.focus({ preventScroll: glides });
+    if (glides) requestAnimationFrame(() => scrollSheetTo(searchTop));
   }
   // A place picked while "Pick a place" is on goes straight to walks from it: no place card in between. Its number and its name
   // take the search results' place at once. Where it is, our own places say themselves; for Google's it's asked, and the pin and
@@ -1208,12 +1235,16 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     scrollSheetTo(peekY());
     sheet.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
-  // Searching on a phone: open the sheet all the way, so results have room above the keyboard.
-  function expandSheet() {
-    if (!globalThis.matchMedia?.("(max-width: 899px)").matches) return;
-    const top = sheetTop();
+  const onPhone = () => globalThis.matchMedia?.("(max-width: 899px)").matches;
+  // Searching, the sheet is up past what you could do now, so the field and its answers have room above the keyboard. The first letter
+  // takes that away, and the page is at its resting place.
+  const searchTop = () => { const list = document.querySelector(".list-search"); return sheetTop() + list.offsetTop - list.parentElement.offsetTop; };
+  // On a phone: open the sheet all the way.
+  function expandSheet(searching = false) {
+    if (!onPhone() || (searching && lifts())) return; // an iPhone's own lift and this one would add up
+    const top = searching ? searchTop : sheetTop;
     // next frame: the browser's own scroll-the-focused-field-into-view would otherwise cancel this one
-    if (window.scrollY < top - 4) requestAnimationFrame(() => scrollSheetTo(top));
+    if (window.scrollY < top() - 4) requestAnimationFrame(() => scrollSheetTo(top));
   }
   // Explore (phones) has three resting places the page scroll snaps to, so dragging the sheet is the finger moving the
   // page 1:1 with the browser's own momentum: closed (a slim bar, the whole map), peek (scrollY at the mark), full.
@@ -2782,7 +2813,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
             suggestions={[...catalogWalks.filter(item => popularIds.has(item.id)), ...catalogWalks].filter((item, i, all) => all.indexOf(item) === i).slice(0, 3)}
             hiddenByFilters={hiddenByFilters} onShowHidden={() => { setFilters(f => ({ ...emptyFilters, query: f.query })); setOpenNow(false); }}
             filterBar={<RouteFilters filters={filters} onChange={setFilters} counts={counts} optionCounts={panelCounts} resultCount={availableWalks.length} onExpand={expandSheet}
-              recents={recents} onRecent={query => setFilters(f => ({ ...f, query }))}
+              recents={recents}
               onRemoveRecent={query => setRecents(list => saveRecent(removeRecent(list, query)))} onClearRecents={() => setRecents(saveRecent([]))}
               placeholder={picking === "next" ? `Where are you going after ${start?.placeId ? start.name : "here"}?` : picking ? "Where are you now?" : "Walks, places"} onLeave={() => setPicking(false)}
               beside={<FavoritesChip on={listTab === "favorites"} count={favoriteIds.size}

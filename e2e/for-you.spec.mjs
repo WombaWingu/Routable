@@ -1,6 +1,7 @@
 // The first screen's three walks, picked with the founder's algorithm: a person has to see that they're theirs, why, and
 // be able to change them on the spot. The picking itself is tested in lib/for-you.test.mjs.
 import AxeBuilder from "@axe-core/playwright";
+import { still } from "./frames.mjs";
 import { expect, saturdayAt, shotPath, test } from "./test.mjs";
 
 const row = page => page.locator(".right-now"), cards = page => page.locator(".right-now-list > li");
@@ -33,6 +34,7 @@ test("one tap and the three walks are yours: they change in place, say what of y
   const history = await titles(page);
   expect(history).not.toEqual(before);
   await expect(cards(page).first().locator("strong")).toBeInViewport(); // brought up from under the tabs
+  await still(page); // a button that's still moving, Playwright scrolls to the screen's edge itself
   await like(page, "History").click();
   await like(page, "Food").click();
   await expect(row(page).getByRole("status")).toHaveText("For food");

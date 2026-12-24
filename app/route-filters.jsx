@@ -20,7 +20,7 @@ const MAIN = groups(["time", "cost"]);
 const MORE = groups(["when", "line", "with"]);
 
 export function RouteFilters({ filters, onChange, counts, optionCounts = {}, resultCount, onExpand, beside = null, placeholder = "Walks, places", onLeave,
-  recents = [], onRecent, onRemoveRecent, onClearRecents }) {
+  recents = [], onRemoveRecent, onClearRecents }) {
   const [searching, setSearching] = useState(false); // the field has focus: an empty field shows recent searches
   const [open, setOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -39,6 +39,15 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
       gone.style.top = `${gone.offsetTop - top() + was}px`; // what fades stays where it was
     }, { ms: next ? DUR.base : DUR.exit });
     if (!next) window.dispatchEvent(new Event(FILTERS_DONE));
+  }
+  /** What stands over the search goes with its first letter and comes back with the last. The field stays where it is: Chrome sees to
+   *  that by itself, but in Safari it was out of sight until the second letter. If the page was still gliding up to it, the place it's
+   *  going to has moved as well: it sets off anew. */
+  function search(query) {
+    const top = () => bar.current.getBoundingClientRect().top, was = top(), at = window.scrollY;
+    flushSync(() => onChange(f => ({ ...f, query })));
+    for (const scroller of [window, bar.current.closest(".bottom-sheet")]) if (Math.abs(top() - was) >= 1) scroller.scrollBy({ top: top() - was, behavior: "instant" });
+    if (window.scrollY !== at && bar.current.contains(document.activeElement)) onExpand?.(true);
   }
   const morePicked = filters.categories.length + MORE.reduce((sum, group) => sum + filters[group.id].length, 0);
   const showMore = moreOpen || morePicked > 0; // a filter that's on never hides
@@ -68,9 +77,11 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
       <div className="filter-search">
         <Icon name="search" size={17}/>
         <input type="search" value={filters.query} placeholder={placeholder}
-          aria-label={placeholder === "Walks, places" ? "Search walks and places" : placeholder} onFocus={() => { setSearching(true); onExpand?.(); }}
-          onBlur={event => { const field = event.currentTarget; if (filters.query) setSearching(false); else setTimeout(() => setSearching(document.activeElement === field), 200); if (!filters.query.trim()) onLeave?.(); }} onChange={event => onChange(f => ({ ...f, query: event.target.value }))}/>
-        {filters.query && <button type="button" aria-label="Clear search" onClick={() => onChange(f => ({ ...f, query: "" }))}><Icon name="close" size={15}/></button>}
+          aria-label={placeholder === "Walks, places" ? "Search walks and places" : placeholder} onFocus={() => { setSearching(true); onExpand?.(true); }}
+          onBlur={event => { const field = event.currentTarget; if (filters.query) setSearching(false); else setTimeout(() => setSearching(document.activeElement === field), 200); if (!filters.query.trim()) onLeave?.(); }} onChange={event => search(event.target.value)}/>
+        {/* whoever was typing goes on typing: the keys stay up. From a keyboard this button had the focus, and it's gone in a moment */}
+        {filters.query && <button type="button" aria-label="Clear search" onMouseDown={event => event.preventDefault()}
+          onClick={({ currentTarget }) => { if (currentTarget === document.activeElement) currentTarget.previousElementSibling.focus(); search(""); }}><Icon name="close" size={15}/></button>}
       </div>
       {beside}
       <button ref={toggle} type="button" className={`filter-toggle ${picked ? "active" : ""}`} aria-expanded={open} aria-controls="filter-panel"
@@ -85,7 +96,7 @@ export function RouteFilters({ filters, onChange, counts, optionCounts = {}, res
       <div className="recent-head"><span>Recent</span>
         <button type="button" className="inline-link" onMouseDown={event => event.preventDefault()} onClick={onClearRecents}>Clear</button></div>
       <ul>{recents.map(query => <li key={query}>
-        <button type="button" className="recent-pick" onMouseDown={event => event.preventDefault()} onClick={() => onRecent?.(query)}>
+        <button type="button" className="recent-pick" onMouseDown={event => event.preventDefault()} onClick={() => search(query)}>
           <Icon name="search" size={15}/>{query}</button>
         <button type="button" className="recent-remove" aria-label={`Remove ${query} from recent searches`}
           onMouseDown={event => event.preventDefault()} onClick={() => onRemoveRecent?.(query)}><Icon name="close" size={14}/></button>

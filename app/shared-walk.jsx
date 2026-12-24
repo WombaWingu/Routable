@@ -167,7 +167,7 @@ export function SharedWalkPage({ share, me, from, focus = null, photo = null, av
         <button type="button" aria-label={`Open ${stop.name}`} onClick={() => actions.place(stop)}><span className="stop-badge" aria-hidden="true">{i + 1}</span><strong>{stop.name}</strong><Icon name="chevronRight" size={18}/></button></li>)}</ol>
     </section>
     <Actions {...{ share, me, saved, actions, why }}/>
-    {socialOn && <section ref={talk} className="share-talk" aria-label="Comments"><Comments share={share} me={me} client={client} actions={actions} onCount={comments => actions.changed({ ...share, comments })}/></section>}
+    {socialOn && <section ref={talk} className={`share-talk ${focus === "talk" ? "is-first" : ""}`} aria-label="Comments"><Comments share={share} me={me} client={client} actions={actions} onCount={comments => actions.changed({ ...share, comments })}/></section>}
     {viewing && <PhotoViewer photos={[{ src: photo, alt: `A photo from ${mine ? "your" : `${name}’s`} walk, ${share.title}` }]} thumbs={() => [hero.current?.querySelector("img")]} onClose={() => { setViewing(false); hero.current?.focus({ preventScroll: true }); }}/>}
   </PageSheet>;
 }

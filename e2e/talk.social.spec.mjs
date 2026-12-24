@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { bring, button, frames, oneWay, slowly, steps, tap } from "./frames.mjs";
+import { bring, button, frames, keyboard, oneWay, slowly, steps, still, tap } from "./frames.mjs";
 import { ANA, BACK_BAY, BEN, dialog, expect, NORTH_END, openFeed, openTalk, phone, planned, seeWalks, test, town, wake } from "./social-town.mjs";
 
 // The approved motion language, "Join", between people (docs/research/2026-12-21-motion/specifications.md, M10): a friend's
@@ -30,7 +30,7 @@ async function asked(browser, { stops = NORTH_END.slice(0, 2), before = [], afte
   return { sb, walk, idea, talk, card, ...ana };
 }
 const calls = (log, call) => log.filter(entry => entry.path.endsWith(`/rpc/${call}`));
-const strip = talk => talk.locator(".talk-plan li"), field = talk => talk.getByRole("textbox", { name: "Message" });
+const strip = talk => talk.locator(".talk-plan li"), field = talk => talk.getByRole("textbox", { name: "Message" }), scrolled = page => page.evaluate(() => scrollY);
 
 /** For `frames`: the idea's picture on its way, the card it left, and the walk's stops above. */
 const idea = () => {
@@ -429,19 +429,24 @@ test.describe("what you say", () => {
 });
 
 test.describe("a comment on a friend's walk", () => {
-  /** Ben's walk, open at its comments on Ana's phone. hers: which of them is her own, or are. */
-  async function commented(browser, lines, { hers = null, ...options } = {}) {
+  /** Ben's walk on its card in Ana's Feed, with so much said about it; `hers`: which of it is her own. `ask`: the card's button that says how much. */
+  async function told(browser, lines, { hers = null, ...options } = {}) {
     const sb = await town(), id = await sb.share(BEN, { title: "Cannoli", area: "North End", stops: NORTH_END });
     for (let i = 1; i <= lines; i++) await sb.db.query("insert into public.share_comments (share_id, author, body, created_at) values ($1, $2, $3, now() + $4::int * interval '1 second' - interval '1 hour')",
       [hers].flat().includes(i) ? [id, ANA, "Never mind", i] : [id, BEN, `Line ${i} of what was said before.`, i]); // the server's own: nobody writes that fast
     const ana = await phone(browser, sb, ANA, options);
     await openFeed(ana.page);
-    await button(ana.page, lines ? `${lines} ${lines === 1 ? "comment" : "comments"}` : "Comment").click();
-    const walk = dialog(ana.page, "Cannoli"), box = walk.getByLabel("Add a comment");
+    const walk = dialog(ana.page, "Cannoli");
+    return { sb, id, walk, box: walk.getByLabel("Add a comment"), ask: button(ana.page, lines ? `${lines} ${lines === 1 ? "comment" : "comments"}` : "Comment"), ...ana };
+  }
+  /** The same walk opened by its picture and read down to the box you write in. */
+  async function commented(browser, lines, options) {
+    const ana = await told(browser, lines, options), { page, walk, box } = ana;
+    await button(page, "Open Cannoli").click();
     await expect(walk.locator(".comments li")).toHaveCount(lines);
-    await walk.evaluate(el => Promise.all(el.getAnimations().map(run => run.finished)));
+    await walk.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(run => run.finished)));
     await box.scrollIntoViewIfNeeded();
-    return { sb, id, walk, box, ...ana };
+    return ana;
   }
   /** For `frames`: the box you write in, the last comment, the one over it, and what stands over them all. */
   const talk = () => {
@@ -450,8 +455,46 @@ test.describe("a comment on a friend's walk", () => {
     return { form: top(page.querySelector(".comment-form")), last: top(last), over: top(over), head: top(page.querySelector(".share-talk h3")), text: last?.textContent ?? "", lies: Math.round(lies) };
   };
 
+  const phones = { "": {}, " on a small phone": { viewport: { width: 320, height: 568 } }, " on a wide screen": { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false } };
+  for (const [lines, where] of [[0, ""], [1, ""], [4, ""], [14, ""], [4, " on a small phone"], [4, " on a wide screen"]])
+    test(`"${lines ? `${lines} comment${lines > 1 ? "s" : ""}` : "Comment"}" on its card opens the walk at them: they come under a heading that's at the top from the first frame${where}`, async ({ browser }) => {
+      const { page, walk, ask } = await told(browser, lines, phones[where]), answer = await hold(page, "share_talk"), rows = walk.locator(".comments li");
+      const seen = await frames(page, () => {
+        const page = document.querySelector("dialog.page-sheet[open] .page-sheet-scroll"), head = page?.querySelector(".share-talk h3")?.getBoundingClientRect().top;
+        return head == null ? null : Math.round(head - page.getBoundingClientRect().top);
+      }, async () => {
+        await ask.click();
+        await expect(walk.getByText("Loading…")).toBeVisible();
+        await page.waitForTimeout(400);
+        answer();
+        await expect(rows).toHaveCount(lines);
+      }, 500);
+      expect(steps(seen.filter(top => top != null))).toEqual([70]);
+      await expect(walk.locator(".share-quick"), "nothing peeks out between the buttons at the top").not.toBeInViewport();
+      if (lines) await expect(rows.first()).toBeInViewport({ ratio: 1 });
+      if (lines < 5) await expect(walk.getByLabel("Add a comment")).toBeInViewport({ ratio: 1 });
+    });
+
+  test("from the page to walking it with the keyboard still up: the walk opens at its own place, not where the list was", async ({ browser }) => {
+    const { page, walk, box } = await commented(browser, 4), keys = await keyboard(page);
+    await page.evaluate(() => scrollTo({ top: 700, behavior: "instant" })); // the list under it all, as she left it
+    await box.tap();
+    await keys.up();
+    const go = button(walk, "Walk this");
+    await go.scrollIntoViewIfNeeded();
+    await tap(go);
+    await expect(page.getByLabel("Walk name")).toBeVisible();
+    await still(page);
+    const opens = await scrolled(page);
+    expect(opens).toBeLessThan(500);
+    await keys.down();
+    expect(await scrolled(page)).toBe(opens);
+  });
+
   test("the walk opens at its comments with the way back in sight, and its frame never moves", async ({ browser }) => {
-    const { page, walk } = await commented(browser, 8);
+    const { page, walk, ask } = await told(browser, 8);
+    await ask.click();
+    await expect(walk.locator(".comments li")).toHaveCount(8);
     await expect(button(walk, "Close Cannoli")).toBeInViewport({ ratio: 1 });
     expect(await walk.evaluate(el => { el.scrollTop = 200; const moved = el.scrollTop; el.scrollTop = 0; return moved; }), "a frame can't be scrolled").toBe(0);
     await button(walk, "Close Cannoli").tap();
@@ -595,6 +638,32 @@ test.describe("a comment on a friend's walk", () => {
     expect(steps(seen.map(now => Math.round(now.form)))).toHaveLength(1);
     expect(await walk.locator(".comments li", { hasText: "One more thing." }).evaluate(el => el.getAnimations().length)).toBe(0);
   });
+});
+
+test("while you type, what you write in stands over an iPhone's keyboard, and the walk under the page stays where it was", async ({ browser }) => {
+  const { page, talk } = await asked(browser), keys = await keyboard(page), was = await scrolled(page), under = await keys.under();
+  expect(under).toBeGreaterThan(100);
+  for (const high of [330, 330, 260]) { // the same one again, and one that's lower than the last: another language, no words over the keys
+    await field(talk).tap();
+    expect(await keys.up(high)).toBe("lifted");
+    expect(await keys.under(), "nothing of the walk shows under the page's edge").toBeLessThan(1);
+    expect(await talk.evaluate(el => getComputedStyle(el).backgroundColor), "what shows there is the page's own ground").toBe(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor));
+    await keys.down();
+    expect(await scrolled(page) - was, "as the keys go down the page goes with them").toBeLessThanOrEqual(41);
+    await expect.poll(keys.under).toBe(under);
+    expect(await scrolled(page)).toBe(was);
+  }
+});
+test("closed while the keyboard is still up, the page gives way to the walk as you left it", async ({ browser }) => {
+  const { page, talk } = await asked(browser), keys = await keyboard(page), was = await scrolled(page), under = await keys.under();
+  await field(talk).tap();
+  await keys.up();
+  const seen = await frames(page, () => { const page = document.querySelector("dialog.walk-talk"); return { shows: page ? Number(getComputedStyle(page).opacity) : 0, at: scrollY }; }, () => page.goBack(), 600);
+  expect(seen.filter(({ shows }) => shows < 1).length).toBeGreaterThan(3);
+  expect(steps(seen.map(({ at }) => at))).toEqual([was]);
+  await keys.down();
+  await page.touchscreen.tap(195, 30);
+  expect([await scrolled(page), await keys.under()], "a finger finds a page it can scroll").toEqual([was, under]);
 });
 
 test("the walk's stops don't make an entrance of their own when the conversation opens", async ({ browser }) => {

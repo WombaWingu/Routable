@@ -252,3 +252,20 @@ test("your favorite stop takes the list's place where it stands: it fades in, wh
   await expect(asks(page)).toHaveCount(0);
   await expect(page.locator("#walk-title")).toBeFocused();
 });
+test("the stop you picked comes up into sight, picture and name, and what has the focus is never under the buttons", async ({ page }) => {
+  await toTheLast(page);
+  await tap(button(page, "Finish the walk"));
+  await still(page);
+  /** How far it is from its foot to the buttons, and from the screen's top to its head. */
+  const room = async what => { const { y, height } = await what.boundingBox(), bar = await page.locator(".plan-bar").boundingBox(); return Math.min(y, bar.y - y - height); };
+  expect(await room(asks(page).first()), "a tap where the page opens").toBeGreaterThan(0);
+  const way = steps(await frames(page, () => Math.round(document.querySelector(".finish-head").getBoundingClientRect().top), () => tap(asks(page).first())));
+  oneWay(way);
+  expect(way.length, `the page goes along, not in one frame: ${way.join(" ")}`).toBeGreaterThan(5);
+  expect(await room(page.locator(".finish-favorite"))).toBeGreaterThan(0);
+  await expect(button(page, "Change")).toBeFocused();
+  await tap(button(page, "Change"));
+  await still(page);
+  await expect(asks(page).first()).toBeFocused();
+  expect(await room(asks(page).first())).toBeGreaterThan(0);
+});

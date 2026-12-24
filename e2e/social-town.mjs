@@ -1,5 +1,6 @@
 import { test, expect, pinDate } from "./test.mjs";
 import { socialDb } from "./social-db.mjs";
+import { still } from "./frames.mjs";
 import { ids } from "../supabase/tests/pglite.mjs";
 export { test, expect };
 
@@ -54,6 +55,8 @@ export async function seeWalks(page) {
 export async function openTalk(page) {
   await seeWalks(page);
   await page.locator(".with-friends-open").first().click();
+  await expect(page.locator(".talk-open")).toBeVisible();
+  await still(page); // or Playwright's fourth try, at a button that's still moving, scrolls the walk to its end
   await page.locator(".talk-open").click();
   await expect(dialog(page, "Saturday in the North End")).toBeVisible();
   return dialog(page, "Saturday in the North End");

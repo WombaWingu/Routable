@@ -1,5 +1,5 @@
 import { test, expect, shotPath } from "./test.mjs";
-import { button, found, frames, list, pin, plan, SECOND, steps, still } from "./frames.mjs";
+import { bring, button, finger, found, frames, keyboard, list, oneWay, pin, plan, SECOND, steps, still, tap } from "./frames.mjs";
 
 // Zoomed in on the map, places show as icons; tapping one opens it, and it can start a walk from there.
 test("zoomed-in places are tappable and can start a walk", async ({ page }) => {
@@ -66,6 +66,230 @@ test("recent searches: there while the field is empty and has the focus, and a t
   await recent.getByRole("button", { name: "Old North Church", exact: true }).click();
   await expect(page.locator("input[type=search]").first()).toHaveValue("Old North Church");
   await expect(recent).toHaveCount(0);
+});
+
+// The keys take half of a phone's screen: on an iPhone 330 px. And Safari doesn't hold the page when something above what you're
+// looking at goes, as Chrome does (overflow-anchor).
+test.describe("the search on a phone", () => {
+  const field = page => page.locator(".route-filter-bar input[type=search]"), top = () => Math.round(document.querySelector(".route-filter-bar").getBoundingClientRect().top);
+  test.beforeEach(async ({ page }) => { await guest(page); await list(page); await page.addStyleTag({ content: "* { overflow-anchor: none !important; }" }); });
+
+  for (const [way, open, words, answer] of [
+    ["Pick a place", page => tap(button(page, "Pick a place")), "Old North", page => page.locator(".place-results button").first()],
+    ["a tap on it", async page => { await bring(field(page)); await tap(field(page)); }, "cannoli", page => page.locator("#more-walks")],
+  ]) test(`${way}: it goes to the top, and what it answers is in sight over the keyboard`, async ({ page }) => {
+    await open(page);
+    await still(page);
+    await expect(field(page)).toBeFocused();
+    expect(await page.evaluate(top)).toBeLessThan(100);
+    await page.keyboard.type(words);
+    await expect(answer(page)).toBeVisible();
+    await still(page);
+    const { y, height } = await answer(page).boundingBox();
+    expect(y + height).toBeLessThan(664 - 330);
+  });
+
+  test("on an iPhone the browser itself brings it up over the keys, and the app adds nothing to that", async ({ page }) => {
+    const keys = await keyboard(page);
+    await tap(button(page, "Pick a place"));
+    expect(await keys.up()).toBe("lifted");
+    await page.waitForTimeout(800); // one of the app's own would be there by now
+    expect(Math.abs(await keys.seen() - (664 - 330) / 2)).toBeLessThanOrEqual(1);
+  });
+
+  test("on a busy iPhone, whose browser takes that back, the app brings it up", async ({ page }) => {
+    const keys = await keyboard(page);
+    await tap(button(page, "Pick a place"));
+    expect(await keys.up(330, { late: true })).toBe("taken back");
+    await expect.poll(async () => Math.abs(await keys.seen() - (664 - 330) / 2)).toBeLessThanOrEqual(1);
+  });
+
+  for (const [why, meanwhile] of [
+    ["from under a finger that's on the page again", async page => (await finger(page)).down(195, 200)],
+    ["once you've left the field", page => field(page).blur()],
+  ]) test(`but not ${why}`, async ({ page }) => {
+    const keys = await keyboard(page);
+    await tap(button(page, "Pick a place"));
+    await keys.up(330, { late: true });
+    const at = await page.evaluate(() => window.scrollY);
+    await meanwhile(page);
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => window.scrollY)).toBe(at);
+  });
+
+  test("the page glides there, up from rest, and back down for a second place", async ({ page }) => {
+    const glides = async (name, down) => {
+      await still(page);
+      await page.evaluate(() => { // the first step there is a jump, and that it's over is sometimes told when the glide is on its way
+        const go = window.scrollTo;
+        let heard = 0;
+        const late = () => {
+          if (++heard < 4) return;
+          removeEventListener("scroll", late);
+          window.__again = 0;
+          window.scrollTo = (...to) => { window.__again++; go.apply(window, to); };
+          dispatchEvent(new Event("scrollend"));
+        };
+        addEventListener("scroll", late);
+      });
+      const way = steps(await frames(page, top, () => tap(button(page, name)), 1000));
+      oneWay(way);
+      expect(way.at(-1) > way[0], name).toBe(down);
+      expect(Math.max(...way.slice(1).map((at, i) => Math.abs(at - way[i]))), `${name}, no cut: ${way}`).toBeLessThan(250);
+      expect(await page.evaluate(() => window.__again), `${name}, and it isn't set off a second time on the way`).toBe(0);
+      expect(way.at(-1)).toBeGreaterThan(60);
+      expect(way.at(-1)).toBeLessThan(100);
+    };
+    await glides("Pick a place", false);
+    await field(page).fill("Old North");
+    await page.locator(".place-results button").first().click();
+    await glides(SECOND, true);
+    await expect(field(page)).toBeFocused();
+  });
+
+  test("a finger stops the page on its way there and has it from then on; one that only touches it lets it go on", async ({ page }) => {
+    const touch = await finger(page), at = () => page.evaluate(() => Math.round(scrollY)), aside = 5; // beside everything a tap would open
+    const caught = async () => {
+      await tap(button(page, "Pick a place"));
+      await page.waitForFunction(() => scrollY > 300);
+      await touch.down(aside, 400);
+      await page.waitForTimeout(100);
+      const held = await at();
+      expect(held).toBeLessThan(900);
+      await page.waitForTimeout(800); // past the end of its glide, and past the last moment it's put right
+      expect(await at(), "held").toBe(held);
+      return held;
+    };
+    const held = await caught();
+    for (const y of [385, 370, 355, 340]) await touch.move(aside, y);
+    await expect.poll(at).toBeGreaterThan(held + 30);
+    await still(page);
+    const pulled = await at();
+    await page.waitForTimeout(800);
+    expect(await at(), "pulled").toBe(pulled);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType), "it snaps again before you let go: that's when Safari settles where it comes to rest").not.toBe("none");
+    await touch.up();
+    await page.waitForTimeout(800);
+    expect(Math.abs(await at() - pulled), "let go").toBeLessThan(30);
+    await page.evaluate(() => scrollTo({ top: 212, behavior: "instant" }));
+    await still(page);
+    await caught();
+    await touch.up();
+    await still(page);
+    expect(await page.evaluate(top)).toBeLessThan(100);
+  });
+
+  for (const [name, what, anchor] of [
+    ["Pick a place", page => button(page, "Pick a place"), "none"],
+    ["the search, in Safari", field, "none"],
+    ["the search, in Chrome", field, "auto"], // it holds the page itself as what stands over the field goes; its glide runs on to where that was
+  ]) test(`${name}: whoever types at once doesn't stop it, the page glides on from there`, async ({ page }) => {
+    await page.addStyleTag({ content: `* { overflow-anchor: ${anchor} !important; }` });
+    if (what === field) await bring(field(page));
+    const seen = await frames(page, top, async () => {
+      const off = page.evaluate(() => new Promise(then => addEventListener("scroll", () => then(), { once: true })));
+      await tap(what(page));
+      await off;
+      await page.keyboard.type("Bos", { delay: 40 });
+    }, 1500), way = steps(seen);
+    expect(seen.at(-1)).toBeLessThan(100);
+    expect(Math.min(...way), `never past the top: ${way}`).toBeGreaterThan(0);
+    expect(Math.max(...way.slice(1).map((y, i) => Math.abs(y - way[i]))), `no cut: ${way}`).toBeLessThan(250);
+    const off = seen.findIndex(y => y !== seen[0]), stands = seen.findIndex((y, i) => i >= off && y > 100 && seen.slice(i, i + 12).every(other => other === y));
+    expect(stands, `no stop on the way: ${seen}`).toBe(-1);
+  });
+
+  test("scroll on with a trackpad at once, and nothing takes the page back", async ({ page }) => { // a narrow window on a computer
+    await page.evaluate(() => addEventListener("scrollend", event => event.stopImmediatePropagation(), true)); // told only once your fingers are off
+    await tap(button(page, "Pick a place"));
+    await page.mouse.move(200, 500);
+    const seen = await frames(page, () => scrollY, async () => { for (let i = 0; i < 25; i++) { await page.mouse.wheel(0, 20); await page.waitForTimeout(40); } }, 200);
+    oneWay(seen);
+    expect(seen.at(-1)).toBeGreaterThan(1100);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType), "and it snaps again").not.toBe("none");
+  });
+
+  test("what begins while a finger holds the page isn't undone as it lifts", async ({ page }) => {
+    const touch = await finger(page);
+    await tap(page.locator(".sheet-handle"));
+    await page.waitForFunction(() => scrollY > 230);
+    await touch.down(5, 500);
+    await button(page, "Pick a place").focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => page.evaluate(top)).toBeLessThan(100);
+    await touch.up();
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(top)).toBeLessThan(100);
+  });
+
+  test("a walk you open on the way there stands where it opened", async ({ page }) => {
+    await tap(page.locator(".sheet-handle"));
+    await page.waitForFunction(() => scrollY > 230);
+    await page.locator("[data-walk] [data-walk-title]").first().evaluate(name => name.closest("button").click());
+    await expect(button(page, "Start walk")).toBeVisible();
+    await still(page);
+    const at = await page.evaluate(() => scrollY);
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => scrollY)).toBe(at);
+    expect(at, "the map over it").toBeLessThan(330);
+  });
+
+  test("a finger that moves the map meanwhile doesn't stop it", async ({ page }) => {
+    const touch = await finger(page);
+    await tap(button(page, "Pick a place"));
+    await touch.down(195, 60);
+    for (const y of [90, 120, 150]) await touch.move(195, y);
+    await expect.poll(() => page.evaluate(top)).toBeLessThan(100);
+    await touch.up();
+  });
+
+  test("it stays where it is as you type the first letter, and as you take the last one back", async ({ page }) => {
+    await bring(field(page));
+    await tap(field(page));
+    await still(page);
+    const at = await page.evaluate(top);
+    for (const key of ["h", "Backspace"]) expect(steps(await frames(page, top, () => page.keyboard.press(key), 500)), `${key}: what stands over it goes or comes, it doesn't`).toEqual([at]);
+    await page.keyboard.type("harvard yar"); // hardly anything matches: the page is short
+    await still(page);
+    expect(await page.evaluate(top)).toBe(at);
+    await page.evaluate(() => scrollBy({ top: -90, behavior: "instant" })); // you've gone a little way down
+    await still(page);
+    const down = await page.evaluate(top);
+    expect(down).toBeGreaterThan(at + 40);
+    expect(steps(await frames(page, top, () => page.keyboard.press("d"), 700)), "and it leaves you there").toEqual([down]);
+    await page.evaluate(by => scrollBy({ top: by, behavior: "instant" }), down - at);
+    await still(page);
+    expect(steps(await frames(page, top, () => tap(page.getByLabel("Clear search")), 500)), "cleared").toEqual([at]);
+    await expect(field(page), "for something else, with the keys still up").toBeFocused();
+  });
+
+  test("clearing it leaves the keys down if they were, and with a keyboard you're back in the field", async ({ page }) => {
+    await field(page).fill("harvard");
+    await still(page);
+    await field(page).blur();
+    await page.evaluate(() => scrollBy({ top: -90, behavior: "instant" })); // and you've gone a little way down again
+    await still(page);
+    const at = await page.evaluate(top);
+    expect(steps(await frames(page, top, () => tap(page.getByLabel("Clear search")), 700)), "nothing moves for it").toEqual([at]);
+    await expect(field(page)).toHaveValue("");
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await field(page).fill("harvard");
+    await page.getByLabel("Clear search").focus();
+    await page.keyboard.press("Enter");
+    await expect(field(page)).toHaveValue("");
+    await expect(field(page)).toBeFocused();
+  });
+
+  test("with it tapped and the page moved a little, the next tap lands all the same", async ({ page }) => {
+    await bring(field(page));
+    await tap(field(page));
+    await still(page);
+    await bring(button(page, "Pick a place"));
+    await still(page);
+    await tap(button(page, "Pick a place"));
+    await expect(field(page)).toHaveAttribute("placeholder", "Where are you now?");
+    await expect(field(page)).toBeFocused();
+  });
 });
 
 // A place of Google's: its name is known at once, where it is only when Google answers. Your choice is there from the first moment.

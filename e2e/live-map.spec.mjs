@@ -141,6 +141,7 @@ test("the places you plan around are pins to tap; the map goes to one as you cho
   const pick = async (ask, name) => {
     await bring(button(page, ask));
     await tap(button(page, ask));
+    await still(page);
     await page.locator("input[type=search]").first().fill(name);
     const row = page.locator(".place-results button", { hasText: name }).first();
     await expect(row).toBeVisible({ timeout: 10000 });

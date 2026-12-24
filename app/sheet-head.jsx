@@ -5,12 +5,14 @@
 // first-timer and a screen reader look for. While it's open the page behind it can't scroll.
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "./icons";
-import { pressed, useLayer } from "./layers";
+import { byFinger, pressed, useLayer } from "./layers";
 import { leave } from "./motion";
 
 /** `close` is for every way out, a button inside it included: the sheet goes down, then `onClose` takes it away. The focus
- *  goes back to what opened it as it sets off, and the page takes the next tap. `first`: what has the focus meanwhile. */
+ *  goes back to what opened it as it sets off, and the page takes the next tap. `first`: what has the focus meanwhile. If it's
+ *  a field and a finger opened the sheet, its title has it: a phone's keyboard would cover the sheet before it's up. */
 export function useSheet(onClose, first = "h2") {
   const box = useRef(null), opener = useRef(null), [leaving, setLeaving] = useState(false);
   const handBack = () => { opener.current?.focus?.({ preventScroll: true }); opener.current = null; };
@@ -20,7 +22,8 @@ export function useSheet(onClose, first = "h2") {
   useLayer(close, !leaving);
   useEffect(() => {
     opener.current = pressed();
-    box.current.querySelector(first)?.focus({ preventScroll: true });
+    const own = box.current.querySelector(first);
+    (byFinger() && own?.matches("input") ? box.current.querySelector("h2") : own)?.focus({ preventScroll: true });
     const onKey = event => { if (event.key === "Escape") latest.current(); };
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("keydown", onKey); handBack(); };
@@ -34,10 +37,11 @@ export function useSheet(onClose, first = "h2") {
   return { box, close };
 }
 
-/** `sheet`: what useSheet gave. With `onSubmit` it's a form. */
+/** `sheet`: what useSheet gave. With `onSubmit` it's a form. It stands at the end of the page: inside the list, where Add your
+ *  event is, the tabs would lie over its buttons. */
 export function Sheet({ sheet: { box, close }, title, className = "", onSubmit, children }) {
   const id = useId(), Box = onSubmit ? "form" : "div";
-  return <div className="share-sheet-backdrop" onClick={event => { if (event.target === event.currentTarget) close(); }}>
+  return createPortal(<div className="share-sheet-backdrop" onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <Box ref={box} className={`share-sheet ${className}`} role="dialog" aria-modal="true" aria-labelledby={id} onSubmit={onSubmit}>
       <div className="sheet-head">
         <h2 id={id} tabIndex={-1}>{title}</h2>
@@ -45,5 +49,5 @@ export function Sheet({ sheet: { box, close }, title, className = "", onSubmit, 
       </div>
       {children}
     </Box>
-  </div>;
+  </div>, document.body);
 }

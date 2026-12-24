@@ -229,12 +229,15 @@ export function FinishCard({ onReplay = null, drawnBefore = false, record = null
     foundShots.length > 0 && `${foundShots.length} ${foundShots.length === 1 ? "find" : "finds"}`,
   ].filter(Boolean);
   // The list and your favorite stand in for each other: the one fades where it stood as the other comes in there, and what's below
-  // closes up. The focus goes along, since what you pressed has gone: to Change, or back to the stop you had chosen.
+  // closes up. The focus goes along, since what you pressed has gone: to Change, or back to the stop you had chosen. And so does
+  // the page, as far as it takes to have your stop in sight with its name, clear of the buttons at the foot.
   function swap(change, chosen = null) {
     const page = head.current.closest(".finish"), shown = () => page.querySelector(".finish-ask:not([inert]), .finish-favorite:not([inert])");
     slide([...page.querySelectorAll(".finish-roll, .finish-kept, .finish-facts")], () => { ghost(shown()); flushSync(change); });
     if (shown()) move(shown(), { opacity: 1 }, { from: { opacity: 0 }, ms: DUR.quick, ease: "ease" });
-    (shown()?.querySelectorAll("button")[Math.max(0, seen.indexOf(chosen))] ?? head.current).focus({ preventScroll: true });
+    const button = shown()?.querySelectorAll("button")[Math.max(0, seen.indexOf(chosen))];
+    (button ?? head.current).focus({ preventScroll: true });
+    (chosen ? button : shown())?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "instant" : "smooth" });
   }
   return <section className="finish" aria-labelledby="walk-title">
     {onReplay && <ReplayButton hero walk={drawn} still={drawnBefore} onReplay={onReplay}/>}

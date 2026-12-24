@@ -720,7 +720,7 @@ test("a leg is framed once: its directions may come late, and the map stays wher
   const loading = seen.findIndex(([says]) => says?.startsWith("Getting directions"));
   expect(seen.at(-1)[0], "they came").toContain("Head toward");
   expect(loading, "and they were late").toBeGreaterThan(-1);
-  expect(steps(seen.slice(loading + 1).map(([, pins]) => pins))).toHaveLength(1);
+  expect(steps(seen.slice(loading - 1).map(([, pins]) => pins)), "the view at the stop, then the leg's, and no other").toHaveLength(2); // which may come a frame after the words
   const [turns, card, ...ends] = await page.evaluate(() => [document.querySelector(".nav-banner").getBoundingClientRect().bottom, document.querySelector(".bottom-sheet").getBoundingClientRect().top, ...[0, 1].map(i => { const b = document.querySelectorAll(".map-panel .pin")[i].getBoundingClientRect(); return b.top + b.height / 2; })]);
   for (const y of ends) { expect(y, "both its stops show").toBeGreaterThan(turns + 12); expect(y).toBeLessThan(card - 12); }
 });

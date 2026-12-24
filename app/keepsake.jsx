@@ -1,7 +1,8 @@
 "use client";
 
-// The first walk you ever save: its line comes off the map and lands, small, in a note over the walk's buttons that says where
-// to find it. Once; after that the heart says enough (app/use-saved.js › neverSaved). A screen reader hears the same words from the heart.
+// The first walk you ever save: its line comes off the map and lands, small, in a row of its own over the walk's buttons, in their
+// bar, that says where to find it. Once; after that the heart says enough (app/use-saved.js › neverSaved). A screen reader hears the
+// same words from the heart.
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFadesOut } from "./fades-out";

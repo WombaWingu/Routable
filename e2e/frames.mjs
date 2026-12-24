@@ -23,11 +23,11 @@ export async function frames(page, see, action, ms = 900, early = false) {
 /** The same without repeats: each value once, in order. */
 export const steps = seen => seen.filter((value, i) => value !== seen[i - 1]);
 
-/** Waits until the page's scroll and the sheet have both stood still for a third of a second. */
+/** Waits until the page's scroll, the sheet and the scroll in it have all stood still for a third of a second. */
 export const still = page => page.evaluate(() => new Promise(done => {
   let last = "", same = 0;
   const look = () => {
-    const now = `${scrollY} ${document.querySelector(".bottom-sheet")?.getBoundingClientRect().top}`;
+    const panel = document.querySelector(".bottom-sheet"), now = `${scrollY} ${panel?.getBoundingClientRect().top} ${panel?.scrollTop}`;
     same = now === last ? same + 1 : 0;
     last = now;
     if (same > 20) done(); else requestAnimationFrame(look);
@@ -63,6 +63,61 @@ export async function addressBar(page) {
     await route.fulfill({ response: sheet, body: (await sheet.text()).replace(/([\d.]+)svh/g, (_, part) => `${part * height / 100}px`) });
   });
   return { folds: () => high(50), opens: () => high(0) };
+}
+
+/** An iPhone's keyboard, which Chromium hasn't got, as Safari was seen to bring it up (iOS 27.3). As you tap a field it asks where
+ *  its middle is, and lifts that into the middle of what the keys leave of the window: it moves what's visible by as much as
+ *  they take, and by what's still missing it scrolls the document, whatever covers that. A page that snaps takes the lift back,
+ *  and so does a document with too little left to scroll. As the keys go, it stays where the screen was, as far as it goes: they're
+ *  said to be gone as they set off. */
+export async function keyboard(page) {
+  await page.evaluate(() => {
+    const ask = CSS.supports.bind(CSS);
+    CSS.supports = (...what) => what[0] === "-webkit-touch-callout" || ask(...what); // an iPhone's browser, and what's in the stylesheet for it alone
+    const own = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).filter(rule => rule.conditionText?.includes("-webkit-touch-callout")).flatMap(rule => [...rule.cssRules]);
+    document.head.append(Object.assign(document.createElement("style"), { textContent: own.map(rule => rule.cssText).join("") }));
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () { focus.call(this, { preventScroll: true }); }; // there it's the keys that bring it into sight
+    for (const type of ["focusin", "click"]) addEventListener(type, () => { // the app has heard it by now
+      const { top, bottom } = document.activeElement.getBoundingClientRect();
+      window.__middle = (top + bottom) / 2;
+    });
+    window.__under = () => Math.round(document.querySelector(".app").getBoundingClientRect().bottom + window.__lift - innerHeight) || 0;
+    window.__lift = 0;
+    Object.defineProperty(visualViewport, "offsetTop", { configurable: true, get: () => window.__lift });
+    const box = Element.prototype.getBoundingClientRect; // with the keys up it's measured from the top of what they leave
+    Element.prototype.getBoundingClientRect = function () { const { x, y, width, height } = box.call(this); return new DOMRect(x, y - window.__lift, width, height); };
+  });
+  return {
+    up: (keys = 330, { late } = {}) => page.evaluate(([keys, late]) => {
+      const rest = innerHeight - keys, lift = window.__middle - rest / 2, along = lift > keys ? lift - keys : Math.min(0, lift);
+      Object.defineProperty(visualViewport, "height", { configurable: true, get: () => rest });
+      visualViewport.dispatchEvent(new Event("resize"));
+      if (late) return "taken back"; // the page's first frame after the tap came too late: then Safari undoes what it did
+      if (getComputedStyle(document.documentElement).scrollSnapType !== "none") return "snapped back";
+      if (along > document.documentElement.scrollHeight - innerHeight - scrollY + 1) return "past the document's end";
+      scrollBy({ top: along, behavior: "instant" });
+      window.__lift = Math.max(0, lift - along);
+      Object.defineProperty(visualViewport, "height", { configurable: true, get: () => rest - 50 }); // said again as it comes to rest, sometimes with less
+      visualViewport.dispatchEvent(new Event("resize"));
+      return "lifted";
+    }, [keys, late]),
+    /** The keyboard's own ✓. Answers with what's `under` while the keys are still on their way down. */
+    down: () => page.evaluate(async () => {
+      if (document.activeElement.matches("input, textarea")) { document.activeElement.blur(); scrollBy({ top: window.__lift, behavior: "instant" }); }
+      delete visualViewport.height;
+      window.__lift = 0;
+      visualViewport.dispatchEvent(new Event("resize"));
+      await new Promise(then => setTimeout(then, 200));
+      return window.__under();
+    }),
+    /** Where the field said its middle was. */
+    asked: () => page.evaluate(() => window.__middle),
+    /** Where its middle is now, for whoever looks: the browser wants it in the middle of what the keys leave. */
+    seen: () => page.evaluate(() => { const { top, bottom } = document.activeElement.getBoundingClientRect(); return Math.round((top + bottom) / 2); }),
+    /** How much of the walks there is under the window's lower edge: none, and what shows between a page and the keys is bare ground. */
+    under: () => page.evaluate(() => window.__under()),
+  };
 }
 
 /** From now on every Back is one the browser has already shown sliding, as Safari's swipe is. */
@@ -139,6 +194,7 @@ export const SECOND = "Add a place you already know";
 export async function found(page, name, ask = "Pick a place") {
   await bring(button(page, ask));
   await button(page, ask).click();
+  await still(page); // on a phone the page glides to the field
   await page.locator("input[type=search]").first().fill(name);
   const row = page.locator(".place-results button", { hasText: name }).first();
   await expect(row).toBeVisible({ timeout: 10000 });

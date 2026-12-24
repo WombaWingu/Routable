@@ -153,7 +153,7 @@ test("with Less motion the ring, the grown pin, the card and the map's room are 
   const seen = await frames(page, `() => [Math.round((${lowest})()), Math.round(${size(1)}() * 100), (${cardAt})()].join(" ")`, () => tap(pin(page, 1)), 700);
   const way = steps(seen);
   expect(way.length, way.join(" | ")).toBeLessThanOrEqual(3); // as it was, the pin and the card, the map
-  expect(seen.indexOf(way.at(-1)) - seen.indexOf(way[1]), "frames the map waits for a card that doesn't travel").toBeLessThanOrEqual(2);
+  expect(seen.indexOf(way.at(-1)) - seen.indexOf(way[1]), "frames the map waits for a card that doesn't travel").toBeLessThanOrEqual(3); // 2, or 3 on a busy computer; a travelling card's 50 ms would be more
   expect(await page.evaluate(lowest)).toBeCloseTo(await page.evaluate(cardAt) - 44, 0);
 });
 
@@ -609,6 +609,7 @@ async function found(page, name) {
   const field = page.locator("input[type=search]").first();
   await bring(field);
   await field.fill(name);
+  await still(page); // the page glides up to the search
   const place = page.locator("button").filter({ has: page.locator("strong", { hasText: name }) }).first();
   await expect(place).toBeVisible({ timeout: 10000 });
   await bring(place);

@@ -19,8 +19,8 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 | `leave(el, then)`, `stay(el)` | `leave` plays a thing's way out (its `.is-leaving` styles), then does the rest. `stay` calls it back: it turns round where it is. `leave` waits for the element's own animations, not for its children's. It shows each of its transitions by a script's copy: Safari can end the transition itself half-way (rule 22) |
 | `heedSwipe(event)`, `swiped()` | On an iPhone a swipe back slides the page itself, and the event says so (`hasUAVisualTransition`: true for a swipe, false for the Back button, seen in Safari 27.3 in the simulator). `onPop` notes it, and for a third of a second whatever would move is simply there: ask `swiped()` before anything that plays on the way back or forward. The one blank frame at the end of the slide is Safari's; an empty page has it too |
 | `placeSheet(at)` in `app/page.jsx` | Another page is about to show in the sheet. Before the first frame of it, the page is put in its place and the sheet sets off from the edge you could see |
-| `scrollSheetTo(y, instant)` | Every scroll the app makes. It rests the page's snap points while it moves |
-| `useSheet(onClose, first)`, `Sheet` in `app/sheet-head.jsx` | A small sheet over the page (Share, Invite, a list, a day, a time). Every way out calls `sheet.close`: it plays the way down, hands the focus back and lets the page scroll at once, and `onClose` takes it away at the end. `first` is what gets the focus |
+| `scrollSheetTo(y, instant)` | Every scroll the app makes. It rests the page's snap points while it moves, and leaves the page to a finger that comes down on the sheet (rule 35) |
+| `useSheet(onClose, first)`, `Sheet` in `app/sheet-head.jsx` | A small sheet over the page (Share, Invite, a list, a day, a time). Every way out calls `sheet.close`: it plays the way down, hands the focus back and lets the page scroll at once, and `onClose` takes it away at the end. `first` is what gets the focus. It stands at the end of the page, wherever it's opened from: from inside the list the tabs lay over its buttons, and a tap on "Add event" opened Me |
 | `PageSheet` with `from={{ picture, name }}` in `app/page-sheet.jsx` | A page that opens out of what you touched. `carried()` measures both ends and says what travels: the picture, the little route in its corner, the name if it's set in the same lines at both ends. An empty list means nothing could be followed, and the page fades. `towards()` in `app/photo-viewer.jsx` does the sum: the same part of the picture at the same size, cut to the card's corners. `from` holds elements, not rectangles: the way home is measured when you leave |
 | `pressed()` in `app/layers.js` | What a thing that opens gives the focus back to. `document.activeElement` isn't it on an iPhone: Safari gives a tapped button no focus. The same file notes on `<html>` whether the app is worked by hand (`data-tapped`), and `app/styles.css` leaves the ring out then |
 | `useNeverShorter()` in `app/never-shorter.js` | For a list you search in: while it's open it keeps the height it had. At the end of a page a shorter one moves everything you see |
@@ -64,6 +64,7 @@ What may move, for how long and why is in `DESIGN.md` › Motion. This is how th
 32. **A ref that copies a state is as old as the last drawing.** Two answers can come in one go. Both then read the walk as it was, and the second took out the stop the first had put in. Write the ref together with the state (`putDraft` in `app/page.jsx`).
 33. **A button that waits keeps its size, its place and the focus.** It's `aria-disabled`: a disabled one loses the focus. Its two words share one cell (`.says`), so nothing beside it moves, and it doesn't give again under a finger until it's done.
 34. **Measure where a thing will rest, not where it is,** when it may be on its way in or out (`restsAt` in `app/motion.js`). A stretch was framed while the turns were still coming down, for 8 px too few.
+35. **A finger outranks a scroll of the app's own.** A glide goes on under it, and Safari then takes the page back to where the finger has it: tap the list's handle, swipe on at once, and the page twitched by 150 px. So `scrollSheetTo` stops as a finger comes down on the sheet. From its first pixel on the page is the finger's, and snaps again *before* it lifts, or Safari lets it rest anywhere; if it only touched, the glide goes on. A wheel or trackpad has the page too: the browser finishes the glide, and the app doesn't touch it any more. Two traps: Safari doesn't hear a `scrollTo` to where the page already is, so stopping means one pixel further. And a `scrollend` doesn't mean the page has arrived. It may be the end of an instant jump, told when the glide after it is on its way, or Chrome broke the glide off to show the first letter you typed. If the page stands two frames later and isn't there, it glides on.
 
 ## Places on the map
 
@@ -171,7 +172,7 @@ The walk is written first. Then the card you were holding goes up to the top wit
 | `touches(sketch, r)` in `lib/route-sketch.mjs`, `reaches(share)` in `app/motion.js` | How much of the line is there when its end touches each stop's circle, and when that is on the thread's curve. A stop lights then (`--at` on its circle). The curve lands so softly that its last hundredth takes a tenth of a second: a stop at the end that waited for the line's very last bit would light long after the eye had seen it arrive |
 | `FinishCard`'s `drawn` (`app/walk-moments.jsx`) | What is drawn: the line you walked, and only the stops you were at |
 | `finishSeen` in `app/page.jsx`, `still` on `WalkDrawing` | Signing in mounts the page anew, with the same finish card on it. The drawing is simply there then: it has been drawn |
-| `swap(change, chosen)` in `FinishCard` | Picking a favorite stop, changing it, skipping it. What was there fades where it stood (`ghost`), what's below closes up (`slide`), the new comes in where the old was. The focus goes to "Change", back to the stop you had chosen, or to the heading |
+| `swap(change, chosen)` in `FinishCard` | Picking a favorite stop, changing it, skipping it. What was there fades where it stood (`ghost`), what's below closes up (`slide`), the new comes in where the old was. The focus goes to "Change", back to the stop you had chosen, or to the heading, and the page goes along until your stop stands whole above the buttons: on every size its name and "Change" came up behind them. The room there is `--plan-bar-clear`, the page's own scroll padding |
 | `StopPhoto`'s `ready` | A photo comes in when it's loaded, never before, and its credit with it. One that fails is no photo |
 
 ## Saving a walk
@@ -202,6 +203,7 @@ In a walk's conversation and in the comments on a shared walk, **what you did yo
 | `stops` in `WalkTalk` | The strip leaves out a place you've said yes to until its card says so too. The news can come before the answer, and the two still change together |
 | `fly`, `aim` in `TalkEnd` | The suggestion's picture on its way to its number. The strip is scrolled there first and measured then. If the numbers move on while it's in the air, it goes to where its own is now |
 | `hold`, `glide`, `drop` in `Comments` (`app/shared-walk.jsx`) | The same for comments, on a page that scrolls as one piece. `hold` changes something with the box where it is, `glide` lets the page travel after a change of yours, `drop` takes a comment out and gives the focus to the one beside it |
+| `.share-talk.is-first` (`app/styles.css`) | "4 comments" in the Feed opens the walk at its comments. Their part is as high as the page from the start (`--high`, less `--clear` under the page's buttons), so their heading is at the top in the first frame, nothing moves as they come in, and what stands over them is just out of sight |
 
 What each of these got wrong once:
 
@@ -210,6 +212,38 @@ What each of these got wrong once:
 - **A picture that's still fading makes the page longer:** `scrollHeight` counts it. The room under a conversation is measured to `.talk-end` itself.
 - **A picture a hair too narrow** broke its last word into a second line. Browsers cut a length to 1/64 px, so `ghost` makes its picture .02 px wider.
 - **By the time the server answers, the page may be closed or the comment gone.** Whoever moves something looks whether it's still there. If it isn't, only what's known changes: a comment deleted while its page was closing left the wrong number in the Feed.
+- **The page went to the comments before they had come,** and stopped short: at 480 of 664 px, whether there was one or fourteen. A page can't be scrolled to where there's nothing yet, so the room is made first.
+
+## An iPhone's keyboard
+
+Safari lifts what you type in over the keys by scrolling, and scrolling is what our pages and sheets are made of. What it does, measured with real taps in the simulator (iOS 27.3, 402 × 714; never on a phone):
+
+- **It wants the middle of the field in the middle of what the keys leave,** and measures the field as it gets the focus, or at the tap if it had the focus already. What's shown can go up by as much as the keys take. If more is wanted, or less than nothing (a field near the top), the document behind scrolls by the rest.
+- **Whatever makes the document shorter while it's being lifted takes the lift back,** and the keys lie over the box. It's a race: set at the focus, a shorter document held in most rounds and not in all. Set as the finger comes down it always did.
+- **A lift that ends past the document's end** can be taken back by any change in the next 400 ms. So there's room for keys lower than reckoned.
+- **Snapping takes it back too,** once a finger has scrolled the list. So on an iPhone the page doesn't snap while you're in a field (`@supports (-webkit-touch-callout: none)`). Other browsers go on snapping: without it the page could rest between two places, and as you left the field it jumped from under your finger and the tap was lost.
+- **On a busy phone it takes the lift back by itself:** if the page's first frame after the tap comes late (90 ms did it), the page is back where it was 50 ms after the lift, and until you type a letter the box is under the keys. The live version does the same.
+- **A scroll of the app's own meanwhile adds up with the lift:** the list's search ended 500 px above the screen. And a focus with `preventScroll` isn't lifted at all before the first letter.
+- It says the keys are gone as they set off. `innerHeight` and `scrollY` mean something else while they're up; `documentElement.clientHeight` stays what it was, also with the address bar folded.
+- **A focus the app gives during a real tap brings the keys up at once,** also over a sheet that's still below the edge. After a click made by script they don't come, and that hid it from us.
+
+What the app does about it, for what you type in on a page or a sheet (`app/layers.js`):
+
+| Where | What it does |
+|---|---|
+| `hold` | From the moment a finger is on a field, the document ends at the foot of the screen, on bare ground, one pixel further than where it stands, or 41 while the height of the keys is a guess or nobody sees what's behind. At its very end it stays exactly as long as it is. The walks under a page have nowhere to go, and don't show between its foot and the keys |
+| `measured` | A field that couldn't get to the middle without the document's help says for that one measurement that it stands where it can: lower down, or higher up. The page goes up and down with the keys and the walks behind hold still. A field that stands high enough isn't moved at all |
+| `done`, `letGo` | Puts the document back, and where it was, 400 ms after the keys have gone, at the next touch, or before the sheet of walks is scrolled (`scrollSheetTo`) |
+| `bring` | 450 ms after the keys have come: whatever Safari has left out of sight is brought to the middle of what they leave, in one glide. Not from under a finger that's on the page again |
+| `lifts` | An iPhone's or iPad's browser, whichever it is. Only there `measured` and `bring` do anything, and only there the app doesn't scroll for the search itself |
+| `byFinger`, in `useSheet` (`app/sheet-head.jsx`) | A sheet opened with a finger gives its title the focus, not its field: you see it before a keyboard comes. Opened with the keys, you can type at once |
+| `data-keys` on `<html>` | There for as long as the keys are up, and with it the tabs go down, as they do for a walk's own buttons: lifted along with a field in the list, they lay across the keyboard's edge. Not "a field has the focus": Android's Back puts the keys away and leaves the focus in the field, and nobody would have tabs |
+
+The list's search and "Pick a place" (`app/page.jsx`, `app/route-filters.jsx`) are in the page itself, below everything you could do now. On an iPhone Safari's lift brings the field up over the keys; elsewhere the page glides there once (`searchTop`), and the browser's own cut of 500 px in one frame is held back (`preventScroll`). The first letter takes away what stands over the field, and the last one deleted brings it back: Chrome holds the page by itself, in Safari the field was gone until the second letter, so `search` puts the difference right in the same frame. Typed while the page is still gliding up, the place it's going to has moved too, and `search` sets off anew; Chrome's old glide ran on past the field. From the field on, the list is at least a screenful (`.list-search`), or with few answers the page would be too short to stay there. The ✕ leaves the focus in the field, and the keys up, if that's where it was.
+
+What stays: as Safari's lift sets off, the map and the chips' row are bare ground for about 100 ms, in the live version too. The first keys of a visit are taken for 330 px high, which they are on nearly every iPhone. If they aren't, the dimmed walks behind a sheet move by up to 41 px once, and are put back. With the phone on its side nobody knows how low the first ones are, so there the document keeps its length. On its side and with Safari's row of tabs open, the keys leave 0 to 4 of the page's 292 px: whatever you type in is under them, with or without us.
+
+To test it, `keyboard(page)` in `e2e/frames.mjs` does to the page what Safari does: it measures, lifts, scrolls the document for the rest, and takes it all back if the document is too short, or snaps, or it's told the phone is busy (`up(330, { late: true })`). That proves our arithmetic, not Safari's. After a change here, look in the simulator: real taps from start to end, several rounds, the address bar open and folded, the page behind at its very end, a page at rest and one that keeps drawing.
 
 ## How it's tested
 

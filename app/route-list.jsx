@@ -327,6 +327,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
     {linkLine && <p className="routes-status" role="status">{linkLine}</p>}
     {!searching && whatNow}
     {status && <p className="routes-status" role="status">{status}</p>}
+    <div className="list-search">
     {scopeBar}
     {filterBar}
     {!searching && startSlot}
@@ -398,6 +399,7 @@ export function RouteList({ walks, selectedId, onOpen, status, filterBar, filter
           {filtered && <button type="button" className="cancel" onClick={onClear}>Clear filters</button>}</p>)}
     {searching && <PlaceResults places={places} loading={placesLoading} onPick={onPickPlace} limit={3}/>}
     </>}
+    </div>
   </section>;
 }
 
