@@ -53,10 +53,15 @@ const ROWS = [
   ["climbing",         "sports_activity_location", "Climbing",                "admission", [N, 0, 0, 1, 8, N, 0, 5],      30, 90,  N],
   ["stage",            "performing_arts_theater",  "Stage",                   "event",     [N, 0, 1, 8, 10, N, 0, 6],     N, 120, N],
   ["cinema",           "movie_theater",            "Cinema",                  "event",     [N, 0, 1, 7, 9, N, 0, 5],      15, 120, N],
+  // Only for a stop of our own walks that our sources place but can't type: a short street, or a place no list says what it is.
+  ["street",           "route",                    "Street",                  "grounds",   [N, 0, N, N, N, N, N, N],       0, 15,  N],
+  ["place",            "point_of_interest",        "Place",                   N,           [N, N, N, N, N, N, N, N],       N, 30,  N],
 ];
 // A stage or a screen is somewhere to go when something is on: never a stop without its event (lib/open-places.mjs, mayRecommend).
 const EVENT = new Set(["stage", "cinema"]);
 
+// Kinds the map can draw but the suggestions can't group: never in a walk we suggest (lib/open-places.mjs, mayRecommend).
+export const VAGUE = new Set(["street", "place"]);
 /** kind -> { type, say, access, facts, usual, event }: what lib/open-places.mjs reads from the file, once for every place of that kind. */
 export const KINDS = Object.fromEntries(ROWS.map(([kind, type, say, access, a, cost, min, usual]) =>
-  [kind, { type, say, access, facts: facts(a, cost, min), ...(usual && { usual }), ...(EVENT.has(kind) && { event: true }) }]));
+  [kind, { type, say, access, facts: facts(a, cost, min), ...(usual && { usual }), ...(EVENT.has(kind) && { event: true }), ...(VAGUE.has(kind) && { vague: true }) }]));

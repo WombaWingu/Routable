@@ -1,6 +1,6 @@
 # The raw open data the place list and the drawn city are made from. Free: no key, no account, nothing billed, nothing sent.
 #   SSL_CERT_FILE=<certifi's cacert.pem> python -I scripts/places/fetch.py <folder outside the repository> [part …]     (pip install duckdb certifi)
-# Parts: overture, layers, food. Without one, all three at once. sources.json beside the files says what each is, whose, under which
+# Parts: overture, layers, food, venues, addresses. Without one, the first three at once. sources.json beside the files says what each is, whose, under which
 # licence, when it was read and its checksum: the build refuses a file it doesn't name.
 # Only sources that state a licence that lets us keep and change them. Left out on purpose: the city's tree-canopy, public-art, mural and
 # marker layers (no licence stated), OpenStreetMap (its licence would follow the list), and anything of Google's.
@@ -70,8 +70,48 @@ def food():
     rows = json.loads(get("https://data.boston.gov/api/3/action/datastore_search_sql?" + urllib.parse.urlencode({"sql": sql})))["result"]["records"]
     yield keep("food-licences.json", json.dumps(rows, ensure_ascii=False).encode(), rows=len(rows), who="City of Boston, Inspectional Services", licence=PDDL, url="https://data.boston.gov/dataset/active-food-establishment-licenses")
 
+def sql(query):
+    return json.loads(get("https://data.boston.gov/api/3/action/datastore_search_sql?" + urllib.parse.urlencode({"sql": query})))["result"]["records"]
+def public_domain(dataset):
+    about = json.loads(get(f"https://data.boston.gov/api/3/action/package_show?id={dataset}"))["result"]
+    assert "Public Domain" in (about.get("license_title") or ""), f"{dataset} no longer says it's public domain: {about.get('license_title')}"
+    return f"https://data.boston.gov/dataset/{about['name']}"
+
+def venues():
+    # The city's entertainment licences (what a place may put on: a film, a play, live music, games) and the licensing board's
+    # (bowling alleys, billiards, members' clubs). A second witness for what isn't food. Never the applicant's or the manager's
+    # name, a phone or a comment: only what the place is, where, and until when. Positions are the city's state-plane feet.
+    url = public_domain("entertainment-licenses-legacy")
+    rows = sql('SELECT license_num, status, license_type, expires, business_name, dba_name, unit_type, address, city, zip, gpsx, gpsy FROM "eb683641-e358-4c2c-95de-c84f32c09147" ORDER BY license_num, unit_type')
+    assert len(rows) < 32000, "the city's data store cuts off at 32,000 rows"
+    yield keep("entertainment.json", json.dumps(rows, ensure_ascii=False).encode(), rows=len(rows), who="City of Boston, Office of Consumer Affairs and Licensing", licence=PDDL, url=url)
+    url = public_domain("licensing-board-licenses")
+    rows = sql('SELECT license_num, status, license_category, license_type, expires, business_name, dba_name, opening, closing, address, city, zip, gpsx, gpsy FROM "04dc653b-1789-4374-9669-b07df7233344" ORDER BY license_num')
+    assert len(rows) < 32000, "the city's data store cuts off at 32,000 rows"
+    yield keep("licensing-board.json", json.dumps(rows, ensure_ascii=False).encode(), rows=len(rows), who="City of Boston, Licensing Board", licence=PDDL, url=url)
+
+SAM = {"street": "St", "st": "St", "avenue": "Ave", "ave": "Ave", "boulevard": "Blvd", "blvd": "Blvd", "square": "Sq", "sq": "Sq", "place": "Pl", "pl": "Pl",
+       "drive": "Dr", "dr": "Dr", "road": "Rd", "rd": "Rd", "wharf": "Whf", "way": "Way", "court": "Ct", "terrace": "Ter", "row": "Row", "plaza": "Plz"}
+def addresses():
+    # The city's own position for each street address our walks' research wrote into a stop ("Mike's Pastry, 300 Hanover St,
+    # Boston, MA"), in one query. Only a stop's own words are read: never its position, which came from Google.
+    routes = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/routes.json"), encoding="utf-8"))
+    wanted = set()
+    for walk in routes["plans"]:
+        for stop in walk["stops"]:
+            for part in stop.get("query", "").split(","):
+                words = part.strip().split()
+                if len(words) >= 2 and words[0][0].isdigit() and words[-1].lower().strip(".") in SAM:
+                    number = words[0].split("-")[0]
+                    for n in {number, number.rstrip("ABCDEFGHabcdefgh")}:
+                        wanted.add(" ".join([n, *words[1:-1], SAM[words[-1].lower().strip(".")]]))
+    listed = ", ".join("'" + a.replace("'", "''") + "'" for a in sorted(wanted))
+    url = public_domain("live-street-address-management-sam-addresses")
+    rows = sql(f'SELECT full_address, mailing_neighborhood, zip_code, "POINT_X", "POINT_Y" FROM "6d6cfc99-6f26-4974-bbb3-17b5dbad49a9" WHERE full_address IN ({listed}) ORDER BY full_address, "POINT_X", "POINT_Y"')
+    yield keep("addresses.json", json.dumps({"asked": sorted(wanted), "found": rows}, ensure_ascii=False).encode(), rows=len(rows), who="City of Boston, Street Address Management", licence=PDDL, url=url)
+
 # all parts at once: they wait on different servers, not on this machine
-with cf.ThreadPoolExecutor(3) as pool: found = dict(item for part in pool.map(lambda p: list({"overture": overture, "layers": layers, "food": food}[p]()), parts) for item in part)
+with cf.ThreadPoolExecutor(3) as pool: found = dict(item for part in pool.map(lambda p: list({"overture": overture, "layers": layers, "food": food, "venues": venues, "addresses": addresses}[p]()), parts) for item in part)
 listing = os.path.join(out, "sources.json")
 known = json.load(open(listing)) if os.path.exists(listing) else {}
 json.dump({**known, **found}, open(listing, "w"), indent=1, sort_keys=True)
