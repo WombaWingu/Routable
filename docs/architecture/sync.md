@@ -6,6 +6,8 @@
 
 **What can be given again** (a heart, a day, a friend's walk or a suggestion you kept, "Not for me") also carries when it was last given or taken back (`turnedAt`), and whichever came last wins. What you made yourself (a walk, an event, a list) can't be given again: deleted, it's gone for good. A page still open on a version from before the times doesn't set them. Until it's reloaded, each time it syncs it can take out something you gave again, and something you took back can return.
 
+**That a planned day is done isn't saved.** The app works it out from the finished walks (`stillPlanned` in `lib/walk-days.mjs`) and hands every screen only the days still ahead (`app/use-saved.js`), so a phone that hadn't heard of the day, or of the walk, can't get it wrong. What's kept still has the day.
+
 Good enough for one person with one phone. Its limits are why it's being replaced: the newest device clock wins, two edits to one list keep one of them, and two saves at the same moment can drop one.
 
 ## Prepared: one record per thing (item mode)
@@ -31,7 +33,7 @@ you change something ─► lib/items.mjs      which records changed
 
 **First open after the switch:** the account's old profile and this browser's are turned into records once (`lib/legacy-import.mjs`), then the browser's old copy goes. The old account row stays readable for 90 days as a backup.
 
-**Switched off again:** each browser turns its records back into the old profile (`backToProfile` in `lib/saved.mjs`), each thing as of that browser's last whole sync, or as of now if it was never sent, so one that was away undoes nothing the others did since.
+**Switched off again:** each browser turns its records back into the old profile (`backToProfile` in `lib/saved.mjs`), each thing as of that browser's last whole sync, or as of now if it was never sent. The account's old row knows nothing of the time in between, so what one browser deleted or took back can show again on another that was away, until the first has opened too.
 
 ## Why not something else
 

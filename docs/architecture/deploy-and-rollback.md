@@ -129,7 +129,7 @@ Go back: the app first (`wrangler rollback`), then
 grant insert, update on public.profile_state to authenticated;
 ```
 
-What was saved while the new version was live stays in `profile_items`, which the old version doesn't read. Each browser turns its own copy back into the old profile when it next opens the app ([sync.md](sync.md)); until then, what only it had is missing elsewhere. **So go back within hours or not at all**; after that, fix forward. The old copies stay for 90 days.
+What was saved while the new version was live stays in `profile_items`, which the old version doesn't read. Each browser turns its own copy back into the old profile when it next opens the app ([sync.md](sync.md)); until then, what only it had is missing elsewhere, and what was deleted on it can be back on a browser that was away. **So go back within hours or not at all**; after that, fix forward. The old copies stay for 90 days.
 
 ### 4. Keeping walk photos
 

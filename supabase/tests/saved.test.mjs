@@ -216,6 +216,21 @@ test("the way back before the import ever went up: the old copy, still here, kno
   assert.deepEqual(mergeProfiles(mergeProfiles(backToProfile({ storage: disk, userId: me }).profile, copy), row).favorites, ["common"]);
 });
 
+test("the way back after the account refused something from before: it's still here, so it stays", async () => {
+  const me = await account(), disk = memoryStorage(), early = Date.now() - 2000;
+  const row = { removed: ["fav:esplanade"], turnedAt: { "fav:esplanade": early } };
+  await db.query("insert into public.profile_state (user_id, data) values ($1, $2)", [me, JSON.stringify(row)]);
+  disk.setItem(PROFILE, JSON.stringify({ owner: me, favorites: ["esplanade"], turnedAt: { "fav:esplanade": early + 1000 } })); // given again here
+  const iphone = phone(me, { disk });
+  iphone.net.up = false;
+  await iphone.sync();
+  iphone.saved.store.reject("fav:esplanade", "Full");
+  iphone.net.up = true;
+  await iphone.sync();
+  assert.equal(disk.getItem(PROFILE), null, "the old copy, the only one that knew when, is gone");
+  assert.deepEqual(mergeProfiles(backToProfile({ storage: disk, userId: me }).profile, row).favorites, ["esplanade"]);
+});
+
 test("a guest's walks stay in this browser, and are offered (not added) when somebody signs in", async () => {
   const disk = memoryStorage(), visitor = phone(null, { disk });
   visitor.saved.record(walk("As a guest"));
