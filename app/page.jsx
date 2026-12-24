@@ -62,7 +62,7 @@ import { bostonDayKey, DEFAULT_START_MIN, hoursNote, keepDay, planDays, planWhen
 import { loadEvents } from "../lib/events.mjs";
 import { bestInsertIndex, buildSuggestData, chainNearby, nearbyForDraft, nextStopIdeas, routesFromStart, thirdStops, withHours } from "../lib/suggest-data.mjs";
 import { arriveAt, limitsFrom, parksByDaylight, shutOnArrival, whatWouldHelp } from "../lib/itinerary-data.mjs";
-import { addMore, factsWith, moreWalks, thirdMore, usualBudgetAt } from "../lib/more-walks.mjs";
+import { addMore, factsWith, moreWalks, thirdMore } from "../lib/more-walks.mjs";
 import { placesForView } from "../lib/nearby-places.mjs";
 import { sharedWalk, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
 import { addRecent, loadRecent, removeRecent, saveRecent } from "../lib/recent-searches.mjs";
@@ -723,7 +723,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const fit = useMemo(() => {
     if (!recommenderOn || !start) return null;
     const { saved, today } = wanted, chosen = [start.placeId && start, next].filter(place => place?.point), facts = factsWith(ourList, chosen);
-    return { limits: limitsFrom(chosen, suggestData, setOff, { saved, facts, today: { ...today, minutes: null, budget: null, ...(startRoutes[0]?.fromList && { usualBudget: usualBudgetAt(setOff) }) } }), // what holds while a chip is unanswered
+    return { limits: limitsFrom(chosen, suggestData, setOff, { saved, facts, today: { ...today, minutes: null, budget: null } }), // what holds while a chip is unanswered
       shut: start.point ? shutOnArrival(chosen, start, suggestData, setOff, wanted) : null,
       help: start.point && !next && !startRoutes.length ? whatWouldHelp(start, suggestData, setOff, { ...wanted, search: (...asked) => moreWalks(...asked, ourList, openPlaces) }) : null };
   }, [start, next, suggestData, setOff, wanted, startRoutes, ourList]);

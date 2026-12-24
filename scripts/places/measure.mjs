@@ -7,18 +7,17 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { categoryOf, parksByDaylight, walksFromStart } from "../../lib/itinerary-data.mjs";
-import { moreWalks, sortOf } from "../../lib/more-walks.mjs";
+import { ASKED, moreWalks, sortOf } from "../../lib/more-walks.mjs";
 import { readPlaces } from "../../lib/open-places.mjs";
 import { PLACE_FACTS } from "../../lib/place-facts.mjs";
 import { normalizeRoutePayload } from "../../lib/routes.mjs";
 import { buildSuggestData } from "../../lib/suggest-data.mjs";
 
 const TIMES = { "Tue 2 pm": "2027-01-12T19:00:00Z", "Fri 7 pm": "2027-01-16T00:00:00Z", "Sat 11 am": "2027-01-16T16:00:00Z", "Sun 5 pm": "2027-01-17T22:00:00Z" };
-const NAMES = ["near", "once", "apart", "evening", "sweetLast"], upTo = n => NAMES.slice(0, n); // in the order each one's effect can be seen
-/** Each way of asking, and what it adds to the one above it. */
-const WAYS = { "The app today": null, "+ our list, no rule": [], "+ near": upTo(1), "+ one of a sort": upTo(2), "+ nothing twice": upTo(3), "+ an evening's $30": upTo(4), "+ sweet last: every rule": NAMES,
-  "Every rule, parks only while there's light": NAMES, "Every rule, checked places only": NAMES };
-const LAST = "+ sweet last: every rule", DARK = "Every rule, parks only while there's light", CHECKED = "Every rule, checked places only";
+/** Each way of asking. The first six add a rule at a time; the others change one thing about "As it's built". */
+const LAST = "+ sweet last: as it's built", DARK = "As it's built, parks only while there's light", CHECKED = "As it's built, checked places only", MORE = "As it's built, $30 from five, light", UNSAID = "The same, without \"sweet last\"";
+const WAYS = { "The app today": null, "+ our list, no rule": [], "+ near": ["near"], "+ one of a sort": ["near", "once"], "+ nothing twice": ["near", "once", "apart"], [LAST]: ASKED,
+  [DARK]: ASKED, [CHECKED]: ASKED, [MORE]: [...ASKED, "evening"], [UNSAID]: ["near", "once", "apart", "evening"] };
 const [file, blocks, ...flags] = isMainThread ? process.argv.slice(2) : workerData.args, flag = (name, other) => flags.includes(name) ? flags[flags.indexOf(name) + 1] : other;
 const list = readPlaces(JSON.parse(readFileSync(file, "utf8"))), routes = JSON.parse(readFileSync(new URL("../../public/routes.json", import.meta.url), "utf8"));
 
@@ -26,11 +25,11 @@ if (!isMainThread) {
   const data = Object.fromEntries(Object.entries(TIMES).map(([label, iso]) => [label, buildSuggestData(normalizeRoutePayload(routes, new Date(iso)))])); // the walks in season then
   const { top } = workerData; // the second round: as if a person had checked the so many places offered most
   if (top) for (const place of list.places) if (top.includes(place.placeId)) place.trust = "checked";
-  const ways = top ? { [CHECKED]: NAMES } : WAYS;
+  const ways = top ? { [CHECKED]: ASKED } : WAYS;
   const say = walks => walks.map(({ stops, walkMin, durationMin, cost }) => ({ ids: stops.map(stop => stop.placeId), walkMin, durationMin, cost }));
   parentPort.postMessage(workerData.rows.flatMap(([lat, lng, people, hood]) => Object.entries(TIMES).map(([label, iso]) => {
     const when = new Date(iso), start = { point: [lat, lng] };
-    return { people, hood, label, out: Object.fromEntries(Object.entries(ways).map(([way, rules]) => (parksByDaylight(way === DARK || Boolean(top)), [way, say(rules === null ? walksFromStart(start, data[label], when) : moreWalks(start, data[label], when, {}, list, way === CHECKED ? "checked" : "preview", rules))]))) };
+    return { people, hood, label, out: Object.fromEntries(Object.entries(ways).map(([way, rules]) => (parksByDaylight([DARK, MORE, UNSAID].includes(way) || Boolean(top)), [way, say(rules === null ? walksFromStart(start, data[label], when) : moreWalks(start, data[label], when, {}, list, way === CHECKED ? "checked" : "preview", rules))]))) };
   })));
 } else {
   const t0 = Date.now(), every = Number(flag("--every", 3)), rows = JSON.parse(readFileSync(blocks, "utf8")).rows.filter((_, i) => i % every === 0), threads = Number(flag("--threads", 5));
@@ -63,9 +62,9 @@ if (!isMainThread) {
     ...table("Minutes on foot, minutes in all, dollars (the middle walk)", (label, way) => { const walks = at(label).flatMap(row => row.out[way]); return `${median(walks.map(walk => walk.walkMin))}, ${median(walks.map(walk => walk.durationMin))}, ${median(walks.map(walk => walk.cost))}`; }),
     `## How far a person's checks would take it`, ``, `Three walks (nothing at all) if somebody had checked the places offered most, in that order, and every one had passed; only checked places, parks only while there's light.`, ``,
     `| Places checked | ${labels.join(" | ")} |`, `|---:|${labels.map(() => "---:").join("|")}|`, ...checks.map(([n, cells]) => `| ${n ? `${n} more` : "As it is"} | ${cells.join(" | ")} |`), ``,
-    `## By neighborhood: three walks today, and with every rule and parks only while there's light`, ``, `| Neighborhood | Residents | ${labels.map(label => `${label}`).join(" | ")} |`, `|---|---:|${labels.map(() => "---:").join("|")}|`,
+    `## By neighborhood: three walks today, and as it's built with parks only while there's light`, ``, `| Neighborhood | Residents | ${labels.map(label => `${label}`).join(" | ")} |`, `|---|---:|${labels.map(() => "---:").join("|")}|`,
     ...hoods.map(([hood, v, n]) => `| ${hood || "–"} | ${Math.round(n).toLocaleString("en")} | ${labels.map(label => { const here = v.filter(row => row.label === label), has = way => pct(people(here.filter(row => row.out[way].length === 3)), people(here)); return `${has("The app today")} → ${has(DARK)}`; }).join(" | ")} |`), ``,
-    `## What stands behind them`, ``, `${ranked.length} different places make up everything offered with every rule on. ${behind(.5)} of them make up half of all the stops, ${behind(.8)} make up 80%. ${ranked.filter(([id]) => curated.has(id)).length} are places of our own walks.`, ``];
+    `## What stands behind them`, ``, `${ranked.length} different places make up everything offered as it's built. ${behind(.5)} of them make up half of all the stops, ${behind(.8)} make up 80%. ${ranked.filter(([id]) => curated.has(id)).length} are places of our own walks.`, ``];
   const out = flag("--out", null);
   if (out) { writeFileSync(join(out, "suggestions.md"), lines.join("\n")); writeFileSync(join(out, "exposure.json"), JSON.stringify(Object.fromEntries(ranked)) + "\n"); }
   console.log(lines.join("\n")); console.log(`${Math.round((Date.now() - t0) / 1000)} s`);
