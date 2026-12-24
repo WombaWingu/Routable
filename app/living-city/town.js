@@ -143,23 +143,34 @@ function makeTown(first) {
     for (const [i, j] of squares(x0, y0, x1, y1, grow)) { atOnce(raise(i, j, grow)); const tile = tiles.get(`${i},${j},${grow}`); for (const kind in out) for (const one of tile[kind]) out[kind].push(one); }
     return out;
   };
-  /** The lines a box needs, as paths: { land, water, parks, streets: { H, M, L, S } }. Stroking all of Boston for one corner of it is what's slow. */
+  /** The lines a box needs, as paths: { land, water, parks, streets: { H, M, L, S }, soft: { land, water } }. Stroking all of Boston for one corner of it is
+   *  what's slow. soft: the same shores, coarser, for the two layers that are only a haze: with every point they took ten times as long. */
   town.paths = (x0, y0, x1, y1) => {
     const key = [x0, y0, x1, y1].map(Math.round).join();
     if (last?.key === key) return last;
     const trace = (path, line, close) => { line.forEach(([x, y], n) => n ? path.lineTo(x, y) : path.moveTo(x, y)); if (close) path.closePath(); };
-    const some = (list, more = 400) => { const path = new Path2D(); for (const ring of list) if (meets(ring, x0, y0, x1, y1, more)) trace(path, ring.line, true); return path; };
+    const some = (list, more = 400, coarse = false) => { const path = new Path2D(); for (const ring of list) if (meets(ring, x0, y0, x1, y1, more)) trace(path, coarse && ring.line.length > 40 ? ring.line.filter((_, i) => i % 6 === 0) : ring.line, true); return path; };
     const ways = Object.fromEntries(Object.keys(HALF).map(kind => [kind, new Path2D()])); for (const street of streets) if (meets(street, x0, y0, x1, y1, 30)) trace(ways[street.kind], street.line);
-    return last = { key, land: some(land, 4000), water: some(water), parks: some(parks), streets: ways }; // the land's light carries far (`beyond` in orbital.js)
+    return last = { key, land: some(land), water: some(water), parks: some(parks), streets: ways, soft: { land: some(land, 4000, true), water: some(water, 400, true) } }; // the land's haze carries far (`beyond` in orbital.js)
   };
   return town;
 }
 
 /** A picture is painted in steps (generators). All of them at once: */
 export const atOnce = steps => { while (!steps.next().done); };
-/** A few ms at a time, so whatever is going on meanwhile never waits long. False as soon as nobody wants it any more. */
-export async function slowly(steps, wanted, ms) {
-  for (let from = performance.now(); !steps.next().done;) if (performance.now() - from > ms) { await new Promise(then => setTimeout(then)); if (!wanted()) return false; from = performance.now(); }
+/**
+ * About `ms` at a time, so whatever is going on meanwhile never waits long. False as soon as nobody wants it any more. A browser only notes down what's
+ * drawn on a canvas, and paints it once the script is over: so a step yields what that will cost, in ms at a slow phone's speed, and it counts too.
+ * behind: a film is playing: once after each of its frames, never twice.
+ */
+export async function slowly(steps, wanted, ms, behind = false) {
+  const pause = () => new Promise(then => { if (behind) requestAnimationFrame(() => setTimeout(then)); else setTimeout(then); });
+  if (behind) await pause();
+  let from = performance.now(), owed = 0;
+  for (let step = steps.next(); !step.done; step = steps.next()) {
+    owed += step.value ?? 0;
+    if (performance.now() - from + owed > ms) { await pause(); if (!wanted()) return false; from = performance.now(); owed = 0; }
+  }
   return wanted();
 }
 /** A list in parts of `n`. */

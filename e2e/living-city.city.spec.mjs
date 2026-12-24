@@ -61,7 +61,7 @@ const lightOf = (page, name) => page.evaluate(name => {
 }, name);
 const axe = async (page, within) => (await new AxeBuilder({ page }).include(within).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()).violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")}`);
 
-const replay = page => page.locator("dialog.replay"), painted = page => page.waitForFunction(() => document.querySelectorAll(".replay-lights canvas").length === 3);
+const replay = page => page.locator("dialog.replay"), painted = page => page.waitForFunction(() => document.querySelector(".replay-lights .city-names"));
 /** Opens the latest walk's replay from Me. */
 async function openReplay(page) {
   await tap(tab(page, "Me"));

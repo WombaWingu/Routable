@@ -53,10 +53,10 @@ export function useEnding({ completion, completions, walks, story, dialog, photo
     fit() { const moved = (dialog.current.querySelector(".replay-end.is-lit")?.offsetTop + 20 - foot.current) / 2; layer.current.style.transform = moved < -1 ? `translateY(${moved}px)` : ""; },
     /** Plays it, once each time through; asked again (the postcard was put away), it's simply there. each(0 to 1): how far the film has given way. Returns how to stop. */
     play({ still, from, each }) {
-      const again = played.current, made = ending.current;
+      const again = played.current, made = ending.current; let gone = false;
       played.current = true;
       if (again || !made) { made?.draw(made.total); each(1); return () => {}; } // no ending: turned just now, and it's being painted anew
-      return made.play({ still, from, each: t => each(Math.min(1, t / DUR.large)),
+      return made.play({ still, from, each: t => { if (!gone) each(Math.min(1, t / DUR.large)); gone = t > DUR.map; }, // by then the film has faded: drawing on would cost more than all the rest
         onNamed: () => keepOnMap({ unseen: Object.fromEntries(Object.entries(onYourMap().unseen).filter(([, id]) => id !== completion.id)) }) }); // its neighborhoods have been set in here: Me stands still
     } };
 }
