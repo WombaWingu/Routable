@@ -13,8 +13,8 @@ import { addGuestWalks, claimPreview, guestSession, GUEST_SESSION } from "../lib
 import { moveNamespace } from "../lib/item-store.mjs";
 import { dropPhotos, onePhoto } from "../lib/kept-photos.mjs";
 import { clearPerson, forgetMemories, loadMark, photosChanged, photosHere, saveMark, sessionHere, setAside, setOwner, showAccountPhotos, takeBack, takeGuestThings } from "../lib/own-storage.mjs";
-import { emptyProfile, loadProfile, saveProfile, storedOwner, withCompletion } from "../lib/profile-store.mjs";
-import { accountMark, deleteHistory, hasHistory, mergeProfiles, pullProfile, pushProfile, remoteShape, sameProfile, unsavedIn, withRetries, withTurns } from "../lib/profile-sync.mjs";
+import { emptyProfile, loadProfile, savedElsewhere, saveProfile, storedOwner, withCompletion } from "../lib/profile-store.mjs";
+import { accountMark, deleteHistory, hasHistory, mergeProfiles, mergeTabs, pullProfile, pushProfile, remoteShape, sameProfile, unsavedIn, withRetries, withTurns } from "../lib/profile-sync.mjs";
 import { roomy } from "../lib/roomy-storage.mjs";
 import { backToProfile, createSaved } from "../lib/saved.mjs";
 import { cleanSharePhoto } from "../lib/social.mjs";
@@ -67,6 +67,9 @@ export function useSaved(options) {
 const useKept = itemSyncOn ? useItems : useRows;
 
 // ---------- one row for the whole profile (production today) ----------
+/** This tab's copy and what another tab of this browser has saved since it last did; `mine` itself when there's nothing. */
+const withOtherTab = mine => { const other = savedElsewhere(mine.owner); return other ? mergeTabs(other, mine) : mine; };
+
 function useRows({ client, userId, guestName, sessionEnded = false }) {
   const [profile, setProfile] = useState(emptyProfile);
   const [loaded, setLoaded] = useState(false);
@@ -88,9 +91,28 @@ function useRows({ client, userId, guestName, sessionEnded = false }) {
     setProfile(guestName === null ? stored : { ...stored, name: guestName }); // browser-only, so after the first render
     setLoaded(true);
   }, [guestName, userId]);
+  // Every change is saved through here: this tab's copy may be older than what's there, and written over it, it took a walk
+  // finished in another tab with it. What came from there shows here too.
+  const keep = mine => {
+    const all = withOtherTab(mine);
+    setFull(!saveProfile(all));
+    if (all !== mine && !sameProfile(all, mine)) setProfile(old => mergeTabs(all, old));
+  };
   useEffect(() => {
-    if (loaded) setFull(!saveProfile(profile));
-  }, [profile, loaded]);
+    if (loaded) keep(profile);
+  }, [profile, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Back on this tab: what another one saved meanwhile shows here before you tap anything. Not the moment it's saved
+  // (a "storage" event): two tabs that answered each other's saves could go on without end.
+  useEffect(() => {
+    if (!loaded) return;
+    const back = () => {
+      const other = document.visibilityState === "visible" && savedElsewhere(latest.current.owner);
+      if (other) setProfile(old => mergeTabs(old, other));
+    };
+    window.addEventListener("focus", back); // two windows side by side
+    document.addEventListener("visibilitychange", back);
+    return () => { window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", back); };
+  }, [loaded]);
 
   // Signed in: the account's history joins this browser's once (and again on return), then every change goes up after a
   // short pause. Each is tried three times before the finish card says it couldn't reach the account (§9.5).
@@ -162,11 +184,11 @@ function useRows({ client, userId, guestName, sessionEnded = false }) {
     recordWalk: walk => updateProfile(old => ({ completions: withCompletion(old.completions, walk) })),
     whereIs: () => where,
     wasDeleted: (id, at) => (profile.removed ?? []).includes(id) || Date.parse(profile.resetAt ?? "") > at,
-    retrySave: () => { setFull(!saveProfile(latest.current)); setSyncTry(value => value + 1); },
+    retrySave: () => { keep(latest.current); setSyncTry(value => value + 1); },
     neverSaved: () => loaded && (!userId || historySynced) && !profile.resetAt && !profile.favorites?.length && !(profile.removed ?? []).some(key => key.startsWith("fav:")),
     /** Signing out: one more try, then what the account still doesn't have ({ walks: titles, others: how many }). */
     async unsaved() {
-      const mine = latest.current;
+      const mine = withOtherTab(latest.current); // signing out clears what the other tab saved, too
       if (!hasHistory(mine)) return { walks: [], others: 0 };
       try { inAccount(accountMark(await within(pushProfile(client, userId, mine), SIGN_OUT_WAIT))); } catch { return unsavedIn(mine, loadMark(userId)); }
       return { walks: [], others: 0 }; // it's all there now

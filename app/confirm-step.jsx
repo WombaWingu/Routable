@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { pressed } from "./layers";
 
 /** A question in the page has the focus while it's there, on `first`. When it closes, focus goes back to `home`, or to the button
@@ -24,20 +24,22 @@ export function useQuestion(root, first, home = null, calm = false) {
 }
 
 /** An in-page "are you sure" step instead of window.confirm: says what will happen, then the action or Cancel. Focus starts on
- *  Cancel, so a stray Enter keeps things as they are. calm: nothing is lost by it (ending a walk), so it isn't in red.
- *  children: a quieter way out, under the text. */
+ *  Cancel, so a stray Enter keeps things as they are, and for a moment the action takes no tap, so a double tap on what was there
+ *  before isn't an answer. calm: nothing is lost by it (ending a walk), so it isn't in red. children: a quieter way out, under
+ *  the text. onCancel: null while the action can't be stopped any more. */
 export function ConfirmStep({ title = null, text, action, stay = "Cancel", calm = false, busy = false, onConfirm, onCancel, home = null, children = null }) {
   const root = useRef(null);
   const cancel = useRef(null);
+  const said = useId();
   useQuestion(root, cancel, home, calm);
   return <div ref={root} className={`confirm-step ${calm ? "is-calm" : ""}`} role="group" aria-label={title ?? action}
-    onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onCancel(); } }} /* prevented too, or the browser closes the <dialog> it's in */>
+    onKeyDown={event => { if (event.key === "Escape" && onCancel) { event.preventDefault(); event.stopPropagation(); onCancel(); } }} /* prevented too, or the browser closes the <dialog> it's in */>
     {title && <strong>{title}</strong>}
-    <p>{text}</p>
+    <p id={said}>{text}</p>
     {children}
     <div className="confirm-step-actions">
-      <button type="button" className={calm ? "is-go" : "is-danger"} disabled={busy} onClick={onConfirm}>{action}</button>
-      <button ref={cancel} type="button" onClick={onCancel}>{stay}</button>
+      <button type="button" className={`is-under-thumb ${calm ? "is-go" : "is-danger"}`} disabled={busy} onClick={onConfirm}>{action}</button>
+      <button ref={cancel} type="button" aria-describedby={said} disabled={!onCancel} onClick={onCancel}>{stay}</button>
     </div>
   </div>;
 }

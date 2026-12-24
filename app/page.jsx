@@ -75,6 +75,7 @@ import { InviteSheet, JoinSheet } from "./lobby-sheets";
 import { TalkButton, useTalk, WalkTalk } from "./walk-talk";
 import { sendMessage, setEditing, suggestion, unreadTalk } from "../lib/talk.mjs";
 import { keep, kept, keptOf, sendWords } from "../lib/unsent.mjs";
+import { takesMore } from "../lib/sign-out.mjs";
 import { lobbyTokenFromSearch } from "../lib/lobby.mjs";
 import { excursionSession } from "../lib/log-excursion.mjs";
 import { deleteWalkHistory, exportHistory, guestOwner, hasHistory, walkSource, withTombstone } from "../lib/profile-sync.mjs";
@@ -2562,17 +2563,16 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   }
   // Signing out takes everything of yours off this browser, so first what your account doesn't have yet gets one more try.
   // Resolves with what would be lost ({ walks, others, photos, offline }) for Settings to ask about, or null once signed out.
-  async function leaveAccount({ anyway = false } = {}) {
-    if (!anyway) {
-      if (step != null) keepEnded(walk, sessionNow(), "user"); // a walk that's on is kept as far as it's gone; Stay signed in goes on with it
-      else keepLeftBehind("user", loadWalkSession(sessionKey) ?? ended); // the one another tab is on, too
-      await new Promise(done => setTimeout(done)); // that record is in the profile before it's compared with the account
-      const left = await saved.unsaved(), photos = saved.photosOnlyHere().length;
-      // a change to a shared walk, or a comment, that was sent and never got there
-      left.others += keptOf("walk", userId).length + ["talk", "share"].flatMap(kind => keptOf(kind, userId)).filter(([, words]) => words.items?.length).length;
-      if (left.walks.length || left.others || photos) return { ...left, photos, offline: navigator.onLine === false };
-    }
-    await onSignOut({ said: anyway ? "Signed out." : "Signed out. Your walks are in your account." });
+  // asked: what that question named, once you've said it may go. If another tab has kept more since, it's asked again.
+  async function leaveAccount(asked = { walks: [], others: 0, photos: 0 }) {
+    if (step != null) keepEnded(walk, sessionNow(), "user"); // a walk that's on is kept as far as it's gone; Stay signed in goes on with it
+    else keepLeftBehind("user", loadWalkSession(sessionKey) ?? ended); // the one another tab is on, too
+    await new Promise(done => setTimeout(done)); // that record is in the profile before it's compared with the account
+    const left = { ...await saved.unsaved(), photos: saved.photosOnlyHere().length, offline: navigator.onLine === false };
+    // a change to a shared walk, or a comment, that was sent and never got there
+    left.others += keptOf("walk", userId).length + ["talk", "share"].flatMap(kind => keptOf(kind, userId)).filter(([, words]) => words.items?.length).length;
+    if (takesMore(left, asked)) return left;
+    await onSignOut({ said: left.walks.length || left.others || left.photos ? "Signed out." : "Signed out. Your walks are in your account." });
     await saved.signedOut();
     return null;
   }

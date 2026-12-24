@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 24 December 2026 (Op 102: a fault in the live app, mended and not live; what's live is Op 100). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 24 December 2026 (Op 102 and 103: faults in the live app, mended and not live; what's live is Op 100). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -21,7 +21,7 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 
 | Branch | Holds | State |
 |---|---|---|
-| **`feat/personal`** | The founder's algorithm switched on, and a first screen that's visibly yours (Op 97), on top of the candidate | **Live: it is `main`,** since 23 Dec, 01:55 UTC (Op 97, 98), with the founder's check of 38 places since 02:39 (Op 99, 100). **Not live yet:** what you take back and give again stays (Op 102), the list's opening hours worked out faster (Op 101), and notes |
+| **`feat/personal`** | The founder's algorithm switched on, and a first screen that's visibly yours (Op 97), on top of the candidate | **Live: it is `main`,** since 23 Dec, 01:55 UTC (Op 97, 98), with the founder's check of 38 places since 02:39 (Op 99, 100). **Not live yet:** what one tab keeps stays when another one saves, and Your Boston says a walk's whole time (Op 103), what you take back and give again stays (Op 102), the list's opening hours worked out faster (Op 101), and notes |
 | `feat/foundation` | Op 87 and the notes about its release | Finished, all of it in `feat/convergence` |
 | **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Live since 23 Dec, 00:52 UTC, and part of `main` (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
@@ -74,7 +74,7 @@ Not tested by anything: a real phone, a real walk, two real devices, a signed-in
 | 2 | A guest who logged walks with photos, then makes an account, can't open those photos | Live | The sync release |
 | 3 | Two devices saving at the same moment can drop one change; the newest clock wins | Live | The sync release |
 | 3a | Signed in, whatever you take back and then give again goes out by itself about two seconds later, every time, for good: a heart, a day, a friend's walk you kept, "Not for me". And a walk you finish on the day you planned it for stays in Me as "Today" until midnight | Live, since 18 Dec | Written and tested on `feat/personal` (Op 102). Its release (a yes) |
-| 3b | As a guest with the app open in two tabs: what the older tab saves next wipes what the newer one kept, a finished walk too (tried, Op 102) | Live | The sync release, or sooner by itself: a small change, needs a review |
+| 3b | As a guest with the app open in two tabs: what the older tab saves next wipes what the newer one kept, a finished walk too (tried, Op 102) | Live | Written and tested on `feat/personal` (Op 103). Its release (a yes), and then a reload of any page still open on the old version |
 | 4 | Google's opening hours, prices and positions are stored in `routes.json`; their terms, as we read them, don't allow it (R12) | Live | The founder's choice, after someone qualified confirms ([options](docs/architecture/google-cost.md)) |
 | 5 | Anyone can add junk places and raise a walk's "Walked by" (R1.1, R1.6) | Live | `20261222120000_catalogue_limits`, written and tested |
 | 6 | One moderator, so nobody can judge a report about them | Live | A second moderator |

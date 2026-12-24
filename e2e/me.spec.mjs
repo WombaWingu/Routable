@@ -77,6 +77,7 @@ test("Your Boston holds only the neighborhoods walked, and a neighborhood's page
   await expect(hood).toContainText("First walked December 5");
   await expect(hood.locator(".walk-row", { hasText: "Harbor and Hanover" })).toBeVisible();
   await expect(hood).not.toContainText("Copley and Newbury");
+  await expect(hood.locator(".walk-row", { hasText: "Cannoli Showdown" }).locator("small")).toHaveText("About 1.5 hrs"); // the whole outing, stops included, as in the list
   await hood.locator(".photo-open").first().click();
   await expect(page.locator(".photo-viewer")).toBeVisible();
   await page.goBack(); // one Back, one layer
