@@ -66,7 +66,7 @@ const OPEN_SPACE = { "Parks, Playgrounds & Athletic Fields": [1, "park"], "Parks
   "Urban Wilds & Natural Areas": [2, "wild"], "Parkways, Reservations & Beaches": [2, "beach_or_park"], "Cemeteries & Burying Grounds": [0.3, "cemetery"] };
 const NOT_OPEN_SPACE_OWNER = new Set(["Private", "BHA", "MassDOT", "Boston Water & Sewer Commission"]);
 // Doors that aren't for the public, as the research found them in the city's inspections (experiment 25).
-const DOORS = [["behind security at the airport", l => /\bterminal rd\b|^1 harborside dr/i.test(l.address)], ["inside the ballpark", l => /^4 jersey st/i.test(l.address)], ["inside the arena", l => /^150 causeway st|legends way/i.test(l.address)],
+const DOORS = [["behind security at the airport", l => /\bterminal rd\b|^1 harborside dr/i.test(l.address)], ["inside the ballpark", l => /^4 jersey st/i.test(l.address)], ["inside the arena", l => /^150 causeway st|legends wa?y/i.test(l.address)],
   ["a college's or a museum's own dining room", l => /universit|college|@ ?emerson|@ ?b\.u\.|museum/i.test(l.names.join(" "))]];
 const GOOGLE = ["lat", "lng", "point", "route", "hours", "primaryType", "priceLevel", "rating", "photos", "reviews", "placeId"];
 // Chains. Two rules: a brand Overture names, or six or more places under one sign's name in our box (Boston and the towns around it:
@@ -84,7 +84,7 @@ const CHAINS = [
   // Read name by name on 24 Dec 2026 (all 1,641 that could be suggested), each against its own site or its licence. What each brand is,
   // is general knowledge, not a source's: a row here that's wrong goes out by a person's word. Groups of a few places in a few cities
   // (Blue Ribbon, Hawksmoor, Totto Ramen, Momosan, Eventide, Swingers) stay on the list.
-  [/^(olive garden|maggiano'?s|del frisco'?s|wolfgang'?s steakhouse|elephant (&|and) castle|sugar factory|cinnabon|the peach cobbler factory|froyo ?world|kong dog)\b/i, "a national chain"],
+  [/^(eataly|salt (&|and) straw|olive garden|maggiano'?s|del frisco'?s|wolfgang'?s steakhouse|elephant (&|and) castle|sugar factory|cinnabon|the peach cobbler factory|froyo ?world|kong dog)\b/i, "a national chain"],
   [/^capital one caf/i, "Capital One Café: a bank's, in many cities"],
   [/\b(courtyard (by )?marriott|double ?tree|holiday inn|hampton inn|residence inn|embassy suites|best western)\b/i, "a hotel chain's own dining room"],
   [/^genji( sushi( bar)?)?$/i, "Genji: the sushi counter inside Whole Foods"],
@@ -111,9 +111,22 @@ const CATERER = /\b(flik|sodexo|aramark|bon app[eé]tit management|restaurant as
 const PRODUCTION = /commissary|prep (&|and) storage|@ ?cwk\b|commonwealth kitchen|production kitchen|main (bq )?kitchen/i;
 // A kitchen shared by many, or one that makes food to sell elsewhere, by a unit its licence names.
 const SHARED_KITCHEN = /lower level|\(lower\)|\blower\b|\bK-?\d{2,3}\b|kitchen ?(no\.?|#) ?\d+/i;
-const CROWDED = 8; // licences at one address from which a person decides: a food hall, a stadium, or a shared kitchen
+const CROWDED = 8; // licences at one address from which it may be a shared kitchen
+/** Buildings where makers rent a kitchen, by address: CommonWealth Kitchen's, and any with eight licences or more where most name a unit. [key, how many] */
+export function sharedKitchens(licences) {
+  const doors = Map.groupBy(licences.filter(l => addressKey(l.address)), l => addressKey(l.address));
+  return new Map([...doors].filter(([key, there]) => key === "196 quincy st" || there.length >= CROWDED && there.filter(l => SHARED_KITCHEN.test(l.names.join(" "))).length > there.length / 2).map(([key, there]) => [key, there.length]));
+}
 const LIQUOR = /\b(liquors?|wine cellar|wines? (&|and) spirits|spirits|package store|beer (&|and) wine)\b/i;
 const CAMPUS = /^(college_university|university|college|hospital)$/; // and a dining hall: Overture's cafeteria named so
+/** Buildings that are a college's or a hospital's, by address: one with a dining hall, or where more than a fifth of what Overture knows (and more than one) is theirs. An office tower with a college's desk in it isn't. */
+export function theirBuildings(overture) {
+  const doors = Map.groupBy(overture.filter(r => addressKey(r.street)), r => addressKey(r.street)), theirs = r => CAMPUS.test(r.what ?? "") || /universit|\bcollege\b|\bhospital\b/i.test(r.name);
+  return new Map([...doors].flatMap(([key, there]) => {
+    const hall = there.find(r => r.what === "cafeteria" && /dining hall/i.test(r.name)), own = there.filter(theirs);
+    return hall ? [[key, hall.name]] : own.length > 1 && own.length > there.length / 5 ? [[key, own[0].name]] : [];
+  }));
+}
 const SPORTY = /league|field|court|stadium|baseball|softball|soccer|football|basketball|tennis|track|athletic|sports_club|playground/;
 const MINOR_ACRES = 1; // under it, a green is a stop only when a person has checked it (examples in docs/architecture/places.md)
 const YEAR_MS = 365 * 86_400_000;
@@ -199,8 +212,7 @@ export function build({ raw, out, first = false, accept = null, python = process
     .map(r => ({ key: `licence:${r.licenseno}`, names: [r.businessname, r.dbaname].filter(Boolean), firm: r.businessname, trade: r.dbaname || r.businessname, at: located(r.location), address: (r.address ?? "").replace(/\s+/g, " ").trim(), result: r.result, last: (r.resultdttm ?? "").slice(0, 10), kitchen: /^Eating/.test(r.descript) }));
   const crowd = new Map(), halls = new Set(everyOverture.filter(r => /^(food_court|farmers_market)$/.test(r.what ?? "") || /food hall|public market|marketplace/i.test(r.name)).map(r => addressKey(r.street)).filter(Boolean));
   for (const l of inspections) crowd.set(addressKey(l.address), (crowd.get(addressKey(l.address)) ?? 0) + 1);
-  const campus = new Map();
-  for (const r of everyOverture) if ((CAMPUS.test(r.what ?? "") || r.what === "cafeteria" && /dining hall/i.test(r.name)) && addressKey(r.street)) campus.set(addressKey(r.street), r.name);
+  const campus = theirBuildings(everyOverture), shared = sharedKitchens(inspections);
   const stale = new Date(new Date(`${day}T12:00:00Z`).getTime() - YEAR_MS).toISOString().slice(0, 10);
   const numbered = new Map();
   for (const l of inspections) if (/\bK-?\d{3}\b|kitchen ?#? ?\d{3}/i.test(l.names.join(" "))) numbered.set(l.address, (numbered.get(l.address) ?? 0) + 1);
@@ -227,6 +239,8 @@ export function build({ raw, out, first = false, accept = null, python = process
       if (["food_shop", "shop", "chocolate"].includes(c.kind) && LIQUOR.test(c.name)) { out_.push([c, "a liquor shop, by its name"]); continue; }
       if (LIQUOR.test(c.name)) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: "its name says it sells liquor: a liquor shop with a counter, or somewhere to eat? a person decides" }); continue; }
       if (c.kind === "food_shop" && liquor && sameName(c.name, liquor.trade)) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: `it holds the licensing board's ${liquor.type} licence, to sell alcohol to take away: a liquor shop or a food shop? a person decides` }); continue; }
+      const door = lic && DOORS.find(([, test]) => test(lic)); // settled before anybody is asked about it
+      if (door) { out_.push([c, door[0]]); continue; }
       const said = [c.name, ...(lic ?? cv)?.names ?? []].join(" | "), licensed = ((lic ?? cv)?.names ?? []).join(" | ");
       if (INSIDE.test(licensed)) { out_.push([c, "inside a hospital, a school or a college, by its licence: for its patients, staff or students"]); continue; }
       if (INSIDE.test(c.name)) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: "its name puts it in a hospital, a school or a college: open to the public? a person decides" }); continue; }
@@ -234,12 +248,10 @@ export function build({ raw, out, first = false, accept = null, python = process
       if (PRODUCTION.test(said)) { out_.push([c, "a production kitchen, by its licence"]); continue; }
       if (SHARED_KITCHEN.test(licensed)) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: `its licence names a unit (${licensed}): a stall in a food hall, or a kitchen in a shared building? a person decides` }); continue; }
       const where = addressKey(lic?.address ?? c.street);
-      if (where && campus.has(where)) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: `at the address of ${campus.get(where)}: open to the public, or for those inside? a person decides` }); continue; }
-      if (lic && crowd.get(addressKey(lic.address)) >= CROWDED && !halls.has(addressKey(lic.address))) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: `${crowd.get(addressKey(lic.address))} kitchens are licensed at ${lic.address}, and no source calls it a food hall: a person says whether it's a shared kitchen` }); continue; }
+      if ((lic ?? cv) && campus.has(where)) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: `in a building that's a college's or a hospital's (${campus.get(where)}): open to the public, or for those inside? a person decides` }); continue; }
+      if (lic && shared.has(addressKey(lic.address))) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: `one of ${shared.get(addressKey(lic.address))} licences at ${lic.address}, where makers share kitchens: is there a door for the public? a person decides` }); continue; }
       if (/\s@\s/.test(said)) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: `its licence puts it inside somewhere else (${said}): open to the public? a person decides` }); continue; }
       if (lic) {
-        const door = DOORS.find(([, test]) => test(lic));
-        if (door) { out_.push([c, door[0]]); continue; }
         if (lic.result === "HE_OutBus") { out_.push([c, "the last inspection found it out of business"]); continue; }
         if (["HE_VolClos", "HE_TSOP", "HE_Closure"].includes(lic.result)) { waits.push({ key: c.key, name: c.name, why: `shut at the last inspection (${lic.last}), until it passes again` }); continue; }
         if (lic.last < stale) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: `its last inspection was on ${lic.last || "no day"}, more than a year before this list: a person checks it's still there` }); tally("a last inspection more than a year old"); continue; }

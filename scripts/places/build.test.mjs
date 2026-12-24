@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { chainOf, founderChecked, hoursFrom, isStrip, openSource, Refusal, sameDoor, wouldHurt } from "./build.mjs";
+import { chainOf, founderChecked, hoursFrom, isStrip, openSource, Refusal, sameDoor, sharedKitchens, theirBuildings, wouldHurt } from "./build.mjs";
 import { sameOwner, signName, words } from "./names.mjs";
 
 test("a raw file comes in only if sources.json names it, under a licence we may keep and change, with its checksum", () => {
@@ -81,4 +81,17 @@ test("two at one door: the one only a board licence knows waits when an inspecto
   const at = (name, inspected, street = "150 Canal St") => ({ key: name, name, street, licence: inspected ? { address: street } : undefined, witnesses: [{}] });
   assert.deepEqual(sameDoor([at("Hurricane's", false), at("O'Reilly's", true), at("Elsewhere", false, "9 Canal St"), at("No door", false, "Faneuil Hall")]).map(([c, other]) => [c.name, other.name]), [["Hurricane's", "O'Reilly's"]]);
   assert.deepEqual(sameDoor([at("One", true), at("Two", true)]), [], "both inspected: two places");
+});
+
+test("a college's or a hospital's building is one that's mostly theirs, not an office tower with a desk of theirs in it", () => {
+  const at = (street, ...what) => what.map((kind, i) => ({ street, name: `${kind} ${i}`, what: kind }));
+  const known = theirBuildings([...at("1 Harbor Way", "college_university", "hospital", "cafe"), ...at("2 Tower St", "college_university", "college_university", ...Array(20).fill("office")), ...at("3 Pub St", "college_university", "bar", "bar"),
+    { street: "4 Dorm St", name: "North Dining Hall", what: "cafeteria" }, ...at("4 Dorm St", ...Array(12).fill("dormitory"))]);
+  assert.deepEqual([...known.keys()], ["1 harbor way", "4 dorm st"]);
+});
+
+test("a shared kitchen says so on most of its licences; a food hall with as many doesn't", () => {
+  const at = (address, names) => names.map(name => ({ address, names: [name] })), many = (n, name) => Array.from({ length: n }, (_, i) => name(i));
+  const known = sharedKitchens([...at("1 Kitchen St", [...many(9, i => `Bakes ${i} - Lower Level`), "Upstairs Cafe"]), ...at("2 Hall St", many(12, i => `Stall ${i}`)), ...at("3 Small St", many(3, i => `K-10${i}`)), ...at("196 Quincy St", many(8, i => `Maker ${i}`))]);
+  assert.deepEqual([...known.keys()], ["1 kitchen st", "196 quincy st"], "the second is CommonWealth Kitchen, known by name");
 });
