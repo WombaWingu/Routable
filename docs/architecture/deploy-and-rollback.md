@@ -20,7 +20,9 @@ git push origin HEAD:main
 5. Check: ontheway.one opens; its files match the build; Welcome, Map, Feed and Settings open signed out.
 6. Write the version in `PROGRESS.md` (`npx wrangler@4 deployments list`).
 
-**Go back:** `npx wrangler@4 rollback <version id>`. Live now: `7e362f0e-7b7b-4462-937c-b89981de43a0`. The one before: `ee30b609-3967-43f7-bffc-0c64f9b8268b` (the same app, except what it knows about Harvard Bridge), then `5d5a561f-84c4-4a64-9ec7-5b41441490e2`, then `ee15a3b2-77e4-48e0-9678-287d8e248433`. The next push publishes again, so revert the commit too.
+**Go back:** `npx wrangler@4 rollback <version id>`. Live now: `d183d364-dc10-4dda-8ae8-893cd9124899`. The one before: `7e362f0e-7b7b-4462-937c-b89981de43a0`, then `ee30b609-3967-43f7-bffc-0c64f9b8268b` (the same app as that, except what it knows about Harvard Bridge), then `5d5a561f-84c4-4a64-9ec7-5b41441490e2`, then `ee15a3b2-77e4-48e0-9678-287d8e248433`. The next push publishes again, so revert the commit too.
+
+**Going back past `feat/motion`** (live since 24 December, 16:44 UTC) to `7e362f0e` loses nothing. A suggested walk saved meanwhile shows and opens there as one of your own (tried with that version's code). The times Op 102 saves with what you give and take back are carried along unread. The thirteen faults it mended come back.
 
 **Going back past `feat/personal`** (live since 23 December, 01:55 UTC) to `5d5a561f` loses nothing. What people said they like stays in their profile; that version doesn't use or show it.
 

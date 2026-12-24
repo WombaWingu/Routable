@@ -2,6 +2,8 @@
 
 24 December 2026 · branch `feat/motion` · phases 0 to 3 of the approved plan ([research](../research/2026-12-21-motion/report.md), [specifications](../research/2026-12-21-motion/specifications.md))
 
+> **Released on 24 December, 16:44 UTC, on the founder's yes** (Op 104 in the [log](../../DEVELOPMENT_LOG.md)). Below is the report as it was given before that: "this branch" is what's live now, "live" the version before. New since: the live site was looked at with Google's real map, the ninth map load of the ten allowed, and nothing was wrong. A real phone still hasn't seen it.
+
 ## 1. Summary
 
 Everything in the approved plan is built, except the one-time moment for a new neighborhood, which waits for your look at its prototype. The work is on the branch `feat/motion`, on this Mac only. **I have pushed and deployed nothing.** Phase 0 and the first part of phase 1 have been live since 22 December, because that day's release took them along.

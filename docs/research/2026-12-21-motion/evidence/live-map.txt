@@ -111,6 +111,13 @@ Run 8, 24 December: a computer's width
   Left. The count found two real faults: a walk its link opens, too wide for the closest view the list allows, was cut off (3 of 216:
   on the smallest phone two of its four stops were off the screen; live too, by the code), and one stop's pin was cut at the right
   edge (1 of 216, ours since 23 December). Both mended with tests. Now none of the 216 has a stop off the screen or under anything.
+Run 9, 24 December: the live site itself, ontheway.one, minutes after the release (0.1.0-bbf6e0c), a phone's size
+  asked for                               the map once (9 of 10 loads, $0.063 at list price in all), 32 pieces of Google's own code and data, 10 icons and
+                                          fonts, 122 tiles, 33 files of the site's own
+  stopped on this Mac                     87 Place Details, 2 directions, Google's usage ping, and everything for our database
+  5 walks opened                          no stop under anything; Google's name in sight on every page
+  a card, on to the next pin, a first save, a walk of 3 stops to its finish, Done, all four tabs   as they should be, no page errors
+  "Walk to Modern Pastry"                 that stop again at the sheet's edge until you walk, half over Google's credits; as before, left
 
 What none of this says: how it is on a phone, outdoors, on a slow connection, or on a battery.
 

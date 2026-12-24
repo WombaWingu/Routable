@@ -16,9 +16,21 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. **Next free: 103.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. The motion work kept its "Op (feat/motion …)" names; Op 104 released it. **Next free: 105.**
 
 ## Operations
+
+### Op 104 · 2026-12-24 · The motion work is published, with Op 101 to 103
+
+**The founder said yes to publishing it** ("Release it"). `bbf6e0c` pushed to `main` at 16:41:38 UTC on 24 December: a plain fast-forward of 47 commits, the motion work since `96cb629` (every entry below named "Op (feat/motion …)") and Op 101 to 103. Cloudflare built it, and ontheway.one served it from 16:44:03, two minutes and 25 seconds later. Version `d183d364-dc10-4dda-8ae8-893cd9124899`.
+
+**What people get:** the approved motion language, except the one-time moment for a new neighborhood, and mends for thirteen of the faults listed in `PROGRESS.md`. What that means, what it doesn't, and where it departs from the plan: [the report](docs/reviews/2026-12-24-motion-report.md). No database change, no new switch, no new library, no new kind of Google request.
+
+**Before the push:** the whole browser suite on `a9eb5e0` (1,245 passed, none failed, 1 skipped), after which only notes changed; unit 1,076 and 7. On `bbf6e0c` itself: the Postgres 17 tests, 17 of 17, and a build from a clean copy without this Mac's settings, as Cloudflare makes it. Every changed line searched for keys, addresses and paths of this Mac: none. (The check at the push took a made-up time stamp in `backfill.test.mjs` for a phone number.)
+
+**Checked on the real site, as a guest on an iPhone-sized screen, with Google's real map** (one map load, the ninth of the ten the founder allowed; places, photos, directions, our database and every other address refused): the files carry `0.1.0-bbf6e0c`; five walks opened, no stop under anything and Google's name in sight; from place to place with the card up; the first save says where it went; a walk of three stops, the stretch walked turning green, to its finish; Done, Feed, Me, Settings and Map. No page errors. The same at a computer's width with the stand-in for Google. 20 of 20 fresh visits, slowest 587 ms; every file the page names is there; `/dev/*`, `/terms` and `/privacy` are 404. The app asked for 87 place details and 2 directions; all were stopped on this Mac ([run 9](docs/research/2026-12-21-motion/evidence/live-map.txt)).
+
+**Not checked:** a real phone, signing in and saving on the real service (its logs show no visitor in the first minutes after the release; the day before, 345 answers, every one a success), a screen reader, the battery. **Class:** deployed; not observed in the real world, not proven valuable. **Database:** nothing changed. **Undo:** `npx wrangler@4 rollback 7e362f0e-7b7b-4462-937c-b89981de43a0`, and revert on `main`. Loses nothing; the faults come back.
 
 ### Op 103 · 2026-12-24 · What one tab keeps stays when another one saves, and Your Boston says a walk's whole time
 
