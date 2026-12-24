@@ -115,7 +115,7 @@ for (const who of ["a guest", "an account"]) {
 // shows the walk again, and deleting it again works, also when the server had already deleted its row.
 const stops = [{ id: "google:pa", placeId: "pa", name: "Long Wharf", point: [42.3601, -71.0505] }, { id: "google:pb", placeId: "pb", name: "Paul Revere Mall", point: [42.3657, -71.0526] }];
 const harbor = { id: "custom:1", title: "Harbor", area: "Your walk", category: "Custom walk", symbol: "route", outingId: "row-1", description: "x", stops, path: stops.map(s => s.point) };
-async function withHarbor(page, signedIn) {
+async function withHarbor(page, signedIn, walk = harbor) {
   const me = fakeUser("acct-1");
   const sb = await fakeSupabase(page, { account: me });
   sb.db.profiles.push({ id: "acct-1", display_name: "Pat", avatar_path: "preset:sailboat", username: "pat" });
@@ -127,7 +127,7 @@ async function withHarbor(page, signedIn) {
     localStorage.setItem(key, session); // a guest has a session too (an anonymous one); its row is the same
     localStorage.setItem("routable-guest-mode", signedIn ? "0" : "1");
     localStorage.setItem("routable-profile", stored);
-  }, [authKey, JSON.stringify(sessionFor(signedIn ? me : { ...me, is_anonymous: true })), signedIn, JSON.stringify({ customWalks: [harbor], ...(signedIn ? { owner: "acct-1" } : {}) })]);
+  }, [authKey, JSON.stringify(sessionFor(signedIn ? me : { ...me, is_anonymous: true })), signedIn, JSON.stringify({ customWalks: [walk], ...(signedIn ? { owner: "acct-1" } : {}) })]);
   return sb;
 }
 async function deleteHarbor(page) {
@@ -179,6 +179,64 @@ for (const who of ["signed in", "a guest"]) for (const rowGone of [true, false])
     }, { timeout: 10_000 }).toEqual([0, true]);
   });
 }
+
+// What talks to the server comes in a file of its own, after the walks. Until it was there, and for good if it never came, a
+// guest's delete took this browser's copy, said so, and left the server's. Seen on a busy computer, 23 Dec 2026.
+test.describe("a guest's delete before the server can be asked", () => {
+  const FILE = /_next\/static\/chunks\/lib_supabase_mjs/;
+  async function early(page, walk) {
+    const sb = await withHarbor(page, false, walk), log = { id: "event-1", user_id: "acct-1", event: "walk_started" };
+    sb.db.walk_events = [log];
+    let come;
+    const comes = new Promise(done => { come = done; });
+    await page.route(FILE, async route => await comes === "never" ? route.abort("internetdisconnected") : route.fallback());
+    await page.goto("/", { waitUntil: "commit" });
+    return { sb, log, come };
+  }
+  async function deleteAll(page) {
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Settings" }).click();
+    await page.locator(".settings-page").getByRole("button", { name: "Delete my walk history" }).click();
+    await page.getByRole("group", { name: "Delete my walk history" }).getByRole("button", { name: "Delete my walk history" }).click();
+  }
+
+  test("Delete walk waits for it, and takes the server's row too", async ({ page }) => {
+    const { sb, come } = await early(page);
+    await deleteHarbor(page);
+    await expect(page.getByRole("button", { name: "Deleting…" })).toBeVisible();
+    come();
+    await expect(page.getByText("Deleted Harbor.")).toBeVisible();
+    expect(sb.db.activities).toEqual([]);
+    expect(await walksOnPhone(page)).toEqual([]);
+  });
+
+  test("Delete my walk history waits for it, and takes the server's rows too", async ({ page }) => {
+    const { sb, come } = await early(page);
+    await deleteAll(page);
+    await page.waitForTimeout(300);
+    expect((await walksOnPhone(page)).map(walk => walk.id), "nothing goes before the server can be asked").toEqual(["custom:1"]);
+    come();
+    await expect(page.locator(".settings-page .plan-notice")).toHaveText("Your walk history is deleted from this browser.");
+    expect([sb.db.activities, sb.db.walk_events]).toEqual([[], []]);
+    expect(await walksOnPhone(page)).toEqual([]);
+  });
+
+  test("a walk that was only ever in this browser goes at once: a friend's, saved for later", async ({ page }) => {
+    await early(page, { ...harbor, id: "saved:share-1", outingId: undefined });
+    await deleteHarbor(page);
+    await expect(page.getByText("Deleted Harbor.")).toBeVisible(); // and the server's file never came
+    expect(await walksOnPhone(page)).toEqual([]);
+  });
+
+  test("if it can't be, nothing is deleted, and that's said", async ({ page }) => { // the next try loads it anew: seen on a real build, the dev server doesn't
+    const { sb, log, come } = await early(page);
+    await deleteAll(page);
+    come("never");
+    await expect(page.locator(".settings-page [role=alert]")).toHaveText("Couldn’t delete your history. Try again.");
+    expect((await walksOnPhone(page)).map(walk => walk.id)).toEqual(["custom:1"]);
+    expect(sb.db.walk_events).toEqual([log]);
+  });
+});
+
 test("O6: a delete that fails online keeps the walk, says so on its confirm, and marks nothing deleted", async ({ page }) => {
   const sb = await withHarbor(page, false);
   const fail = route => route.request().method() === "DELETE"

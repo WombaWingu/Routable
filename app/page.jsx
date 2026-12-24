@@ -49,7 +49,7 @@ import { endPlaceSearchSession, googlePlaceSuggestions, localPlaceMatches, merge
 import { fetchPlaceProfile } from "../lib/place-profile.mjs";
 import { fetchDirections, timeLabel } from "../lib/directions.mjs";
 import { getLocationOnce, LOCATION_OFF, locationErrorMessage, locationRetryable, LOST_MS, watchUserLocation } from "../lib/location.mjs";
-import { answered, deleteSavedOuting, saveOuting } from "../lib/save-outing.mjs";
+import { answered, deleteSavedOuting, mayHaveRow, saveOuting } from "../lib/save-outing.mjs";
 import { loadRoutes, routesForMap, walkIsGone } from "../lib/routes.mjs";
 import { deleteNote, photoNote } from "../lib/delete-note.mjs";
 import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
@@ -1818,6 +1818,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (toProfile) setShowProfile(true);
   }
 
+  // What talks to the server, also for a tap that comes before it has loaded, or after that failed: a delete without it would take
+  // this browser's copy, say so, and leave the server's.
+  const server = () => client ?? import("../lib/supabase.mjs").then(({ supabase }) => supabase);
   async function deleteSelectedCustomWalk() {
     if (!walk || !profile.customWalks.some(item => item.id === walk.id)) throw new Error("This walk could not be found.");
     // A walk you logged is its own history entry, so it goes with it. The walks you took on a walk you saved stay
@@ -1827,7 +1830,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     // photos and shares): a logged walk goes with its photos, as from Profile; a saved one is its own planned row.
     if (walk.category === "Logged excursion") {
       if (walk.activityId) { await deleteLoggedExcursion({ activityId: walk.activityId, photoPaths: walk.photoPaths ?? [] }); void refreshSharedRoutes(); }
-    } else if (supabaseReady && client) await deleteSavedOuting(client, walk);
+    } else if (supabaseReady && mayHaveRow(walk)) await deleteSavedOuting(await server(), walk);
     if (savedOuting.current?.id === walk.outingId) savedOuting.current = null; // its row is gone: never reuse that id
     const change = old => ({
       removed: [...new Set([...(old.removed ?? []), walk.id, ...taken])],
@@ -2484,14 +2487,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // "Delete my walk history", with the usage data sent so far (wiring commit 4)
   async function deleteAll() {
     // a guest's walk log sits under the anonymous session, when there is one; one that can't be read fails (fault 1)
-    const guestId = !signedIn && supabaseReady && client ? await guestOwner(client) : null;
+    const guest = !signedIn && supabaseReady ? await server() : null, guestId = guest && await guestOwner(guest);
     // One line in Settings, where the button was (screens spec §3.4): it can't wait for the erase, which can take 15 s, so the first
     // sentence is up a second after the walks go; if the erase then isn't confirmed, the second joins while it's up.
     const key = crypto.randomUUID(), owed = signedIn ? DELETE_OWED.account : DELETE_OWED.guest;
     const done = signedIn ? "Your walk history is deleted from your account and this browser." : "Your walk history is deleted from this browser.";
     let timer = null, shown = false;
     const { erased } = await deleteWalkHistory({ analytics, keep: walkRun.current?.started ?? null,
-      remove: () => saved.deleteWalks({ guestId, keepRun: walkRun.current?.activityId ?? null }),
+      remove: () => saved.deleteWalks({ guestId, keepRun: walkRun.current?.activityId ?? null, server: guest ?? client }),
       onWalksGone: () => {
         setEnded(old => old?.kept ? null : old); // its record went with the rest
         timer = setTimeout(() => { shown = true; setHistoryNote({ text: done, key }); }, 1000);

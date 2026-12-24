@@ -31,7 +31,7 @@ A guest has the browser half. Starting, saving and logging also write under a ra
 |---|---|---|
 | 1 | A finished walk is in the browser before any network call, and one time through a walk is one record | `e2e/save-delete`, `e2e/durability`, `lib/walk-record` |
 | 2 | Ending early keeps the stops reached; an unfinished walk is never called failed | `e2e/durability`, `lib/walk-record` |
-| 3 | A delete that didn't reach the account isn't shown as done, and a deleted walk never comes back from another device | `e2e/save-delete`, `lib/profile-sync`, `supabase/tests/interleave` (90 orders of events per case) |
+| 3 | A delete that didn't reach the server isn't shown as done, for an account or for a guest's rows there: tapped before what talks to the server has loaded, it waits for it; if that can't be reached, nothing goes. And a deleted walk never comes back from another device | `e2e/save-delete`, `lib/profile-sync`, `supabase/tests/interleave` (90 orders of events per case) |
 | 4 | Two devices changing different things keep both changes | `supabase/tests/saved`, `interleave`, `supabase/pg17` (two real connections) |
 | 5 | Retrying a save never makes a second copy | `supabase/tests/profile-items`, `e2e/save-delete` |
 | 6 | Nothing of one account shows to, is sent by, or is deleted by another account or guest in the same browser. Its copy is set aside before the next person's planner shows anything | `e2e/durability` ("still kept here"), `e2e/accounts`, `e2e/sync.items`, `lib/own-storage`, `supabase/tests/access-matrix` |

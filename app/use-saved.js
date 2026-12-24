@@ -54,7 +54,7 @@ function openOwnThings(userId, { joins }) {
 
 /**
  * Returns { profile, loaded, updateProfile, recordWalk, accountReady, accountFailed, whereIs(walkId), wasDeleted(id, at), retrySave,
- * unsaved(), signedOut(), deleteWalks({ guestId, keepRun }), claim, neverSaved() }. accountReady: the account has answered.
+ * unsaved(), signedOut(), deleteWalks({ guestId, keepRun, server }), claim, neverSaved() }. accountReady: the account has answered.
  * neverSaved: no walk has ever had this person's heart, on any of their devices, as far as their account has said.
  * openedAsGuest: when a guest's planner that a late sign-in replaced had opened; client is set whenever userId is.
  */
@@ -167,8 +167,8 @@ function useRows({ client, userId, guestName, sessionEnded = false }) {
     },
     /** After signing out, or the account is deleted: nothing of it stays in this browser. */
     signedOut: async () => clearPerson(userId),
-    async deleteWalks({ guestId = null, keepRun = null }) {
-      const resetAt = await deleteHistory(userId || guestId ? client : null, userId ?? guestId, { account: Boolean(userId), keepRun });
+    async deleteWalks({ guestId = null, keepRun = null, server = client }) {
+      const resetAt = await deleteHistory(userId || guestId ? server : null, userId ?? guestId, { account: Boolean(userId), keepRun });
       if (userId) inAccount(accountMark({ resetAt }));
       setProfile(old => ({ ...emptyProfile(), name: old.name, owner: old.owner, avatarPath: old.avatarPath, ...(old.preferences && { preferences: old.preferences }), resetAt }));
       return resetAt;
@@ -235,8 +235,8 @@ function useItems({ client, userId, guestName, sessionEnded = false, openedAsGue
       await within(Promise.resolve(saved.stop()), SIGN_OUT_WAIT).catch(() => {});
       clearPerson(userId, storage);
     },
-    async deleteWalks({ guestId = null, keepRun = null }) {
-      if (guestId) await deleteHistory(client, guestId, { keepRun }); // a guest's rows, under the session they were given
+    async deleteWalks({ guestId = null, keepRun = null, server = client }) {
+      if (guestId) await deleteHistory(server, guestId, { keepRun }); // a guest's rows, under the session they were given
       await saved.sync.deleteHistory();
       forgetMemories({ keepRun });
       return new Date().toISOString();

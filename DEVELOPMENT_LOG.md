@@ -312,6 +312,16 @@ The photo test counted look-ups, and a photo loads when its card comes near the 
 
 **Class:** developed, on `feat/convergence`. Not deployed, not observed in the real world, not proven valuable. **Undo:** nothing to undo in production; the switch is `NEXT_PUBLIC_RECOMMENDER`.
 
+### Op (feat/motion) · 2026-12-23 · A guest's delete waits for the server
+
+**Found by** two of the browser tests, which failed whenever the computer was busy, twice on the same line.
+
+- **What was wrong:** what talks to the server comes in a file of its own, a moment after the walks. "Delete walk" and "Delete my walk history" looked whether it was there, and if not, left the server out: this browser's copy went, "Your walk history is deleted from this browser." came up, and a guest's rows stayed on the server under their random id. On a fast connection that's the first half second. When the file didn't arrive at all it was every delete until the app was opened again. Shown on a build of the live code with a made-up server: one walk and one line of the log left behind, both ways. It has been so since these buttons ask the server (19 and 20 December for the lines as they were, earlier by the code). By the code, someone signed in isn't touched by it: the app only knows them once that file is there.
+- **Now** the delete waits for the file ("Deleting…"), or loads it anew. If that fails nothing is deleted, here or there, and the app says so; the next try gets it all. A walk that was only ever in this browser goes at once, as before.
+- **Not looked at:** whether anything was left behind on the real server that way. A row there can't be told from one a guest means to keep.
+
+**Tests:** four in `e2e/save-delete.spec.mjs`, red before (the one for a walk without a row, on a first version of the mend); the second try after a failure was looked at on a production build only (the dev server keeps a failed file). **API cost:** none. **Class:** developed, on `feat/motion`. Not deployed, not observed in the real world. **Undo:** revert its commit.
+
 ### Op (feat/motion, phase 3) · 2026-12-23 · What you walked is kept
 
 **Asked:** phase 3 of the approved motion language: "Yes, allow the completed section of a walk to transition to green once."
