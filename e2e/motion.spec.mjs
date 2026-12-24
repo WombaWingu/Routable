@@ -387,6 +387,33 @@ test("Back while a walk is still opening: the list is where you left it, and not
   expect(seen.filter(Boolean)).toEqual([[y, top].join()]);
 });
 
+// Safari shows its picture of the page that a swipe back leads to only if that page's entry lets the browser restore the scroll, or
+// both are scrolled alike (WebKit, ViewGestureControllerIOS.mm, canUseSnapshot). Without it the ground is bare until the app has drawn.
+test("a swipe back on an iPhone has the page it leads to under the finger", async ({ page }) => {
+  await page.addInitScript(() => {
+    const ask = CSS.supports.bind(CSS);
+    CSS.supports = (...what) => what[0] === "-webkit-touch-callout" || ask(...what); // an iPhone's browser
+    addEventListener("popstate", () => { window.__said = history.scrollRestoration; }); // before the app hears of it
+  });
+  const said = () => page.evaluate(() => [window.__said, history.scrollRestoration]); // of the page gone back to: as it was found, and then
+  await list(page);
+  const card = page.locator(".route-card").nth(12);
+  await bring(card);
+  await tap(card);
+  await expect(button(page, "Modify")).toBeVisible();
+  await still(page);
+  expect(await page.evaluate(() => history.scrollRestoration), "the page on top is the app's own to put back, after a reload too").toBe("manual");
+  await tap(button(page, "Modify"));
+  await expect(page.locator(".editor-stops")).toBeVisible();
+  await still(page);
+  await page.goBack();
+  await expect(button(page, "Modify")).toBeVisible();
+  expect(await said(), "from the editor to the walk").toEqual(["auto", "manual"]);
+  await page.goBack();
+  await expect(page.locator("#walk-title")).toHaveCount(0);
+  expect(await said(), "from the walk to the list").toEqual(["auto", "manual"]);
+});
+
 // ---------- M5: the sheet can be caught ----------
 const handleAt = page => page.locator(".sheet-handle").evaluate(el => { const b = el.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
 async function onTheWay(page) { // walking, with the card pulled up from its strip

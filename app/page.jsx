@@ -2589,6 +2589,14 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   openWalkRef.current = id => openWalk(id, false, null, window.history.state?.origin ?? "catalogue");
   // every entry the app writes: its own (routable), and how the walk it shows was opened, for a reload or Forward (S3)
   const entryState = () => ({ routable: true, origin: walkOrigin.current });
+  /** One more entry. On an iPhone the one it covers lets the browser restore its scroll, or Safari has no picture of it under a finger
+   *  that swipes back, only bare ground. The app still does it itself: the entry on top never lets the browser (onPop). */
+  function pushEntry(href) {
+    if (lifts()) window.history.scrollRestoration = "auto";
+    window.history.pushState(entryState(), "", href);
+    window.history.scrollRestoration = "manual";
+    pushedLayers.current += 1;
+  }
   closeTopLayer.current = () => {
     if (above.length && !(replayFor && above.length <= replayOver.current)) { above.at(-1).close(); return; }
     if (replayFor) { setReplayFor(null); return; } // the replay is on top of whatever opened it
@@ -2596,7 +2604,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     if (showProfile || showFeed || showLog || showSettings) { showPage(null); return; }
     if (view === "edit") { if (lobby) closeLobby(); else cancelEditing(); return; } // a shared walk is already saved, or on its way (sendLate)
     if (step != null) { // say why nothing closed: the walk is ended with End, never by Back
-      window.history.pushState(entryState(), "", layerHref.current); pushedLayers.current += 1;
+      pushEntry(layerHref.current);
       setLocationStatus(WALK_STILL_ON);
       return;
     }
@@ -2605,6 +2613,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   useEffect(() => {
     window.history.scrollRestoration = "manual"; // the app puts every page back itself
     const onPop = event => {
+      window.history.scrollRestoration = "manual"; // before Safari gets to it (pushEntry)
       heedSwipe(event);
       if (ignorePop.current) { // our own step back: the entry it lands on gets what's open now (after Save, your version: P3-5)
         ignorePop.current = false;
@@ -2632,7 +2641,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     layerHref.current = href;
     const layers = pageLayers + openLayers(); // counted now: what closed in this render may have opened something in its place (Share, from the replay)
     if (layers > pushedLayers.current) {
-      while (pushedLayers.current < layers) { window.history.pushState(entryState(), "", href); pushedLayers.current += 1; }
+      while (pushedLayers.current < layers) pushEntry(href);
     } else if (layers < pushedLayers.current) {
       ignorePop.current = true; // closed in the app: drop our own entries, quietly
       window.history.go(layers - pushedLayers.current);
