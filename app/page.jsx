@@ -61,7 +61,7 @@ import { clockWords, closedLast, mostlyClosed, walkAvailability } from "../lib/a
 import { bostonDayKey, DEFAULT_START_MIN, hoursNote, keepDay, planDays, planWhen } from "../lib/plan-day.mjs";
 import { loadEvents } from "../lib/events.mjs";
 import { bestInsertIndex, buildSuggestData, chainNearby, nearbyForDraft, nextStopIdeas, routesFromStart, thirdStops, withHours } from "../lib/suggest-data.mjs";
-import { arriveAt, limitsFrom, shutOnArrival, whatWouldHelp } from "../lib/itinerary-data.mjs";
+import { arriveAt, limitsFrom, parksByDaylight, shutOnArrival, whatWouldHelp } from "../lib/itinerary-data.mjs";
 import { addMore, factsWith, moreWalks, thirdMore, usualBudgetAt } from "../lib/more-walks.mjs";
 import { placesForView } from "../lib/nearby-places.mjs";
 import { sharedWalk, shareWalk, walkIdFromSearch, walkLink } from "../lib/share-link.mjs";
@@ -72,7 +72,7 @@ import { nearestArea, withExcursionCardMeta, withNearestTStop } from "../lib/exc
 import { endedAs, endedEarly, endPanel, keepable, reached, walkRecord } from "../lib/walk-record.mjs";
 import { nameAfter, nameFromEnds } from "../lib/walk-name.mjs";
 import { loadWalkSession, restoredWalk, RESUME_MS, saveWalkSession, sessionWalk, walkSessionKey } from "../lib/walk-session.mjs";
-import { eventsOn, feedOn, lobbiesOn, navCameraOn, openPlaces, placesLayerOn, recommenderOn, socialOn } from "../lib/features.mjs";
+import { daylightOn, eventsOn, feedOn, lobbiesOn, navCameraOn, openPlaces, placesLayerOn, recommenderOn, socialOn } from "../lib/features.mjs";
 import { acceptInvite, createLobby, isRefused, leaveLobby, loadLobby, loadMyLobbies, loadPeople, lobbyError, lobbyKey, lobbyStops, mergeWalk, placesFromLobby, remoteChange, removePerson, saveLate, saveLobby, saveOutcome, subscribeLobby, walkedLobby } from "../lib/lobby.mjs";
 import { LobbyBar, WithFriends } from "./lobby-bar";
 import { InviteSheet, JoinSheet } from "./lobby-sheets";
@@ -205,6 +205,7 @@ const untilWords = (at, now) => `${timeLabel(new Date(at))} ${bostonDayKey(new D
 
 // Where the walks we made ourselves give fewer than three, the rest are put together from our own list of places (lib/more-walks.mjs)
 const fromOurList = recommenderOn && openPlaces !== "off";
+parksByDaylight(daylightOn); // which places are fine after dark (`lit`) is the founder's to say: none yet
 
 const emptyWalk = { id: "no-route", title: "", area: "", category: "", description: "", stops: [], path: [] };
 

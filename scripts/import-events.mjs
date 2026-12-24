@@ -1,7 +1,7 @@
 // Nightly: Boston events for the next 30 days from Ticketmaster, plus the hand-picked seed/events.json, into
-// public.events. Run by .github/workflows/import-events.yml. Needs TICKETMASTER_KEY, SUPABASE_URL and
-// SUPABASE_SERVICE_ROLE_KEY (server-side only; never in the app). `--dry-run` prints what it would write, and needs only
-// TICKETMASTER_KEY.
+// public.events. Run by .github/workflows/import-events.yml. Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY
+// (server-side only; never in the app); TICKETMASTER_KEY for Ticketmaster's. Without that key it says so once and brings
+// only the hand-picked ones, and removes nothing. `--dry-run` prints what it would write, and needs no key at all.
 
 import { readFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
@@ -36,8 +36,11 @@ async function ticketmasterRows(key) {
 
 const check = ({ error }, what) => { if (error) { console.error(`${what}: ${error.message}`); process.exit(1); } };
 
-const { rows: fromTm, capped } = await ticketmasterRows(env("TICKETMASTER_KEY"));
-const seed = JSON.parse(await readFile(new URL("../seed/events.json", import.meta.url), "utf8")).map(fromSeed);
+// No key yet (Ticketmaster hasn't been applied to): one line, on GitHub a notice on the run, and no failing every night.
+const key = process.env.TICKETMASTER_KEY?.trim();
+if (!key) console.log(`${process.env.GITHUB_ACTIONS ? "::notice::" : ""}No TICKETMASTER_KEY: Ticketmaster's events skipped, only the hand-picked ones.`);
+const { rows: fromTm, capped } = key ? await ticketmasterRows(key) : { rows: [], capped: false };
+const seed = JSON.parse(await readFile(new URL("../seed/events.json", import.meta.url), "utf8")).map(fromSeed).filter(Boolean);
 const now = new Date().toISOString();
 const rows = [...fromTm, ...seed].map(row => ({ ...row, updated_at: now }));
 

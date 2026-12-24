@@ -38,6 +38,22 @@ No script and no assistant writes `checked`. What an assistant read on a place's
 
 **7. A build that looks wrong isn't used.** More than 5% of the places gone, a neighborhood emptied, or a source that isn't allowed: it stops, says so, and the last good file stays.
 
+## How the list is made (`scripts/places/build.mjs`)
+
+`PYTHON=<python with duckdb> node scripts/places/build.mjs --raw <raw> --out <private folder> --app public/places/boston.json`. Seconds, no network. The private folder holds what the build reads besides the raw data (`ledger.json`, `corrections.json`, `sites.json`) and what it writes (`boston.json`, `boston.audit.json`, `curated.json`, `queue.json`).
+
+1. **Every file** must be in `sources.json` under a licence on the allowed list, with the checksum it says; every Overture record under CDLA, Apache or CC0.
+2. **Overture's places** of a kind we'd send someone to (`OVERTURE` in the build), in the city's outlines, not closed, not a chain (a brand, or six of one name), not a food bank or a gym. Two alike names within 75 m are one.
+3. **A second witness** by the name the place *trades under* (`names.mjs`; a word that only says where or what never counts), within 150 m: for food the city's inspections (an active licence; the last visit not "out of business"; airports, the ballpark, delivery kitchens, college dining rooms and members' clubs out), else the licensing board's restaurant licence; for stages, screens and games the city's entertainment licences; for bowling and billiards the licensing board; for the rest the place's own page, read with a date (`sites.json`). A licence that matches only a company's name, when it trades as something else, waits for a person. Places that share one licence are one.
+4. **The city's own places:** open space by its kind and size (no ball fields, medians or zoo; only the six burying grounds the city opens, with its hours), libraries with their hours from the library's pages, designated landmarks that still stand (to look at, never a stop).
+5. **Corrections**, then **the founder's checks**: a row of `lib/place-facts.mjs` with a ✓ makes its place `checked` on 22 December 2026, with the founder's numbers.
+6. **Our walks' places** (`curated.mjs`): by the stop's name and the street address in its own `query`, against the city's address points and places and Overture's names and addresses. A stop's position and the walk's line are never read (a test holds it to that). A place found this way that isn't on the list already is `listed`: there for its position, never shown or suggested. What's ambiguous stays unresolved, with the reason, in `curated.json`.
+7. **Ids** from the ledger (`ledger.mjs`), then rule 7, then the file. `same` maps our walks' Google ids, and the ids of places merged into another, to ours.
+
+`2006` as the year on the city's food list means 2006 or earlier: the list starts there.
+
+**For a person to read** (all into the same private folder): `node scripts/places/report.mjs <out> <block groups>` models how often today's engine would offer each place, from the middle of every census block group at four times of a January week (`exposure.json`), and writes `numbers.md`, every number with what it counts out of. `node scripts/places/review.mjs <out>` writes `review/index.html`, offline: forty in Dorchester, Mattapan and Hyde Park first (the twenty most offered and twenty by lot, mixed, no score shown), then everything, most offered first, then what waits; each answer (fine, change, hold, take out) exports as rows for `corrections.json`. `node scripts/places/evenings.mjs <out> <raw>` drafts leads for after nine that aren't a bar (`evenings.json`): a licence's closing time is a limit, never shown as hours.
+
 ## Your visits
 
 Your map of Boston (`NEXT_PUBLIC_LIVING_CITY`) is worked out each time from the walks you've finished (`completions`, [journey-data.md](journey-data.md)). It's never saved, so deleting a walk is enough.
