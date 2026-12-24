@@ -10,7 +10,7 @@ import { AreaArt } from "./boston-art";
 import { PageSheet } from "./page-sheet";
 import { PhotoSet } from "./photo-viewer";
 import { RoutePicture, YourMap } from "./your-map";
-import { walkStats } from "./walks";
+import { capitalize, duration } from "./route-list";
 import { nearestArea } from "../lib/excursion-card-meta.mjs";
 import { nextUp } from "../lib/walk-days.mjs";
 import { areasOf, walkedAreas } from "../lib/your-boston.mjs";
@@ -47,7 +47,7 @@ function NeighborhoodPage({ area, from, completions, walks, photos, onOpenWalk, 
     {here.length > 0 && <section aria-labelledby="hood-photos"><h3 id="hood-photos">Your photographs</h3>
       <PhotoSet className="roll" photos={here.map(asPhoto)}/></section>}
     {more.length > 0 && <section aria-labelledby="hood-more"><h3 id="hood-more">More walks through {area.name}</h3>
-      <ul className="walk-rows">{more.map(walk => <WalkRow key={walk.id} title={walk.title} note={`About ${walkStats(walk).minutes} min`}
+      <ul className="walk-rows">{more.map(walk => <WalkRow key={walk.id} title={walk.title} note={capitalize(duration(walk.durationMin))}
         path={walk.path} stops={walk.stops} onOpen={() => onOpenWalk(walk.id, null)}/>)}</ul>
     </section>}
   </PageSheet>;

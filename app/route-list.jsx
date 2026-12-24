@@ -35,7 +35,7 @@ export function lineChipColors(lineId) {
 export const lineFamily = id => id?.split("-")[0];
 const lineInfo = id => LINES.find(line => line.id === lineFamily(id));
 
-const capitalize = text => text && text[0].toUpperCase() + text.slice(1);
+export const capitalize = text => text && text[0].toUpperCase() + text.slice(1);
 export function duration(min) {
   if (!Number.isFinite(min)) return null;
   if (min < 60) return `about ${min} min`;
