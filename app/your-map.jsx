@@ -79,7 +79,7 @@ export function YourMap({ areas, routes, fresh = null, onPlayed, onOpen }) {
     look();
     return () => watch.disconnect();
   }, []);
-  const [drawing] = useState(fresh), stood = useRef(null); // where the pictures stood when you last looked, in their own size
+  const [drawing] = useState(fresh), stood = useRef(null), upright = useRef(0); // where the pictures stood when you last looked, in their own size; and how you held the phone as Me opened
   const { frame, pictures, size, named } = useMemo(() => {
     if (!letters) return { pictures: [] };
     const known = areas.filter(area => POINT.has(area.name)), size = sizeFor(known.length), named = known.length * letters ** 2 <= 9; // past nine, or as much as nine, the row under the map names them
@@ -89,7 +89,8 @@ export function YourMap({ areas, routes, fresh = null, onPlayed, onOpen }) {
     return { frame, pictures, size, named };
   }, [areas, routes, letters]); // eslint-disable-line react-hooks/exhaustive-deps -- what was fresh as Me opened stays clear while it's open
   useEffect(() => {
-    if (!pictures.length) return;
+    upright.current ||= letters;
+    if (!pictures.length || letters !== upright.current) return; // turned on its side it's another map; back upright, this one is as it was
     stood.current = Object.fromEntries(pictures.map(({ name, x, y, home }) => [name, [(x - home[0]) / size, (y - home[1]) / size].map(part => Math.round(part * 1e4) / 1e4)]));
     keepOnMap({ spots: stood.current });
   }, [pictures, size]);

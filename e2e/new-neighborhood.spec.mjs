@@ -135,6 +135,19 @@ test("the map is there as you left it: a picture stands where it stood, on the n
   expect((await at())["North End"].at, "without that it would choose another spot").not.toEqual(first["North End"].at);
 });
 
+test("a phone turned on its side and back finds the map as it was, now and at the next visit", async ({ page }) => {
+  await kept(page, [backBay, northEnd, downtown]);
+  const { width, height } = page.viewportSize(), at = () => page.evaluate(boston).then(({ pictures }) => pictures);
+  await visit(page, 500);
+  const before = await at();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(() => at().then(now => now["North End"].at[2])).not.toBe(before["North End"].at[2]);
+  await page.setViewportSize({ width, height });
+  await expect.poll(at).toEqual(before);
+  await tab(page, "Map").click();
+  expect((await visit(page, 500)).at(-1).pictures).toEqual(before);
+});
+
 test("with large text the names give way to the row under the map before they hide what you've walked", async ({ page }) => {
   await kept(page, [backBay, northEnd, downtown]);
   await page.addStyleTag({ content: "html { font-size: 200% }" });
