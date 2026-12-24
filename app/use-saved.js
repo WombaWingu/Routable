@@ -5,7 +5,7 @@
 // "items" keeps one record per walk, favorite and plan (lib/saved.mjs), and needs the profile_items migration.
 // The page never knows which: it reads `profile`, changes it with updateProfile, and asks where a walk is.
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { analytics } from "../lib/analytics.mjs";
 import { itemSyncOn, keepPhotosOn } from "../lib/features.mjs";
 import { foundInBrowser, keepFound } from "../lib/finds.mjs";
@@ -19,6 +19,7 @@ import { roomy } from "../lib/roomy-storage.mjs";
 import { backToProfile, createSaved } from "../lib/saved.mjs";
 import { cleanSharePhoto } from "../lib/social.mjs";
 import { originalOf, photosInBrowser, saveWalkPhotos } from "../lib/stop-photos.mjs";
+import { stillPlanned, upcoming } from "../lib/walk-days.mjs";
 
 const within = (promise, ms) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error("Took too long.")), ms))]);
 const photosIn = who => ({ // this browser's photos, for lib/kept-photos.mjs
@@ -58,7 +59,12 @@ function openOwnThings(userId, { joins }) {
  * neverSaved: no walk has ever had this person's heart, on any of their devices, as far as their account has said; false after a deleted history, which may have held one.
  * openedAsGuest: when a guest's planner that a late sign-in replaced had opened; client is set whenever userId is.
  */
-export const useSaved = itemSyncOn ? useItems : useRows;
+export function useSaved(options) {
+  const saved = useKept(options), { profile } = saved;
+  // plans: only the days still ahead, for every screen at once. kept: what's saved, with the days that are done (as updateProfile's `old`)
+  return { ...saved, kept: profile, profile: useMemo(() => ({ ...profile, plans: upcoming(stillPlanned(profile.plans, profile.completions)) }), [profile]) };
+}
+const useKept = itemSyncOn ? useItems : useRows;
 
 // ---------- one row for the whole profile (production today) ----------
 function useRows({ client, userId, guestName, sessionEnded = false }) {

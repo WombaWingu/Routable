@@ -166,18 +166,27 @@ test("a heart given here stays, though another phone took it back before and nob
   expect(saved(sb).removed).toEqual([]);
 });
 
-test("a walk you planned for today and walked isn't planned any more, wherever a day shows", async ({ page }) => {
+for (const elsewhere of [false, true]) test(`a walk planned for today${elsewhere ? " on another phone, which this one hadn't heard," : ""} and walked isn't planned any more, wherever a day shows`, async ({ page }) => {
+  test.skip(elsewhere && ITEMS, "the same rule on either build (lib/walk-days.mjs stillPlanned)");
   const sb = await account(page);
-  await page.goto(`/?walk=${WALK}`);
-  await button(page, "Pick a day").click();
-  await page.getByRole("button", { name: /^Today/ }).click();
-  await button(page, "Save the day").click();
-  await expect.poll(() => (saved(sb).plans ?? []).map(plan => plan.walkId), { timeout: 8000 }).toEqual([WALK]);
-  await expect(page.getByRole("button", { name: /^Planned for Today/ })).toBeVisible();
+  if (!elsewhere) {
+    await page.goto(`/?walk=${WALK}`);
+    await button(page, "Pick a day").click();
+    await page.getByRole("button", { name: /^Today/ }).click();
+    await button(page, "Save the day").click();
+    await expect.poll(() => (saved(sb).plans ?? []).map(plan => plan.walkId), { timeout: 8000 }).toEqual([WALK]);
+    await expect(page.getByRole("button", { name: /^Planned for Today/ })).toBeVisible();
+  }
+  const asked = sb.log.filter(asksForProfile).length;
   await walkOn(page);
+  if (elsewhere) {
+    await expect.poll(() => sb.log.filter(asksForProfile).length).toBeGreaterThan(asked);
+    await page.waitForTimeout(500);
+    sb.db.profile_state.push({ user_id: "acct-1", data: { plans: [{ walkId: WALK, day: PAGE_NOW.toISOString().slice(0, 10), startMin: 720, savedAt: new Date(PAGE_NOW.getTime() - 60_000).toISOString() }] } });
+  }
   await finish(page);
   await expect.poll(() => kept(sb), { timeout: 8000 }).toEqual([WALK]);
-  expect(saved(sb).plans).toEqual([]);
+  if (elsewhere) await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).plans.length)).toBe(1); // now it has
   await expect(button(page, "Pick a day to walk it again")).toBeVisible();
   await button(page, "Done").click();
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Me", exact: true }).click();
@@ -188,6 +197,9 @@ test("a walk you planned for today and walked isn't planned any more, wherever a
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Find a walk" })).toBeVisible();
   await expect(page.locator(".next-up")).toHaveCount(0);
+  await button(page, "Settings").click(); // the day is still kept, so "Download my walks" has it
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download my walks" }).click()]);
+  expect(JSON.parse((await (await download.createReadStream()).toArray()).join("")).profile.plans.map(plan => plan.walkId)).toEqual([WALK]);
 });
 
 async function edit(page) {

@@ -359,15 +359,12 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const [listTab, setListTab] = useState("all");
   const favoriteIds = useMemo(() => new Set(profile.favorites ?? []), [profile.favorites]);
   const completedIds = useMemo(() => new Set(profile.completions.filter(item => !endedEarly(item)).map(item => item.walkId)), [profile.completions]); // green on the map: walked to the end
-  // Next up: walks you picked a day for, today and after (Pick a day), at most three rows at the top of Home. A walk
-  // planned for today drops off once you've walked it today; past days drop off by themselves.
+  // Next up: walks you picked a day for, today and after (Pick a day), at most three rows at the top of Home.
   const nextWalks = useMemo(() => {
-    const today = new Date().toDateString();
-    const walkedToday = new Set(profile.completions.filter(item => !endedEarly(item) && new Date(item.completedAt).toDateString() === today).map(item => item.walkId));
     const known = new Map(allWalks.map(item => [item.id, item]));
-    return nextUp((profile.plans ?? []).filter(item => known.has(item.walkId) && !(item.day === bostonDayKey(new Date()) && walkedToday.has(item.walkId))))
+    return nextUp(profile.plans.filter(item => known.has(item.walkId)))
       .map(plan => ({ ...plan, walk: known.get(plan.walkId), time: START_TIMES.find(([minutes]) => minutes === plan.startMin)?.[1]?.toLowerCase() ?? null }));
-  }, [profile.plans, profile.completions, allWalks]);
+  }, [profile.plans, allWalks]);
   // "Walking with" (Solo / Date / Friends / Family): one control for who's coming. It ranks the walk list and the next
   // stops and words the photo prompts. Kept on this device, so the answer carries to the next walk.
   const [company, setCompany] = useState(null);
@@ -1918,9 +1915,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       setFinishId(completion.id);
       // one quiet line for the finish card, only when true: a first, fifth or tenth walk, or a new neighborhood
       setFinishMilestone(newOnMap(completion));
-      // done: a day planned for this walk (today or before) has happened, so nothing shows it any more, on any of your phones
-      updateProfile(old => (old.plans ?? []).some(item => item.walkId === walk.id && item.day && item.day <= bostonDayKey(new Date()))
-        ? { plans: withoutPlan(old.plans, walk.id), removed: withTombstone(old.removed, `plan:${walk.id}`, true) } : {});
       analytics.track("walk_ended", walkEnd(run, "completed", walk.stops.length - skipped.length));
       walkRun.current = null;
       setStep(null);
@@ -2929,7 +2923,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onUnhideAll={() => updateProfile(old => ({ taste: { ...emptyTaste, ...old.taste, notFor: [] },
         removed: [...(old.removed ?? []), ...(old.taste?.notFor ?? []).map(id => `notfor:${id}`)] }))}
       onDownload={async () => {
-        const json = await exportHistory(signedIn ? client : null, userId, profile);
+        const json = await exportHistory(signedIn ? client : null, userId, saved.kept);
         const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([json], { type: "application/json" })), download: "ontheway-walks.json" });
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 4000);
