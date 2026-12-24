@@ -57,7 +57,7 @@ import { loadWalkPhotos, shotsFor } from "../lib/stop-photos.mjs";
 import { anyActive, applyFilters, categoryCounts, emptyFilters, matchesQuery, optionCounts, rankForCompany } from "../lib/route-filters.mjs";
 import { clockWords, closedLast, mostlyClosed, walkAvailability } from "../lib/availability.mjs";
 import { bostonDayKey, DEFAULT_START_MIN, hoursNote, keepDay, planDays, planWhen } from "../lib/plan-day.mjs";
-import { loadEvents } from "../lib/events.mjs";
+import { isStale, loadEvents } from "../lib/events.mjs";
 import { bestInsertIndex, buildSuggestData, chainNearby, nearbyForDraft, nextStopIdeas, routesFromStart, thirdStops, withHours } from "../lib/suggest-data.mjs";
 import { addToWalk, arriveAt, limitsFrom, shutOnArrival, thirdStopsFor, walksFromStart, whatWouldHelp } from "../lib/itinerary-data.mjs";
 import { placesForView } from "../lib/nearby-places.mjs";
@@ -426,7 +426,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     }
     return () => { stale = true; };
   }, [client, todayKey, planDay]);
-  const dayEvents = useMemo(() => [...profile.myEvents, ...Object.values(cityEvents).flat()], [profile.myEvents, cityEvents]);
+  const dayEvents = useMemo(() => [...profile.myEvents, ...Object.values(cityEvents).flat().filter(event => !isStale(event, clock))], [profile.myEvents, cityEvents, clock]);
   const availability = useMemo(() => new Map(catalogWalks.map(item => [item.id, walkAvailability(item, when).status])), [catalogWalks, when]);
   // "Right now": three walks for someone with no plan, judged against the clock (not the day picked for the list)
   const rightNow = useMemo(() => {

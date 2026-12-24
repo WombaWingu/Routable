@@ -119,5 +119,5 @@ Before an event is E above, after it is A, timed for when it's over (`eventEnd`)
 
 - **Both at once**, dinner before and something after, as one walk. A stop would need `fixedAt: { starts, ends?, arriveBy? }`.
 - **A booking.** Nothing is ever booked, and a kept walk with an event keeps its times if you change its stops only by asking again: a changed copy forgets the event.
-- **How fresh a listing is.** The import runs at night; a row says when it was written, and the app doesn't show it.
+- **How fresh a listing is, on every card.** The import runs at night. A Ticketmaster event it hasn't confirmed for two days isn't listed (`isStale` in `lib/events.mjs`), and a walk kept for one says when we last checked; the cards don't give the hour.
 - Ticketmaster: nothing until access and terms are approved.

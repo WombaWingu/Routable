@@ -24,7 +24,7 @@ async function ticketmasterRows(key) {
       if (!response.ok) throw new Error(`Ticketmaster answered ${response.status} on page ${page}`);
       const body = await response.json();
       rows.push(...(body._embedded?.events ?? []).map(fromTicketmaster).filter(Boolean));
-      await new Promise(resolve => setTimeout(resolve, 250)); // stay under 5 calls a second
+      await new Promise(resolve => setTimeout(resolve, 600)); // one of its pages allows five calls a second, another two
       const pages = body.page?.totalPages ?? 0;
       if (page + 1 >= pages) break;
       if (page + 1 === MAX_PAGES) capped = true; // more pages than the API serves: some events weren't seen
