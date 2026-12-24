@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 24 December 2026 (Op 104: the motion work is live, with Op 101 to 103 and the mends for thirteen of the faults that were listed here. The moment for a new neighborhood is built since, and not live). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 24 December 2026 (Op 104: the motion work is live, with Op 101 to 103 and the mends for thirteen of the faults that were listed here. Op 105: its last piece is live too, the moment for a new neighborhood, with a new map in Me). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -8,14 +8,14 @@ Updated 24 December 2026 (Op 104: the motion work is live, with Op 101 to 103 an
 
 | | |
 |---|---|
-| Site | https://ontheway.one, `main` at `bbf6e0c`, version `d183d364-dc10-4dda-8ae8-893cd9124899` (24 Dec, 16:44 UTC) |
-| Undo | `npx wrangler@4 rollback 7e362f0e-7b7b-4462-937c-b89981de43a0`. Loses nothing; the faults mended on 24 Dec come back ([more](docs/architecture/deploy-and-rollback.md)) |
+| Site | https://ontheway.one, `main` at `d60b95e`, version `2a1a05ee-7928-461f-89bb-1a99d71e03db` (24 Dec, 19:09 UTC) |
+| Undo | `npx wrangler@4 rollback d183d364-dc10-4dda-8ae8-893cd9124899`. Loses nothing ([more](docs/architecture/deploy-and-rollback.md)) |
 | Database | 27 changes applied, latest `20261222024601`. Free plan, which keeps no backups. Ours: one from 22 Dec, 19:19 Boston time, restored and compared, on the founder's Mac |
 | On | Friends, sharing, Community, comments, walks planned together, events, walks picked with the founder's algorithm |
 | Off | Usage data, legal pages, one-record-per-thing sync, walk photos in the account |
 | People | 8 accounts and 11 guests on 22 Dec, mostly the team. No outside testers |
 
-A push or merge to `main` goes live by itself, one and a half to two and a half minutes later the last four times.
+A push or merge to `main` goes live by itself, one and a half to two and a half minutes later the last five times.
 
 ## Branches
 
@@ -25,7 +25,7 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | `feat/foundation` | Op 87 and the notes about its release | Finished, all of it in `feat/convergence` |
 | **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Live since 23 Dec, 00:52 UTC, and part of `main` (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
-| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live: it is `main`,** since 24 Dec, 16:44 UTC (Op 104): all of the approved plan but its last piece ([report](docs/reviews/2026-12-24-motion-report.md)). **Not live yet:** that piece, the one-time moment for a new neighborhood, and with it a map in Me whose pictures stand beside your walks and stay where you last saw them. It has had one review of its own and Safari in the simulator, no phone. The live part had four independent reviews, and was seen with Google's real map from this Mac, in Apple's iPhone simulator, and on the founder's iPhone, where it works well in their word (24 Dec). **Next:** the moment's release (a yes) and a look at it on a real iPhone, and an Android phone. **New work starts from here** |
+| **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live: it is `main`,** all of the approved plan since 24 Dec: the most of it at 16:44 UTC (Op 104, [report](docs/reviews/2026-12-24-motion-report.md)), and at 19:09 its last piece, the one-time moment for a new neighborhood, with a map in Me whose pictures stand beside your walks and stay where you last saw them (Op 105). That piece has had one review of its own, and Safari in the simulator; no phone. The first part had four independent reviews, and was seen with Google's real map from this Mac, in Apple's iPhone simulator, and on the founder's iPhone, where it works well in their word (24 Dec). **Next:** a look at that piece on a real iPhone, and an Android phone. **New work starts from here** |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
 | `feat/p0-sync`, `fix/settings-closes`, `feat/hardening`, `feat/journey-replay`, `fix/late-deletes`, `hotfix/common-hours` | Nothing that isn't in `feat/foundation` | Finished |
 | `compass`, `feat/lobbies` | Early versions, two commits each, replaced since | Old. Delete only on the founder's word |
@@ -53,16 +53,16 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 
 ## Latest test evidence
 
-On the live code, 24 Dec 2026, made-up data and mock Google (`a9eb5e0`; only notes are newer in `bbf6e0c`). The rows with item saving, which is off on the live site, are from the commits they name:
+On the live code, 24 Dec 2026, made-up data and mock Google (`5f139c8`; only a note is newer in `d60b95e`). The rows with item saving, which is off on the live site, are from the commits they name:
 
 | Suite | Result |
 |---|---|
-| Unit and database | 1,076 of 1,076, and 7 of 7 for the team's own guard rails |
-| Real Postgres 17: two connections at once; a backup restored, and the release rehearsed on it | 17 of 17 (`bbf6e0c`) |
-| Every browser test, the live way of saving. Accessibility (axe, 320 px, light and dark) and Google cost per journey are in it | 1,245 passed, none failed, 1 skipped, in one run |
+| Unit and database | 1,084 of 1,084, and 7 of 7 for the team's own guard rails |
+| Real Postgres 17: two connections at once; a backup restored, and the release rehearsed on it | 17 of 17 (`d60b95e`) |
+| Every browser test, the live way of saving. Accessibility (axe, 320 px, light and dark) and Google cost per journey are in it | 1,267 passed, none failed, 1 skipped, in one run |
 | With item saving on, the five suites the motion work touches (`6d22776`) | 161 of 161 |
 | With item saving on, all the app's browser tests | 677 of 677, on the code before Op 95 (22 Dec) |
-| Production build, from a clean copy as Cloudflare makes it (`bbf6e0c`) | Passes, and the live site opens (20 of 20 fresh visits) |
+| Production build, from a clean copy as Cloudflare makes it (`d60b95e`) | Passes, and the live site opens (20 of 20 fresh visits) |
 
 **The real service,** by its own logs of 24 Dec, 16:57 to 17:02 UTC: from an iPhone, two sign-ins, nine saves of a profile, one walk finished and one deleted; 166 requests, none refused. Not tested by anything: an Android phone, a real walk, two real devices. **Live Google:** the live site with its real map, once, from this Mac (24 Dec); its places, photos and directions not.
 
@@ -102,7 +102,7 @@ Decided, not to be asked again: guests don't sync; Community stays open; testers
 
 ## Now, and next
 
-**Now:** the closed-beta candidate is live, with the personal first screen and the motion work on top.
+**Now:** the closed-beta candidate is live, with the personal first screen and all of the approved motion work on top.
 
 1. The founder's 16 steps on a real iPhone, and the ten for the motion work ([section 8](docs/reviews/2026-12-24-motion-report.md)); then steps 17 to 25 as each switch goes on ([beta.md](docs/operations/beta.md)). Nothing else tells us as much.
 2. The sync release, with the two-device check.

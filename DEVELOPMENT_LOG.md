@@ -16,9 +16,19 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. The motion work kept its "Op (feat/motion …)" names; Op 104 released it. **Next free: 105.** (M14, after that release, is still on `feat/motion`.)
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. The motion work kept its "Op (feat/motion …)" names; Op 104 released it. Op 105 released its last piece, M14. **Next free: 106.**
 
 ## Operations
+
+### Op 105 · 2026-12-24 · A neighborhood's first time is published, with the new map in Me
+
+**The founder said yes to publishing it** ("Release it"), after the film of the finished moment and the map before and after. `d60b95e` pushed to `main` at 19:08:07 UTC on 24 December: a plain fast-forward of seven commits, the entry below (M14) and the notes since Op 104. Cloudflare built it, and ontheway.one served it from 19:09:36, a minute and a half later. Version `2a1a05ee-7928-461f-89bb-1a99d71e03db`.
+
+**Before the push:** the whole browser suite on `5f139c8` (1,267 passed, none failed, 1 skipped), after which only a note changed; unit 1,084 and 7. On `d60b95e` itself: the Postgres 17 tests, 17 of 17, and a build from a clean copy without this Mac's settings. Every changed line searched for keys, addresses and paths of this Mac: none. No database change, no new switch, no new library, no request to Google.
+
+**Checked on the real site, as a guest on an iPhone-sized screen, with a stand-in for Google and our database refused (no bill, no made-up people):** the files carry `0.1.0-d60b95e`. A first walk to its finish, then "See your Boston": the line draws, North End is set down, the page doesn't move, "North End is new on your map." is there for screen readers, and nothing is left to play; the second visit is still. A history through nine neighborhoods, upright and on its side. The everyday round: list, five walks, from place to place, a first save, a walk to its finish, all four tabs. 20 of 20 fresh visits, slowest 1.3 seconds with two other checks running. No page errors, no missing files.
+
+**Not checked:** this version on a real phone, a screen reader, a real account (nobody had used the database in the first minutes). **Class:** deployed; not observed on a physical device, not proven valuable. **Database:** nothing changed. **Undo:** `npx wrangler@4 rollback d183d364-dc10-4dda-8ae8-893cd9124899`, and revert on `main`. Loses nothing.
 
 ### Op (feat/motion, M14) · 2026-12-24 · A neighborhood's first time on your map
 
@@ -32,7 +42,7 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 **Tests and looks.** 22 new browser tests and 8 new unit tests. The whole browser suite on the final code, `5f139c8`: 1,267 passed, none failed, 1 skipped as on `main`. Unit 1,084 of 1,084 and 7 of 7. A production build on a processor slowed four times: Me opens as fast as the live version (4 walks 82 ms of work, live 82; 60 walks 166, live 164), and no frame is missed while anything moves. In Safari in the iPhone simulator, on film: in its place from the first frame, clear of the tabs, and the second visit finds everything where it was. **Not checked:** a real phone, a screen reader, an account on the real service.
 
-**Privacy:** the names of neighborhoods you've walked in, and where their pictures stood, stay in this browser and go with "Delete my walk history" and with signing out. **Cost, database:** nothing. **Class:** developed; not deployed. **Undo:** revert the commits; what the browser remembers is then simply not read.
+**Privacy:** the names of neighborhoods you've walked in, and where their pictures stood, stay in this browser and go with "Delete my walk history" and with signing out. **Cost, database:** nothing. **Class then:** developed; published the same day (Op 105). **Undo:** revert the commits; what the browser remembers is then simply not read.
 
 ### Op 104 · 2026-12-24 · The motion work is published, with Op 101 to 103
 

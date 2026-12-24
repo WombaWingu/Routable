@@ -2,7 +2,7 @@
 
 24 December 2026 · branch `feat/motion` · phases 0 to 3 of the approved plan ([research](../research/2026-12-21-motion/report.md), [specifications](../research/2026-12-21-motion/specifications.md))
 
-> **Released on 24 December, 16:44 UTC, on the founder's yes** (Op 104 in the [log](../../DEVELOPMENT_LOG.md)). Below is the report as it was given before that: "this branch" is what's live now, "live" the version before. New since: the live site was looked at with Google's real map, the ninth map load of the ten allowed, and nothing was wrong. Afterwards the founder said that it works well on their iPhone, without naming the steps of section 8, and the real service answered an iPhone's sign-ins, saves and a finished walk without an error. Android hasn't seen it.
+> **Released on 24 December, 16:44 UTC, on the founder's yes** (Op 104 in the [log](../../DEVELOPMENT_LOG.md)). Below is the report as it was given before that: "this branch" is what's live now, "live" the version before. New since: the live site was looked at with Google's real map, the ninth map load of the ten allowed, and nothing was wrong. Afterwards the founder said that it works well on their iPhone, without naming the steps of section 8, and the real service answered an iPhone's sign-ins, saves and a finished walk without an error. Android hasn't seen it. The last piece, the moment for a new neighborhood, followed the same day (Op 105).
 
 ## 1. Summary
 
