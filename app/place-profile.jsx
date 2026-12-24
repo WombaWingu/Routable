@@ -13,6 +13,7 @@ import { closers, pressed, useLayer } from "./layers";
 import { PhotoCredit } from "./photo-credit";
 import { fetchPlaceProfile, knownPlace, placeAsked, todaysHours } from "../lib/place-profile.mjs";
 import { isOurs } from "../lib/open-places.mjs";
+import { SpotFacts } from "./places-nearby";
 import { sceneFor } from "../lib/area-art.mjs";
 
 const HOURS_WORD = { open: "Open now", "closes-soon": "Closes soon", closed: "Closed now" };
@@ -40,9 +41,10 @@ function Review({ review }) {
 }
 
 /**
- * place: { placeId, fallback, onWalk, beside, leaving }. `fallback` is what we already know (name, address, point, kind of
+ * place: { placeId, fallback, spot, onWalk, beside, leaving }. `fallback` is what we already know (name, address, point, kind of
  * place), so the card is never empty. `beside`: next to a phone's map, not over the page. `leaving`: on its way out, so
- * nothing waits for it any more. `closer` is given the card's own way out, for whoever has to close it.
+ * nothing waits for it any more. `spot`: one of the places on the map while you put a walk together (app/use-places-layer.js). Then
+ * the card says what we know and what it would mean for the walk (`fit`), and Google is only asked when you tap for it. `closer` is given the card's own way out, for whoever has to close it.
  */
 export function PlaceProfile({ place, onLeave, onClose, closer, ...rest }) {
   const { beside = false, leaving = false } = place;
@@ -86,13 +88,14 @@ const loaded = new Set(); // photos that have been on the screen: the next time 
 
 // addLabel / onAdd: the "Add to walk" action, or none. onWalks: our walks this place is a stop on (each opens its walk).
 // editing: a walk is being edited, so Add to walk leads; otherwise Start here leads when there is one, else Directions.
-function PlaceFacts({ place, shown, close, addLabel, onAdd, onDirections, onStart, onWalks = [], onOpenWalk, editing = false }) {
-  const { placeId, fallback, onWalk, beside } = place;
+function PlaceFacts({ place, shown, close, addLabel, onAdd, onDirections, onStart, onWalks = [], onOpenWalk, editing = false, fit = null }) {
+  const { placeId, fallback, onWalk, beside, spot } = place;
   const facts = useRef(null);
   const [known] = useState(() => knownPlace(placeId)); // looked at before: nothing to wait for, and nothing fades in
   const [profile, setProfile] = useState(known);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0); // Try again after a failed load
+  const quiet = Boolean(spot) && !attempt && !known; // nobody has asked for more than we know
   const [showHours, setShowHours] = useState(false);
   const [failed, setFailed] = useState([]); // photos that wouldn't load
   const [, redraw] = useState(0);
@@ -108,7 +111,7 @@ function PlaceFacts({ place, shown, close, addLabel, onAdd, onDirections, onStar
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (profile) return;
+    if (profile || quiet) return;
     let active = true;
     setError("");
     const timer = setTimeout(() => {
@@ -119,14 +122,14 @@ function PlaceFacts({ place, shown, close, addLabel, onAdd, onDirections, onStar
   }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Merge, never replace: what the app already knew (name, point) stays when Google's answer leaves it out.
-  const waiting = !profile && !error, late = profile && !known ? "is-late" : ""; // what came later fades in
+  const waiting = !profile && !error && !quiet, late = profile && !known ? "is-late" : ""; // what came later fades in
   const p = profile
     ? { ...profile, name: profile.name || fallback?.name || "This place", address: profile.address || fallback?.address || "", point: profile.point ?? fallback?.point ?? null }
     : { name: fallback?.name ?? (waiting ? "Loading…" : "This place"), address: fallback?.address ?? "", point: fallback?.point ?? null, photos: [], hours: [], reviews: [] };
   const [scene] = useState(() => sceneFor(fallback)); // stands in for its photo, and stays what it was
   const photos = p.photos.filter(photo => !failed.includes(photo.src));
   const today = todaysHours(p.hours);
-  const canAdd = addLabel === "Add to walk";
+  const canAdd = ["Add to walk", "Add stop"].includes(addLabel);
   const startable = onStart && (waiting || p.point);
   const lead = editing && onAdd ? "add" : startable ? "start" : "directions";
   // Each keeps its place in the row: what Google adds (Website, Call) comes after what was there.
@@ -139,7 +142,7 @@ function PlaceFacts({ place, shown, close, addLabel, onAdd, onDirections, onStar
     startable && { id: "start", node: <button key="start" type="button" className={lead === "start" ? "is-lead" : ""} disabled={!p.point}
       onClick={() => { onStart({ name: p.name, point: p.point, placeId }); close(true); }}><span><Icon name="walk" size={18}/></span>Start here</button> },
     onAdd && { id: "add", node: <button key="add" type="button" className={lead === "add" && canAdd ? "is-lead" : ""} disabled={!canAdd || !p.point}
-      onClick={() => { onAdd({ ...p }); close(true); }}><span><Icon name={canAdd ? "plus" : "check"} size={18}/></span>{canAdd ? "Add to walk" : addLabel}</button> },
+      onClick={() => { onAdd({ ...p }); close(true); }}><span><Icon name={canAdd ? "plus" : "check"} size={18}/></span>{addLabel}</button> },
     p.website && { id: "web", node: <a key="web" className={late} href={p.website} target="_blank" rel="noreferrer"><span><Icon name="external" size={18}/></span>Website</a> },
     p.phone && { id: "call", node: <a key="call" className={late} href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}><span><Icon name="phone" size={18}/></span>Call</a> },
   ].filter(Boolean).sort((x, y) => (y.id === lead) - (x.id === lead)); // the lead action goes first
@@ -165,6 +168,8 @@ function PlaceFacts({ place, shown, close, addLabel, onAdd, onDirections, onStar
       {/* high, where a thumb looks first, and above everything that comes later: nothing moves under the thumb */}
       <div className="place-actions">{actions.map(action => action.node)}</div>
       {lead === "start" && <p className="place-action-hint">Start here finds short walks that begin at this place.</p>}
+
+      {spot && fit && <SpotFacts spot={spot} fit={fit} asked={!quiet} onAsk={() => setAttempt(1)}/>}
 
       {waiting && <div className="place-loading" aria-hidden="true"><span/><span/></div>}
       {error && <p className="editor-error" role="alert">{error}{" "}
@@ -200,7 +205,7 @@ function PlaceFacts({ place, shown, close, addLabel, onAdd, onDirections, onStar
 
       <p className="place-credit">
         {profile && <a href={p.mapsUrl} target="_blank" rel="noreferrer">Open in Google Maps <Icon name="external" size={13}/></a>}
-        <span>Place info from Google</span>
+        {!quiet && !isOurs(placeId) && <span>Place info from Google</span>}
       </p>
     </div>
   </div>;

@@ -4,9 +4,11 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useSt
 import { useResolvedTheme } from "./theme";
 import { Count } from "./count";
 import { Icon } from "./icons";
+import { SpotDot } from "./places-nearby";
 import { crossPicture, drawer, DUR, ghost, reducedMotion, restsAt } from "./motion";
 import { useArrival } from "./use-arrival";
 import { isDraft, joining, joinPin, useThread } from "./use-thread";
+import { clearOf, FIRST_LEVEL } from "../lib/places-layer.mjs";
 import { ICON_PATHS, POPULAR_ROUTE_HALOS, lineLooks, routeTheme, placeIconFor, popularMapStops, stopMarker } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, colorFor, isRealPark, minZoomFor, placesForView } from "../lib/nearby-places.mjs";
 import { allClear, anyInView, cardBeside, clamp, covered, FILTERS_DONE, filtering, fitRoute, framesDraft, messageTop, pathOnScreen, project, roomFor, screenOf, stopKeys, sheetEdge, tileLayout, TURNS, TURNS_FOOT, turnsFoot, unproject, walkCard, zoomAt, NONE } from "./map-math";
@@ -56,7 +58,7 @@ function Pin({ stop, number = null, x, y, popular = false, favorite = false, com
   </button>;
 }
 
-export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, onMapClick, popularIds, favoriteIds, completedIds, screenPath, stopNow = null, doneStops = 0, skippedStops = NONE, location, following, locationStatus, focusPath = null, focusOf = null, marked = null, anchors = NONE, cardFor = null, picking = false, justMade = null }) {
+export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, onMapClick, popularIds, favoriteIds, completedIds, screenPath, stopNow = null, doneStops = 0, skippedStops = NONE, location, following, locationStatus, focusPath = null, focusOf = null, marked = null, anchors = NONE, cardFor = null, picking = false, justMade = null, spots = null, onSpot, onView = null, closer = null }) {
   const element = useRef(null);
   const draft = isDraft(walk) ? walk : null; // the walk you're changing
   const numbered = draft || walk.stops.length ? walk.stops : anchors; // on the list: the places you plan around
@@ -292,7 +294,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   const overviewStops = draft || walk.stops.length ? [] : popularMapStops(walks, popularIds);
   // Places around you once zoomed in (same data and rules as the Google map's markers); a tap opens the place,
   // which can start a walk from there. Not while a walk is open: its own stops lead then, unless you're picking one for it.
-  const exploring = (!activeWalkId || picking) && Boolean(onPlaceClick) && view.zoom >= PLACES_MIN_ZOOM;
+  const exploring = !spots && (!activeWalkId || picking) && Boolean(onPlaceClick) && view.zoom >= PLACES_MIN_ZOOM; // with our own places on the map nothing is searched for
   const [nearby, setNearby] = useState([]);
   useEffect(() => {
     if (!exploring || !size.width) return;
@@ -308,11 +310,22 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   const stopIds = new Set([...walks.flatMap(item => item.stops), ...anchors].map(stop => stop.placeId).filter(Boolean));
   const places = exploring ? nearby.filter(place => place.icon !== "train" && view.zoom >= minZoomFor(place)
     && !(place.icon === "park" && !isRealPark(place)) && !stopIds.has(place.placeId)) : [];
-  if (marked && ![...places, ...anchors].some(place => place.placeId === marked.placeId)) { // the one you're looking at shows whatever the zoom
+  // What you could add to the walk you're putting together (lib/places-layer.mjs), out of the way of the stops of popular walks.
+  const spotted = spots?.length ? clearOf(spots, overviewStops.map(({ stop }) => ({ placeId: stop.placeId, point: stop.point })), view.zoom) : NONE;
+  if (marked && ![...places, ...anchors, ...numbered, ...spotted].some(place => place.placeId === marked.placeId)) { // the one you're looking at shows whatever the zoom
     const icon = placeIconFor(marked.type, marked.name);
     places.push({ ...marked, icon, color: colorFor(icon) });
   }
   const gps = location && screen(location);
+  // Where the map has come to rest, for whoever says which places are on it.
+  const viewed = useRef(onView), tellsView = Boolean(onView);
+  viewed.current = onView;
+  useEffect(() => {
+    if (!tellsView || !size.width) return;
+    const timer = setTimeout(() => { if (element.current) { const { left, bottom } = clearing(); viewed.current?.({ ...view, ...size, left, bottom: Math.max(0, size.height - bottom) }); } }, 120);
+    return () => clearTimeout(timer);
+  }, [tellsView, view, size]); // eslint-disable-line react-hooks/exhaustive-deps
+  useImperativeHandle(closer, () => () => { hold(); setView(old => zoomAt(old, FIRST_LEVEL + 1 - old.zoom, (covered(size.width).left ?? 0) / 2)); }, [size.width]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <section
     ref={element} className="map" tabIndex={0} aria-label="Interactive Boston map. Use arrow keys to pan and plus or minus to zoom."
@@ -365,6 +378,13 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
         <span className="poi-dot"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d={ICON_PATHS[place.icon] ?? ICON_PATHS.place}/></svg></span>
         {view.zoom >= LABEL_ZOOM && <span className="poi-name" style={{ display: "block" }}>{place.name}</span>}
+      </button>;
+    })}
+    {spotted.map(spot => {
+      const [x, y] = screen(spot.point);
+      return <button type="button" data-map-ui tabIndex={-1} key={spot.placeId} className={spot.named ? "spot is-named" : "spot"} data-group={spot.group}
+        style={{ position: "absolute", left: x, top: y, transform: "translate(-22px,-50%)" }} aria-label={spot.name} aria-pressed={marked?.placeId === spot.placeId} onClick={() => onSpot?.(spot)}>
+        <span className="spot-dot"><SpotDot spot={spot}/></span><span className="spot-name">{spot.name}</span>
       </button>;
     })}
     {overviewStops.map(({ key, stop, walkId }) => {

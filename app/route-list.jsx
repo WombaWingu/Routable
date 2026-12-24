@@ -187,7 +187,7 @@ function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
 
 // looking: a place you just picked has its number and its name already; Google is still being asked where it is.
 export function StartHere({ start, looking = false, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
-  popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me", fit = null }) {
+  popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me", fit = null, fromMap = null }) {
   const [slow, setSlow] = useState(false);
   // usage data: the walks offered from this start (Near me, Pick a place), whichever list shows, once per start and app
   // open; every one of them opens as a suggestion (review M2)
@@ -259,6 +259,7 @@ export function StartHere({ start, looking = false, routes, lead = null, note = 
       : <BuildFromHere start={start} build={build} onBuild={onBuild} popular={popular} onOpenWalk={id => { shown(); onOpenWalk(id); }}/>}
     </Swap>
     {fit && offered > 0 && <LikesRow saved={fit.saved} onOpen={fit.onLikes}/>}
+    {fromMap}
   </section>;
 }
 

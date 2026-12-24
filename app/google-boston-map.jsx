@@ -6,6 +6,7 @@ import { MetroIcon } from "@hugeicons/core-free-icons";
 import { countMapLoad, loadGoogleMaps, mapPoint } from "../lib/google-maps.mjs";
 import { HIDE_GOOGLE_PARK_T_NAMES, ICON_PATHS, MAP_STYLES, POPULAR_ROUTE_HALOS, ROUTE_THEME, destinationPin, lineLooks, routeTheme, placeIconFor, popularMapStops, stopMarker, styleMode } from "../lib/map-style.mjs";
 import { LABEL_ZOOM, MAX_NEW_CELLS, MIN_ZOOM as PLACES_MIN_ZOOM, SETTLE_MS, autoNewCells, colorFor, isRealPark, minZoomFor, parkAndTNames, parkWeight, placesForView } from "../lib/nearby-places.mjs";
+import { clearOf, FIRST_LEVEL } from "../lib/places-layer.mjs";
 import { CITIES, FEATURES, NEIGHBORHOODS, areaLevel } from "../lib/area-labels.mjs";
 import mbtaLines from "./data/mbta-lines.json";
 import { Icon } from "./icons";
@@ -299,6 +300,25 @@ function placeMarker(context, place, onClick) {
   });
 }
 
+// A place you could add to the walk you're putting together (lib/places-layer.mjs): quieter than a stop, a white dot with its kind's
+// icon and color. The list beside the map has the same places, so the keyboard doesn't have to go through every pin.
+function spotMarker(context, spot, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.tabIndex = -1;
+  button.className = "spot";
+  button.dataset.group = spot.group;
+  button.setAttribute("aria-label", spot.name);
+  const dot = document.createElement("span");
+  dot.className = "spot-dot";
+  dot.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON_PATHS[spot.icon] ?? ICON_PATHS.place}"/></svg>`;
+  const name = document.createElement("span");
+  name.className = "spot-name";
+  name.textContent = spot.name;
+  button.append(dot, name);
+  return addHtmlMarker(context, { point: spot.point, content: button, onClick, transform: "translate(-22px,-50%)", zIndex: 26 }); // under every pin of a walk
+}
+
 // Where you are: Google's blue dot, as in Google Maps, over everything else you can tap: you can stand at a stop.
 function locationDot(context, point) {
   return addHtmlMarker(context, { point, className: "location-dot", label: "Your location", zIndex: 40 });
@@ -423,7 +443,7 @@ function routeLine({ map, maps }, open) {
   };
 }
 
-export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, focusOf = null, marked = null, anchors = NONE, cardFor = null, picking = false, stopNow = null, doneStops = 0, skippedStops = NONE, popularIds, favoriteIds, completedIds, screenPath, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null, justMade = null }) {
+export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activeWalkId, onOpenWalk, legSegments, focusPath, focusOf = null, marked = null, anchors = NONE, cardFor = null, picking = false, stopNow = null, doneStops = 0, skippedStops = NONE, popularIds, favoriteIds, completedIds, screenPath, location, following, onLocate, locationStatus, onLocationRetry = null, onPlaceClick, onMapClick, directions, showTransitToggle = true, googlePlaceIcons = false, navCamera = null, justMade = null, spots = null, onSpot, onView = null, closer = null }) {
   const container = useRef(null);
   const draft = isDraft(walk) ? walk : null; // the walk you're changing
   const theme = useResolvedTheme();
@@ -443,6 +463,9 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const [mapError, setMapError] = useState("");
   const placeClick = useRef(onPlaceClick);
   placeClick.current = onPlaceClick; // the map listener is set up once; always call the latest handler
+  const spotClick = useRef(onSpot), viewed = useRef(onView);
+  spotClick.current = onSpot;
+  viewed.current = onView;
   const mapClick = useRef(onMapClick);
   mapClick.current = onMapClick;
   const walkClick = useRef(onOpenWalk);
@@ -611,9 +634,9 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   // From zoom 15 (where our place data loads) park and T names are ours, on top of everything; Google's are off.
   // Our markers only where this view was searched (a tap on "Search this area"); elsewhere Google's own place icons,
   // which come with the map at no extra cost and open the same place card when tapped, from zoom 16 in (styleMode).
-  const ownMarkers = showPlaces && nearby.length > 0;
+  const ownMarkers = showPlaces && nearby.length > 0 && !spots;
   const ourTopNames = ownMarkers && !parkNamesFailed;
-  const mode = styleMode({ focused, ownMarkers, zoom });
+  const mode = spots ? "explore" : styleMode({ focused, ownMarkers, zoom }); // our own places on the map: Google's icons would say the same twice
   useEffect(() => {
     if (!context) return;
     const base = MAP_STYLES[theme][mode];
@@ -661,13 +684,15 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
 
   // Our place markers that this zoom has reached (lib/nearby-places.mjs: prominent places show farther out), in prominence
   // order. The place you're looking at shows whatever the zoom: the search bar knows places this map hasn't loaded.
-  const reached = useMemo(() => showPlaces ? nearby.filter(place => place.icon !== "train" && zoom >= minZoomFor(place) // T stations: names only
-    && !(place.icon === "park" && !isRealPark(place)) && !pinned.has(place.placeId)) : [], [showPlaces, nearby, zoom, pinned]);
+  const reached = useMemo(() => showPlaces && !spots ? nearby.filter(place => place.icon !== "train" && zoom >= minZoomFor(place) // T stations: names only
+    && !(place.icon === "park" && !isRealPark(place)) && !pinned.has(place.placeId)) : [], [showPlaces, nearby, zoom, pinned, spots]);
+  // What you could add to your walk, out of the way of the stops of popular walks, which only this map knows of.
+  const spotted = useMemo(() => spots?.length ? clearOf(spots, overviewStops.map(({ stop }) => ({ placeId: stop.placeId, point: stop.point })), zoom) : NONE, [spots, overviewStops, zoom]);
   const alone = useMemo(() => {
-    if (!marked?.name || pinned.has(marked.placeId) || reached.some(place => place.placeId === marked.placeId)) return null;
+    if (!marked?.name || pinned.has(marked.placeId) || reached.some(place => place.placeId === marked.placeId) || spotted.some(spot => spot.placeId === marked.placeId)) return null;
     const icon = placeIconFor(marked.type, marked.name);
     return { ...marked, icon, color: colorFor(icon) };
-  }, [marked, pinned, reached]);
+  }, [marked, pinned, reached, spotted]);
   const visiblePlaces = useMemo(() => alone ? [...reached, alone] : reached, [reached, alone]);
 
   // Park and T station names: always shown from zoom 15, on the top layer, in every mode. Other names and icons
@@ -708,7 +733,26 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       () => placeClick.current?.(place.placeId, { name: place.name, point: place.point, primaryType: place.type })));
     for (const place of visiblePlaces) placeMarkers.current.get(place.placeId).div.firstElementChild.classList.toggle("is-park", place.icon === "park" && place !== alone); // a park's name is drawn on top instead
   }, [context, visiblePlaces]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { for (const drawn of [placeMarkers, popularPins, pins, pinNames]) keep(drawn.current, new Map()); }, []);
+  const spotMarkers = useRef(new Map());
+  useEffect(() => {
+    if (!context) return;
+    keep(spotMarkers.current, new Map(spotted.map(spot => [spot.placeId, spot])), spot => spotMarker(context, spot, () => spotClick.current?.(spot)), fadeOff);
+    for (const spot of spotted) spotMarkers.current.get(spot.placeId).div.firstElementChild.classList.toggle("is-named", spot.named);
+  }, [context, spotted]);
+  // Where the map has come to rest, for whoever says which places are on it. It holds still meanwhile, and nothing is asked of Google.
+  const tellsView = Boolean(onView);
+  useEffect(() => {
+    if (!context || !tellsView) return;
+    const { map } = context, tell = () => {
+      const view = viewOf(map), { left = 0, bottom } = covered(view.width);
+      if (view.width && view.height) viewed.current?.({ ...view, left, bottom: left ? bottom : sheetInset(map) });
+    };
+    const idle = map.addListener("idle", tell);
+    tell();
+    return () => idle.remove();
+  }, [context, tellsView]);
+  useImperativeHandle(closer, () => () => ask(() => context?.map.setZoom(FIRST_LEVEL + 1)), [context]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { for (const drawn of [placeMarkers, popularPins, pins, pinNames, spotMarkers]) keep(drawn.current, new Map()); }, []);
 
   useEffect(() => {
     if (!context) return;
@@ -744,9 +788,9 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
   const markedId = marked?.placeId;
   useEffect(() => {
     if (!context) return;
-    for (const [id, marker] of [...placeMarkers.current, ...popularPins.current, ...photoCards.current, ...topLabels.current.map(label => [label.placeId, label])]) marker.choose(id === markedId);
-  }, [context, markedId, visiblePlaces, overviewStops]);
-  const ringed = marked && !marked.name && !pinned.has(markedId) && !visiblePlaces.some(place => place.placeId === markedId) ? marked.point : null;
+    for (const [id, marker] of [...placeMarkers.current, ...spotMarkers.current, ...popularPins.current, ...photoCards.current, ...topLabels.current.map(label => [label.placeId, label])]) marker.choose(id === markedId);
+  }, [context, markedId, visiblePlaces, overviewStops, spotted]);
+  const ringed = marked && !marked.name && !pinned.has(markedId) && ![...visiblePlaces, ...spotted].some(place => place.placeId === markedId) ? marked.point : null;
   useEffect(() => {
     if (!context || !ringed) return;
     const halo = document.createElement("span");
@@ -1221,7 +1265,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
       <HugeiconsIcon icon={MetroIcon} aria-hidden="true" /><span className="map-button-label" aria-hidden="true">T lines</span>
     </button>}
     {/* the rest of the view, on a tap (Nearby Search is billed). Not on a walk under way: there the map moves for you, you aren't looking around */}
-    {unsearched > 0 && !following && !navigating && stopNow == null && zoom >= PLACES_MIN_ZOOM &&
+    {unsearched > 0 && !spots && !following && !navigating && stopNow == null && zoom >= PLACES_MIN_ZOOM &&
       <button type="button" className="search-area" onClick={() => searchView.current?.()}>
         <Icon name="search" size={18}/>Search this area</button>}
     {camera.active && <div className="nav-camera" role="group" aria-label="Map view">

@@ -11,6 +11,7 @@ import { DUR, EASE, move, reducedMotion, shifted } from "./motion";
 import { useNeverShorter } from "./never-shorter";
 import { trackPlanBar } from "./plan-detail";
 import { walkMinutes } from "../lib/suggest.mjs";
+import { minutesLabel } from "../lib/directions.mjs";
 import { MIN_GOOGLE_CHARS, googlePlaceSuggestions, localPlaceMatches, mergePlaceResults } from "../lib/place-search.mjs";
 
 const point = place => [Number(place.latitude), Number(place.longitude)];
@@ -18,7 +19,7 @@ const legMinutes = (a, b) => walkMinutes(...point(a), ...point(b));
 
 export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, onRemove, lastChange, changed = null, onUndo,
   onCancel, onSave, building, error, savingOuting, saveFeedback, nearby = [], catalogPlaces = [], canSearchGoogle = false,
-  onAddPlace, onAddSearch, onPickOnMap, unchanged = false, lobbyMode = false, lobbySlot = null, knownLegs = null, signedIn = false, onSuggest = null }) {
+  onAddPlace, onAddSearch, onPickOnMap, unchanged = false, lobbyMode = false, lobbySlot = null, knownLegs = null, signedIn = false, onSuggest = null, check = null, fromMap = null }) {
   const readOnly = Boolean(onSuggest); // a friends' walk you may talk about but not change
   const [adding, setAdding] = useState(false);
   const list = useRef(null);
@@ -122,6 +123,7 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
       <input disabled={busy} readOnly={readOnly} value={title} onChange={event => onTitle(event.target.value)} maxLength={60} placeholder="Name your walk"/>
     </label>
     <p className="plan-meta"><Count>{`${places.length} ${places.length === 1 ? "stop" : "stops"}${places.length > 1 ? ` · about ${totalWalk} min walking${readOnly ? "" : " · drag a number to reorder"}` : ""}`}</Count></p>
+    {check && <PlanCheck check={check}/>}
     {lobbySlot}
 
     <FlipList className="editor-stops" listRef={list} order={places.map(place => place.osm_id).join()} lead={changed}>
@@ -162,7 +164,7 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
         </span>
       </button>
       {adding && <AddStop nearby={nearby} catalogPlaces={catalogPlaces} canSearchGoogle={canSearchGoogle} busy={busy}
-        onAdd={place => { aim.current = undo; onAddPlace(place); }} onAddSearch={result => { aim.current = undo; onAddSearch(result); }} onPickOnMap={onPickOnMap}/>}
+        onAdd={place => { aim.current = undo; onAddPlace(place); }} onAddSearch={result => { aim.current = undo; onAddSearch(result); }} onPickOnMap={onPickOnMap} fromMap={fromMap}/>}
     </>}
 
     {error && <p className="editor-error" role="alert">{error}</p>}
@@ -193,13 +195,22 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
   </div>;
 }
 
+/** What the walk comes to, and what's in its way. Ours are rough figures, so they're said as "about"; nothing here changes the walk. */
+function PlanCheck({ check }) {
+  const { totalMin, cost, unpriced, notes } = check;
+  return <div className="plan-check">
+    <p className="plan-meta"><Count>{`About ${minutesLabel(totalMin)} with your stops · ${cost ? `about $${cost} a person` : unpriced ? "cost not known" : "free"}${cost && unpriced ? " and up" : ""}`}</Count></p>
+    <div role="status">{notes.map(note => <p key={`${note.kind}${note.index ?? ""}`} className="plan-clash" data-kind={note.kind}><Icon name={note.kind === "money" ? "ticket" : note.kind === "far" ? "walk" : "clock"} size={16}/>{note.text}</p>)}</div>
+  </div>;
+}
+
 const asDraftPlace = place => ({
   placeId: place.placeId, osm_id: `google:${place.placeId}`, name: place.name, latitude: place.lat, longitude: place.lng,
   address: place.address ?? "", tags: { description: place.note ?? "" }, primaryType: place.primaryType,
 });
 
 /** The "Add a stop" panel: stops near the walk first; typing searches our stops, then Google's. */
-export function AddStop({ nearby, catalogPlaces, canSearchGoogle, busy = false, onAdd, onAddSearch, onPickOnMap = null }) {
+export function AddStop({ nearby, catalogPlaces, canSearchGoogle, busy = false, onAdd, onAddSearch, onPickOnMap = null, fromMap = null }) {
   const [query, setQuery] = useState("");
   const [google, setGoogle] = useState({ query: "", results: [] });
   const panel = useNeverShorter();
@@ -243,6 +254,7 @@ export function AddStop({ nearby, catalogPlaces, canSearchGoogle, busy = false, 
         </li>)}
       </ul>
     </>}
+    {!query.trim() && fromMap}
     {onPickOnMap && <button type="button" className="inline-link editor-add-map" onClick={onPickOnMap}><Icon name="locate" size={16}/>Pick on the map</button>}
   </div>;
 }
