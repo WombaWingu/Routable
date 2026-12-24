@@ -14,19 +14,9 @@ import { around, FIRST_LEVEL, layerPlaces, listOf, spotsFor } from "../lib/place
 const KEY = "routable.placesOff", NONE = [];
 const kept = () => { try { return globalThis.sessionStorage?.getItem(KEY) === "1"; } catch { return false; } };
 
-/**
- * active: a walk is being put together. curated: buildSuggestData's places. stops: the walk so far, [{ placeId, name, point }].
- * from: the point the next stop would be reached from, or null.
- * Returns { active, on, toggle, look, retry, spots (null while there's no layer), list, note, about, sure }.
- * sure: what about() says is all we know; until our list has come, a stop of ours would be counted at a guess.
- * note: "far" (too far out for pins), "loading", "failed" or "none"; null when the pins speak for themselves.
- */
-export function usePlacesLayer({ active, curated, stops, from }) {
-  const [off, setOff] = useState(kept);
+/** Our own list of places, read once and only when it's needed: { open: the list, or null; asking: null, "loading" or "failed"; retry }. */
+export function useOpenPlaces(needed) {
   const [open, setOpen] = useState(openPlacesNow), [asking, setAsking] = useState(null), [tries, setTries] = useState(0);
-  const [view, look] = useState(null);
-  const on = active && !off, needed = on || active && stops.some(stop => isOurs(stop.placeId)); // put away, a walk with a place of ours still adds up
-
   useEffect(() => {
     if (!needed || open) return;
     let stale = false;
@@ -35,6 +25,20 @@ export function usePlacesLayer({ active, curated, stops, from }) {
       .catch(() => { if (!stale) setAsking("failed"); }); // the places of our own walks are there all the same
     return () => { stale = true; };
   }, [needed, open, tries]);
+  return { open, asking, retry: () => setTries(n => n + 1) };
+}
+
+/**
+ * active: a walk is being put together. curated: buildSuggestData's places. stops: the walk so far, [{ placeId, name, point }].
+ * from: the point the next stop would be reached from, or null.
+ * Returns { active, on, toggle, look, retry, spots (null while there's no layer), list, note, about, sure }.
+ * sure: what about() says is all we know; until our list has come, a stop of ours would be counted at a guess.
+ * note: "far" (too far out for pins), "loading", "failed" or "none"; null when the pins speak for themselves.
+ */
+export function usePlacesLayer({ active, curated, stops, from }) {
+  const [off, setOff] = useState(kept), [view, look] = useState(null);
+  const on = active && !off, needed = on || active && stops.some(stop => isOurs(stop.placeId)); // put away, a walk with a place of ours still adds up
+  const { open, asking, retry } = useOpenPlaces(needed);
 
   const places = useMemo(() => active ? layerPlaces(curated, open, PLACE_FACTS) : NONE, [active, curated, open]);
   const known = useMemo(() => new Map(places.flatMap(place => place.keys.map(key => [key, place]))), [places]);
@@ -52,5 +56,5 @@ export function usePlacesLayer({ active, curated, stops, from }) {
     return { visitTime: facts.visitTime, cost: facts.cost, hours: place?.hours ?? stop.hours ?? null, guess: place?.guess ?? NONE };
   }, [known]);
 
-  return { active, on, toggle, look, retry: () => setTries(n => n + 1), spots: on ? near : null, list, note, about, sure: Boolean(open) || asking === "failed" };
+  return { active, on, toggle, look, retry, spots: on ? near : null, list, note, about, sure: Boolean(open) || asking === "failed" };
 }

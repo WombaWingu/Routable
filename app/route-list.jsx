@@ -186,12 +186,13 @@ function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
 }
 
 // looking: a place you just picked has its number and its name already; Google is still being asked where it is.
-export function StartHere({ start, looking = false, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
+// gathering: our own list of places is on its way, and there may be more to offer with it.
+export function StartHere({ start, looking = false, gathering = false, routes, lead = null, note = null, error, onClear, onPick, building = null, buildError = null, company = null, onCompany,
   popular = [], onOpenWalk, next = null, nextMin = null, onAddNext, onRemoveNext, thirds = [], onStartTwo, build = null, onBuild, surface = "near_me", fit = null, fromMap = null, onPickOnMap = null }) {
   const [slow, setSlow] = useState(false);
   // usage data: the walks offered from this start (Near me, Pick a place), whichever list shows, once per start and app
   // open; every one of them opens as a suggestion (review M2)
-  const box = useRef(null), offered = looking ? 0 : next ? thirds.length : routes.length || popular.length;
+  const box = useRef(null), waits = looking || gathering, offered = waits ? 0 : next ? thirds.length : routes.length || popular.length;
   const shownKey = `suggestions_shown:${surface}:${start?.placeId ?? start?.point}:${next?.placeId ?? ""}`;
   const shown = useOnScreen(box, via => analytics.trackOnce("suggestions_shown", { surface, count: Math.min(offered, 50), via }, shownKey),
     Boolean(start) && offered > 0 && shownKey);
@@ -226,13 +227,14 @@ export function StartHere({ start, looking = false, routes, lead = null, note = 
     {fit && <OutingPickers today={fit.today} limits={fit.limits} onToday={fit.onToday}/>}
     {fit?.today.budget != null && <p className="outing-note">Costs here are rough figures for each person, so check before you go.</p>}
     {next && <h4 className="thirds-title" id="thirds-title" tabIndex={-1}>A third stop</h4>}
-    <Swap busy={fit?.busy || looking} set={looking ? "looking" : next ? `2:${thirds.map(stop => stop.placeId)}` : routes.map(routeKey).join("|") || "none"}>
-    {looking ? <><p key={next ? "looking" : "line"} className="what-now-line is-looking" role="status">Looking…</p></>
+    <Swap busy={fit?.busy || waits} set={waits ? "looking" : next ? `2:${thirds.map(stop => stop.placeId)}` : routes.map(routeKey).join("|") || "none"}>
+    {waits ? <><p key={next ? "looking" : "line"} className="what-now-line is-looking" role="status">Looking…</p></>
     : next ? <ThirdStops thirds={thirds} next={next} onPick={route => { shown(); onPick(route); }} building={building} buildError={buildError} slow={slow}
         onStartTwo={start.placeId ? onStartTwo : null}/>
     : routes.length
       ? <><p key="line" className="what-now-line" role={fit ? "status" : undefined}>{fit ? <>{lead && `${lead}. `}{["One walk fits", "Two walks fit", "Three walks fit"][routes.length - 1]}<span className="sr-only">: {routes.map(route => `to ${route.stops.at(-1).name}`).join(", ")}</span>.</>
           : lead ? `${lead}.` : ""} Tap one to start it.</p>
+        {routes[0].fromList && <p key="list" className="outing-note">{routes.length > 1 ? "We put these together from places nearby. We haven’t walked them." : "We put this together from places nearby. We haven’t walked it."}</p>}
         <ul>
           {routes.map(route => { const key = routeKey(route); const busy = building === key; return <li key={key}>
             <button type="button" className={busy ? "is-building" : ""} aria-busy={busy} disabled={Boolean(building) && !busy}
