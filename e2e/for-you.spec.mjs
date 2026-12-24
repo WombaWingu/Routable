@@ -20,6 +20,7 @@ async function open(page, profile = null) {
 }
 
 test("one tap and the three walks are yours: they change in place, say what of yours they have, and cost no Google call", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-19T19:00:00Z")); // on some days one walk is among the three for history and the three for food
   await open(page);
   await expect(heading(page, "What do you like?")).toBeVisible();
   await expect(row(page)).not.toContainText(/picked for you|mostly/i); // nothing is known, so nothing claims to be

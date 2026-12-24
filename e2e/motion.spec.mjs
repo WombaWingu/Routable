@@ -17,9 +17,9 @@ test.beforeEach(({ page }) => page.addInitScript(profile => {
 const sheetTop = () => Math.round(document.querySelector(".bottom-sheet").getBoundingClientRect().top);
 const nameTop = () => { const box = document.querySelector("#walk-title")?.getBoundingClientRect(); return box?.height ? Math.round(box.top) : null; };
 
-for (const nth of [1, 4, 35, 53]) test(`opening walk ${nth + 1} of the list, its name goes straight to its place and never leaves the screen`, async ({ page }) => {
+for (const nth of [1, 4, 35, Infinity]) test(`opening walk ${nth === Infinity ? "last" : nth + 1} of the list, its name goes straight to its place and never leaves the screen`, async ({ page }) => {
   await list(page);
-  const card = page.locator(".route-card").nth(nth);
+  const card = nth === Infinity ? page.locator(".route-card").last() : page.locator(".route-card").nth(nth); // how many there are goes with the season
   await bring(card);
   const from = await card.locator("[data-walk-title]").evaluate(el => Math.round(el.getBoundingClientRect().top));
   const seen = await frames(page, () => {

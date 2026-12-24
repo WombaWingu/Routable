@@ -125,8 +125,10 @@ test.describe("R7 resume", () => {
 test.describe("signed-in deep links", () => {
   const opened = async (page, url, heading) => {
     await page.goto(url);
-    await page.waitForTimeout(2000); // the session and the walks have both settled
-    return page.getByRole("heading", { name: heading }).first().isVisible();
+    const title = page.getByRole("heading", { name: heading }).first();
+    await title.waitFor({ timeout: 10_000 }).catch(() => {}); // a busy machine takes its time
+    await page.waitForTimeout(2000); // the session and the walks have both settled: it must still be there
+    return title.isVisible();
   };
 
   test("a browser that has loaded signed in before: ?walk and ?share open their walk, 5 of 5 each", async ({ page }) => {

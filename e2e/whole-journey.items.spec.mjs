@@ -189,7 +189,7 @@ await expect(page.locator(".finish")).toContainText("2 stops"); // the skipped o
   await step("18. Your Boston has the places they were at, not the one they skipped", async () => {
     await button(page, "See your Boston").click();
     const boston = page.locator(".profile-page");
-    await expect(boston).toContainText("One walk in December, through the North End and Downtown.");
+    await expect(boston).toContainText(`One walk in ${new Date().toLocaleString("en-US", { month: "long", timeZone: "America/New_York" })}, through the North End and Downtown.`);
     await expect(boston).toContainText("2 stops");
     await expect(boston.locator(".photographs .photo-open")).toHaveCount(1);
     await shot(page, "journey-18-your-boston");
