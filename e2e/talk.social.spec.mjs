@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { bring, button, frames, keyboard, oneWay, slowly, steps, still, tap } from "./frames.mjs";
+import { bring, button, frames, keyboard, oneWay, rested, slowly, steps, still, tap } from "./frames.mjs";
 import { ANA, BACK_BAY, BEN, dialog, expect, NORTH_END, openFeed, openTalk, phone, planned, seeWalks, test, town, wake } from "./social-town.mjs";
 
 // The approved motion language, "Join", between people (docs/research/2026-12-21-motion/specifications.md, M10): a friend's
@@ -417,7 +417,8 @@ test.describe("what you say", () => {
     await expect(mine).toContainText(", sent");
     await hold(page, "remove_lobby_message", "refuse").then(go => go());
     await button(mine, "Remove this message").tap();
-    await button(mine, "Remove message").tap();
+    await rested(page); // the red button takes no tap for a moment
+    await tap(button(mine, "Remove message"));
     await expect(mine.getByRole("alert")).toHaveText("Couldn’t reach ontheway. Try again.");
     await expect(button(mine, "Remove message")).toBeEnabled();
   });
@@ -430,13 +431,14 @@ test.describe("what you say", () => {
     const mine = talk.locator(".talk > li", { hasText: "Never mind" });
     await button(mine, "Remove this message").tap();
     await expect(button(mine, "Remove message")).toBeVisible();
+    await rested(page);
     await slowly(page, .2);
     const around = () => {
       const all = [...document.querySelectorAll(".talk > li")], top = words => all.find(li => li.textContent.includes(words)).getBoundingClientRect().top, asked = document.querySelector(".talk .confirm-step"), note = document.querySelector(".talk-removed");
       const feet = [...document.querySelectorAll(".talk .comment-foot")].filter(el => el.textContent.includes("Remove"));
       return { over: Math.round(top("Copp")), under: Math.round(top("cannoli") * 2) / 2, foot: feet.map(el => `${Math.round(el.getBoundingClientRect().height)} ${new Set([...el.children].map(child => Math.round(child.getBoundingClientRect().top / 20))).size}`)[0], note: note && +getComputedStyle(note).opacity, asked: asked && { opacity: +getComputedStyle(asked).opacity, room: Math.round(top("cannoli") - asked.getBoundingClientRect().bottom) } };
     };
-    const seen = await frames(page, around, async () => { await button(mine, "Remove message").tap(); await expect(mine).toHaveCount(0); }, 1500), way = steps(seen.map(now => now.under));
+    const seen = await frames(page, around, async () => { await tap(button(mine, "Remove message")); await expect(mine).toHaveCount(0); }, 1500), way = steps(seen.map(now => now.under));
     oneWay(way);
     expect(way[0] - way.at(-1)).toBeGreaterThan(40);
     expect(way.length).toBeGreaterThan(5);
@@ -457,6 +459,7 @@ test.describe("what you say", () => {
     const mine = talk.locator(".talk > li:not([inert])", { hasText: "Never mind" });
     await button(mine, "Remove this message").tap();
     flags.lateAnswer = 2500; // done at once, but its answer is slow; asking again brings the news first
+    await rested(page);
     await tap(button(mine, "Remove message"));
     await expect.poll(async () => (await sb.db.query("select removed from public.lobby_messages where author = $1", [ANA])).rows[0].removed).toBe(true);
     const seen = await frames(page, () => { const all = [...document.querySelectorAll(".talk > li:not([inert])")].at(-2); return `${Boolean(all.querySelector(".talk-removed"))} ${Boolean(all.querySelector(".confirm-step:not([inert])"))}`; }, async () => { await wake(page); await expect(talk.getByText("Message removed")).toBeVisible(); }, 3000);
@@ -610,6 +613,7 @@ test.describe("a comment on a friend's walk", () => {
     const mine = walk.locator(".comments li", { hasText: "Never mind" });
     await button(mine, "Delete").tap();
     await bring(button(mine, "Delete comment"));
+    await rested(page);
     await slowly(page, .2);
     const around = () => {
       const all = [...document.querySelectorAll(".comments li")], top = words => Math.round(all.find(li => li.textContent.includes(words)).getBoundingClientRect().top * 2) / 2, gone = all.find(li => li.inert);
@@ -632,6 +636,7 @@ test.describe("a comment on a friend's walk", () => {
     const { page, walk } = await commented(browser, 14, { hers: 3, reducedMotion: "reduce" }), mine = walk.locator(".comments li", { hasText: "Never mind" });
     await button(mine, "Delete").tap();
     await bring(button(mine, "Delete comment"));
+    await rested(page);
     await slowly(page, .2);
     const seen = await frames(page, () => { const all = [...document.querySelectorAll(".comments li")]; return `${all.length} ${Math.round(all.find(li => li.textContent.includes("Line 4 ")).getBoundingClientRect().top)}`; }, () => tap(button(mine, "Delete comment")), 900);
     expect(steps(seen)).toHaveLength(2);
@@ -658,6 +663,7 @@ test.describe("a comment on a friend's walk", () => {
     await page.route(to("share_comments"), async route => { await new Promise(done => answers.push(done)); return route.fallback(); });
     await button(walk, "Delete").tap();
     await bring(button(walk, "Delete comment"));
+    await rested(page);
     for (let i = 0; i < 2; i++) await tap(button(walk, "Delete comment"));
     await expect.poll(() => answers.length).toBe(2);
     for (const [i, answer] of answers.entries()) { // one after the other, as a slow network brings them
@@ -671,6 +677,7 @@ test.describe("a comment on a friend's walk", () => {
   test("a question you opened meanwhile stays open", async ({ browser }) => {
     const { page, walk } = await commented(browser, 4, { hers: [1, 3] }), answer = await hold(page, "share_comments", "answer", "DELETE"), [first, second] = [0, 1].map(i => walk.locator(".comments li", { hasText: "Never mind" }).nth(i));
     await button(first, "Delete").tap();
+    await rested(page);
     await tap(button(first, "Delete comment"));
     await button(second, "Delete").tap();
     answer();
@@ -681,6 +688,7 @@ test.describe("a comment on a friend's walk", () => {
   test("closed while a comment is still being deleted: the Feed counts what's left", async ({ browser }) => {
     const { page, walk } = await commented(browser, 3, { hers: 2 }), answer = await hold(page, "share_comments", "answer", "DELETE");
     await button(walk, "Delete").tap();
+    await rested(page);
     await tap(button(walk, "Delete comment"));
     await button(walk, "Close Cannoli").tap();
     await expect(walk).toHaveCount(0);
