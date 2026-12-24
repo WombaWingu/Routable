@@ -38,3 +38,20 @@ Good now · Closes soon · A stop is closed · Hours unknown. On the way: "Its l
 5. Whoever calls passes `when`. `atArrival` never reads the clock (`walkAvailability` does only if you leave `when` out), so the same question always has the same answer.
 
 Tests: `lib/availability`, `what-now`, `plan-day`; `e2e/hours`.
+
+## Outdoors after dark (`outdoors: "light"`, off unless asked for)
+
+Today a park with no listed hours counts as open from 6 am to 9 pm all year. With `outdoors: "light"` passed to `walksFromStart`, `thirdStopsFor`, `addToWalk`, `shutOnArrival` or `placesFrom`, that rule gives way to two facts, kept apart (`outdoorWindows` in `lib/availability.mjs`):
+
+| Fact | Where it comes from | What it does |
+|---|---|---|
+| **May it be entered?** | The city's parks rule: nobody may "enter, or remain in, any public park between the hours of 11:30 p.m. and 6:00 a.m.", except to pass through on its walks ([boston.gov, Parks rules and regulations, 1(f)](https://www.boston.gov/departments/parks-and-recreation/parks-rules-and-regulations), updated 30 Oct 2025, read 24 Dec 2026). Only for a park the city's Parks Department runs (`entry: "city"` on our list, from the city's open-space layer). A state park, the Arboretum or a private plaza: not known, so no limit | A hard limit, for a suggestion and for a park someone chose |
+| **Is there light to see it by?** | `sunTimes`: civil dawn to civil dusk in Boston (the sun six degrees down), by the sunrise equation, within a minute or two. No service | Only whether we *suggest* it |
+
+- **Real hours win.** A park with listed hours keeps them, and a closure stays a closure.
+- **Dark isn't closed.** Nothing is said about it being shut, and nothing about safety, ever.
+- **A park someone chose stays,** after dark too: only the entry rule applies to it.
+- **`lit`**: a set of place ids fine after dark (a lit waterfront, a plaza). Empty until the founder names them.
+- **Off, nothing changes:** the same code as before runs. A hash of 126 answers (seven times of year, eight starts) was the same before and after the change.
+
+The state's own parks (the Esplanade, Castle Island) have rules of their own; mass.gov wouldn't let a script read them (403, 24 Dec 2026), so they stay unknown.
