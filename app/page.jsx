@@ -724,7 +724,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const at = afterStop + 1, was = checked(planStops), now = checked([...planStops.slice(0, at), spot, ...planStops.slice(at)]), facts = layer.about(spot);
     const had = new Set(was.notes.map(note => note.kind)), clash = now.notes.find(note => note.index === at ? note.kind !== "closed" && note.kind !== "closes-soon" : !had.has(note.kind));
     return { number: at + 1, after: planStops[afterStop]?.name ?? (setsOffAt ? start.name : null), walkMin: at ? now.legs[at - 1] : now.arrive[0], clock: clockWords(new Date(setOff.getTime() + now.arrive[at] * 60_000)),
-      status: now.status[at], minutes: facts.visitTime ?? null, cost: facts.cost ?? null, clash: clash?.text ?? null };
+      status: now.status[at], shut: now.shut[at], minutes: facts.visitTime ?? null, cost: facts.cost ?? null, clash: clash?.text ?? null };
   };
   const openSpot = (spot, back = null) => openCard({ placeId: spot.placeId, spot, fallback: { name: spot.name, address: spot.address, point: spot.point, primaryType: spot.primaryType } }, back);
   const lookAround = () => { if (!layer.on) layer.toggle(); collapseSheet(); }; // to the map, with the places on it

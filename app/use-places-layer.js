@@ -65,7 +65,7 @@ export function usePlacesLayer({ active, curated, stops, from, ownMap }) {
   /** What we know of a stop, for lib/walk-check.mjs: a person's facts first, then our list's, then what the stop brings along. */
   const about = useCallback(stop => {
     const place = known.get(stop.placeId), facts = PLACE_FACTS.get(stop.placeId) ?? place?.facts ?? {};
-    return { visitTime: facts.visitTime, cost: facts.cost, hours: place?.hours ?? stop.hours ?? null, guess: PLACE_FACTS.has(stop.placeId) ? NONE : place?.guess ?? NONE };
+    return { visitTime: facts.visitTime, cost: facts.cost, hours: place?.hours ?? stop.hours ?? null, closed: place?.closed ?? NONE, guess: PLACE_FACTS.has(stop.placeId) ? NONE : place?.guess ?? NONE };
   }, [known]);
 
   return { kit, active, on, toggle, look, retry: () => retry(), spots: on ? near : null, list, note, about, sure: Boolean(kit?.list) || asking === "failed" };

@@ -55,8 +55,8 @@ const TRUST = {
 };
 
 /**
- * What a place would mean for the walk you're putting together. fit: { number, after, walkMin, clock, status, minutes, cost,
- * guess, clash }: where it would go in, how far it is from the stop before, when you'd be there, and what it would break.
+ * What a place would mean for the walk you're putting together. fit: { number, after, walkMin, clock, status, shut, minutes, cost,
+ * guess, clash }: where it would go in, how far it is from the stop before, when you'd be there (shut: closed for days, in words), and what it would break.
  */
 export function SpotFacts({ spot, fit, asked, onAsk }) {
   const guess = spot.guess?.length > 0, stay = fit.minutes && `About ${fit.minutes} min there`, cost = fit.cost === 0 ? "free" : fit.cost != null ? `about $${fit.cost}` : null;
@@ -65,12 +65,12 @@ export function SpotFacts({ spot, fit, asked, onAsk }) {
     {place && <p className="place-line">{place}</p>}
     <ul>
       <li><Icon name="walk" size={16}/>{`Stop ${fit.number}`}{fit.after && `, ${Math.max(1, fit.walkMin)} min on foot from ${fit.after}`}</li>
-      <li data-status={fit.status}><Icon name="clock" size={16}/>{STATUS[fit.status] ? `${STATUS[fit.status]}, about ${fit.clock}` : "We don’t know its hours"}</li>
+      <li data-status={fit.status}><Icon name="clock" size={16}/>{fit.shut ? fit.shut.replace(/^./, c => c.toUpperCase()) : STATUS[fit.status] ? `${STATUS[fit.status]}, about ${fit.clock}` : "We don’t know its hours"}</li>
       {(stay || cost) && <li><Icon name="ticket" size={16}/>{[stay, cost].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase())}{guess ? ": usual for a place like this" : ""}</li>}
     </ul>
     {fit.clash && <p className="spot-clash">{fit.clash}</p>}
     {trust && <p className="place-action-hint">{trust}</p>}
-    {spot.theirHours && STATUS[fit.status] && <p className="google-credit">Hours from <span translate="no">Google Maps</span></p>}
+    {spot.theirHours && !fit.shut && STATUS[fit.status] && <p className="google-credit">Hours from <span translate="no">Google Maps</span></p>}
     {!asked && (isOurs(spot.placeId) ? <a className="inline-link spot-more" href={googlePlaceLink(spot.googleId ?? spot.placeId, spot.name)} target="_blank" rel="noreferrer">Hours and photos in Google Maps <Icon name="external" size={13}/></a>
       : <button type="button" className="inline-link spot-more" onClick={onAsk}>Hours, photos and reviews from Google</button>)}
   </div>;

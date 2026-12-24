@@ -2,7 +2,7 @@
 // start was chosen. Our own places, made up here (e2e/places-town.mjs), on the app's own map; the same on Google's is in
 // e2e/places-layer.citymap.spec.mjs. Which places have a pin is tested in lib/places-layer.test.mjs.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "./test.mjs";
+import { expect, PAGE_NOW, test } from "./test.mjs";
 import { tap } from "./frames.mjs";
 import { calls, GARDEN, serveTown, town } from "./places-town.mjs";
 
@@ -144,6 +144,19 @@ test("the card says what a place would mean for the walk, and what nobody knows"
   await expect(card(page)).not.toContainText("Place info from Google");
   const link = card(page).getByRole("link", { name: /Hours and photos in Google Maps/ });
   expect(await link.getAttribute("href")).not.toContain("otw_");
+});
+
+test("somewhere we know is closed for days says until when, on its card and in the walk it's added to", async ({ page }) => {
+  const day = n => new Date(PAGE_NOW.getTime() + n * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), last = new Date(`${day(3)}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+  const body = town(), shut = body.places.findIndex(([, name]) => name === BAKERY);
+  body.places[shut] = [...body.places[shut].slice(0, 8), { closed: [[day(-1), day(3)]] }];
+  await serveTown(page, body);
+  await lookAround(page);
+  await tapSpot(page, BAKERY);
+  await expect(card(page).locator(".spot-facts")).toContainText(`Closed through ${last}`);
+  await expect(card(page).locator(".spot-facts")).not.toContainText("We don’t know its hours");
+  await button(page, "Add stop").click(); // it says; you decide
+  await expect(page.getByText(`${BAKERY} is closed through ${last}.`)).toBeVisible();
 });
 
 test("a place of our own walks: what we know, and Google's photos and reviews only when you ask for them", async ({ page }) => {
