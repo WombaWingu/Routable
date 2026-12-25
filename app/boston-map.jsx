@@ -326,7 +326,7 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     const timer = setTimeout(() => { if (element.current) { const { left, bottom } = clearing(); viewed.current?.({ ...view, ...size, left, bottom: Math.max(0, size.height - bottom) }); } }, 120);
     return () => clearTimeout(timer);
   }, [tellsView, view, size]); // eslint-disable-line react-hooks/exhaustive-deps
-  useImperativeHandle(closer, () => () => { hold(); setView(old => zoomAt(old, FIRST_LEVEL + 1 - old.zoom, (covered(size.width).left ?? 0) / 2)); }, [size.width]); // eslint-disable-line react-hooks/exhaustive-deps
+  useImperativeHandle(closer, () => at => { if (at) return fitFocus([at]); hold(); setView(old => zoomAt(old, Math.max(FIRST_LEVEL, Math.floor(old.zoom)) + 1 - old.zoom, (covered(size.width).left ?? 0) / 2)); }, [size.width, size.height]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <section
     ref={element} className="map" tabIndex={0} aria-label="Interactive Boston map. Use arrow keys to pan and plus or minus to zoom."

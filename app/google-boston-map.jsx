@@ -765,7 +765,7 @@ export function GoogleBostonMap({ onFail, walk, walks, selected, onSelect, activ
     tell();
     return () => idle.remove();
   }, [context, tellsView]);
-  useImperativeHandle(closer, () => () => ask(() => context?.map.setZoom(FIRST_LEVEL + 1)), [context]); // eslint-disable-line react-hooks/exhaustive-deps
+  useImperativeHandle(closer, () => at => ask(() => context && (at ? fitPoints(context, [at]) : context.map.setZoom(Math.max(FIRST_LEVEL, Math.floor(context.map.getZoom())) + 1))), [context]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { for (const drawn of [placeMarkers, popularPins, pins, pinNames, spotMarkers]) keep(drawn.current, new Map()); }, []);
 
   useEffect(() => {

@@ -228,8 +228,8 @@ export function StartHere({ start, aim = null, looking = false, gathering = fals
     </ol>}
     {fit?.shut && <ShutStop shut={fit.shut} onSwap={fit.onSwap}/>}
     {(!next && onAddNext || onPickOnMap) && <div className="add-anchors">
-      {!next && onAddNext && <button type="button" className="add-anchor" disabled={looking} onClick={onAddNext}>
-        <Icon name="plus" size={16}/>Add a place you already know</button>}
+      {!next && onAddNext && <button type="button" className="add-anchor" disabled={looking} onClick={onAddNext} aria-label="Add a place you already know">
+        <Icon name="plus" size={16}/>{onPickOnMap ? "Add a place" : "Add a place you already know"}</button>}
       {/* as good a way on as the walks below: look around and choose for yourself */}
       {onPickOnMap && <button type="button" className="add-anchor to-map" disabled={looking} onClick={onPickOnMap}><Icon name="layers" size={16}/>Pick on the map</button>}
     </div>}

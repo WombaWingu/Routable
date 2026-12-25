@@ -43,9 +43,9 @@ export function useListKit(needed, withList = true) {
 /**
  * active: a walk is being put together. curated: buildSuggestData's places. stops: the walk so far, [{ placeId, name, point }].
  * from: the point the next stop would be reached from, or null. ownMap: it's the app's own map they're on, not Google's (layerPlaces).
- * Returns { kit, active, on, toggle, look, retry, spots (null while there's no layer), list, note, about, sure }.
- * sure: what about() says is all we know; until our list has come, a stop of ours would be counted at a guess.
- * note: "far" (too far out for pins), "loading", "failed" or "none"; null when the pins speak for themselves.
+ * Returns { kit, active, on, toggle, look, retry, spots (null while there's no layer), list, note, sees(point), about, sure, failed }.
+ * sure: what about() says is all we know; until our list has come, a stop of ours would be counted at a guess. failed: not even the switch could be had.
+ * note: "far" (too far out for pins, or for any here), "loading", "failed" or "none"; null when the pins speak for themselves.
  */
 export function usePlacesLayer({ active, curated, stops, from, ownMap }) {
   const [off, setOff] = useState(kept), [view, look] = useState(null);
@@ -56,7 +56,9 @@ export function usePlacesLayer({ active, curated, stops, from, ownMap }) {
   const known = useMemo(() => new Map(places.flatMap(place => place.keys.map(key => [key, place]))), [places]);
   const near = useMemo(() => on && view && kit ? kit.seen(places, view, stops) : NONE, [on, view, kit, places, stops]);
   const list = useMemo(() => on && view && kit ? kit.rows(near, { view, from }) : NONE, [on, view, kit, near, from]);
-  const note = !on || !view ? null : view.zoom < FIRST_LEVEL ? "far" : asking ?? (list.length ? null : "none");
+  const hidden = on && view && kit && !list.length && kit.rows(places, { view }).length > 0; // there are some, only not with a pin from this far out
+  const note = !on || !view ? null : view.zoom < FIRST_LEVEL ? "far" : asking ?? (list.length ? null : hidden ? "far" : "none");
+  const sees = point => Boolean(view && kit?.rows([{ point }], { view }).length); // whether a point is on the part of the map you can see
 
   const toggle = useCallback(() => setOff(was => {
     try { sessionStorage[was ? "removeItem" : "setItem"](KEY, "1"); } catch { /* no storage: it holds until the page goes */ }
@@ -68,5 +70,5 @@ export function usePlacesLayer({ active, curated, stops, from, ownMap }) {
     return { visitTime: facts.visitTime, cost: facts.cost, hours: place?.hours ?? stop.hours ?? null, closed: place?.closed ?? NONE, guess: PLACE_FACTS.has(stop.placeId) ? NONE : place?.guess ?? NONE };
   }, [known]);
 
-  return { kit, active, on, toggle, look, retry: () => retry(), spots: on ? near : null, list, note, about, sure: Boolean(kit?.list) || asking === "failed" };
+  return { kit, active, on, toggle, look, retry: () => retry(), spots: on ? near : null, list, note, sees, about, sure: Boolean(kit) && (Boolean(kit.list) || !needed || asking === "failed"), failed: active && !kit && asking === "failed" };
 }

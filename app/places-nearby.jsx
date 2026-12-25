@@ -30,7 +30,7 @@ const FIRST = 6;
 /** The places you can see on the map, as a list: the same ones, the nearest first. from: the name of the stop you'd come from. */
 export function PlacesNearby({ layer, from, onOpen, title = "Places on the map" }) {
   const [all, setAll] = useState(false), { list, on } = layer;
-  if (!on) return null;
+  if (!on) return <button type="button" className="inline-link places-back" onClick={layer.toggle}>Show places on the map</button>; // by keyboard, the switch on the map is behind every pin
   const rows = all ? list : list.slice(0, FIRST);
   return <section className="places-nearby" aria-label={title}>
     <p className="editor-add-label">{title}</p>

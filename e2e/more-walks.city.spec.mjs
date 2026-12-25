@@ -44,6 +44,17 @@ test("one of them opens as a walk you can start; its page says the same about it
   await expect(page.getByRole("button", { name: /^(I’m here|I'm here)$/ })).toBeVisible();
 });
 
+test("from where you're standing, the map comes to you: you're on it, and what's around is around you, not downtown", async ({ page }) => {
+  await serveTown(page, town(CORNER, "Dorchester"));
+  await nearMe(page);
+  await button(page, "Pick on the map").click();
+  await expect(page.locator(".map .gps")).toBeVisible();
+  await expect(page.locator(".map .spot").first()).toBeVisible();
+  const rows = await page.locator(".places-nearby li small").allInnerTexts();
+  expect(rows.length).toBeGreaterThan(2);
+  for (const text of rows) expect(Number(/(\d+) min away/.exec(text)[1]), text).toBeLessThan(12);
+});
+
 test("a place you search for comes from our own list first, asks Google nothing more, and three walks start there", async ({ page }) => {
   await serveTown(page, town(CORNER, "Dorchester"));
   await page.goto("/");

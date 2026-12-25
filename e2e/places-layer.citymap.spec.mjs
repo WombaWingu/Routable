@@ -2,7 +2,7 @@
 // asks of it, with a stand-in in Google's place (e2e/fake-google-map.js). Nothing reaches Google. How the real map looks isn't shown here.
 import { expect, test } from "./test.mjs";
 import { standInForGoogle, tap } from "./frames.mjs";
-import { calls, serveTown } from "./places-town.mjs";
+import { calls, CORNER, serveTown, town } from "./places-town.mjs";
 
 test.describe.configure({ mode: "parallel" });
 test.use({ viewport: { width: 390, height: 844 } });
@@ -121,4 +121,23 @@ test("put away and reloaded, the switch is still there to bring them back; and t
   await button(page, "Pick on the map").click();
   await button(page, "Places").click();
   await expect(spots(page).first()).toBeVisible();
+});
+
+test("from where you're standing, Google's map comes to you as well, once, and shows where that is", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: CORNER[0], longitude: CORNER[1] });
+  await serveTown(page, town(CORNER, "Dorchester"));
+  await page.goto("/");
+  await page.waitForFunction(() => window.__map?.live?.items.size > 3);
+  await button(page, "Near me").click();
+  await expect(page.getByRole("heading", { name: "Walks from your location" })).toBeVisible();
+  await expect(page.locator(".location-dot")).toBeVisible();
+  const where = () => page.evaluate(() => { const c = window.__map.live.getCenter(); return [c.lat(), c.lng(), window.__map.live.getZoom()]; });
+  await expect.poll(async () => { const [lat, lng, zoom] = await where(); return Math.abs(lat - CORNER[0]) < .004 && Math.abs(lng - CORNER[1]) < .004 && zoom >= 15; }).toBe(true);
+  await button(page, "Pick on the map").click();
+  await expect(spots(page).first()).toBeVisible();
+  await page.evaluate(() => window.__map.live.panBy(300, 0)); // yours from then on
+  const moved = await where();
+  await page.waitForTimeout(900);
+  expect(await where()).toEqual(moved);
 });

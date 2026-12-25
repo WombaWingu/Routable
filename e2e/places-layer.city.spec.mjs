@@ -245,6 +245,20 @@ test("pushed about and zoomed, the map brings other places and asks Google nothi
   expect(await calls(page)).toEqual(before);
 });
 
+test("put away, the list has its own way to bring them back, and what the walk comes to is there all the same", async ({ page }) => {
+  await lookAround(page);
+  await add(page, BAKERY);
+  await expect(page.locator(".plan-check")).toContainText(/^About /);
+  await places(page).click();
+  await page.reload();
+  await expect(page.locator(".plan-check")).toContainText(/^About /);
+  await expect(spots(page)).toHaveCount(0);
+  await button(page, "Add stop").or(page.locator(".editor-add")).first().click();
+  await button(page, "Show places on the map").click();
+  await expect(places(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(spots(page).first()).toBeVisible();
+});
+
 test("without the map: the same places as a list, the nearest first, by the keyboard alone", async ({ page }) => {
   await lookAround(page);
   await add(page, BAKERY);

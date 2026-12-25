@@ -713,7 +713,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const afterStop = view === "edit" && selected != null && selected < planStops.length ? selected : planStops.length - 1;
   const setsOffAt = view === "list" && !start?.placeId ? start?.point ?? null : null; // where you're standing is no stop
   const layer = usePlacesLayer({ active: planning, curated: suggestData.places, stops: planStops, from: planStops[afterStop]?.point ?? setsOffAt, ownMap: !googleMapRenders || mapFailed });
-  const closer = useRef(null); // the map's way to come closer, for someone who's too far out to see any
+  const closer = useRef(null); // the map's way to come closer, for someone who's too far out to see any: to a point, or where it is
+  const comeCloser = () => { const from = planStops[afterStop]?.point ?? setsOffAt; closer.current?.(from && layer.sees(from) ? from : undefined); }; // to where the next stop would be reached from, if that's in the picture
   const holds = useMemo(() => { // only what you set yourself is held against a walk you put together
     const { asked, constraints, stay } = outingFor(wanted.saved, wanted.today);
     return { stay, limits: { minutes: asked.maxTime ? constraints.maxTime : null, budget: asked.maxBudget && Number.isFinite(constraints.maxBudget) ? constraints.maxBudget : null, leg: asked.maxWalkingTime ? constraints.maxLeg : null } };
@@ -763,7 +764,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     try {
       const [before] = chosenNow.current, point = location ?? await getLocationOnce(), [now] = chosenNow.current;
       if (now && now !== before && !(now.placeId && now.placeId === before?.placeId)) return; // you've picked a place meanwhile (the same one, found by now, is none)
-      beginAt({ name: "your location", point });
+      beginAt({ name: "your location", point, here: true });
       showAnswer(); // it comes up, not left under the nav
     } catch {
       setLocationOff(true);
@@ -919,7 +920,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     const chosen = anchors.find(place => !planned.current.includes(place.placeId));
     planned.current = anchors.map(place => place.placeId);
     setMarkedPlace(chosen ?? null);
-    setPlaceFocus(old => chosen ? { path: anchors.map(place => place.point), plan: true } : old?.plan ? null : old); // one taken out is forgotten
+    const here = planning && !anchors.length && setsOffAt; // where you're standing has no pin, and it's what the places are around
+    setPlaceFocus(old => chosen ? { path: anchors.map(place => place.point), plan: true } : here ? { path: [here], here: true } : old?.plan || old?.here ? null : old); // one taken out is forgotten
   }, [start, next]); // eslint-disable-line react-hooks/exhaustive-deps -- coming back to the list isn't choosing them again
   /** The card sets off: the page under it is in use again and, unless you go somewhere from the card, where it was. */
   function leavePlace(away) {
@@ -2770,7 +2772,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     {/* inert under Me, the Feed, Settings or Log (a page over it): screen readers and taps skip what it covers */}
     <div className="map-panel" inert={overlay}>
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
-      <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : null}
+      <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : planning && start?.here ? start.point : null}
         cardFor={underCard ? onMap : null} picking={mapPicking} onMapClick={underCard ? () => closeCard.current?.() : undefined}
         onLocate={() => setFollowing(value => !value)}
         activeWalkId={view === "detail" ? selectedWalkId : view === "edit" ? draftWalk?.id ?? null : view === "past" ? selectedCompletion?.walkId ?? null : null} onOpenWalk={id => { const here = view === "detail" && id === selectedWalkId; if (underCard) { closeCard.current?.(!here); if (here) return; } openWalk(id); }} /* editing keeps a walk open, so the map frames the draft instead of jumping back to all of Boston */
@@ -2783,7 +2785,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" || hushed ? "" : locationNote} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
-      {planning && PlacesSwitch && <PlacesSwitch layer={layer} onCloser={() => closer.current?.()}/>}
+      {planning && PlacesSwitch && <PlacesSwitch layer={layer} onCloser={comeCloser}/>}
+      {planning && layer.failed && <div className="places-layer"><div className="places-note" role="status"><span>The places didn’t load. <button type="button" className="inline-link" onClick={layer.retry}>Try again</button></span></div></div>}
       {view === "edit" && mapPicking && <div className="map-pick-note" role="status">
         <span>Tap a place on the map to add it to your walk.</span>
         <button type="button" onClick={() => { setMapPicking(false); expandSheet(); }}>Done</button>
