@@ -6,7 +6,7 @@ import { CITY, expect, shotPath, test } from "./test.mjs";
 
 test.use({ geolocation: { latitude: 42.3641, longitude: -71.0542 }, permissions: ["geolocation"] }); // the North End
 
-const cards = page => page.locator(".start-here ul > li > button");
+const cards = page => page.locator(".start-here ul:not(.editor-add-list) > li > button");
 const titles = page => cards(page).locator(".keep-going-head strong").allInnerTexts();
 const chip = (page, name) => page.getByRole("combobox", { name });
 const TIME = "Time, start to finish", COST = "Cost for each person, roughly", MOOD = "In the mood for";

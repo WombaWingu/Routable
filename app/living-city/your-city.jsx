@@ -167,7 +167,7 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
       </div>
       {place && <div className="city-page">
         <h3 tabIndex={-1}>{place.name}</h3>
-        <p>{place.area ? `${capital(inHood(place.area))}. ` : ""}{capital(times(place.visits.length))}.{!place.at && !failed && " It isn’t on the map: we don’t know exactly where it is."}</p>
+        <p>{place.area ? `${capital(inHood(place.area))}. ` : ""}{capital(times(place.visits.length))}.{!place.at && !failed && " It isn’t on the map: we don’t know exactly where it is."}{place.at && place.about && " Its light is about in the middle of it, not where you stopped."}</p>
         <ul>{[...place.visits].reverse().map(visit => <li key={visit.id}><button type="button" className="city-row" onClick={() => onOpenWalk(visit.walkId, visit.id)}>
           <span><strong>{longDay(visit)}</strong><small>{visit.title}{visit.byHand ? ", added by you" : visit.early ? ", as far as you went" : ""}</small></span><Icon name="arrow" size={18}/></button></li>)}</ul>
       </div>}
