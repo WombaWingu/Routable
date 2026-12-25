@@ -32,7 +32,7 @@ test("a finished walk replays from the finish card, pauses, skips to the end and
   await page.getByRole("slider", { name: "Replay position" }).focus();
   await page.keyboard.press("End");
   await expect(page.getByRole("button", { name: "Watch again" }).first()).toBeVisible();
-  await expect(replay(page).getByText("The line and distance are the planned route, not a GPS track.")).toBeAttached(); // in "How this replay was drawn"
+  await expect(replay(page).getByText("The line and distance are the planned route, not a GPS track.").first()).toBeAttached(); // in "How this replay was drawn"
   await expect(replay(page)).toContainText("4 stops"); // facts come from the walk; no time is invented
 
   // Watch again plays from the start (it used to stop dead at the opening)
@@ -241,10 +241,10 @@ test("at the ending, a tap on the walk and Space on the notes or the date box ne
   await page.locator(".replay-stage").click({ position: { x: 195, y: 120 } });
   await expect(again).toBeVisible(); // still the ending
 
-  const notes = page.locator(".replay-legend summary");
+  const notes = page.locator(".replay-end:not(.is-unseen) .replay-legend summary"); // the lights measure the words on a copy nobody sees
   await notes.focus();
   await page.keyboard.press("Space");
-  await expect(page.locator(".replay-legend")).toHaveAttribute("open", "");
+  await expect(page.locator(".replay-end:not(.is-unseen) .replay-legend")).toHaveAttribute("open", "");
   await expect(again).toBeVisible();
 
   await page.getByRole("button", { name: "Make a postcard" }).click();

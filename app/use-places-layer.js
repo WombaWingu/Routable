@@ -36,7 +36,11 @@ async function ask(withList = true) {
  */
 export function useListKit(needed, withList = true) {
   const { kit, asking } = useSyncExternalStore(watch, now, now);
-  useEffect(() => { if (needed) ask(withList); }, [needed, withList]);
+  useEffect(() => { // in a moment of its own: said in the middle of showing something, React would finish everything at once, and a status filled as it appears isn't read out
+    if (!needed) return;
+    const soon = setTimeout(ask, 0, withList);
+    return () => clearTimeout(soon);
+  }, [needed, withList]);
   return { kit, asking, retry: ask, due: needed && !kit && asking !== "failed" };
 }
 

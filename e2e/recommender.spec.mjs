@@ -2,7 +2,7 @@
 // here or from a place, today's choices beside them, what you like, and the honest ways out when nothing fits. The maths is
 // tested in lib/itinerary.test.mjs and lib/itinerary-data.test.mjs; here it's what a person sees and what is kept.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, shotPath, test } from "./test.mjs";
+import { CITY, expect, shotPath, test } from "./test.mjs";
 
 test.use({ geolocation: { latitude: 42.3641, longitude: -71.0542 }, permissions: ["geolocation"] }); // the North End
 
@@ -135,6 +135,7 @@ test("picking a place asks Google only for what you typed: the map framing it se
 });
 
 test("nothing fits: it says what's in the way and one button makes room", async ({ page }) => {
+  test.skip(CITY, "our own list has walks that fit in an hour there, which is what it's for: e2e/more-walks.city.spec.mjs");
   await from(page, "Boston Public Market");
   const top = () => chip(page, TIME).evaluate(el => Math.round(el.getBoundingClientRect().top)), before = await top();
   await chip(page, TIME).selectOption({ label: "1 hour" });

@@ -286,7 +286,7 @@ for (const viewport of SIZES) {
       await page.goto("/");
       await expect(page.locator(".route-cards > li").first()).toBeAttached();
       if (await reach(page) === false) { test.info().annotations.push({ type: surface, description: "events are off on this server: not reached" }); await context.close(); continue; }
-      const walks = ".start-here ul > li";
+      const walks = ".start-here ul:not(.editor-add-list) > li"; // the places on the map, where they're listed too, are no walks
       await expect(page.locator(walks).first()).toBeAttached();
       await page.waitForTimeout(1200);
       const rest = await onScreen(page, walks), offered = await page.locator(walks).count();

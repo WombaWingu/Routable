@@ -63,7 +63,7 @@ export function signName(name) {
     .replace(/\s*\(([^()]*)\)\s*$/, (all, where) => [...words(where)].every(word => WHERE.has(word)) ? "" : all) // "Tea-Do (Boston Chinatown)"
     .replace(/(?<!&\s*),?\s*\b(inc|llc|l\.l\.c|corp|corporation|co|ltd|holdings|enterprises?)\b\.?\s*$/i, "").replace(/\s+/g, " ").trim(); // never "James Hook &"
   if (s && s === s.toUpperCase() && /[A-Z]/.test(s)) s = s.toLowerCase().replace(/[a-z0-9']+/g, (w, i) => i && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1));
-  return s;
+  return s.replace(/\b([A-Z])\.([a-z])\./g, (_, a, b) => `${a}.${b.toUpperCase()}.`).replace(/\b([DO]['’])([a-z])(?=[a-z]{2})/g, (_, a, b) => a + b.toUpperCase()); // "M.j. O'connor's"
 }
 /** A company's name where the sign's should be. */
 export const firmName = name => /\b(inc|llc|l\.l\.c|corp|ltd|holdings|enterpri[sz]es?|dba)\b\.?/i.test(name ?? "");

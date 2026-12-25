@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import { ourId } from "../../lib/open-places.mjs";
 import { PLACE_FACTS } from "../../lib/place-facts.mjs";
 import { resolveStops, stopsOf } from "./curated.mjs";
-import { fromStatePlane, grid, inside as insideAny, metres, outlineFinder, pointFor, polygons } from "./geo.mjs";
+import { fromStatePlane, grid, inside as insideAny, landFor, metres, outlineFinder, pointFor, polygons } from "./geo.mjs";
 import { KINDS } from "./kinds.mjs";
 import { assignNumbers, EMPTY_LEDGER, mergedInto } from "./ledger.mjs";
 import { addressKey, alike, firmName, plain, sameName, sameOwner, signName, words } from "./names.mjs";
@@ -66,7 +66,7 @@ const OPEN_SPACE = { "Parks, Playgrounds & Athletic Fields": [1, "park"], "Parks
   "Urban Wilds & Natural Areas": [2, "wild"], "Parkways, Reservations & Beaches": [2, "beach_or_park"], "Cemeteries & Burying Grounds": [0.3, "cemetery"] };
 const NOT_OPEN_SPACE_OWNER = new Set(["Private", "BHA", "MassDOT", "Boston Water & Sewer Commission"]);
 // Doors that aren't for the public, as the research found them in the city's inspections (experiment 25).
-const DOORS = [["behind security at the airport", l => /\bterminal rd\b|^1 harborside dr/i.test(l.address)], ["inside the ballpark", l => /^4 jersey st/i.test(l.address)], ["inside the arena", l => /^150 causeway st|legends wa?y/i.test(l.address)],
+export const DOORS = [["behind security at the airport", l => /\bterminal rd\b|^1 harborside dr/i.test(l.address)], ["inside the ballpark, or by its gates for game days", l => /^4\s+jersey st|\byawkey\b/i.test(l.address)], ["inside the arena", l => /^150\s+causeway st|legends wa?y?\b/i.test(l.address)],
   ["a college's or a museum's own dining room", l => /universit|college|@ ?emerson|@ ?b\.u\.|museum/i.test(l.names.join(" "))]];
 const GOOGLE = ["lat", "lng", "point", "route", "hours", "primaryType", "priceLevel", "rating", "photos", "reviews", "placeId"];
 // Chains. Two rules: a brand Overture names, or six or more places under one sign's name in our box (Boston and the towns around it:
@@ -92,7 +92,7 @@ const CHAINS = [
   [/^(la maison du chocolat|venchi|van leeuwen|uncle tetsu)\b/i, "a sweets chain in many cities"],
   [/^(7th street burger|all'?antico vinaio|naya$|for five coffee)/i, "a chain from another city with many branches"],
   [/^(da long yi|happy lamb|ygf malatang|zhengxin|hokkaido ramen santouka|kajiken|friendship bbq)\b/i, "an international restaurant chain"],
-  [/^(boloco|bon me|flour bakery|tasty burger|emack (&|and) bolio'?s|pressed cafe|saloniki|comella'?s)\b/i, "a local chain: six or more places by its own site, under names that vary"],
+  [/^(boloco|bon me|flour bakery|tasty burger|emack (&|and) bolio'?s|pressed cafe|saloniki|comella'?s|pavement coffeehouse)\b|^pavement$/i, "a local chain: six or more places by its own site, under names that vary"],
 ];
 /** Why a name is a chain's, or null. (A brand Overture names, and six of one name, are the build's own two tests.) */
 export const chainOf = name => CHAINS.find(([test]) => test.test(name))?.[1] ?? null;
@@ -239,7 +239,7 @@ export function build({ raw, out, first = false, accept = null, python = process
       if (["food_shop", "shop", "chocolate"].includes(c.kind) && LIQUOR.test(c.name)) { out_.push([c, "a liquor shop, by its name"]); continue; }
       if (LIQUOR.test(c.name)) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: "its name says it sells liquor: a liquor shop with a counter, or somewhere to eat? a person decides" }); continue; }
       if (c.kind === "food_shop" && liquor && sameName(c.name, liquor.trade)) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, why: `it holds the licensing board's ${liquor.type} licence, to sell alcohol to take away: a liquor shop or a food shop? a person decides` }); continue; }
-      const door = lic && DOORS.find(([, test]) => test(lic)); // settled before anybody is asked about it
+      const door = DOORS.find(([, test]) => lic && test(lic) || test({ address: c.street ?? "", names: [] })); // by its licence's address or its own: settled before anybody is asked about it
       if (door) { out_.push([c, door[0]]); continue; }
       const said = [c.name, ...(lic ?? cv)?.names ?? []].join(" | "), licensed = ((lic ?? cv)?.names ?? []).join(" | ");
       if (INSIDE.test(licensed)) { out_.push([c, "inside a hospital, a school or a college, by its licence: for its patients, staff or students"]); continue; }
@@ -286,7 +286,7 @@ export function build({ raw, out, first = false, accept = null, python = process
     if (!name) continue;
     parts.set(name, [...(parts.get(name) ?? []), { p, polys: polygons(f.geometry) }]);
   }
-  const everyCity = [], gOverture = grid(everyOverture, 200);
+  const everyCity = [], gOverture = grid(everyOverture, 200), water = read("water.geojson").features.flatMap(f => polygons(f.geometry));
   // what's in it, by Overture's places inside its outline: only fields, courts and leagues, and it's more likely ball fields than a park to visit
   const onlyFields = (polys, point, span) => { const inside_ = gOverture.near(point, span / 2 + 50).filter(r => r.what && !/^(park|dog_park|public_plaza|geographic_entities)$/.test(r.what) && insideAny(r.at, polys));
     return inside_.length > 0 && inside_.every(r => SPORTY.test(r.what)) ? inside_.map(r => r.name) : null; };
@@ -296,9 +296,10 @@ export function build({ raw, out, first = false, accept = null, python = process
   for (const [layerName, group] of sortBy([...parts].map(([name, group]) => [name, namesakes(group)]), ([name]) => name)) {
     const name = layerName.split("_")[0].trim(); // "Boston Nature Center_Visitor Ctr": the place, before the part the city adds after an underscore
     const acres = group.reduce((sum, { p }) => sum + (p.ACRES ?? 0), 0), { p } = group.reduce((a, b) => (a.p.ACRES ?? 0) >= (b.p.ACRES ?? 0) ? a : b), [min, rule] = OPEN_SPACE[p.TypeLong] ?? [Infinity, "park"];
-    const point = pointFor(group.flatMap(g => g.polys)), key = `open-space:${layerName}`, city_ = p.OWNERSHIP.trim() === "City of Boston" && [p.OS_Mngmnt, p.OS_Own_Jur, p.AgncyJuris].some(v => /BPRD/.test(v ?? ""));
+    const point = landFor(group.flatMap(g => g.polys), water), key = `open-space:${layerName}`, city_ = p.OWNERSHIP.trim() === "City of Boston" && [p.OS_Mngmnt, p.OS_Own_Jur, p.AgncyJuris].some(v => /BPRD/.test(v ?? ""));
     let kind = rule === "beach_or_park" ? (/beach/i.test(name) ? "beach" : acres >= 10 ? "big_park" : "park") : rule === "park" && acres >= 10 ? "big_park" : rule;
     if (rule === "cemetery") kind = /burying/i.test(name) || siteFor("burying_ground", name) ? "burying_ground" : "cemetery";
+    if (!point) { waits.push({ key, name, kind, why: "its middle is in the water, and there's no ground in its outline near it: a person says where you'd stand" }); continue; }
     const polys = group.flatMap(g => g.polys), corners = polys.flatMap(poly => poly[0]), span = Math.round(metres([Math.min(...corners.map(c => c[1])), Math.min(...corners.map(c => c[0]))], [Math.max(...corners.map(c => c[1])), Math.max(...corners.map(c => c[0]))]));
     const place = { key, name, at: point, kind, layer: "open space", hood: area(point), acres: Math.round(acres * 10) / 10, owner: p.OWNERSHIP.trim(), entry: city_ ? "city" : null, span, width: Math.round(acres * 4047 / Math.max(span, 1)),
       ...(["park", "big_park", "square", "wild", "beach"].includes(kind) && acres < MINOR_ACRES && { minor: true }) };
@@ -316,8 +317,8 @@ export function build({ raw, out, first = false, accept = null, python = process
     if (skip) { tally(skip); continue; }
     const fields = ["park", "big_park"].includes(kind) && acres < 10 ? onlyFields(polys, point, span) : null;
     if (fields) { waits.push({ key, name, kind, hood: place.hood, why: `everything a source names inside it is a field, a court or a league (${fields.join(", ")}): a park to visit, or ball fields? a person decides` }); continue; }
-    const site = kind === "burying_ground" ? siteFor("burying_ground", name) : null, paged = site && fromPage(site);
-    city.push({ ...place, name: site?.[5].name ?? name, witnesses: [{ by: "the city's map of open space", key }, ...(site ? [{ by: "the city's page", url: site[3], seen: site[4] }] : [])], ...paged });
+    const site = ["burying_ground", "cemetery"].includes(kind) ? siteFor(kind, name) : null, paged = site && fromPage(site);
+    city.push({ ...place, name: site?.[5].name ?? name, witnesses: [{ by: "the city's map of open space", key }, ...(site ? [{ by: kind === "cemetery" ? "its own page" : "the city's page", url: site[3], seen: site[4] }] : [])], ...paged });
   }
   for (const f of read("libraries.geojson").features) {
     const branch = f.properties.BRANCH, site = siteFor("library", branch), point = at(f.geometry.coordinates[1], f.geometry.coordinates[0]), key = `library:${branch}`;
@@ -358,7 +359,7 @@ export function build({ raw, out, first = false, accept = null, python = process
 
   // ---------- what places say on their own pages ----------
   for (const [kind, name, address, url, seenOn, info] of sites) {
-    if (["library", "burying_ground"].includes(kind)) continue;
+    if (["library", "burying_ground", "cemetery"].includes(kind)) continue; // read with the city's own places, above
     const c = kept.find(k => k.key === info.key) ?? kept.find(k => alike(words(k.name), words(name)) >= 0.75 && (!address || addressKey(k.street) === addressKey(address.split(",")[0])));
     if (!c) { waits.push({ key: info.key ?? `site:${url}`, name, why: "its own page was read, and our list doesn't have it" }); continue; }
     if (info.unclear) { waits.push({ key: c.key, name: c.name, kind: c.kind, hood: c.hood, site: url, why: `its own page was read (${seenOn}): ${info.unclear}` }); continue; }
@@ -405,6 +406,9 @@ export function build({ raw, out, first = false, accept = null, python = process
     const sign = firmName(p.name) && p.licence ? signName(p.licence.names.at(-1)) : signName(p.name);
     if (sign && sign !== p.name) { note(p.key, "name", sign, firmName(p.name) && p.licence ? "the licence's trading name" : "the sign's name: branch and company cut"); p.name = sign; }
   }
+  // a chain known only once it has the name on its sign
+  for (const p of places) if (p.trust !== "checked" && chainOf(p.name)) { p.gone = true; tally("a chain"); note(p.key, "out", chainOf(p.name), "build"); }
+  places = places.filter(p => !p.gone);
 
   // ---------- our walks' places ----------
   const lines = new Map();

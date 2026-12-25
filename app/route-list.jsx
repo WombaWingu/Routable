@@ -190,6 +190,7 @@ function AnchorRow({ number, name, detail = null, onRemove = null, label }) {
 
 /** What a walk put together from our own list says of itself, on its card and on its page. */
 export const NOT_WALKED = "Put together from places nearby. We haven’t walked it.";
+const NOT_WALKED_ANY = "They’re put together from places nearby. We haven’t walked them."; // said once when it's true of all of them
 
 // looking: a place you just picked has its number and its name already; Google is still being asked where it is.
 // gathering: our own list of places is on its way, and there may be more to offer with it. onRetry: it couldn't be had and there's nothing
@@ -210,6 +211,7 @@ export function StartHere({ start, aim = null, looking = false, gathering = fals
     const timer = setTimeout(() => setSlow(true), 6000);
     return () => clearTimeout(timer);
   }, [building]);
+  const allListed = routes.length > 1 && routes.every(route => route.fromList);
   if (!start) return null; // until a start is picked, "What now?" above asks for one
   return <section ref={box} className="keep-going start-here" aria-labelledby="start-here-title">
     <div className="start-here-head">
@@ -243,7 +245,7 @@ export function StartHere({ start, aim = null, looking = false, gathering = fals
         onStartTwo={start.placeId ? onStartTwo : null}/>
     : routes.length
       ? <><p key="line" className="what-now-line" role={fit ? "status" : undefined}>{fit ? <>{lead && `${lead}. `}{aim ? `${["One walk gets", "Two walks get", "Three walks get"][routes.length - 1]} you to the door by ${clockWords(new Date(routes[0].thereAt))}` : ["One walk fits", "Two walks fit", "Three walks fit"][routes.length - 1]}<span className="sr-only">: {routes.map(route => aim ? `from ${route.stops[0].name}` : `to ${route.stops.at(-1).name}`).join(", ")}</span>.</>
-          : lead ? `${lead}.` : ""} {aim ? "Tap one to see it." : "Tap one to start it."}</p>
+          : lead ? `${lead}.` : ""} {aim ? "Tap one to see it." : "Tap one to start it."}{allListed && ` ${NOT_WALKED_ANY}`}</p>
         <ul>
           {routes.map(route => { const key = routeKey(route); const busy = building === key; return <li key={key}>
             <button type="button" className={busy ? "is-building" : ""} aria-busy={busy} disabled={Boolean(building) && !busy}
@@ -263,7 +265,7 @@ export function StartHere({ start, aim = null, looking = false, gathering = fals
               {route.why && <span className="route-why">
                 <small>{capitalize(duration(route.durationMin))}{aim ? ` in all · ${route.toEnd} min to the door from the last stop` : <>{start.placeId ? " in all · next" : " · first"} stop {Math.max(1, route.stops[0].walkMin)} min away</>}</small>
                 <strong>{route.why}</strong>
-                {route.fromList && <small>{NOT_WALKED}</small>}
+                {route.fromList && !allListed && <small>{NOT_WALKED}</small>}
                 {route.check && <small>{route.check}</small>}
               </span>}
               {busy && <span className="sr-only" role="status">{slow ? "Still building your walk" : "Building your walk"}</span>}

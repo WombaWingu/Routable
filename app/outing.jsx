@@ -16,13 +16,13 @@ const hours = minutes => `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}`;
 const costs = budget => budget === 0 ? "Free" : Number.isFinite(budget) ? `Up to $${budget}` : "Any cost";
 const roughHours = minutes => { const n = Math.round(minutes / 30) / 2; return `About ${n} ${n === 1 ? "hour" : "hours"}`; };
 
-/** One question in one chip: a native select, as "Walking with" is. `unset` says what holds while nobody has answered. */
-function Picker({ icon, label, unset, value, options, onChange }) {
-  const set = value !== null && value !== undefined;
+/** One question in one chip: a native select, as "Walking with" is. `unset` says what holds while nobody has answered; `usual`, for one that always has an answer, is the one we gave. */
+function Picker({ icon, label, unset = null, value, usual = null, options, onChange }) {
+  const set = value !== null && value !== undefined && value !== usual;
   return <label className={`chip company-picker${set ? " is-set" : ""}`}>
     <Icon name={icon} size={16}/>
-    <select aria-label={label} value={set ? String(value) : ""} onChange={event => onChange(options.find(([id]) => String(id) === event.target.value)?.[0] ?? null)}>
-      <option value="">{unset}</option>
+    <select aria-label={label} value={set || !unset ? String(value) : ""} onChange={event => onChange(options.find(([id]) => String(id) === event.target.value)?.[0] ?? null)}>
+      {unset && <option value="">{unset}</option>}
       {options.map(([id, text]) => <option key={id} value={String(id)}>{text}</option>)}
     </select>
     <Icon name="chevronDown" size={14}/>
@@ -31,7 +31,7 @@ function Picker({ icon, label, unset, value, options, onChange }) {
 
 const EARLY = { 0: "When it starts", 15: "15 min early", 30: "30 min early", 45: "45 min early" };
 /** For a walk that ends at an event: how long before it starts you'd be at the door. */
-export const EarlyPicker = ({ value, onChange }) => <Picker icon="arrive" label="Be there" unset={EARLY[BUFFER_MIN]} value={value === BUFFER_MIN ? null : value} options={BUFFERS.filter(minutes => minutes !== BUFFER_MIN).map(minutes => [minutes, EARLY[minutes]])} onChange={minutes => onChange(minutes ?? BUFFER_MIN)}/>;
+export const EarlyPicker = ({ value, onChange }) => <Picker icon="arrive" label="Be there" value={value} usual={BUFFER_MIN} options={BUFFERS.map(minutes => [minutes, EARLY[minutes]])} onChange={onChange}/>;
 
 /** limits: what walks are held to right now ({ minutes, budget }), so an unanswered chip says our own limit, never "any". */
 export function OutingPickers({ today, limits, onToday, children }) {

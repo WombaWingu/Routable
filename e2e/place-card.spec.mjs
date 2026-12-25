@@ -1,4 +1,4 @@
-import { test, expect } from "./test.mjs";
+import { CITY, test, expect } from "./test.mjs";
 import { addressBar, asked, bareMap, bring, button, card, cardAt, edgeAt, finger, frames, likeSafari, list, mapAt, nameOf, oneWay, peopleFinished, pin, plan, ringOff, SECOND, slowly, steps, still, tap, title, up, walk } from "./frames.mjs";
 
 // The place card beside the map (docs/architecture/motion.md › Places on the map): on a phone the map stays in use while a
@@ -529,6 +529,7 @@ test("while exploring, the other places stay on the map beside a card, one tap a
 });
 
 test("Pick on the map: the places are there to tap while a walk is edited, and the one you add is in the walk", async ({ page }) => {
+  test.skip(CITY, "with our own places on the map it's those you tap: e2e/places-layer.city.spec.mjs");
   await walk(page);
   await bring(button(page, "Modify"));
   await tap(button(page, "Modify"));

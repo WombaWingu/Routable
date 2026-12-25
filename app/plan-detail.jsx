@@ -401,9 +401,9 @@ export function PlanDetail({ walkSession = null, walk, eventNote = null, when = 
             <Icon name="calendar" size={16}/>{plannedDay ? `Planned for ${planDays(new Date()).find(item => item.key === plannedDay)?.label ?? "a day"} · Change` : "Pick a day"}</button>}
           {onAddToList && <button type="button" className="inline-link pick-day-link" onClick={onAddToList}>
             <Icon name="bookmark" size={16}/>{inLists.length ? `In ${inLists.map(list => list.name).join(", ")} · Change` : "Add to a list"}</button>}
-          {walk.event && new Date(walk.thereAt) > now && <p className="plan-hours">Start at {clockWords(new Date(walk.leaveAt))}{bostonDayKey(new Date(walk.leaveAt)) === bostonDayKey(now) ? "" : ` ${dayWord(bostonDayKey(new Date(walk.leaveAt)))}`} to be at {walk.event.venueName} by {clockWords(new Date(walk.thereAt))}</p>}
+          {walk.event && new Date(walk.thereAt) > now && <EventTime walk={walk} now={now}/>}
           {eventNote && <p className="plan-hours is-closes-soon" role="status">{eventNote}</p>}
-          <PlanHours walk={walk} availability={availability} when={when} planDay={planDay} onSwap={step == null ? () => onFork([]) : null}/>
+          <PlanHours walk={walk} availability={availability} now={now} planDay={planDay} onSwap={step == null ? () => onFork([]) : null}/>
           {/* the first thing to do is get to stop 1, so Directions sits up here, not under the stops */}
           {routing}
           <WalkHero walk={walk} favorite={favorite} onOpen={() => onSelectStop(0)}/>
@@ -618,16 +618,24 @@ function WalkHero({ walk, favorite, onOpen }) {
 
 // "Available now" on the walk page: the stop that would be shut or closing when you'd get there, starting now. Hours
 // come from Google; a stop without them is said to be unknown, never closed.
-function PlanHours({ walk, availability, when, planDay = null, onSwap }) {
+/** A walk that ends at an event: where to be, and when. Too late for all of it, it says so, and what still gets you there. */
+function EventTime({ walk, now }) {
+  const at = new Date(walk.leaveAt), door = `${walk.event.venueName} by ${clockWords(new Date(walk.thereAt))}`, day = bostonDayKey(at) === bostonDayKey(now) ? "" : ` ${dayWord(bostonDayKey(at))}`;
+  return now - at > 5 * 60_000
+    ? <p className="plan-hours is-closes-soon">This was timed from {clockWords(at)}. To be at {door}, leave out a stop.</p>
+    : <p className="plan-hours">Be at {walk.stops[0].name} at {clockWords(at)}{day}, and at {door}</p>;
+}
+
+function PlanHours({ walk, availability, now, planDay = null, onSwap }) {
   const { status, holiday } = availability;
   const checked = hoursCheckedNote(walk.hoursAsOf); // where the hours come from, so "open" never reads as live
-  const line = <PlanHoursLine walk={walk} availability={availability} planDay={planDay} onSwap={onSwap}/>;
+  const line = <PlanHoursLine walk={walk} availability={availability} now={now} planDay={planDay} onSwap={onSwap}/>;
   return status !== "unknown" && (checked || holiday) ? <div className="plan-hours-wrap">{line}
     <p className="plan-hours-source">{holiday ? `${holiday}: many places close or keep short hours, so check before you go.`
       : `${checked}. Places change them, so check before a special trip.`}</p></div> : line;
 }
 
-function PlanHoursLine({ walk, availability, planDay = null, onSwap }) {
+function PlanHoursLine({ walk, availability, now, planDay = null, onSwap }) {
   const { status, stops, arrivals, holiday } = availability;
   const then = planDay ? ` ${dayWord(planDay)}` : ""; // "when you'd get there on Sat"
   // a stop from our own list nearly never has hours: a walk with one isn't "good now" because the others are open
@@ -635,7 +643,7 @@ function PlanHoursLine({ walk, availability, planDay = null, onSwap }) {
   if (blank && ["good", "unknown"].includes(status)) return <p className="plan-hours">{blank}, so check before you go</p>;
   // a holiday's hours aren't the usual ones: no tick, and nothing is "good now"
   if (status === "good" && holiday) return <p className="plan-hours">On a usual day, every stop with hours is open when you’d get there</p>;
-  if (status === "good") return <p className="plan-hours is-good"><Icon name="check" size={14}/><span>{availabilityLabel("good", planDay)}: every stop with hours is open when you’d get there{then}</span></p>;
+  if (status === "good") return <p className="plan-hours is-good"><Icon name="check" size={14}/><span>{walk.event && new Date(walk.leaveAt) > now ? "Good at that time" : availabilityLabel("good", planDay)}: every stop with hours is open when you’d get there{then}</span></p>;
   if (status === "unknown") return <p className="plan-hours">{availabilityLabel("unknown", planDay)}: check before you go</p>;
   const index = stops.indexOf(status), { openNow, closes } = arrivals[index];
   // closed, with no day picked, is browsing, not a broken walk: say it calmly and point to planning ahead. "Right now"

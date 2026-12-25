@@ -2467,7 +2467,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       startEditing([last, ...withDetails(extra)].map(asPlace), `After ${walk.title}`, `Continue from ${last.name}`);
     } else {
       // a suggestion isn't kept anywhere yet, so there's no other version of it
-      startEditing(walk.stops.map(asPlace), walk.id === previewWalk?.id ? walk.title : `${walk.title}, your version`, `Modifying ${walk.title}`);
+      // one that was for an event is a walk like any other once you change it: its times were for the stops it had
+      startEditing(walk.stops.map(asPlace), walk.event ? nameFromEnds(walk.stops) : walk.id === previewWalk?.id ? walk.title : `${walk.title}, your version`, `Modifying ${walk.title}`);
     }
   }
 
@@ -2774,6 +2775,9 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     <a className="skip-link" href="#sheet">Skip to the walks</a>
     {/* inert under Me, the Feed, Settings or Log (a page over it): screen readers and taps skip what it covers */}
     <div className="map-panel" inert={overlay}>
+      {/* before the map, though it stands over it: by keyboard it's the first thing there, not the one after eighty pins */}
+      {planning && PlacesSwitch && <PlacesSwitch layer={layer} onCloser={comeCloser}/>}
+      {planning && layer.failed && <div className="places-layer"><div className="places-note" role="status"><span>The places didn’t load. <button type="button" className="inline-link" onClick={layer.retry}>Try again</button></span></div></div>}
       <MapBoundary key={mapFailed ? "fallback" : "google"} onFail={() => setMapFailed(true)}>
       <MapView onFail={() => setMapFailed(true)} walk={mapWalk} walks={mapWalks} selected={selected} onSelect={selectStop} location={trackLocation ? location : planning && start?.here ? start.point : null}
         cardFor={underCard ? onMap : null} picking={mapPicking} onMapClick={underCard ? () => closeCard.current?.() : undefined}
@@ -2788,8 +2792,6 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
         following={following} navCamera={navCamera} locationStatus={view === "directions" && dirState.status === "error" || hushed ? "" : locationNote} onLocationRetry={locationRetryable(locationStatus) ? retryLocation : null} />
       </MapBoundary>
       {!walkPhase && (view === "list" || view === "detail") && <MapKey/>}
-      {planning && PlacesSwitch && <PlacesSwitch layer={layer} onCloser={comeCloser}/>}
-      {planning && layer.failed && <div className="places-layer"><div className="places-note" role="status"><span>The places didn’t load. <button type="button" className="inline-link" onClick={layer.retry}>Try again</button></span></div></div>}
       {view === "edit" && mapPicking && <div className="map-pick-note" role="status">
         <span>Tap a place on the map to add it to your walk.</span>
         <button type="button" onClick={() => { setMapPicking(false); expandSheet(); }}>Done</button>

@@ -42,6 +42,21 @@ export function toLines(point, lines) {
   }
   return best;
 }
+/**
+ * pointFor on dry land: where the middle is in the water (a pond's park, a riverway), the nearest spot to it inside the outline with `room` metres
+ * of ground all round. null when there's none within 600 m: a person says where you'd stand.
+ */
+export function landFor(polys, water, room = 8) {
+  const middle = pointFor(polys), within = (point, shapes) => shapes.some(poly => inside(point, [poly])); // one at a time: two shapes of one pond would cancel out
+  if (!within(middle, water)) return middle;
+  const edges = [...polys, ...water].flatMap(poly => poly.map(ring => ring.map(([lng, lat]) => [lat, lng])));
+  let best = null, far = Infinity;
+  for (let y = -600; y <= 600; y += 10) for (let x = -600; x <= 600; x += 10) {
+    const away = Math.hypot(x, y), point = [middle[0] + y / KY, middle[1] + x / KX];
+    if (away < far && within(point, polys) && !within(point, water) && toLines(point, edges) >= room) { best = point; far = away; }
+  }
+  return best && best.map(v => +v.toFixed(5));
+}
 /** Which of the named outlines a point is in, or null. outlines: [[name, polys]]. */
 export function outlineFinder(outlines) {
   const boxed = outlines.map(([name, polys]) => { const pts = polys.flatMap(p => p[0]); return { name, polys, s: Math.min(...pts.map(p => p[1])), n: Math.max(...pts.map(p => p[1])), w: Math.min(...pts.map(p => p[0])), e: Math.max(...pts.map(p => p[0])) }; });

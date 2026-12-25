@@ -4,8 +4,9 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { chainOf, founderChecked, hoursFrom, isStrip, openSource, Refusal, sameDoor, sharedKitchens, theirBuildings, wouldHurt } from "./build.mjs";
+import { chainOf, DOORS, founderChecked, hoursFrom, isStrip, openSource, Refusal, sameDoor, sharedKitchens, theirBuildings, wouldHurt } from "./build.mjs";
 import { sameOwner, signName, words } from "./names.mjs";
+import { inside, landFor, metres, pointFor } from "./geo.mjs";
 
 test("a raw file comes in only if sources.json names it, under a licence we may keep and change, with its checksum", () => {
   const raw = mkdtempSync(join(tmpdir(), "places-")), body = "[]", sha256 = createHash("sha256").update(body).digest("hex");
@@ -94,4 +95,26 @@ test("a shared kitchen says so on most of its licences; a food hall with as many
   const at = (address, names) => names.map(name => ({ address, names: [name] })), many = (n, name) => Array.from({ length: n }, (_, i) => name(i));
   const known = sharedKitchens([...at("1 Kitchen St", [...many(9, i => `Bakes ${i} - Lower Level`), "Upstairs Cafe"]), ...at("2 Hall St", many(12, i => `Stall ${i}`)), ...at("3 Small St", many(3, i => `K-10${i}`)), ...at("196 Quincy St", many(8, i => `Maker ${i}`))]);
   assert.deepEqual([...known.keys()], ["1 kitchen st", "196 quincy st"], "the second is CommonWealth Kitchen, known by name");
+});
+
+test("a park's pin is on the ground: where its middle is a pond, the nearest spot with room to stand; with none, a person is asked", () => {
+  const box = (w, s, e, n) => [[[w, s], [e, s], [e, n], [w, n], [w, s]]], park = [box(-71.1200, 42.3100, -71.1100, 42.3180)], pond = box(-71.1180, 42.3110, -71.1125, 42.3172);
+  const middle = pointFor(park), there = landFor(park, [pond, pond]); // the water layer has some ponds twice
+  assert.ok(inside(middle, [pond])); assert.ok(inside(there, park) && !inside(there, [pond]));
+  assert.ok(metres(middle, there) < 330, "on the near shore, not the far end");
+  assert.deepEqual(landFor(park, []), middle, "a dry middle stays where it was");
+  assert.equal(landFor([pond], [pond]), null);
+});
+
+test("doors that aren't the street's: the ballpark's and the arena's, however the address is written", () => {
+  const door = address => DOORS.find(([, test]) => test({ address, names: [] }))?.[0] ?? null;
+  for (const address of ["4  JERSEY ST", "4 Jersey St", "Yawkey, 85 Brookline Ave"]) assert.match(door(address) ?? "", /ballpark/, address);
+  for (const address of ["100  LEGENDS WA", "100 Legends Way", "150 Causeway St"]) assert.match(door(address) ?? "", /arena/, address);
+  for (const address of ["130 Jersey St", "82 Lansdowne St", "50 Causeway St", ""]) assert.equal(door(address), null, address);
+});
+
+test("a name's capitals: initials, and an O' or a D'", () => {
+  assert.equal(signName("M.j. O'connor's"), "M.J. O'Connor's");
+  assert.equal(signName("D'angelo’s"), "D'Angelo’s");
+  for (const name of ["J.J. Foley's Cafe", "Paddy O's", "Ned Devine's Irish Pub", "A.T. O'Keeffe's"]) assert.equal(signName(name), name);
 });

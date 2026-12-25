@@ -21,7 +21,9 @@ test("where we have no walk of our own there are three, said to be put together,
   await nearMe(page);
   await expect(offers(page)).toHaveCount(3);
   await expect(start(page)).toContainText("Three walks fit");
-  await expect(start(page).getByText("Put together from places nearby. We haven’t walked it.")).toHaveCount(3);
+  await expect(start(page).getByText("They’re put together from places nearby. We haven’t walked them."), "said once, being true of all three").toHaveCount(1);
+  await expect(start(page).locator(".route-why")).toHaveCount(3);
+  await expect(start(page).locator(".route-why", { hasText: "We haven’t walked it" }), "and not again on each").toHaveCount(0);
   await expect(start(page)).toContainText(/We don’t know the hours at /);
   await expect(start(page)).not.toContainText(/open when you’d get there/i);
   const { details = 0, nearby = 0 } = await calls(page); // the photos counted are the list's behind it

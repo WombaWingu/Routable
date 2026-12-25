@@ -198,9 +198,9 @@ export function PlanEditor({ heading, title, onTitle, places, maxStops, onMove, 
 
 /** What the walk comes to, and what's in its way. Ours are rough figures, so they're said as "about"; nothing here changes the walk. */
 function PlanCheck({ check }) {
-  const { totalMin, cost, unpriced, notes } = check;
+  const { totalMin, cost, unpriced, guessed, notes } = check;
   return <div className="plan-check">
-    <p className="plan-meta"><Count>{`About ${minutesLabel(totalMin)} with your stops · ${cost ? `about $${cost} a person` : unpriced ? "cost not known" : "free"}${cost && unpriced ? " and up" : ""}`}</Count></p>
+    <p className="plan-meta"><Count>{`About ${minutesLabel(totalMin)} with your stops · ${cost ? `about $${cost} a person` : unpriced ? "cost not known" : guessed ? "usually free" : "free"}${cost && unpriced ? " and up" : ""}`}</Count></p>
     <div role="status">{notes.map(note => <p key={`${note.kind}${note.index ?? ""}`} className="plan-clash" data-kind={note.kind}><Icon name={note.kind === "money" ? "ticket" : note.kind === "far" ? "walk" : "clock"} size={16}/>{note.text}</p>)}</div>
   </div>;
 }

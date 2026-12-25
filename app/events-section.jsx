@@ -37,8 +37,8 @@ export function EventsSection({ events, dayKey, onPlanAround, onPlanBefore = nul
             {event.source === "ticketmaster" ? "Tickets on Ticketmaster" : "More info"}<Icon name="external" size={14}/></a>}
         </div>
         <div className="event-actions">
-          {onPlanBefore && canPlanBefore(event, now) && <button type="button" className="chip event-after" aria-label="Find stops before it" onClick={() => onPlanBefore(event)}>Stops before it</button>}
-          <button type="button" className="chip event-after" aria-label="Find stops after it" onClick={() => onPlanAround(event)}>{onPlanBefore ? "Stops after it" : "Find stops after it"}</button>
+          {onPlanBefore && canPlanBefore(event, now) && <button type="button" className="chip event-after" onClick={() => onPlanBefore(event)}>Walk before it</button>}
+          <button type="button" className="chip event-after" onClick={() => onPlanAround(event)}>{onPlanBefore ? "Walk after it" : "Find stops after it"}</button>
           {event.source === "mine" && <button type="button" className="event-remove" aria-label={`Remove ${event.name}`}
             onClick={() => onRemove(event.id)}><Icon name="close" size={16}/></button>}
         </div>
