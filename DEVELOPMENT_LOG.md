@@ -16,9 +16,37 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. The motion work kept its "Op (feat/motion …)" names; Op 104 released it. Op 105 released its last piece, M14. **Next free: 106.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. The motion work kept its "Op (feat/motion …)" names; Op 104 released it. Op 105 released its last piece, M14. **Next free: 108.**
 
 ## Operations
+
+### Op 107 · 2026-12-25 · The Living City, refined; and everything on `feat/city` is live, switched on
+
+**Asked:** the founder's brief "Project Unfold: The Living City" (Orbital Light is the look; the houses step back, real architecture close by, four levels, the portraits kept, a replay that ends in it, tested at every stage of a life), "and after that you can deploy everything"; then, asked how, "All of it, switched on", with the list of places public for good. And yes to two downloads: the city's roofs, and ten towns' from the state.
+
+**Decided:** three refinements were painted from the same data and compared at a first walk, a neighborhood, a full city and a replay's end. *Relief* won: slate roofs and south walls that step back, so that the light sits in the architecture. *Etching* lost (one silver line round every roof fights the gold) and gave its shoreline. *Harbor fog* lost: it greyed the dark and hid the river.
+
+**Changed**
+- **Every roof is real:** 230,799 houses out of the City of Boston's and MassGIS's open data, with the heights the city measured (past the city line they're estimated), in three grades, fetched by the square kilometre a phone looks at. The houses that a rule used to set along the streets are gone.
+- **The light is at a door:** in the street, on the walls and leaves that face it; no outline filled, no window made up. One visit is one point of one size.
+- **Names** are few, quieter than the lights, and the same wherever you've been or not.
+- **It opens** as close as what you've walked lets it: a first walk at street level (650 m across instead of 1,900), a full life never further out than the roofs go.
+- **A neighborhood has a page** with its portrait behind its name on the map; **a place has the photographs** taken within 60 m of it.
+- **A replay ends in it** in 2.3 s instead of 3.3: the camera pulls away over the real streets with the line still on them, the line lets go, the stops light up, the rest of your city comes round them. A tap has it done at once.
+- **Switched on for everyone:** Your Boston as lights, places on the map while you plan, walks before an event, and walks from our own list where ours give fewer than three, only from the 27 places the founder has checked. `public/places/boston.json` is in the repository from here on. **Not on,** because nobody has said yes to them: $30 for an evening, and daylight for our own walks.
+- **The list's licences go along with it.** Found on the last look before the release: two of them ask that their text goes wherever the data goes, and a link was all we had. `public/places/LICENSES.txt` has both, Foursquare's notice, and that we changed the data; Credits names Foursquare and links to it; the build refuses the list without it.
+
+**What it must never do** (DESIGN.md › Your Boston as lights): a street lit that nobody can vouch for, a share of the city, a count of what's missing, a streak, a lock. Nothing about you is saved for it or sent. One thing follows from fetching roofs by the square and is written down for the privacy text: the first requests show our host roughly which neighborhoods you've walked in.
+
+**Reviewed** by the Creative Director who chose the refinement (three looks: "Nearly", then "My name on it? Yes", with two corrections, both made), and by an independent reviewer with fresh eyes (first "Not yet": along the city line, coming nearer made the towns' houses vanish, because the finest roofs held Boston's only; then "Yes, switched on for everybody"). Eight findings and two small ones after them, all mended but one that's said in the key: past the city line there are roofs, and no streets, parks or trees yet. They're AI reviewers, not people.
+
+**Tests.** On the commit that went live (`911dfde`; only notes come after it): 1,267 unit tests and 7 guard rails; 17 of 17 on a real Postgres 17; a production build from a clean copy; every browser test for friends, one record per walk, Google's map and everything new, 363 passed; the app's settings, sheets and accounts, 204 passed. The app's own suite as a whole ran on the commit before, which differs only by the licences: 985 passed, 26 skipped (25 of them because what they test is replaced), none failed. What's new, and Google's map, as if it were 30 January: 197 passed. In Safari, in Apple's simulator: Me, the map, a neighborhood, a place, the key, a replay and its ending, no script errors. The founder's algorithm: nothing it uses has changed since its 59,841 answers were compared with the live version's (`514a948`).
+
+**Speed,** at a quarter of an M5's: the picture in Me is there after 0.1 to 0.3 s and finished after 0.6 to 1.2; no step of the painting takes 50 ms; no late frame in a replay's film or its end ([more](docs/architecture/living-city.md#speed)). **Weight:** 448 KB of code in the first load (437.6 before this branch); the map's own 26 KB come only when Me or a replay opens, and its roofs by the square, 3 to 25 files.
+
+**Not checked:** a real phone, a real screen reader, Google's real map with the places on it, Ticketmaster's data. Nobody outside has seen any of it, and nobody has said yet whether the walks from the list are good. **Database:** nothing. **Undo:** `npx wrangler@4 rollback 972d7220-a788-4337-8a70-a14bbcd4bdef`, everything at once and nothing lost; or take one switch's line out of `.env.production` and push.
+
+**Deployed:** by the push of this commit to `main`, on the founder's word. Its version, and what the live site shows, come after it and are added here with the next push.
 
 ### Op 106 · 2026-12-25 · The walk to Snowport ends with the market
 

@@ -126,7 +126,7 @@ A production build in headless Chromium at a quarter of an M5's speed, 390 by 84
 | The full view: a city from edge to edge / finished | 67 / 581 ms | 103 / 1,850 ms | 146 / 1,954 ms |
 | One step nearer, until it's sharp again | 0.4 to 1.5 s | 0.4 to 0.8 s | 0.4 to 0.7 s |
 
-What's there first is the city without a house; the roofs come over it. Nothing waits for them: the map can be pushed, and a light be touched, from the first picture. **No step of the painting takes 50 ms.** Me's own page has one task of 58, 97 and 144 ms as it opens, with or without this map. The page's memory was 64 to 68 MB in all three.
+What's there first is the city without a house; the roofs come over it with the lights, and the lights wait for them 1.5 s at most. **No step of the painting takes 50 ms.** Me's own page has one task of 58, 97 and 144 ms as it opens, with or without this map. The page's memory was 64 to 68 MB in all three.
 
 The end of a replay is painted 2.1 to 3.9 s after the replay opens; it's needed after 10 s at the earliest. In the film meanwhile and in the ending no frame took over 17 ms. In Safari, in Apple's simulator on the same Mac at full speed, the ending had three late frames of 235, the longest 48 ms.
 

@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 24 December 2026 (Op 104: the motion work is live, with Op 101 to 103 and the mends for thirteen of the faults that were listed here. Op 105: its last piece is live too, the moment for a new neighborhood, with a new map in Me). **On this Mac and not live:** `feat/city`, below. Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 25 December 2026 (Op 107: everything that was on `feat/city` is live, switched on: your Boston as lights on its own roofs, places on the map, walks before an event). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -8,11 +8,11 @@ Updated 24 December 2026 (Op 104: the motion work is live, with Op 101 to 103 an
 
 | | |
 |---|---|
-| Site | https://ontheway.one, `main` at `a980752`, version `972d7220-a788-4337-8a70-a14bbcd4bdef` (25 Dec, 15:49 UTC) |
-| Undo | `npx wrangler@4 rollback 2a1a05ee-7928-461f-89bb-1a99d71e03db`. Loses nothing ([more](docs/architecture/deploy-and-rollback.md)) |
+| Site | https://ontheway.one, `main`, 25 Dec (Op 107). The version is the newest in `npx wrangler@4 deployments list` |
+| Undo | `npx wrangler@4 rollback 972d7220-a788-4337-8a70-a14bbcd4bdef`, the version before. Loses nothing ([more](docs/architecture/deploy-and-rollback.md)) |
 | Database | 27 changes applied, latest `20261222024601`. Free plan, which keeps no backups. Ours: one from 22 Dec, 19:19 Boston time, restored and compared, on the founder's Mac |
-| On | Friends, sharing, Community, comments, walks planned together, events, walks picked with the founder's algorithm |
-| Off | Usage data, legal pages, one-record-per-thing sync, walk photos in the account |
+| On | Friends, sharing, Community, comments, walks planned together, events, walks picked with the founder's algorithm; since 25 Dec your Boston as lights, places on the map while you plan, walks before an event, and walks from our own list, only from the 27 places on it the founder has checked |
+| Off | Usage data, legal pages, one-record-per-thing sync, walk photos in the account; $30 for an evening nobody named a sum for (`NEXT_PUBLIC_LIST_RULES`), and parks only while there's light for our own walks (`NEXT_PUBLIC_DAYLIGHT`): nobody has said yes to those two |
 | People | 8 accounts and 11 guests on 22 Dec, mostly the team. No outside testers |
 
 A push or merge to `main` goes live by itself, one and a half to two and a half minutes later the last five times.
@@ -26,8 +26,8 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Live since 23 Dec, 00:52 UTC, and part of `main` (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
 | **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live: it is `main`,** all of the approved plan since 24 Dec: the most of it at 16:44 UTC (Op 104, [report](docs/reviews/2026-12-24-motion-report.md)), and at 19:09 its last piece, the one-time moment for a new neighborhood, with a map in Me whose pictures stand beside your walks and stay where you last saw them (Op 105). That piece has had one review of its own, Safari in the simulator, and the founder's iPhone, where the new map looks right in their word; whether the moment played there isn't noted. The first part had four independent reviews, and was seen with Google's real map from this Mac, in Apple's iPhone simulator, and on the founder's iPhone, where it works well in their word (24 Dec). **Next:** an Android phone. **New work starts from here** |
-| **`feat/city`** | Our own list of places, places on the map while you plan, walks from that list, walks before an event, your Boston as lights; and nine small mends everyone gets | Finished on this Mac, 24 Dec, **not pushed, not live**, every new switch off (five entries in the log). Waits for the founder |
-| `fix/snowport-ends` | One commit: the walk to the Snowport market ends with it, on **27 December** | **Live: it is `main`,** since 25 Dec, 15:49 UTC (Op 106). It's in `feat/city` too |
+| **`feat/city`** | Our own list of places, places on the map while you plan, walks from that list, walks before an event, your Boston as lights; and nine small mends everyone gets | **Live: it is `main`,** since 25 Dec (Op 107) |
+| `fix/snowport-ends` | One commit: the walk to the Snowport market ends with it, on **27 December** | Live and in `main`, since 25 Dec, 15:49 UTC (Op 106). It's in `feat/city` too |
 | `feat/city-places`, `feat/city-atlas` | The two halves of `feat/city` | Finished, all of it in `feat/city` |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
 | `feat/p0-sync`, `fix/settings-closes`, `feat/hardening`, `feat/journey-replay`, `fix/late-deletes`, `hotfix/common-hours` | Nothing that isn't in `feat/foundation` | Finished |
@@ -52,26 +52,29 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | Usage data (R11) | Off | Verified. **Blocked** on a database change and a yes |
 | Walk photos kept in the account, if you say so | Deployed, switched off | Verified. **Blocked** on the sync release, a database change and the privacy text. Supabase's real storage not tried ([photos.md](docs/architecture/photos.md)) |
 | Recommender (R3): the first screen's three walks, four ways to start, what you like, today's limits, hours at each stop | Deployed | Verified. **The founder has checked the facts for 38 of 117 places** (Op 99), about four in five of those the first screen shows. The rest are drafts |
-| Places on the map while you plan ([how](docs/architecture/places.md)) | Not deployed, switched off | Verified. Nobody has been to the places for it |
-| Walks from our own list, where ours give fewer than three ([how](docs/architecture/recommendation-interfaces.md)) | Not deployed, switched off | Verified. **Nobody has said yet whether they're good walks** |
-| Walks before an event; an event that moved, went or can't be confirmed | Not deployed, switched off | Verified on made-up events. Ticketmaster's real data: not tried |
-| Your Boston as lights, in Me and at the end of a replay ([how](docs/architecture/living-city.md)) | Not deployed, switched off, its look provisional | Verified. Not on a phone, nor by anyone who hadn't seen it |
+| Places on the map while you plan ([how](docs/architecture/places.md)) | Deployed | Verified. Nobody has been to the places for it, and each card says so |
+| Walks from our own list, where ours give fewer than three ([how](docs/architecture/recommendation-interfaces.md)) | Deployed, only from the 27 places the founder has checked | Verified. **Nobody has said yet whether they're good walks** |
+| Walks before an event; an event that moved, went or can't be confirmed | Deployed | Verified on made-up events. Ticketmaster's real data: not tried |
+| Your Boston as lights, in Me and at the end of a replay ([how](docs/architecture/living-city.md)) | Deployed | Verified, and looked at in Safari in Apple's simulator. Not on a phone, nor by anyone who hadn't seen it |
 | Opening without a signal | – | **Deferred** ([why](docs/architecture/offline.md)) |
 
 ## Latest test evidence
 
-On the live code, 24 Dec 2026, made-up data and mock Google (`5f139c8`; only a note is newer in `d60b95e`). The rows with item saving, which is off on the live site, are from the commits they name:
+On the live code, 25 Dec 2026, made-up data and mock Google (`911dfde`; only notes are newer). The rows with item saving, which is off on the live site, are from the commits they name:
 
 | Suite | Result |
 |---|---|
-| Unit and database | 1,084 of 1,084, and 7 of 7 for the team's own guard rails |
-| Real Postgres 17: two connections at once; a backup restored, and the release rehearsed on it | 17 of 17 (`d60b95e`) |
-| Every browser test, the live way of saving. Accessibility (axe, 320 px, light and dark) and Google cost per journey are in it | 1,267 passed, none failed, 1 skipped, in one run |
+| Unit and database | 1,267 of 1,267, and 7 of 7 for the team's own guard rails |
+| Real Postgres 17: two connections at once; a backup restored, and the release rehearsed on it | 17 of 17 |
+| Every browser test, the live way of saving. Accessibility (axe, 320 px, light and dark) and Google cost per journey are in it | 1,348 passed, none failed, 26 skipped, 25 of them because what they test is replaced. The app's own 985 ran on the commit before, which differs only by the licences that go along with the list (a text file, a line in Credits, a check in the build); 204 of them, and the other 363, ran on this one |
+| What's new, as if it were 30 January | 197 of 197: your Boston as lights, places on the map, walks from the list and before an event, and Google's map |
+| With all four switches of 25 Dec off | 1,362 passed, none failed, 1 skipped, on the code before the last work on your Boston as lights (`514a948`) |
+| The founder's algorithm, asked the same as the version live before | 59,841 of 59,841 answers the same (`514a948`; nothing it uses has changed since) |
 | With item saving on, the five suites the motion work touches (`6d22776`) | 161 of 161 |
 | With item saving on, all the app's browser tests | 677 of 677, on the code before Op 95 (22 Dec) |
-| Production build, from a clean copy as Cloudflare makes it (`d60b95e`) | Passes, and the live site opens (20 of 20 fresh visits) |
+| Production build, from a clean copy as Cloudflare makes it | Passes, with the list, its licences and the city in it |
 
-**On `feat/city`, not live** (`514a948`, 25 Dec): 1,362 browser tests with its switches off and 1,337 with everything on, none failed; 1,261 unit tests and 7 guard rails; 17 of 17 on Postgres 17; 59,841 suggestions the same as the live version's. On `main` some browser tests fail from 27 December, and some thirty from 2 January, because they lean on holiday walks; they're mended here.
+Browser tests written before 25 December leaned on holiday walks and would have begun to fail on the 27th; they no longer do.
 
 **The real service,** by its own logs of 24 Dec, 16:57 to 17:02 UTC: from an iPhone, two sign-ins, nine saves of a profile, one walk finished and one deleted; 166 requests, none refused. Not tested by anything: an Android phone, a real walk, two real devices. **Live Google:** the live site with its real map, once, from this Mac (24 Dec); its places, photos and directions not.
 
@@ -88,7 +91,7 @@ On the live code, 24 Dec 2026, made-up data and mock Google (`5f139c8`; only a n
 | 7 | Leaked-password protection is off (R1.3) | Live | Paid plan |
 | 8 | Legal texts are drafts, and there's no contact address | Live | The founder, with a lawyer |
 | 9 | Two uploads from before 20 Dec keep their hidden place and time | Live | Re-encode or remove (a yes) |
-| 11 | The GitHub job "Import events" has failed every day since at least 17 Dec, so city events don't come in by themselves. It stops at once: no Ticketmaster key is set there | GitHub | The founder: approve Ticketmaster and add the key, or switch the job off |
+| 11 | City events don't come in by themselves: the GitHub job "Import events" has no Ticketmaster key. It failed every day up to 25 Dec; the version live since then says so in one line instead, for the first time on the 26th | GitHub | The founder: approve Ticketmaster and add the key, or switch the job off |
 
 **Mended by the release of 24 Dec (Op 104),** with the numbers they had here, so older documents still find them:
 
@@ -111,7 +114,7 @@ Decided, not to be asked again: guests don't sync; Community stays open; testers
 
 ## Now, and next
 
-**Now:** the closed-beta candidate is live, with the personal first screen and all of the approved motion work on top.
+**Now:** the closed-beta candidate is live, with the personal first screen, all of the approved motion work, and since 25 December our own places, walks before an event and your Boston as lights.
 
 1. The founder's 16 steps on a real iPhone, and the ten for the motion work ([section 8](docs/reviews/2026-12-24-motion-report.md)); then steps 17 to 25 as each switch goes on ([beta.md](docs/operations/beta.md)). Nothing else tells us as much.
 2. The sync release, with the two-device check.
