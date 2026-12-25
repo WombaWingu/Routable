@@ -16,7 +16,7 @@ import { DEFAULT_PROFILE_AVATARS, avatarRefusal, isPresetAvatar, presetAvatarPat
 import { RoutePicture } from "./your-map";
 import { ComingUp, Photographs, YourBoston } from "./your-boston";
 import { FINDS } from "../lib/walk-content.mjs";
-import { endedAs, endedEarly, factsOf } from "../lib/walk-record.mjs";
+import { endedAs, endedEarly, factsOf, legible } from "../lib/walk-record.mjs";
 import { usePhotos } from "./use-photos";
 import { canReplay } from "../lib/replay.mjs";
 import { sharedWith } from "../lib/social.mjs";
@@ -221,7 +221,7 @@ export function MePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar,
   const kept = usePhotos(); // finds and photos
   const page = useRef(null), heading = useRef(null), noticeLine = useRef(null);
   // live completions and logged past walks in one list, by the day they happened
-  const completions = useMemo(() => [...profile.completions].sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt))), [profile.completions]);
+  const completions = useMemo(() => legible(profile.completions).sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt))), [profile.completions]);
   const byId = useMemo(() => new Map(walks.map(walk => [walk.id, walk])), [walks]);
   const photos = useMemo(() => yourPhotos({ ...kept, finds: FINDS, titleOf: id => byId.get(id)?.title,
     stopOf: (id, name) => name && byId.get(id)?.stops?.find(stop => stop.name === name)?.point }).map(photo => ({ ...photo, remove: photoRemoval?.(photo) })), [kept, byId]); // eslint-disable-line react-hooks/exhaustive-deps -- the words are read when it's opened

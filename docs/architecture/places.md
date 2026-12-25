@@ -14,7 +14,7 @@ A walk used to know only the places someone had written a walk through, and thos
 | `scripts/places/kinds.mjs` | Every kind of place, once: what the map calls it, who may go in, what it's usually good for, its usual hours |
 | `e2e/fixtures/places.json` | A made-up Boston in the same format, for tests and map work (`node scripts/places/fixture.mjs` writes it) |
 
-**The file, packed** (`v: 2`): `kinds` says once what every place of a kind shares; `places` is a row a place, `[n, name, lat, lng, kind, neighborhood, trust, on the city's food list since, { what's its own }]`; `same` maps another id (Google's, or ours for a place that was in the list twice) to `n`; `lights` gives about where a stop of our walks is that has no one position (a street, a mall, a square), `[lat, lng, neighborhood]`. A place's id is `ourId(n)`, `otw_bos` and seventeen digits. Who said what, and when, isn't in it: that's the build's audit file, kept privately.
+**The file, packed** (`v: 2`): `kinds` says once what every place of a kind shares; `places` is a row a place, `[n, name, lat, lng, kind, neighborhood, trust, on the city's food list since, { what's its own }]`; `same` maps another id (Google's, or ours for a place that was in the list twice) to `n`; `lights` gives about where a stop of our walks is that has no one position (a street, a mall, a square), `[lat, lng, neighborhood]`. `shared` lists the places whose name another place round Boston has as well (Overture knows one more than 300 m off). A place's id is `ourId(n)`, `otw_bos` and seventeen digits. Who said what, and when, isn't in it: that's the build's audit file, kept privately.
 
 ## Rules every part keeps
 
@@ -66,6 +66,8 @@ Your map of Boston (`NEXT_PUBLIC_LIVING_CITY`) is worked out each time from the 
 |---|---|
 | A stop you said you'd reached, on a walk you finished or ended early | A light, at our own position. Without one: its name in the list |
 | A walk you logged by hand | A mark that looks different: on your word |
+| A stop you searched for or typed, that goes by another id or none | The same, if our list has a place of that very name and no other round Boston has it (`ourOwn`, `shared`). A likeness isn't enough, and Google's position for it plays no part |
+| A record with something missing: a stop without a name, a finish without a time | Nothing for that one; the rest as ever |
 | A stop you skipped, a plan, a heart, a friend's walk, a place you only looked at, a leg you rode | Nothing |
 | A walk where nobody knows which stops were reached: a friends' walk only marked as walked, a finish from before 20 December 2026 | Nothing, as the replay calls those stops planned (`stopsSource`) |
 

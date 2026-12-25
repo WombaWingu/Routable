@@ -482,6 +482,10 @@ export function build({ raw, out, first = false, accept = null, python = process
   const hurt = last && wouldHurt(last, places.map(p => [p.n, p.hood ?? p.town ?? ""]));
   if (hurt && !accept) refuse(`${hurt}: the last good list stays (a person who means it: --accept "why")`);
 
+  // Names more than one place round here goes by (Overture's in our box, a second one more than 300 m off): a stop known only by such a name could be
+  // either, so it's never taken for ours (lib/open-places.mjs, `named`).
+  const spots = Map.groupBy(rows, r => chainName(r.name)), shared_ = p => (spots.get(chainName(p.name)) ?? []).some(r => metres([r.lat, r.lng], p.at) > 300);
+
   // ---------- the file ----------
   const rowOf = p => {
     const more = {};
@@ -498,7 +502,7 @@ export function build({ raw, out, first = false, accept = null, python = process
   const file = { v: 2, built: day, release, credits: ["Places: Overture Maps Foundation (CDLA-Permissive-2.0, Apache-2.0, CC0-1.0)", "City of Boston open data (PDDL, public domain)", "Library hours: Boston Public Library"],
     kinds: KINDS, places: sortBy(places, p => `${p.hood ?? p.town ?? ""}|${(p.at[0] + 1).toFixed(5)}|${p.n}`).map(rowOf), // neighbors together: it packs smaller
     same: Object.fromEntries([...sortBy(Object.entries(same), ([id]) => id).map(([id, p]) => [id, p.n]), ...Object.entries(mergedInto(ids.ledger)).map(([n, into]) => [ourId(+n), +into])]),
-    lights: Object.fromEntries(sortBy(Object.entries(lights), ([id]) => id)) };
+    lights: Object.fromEntries(sortBy(Object.entries(lights), ([id]) => id)), shared: places.filter(shared_).map(p => p.n).sort((a, b) => a - b) };
   for (const row of file.places) if (row.length > 9 || typeof row[2] !== "number" || Object.keys(row[8] ?? {}).some(k => GOOGLE.includes(k) && k !== "hours")) refuse(`a row of the wrong shape: ${row[1]}`);
   for (const p of places) if (p.hours && !p.hoursBy && !p.checkedOn) refuse(`hours for ${p.name} with nobody to say where they came from`);
   const audit = { built: day, release, ...(hurt && { accepted: { hurt, why: accept } }), sources: Object.fromEntries(Object.entries(sources).map(([k, v]) => [k, { who: v.who, licence: v.licence, read: v.read, sha256: v.sha256 }])),

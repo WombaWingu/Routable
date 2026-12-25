@@ -4,7 +4,7 @@
 // been through, each one a page of its walks and photos; then the photographs, and what you've saved for next.
 // Everything here comes from finished walks and photos you kept. Nothing says what's missing.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { preload } from "react-dom";
 import { Icon } from "./icons";
 import { AreaArt } from "./boston-art";
@@ -79,6 +79,14 @@ function useCity(n) {
   return [City, () => setCity(false)];
 }
 
+/** Whatever goes wrong inside the city costs the city: Me has the map below instead. */
+class CityBoundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFail(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
 /** The map, and the neighborhoods as a row of pictures (the same pages, for anyone who'd rather read than find). settled: an account has answered, or there's none to wait for. */
 export function YourBoston({ completions, walks, photos, settled, onOpenWalk, onFind, children }) {
   const [open, setOpen] = useState(null); // { name, from }
@@ -110,7 +118,7 @@ export function YourBoston({ completions, walks, photos, settled, onOpenWalk, on
       {!completions.length && <button type="button" className="plan-primary" onClick={onFind}>Find a walk</button>}
     </div>
     {City === false ? <YourMap areas={areas} routes={routes} fresh={fresh} onPlayed={() => setFresh(null)} onOpen={openArea}/>
-      : City ? <City {...{ completions, walks, onOpenWalk, onFind }} fresh={arrived} onPlayed={() => setFresh(null)} onFail={noCity}/> : <div className="your-map is-city" aria-busy="true"/>}
+      : City ? <CityBoundary onFail={noCity}><City {...{ completions, walks, onOpenWalk, onFind }} fresh={arrived} onPlayed={() => setFresh(null)} onFail={noCity}/></CityBoundary> : <div className="your-map is-city" aria-busy="true"/>}
     {news && <Said words={news}/>}
     {areas.length > 0 && <div className="hoods">
       <h3 id="hoods-title">Neighborhoods</h3>
