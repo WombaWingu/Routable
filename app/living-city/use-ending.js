@@ -10,6 +10,7 @@ import { keepOnMap, onYourMap } from "../../lib/own-storage.mjs";
 import { DUR } from "../motion";
 import { loadCity } from "./load";
 
+const BEGINS = 1200; // ms: the replay is open by then and the film runs. The ending isn't needed for ten seconds
 /**
  * photos: how many the end shows, which its panel makes room for. dialog: the replay's.
  * Returns { lit: it ends with the lights this time, words: [the line, what it's about], from: when they come (ms), unsettled: its panel is to be drawn once
@@ -21,10 +22,10 @@ export function useEnding({ completion, completions, walks, story, dialog, photo
   useEffect(() => {
     if (!mine) return;
     let here = true;
-    loadCity().then(async kit => { const found = await kit.arriving(completion, completions, walks); if (here) setArrival(found && { kit, found }); }).catch(() => {});
+    const soon = setTimeout(() => loadCity().then(async kit => { const found = await kit.arriving(completion, completions, walks); if (here) setArrival(found && { kit, found }); }).catch(() => {}), BEGINS);
     const watch = new ResizeObserver(() => setSize(`${dialog.current.clientWidth} ${dialog.current.clientHeight}`));
     watch.observe(dialog.current);
-    return () => { here = false; watch.disconnect(); };
+    return () => { here = false; clearTimeout(soon); watch.disconnect(); };
   }, [mine]); // eslint-disable-line react-hooks/exhaustive-deps -- the walk it opened with
   useEffect(() => {
     if (!arrival || !size) return;
