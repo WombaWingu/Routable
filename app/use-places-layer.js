@@ -31,8 +31,8 @@ async function ask(withList = true) {
   } catch { say({ ...shared, asking: "failed" }); } // and they're there without it
 }
 /**
- * What our own list of places answers, once something needs it: { kit: kitFor's (app/list-kit.jsx), or null; asking: null, "loading" or "failed"; retry, due }.
- * due: it's wanted, and isn't here yet.
+ * What our own list of places answers, once something needs it: { kit: kitFor's (app/list-kit.jsx), or null; asking: null, "loading" or "failed"; retry, due, coming }.
+ * due: the code is wanted, and isn't here yet. coming: the code or the list, from the moment it's wanted, before it has even been asked for.
  * withList: false when the code is wanted and the list isn't. A failed try is made again the next time it's needed.
  */
 export function useListKit(needed, withList = true) {
@@ -42,7 +42,7 @@ export function useListKit(needed, withList = true) {
     const soon = setTimeout(ask, 0, withList);
     return () => clearTimeout(soon);
   }, [needed, withList]);
-  return { kit, asking, retry: ask, due: needed && !kit && asking !== "failed" };
+  return { kit, asking, retry: ask, due: needed && !kit && asking !== "failed", coming: needed && asking !== "failed" && (!kit || withList && !kit.list) };
 }
 
 /**
@@ -55,14 +55,14 @@ export function useListKit(needed, withList = true) {
 export function usePlacesLayer({ active, curated, stops, from, ownMap }) {
   const [off, setOff] = useState(kept), [view, setView] = useState(null), look = useCallback(now => setView({ ...now, over: switchBox() }), []);
   const on = active && !off, needed = on || active && stops.some(stop => isOurs(stop.placeId)); // put away, a walk with a place of ours still adds up
-  const { kit, asking, retry } = useListKit(active, needed); // the switch itself is in it: put away, it still has to be there to press
+  const { kit, asking, coming, retry } = useListKit(active, needed); // the switch itself is in it: put away, it still has to be there to press
 
   const places = useMemo(() => active && kit ? kit.places(curated, { ownMap }) : NONE, [active, curated, kit, ownMap]);
   const known = useMemo(() => new Map(places.flatMap(place => place.keys.map(key => [key, place]))), [places]);
   const near = useMemo(() => on && view && kit ? kit.seen(places, view, stops) : NONE, [on, view, kit, places, stops]);
   const list = useMemo(() => on && view && kit ? kit.rows(near, { view, from }) : NONE, [on, view, kit, near, from]);
   const hidden = on && view && kit && !list.length && kit.rows(places, { view }).length > 0; // there are some, only not with a pin from this far out
-  const note = !on || !view ? null : view.zoom < FIRST_LEVEL ? "far" : asking ?? (list.length ? null : hidden ? "far" : "none");
+  const note = !on || !view ? null : view.zoom < FIRST_LEVEL ? "far" : asking ?? (coming ? "loading" : list.length ? null : hidden ? "far" : "none");
   const sees = point => Boolean(view && kit?.rows([{ point }], { view }).length); // whether a point is on the part of the map you can see
 
   const toggle = useCallback(() => setOff(was => {

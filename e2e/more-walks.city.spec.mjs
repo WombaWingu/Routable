@@ -107,6 +107,18 @@ test("a list that takes its time doesn't hold back a walk of our own for long, n
   go();
   await expect(offers(page).first()).toBeVisible();
 });
+test("where nobody has a walk it looks once and then says so: never that, then looking, then that again", async ({ page, context }) => {
+  await context.setGeolocation({ latitude: 42.4473, longitude: -71.2245 }); // Lexington, past every place of ours
+  await serveTown(page, town(CORNER, "Dorchester"));
+  await page.goto("/");
+  await button(page, "See the walks").click();
+  await page.waitForTimeout(1500); // the code is here by now, and the list has yet to be asked for
+  await page.evaluate(() => { window.__line = []; new MutationObserver(() => { const panel = document.querySelector(".start-here"); if (!panel) return; const now = panel.textContent.includes("Looking…") ? "looking" : panel.querySelector(".build-here") ? "none" : null; if (now && window.__line.at(-1) !== now) window.__line.push(now); }).observe(document, { childList: true, subtree: true, characterData: true }); });
+  await button(page, "Near me").click();
+  await expect(page.locator(".build-here").first()).toBeVisible();
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.__line)).toEqual(["looking", "none"]);
+});
 test("no list to be had: what there was without it, and no error", async ({ page }) => {
   await page.route("**/places/boston.json", route => route.abort());
   await nearMe(page);
