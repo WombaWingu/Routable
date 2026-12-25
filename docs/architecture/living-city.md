@@ -69,11 +69,12 @@ Production build in headless Chromium at a quarter of an M5's speed, 390 by 844 
 
 | Visits | 0 | 1 | 12 | 200 |
 |---|---|---|---|---|
-| Me: from the tap to the drawn map, the first time / after that | 502 / 210 ms | 392 / 153 ms | 454 / 203 ms | 488 / 342 ms |
-| Longest task meanwhile | 58 ms | none over 50 | none over 50 | none over 50 |
-| Painted behind the film, after it opened (needed after 10 s at the earliest) | | 5.0 s | 2.7 s | 3.5 s |
-| Frames of the film over 20 ms meanwhile | | none | none | one of 50 ms, in one of two runs |
-| The ending, 211 frames: the longest | | 16.8 ms | 16.8 ms | 16.8 ms |
+| Me: from the tap to the drawn map, the first time / after that | 521 / 217 ms | 386 / 143 ms | 468 / 218 ms | 481 / 346 ms |
+| Painted behind the film, after it opened (needed after 10 s at the earliest) | | 2.5 s | 1.7 s | 2.2 s |
+| The same at full speed | | 0.9 s | 0.6 s | 1.0 s |
+| Longest frame of the film meanwhile, and of the ending (211 frames) | | 16.8 ms | 16.8 ms | 16.8 ms |
+
+No task took 50 ms. With other programs busy on the same machine a run in two dropped a frame or a few (33 to 67 ms); so does today's ending now and then.
 
 Three things made the difference. A browser only notes down what's drawn on a canvas and paints it when the task is over, so each step is a task of its own and the next one's clock knows what it really cost on this phone (`slowly`): a fast one is done in a second, a slow one takes its time. Behind the film that's once after each of its frames, never twice. And each light in the ending is a small canvas of its own that's only moved and faded.
 
