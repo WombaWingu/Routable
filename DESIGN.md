@@ -201,6 +201,21 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   <!-- 2026-12-21: "organize the settings page make it look clean" -->
 - **Settings holds controls and plain facts. If something can't be changed, say what's true in a sentence; never show a dead switch, and never a contact, policy or promise that doesn't exist.**
 
+## Your Boston as lights (`app/living-city/`; only with `NEXT_PUBLIC_LIVING_CITY`, off: the founder still chooses the look)
+
+- **A light doesn't glow, it shows a bit of the city: the roofs, trees or water that are really round the place.** One light is one time you stopped there. Going back adds one beside it, never a larger one.
+  Why: a glow is a pin with a halo, and a growing one is a score. This way no two are alike, and the first walk is already a picture.
+- **Nothing is drawn between two lights.** Not the planned line, not a lit street. The streets are the dark between the roofs.
+  Why: the app doesn't know the way you went, and a line would say it does.
+- **A light stands only where our own list says the place is. Without a position it's named in the list, with the reason; the map says so only when nothing at all has a light.** Past the city line there are specks, the rivers and the towns' names, no invented streets.
+  Why: a light in the wrong place is a false memory, and what we lack isn't news every time you look.
+- **It's night in both themes; in the light one it's an hour earlier.** Warm means a walk, and nothing else on the map is warm. Its colors live in `app/living-city/orbital.js`; what's round it uses the tokens (`--city-…`, and the replay's).
+  Why: light needs the dark, and the replay it follows is already night over the harbor.
+- **The empty city is whole, and says so: "The whole city is here. Each place you stop at gets a light."** Never a share, a count left, "explored" or "unlock".
+- **In Me it's a picture that stands still; the whole of it opens the map.** Every place is also in words, by neighborhood, with how often and when.
+- **At the end of a replay one line says what came:** "Your Boston starts here." · "The South End is on your map." · "More of Back Bay." · "You know this one." · "As far as Long Wharf." · "Marked on your map." Under it, the places and where they are. No other praise.
+- **When it can't be drawn, what was there before is there, without a word.** Only a missing list of places is said, because the city without lights would be a lie.
+
 ## Feed, people and planning together (`app/feed.jsx`, `app/shared-walk.jsx`, `app/person-page.jsx`, `app/walk-talk.jsx`)
 - **Friends and Community are two different pages of one Feed. A friend's card opens with the person (face, name, day); a Community card opens with the place (picture, neighborhood, length) and names the person small, after it.**
   Why: from a friend you want to know who; from the city you want to know where (experience brief, 2026-12-20).

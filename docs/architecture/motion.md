@@ -204,6 +204,26 @@ What it got wrong on the way:
 - **On the drawer's curve the copy was a third of the way before anyone could see it.** On the thread's you see it come off the line.
 - **In development React runs an effect twice,** and the second copy inherited the first one's `visibility: hidden`. What an effect sets by hand, its clean-up takes back.
 
+## Your Boston as lights
+
+Switched off (`NEXT_PUBLIC_LIVING_CITY`; how it's built: [living-city.md](living-city.md)). Three movements, each of the four kinds: the picture in Me opens into the map (*Carry*), a replay's stops become lights (*Keep*), and a neighborhood's first time comes on in Me if no replay has shown it (*Keep*). Otherwise Me stands still.
+
+| Where | What it does |
+|---|---|
+| `makeAtlas` in `app/living-city/atlas.js` | One camera, `{ x, y, m }` in metres and metres to a pixel. A finger, a wheel, keys, buttons and `go` all move it; `put` moves what's painted and the names along. The next plate is painted while the camera is on its way, for where it's going (`aim`), and fades in once it has arrived |
+| `show({ from })` in the same file, `frame()` in `your-city.jsx` | The full view begins as the picture you touched: a copy of its plate on the same spot of the screen, seen through a window of its size. The window opens and the camera sets off, both in `--dur-large` on the drawer's curve. Closed where it opened, it goes back the same way (`--dur-base`); moved about in, it fades, because it wouldn't fit any more |
+| `paintEnding` in `ending.js` | Every frame is a function of the time. Two plates, near and far, and each light twice, are painted while the film plays, 4 ms at a time. Then the browser only moves and fades them. The light seen from further off is there before the near one goes, so nothing dims on the way |
+| `script` in `lib/living-city.mjs` | When what happens: 3.3 s, 2 for a walk you know. However many lights there are, they share one stretch |
+| `useEnding` in `use-ending.js` | Settles at the reflection whether it plays, draws the end's panel once unseen to know the room it takes, and lends the film the ending's camera while the film fades |
+
+What each of these got wrong once:
+
+- **A plate painted for where the camera was** when the list came in the middle of a glide: a strip of bare ground at one side. What's painted is painted for where it's going.
+- **The names went away in the first frame** of the opening and came back half a second later. They're there from the start and travel along.
+- **A stop faded in one place and its light came on in another.** Our own position of a long park can be 900 m from where the film has the stop. The stop goes to its light.
+- **The page jumped as the city came.** It's put in its place in the first frame, while the picture is still only a dark window.
+- **One painting in one go** held the film for up to a tenth of a second. Everything is painted in steps, and a square of houses in several.
+
 ## What people say
 
 In a walk's conversation and in the comments on a shared walk, **what you did yourself moves, and what others do is simply there.** Nobody else's words move what you're reading or the box you write in.
