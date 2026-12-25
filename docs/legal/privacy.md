@@ -52,7 +52,7 @@ A shared walk shows its title, your words, its named stops, about how long it to
 ## Who helps us run it
 
 - **Supabase** stores accounts, walks and uploads, in [region].
-- **Cloudflare** delivers the site. When you open the map of your Boston, your browser asks it for the parts of the drawn city you look at, in squares of a kilometer or two. The map opens on places you've walked to, so those requests show roughly which neighborhoods they're in.
+- **Cloudflare** delivers the site. When you open the map of your Boston, your browser asks it for the parts of the drawn city you look at, in squares of one to four kilometers. The map opens on places you've walked to, so those requests show roughly which neighborhoods they're in. A place you added yourself is looked up by its name: your browser asks for one of 256 lists that hold the names of about 80 places each, so the request doesn't say which.
 - **Google Maps Platform** provides maps, places, photos and directions. It receives your IP address, the area you look at, what you search for, and your position in the cases above, under [Google's Privacy Policy](https://policies.google.com/privacy).
 - **OpenStreetMap and CARTO** provide map pictures if Google's map can't load, and receive your IP address and the area shown.
 

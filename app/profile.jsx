@@ -215,7 +215,7 @@ function Journey({ item: c, walk, place, shared, onOpen, onReplay }) {
 }
 
 export function MePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar, onClose, onSaveProfile, nameLoading, nameError,
-  signedIn = false, settled = true, onExitGuest = null, savingOuting, onOpenWalk, onReplay = null, onSample, onLogPast, sharedAs = null, notice = null, onListToggle = null, onDeleteList = null, keeping = null, photoRemoval = null }) {
+  signedIn = false, settled = true, onExitGuest = null, savingOuting, onOpenWalk, onReplay = null, onSample, onLogPast, sharedAs = null, notice = null, onListToggle = null, onDeleteList = null, onChange, keeping = null, photoRemoval = null }) {
   const [editing, setEditing] = useState(false);
   const [everything, setEverything] = useState(false);
   const kept = usePhotos(); // finds and photos
@@ -245,7 +245,7 @@ export function MePage({ profile, walks, avatarPath, avatarUrl, canUploadAvatar,
         {editing && <EditProfile {...{ profile, avatarPath, avatarUrl, canUploadAvatar, onSaveProfile }} nameRequired={signedIn} onDone={() => setEditing(false)}/>}
         {nameLoading && <p role="status">Loading your display name…</p>}
         {nameError && <p className="editor-error" role="alert">{nameError}</p>}
-        <YourBoston completions={completions} walks={walks} photos={photos} settled={settled} onOpenWalk={onOpenWalk} onFind={onClose}>
+        <YourBoston completions={completions} walks={walks} photos={photos} settled={settled} onOpenWalk={onOpenWalk} onFind={onClose} onChange={onChange}>
           {completions.length > 0 && <Months completions={completions}/>}
         </YourBoston>
         {onExitGuest && <div className="me-guest">

@@ -4,10 +4,10 @@
 // ms at a time; then the browser only moves and fades it.
 
 import { arrivalWords, clamp, onMap, ORIGIN, resting, script } from "../../lib/living-city.mjs";
-import { loadOpenPlaces } from "../../lib/open-places.mjs";
 import { bounds, projector } from "../../lib/replay.mjs";
 import { arrivalOf, placesVisited } from "../../lib/visits.mjs";
 import { DUR } from "../motion";
+import { knownPlaces } from "./known";
 import { between, boxOf, cityOf, lights, namesOn, reachOf, sized } from "./orbital";
 import { levelOf, slowly, theTown } from "./town";
 
@@ -19,7 +19,7 @@ const part = (t, [from, to]) => clamp((t - from) / (to - from));
  * there were, and both, with `at`. area: the one neighborhood that's new with it, or null. Null when none of its stops has a light: then there's nothing to end with. Rejects without our list.
  */
 export async function arriving(completion, completions, walks) {
-  const list = await loadOpenPlaces(); // the one request the whole page shares
+  const list = await knownPlaces(completions.some(item => item.id === completion.id) ? completions : [completion, ...completions], walks); // our list is the one request the whole page shares
   const { kind, places, fresh, time } = arrivalOf(completion, completions, walks, list), words = arrivalWords({ kind, places: onMap(places), fresh, time }, completion.walked?.at(-1)?.name ?? "");
   if (!words) return null;
   const at = item => String(item.endedAt ?? item.completedAt), earlier = completions.filter(item => item.id !== completion.id && (at(item) < at(completion) || at(item) === at(completion) && item.id < completion.id)); // the order lib/visits.mjs goes by

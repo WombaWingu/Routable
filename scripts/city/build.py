@@ -1,18 +1,18 @@
-"""Boston's public-domain layers -> public/city, the drawing under the lights in Your Boston (docs/architecture/living-city.md):
-middle.json and outer.json, its water, parks and streets; and every roof of the city and of ten towns round it, in squares, in three levels of
-detail. The same input gives the same files.
+"""Boston's public-domain layers, and the state's public records past the city line -> public/city, the drawing under the lights in Your Boston
+(docs/architecture/living-city.md): middle.json, the water, parks and streets of the middle of town; the ground round it and every roof, of the city and of ten
+towns, in squares, the roofs in three levels of detail. The same input gives the same files.
 
   python -I scripts/city/build.py <raw folder> [--check]      (pip install duckdb; the raw folder is scripts/places/fetch.py's)
 
 --check writes nothing and fails if the files in the repository aren't the ones this input gives. No network. It reads only layers that
-sources.json beside them lists as public domain, with the checksum it says; what it read and what came out is in scripts/city/sources.json.
+sources.json beside them lists as public domain or public record, with the checksum it says; what it read and what came out is in scripts/city/sources.json.
 
 Everything is in metres round ORIGIN (x east, y south: projector() in lib/replay.mjs), simplified, rounded to STEP metres and written as
-text, each point as the way from the one before it (readLines in app/living-city/town.js). middle.json has every line that touches MIDDLE and
-is whole by itself there; outer.json has the rest, for whoever looks further out. The roofs lie in <checksum>/<level>/<i>_<j>.json, so a phone may
-keep a square for good: another build has other names (readRoofs in town.js, public/_headers).
+text, each point as the way from the one before it (readLines in app/living-city/town.js). middle.json has what lies in MIDDLE, cut at its edge, and all of
+the sea; the squares have the rest. They lie in <checksum>/<level>/<i>_<j>.json, so a phone may keep one for good: another build has other names (readRoofs in
+town.js, public/_headers).
 """
-import collections, gzip, hashlib, json, math, pathlib, re, shutil, sys, tempfile, zipfile
+import collections, gzip, hashlib, json, math, pathlib, sys, tempfile, zipfile
 import duckdb
 
 RAW, CHECK = pathlib.Path(sys.argv[1]), "--check" in sys.argv
@@ -21,8 +21,10 @@ RECORD = pathlib.Path(__file__).resolve().parent / "sources.json"
 LAYERS = ["outline", "water", "neighborhoods", "open-space", "streets"]
 ORIGIN = (42.3550, -71.0700)
 STEP = 2  # metres: half a pixel at the closest the map goes
-MIDDLE = (-4100, -3700, 4700, 4300)  # x0 y0 x1 y1 in metres: Fenway to the harbor, Charlestown to Roxbury
-FRAME = "ST_MakeEnvelope(-11500, -9600, 9800, 15600)"  # past Davis Square, Revere Beach and Hyde Park: every place on our list lies in it (EDGE in lib/living-city.mjs)
+SQUARE = 4000  # metres: how much ground a phone fetches at a time
+MIDDLE = (-4000, -4000, 4000, 4000)  # four of those, x0 y0 x1 y1, that come as one file: Central Square to the airport, Charlestown to Roxbury
+EDGES = (-11500, -9600, 9800, 15600)
+FRAME = f"ST_MakeEnvelope{EDGES}"  # past Davis Square, Revere Beach and Hyde Park: every place on our list lies in it (EDGE in lib/living-city.mjs)
 RAD = math.pi / 180
 KY = 6371000 * RAD
 KX = KY * math.cos(ORIGIN[0] * RAD)
@@ -97,33 +99,25 @@ def write(lines):
     return "".join(out)
 
 
-def middle(line):
-    """Whether any of a line can be seen in the middle: its box touches it."""
-    xs, ys = [x for x, _ in line], [y for _, y in line]
-    return max(xs) >= MIDDLE[0] and min(xs) <= MIDDLE[2] and max(ys) >= MIDDLE[1] and min(ys) <= MIDDLE[3]
-
-
-def soft(line, ring=False):
-    """A line drawn by hand, with its corners cut three times over: a shore has none."""
-    for _ in range(3):
-        cut = [(ax * k + bx * (1 - k), ay * k + by * (1 - k)) for (ax, ay), (bx, by) in zip(line, line[1:] + (line[:1] if ring else [])) for k in (.75, .25)]
-        line = cut if ring else [line[0], *cut, line[-1]]
-    return line
-
-
 def polygon(ring):
     return "ST_GeomFromText('POLYGON((" + ", ".join(f"{x} {y}" for x, y in [*ring, ring[0]]) + "))')"
 
 
-def river(wide, line):
-    """The ground a river takes: `wide` metres across where it begins, a third of that where we stop."""
-    line = soft(line)
-    discs = [f"ST_Buffer(ST_Point({x}, {y}), {wide / 2 * (1 - .67 * i / len(line))})" for i, (x, y) in enumerate(line)]
-    return [f"ST_ConvexHull(ST_Union({a}, {b}))" for a, b in zip(discs, discs[1:])]
+PLAN = "ST_MakeValid(ST_Affine(ST_Force2D({}), %r, 0, 0, %r, %r, %r))" % (KX, -KY, -KX * ORIGIN[1], KY * ORIGIN[0])
+STATE_PLANE = PLAN.format("ST_Transform(geom, 'EPSG:26986', 'EPSG:4326', always_xy := true)")
+NEAR = "ST_Intersects(geom, ST_MakeEnvelope(224000, 882000, 248000, 910000))"  # the frame and a little more, in the state's own metres
+unpacked = tempfile.TemporaryDirectory()
 
 
-# ---- water: the harbor, the rivers and the ponds; wetlands are land here. What isn't water and isn't Boston is the land past the city line.
-# Past that line the city's layer only closes some of its water off, with straight lines up to 2.8 km long. That isn't a shore, so it's taken out (points in metres):
+def shapes(file, name):
+    """The one file of that name in a zip, unpacked: the database reads no zips."""
+    with zipfile.ZipFile(source(file)) as packed:
+        packed.extractall(pathlib.Path(unpacked.name) / file)
+    return next((pathlib.Path(unpacked.name) / file).glob(name))
+
+
+# ---- water: the harbor, the rivers and the ponds; wetlands are land here. By the city as far as it goes, and past that by the state, tidal flats included.
+# Past its line the city's layer only closes some of its water off, with straight lines up to 2.8 km long. That isn't a shore, so it's taken out (points in metres):
 CLOSED_OFF = [
     [(-357, -3973), (-558, -4516), (-1775, -4828), (-2570, -5968), (-2754, -6717), (-572, -4930), (-292, -7362), (-36, -7064), (-95, -4681), (-182, -4191)],  # the Mystic above Assembly Row, and the Malden
     [(1262, -3850), (1678, -4381), (1796, -4167), (1368, -3776)],  # Island End River
@@ -131,86 +125,67 @@ CLOSED_OFF = [
     [(7710, -1773), (8119, -2071), (8315, -1308), (8200, -1160), (8170, -1420), (8060, -1620), (7900, -1740)],  # the corner of Winthrop's basin
     [(7214, 13280), (7000, 15700), (9900, 15700), (9900, 13300), (9200, 13480), (8500, 13600), (7900, 13560), (7480, 13420)],  # the bay at Weymouth
 ]
-# Three rivers go on for a little, drawn by hand: how wide, and the middle of the water. (RIVERS in lib/boston-shape.mjs is for a small map: its Mystic runs through Assembly Row.)
-GO_ON = [
-    (180, [(-265, -4080), (-450, -4560), (-760, -4850), (-1200, -4950), (-1650, -5110), (-2030, -5390), (-2300, -5720), (-2520, -6120)]),  # the Mystic, to Medford
-    (100, [(-8860, -495), (-9250, -720), (-9560, -1020)]),  # the Charles, to Watertown Square
-    (120, [(4306, -4450), (4470, -4720), (4700, -4960), (4960, -5120)]),  # Chelsea Creek
-]
-# The city's sea ends at Winthrop. Off Revere Beach it's ours, drawn by hand for the map in Me.
-drawn = json.loads(re.sub(r",\s*]$", "]", re.sub(r"//.*", "", re.search(r"export const OCEAN = (\[.*?\n\]);", (APP / "lib/boston-shape.mjs").read_text(), re.S)[1])))
-read["lib/boston-shape.mjs"] = {"who": "ontheway, drawn by hand", "what": "OCEAN, the sea off Winthrop and Revere Beach", "sha256": digest(json.dumps(drawn).encode())}
-ours = [polygon(soft([((lng - ORIGIN[1]) * KX, (ORIGIN[0] - lat) * KY) for lat, lng in drawn], ring=True)), *(piece for one in GO_ON for piece in river(*one))]
+db.execute("CREATE TABLE land AS SELECT ST_MakeValid(ST_SimplifyPreserveTopology(ST_Union_Agg(g), 6)) AS g FROM outline")
 db.execute(f"CREATE TABLE closed_off AS SELECT ST_Union_Agg(ST_Buffer(g, 3)) AS g FROM (SELECT unnest([{', '.join(map(polygon, CLOSED_OFF))}]) AS g)")
-db.execute(f"""CREATE TABLE sea AS SELECT ST_Intersection(ST_Buffer(ST_Union_Agg(ST_Buffer(g, 4)), -4), {FRAME}) AS g FROM (
-  SELECT ST_Difference(water.g, closed_off.g) AS g FROM water, closed_off WHERE "TYPE" IN ('Shoreline', 'Stream polygon', 'Pond or Lake') AND ST_Area(water.g) > 1500 UNION ALL SELECT unnest([{', '.join(ours)}]))""")
+# The state's shore is coarser than the city's: it stops 45 m short of Boston's own land, and the city's water, which is there, closes the gap.
+db.execute(f"""CREATE TABLE theirs AS SELECT ST_Difference(ST_Intersection(ST_Union_Agg(ST_Buffer(w.g, 0)), {FRAME}), (SELECT ST_Buffer(g, 45) FROM land)) AS g
+  FROM (SELECT POLY_CODE, {STATE_PLANE} AS g FROM ST_Read('{shapes('state-water.zip', 'HYDRO25K_POLY.shp')}') WHERE geom IS NOT NULL AND {NEAR}) w WHERE POLY_CODE IN (1, 6, 7, 8) AND ST_Area(w.g) > 1500""")
+db.execute(f"""CREATE TABLE sea AS SELECT ST_Intersection(ST_Buffer(ST_Union_Agg(ST_Buffer(g, 6)), -6), {FRAME}) AS g FROM (
+  SELECT ST_Difference(water.g, closed_off.g) AS g FROM water, closed_off WHERE "TYPE" IN ('Shoreline', 'Stream polygon', 'Pond or Lake') AND ST_Area(water.g) > 1500 UNION ALL SELECT g FROM theirs)""")
 water = rings("SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(g, 5)) FROM sea", 1500)
 
-# Past the city line no water may be only closed off: two long straight lines with a sharp corner between them, away from the city's own shore.
-db.execute("CREATE TABLE land AS SELECT ST_MakeValid(ST_SimplifyPreserveTopology(ST_Union_Agg(g), 6)) AS g FROM outline")
+# No water may be only closed off: two long straight lines with a sharp corner between them, away from the city's own shore and the state's, or from where the drawing ends.
 for ring in water:
     for (ax, ay), (bx, by), (cx, cy) in zip(ring[-1:] + ring[:-1], ring, ring[1:] + ring[:1]):
         turn = abs((math.degrees(math.atan2(cy - by, cx - bx) - math.atan2(by - ay, bx - ax)) + 540) % 360 - 180)
-        if bx < 9600 and min(math.hypot(bx - ax, by - ay), math.hypot(cx - bx, cy - by)) > 200 and turn > 60:
-            assert db.execute("SELECT ST_Distance(ST_Boundary(g), ST_Point(?, ?)) < 60 FROM land", [bx, by]).fetchone()[0], f"no shore: the corner at {bx:.0f}, {by:.0f}. CLOSED_OFF takes such shapes out"
+        if min(math.hypot(bx - ax, by - ay), math.hypot(cx - bx, cy - by)) > 200 and turn > 60 and min(abs(bx - EDGES[0]), abs(bx - EDGES[2]), abs(by - EDGES[1]), abs(by - EDGES[3])) > 20:
+            assert db.execute("SELECT least(ST_Distance(ST_Boundary(land.g), ST_Point(?, ?)), ST_Distance(ST_Boundary(theirs.g), ST_Point(?, ?))) < 60 FROM land, theirs", [bx, by, bx, by]).fetchone()[0], f"no shore: the corner at {bx:.0f}, {by:.0f}. CLOSED_OFF takes such shapes out"
 
-# ---- parks, squares, burying grounds and wild places, joined so no fence between two of them shows
-db.execute(f"""CREATE TABLE green AS SELECT ST_Intersection(ST_Union_Agg(ST_Buffer(g, 1)), {FRAME}) AS g FROM open_space
-  WHERE ACRES > .12 AND TypeLong NOT IN ('Vacant Land', 'Community Gardens') AND SITE_NAME NOT ILIKE '%harborwalk%' AND SITE_NAME NOT ILIKE '%plaza%'""")
-parks = rings("SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(g, 4)) FROM green", 700, holes=False)
+# ---- parks, squares, burying grounds and wild places, joined so no fence between two of them shows. In Boston by the city, round it by the state
+db.execute(f"""CREATE TABLE green AS SELECT ST_Intersection(ST_Union_Agg(ST_Buffer(g, 1)), {FRAME}) AS g FROM (
+  SELECT g FROM open_space WHERE ACRES > .12 AND TypeLong NOT IN ('Vacant Land', 'Community Gardens') AND SITE_NAME NOT ILIKE '%harborwalk%' AND SITE_NAME NOT ILIKE '%plaza%' UNION ALL
+  SELECT ST_Difference(s.g, land.g) FROM (SELECT TOWN_ID, PRIM_PURP, SITE_NAME, {STATE_PLANE} AS g FROM ST_Read('{shapes('state-parks.zip', 'OPENSPACE_POLY.shp')}') WHERE geom IS NOT NULL AND {NEAR}) s, land
+  WHERE TOWN_ID <> 35 AND PRIM_PURP <> 'U' AND SITE_NAME NOT ILIKE '%community garden%' AND ST_Area(s.g) > 500)""")  # U: under water
+parks = "SELECT unnest(ST_Dump(ST_SimplifyPreserveTopology(g, 4))).geom AS g FROM green"
 
-# ---- streets. What a neighborhood's houses are like goes with the street, by where its middle is.
-STYLE = {  # letter: how its houses stand (STANDS in app/living-city/town.js)
-    "Back Bay": "b", "Beacon Hill": "h", "Bay Village": "h", "North End": "n", "South End": "s", "Charlestown": "c", "South Boston": "c", "East Boston": "c",
-    "Downtown": "d", "Chinatown": "d", "Leather District": "d", "West End": "d", "South Boston Waterfront": "w", "Fenway": "f", "Longwood": "f", "Mission Hill": "t",
-}
-# H a highway (no houses on it), M a main street, L a street, S an alley or a path
-KIND = "CASE WHEN trim(cfcc) IN ('A15', 'A30') THEN 'H' WHEN trim(cfcc) IN ('A21', 'A25', 'A31', 'A35') THEN 'M' WHEN trim(cfcc) IN ('A73', 'A70', 'A71', 'A72') THEN 'S' ELSE 'L' END"
-db.execute(f"""CREATE TABLE ways AS SELECT s.g, coalesce(st_name, '') || ' ' || coalesce(st_type, '') AS name, {KIND} AS kind, coalesce(n.name, '') AS hood
-  FROM streets s LEFT JOIN neighborhoods n ON ST_Contains(n.g, ST_LineInterpolatePoint(s.g, .5))
-  WHERE f_zlev >= 0 AND t_zlev >= 0 AND trim(cfcc) NOT IN ('A63', 'A74', 'A75', '')""")  # no tunnels, ramps or driveways
-streets = {}
-for kind, hood, text in db.execute("""SELECT kind, hood, ST_AsGeoJSON(ST_SimplifyPreserveTopology(d.geom, 2.5)) FROM (
-    SELECT kind, hood, name, unnest(ST_Dump(ST_LineMerge(ST_Collect(list(g ORDER BY ST_XMin(g), ST_YMin(g)))))) AS d FROM ways GROUP BY kind, hood, name)
-    WHERE ST_Length(d.geom) > 12 ORDER BY kind, hood, ST_XMin(d.geom), ST_YMin(d.geom)""").fetchall():
-    streets.setdefault((STYLE.get(hood, "t"), kind), []).append(json.loads(text)["coordinates"])
+# ---- streets: H a highway, M a main street, L any other. The city's alleys and paths aren't drawn, nor tunnels, ramps and driveways. Round it by the state: all of
+# them in the towns whose houses we have, and further out only the main ones, so the city goes on into the dark and doesn't stop at a line. The state's classes 2 to 4
+# are as large a part of its streets inside Boston as the city's own main streets are (a third).
+db.execute(f"""CREATE TABLE ways AS SELECT g, coalesce(st_name, '') || ' ' || coalesce(st_type, '') AS name, 'BOSTON' AS town, CASE WHEN trim(cfcc) IN ('A15', 'A30') THEN 'H' WHEN trim(cfcc) IN ('A21', 'A25', 'A31', 'A35') THEN 'M' ELSE 'L' END AS kind
+  FROM streets WHERE f_zlev >= 0 AND t_zlev >= 0 AND trim(cfcc) NOT IN ('A63', 'A70', 'A71', 'A72', 'A73', 'A74', 'A75', '') UNION ALL
+  SELECT ST_Intersection(g, {FRAME}), coalesce(STREET_NAM, ''), MGIS_TOWN, CASE WHEN CLASS = 1 THEN 'H' WHEN CLASS < 5 THEN 'M' ELSE 'L' END
+  FROM (SELECT CLASS, RDTYPE, STREET_NAM, MGIS_TOWN, {STATE_PLANE} AS g FROM ST_Read('{shapes('state-streets.zip', 'EOTROADS_ARC.shp')}') WHERE geom IS NOT NULL AND {NEAR})
+  WHERE MGIS_TOWN <> 'BOSTON' AND RDTYPE < 7 AND (CLASS < 5 OR MGIS_TOWN IN ({', '.join(repr(town.upper()) for town in TOWNS.values())})) AND ST_Intersects(g, {FRAME})""")
+db.execute("""CREATE TABLE lines AS SELECT kind, ST_SimplifyPreserveTopology(d.geom, 2.5) AS g FROM (
+    SELECT kind, town, name, unnest(ST_Dump(ST_LineMerge(ST_Collect(list(g ORDER BY ST_XMin(g), ST_YMin(g)))))) AS d FROM ways WHERE NOT ST_IsEmpty(g) GROUP BY kind, town, name) WHERE ST_Length(d.geom) > 12""")
 
-# The city's data ends at the city line, so its bridges end in the middle of the river. They're straight: carried on to the other bank.
-db.execute("CREATE TABLE ends (style VARCHAR, kind VARCHAR, x DOUBLE, y DOUBLE, dx DOUBLE, dy DOUBLE)")
-tips = {}
-for (style, kind), lines in streets.items():
-    for line in lines:
-        for (x, y), (bx, by) in ((line[0], line[1]), (line[-1], line[-2])):
-            tips.setdefault((round(x), round(y)), []).append((style, kind, x, y, bx, by))
-for alone in tips.values():
-    if len(alone) == 1:
-        style, kind, x, y, bx, by = alone[0]
-        long = math.hypot(x - bx, y - by) or 1
-        db.execute("INSERT INTO ends VALUES (?, ?, ?, ?, ?, ?)", [style, kind, x, y, (x - bx) / long, (y - by) / long])
-bridges = 0
-for style, kind, x, y, text in db.execute("""SELECT style, kind, x, y, ST_AsGeoJSON(ST_Intersection(sea.g, ST_MakeLine(ST_Point(x, y), ST_Point(x + dx * 700, y + dy * 700))))
-    FROM ends, sea WHERE kind IN ('H', 'M') AND ST_Contains(sea.g, ST_Point(x, y)) ORDER BY x, y""").fetchall():
-    shape = json.loads(text)
-    pieces = [shape["coordinates"]] if shape["type"] == "LineString" else shape["coordinates"]
-    end = next((far for near, far in ((piece[0], piece[-1]) for piece in pieces) if math.hypot(near[0] - x, near[1] - y) < 1), None)
-    if end and math.hypot(end[0] - x, end[1] - y) < 690:
-        streets[style, kind].append([[x, y], [end[0] + (end[0] - x) * .04, end[1] + (end[1] - y) * .04]])
-        bridges += 1
+# ---- the ground, cut into the middle and the squares round it. A pond is whole in each square it touches: cut, its shore would run along the square's edge
+box = lambda x0, y0, x1, y1: f"ST_MakeEnvelope({x0}, {y0}, {x1}, {y1})"
+grounds = {None: MIDDLE, **{(i, j): (i * SQUARE, j * SQUARE, (i + 1) * SQUARE, (j + 1) * SQUARE) for j in range(math.floor(EDGES[1] / SQUARE), math.ceil(EDGES[3] / SQUARE)) for i in range(math.floor(EDGES[0] / SQUARE), math.ceil(EDGES[2] / SQUARE))
+    if not (MIDDLE[0] <= i * SQUARE < MIDDLE[2] and MIDDLE[1] <= j * SQUARE < MIDDLE[3])}}
+db.execute(f"CREATE TABLE ponds AS SELECT g, ST_Intersects(g, {box(*MIDDLE)}) OR ST_Area(g) > 4e6 AS near FROM (SELECT unnest(ST_Dump(ST_SimplifyPreserveTopology(g, 5))).geom AS g FROM sea)")  # what's in the middle, and the sea itself, comes with it
+
+
+def ground(at, within):
+    """What lies in one of them: { water, parks, streets: { H, M, L } }, each as text."""
+    here = box(*within)
+    wet = rings(f"SELECT ST_AsGeoJSON(g) FROM ponds WHERE {'near' if at is None else f'NOT near AND ST_Intersects(g, {here})'}", 1500)
+    ways = {}
+    for kind, text in db.execute(f"SELECT kind, ST_AsGeoJSON(ST_Intersection(g, {here})) FROM lines WHERE ST_Intersects(g, {here}) ORDER BY kind, ST_XMin(g), ST_YMin(g), ST_Length(g)").fetchall():
+        shape = json.loads(text)
+        ways.setdefault(kind, []).extend([shape["coordinates"]] if shape["type"] == "LineString" else [part["coordinates"] for part in shape["geometries"] if part["type"] == "LineString"] if "geometries" in shape else shape["coordinates"] if shape["type"] == "MultiLineString" else [])
+    text = {"water": write(wet), "parks": write(rings(f"SELECT ST_AsGeoJSON(ST_Intersection(g, {here})) FROM ({parks}) WHERE ST_Intersects(g, {here})", 700, holes=False)), "streets": {kind: write(some) for kind, some in sorted(ways.items())}}
+    return {key: value for key, value in text.items() if value}
+
+
+ground_of = {at: ground(at, within) for at, within in grounds.items()}
 
 # ---- roofs: every house of the city, from its planning department, with its height; and of ten towns round it, from the state, which has none
-with tempfile.TemporaryDirectory() as folder:
-    def shapes(file, ending):
-        """The one file with that ending in a zip, unpacked: the database reads no zips."""
-        with zipfile.ZipFile(source(file)) as packed:
-            packed.extractall(pathlib.Path(folder) / file)
-        return next((pathlib.Path(folder) / file).glob(f"*{ending}"))
-
-    plan = "ST_MakeValid(ST_Affine(ST_Force2D({}), %r, 0, 0, %r, %r, %r))" % (KX, -KY, -KX * ORIGIN[1], KY * ORIGIN[0])
-    db.execute(f"""CREATE TABLE roofs AS SELECT 'city' AS who, OGC_FID::BIGINT AS id, IEL_TYPE AS type, BLDG_HGT_2010 * .3048 AS h, {plan.format('geom')} AS g FROM ST_Read('{shapes('buildings.zip', '.geojson')}')
-      WHERE geom IS NOT NULL AND coalesce(IEL_TYPE, 'BLDG') NOT IN ('FOUNDATION', 'CONSTRUCT', 'RUIN', 'MOBILE', 'OVHD-WALKWAY')""")
-    for number in TOWNS:
-        db.execute(f"""INSERT INTO roofs SELECT 'town', {number} * 1000000 + OGC_FID, 'BLDG', NULL, {plan.format("ST_Transform(geom, 'EPSG:26986', 'EPSG:4326', always_xy := true)")}
-          FROM ST_Read('{shapes(f'towns-{number}.zip', '.shp')}') WHERE geom IS NOT NULL AND TOWN_ID <> 35""")
+db.execute(f"""CREATE TABLE roofs AS SELECT 'city' AS who, OGC_FID::BIGINT AS id, IEL_TYPE AS type, BLDG_HGT_2010 * .3048 AS h, {PLAN.format('geom')} AS g FROM ST_Read('{shapes('buildings.zip', '*.geojson')}')
+  WHERE geom IS NOT NULL AND coalesce(IEL_TYPE, 'BLDG') NOT IN ('FOUNDATION', 'CONSTRUCT', 'RUIN', 'MOBILE', 'OVHD-WALKWAY')""")
+for number in TOWNS:
+    db.execute(f"""INSERT INTO roofs SELECT 'town', {number} * 1000000 + OGC_FID, 'BLDG', NULL, {STATE_PLANE} FROM ST_Read('{shapes(f'towns-{number}.zip', '*.shp')}') WHERE geom IS NOT NULL AND TOWN_ID <> 35""")
+unpacked.cleanup()
 db.execute(f"""CREATE TABLE houses AS SELECT who, id, type, h, g, ST_Area(g) AS a, ST_X(ST_Centroid(g)) AS x, ST_Y(ST_Centroid(g)) AS y FROM roofs WHERE ST_Area(g) >= 14;
   DELETE FROM houses WHERE NOT ST_Contains({FRAME}, ST_Point(x, y));
   ALTER TABLE houses ADD COLUMN i INT; ALTER TABLE houses ADD COLUMN j INT; UPDATE houses SET i = floor(x / 1000), j = floor(y / 1000)""")
@@ -278,46 +253,41 @@ roofs = {
 }
 
 # ---- the files
-def part(here):
-    some = lambda lines: write([line for line in lines if middle(line) == here])
-    ways = {f"{style}{kind}": some(lines) for (style, kind), lines in sorted(streets.items())}
-    return {"v": 2, "origin": ORIGIN, "step": STEP, "box": MIDDLE, **({"water": write(water)} if here else {}), "parks": some(parks), "streets": {key: text for key, text in ways.items() if text}}
+def folder(files):
+    """{ <level>/<square>.json: what's in it } -> the folder they go in, named by all of it: the ground and the roofs have one each, so a new one of these leaves the other where a phone has it."""
+    mark = hashlib.sha256()
+    for name, body in sorted(files.items()):
+        mark.update(name.encode() + b"\0" + body + b"\0")
+    return mark.hexdigest()
 
 
-tiles = {f"{level}/{i}_{j}.json": json.dumps({"roofs": text}, separators=(",", ":")).encode() for level, found in roofs.items() for (i, j), text in found["of"].items()}
-mark = hashlib.sha256()
-for name, body in sorted(tiles.items()):
-    mark.update(name.encode() + b"\0" + body + b"\0")
-mark = mark.hexdigest()
-made = {"middle.json": {**part(True), "roofs": {"at": mark[:10], **{level: {"size": found["size"], "step": found["step"], "of": " ".join(f"{i},{j}" for i, j in found["of"])} for level, found in roofs.items()}}}, "outer.json": part(False)}
-points = lambda lines: sum(map(len, lines))
-print(f"{bridges} bridges carried on to the other bank · water {len(water)} rings, {points(water)} points · parks {len(parks)}, {points(parks)} · "
-      f"streets {sum(map(len, streets.values()))}, {sum(map(points, streets.values()))} · houses {db.execute('SELECT count(*) FROM houses').fetchone()[0]}")
-record = {"made with": "scripts/city/build.py", "from": read, "files": {}, "roofs": {"at": mark[:10], "sha256": mark, "files": len(tiles), "bytes": sum(map(len, tiles.values()))}}
-CITY = APP / "public/city"
-for name, city in made.items():
-    body = json.dumps(city, separators=(",", ":")).encode()
-    record["files"][name] = {"sha256": digest(body), "bytes": len(body)}
-    print(f"{name}: {len(body) / 1000:.0f} KB, {len(gzip.compress(body, 9, mtime=0)) / 1000:.1f} KB gzipped")
-    if CHECK:
-        assert (CITY / name).read_bytes() == body, f"public/city/{name} isn't what this input gives"
-    else:
-        CITY.mkdir(exist_ok=True)
-        (CITY / name).write_bytes(body)
-for level in roofs:
-    sizes = sorted(len(gzip.compress(body, 9, mtime=0)) for name, body in tiles.items() if name.startswith(level))
+packed = lambda what: json.dumps(what, separators=(",", ":")).encode()
+tiles = {"roofs": {f"{level}/{i}_{j}.json": packed({"roofs": text}) for level, found in roofs.items() for (i, j), text in found["of"].items()},
+    "ground": {f"ground/{at[0]}_{at[1]}.json": packed(text) for at, text in ground_of.items() if at and text}}
+marks = {part: folder(files) for part, files in tiles.items()}
+middle = packed({"v": 3, "origin": ORIGIN, "step": STEP, "box": MIDDLE, **ground_of[None], "ground": {"at": marks["ground"][:10], "size": SQUARE, "of": " ".join(f"{at[0]},{at[1]}" for at, text in ground_of.items() if at and text)},
+    "roofs": {"at": marks["roofs"][:10], **{level: {"size": found["size"], "step": found["step"], "of": " ".join(f"{i},{j}" for i, j in found["of"])} for level, found in roofs.items()}}})
+record = {"made with": "scripts/city/build.py", "from": read, "files": {"middle.json": {"sha256": digest(middle), "bytes": len(middle)}}, **{part: {"at": marks[part][:10], "sha256": marks[part], "files": len(files), "bytes": sum(map(len, files.values()))} for part, files in tiles.items()}}
+small = lambda body: len(gzip.compress(body, 9, mtime=0))
+print(f"water {len(water)} rings, {sum(map(len, water))} points · streets {db.execute('SELECT count(*) FROM lines').fetchone()[0]} · houses {db.execute('SELECT count(*) FROM houses').fetchone()[0]} · middle.json {len(middle) / 1000:.0f} KB, {small(middle) / 1000:.1f} gzipped")
+for level in ["ground", *roofs]:
+    sizes = sorted(small(body) for files in tiles.values() for name, body in files.items() if name.startswith(level))
     print(f"{level}: {len(sizes)} squares, {sum(sizes) / 1000:.0f} KB gzipped, half of them under {sizes[len(sizes) // 2] / 1000:.1f} KB, the largest {sizes[-1] / 1000:.1f}")
+
+CITY = APP / "public/city"
+wanted = {"middle.json": middle, **{f"{marks[part][:10]}/{name}": body for part, files in tiles.items() for name, body in files.items()}}
+there = {str(path.relative_to(CITY)): path for path in CITY.rglob("*") if path.is_file() and path.name != ".DS_Store"}
 if CHECK:
-    assert {str(path.relative_to(CITY / mark[:10])): path.read_bytes() for path in (CITY / mark[:10]).rglob("*.json")} == tiles, "the roofs aren't the ones this input gives"
-else:
-    for old in CITY.iterdir():
-        if old.is_dir():
-            shutil.rmtree(old)
-    for name, body in tiles.items():
-        (CITY / mark[:10] / name).parent.mkdir(parents=True, exist_ok=True)
-        (CITY / mark[:10] / name).write_bytes(body)
-if CHECK:
+    assert set(there) == set(wanted) and all(there[name].read_bytes() == body for name, body in wanted.items()), "public/city isn't what this input gives"
     assert json.loads(RECORD.read_text()) == record, "scripts/city/sources.json isn't this input's"
     print("the same files")
 else:
+    for name in set(there) - set(wanted):
+        there[name].unlink()
+    for path in sorted((path for path in CITY.rglob("*") if path.is_dir()), reverse=True):
+        if not any(path.iterdir()):
+            path.rmdir()
+    for name, body in wanted.items():
+        (CITY / name).parent.mkdir(parents=True, exist_ok=True)
+        (CITY / name).write_bytes(body)
     RECORD.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n")

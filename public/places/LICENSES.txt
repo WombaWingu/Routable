@@ -16,8 +16,13 @@ together in December 2026 from:
   Facts only (address, hours, admission, closures), read on the places' own
   pages, the Boston Public Library's and the National Park Service's.
 
+The folder names/ has the names of 20,000 more places round Boston and about where
+they are, from the same release of Overture's places, so that a place somebody
+adds by its name finds its light on their map.
+
 CHANGED BY ONTHEWAY. This isn't the data as Overture or Foursquare publish it.
-We picked a small part of it, compared each place with the city's records,
+We picked a small part of it, shortened the names in names/ and left out those
+that many places go by; for the list we compared each place with the city's records,
 corrected names, positions and kinds, and added hours, closures and how sure we
 are of each. Mistakes in the list are ours, not theirs.
 

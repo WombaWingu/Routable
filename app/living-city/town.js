@@ -1,6 +1,6 @@
-// Boston out of public/city (scripts/city/build.py), in metres round the drawing's middle (x east, y south): its shore, parks and streets, and
-// every roof of it and of ten towns round it, with its height. All of that is the city's and the state's own. Only the trees are ours: set in the
-// real parks by a rule, the same ones each time.
+// Boston and the towns round it out of public/city (scripts/city/build.py), in metres round the drawing's middle (x east, y south): the shore, parks and
+// streets, and every roof of it and of ten towns, with its height. The middle of town comes as one file, all the rest by the square. All of that is the city's
+// and the state's own. Only the trees are ours: set in the real parks by a rule, the same ones each time.
 
 const LETTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_", VALUE = new Uint8Array(128);
 [...LETTERS].forEach((letter, i) => { VALUE[letter.charCodeAt(0)] = i; });
@@ -73,12 +73,13 @@ const KEEP = 90; // squares of roofs, about 1 MB each once they're drawn: enough
 function makeTown(first) {
   const boxed = line => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of line) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { line, x0, y0, x1, y1 }; };
   const meets = (box, x0, y0, x1, y1, more = 0) => box.x1 + more >= x0 && box.x0 - more <= x1 && box.y1 + more >= y0 && box.y0 - more <= y1;
-  const town = {}, water = [], parks = [], squares = new Map(), there = {}, green = new Map();
-  let streets = [], last = null, rest = null, whole = false;
-  for (const [level, { of }] of Object.entries(first.roofs)) if (level !== "at") there[level] = new Set(of.split(" "));
-  function add(city) {
-    for (const [ring, text] of [[water, city.water ?? ""], [parks, city.parks]]) ring.push(...readLines(text, city.step).map(boxed));
-    streets = [...streets, ...Object.entries(city.streets).flatMap(([key, text]) => readLines(text, city.step).map(line => ({ ...boxed(line), kind: key[1] })))];
+  const town = {}, water = [], parks = [], squares = new Map(), there = {}, green = new Map(), ground = new Map(), shores = new Set(); // ground: a square's name -> true once it's here, or the asking for it
+  let streets = [], last = null;
+  for (const [level, { of }] of Object.entries({ ...first.roofs, ground: first.ground })) if (level !== "at") there[level] = new Set(of.split(" "));
+  function add({ water: wet = "", parks: grass = "", streets: ways = {} }) {
+    water.push(...readLines(wet, first.step).filter(ring => { const key = `${ring[0]},${ring[1]},${ring.length}`; return !shores.has(key) && shores.add(key); }).map(boxed)); // a pond is in every square it touches
+    parks.push(...readLines(grass, first.step).map(boxed));
+    streets = [...streets, ...Object.entries(ways).flatMap(([kind, text]) => readLines(text, first.step).map(line => ({ ...boxed(line), kind })))];
     last = null; green.clear();
   }
   add(first);
@@ -89,16 +90,21 @@ function makeTown(first) {
     for (let j = Math.floor((y0 - 160) / size); j * size < y1 + 160; j++) for (let i = Math.floor((x0 - 160) / size); i * size < x1 + 160; i++) { const name = `${i},${j}`; if (there[level].has(name)) out.push(`${level}/${i}_${j}`); else if (level === "roofs" && there.houses.has(name)) out.push(`houses/${i}_${j}`); }
     return out;
   }
-  const covers = (x0, y0, x1, y1) => whole || x0 >= first.box[0] && y0 >= first.box[1] && x1 <= first.box[2] && y1 <= first.box[3];
+  /** The squares of ground a box touches past the middle, by their names. */
+  const grounds = (x0, y0, x1, y1) => { const { size } = first.ground, out = []; for (let j = Math.floor(y0 / size); j * size < y1; j++) for (let i = Math.floor(x0 / size); i * size < x1; i++) if (there.ground.has(`${i},${j}`)) out.push(`ground/${i}_${j}`); return out; };
   /** Whether all there is to draw in a box has come. */
-  town.has = (level, ...box) => covers(...box) && named(level, ...box).every(name => squares.get(name)?.list);
+  town.has = (level, ...box) => grounds(...box).every(name => ground.get(name) === true) && named(level, ...box).every(name => squares.get(name)?.list);
+  /** Fetches the shore, parks and streets of a box, as far as they aren't here. They're small, and stay. */
+  town.ground = (...box) => Promise.all(grounds(...box).filter(name => ground.get(name) !== true).map(name => {
+    if (!ground.has(name)) ground.set(name, get(`${first.ground.at}/${name}`).then(city => { add(city); ground.set(name, true); }, () => { ground.delete(name); }));
+    return ground.get(name);
+  }));
   /** Fetches what a box needs, finest as `level` says. Resolves when it has come or can't: what's missing is asked for again the next time. */
   town.reach = async (level, ...box) => {
     const names = named(level, ...box);
     for (const name of names) { const had = squares.get(name); if (had) { squares.delete(name); squares.set(name, had); } } // the ones looked at last are last
     const wanted = names.map(name => { if (!squares.has(name)) squares.set(name, { asked: get(`${first.roofs.at}/${name}`).then(({ roofs }) => { const [kind, at] = name.split("/"), [i, j] = at.split("_").map(Number); squares.set(name, { list: readRoofs(roofs, first.roofs[kind].step, i, j, first.roofs[kind].size) }); }, () => { squares.delete(name); }) }); return squares.get(name).asked; });
-    if (!covers(...box)) wanted.push(rest ??= get("outer").then(city => { add(city); whole = true; }, () => { rest = null; }));
-    await Promise.all(wanted);
+    await Promise.all([...wanted, town.ground(...box)]);
     for (const name of squares.keys()) { if (squares.size <= KEEP) break; if (!names.includes(name)) squares.delete(name); } // the phone still has the files
   };
   /** The squares of roofs that have come, from the north to the south: [{ list, drawn }], `drawn` for whoever draws them to keep shapes in. */
@@ -136,14 +142,14 @@ function makeTown(first) {
     }
   };
 
-  /** The lines a box needs, as paths: { water, parks, streets: { H, M, L, S }, shore }. Stroking all of Boston for one corner of it is what's slow; the streets
+  /** The lines a box needs, as paths: { water, parks, streets: { H, M, L }, shore }. Stroking all of Boston for one corner of it is what's slow; the streets
    *  of a kind are several paths, so none of them holds anything up. shore: the same water, coarser, for what is only a haze along it: with every point it took ten times as long. */
   town.paths = (x0, y0, x1, y1) => {
     const key = [x0, y0, x1, y1].map(Math.round).join();
     if (last?.key === key) return last;
     const trace = (path, line, close) => { line.forEach(([x, y], n) => n ? path.lineTo(x, y) : path.moveTo(x, y)); if (close) path.closePath(); };
     const some = (list, coarse = false) => { const path = new Path2D(); for (const ring of list) if (meets(ring, x0, y0, x1, y1, 400)) trace(path, coarse ? sparse(ring.line) : ring.line, true); return path; };
-    const here = streets.filter(street => meets(street, x0, y0, x1, y1, 30)), ways = Object.fromEntries(["H", "M", "L", "S"].map(kind => [kind, [...parts(here.filter(street => street.kind === kind), 500)].map(some => { const path = new Path2D(); for (const { line } of some) trace(path, line); return path; })]));
+    const here = streets.filter(street => meets(street, x0, y0, x1, y1, 30)), ways = Object.fromEntries(["H", "M", "L"].map(kind => [kind, [...parts(here.filter(street => street.kind === kind), 500)].map(some => { const path = new Path2D(); for (const { line } of some) trace(path, line); return path; })]));
     return last = { key, water: some(water), parks: some(parks), streets: ways, shore: some(water, true) };
   };
   return town;

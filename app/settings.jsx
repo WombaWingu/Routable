@@ -177,7 +177,7 @@ const CREDITS = [
   ...(placesLayerOn || livingCityOn || openPlaces !== "off" ? [["Places nearby", "Overture Maps Foundation and Foursquare, changed by us (CDLA Permissive 2.0, Apache 2.0)", "/places/LICENSES.txt"],
     ["Parks, libraries and landmarks", "City of Boston, Analyze Boston (public domain)", "https://data.boston.gov"]] : []),
   ...(livingCityOn ? [["The shore, streets, parks and roofs of your Boston", "City of Boston, Analyze Boston (public domain)", "https://data.boston.gov/dataset/boston-buildings-with-roof-breaks"], // scripts/city/sources.json
-    ["Its roofs past the city line", "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS", "https://www.mass.gov/info-details/massgis-data-building-structures-2-d"]] : []),
+    ["The same past the city line", "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS", "https://www.mass.gov/info-details/massgis-data-layers"]] : []),
 ];
 const Credits = ({ onClose }) => <PageSheet title="Credits" onClose={onClose}>
   <p className="page-sheet-lede">The drawings of Boston were made for ontheway. These come from others:</p>

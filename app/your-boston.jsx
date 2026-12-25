@@ -72,7 +72,7 @@ function useCity(n) {
     if (!livingCityOn || cityKit()) return;
     let here = true;
     const give = found => { if (here) setCity(() => found); here = false; }, soon = setTimeout(give, 8000, false); // nobody waits longer than that for a map
-    for (const file of [n && "places/boston", "city/middle", n > 3 && "city/outer"]) if (file) preload(`/${file}.json`, { as: "fetch", crossOrigin: "anonymous" }); // on their way together with the code that reads them
+    for (const file of [n && "places/boston", "city/middle"]) if (file) preload(`/${file}.json`, { as: "fetch", crossOrigin: "anonymous" }); // on their way together with the code that reads them
     loadCity().then(kit => give(kit.YourCity), () => give(false));
     return () => { here = false; clearTimeout(soon); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- as Me opens
@@ -88,7 +88,7 @@ class CityBoundary extends Component {
 }
 
 /** The map, and the neighborhoods as a row of pictures (the same pages, for anyone who'd rather read than find). settled: an account has answered, or there's none to wait for. */
-export function YourBoston({ completions, walks, photos, settled, onOpenWalk, onFind, children }) {
+export function YourBoston({ completions, walks, photos, settled, onOpenWalk, onFind, onChange, children }) {
   const [open, setOpen] = useState(null); // { name, from }
   const areas = useMemo(() => walkedAreas(completions, walks), [completions, walks]);
   const routes = useMemo(() => {
@@ -118,7 +118,7 @@ export function YourBoston({ completions, walks, photos, settled, onOpenWalk, on
       {!completions.length && <button type="button" className="plan-primary" onClick={onFind}>Find a walk</button>}
     </div>
     {City === false ? <YourMap areas={areas} routes={routes} fresh={fresh} onPlayed={() => setFresh(null)} onOpen={openArea}/>
-      : City ? <CityBoundary onFail={noCity}><City {...{ completions, walks, onOpenWalk, onFind }} photos={mine} fresh={arrived} onPlayed={() => setFresh(null)} onFail={noCity}/></CityBoundary> : <div className="your-map is-city" aria-busy="true"/>}
+      : City ? <CityBoundary onFail={noCity}><City {...{ completions, walks, onOpenWalk, onFind, onChange }} photos={mine} fresh={arrived} onPlayed={() => setFresh(null)} onFail={noCity}/></CityBoundary> : <div className="your-map is-city" aria-busy="true"/>}
     {news && <Said words={news}/>}
     {areas.length > 0 && <div className="hoods">
       <h3 id="hoods-title">Neighborhoods</h3>

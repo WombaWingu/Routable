@@ -8,6 +8,8 @@ A walk used to know only the places someone had written a walk through, and thos
 | `scripts/places/` (the build) | Raw data and people's corrections in; one file, a report of what changed and a list for a person to look at out. The same input gives the same file |
 | `public/places/LICENSES.txt` | What the list is made from, that we changed it, and the whole text of two licences and Foursquare's notice. They ask to go wherever the list goes: Credits links to it, and the build refuses the list without it (`release.mjs`). **A new source's terms go in here** |
 | `public/places/boston.json` | What the app reads, once, when something first asks. Not at launch |
+| `public/places/names/` | 20,000 more names round Boston and about where each is, in 256 files of 1.5 KB: for the places people add to a walk themselves ([below](#a-place-you-added-by-its-name)). Never suggested, never shown |
+| `scripts/places/name-index.mjs`, `lib/place-names.mjs` | Write and read those. The rule for which names are one stands once, in the second, and the first uses it |
 | `lib/open-places.mjs` | Reads it. The only module that knows its shape. `lib/our-ids.mjs`: whose an id is, for code that asks nothing else |
 | `app/list-kit.jsx` | Everything in the app that only this list needs, as one piece of code fetched when something first asks (`useListKit`). The first screen carries none of it: import from it, never from `more-walks`, `places-layer`, `places-nearby`, `walk-check` or `around-event` directly |
 | `scripts/places/release.mjs` | `npm run build` runs it before and after: no build with `preview`, none with a switch on and the list missing, and the list taken out of a build that doesn't use it |
@@ -67,12 +69,41 @@ Your map of Boston (`NEXT_PUBLIC_LIVING_CITY`) is worked out each time from the 
 |---|---|
 | A stop you said you'd reached, on a walk you finished or ended early | A light, at our own position. Without one: its name in the list |
 | A walk you logged by hand | A mark that looks different: on your word |
-| A stop you searched for or typed, that goes by another id or none | The same, if our list has a place of that very name, no other round Boston has it (`ourNamed`, `shared`), **and** another stop of the same walk, one we know by its id, is within 3 km of it by our own positions (`oursOf`). A name alone could be anywhere, a likeness isn't enough, and Google's position plays no part |
+| A stop you searched for or typed, that goes by another id or none | The same, if its name leads somewhere (our list, or the names above) **and** the walk bears that out ([below](#a-place-you-added-by-its-name)). A name alone could be anywhere, and Google's position plays no part |
+| A place you put on the map yourself | Where you put it, before anything else we know |
 | A record with something missing: a stop without a name, a finish without a time | Nothing for that one; the rest as ever |
 | A stop you skipped, a plan, a heart, a friend's walk, a place you only looked at, a leg you rode | Nothing |
 | A walk where nobody knows which stops were reached: a friends' walk only marked as walked, a finish from before 20 December 2026 | Nothing, as the replay calls those stops planned (`stopsSource`) |
 
 The planned line is never shown as where you walked, and the app keeps no track (`journey-data.md`).
+
+### A place you added by its name
+
+The app's search is Google's, so a place somebody picks there has a name and an id of Google's, and a position we may not put on this map. Until 25 December 2026 nearly all of those were "not on the map". Now, in this order (`whereOf` in `lib/visits.mjs`):
+
+1. **You put it there** (`spot: [lat, lng, when]` on the stop itself, and the place's key where only its name had led there: moved, it's still that place). "Put it on the map" is on the page of every place without a light, and "Move it" wherever we aren't sure. The map moves under a mark that stands still, and stops where the mark would leave it; a line says where the mark is, by the nearest place we know. The spot is kept with every stop that is that place, inside the walks' own records: so it goes to your account with them, a deleted walk takes it along, and a share never has it (`shareProjection` sends a name, an id and a position). Two phones: the later hand wins, and a damaged spot never does (`spots` in `lib/profile-sync.mjs`).
+2. **We know its id**, from our own list or a light.
+3. **Its name leads there, and the walk bears it out:** a stop we know by its id is within 3 km, or another name on the same walk leads to within 1.5 km. A name with branches, up to six, needs company within 1 km (or, where none has that, a stop we're sure of within 1.5), and only one of them may have it: the branch you were at may be missing from the data. Its page says "We found it by its name, so it could be another place."
+4. **Else it's a guess** (`maybe`), never a light: the one nearest the rest of the walk, within 3 km of it. "Put it on the map" opens with the mark on it, and one tap says yes. Of several branches with nothing to tell them apart we don't pick one.
+
+**This is strong evidence, not proof.** Two names that both lead to one corner of Boston are seldom an accident, but they can be: the branch that isn't in the data, a place that has moved. A walk in another city can do it too, if it has two such names: the app's search answers only for Boston's own area, but a place can be picked on the map anywhere. Two neighborhoods say nothing for each other, since every city has a Chinatown and a Downtown.
+
+**Which names are one** (`partsOf`, `fits`): without capitals, accents, "the", and the words at the end that only say what kind of place it is or which branch ("Central Perk Coffee Co", "Central Perk"; "Giacomo's North End", "Giacomo's"). Where both names say a kind, the kinds have to agree: "Union Market" isn't Union Bar & Grille, and Boston Common Coffee isn't the Common. Never cut down to a neighborhood, and a name that says only what a place is ("Home", "Dog Park") leads nowhere: some business goes by each of them.
+
+**The names** come from our own list; then the neighborhoods and squares where the app's own maps have them, and our walks' lights, each "only about there"; then Overture's places in our box, closed ones included (a walk may be from last year). More than six places of one name say nothing. A park or a museum on our own list is the one, whatever stray points of its name there are.
+
+**People's own names are left out.** Overture also has trainers, photographers, tutors and advisors under their own names, at home as often as not, and some of them under "restaurant" or "park". So the index has only kinds of place somebody stops at on a walk (`KINDS`), only what somebody vouches for (`isVouched`: people's pages come with a confidence of 0.4, registered firms without a site), nothing that names a trade or a firm by its papers (`TRADE`), and nothing that reads like a person's name unless a word in it says it's a place (`isPerson`). That's a filter, not a promise: of the 20,000 names, only the two thousand or so that don't say what they are have been read, and by a program and an assistant. It costs shops and restaurants that have only their owner's name; those stay without a light until somebody puts them on the map. Whoever finds a person in there: take the name out in `name-index.mjs` and build it again.
+
+**Measured,** by names only, as if somebody had added each place by hand:
+
+| | Where it is | Off | No light |
+|---|---|---|---|
+| Our own 65 walks, 198 stops (within 200 m; 900 for a street) | 178 | 2: a restaurant that has moved, and a pond, 209 m off | 18, six of them with a guess, all six right |
+| The independent reviewer's 53 walks round Boston, 141 stops | 100 | 4: three by 320 to 350 m; one where we disagree about where it is | 37 |
+| Our own walks again, with none of our places in the index, as for somebody else's favourites | 75 | 10: eight large parks or streets, two that have moved | 113 |
+| 42 days in other cities, 230 names, some of them chosen to fool it; and ten of nothing but neighborhoods | – | 0 | all |
+
+A phone asks for the files its names are in, 1.5 KB each, and only for names it can't place otherwise.
 
 ## On the map, while you put a walk together
 

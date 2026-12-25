@@ -11,16 +11,19 @@ import { atOnce, levelOf, slowly } from "./town";
 const CLOSE = .8, DOOR = .92, SPARE = .2; // in metres to a pixel: the closest it goes; a place that's picked, its doorway in the light. How much more than the frame is painted on each side
 /**
  * root: an empty element that has a size. clear(): [top, foot, boxes], what else covers it, in its pixels. onPick({ key } of a place, { area }, or null for the bare map).
- * onRest({ away }): it has come to rest; how many lights are out of sight, said only where the map opened.
+ * onRest({ away }): it has come to rest; how many lights are out of sight, said only where the map opened. While a place is being put on the map (`mark`), onPick({ here }) is Enter.
  */
 export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPick, onRest }) {
   const plates = root.appendChild(Object.assign(document.createElement("div"), { className: "city-plates" })), names = root.appendChild(Object.assign(document.createElement("div"), { className: "city-names" }));
-  let places = [], last = null, theme = "dark", fresh = null, view = null, home = null, front = null, draft = null, spare = null, picked = null, marks = [], turn = 0, later = 0, gliding = null, aim = null, start = null, rimmed = false, gone = false;
+  let places = [], last = null, theme = "dark", fresh = null, view = null, home = null, front = null, draft = null, spare = null, picked = null, marks = [], turn = 0, later = 0, gliding = null, aim = null, start = null, rimmed = false, gone = false, mark = null, stands = [0, 0], guides = [];
   const views = new Map(), over = new AbortController(); // each plate that's up, and where it was painted; what ends its listening
   const size = () => ({ w: root.clientWidth, h: root.clientHeight }), opens = () => keep(opening(places, { ...size(), clear: clear(), last }));
   const farthest = () => { const { w, h } = size(); return Math.min((EDGE.x1 - EDGE.x0) / (w * .5), (EDGE.y1 - EDGE.y0) / (h * .7)); }; // all of the drawing, with the title and the buttons over it
-  const keep = next => ({ ...next, ...size(), m: clamp(next.m, CLOSE, farthest()), x: clamp(next.x, EDGE.x0 + 600, EDGE.x1 - 600), y: clamp(next.y, EDGE.y0 + 600, EDGE.y1 - 600) });
+  /** The map never leaves the drawing; and while a place is being put on it, it stops where the mark would. */
+  const keep = next => { const { w, h } = size(), m = clamp(next.m, CLOSE, farthest()), rim = mark ? 1 : 600, low = mark ? (stands[1] - h / 2) * m : 0; return { ...next, w, h, m, x: clamp(next.x, EDGE.x0 + rim, EDGE.x1 - rim), y: clamp(next.y, EDGE.y0 + rim - low, EDGE.y1 - rim - low) }; };
   const sx = x => view.w / 2 + (x - view.x) / view.m, sy = y => view.h / 2 + (y - view.y) / view.m;
+  /** The middle of what nothing lies over: where the mark stands while a place is being put on the map. It stays there (`stands`) when the words under it take a line more. */
+  const midst = () => { const [top, foot] = clear(), { w, h } = size(); return [w / 2, (h + top - foot) / 2]; }, settleMark = () => { if (mark) { stands = midst(); mark.style.transform = `translate(${stands.map(at => `${at}px`).join()})`; } };
   const isNew = place => fresh && place.visits.every(visit => fresh.has(visit.id));
 
   /** What's painted and the names, moved to where the camera is. */
@@ -52,7 +55,8 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
     clearTimeout(later);
     if (!v.w || !v.h) return false;
     const reached = town.reach(levelOf(v.m), ...boxOf(v)).then(() => true); // without a signal the city stays without the houses that are missing, until the next time
-    await rough(to, wanted);
+    await Promise.race([town.ground(...boxOf(v)), new Promise(then => setTimeout(then, 250))]); // its streets and shore are small and soon here: then the first strokes have them
+    if (wanted()) await rough(to, wanted);
     const whole = await Promise.race([reached, new Promise(then => setTimeout(then, 1500, false))]); // on a slow one the lights don't wait for the roofs: those come when they come
     if (!wanted()) return false;
     const canvas = spare ?? document.createElement("canvas"); spare = null;
@@ -70,8 +74,8 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
 
   /** The names there's room for from here (namesOn), or from where it's going. They're chosen as the map comes to rest, and only travel while it moves. */
   function name(fades = live && !reducedMotion(), to = view) {
-    const { fontSize, fontFamily } = getComputedStyle(root), kept = new Map(marks.map(mark => [mark.key, mark]));
-    marks = namesOn(places, to, { covered: clear(), last, picked, isNew, face: fontFamily, scale: parseFloat(fontSize) / 16 }).map(item => {
+    const { fontSize, fontFamily } = getComputedStyle(root), kept = new Map(marks.map(mark => [mark.key, mark])), [top, foot, boxes = []] = clear(), [x, y] = stands;
+    marks = namesOn(places, to, { covered: [top, foot, mark ? [...boxes, [x - 26, y - 26, 52, 52]] : boxes], last, picked, isNew, guides, face: fontFamily, scale: parseFloat(fontSize) / 16 }).map(item => {
       const old = kept.get(item.key), el = old?.el ?? names.appendChild(Object.assign(document.createElement("span"), { textContent: item.text })); kept.delete(item.key);
       el.className = item.look; el.style.fontSize = `${item.px / 16}em`;
       if (!old && item.comes) comes(el); else if (!old && fades) el.animate({ opacity: [0, 1] }, { duration: DUR.base });
@@ -125,7 +129,7 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
     },
     /** Its plate, where that was painted, and where it is on the screen. */
     still: () => ({ plate: front, at: views.get(front), box: root.getBoundingClientRect() }),
-    zoom(by, ms) { const [top, foot] = clear(); go(zoomed(by, view.w / 2, (view.h + top - foot) / 2), ms); },
+    zoom(by, ms) { go(zoomed(by, ...mark ? stands : midst()), ms); },
     recentre(ms = DUR.map) { home = opens(); go(home, ms); },
     /** Goes to some places, close enough to tell them apart, and as close as `least` allows: a neighborhood is seen as one. */
     frame(list, least = 1300 / size().w, ms = DUR.map) {
@@ -137,6 +141,10 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
     /** Chooses the names again: something came to lie over the map, or went. */
     rename: () => { if (view) name(undefined, aim ?? view); },
     pick(key, ms) { picked = key; if (key) atlas.frame(places.filter(place => place.key === key), DOOR, ms); else if (view) name(); },
+    /** Somebody puts a place on the map: a mark stands still, and the map moves under it. list: places to find the way by, [{ name, at, known: people go by it }]; null: it's over. */
+    mark(list) { mark?.remove(); guides = list ?? []; mark = list && root.appendChild(Object.assign(document.createElement("span"), { className: "city-mark" })); settleMark(); if (!view) return; const at = aim ?? view, to = keep(at); if (same(at, to)) name(undefined, at); else go(to); },
+    /** What's under the mark, in metres. */
+    under() { const [x, y] = stands, at = aim ?? view; return [at.x + (x - at.w / 2) * at.m, at.y + (y - at.h / 2) * at.m]; },
     /** The way out of the full view: back to where the picture in Me has it, if it still stands where it opened. Says whether it does. */
     back(ms) { if (!start || !atHome()) return false; halt(); const from = view; run(ms, time => { view = between(from, start, drawer(time)); put(); }); return true; },
     leave() { gone = true; halt(); watch.disconnect(); over.abort(); for (const canvas of root.querySelectorAll("canvas")) canvas.width = 0; root.replaceChildren(); }, // a phone gives a canvas its memory back late, unless it's asked
@@ -146,7 +154,7 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
     const { w, h } = size();
     if (!home || !w || !h || w === view.w && h === view.h) return;
     const stood = atHome(); // turned, or with the browser's bars gone: whoever has moved about stays where they are
-    halt(); home = opens(); view = stood ? home : keep(view); put();
+    halt(); settleMark(); home = opens(); view = stood ? home : keep(view); put();
     if (picked) atlas.pick(picked, 0); else paint({ ms: 0 });
   });
   watch.observe(root);
@@ -189,6 +197,7 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
     function tap(x, y) {
       const now = performance.now(), again = now - tapped < 320; tapped = again ? 0 : now;
       if (again) return go(zoomed(.5, x, y));
+      if (mark) { const [mx, my] = stands; return void setTimeout(() => { if (tapped === now && !gone) go({ ...view, x: view.x + (x - mx) * view.m, y: view.y + (y - my) * view.m }); }, 330); } // whatever is touched comes under the mark
       const { left, top } = root.getBoundingClientRect(), under = (el, more) => { const box = el.getBoundingClientRect(), tall = Math.max(0, more - box.height / 2); return x > box.left - left - 6 && x < box.right - left + 6 && y > box.top - top - tall && y < box.bottom - top + tall; };
       const [near] = places.filter(place => place.at).map(place => ({ place, far: Math.hypot(sx(place.at[0]) - x, sy(place.at[1]) - y) })).sort((a, b) => a.far - b.far);
       const hit = more => marks.find(({ el, place, text }) => (place || places.some(one => one.at && one.area === text)) && under(el, more)), named = hit(0) ?? (near?.far < 30 ? null : hit(22)); // a name under the finger comes before a light beside it; a light before a name that's only near. Either is 44 px high
@@ -204,7 +213,7 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
     on("keydown", event => { // at once: nobody waits for a glide with a key held down
       const step = 70 * view.m, way = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
       if (way) { halt(); view = keep({ ...view, x: view.x + way[0], y: view.y + way[1] }); put(); settle(); }
-      else if (event.key === "+" || event.key === "=") atlas.zoom(.55, 0); else if (event.key === "-") atlas.zoom(1.8, 0); else if (event.key === "0") atlas.recentre(0); else return;
+      else if (event.key === "Enter" && mark) onPick?.({ here: true }); else if (event.key === "+" || event.key === "=") atlas.zoom(.55, 0); else if (event.key === "-") atlas.zoom(1.8, 0); else if (event.key === "0") atlas.recentre(0); else return;
       event.preventDefault();
     });
   }

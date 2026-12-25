@@ -280,9 +280,9 @@ const ROUND = [[0, 0], ...[14, 26, 38, 52, 68].flatMap(far => Array.from({ lengt
  * from high up neighborhoods and towns; nearer, a few places with them; close by the places alone, and one that's picked has its name on its card. Where you've been is
  * named first and its name stands in the dark over its lights, never nearer to another neighborhood; it looks like every other. covered: [top, foot, boxes] that something
  * else lies over. isNew(place): its light is only coming on, and its name with it (`comes`). ending: a replay's last picture, which is about this walk: a neighborhood
- * new with it has a larger name, and nothing is named that you haven't walked.
+ * new with it has a larger name, and nothing is named that you haven't walked. guides: [{ name, at, known }], what somebody who puts a place on the map finds the way by.
  */
-export function namesOn(places, view, { covered: [top, foot, boxes = []], last, picked = null, isNew = () => false, ending = false, face, scale }) {
+export function namesOn(places, view, { covered: [top, foot, boxes = []], last, picked = null, isNew = () => false, ending = false, guides = [], face, scale }) {
   pen ??= canvas(1, 1);
   const { m } = view, high = m >= 7.4, close = m < 2.6, few = view.w < 360 ? 1 : 0, taken = [...boxes], heads = [], out = [], sx = x => view.w / 2 + (x - view.x) / m, sy = y => view.h / 2 + (y - view.y) / m;
   const lit = places.filter(place => place.at), here = lit.map(place => ({ place, x: sx(place.at[0]), y: sy(place.at[1]) })).filter(({ x, y }) => x > 0 && x < view.w && y > 0 && y < view.h), been = new Map();
@@ -294,12 +294,12 @@ export function namesOn(places, view, { covered: [top, foot, boxes = []], last, 
   const set = (text, kind, at, px, { spots, cost, key = null, comes = false }) => {
     if (out.some(one => one.text === text)) return; // Jamaica Pond is a place and a water: said once
     const [X, Y] = [sx(at[0]), sy(at[1])], h = (px + 4) * scale;
-    pen.font = `${kind === "place" ? "600 " : ""}${px * scale}px ${kind === "place" ? face : `"Young Serif"`}`;
+    const plain = kind === "place" || kind === "guide"; pen.font = `${plain ? "600 " : ""}${px * scale}px ${plain ? face : `"Young Serif"`}`;
     const w = pen.measureText(text).width + 6; let best = null;
     spots(w, h).forEach(([dx, dy], i) => { if (!fits(X + dx, Y + dy, w, h)) return; const its = cost(X + dx, Y + dy, w, h, i); if (its !== null && (!best || its < best.its)) best = { dx, dy, its }; });
     if (!best) return;
     const { dx, dy } = best;
-    taken.push([X + dx - 5, Y + dy - 2, w + 10, h + 4]); if (kind !== "place" && kind !== "water") heads.push([X + dx + w / 2, Y + dy + h / 2]);
+    taken.push([X + dx - 5, Y + dy - 2, w + 10, h + 4]); if (!plain && kind !== "water") heads.push([X + dx + w / 2, Y + dy + h / 2]);
     out.push({ key: kind + text, place: key, text, at, dx: dx + 3, dy, px, comes, look: `is-${kind}${key && key === picked ? " is-picked" : ""}` }); // half its 6 px of air on either side
   };
   const middle = (w, h) => [[-w / 2, -h / 2]], round = (w, h) => ROUND.map(([x, y]) => [x - w / 2, y - h / 2]), size = high ? 15 : 17, enough = 6 - few;
@@ -322,8 +322,10 @@ export function namesOn(places, view, { covered: [top, foot, boxes = []], last, 
       set(area.name, NAMES.towns.includes(area) ? "town" : "area", area.at, size, { spots: here.length ? round : middle, cost: (x, y, w, h, i) => near(x, y, w, h, 22) || strays(area, x + w / 2, y + h / 2) || heads.some(([hx, hy]) => Math.hypot(hx - x - w / 2, (hy - y - h / 2) * 1.6) < 104) ? null : i });
     }
   };
-  if (close) { if (!(picked && m < 1)) named(8 - few); if (!out.length && !picked) hoods(); return out; }
-  hoods();
+  /** A few places round the middle to find the way by, those people know first. */
+  const guide = most => { const far = ({ at: [x, y] }) => Math.hypot(x - view.x, y - view.y); for (const { name, at } of guides.filter(({ at: [x, y] }) => Math.abs(x - view.x) < view.w / 2 * m && Math.abs(y - view.y) < view.h / 2 * m).sort((a, b) => b.known - a.known || far(a) - far(b)).slice(0, 80)) { if (out.length >= most) return; set(name, "guide", at, 13, { spots: middle, cost: (x, y, w, h) => near(x, y, w, h, 4) ? null : 0 }); } };
+  if (close) { if (!(picked && m < 1)) named(8 - few); guide(10 - few * 2); if (!out.length && !picked) hoods(); return out; }
+  hoods(); if (!high) guide(heads.length + 6);
   if (!high) { named(4 - few); for (const { name, at } of NAMES.waters) set(name, "water", at, 14, { spots: middle, cost: (x, y, w, h) => near(x, y, w, h, 12) ? null : 0 }); }
   return out;
 }

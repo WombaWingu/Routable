@@ -1,6 +1,7 @@
 // Made-up places round a real start, for the specs about places on the map: thick enough to look around in, the same every time.
 // The list itself is e2e/fixtures/places.json, in the format the app reads; the real one is public/places/boston.json.
 import { readFileSync } from "node:fs";
+import { coreName, fileOf, pack } from "../lib/place-names.mjs";
 
 const file = JSON.parse(readFileSync(new URL("./fixtures/places.json", import.meta.url), "utf8"));
 export const GARDEN = [42.3541, -71.0704]; // about the middle of the Public Garden
@@ -15,6 +16,8 @@ export function town(at = GARDEN, area = "Back Bay") {
   const more = NAMES.map(([name, want], i) => [900 + i, name, +(at[0] + SPOTS[i][1] * .00178).toFixed(5), +(at[1] + SPOTS[i][0] * .0024).toFixed(5), kindOf(want), area, "confirmed", 2010]);
   return { ...file, places: [...file.places, ...more] };
 }
-export const serveTown = (page, body = town()) => page.route("**/places/boston.json", route => route.fulfill({ json: body }));
+export const serveTown = (page, body = town(), names = {}) => Promise.all([page.route("**/places/boston.json", route => route.fulfill({ json: body })), serveNames(page, names)]);
+/** The names of places round Boston, as scripts/places/name-index.mjs writes them, but only these: { name: [lat, lng], or several of them one after the other }. */
+export const serveNames = (page, names) => page.route("**/places/names/*.json", route => route.fulfill({ json: Object.fromEntries(Object.entries(names).map(([name, at]) => [coreName(name), Array.from({ length: at.length / 2 }, (_, i) => pack(at.slice(i * 2, i * 2 + 2))).flat()]).filter(([core]) => route.request().url().endsWith(`/${fileOf(core)}.json`))) }));
 /** Everything Google has been asked, by kind of call, as the app counts it (lib/api-budget.mjs). */
 export const calls = page => page.evaluate(() => JSON.parse(sessionStorage.getItem("routable.googleCalls.v2") ?? "null")?.counts ?? {});

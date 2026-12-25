@@ -10,14 +10,14 @@ const SCRIPT = fileURLToPath(new URL("./release.mjs", import.meta.url));
 /** The script in a folder of its own: with or without the list, and the switches as a file or as the environment. */
 async function run({ list = true, licences = list, file = "", env = {} }) {
   const cwd = mkdtempSync(join(tmpdir(), "release-"));
-  for (const folder of ["public/places", "out/places", "out/city"]) mkdirSync(join(cwd, folder), { recursive: true });
+  for (const folder of ["public/places", "out/places/names", "out/city"]) mkdirSync(join(cwd, folder), { recursive: true });
   writeFileSync(join(cwd, "out/city/middle.json"), "{}");
   if (list) for (const folder of ["public/places", "out/places"]) writeFileSync(join(cwd, folder, "boston.json"), "{}");
   if (licences) writeFileSync(join(cwd, "public/places/LICENSES.txt"), "the licences");
   if (file) writeFileSync(join(cwd, ".env.production"), file);
   const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("NEXT_PUBLIC_")));
   const { code, said } = await new Promise(done => execFile(process.execPath, [SCRIPT], { cwd, env: { ...clean, ...env } }, (error, out, err) => done({ code: error?.code ?? 0, said: err })));
-  const shipped = existsSync(join(cwd, "out/places/boston.json")), city = existsSync(join(cwd, "out/city/middle.json"));
+  const shipped = existsSync(join(cwd, "out/places/boston.json")), city = existsSync(join(cwd, "out/city/middle.json")) && existsSync(join(cwd, "out/places/names"));
   rmSync(cwd, { recursive: true, force: true });
   return { code, said, shipped, city };
 }

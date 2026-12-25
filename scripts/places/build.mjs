@@ -15,6 +15,7 @@ import { ourId } from "../../lib/open-places.mjs";
 import { PLACE_FACTS } from "../../lib/place-facts.mjs";
 import { resolveStops, stopsOf } from "./curated.mjs";
 import { NEIGHBORHOODS } from "../../lib/area-labels.mjs";
+import { nameKey } from "../../lib/visits.mjs";
 import { fromStatePlane, grid, inside as insideAny, landFor, metres, outlineFinder, pointFor, polygons } from "./geo.mjs";
 import { KINDS } from "./kinds.mjs";
 import { assignNumbers, EMPTY_LEDGER, mergedInto } from "./ledger.mjs";
@@ -467,7 +468,7 @@ export function build({ raw, out, first = false, accept = null, python = process
     const [, kind, name] = /^(street|label):(.+)$/.exec(row.key) ?? [], stretch = kind === "street" ? (streetLines.get(name) ?? []).filter(line => !row.in || area(line[Math.floor(line.length / 2)]) === row.in) : [];
     const spot = kind === "street" ? stretch.length && middleOf(stretch) : kind === "label" ? NEIGHBORHOODS.find(label => label.name === name)?.point : (everyOverture.find(o => o.key === row.key) ?? everyCity.find(o => o.key === row.key))?.at;
     if (!spot) refuse(`no source has ${row.key}, which ${row.by} gave for the light of ${row.name}`);
-    for (const r of curated) if (r.name === row.name && r.placeId && !same[r.placeId]) lights[r.placeId] = [...at(...spot), area(spot) ?? "", ...(row.about ? [1] : [])]; // 1: long or wide, so it's only about there
+    for (const r of curated) if (r.name === row.name && !same[r.placeId]) lights[r.placeId ?? nameKey(r.name)] = [...at(...spot), area(spot) ?? "", ...(row.about ? [1] : [])]; // 1: long or wide, so it's only about there
   }
 
   // ---------- who is who ----------

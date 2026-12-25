@@ -218,8 +218,9 @@ The founder chose this look on 25 December 2026: the city from a plane coming ho
 - **Names are quieter than the lights, few, and the same wherever you've been or not:** six neighborhoods at most from high up; a few places with them from nearer. Where you've been is named first, in the dark over its lights.
   Why: a bright name beside a dimmed one says one of them is still locked.
 - **It opens as close as what you've walked lets it:** a first walk at street level, a neighborhood you know as a neighborhood, a life all over the city as the city, and never so far out that most of it is dark. A first walk is a picture by itself.
-- **A light stands only where our own list says the place is. Without a position it's named in the list, with the reason; the map says so only when nothing at all has a light.**
-  Why: a light in the wrong place is a false memory, and what we lack isn't news every time you look.
+- **A light stands only where we know the place is, where its name leads and the walk bears it out, or where you put it yourself.** Anything less is a guess, and a guess is never a light: it's offered, and one tap says yes. A name can mislead all the same, so its page says that's how we found it, with "Move it" beside it. What has no light is in the list, and opens onto "Put it on the map".
+  Why: a light in the wrong place is a false memory; a place you were at and can't put on your own map is a lost one.
+- **Putting a place on the map: the map moves, the mark stands still, and a line says in words where that is.** The mark is pale, never warm: it's no light yet. The places round it have their names, quieter than yours, to find the way by.
 - **It's night in both themes; in the light one it's an hour earlier.** Its colors live in `app/living-city/orbital.js`; what's round it uses the tokens (`--city-…`, and the replay's).
 - **The empty city is whole, and says so: "The whole city is here. Each place you stop at gets a light."** Never a share, a count left, "explored" or "unlock".
 - **The drawn portraits of the neighborhoods stay, beside the map and never on it:** at the head of a neighborhood's page, which its name on the map opens; in Me's row; and small, beside "The South End is on your map." at the end of a replay.

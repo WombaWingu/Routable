@@ -22,14 +22,14 @@ const downtown = done("w-downtown", "Kettle and Ledger", "2026-12-05", ["Brass K
 const cannoli = done("w-cannoli", "Cannoli and a Square", "2026-11-20", ["Saint Ilario Cannoli Works", "Paul's Lantern Square"]);
 
 /** A guest with these finished walks. Once: a reload finds what the app has kept since. */
-async function kept(page, completions, unseen = {}, body = city) {
-  await serveTown(page, body);
-  await page.addInitScript(({ completions, unseen, YOUR_MAP }) => {
+async function kept(page, completions, unseen = {}, body = city, { customWalks = [], names } = {}) {
+  await serveTown(page, body, names);
+  await page.addInitScript(({ completions, customWalks, unseen, YOUR_MAP }) => {
     if (localStorage.getItem("routable-guest-mode")) return;
     localStorage.setItem("routable-guest-mode", "1");
-    localStorage.setItem("routable-profile", JSON.stringify({ completions, ranking: [] }));
+    localStorage.setItem("routable-profile", JSON.stringify({ completions, customWalks, ranking: [] }));
     localStorage.setItem(YOUR_MAP, JSON.stringify({ unseen, spots: {} }));
-  }, { completions, unseen, YOUR_MAP });
+  }, { completions, customWalks, unseen, YOUR_MAP });
   await page.goto("/");
   await expect(page.locator(".opening")).toBeHidden();
 }
@@ -340,9 +340,182 @@ test("a place we have no spot of our own for has no light, never a guess: it's i
   await expect(page.getByRole("button", { name: /not on the map/ })).toHaveCount(0);
   await button(page, "Places").click();
   await expect(sheet(page).getByRole("heading", { name: "Not on the map" })).toBeVisible();
-  await expect(sheet(page).getByText("We don’t know exactly where these are, so they have no light.")).toBeVisible();
+  await expect(sheet(page).getByText("We don’t know where these are. Open one to put it on the map.")).toBeVisible();
   await sheet(page).getByRole("button", { name: /^Newbury Lane/ }).click();
-  await expect(sheet(page)).toContainText("Once. It isn’t on the map: we don’t know exactly where it is.");
+  await expect(sheet(page)).toContainText("Once. It isn’t on the map yet: we don’t know where it is.");
+  await expect(button(page, "Put it on the map")).toBeVisible();
+});
+
+/** A walk added by hand, as Log a past walk keeps it: its places are Google's, by ids our list doesn't have. */
+const logged = (id, title, day, stops) => ({ completions: [{ id, walkId: `logged:${id}`, title, area: "Boston", category: "Logged excursion", completedAt: `${day}T17:00:00.000Z`, path: [], miles: 1, minutes: 60, stops: stops.length }],
+  customWalks: [{ id: `logged:${id}`, title, area: "Boston", category: "Logged excursion", completedAt: `${day}T17:00:00.000Z`, durationMin: 60, path: [], stops: stops.map((name, i) => ({ id: `google:ChIJ${id}${i}`, placeId: `ChIJ${id}${i}`, name, address: "", note: "", point: [42.35, -71.05] })) }] });
+const sunday = logged("sunday", "A Sunday", "2026-12-06", ["Copper Lamp Coffee Co", "Two Moons", "Viewpoint"]), AROUND = { "The Copper Lamp": [42.3531, -71.0714], "Two Moons Bar": [42.3489, -71.0812], "Lone Star": [42.3602, -71.0585] };
+const place = page => page.locator(".city-page:not([hidden])").last(), putting = page => page.getByRole("group", { name: /^Put .+ on the map$/ });
+/** Opens the list and a place in it, and begins to put it on the map. */
+async function putOn(page, name) {
+  await openMe(page); await openFull(page);
+  await button(page, "Places").click();
+  await sheet(page).getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  await button(page, "Put it on the map").click();
+  await expect(putting(page).getByRole("heading", { name: `Put ${name} on the map` })).toBeFocused();
+  await expect(putting(page).getByRole("status")).not.toBeEmpty();
+}
+
+test("places added by hand find their light by their names where the walk bears them out; one the open data doesn't know waits for you", async ({ page }) => {
+  await kept(page, sunday.completions, {}, city, { customWalks: sunday.customWalks, names: AROUND });
+  await openMe(page);
+  await expect(names(page).filter({ hasText: "Copper Lamp Coffee Co" })).toBeVisible(); await expect(names(page).filter({ hasText: "Two Moons" })).toBeVisible();
+  await openFull(page);
+  await button(page, "Places").click();
+  await expect(sheet(page).locator(".city-area", { hasText: "Not on the map" }).getByRole("button", { name: /^\w/ })).toHaveText([/^Viewpoint/]);
+  await sheet(page).getByRole("button", { name: /^Two Moons/ }).click();
+  await expect(place(page)).toContainText("Back Bay. Once. We found it by its name, so it could be another place.");
+  await expect(button(page, "Move it")).toBeVisible();
+});
+
+test("a place that's known and lies past the map's edge says so, and isn't asked for", async ({ page }) => {
+  const shore = logged("shore", "The North Shore", "2026-12-06", ["Heron Rock", "Tern Cliffs"]);
+  await kept(page, shore.completions, {}, city, { customWalks: shore.customWalks, names: { "Heron Rock": [42.4302, -70.9302], "Tern Cliffs": [42.4281, -70.9288] } });
+  await openMe(page); await openFull(page);
+  await button(page, "Two places not on the map").click();
+  await sheet(page).getByRole("button", { name: /^Heron Rock/ }).click();
+  await expect(place(page)).toContainText("Once. It’s further out than this map goes.");
+  await expect(button(page, "Put it on the map")).toHaveCount(0);
+});
+
+test("a place nobody knows goes on the map where you say: the map moves under the mark, the line says where that is, and its light is on, also after a reload", async ({ page }) => {
+  await kept(page, sunday.completions, {}, city, { customWalks: sunday.customWalks, names: AROUND });
+  await putOn(page, "Viewpoint");
+  await expect(putting(page)).toContainText("Move the map until the mark stands where it was.");
+  await expect(sheet(page)).toHaveAttribute("inert", ""); await expect(page.locator(".city-mark")).toHaveCount(1);
+  const mark = () => page.locator(".city-mark").evaluate(el => { const { left, top } = el.getBoundingClientRect(); return [Math.round(left), Math.round(top)]; }), before = await mark(), first = await putting(page).getByRole("status").innerText();
+  expect(before[0]).toBe(195); // the middle, and clear of the title and of what's asked
+  expect(before[1]).toBeGreaterThan(120); expect(before[1]).toBeLessThan(await putting(page).evaluate(el => el.getBoundingClientRect().top) - 60);
+  const touch = await finger(page);
+  await touch.down(200, 260); for (let i = 1; i < 8; i++) await touch.move(200 - i * 20, 260 + i * 14); await page.waitForTimeout(120); await touch.up(); // it comes to rest before it's let go
+  await expect.poll(() => putting(page).getByRole("status").innerText()).not.toBe(first);
+  expect(await mark()).toEqual(before);
+  await button(page, "Put it here").click();
+  await expect(place(page)).toContainText(/Once\. You put it there\./); await expect(place(page).getByRole("heading", { name: "Viewpoint" })).toBeFocused();
+  await expect(page.locator(".city-mark")).toHaveCount(0);
+  const spot = () => page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).customWalks[0].stops.map(stop => stop.spot ?? null));
+  await expect.poll(spot).toEqual([null, null, [expect.any(Number), expect.any(Number), expect.any(Number)]]);
+  await page.reload();
+  await openMe(page); await openFull(page);
+  await button(page, "Places").click();
+  await expect(sheet(page).getByRole("heading", { name: "Not on the map" })).toHaveCount(0);
+});
+
+test("one name alone is only a guess: the mark stands on it, and it's yours to say; with keys, too. Cancel and Back leave everything as it was", async ({ page }) => {
+  const alone = logged("alone", "One Stop", "2026-12-06", ["Lone Star Restaurant", "Viewpoint"]);
+  await kept(page, alone.completions, {}, city, { customWalks: alone.customWalks, names: AROUND });
+  await putOn(page, "Lone Star Restaurant");
+  await expect(putting(page)).toContainText("We think it was here. If not, move the map until the mark stands where it was.");
+  await expect(putting(page).getByRole("status")).toContainText(/in Downtown/i);
+  await button(page, "Cancel").click();
+  await expect(place(page)).toContainText("It isn’t on the map yet"); await expect(button(page, "Put it on the map")).toBeVisible();
+  await button(page, "Put it on the map").click(); await expect(putting(page)).toBeVisible();
+  await page.goBack();
+  await expect(putting(page)).toHaveCount(0); await expect(place(page)).toContainText("It isn’t on the map yet");
+  await button(page, "Put it on the map").click();
+  const said = putting(page).getByRole("status"); await expect(said).toContainText(/in Downtown/i);
+  await page.locator(".city-view .city-map").focus();
+  for (let i = 0; i < 7; i++) await page.keyboard.press("ArrowUp");
+  await expect(said).toContainText(/in the North End/i);
+  await page.keyboard.press("Enter");
+  await expect(place(page)).toContainText("The North End. Once. You put it there.");
+  await button(page, "Move it").click(); await expect(putting(page)).toContainText("Move the map until the mark stands where it was.");
+});
+
+test("the only place of the only walk, and nobody knows it: the line says at once what the mark stands over", async ({ page }) => {
+  const only = logged("only", "One Place", "2026-12-06", ["Viewpoint"]);
+  await kept(page, only.completions, {}, city, { customWalks: only.customWalks, names: AROUND });
+  await openMe(page); await openFull(page); await page.waitForTimeout(1200); // all of it has come to rest
+  await button(page, "One place not on the map").click();
+  await sheet(page).getByRole("button", { name: /^Viewpoint/ }).click();
+  await button(page, "Put it on the map").click();
+  await expect(putting(page).getByRole("status")).toContainText(/\w/);
+});
+
+test("a place found by its name can be moved, too: it stays one place, on the page you moved it from, and its light goes along", async ({ page }) => {
+  const [one, two] = ["one", "two"].map((id, i) => logged(id, `Pond ${id}`, `2026-12-0${i + 5}`, ["The Gardener's Pond", "Copperplate Gallery"])); // both are on our own list, and each walk has other ids for them
+  await kept(page, [...two.completions, ...one.completions], {}, city, { customWalks: [...one.customWalks, ...two.customWalks] });
+  await openMe(page); await openFull(page);
+  await button(page, "Places").click();
+  await sheet(page).getByRole("button", { name: /^Copperplate Gallery/ }).click();
+  await expect(place(page)).toContainText("Twice. We found it by its name, so it could be another place.");
+  await button(page, "Move it").click();
+  const said = putting(page).getByRole("status"); await expect(said).toContainText("Copperplate Gallery");
+  await page.locator(".city-view .city-map").focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowUp");
+  await expect(said).not.toContainText("Copperplate Gallery");
+  await button(page, "Put it here").click();
+  await expect(place(page).getByRole("heading", { name: "Copperplate Gallery" })).toBeFocused();
+  await expect(place(page)).toContainText(/Twice\. You put it there\./); await expect(button(page, "Move it")).toBeVisible();
+  await page.goBack();
+  await expect(sheet(page).getByRole("button", { name: /^Copperplate Gallery/ })).toHaveCount(1);
+  await page.reload();
+  await openMe(page); await openFull(page);
+  await button(page, "Places").click();
+  await sheet(page).getByRole("button", { name: /^Copperplate Gallery/ }).click();
+  await expect(place(page)).toContainText(/Twice\. You put it there\./);
+});
+
+test("the map stops where the mark would leave it, so nothing can be put past its edge; and a spot that lies out there all the same can be put right", async ({ page }) => {
+  const [walk] = sunday.customWalks, out = { ...walk, stops: walk.stops.map(stop => stop.name === "Viewpoint" ? { ...stop, spot: [48.85, 2.35, 5] } : stop) }; // from a damaged record
+  await kept(page, sunday.completions, {}, city, { customWalks: [out], names: AROUND });
+  await openMe(page); await openFull(page);
+  await button(page, "Places").click();
+  await sheet(page).getByRole("button", { name: /^Viewpoint/ }).click();
+  await expect(place(page)).toContainText("It’s further out than this map goes.");
+  await button(page, "Put it on the map").click();
+  for (let i = 0; i < 5; i++) { await button(page, "Zoom out").click(); await page.waitForTimeout(350); }
+  await page.locator(".city-view .city-map").focus();
+  for (const key of ["ArrowUp", "ArrowRight"]) for (let i = 0; i < 45; i++) await page.keyboard.press(key);
+  await button(page, "Put it here").click();
+  await expect(place(page)).toContainText("You put it there."); await expect(button(page, "Move it")).toBeVisible();
+  const [lat, lng] = await page.evaluate(() => JSON.parse(localStorage.getItem("routable-profile")).customWalks[0].stops[2].spot);
+  expect(lat).toBeCloseTo(42.4314, 3); expect(lng).toBeCloseTo(-70.969, 2); // the corner of the drawing (EDGE)
+});
+
+test("its last walk is deleted on another device while you put a place on the map: you're back at the list, and the map is still there", async ({ page }) => {
+  await serveTown(page, city, AROUND);
+  const pat = fakeUser("acct-1"), sb = await fakeSupabase(page, { account: pat });
+  sb.db.profiles.push({ id: "acct-1", display_name: "Pat", avatar_path: "preset:sailboat", username: "pat" });
+  sb.db.profile_state.push({ user_id: "acct-1", data: { completions: [garden, ...sunday.completions], customWalks: sunday.customWalks, ranking: [], removed: [] } });
+  await page.addInitScript(([key, session]) => { localStorage.setItem(key, session); localStorage.setItem("routable-guest-mode", "0"); }, [authKey, JSON.stringify(sessionFor(pat))]);
+  await page.goto("/");
+  await expect.poll(() => keptHere(page).then(({ completions = [] }) => completions.length)).toBe(2);
+  sb.db.profile_state[0].data = { completions: [garden], customWalks: [], ranking: [], removed: ["sunday", "logged:sunday"] };
+  let answer; const late = new Promise(then => { answer = then; });
+  await page.route("**/rest/v1/profile_state*", async route => { await late; await route.fallback(); });
+  await page.reload();
+  await putOn(page, "Viewpoint");
+  answer();
+  await expect(putting(page)).toHaveCount(0);
+  await expect(sheet(page).getByRole("heading", { name: "Places" })).toBeVisible();
+  await expect(sheet(page).getByRole("button", { name: /^The Gardener's Pond/ })).toBeVisible(); await expect(sheet(page).getByRole("button", { name: /^Viewpoint/ })).toHaveCount(0);
+  await expect(page.locator(".city-mark")).toHaveCount(0);
+});
+
+for (const [what, options] of [["on a small phone with large text", { viewport: { width: 320, height: 568 }, large: true }], ["on a wide screen, beside the list", { viewport: { width: 1280, height: 800 } }], ["on a phone on its side", { viewport: { width: 844, height: 390 } }], ["on its side with large text", { viewport: { width: 844, height: 390 }, large: true }]]) test(`putting a place on the map can be done by everyone: ${what}`, async ({ page }) => {
+  await page.setViewportSize(options.viewport);
+  await kept(page, sunday.completions, {}, city, { customWalks: sunday.customWalks, names: AROUND });
+  await openMe(page); await openFull(page);
+  if (options.large) await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  if (options.viewport.width < 760) await button(page, "Places").click(); else await expect(sheet(page).getByRole("heading", { name: "Places" })).toBeVisible();
+  await sheet(page).getByRole("button", { name: /^Viewpoint/ }).click();
+  await button(page, "Put it on the map").click();
+  await expect(putting(page).getByRole("status")).not.toBeEmpty();
+  expect(await axe(page, ".city-view")).toEqual([]);
+  const box = await putting(page).evaluate(el => { const { top, bottom, left, right } = el.getBoundingClientRect(); return { top, inside: bottom <= innerHeight && left >= 0 && right <= innerWidth, wide: el.scrollWidth - el.clientWidth }; });
+  expect(box.inside).toBe(true); expect(box.wide).toBeLessThanOrEqual(0);
+  const rect = one => page.locator(one).evaluate(el => { const { top, bottom, left, right } = el.getBoundingClientRect(); return { top, bottom, left, right }; }), [cross, tools, line, bar] = await Promise.all([".city-close", ".city-tools", ".city-under", ".city-put .plan-primary"].map(rect));
+  expect(tools.top >= cross.bottom || tools.right <= cross.left, "the buttons keep off the cross").toBe(true);
+  const mark = await page.locator(".city-mark").evaluate(el => el.getBoundingClientRect().top); expect(mark).toBeGreaterThan(30); expect(mark, "the whole mark is seen").toBeLessThan(box.top - 20);
+  expect(line.top, "and where it stands can be read").toBeGreaterThan(box.top); expect(line.bottom).toBeLessThanOrEqual(bar.top);
+  await button(page, "Put it here").click();
+  await expect(place(page)).toContainText("You put it there.");
 });
 
 test("when no place has a spot, the picture says so and the names are one tap away", async ({ page }) => {
@@ -366,6 +539,7 @@ for (const [name, title] of [["Painted Door Books", "Cambridge"], ["Kelp Shack",
     await expect(names(page).getByText(name, { exact: true })).toBeVisible();
     await expect.poll(() => warmth(page)).toBeGreaterThan(20);
     expect(asked.filter(path => /^\/city\/[0-9a-f]{10}\/houses\//.test(path)).length, "the state has whole houses, and no finer").toBeGreaterThan(0);
+    expect(asked.filter(path => /^\/city\/[0-9a-f]{10}\/ground\//.test(path)).length, "and its streets and parks, by the square").toBeGreaterThan(0);
   });
 
 test("without the roofs the city and its lights are there all the same; they're asked for again with the next picture", async ({ page }) => {
@@ -421,6 +595,7 @@ test("whose roofs and streets they are stands under Credits as well", async ({ p
   await page.getByRole("button", { name: /^Credits/ }).click();
   await expect(page.getByRole("link", { name: /^MassGIS \(Bureau of Geographic Information\), Commonwealth of Massachusetts EOTSS$/ })).toHaveAttribute("href", /mass\.gov/);
   await expect(page.getByText("The shore, streets, parks and roofs of your Boston")).toBeAttached();
+  await expect(page.getByText("The same past the city line")).toBeAttached();
   const licences = page.getByRole("link", { name: /^Overture Maps Foundation and Foursquare, changed by us/ });
   expect(await (await page.request.get(await licences.getAttribute("href"))).text(), "the licences of our list of places, whole, where the list is").toContain("END OF TERMS AND CONDITIONS");
 });

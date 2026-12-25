@@ -2988,7 +2988,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       onSaveProfile={saveProfileSettings} nameLoading={nameLoading} nameError={nameError}
       signedIn={Boolean(onSignOut)} settled={saved.settled()} onExitGuest={onExitGuest} savingOuting={savingOuting}
       onOpenWalk={(id, completionId) => { const opened = openWalk(id, false, completionId, "saved"); if (opened) returnTo.current = "profile"; return opened; }}
-      notice={doneNote?.profile ? doneNote : null} onSample={data => updateProfile(data)} onReplay={setReplayFor}
+      notice={doneNote?.profile ? doneNote : null} onSample={data => updateProfile(data)} onChange={updateProfile} onReplay={setReplayFor}
       onListToggle={(listId, walkId) => updateProfile(old => ({ lists: toggleInList(old.lists, listId, walkId) }))}
       onDeleteList={listId => updateProfile(old => ({ lists: removeList(old.lists, listId), removed: withTombstone(old.removed, listId, true) }))}
       onLogPast={() => showPage("log")} sharedAs={social.status === "ready" ? id => social.myShares.has(id) ? social.myAudiences.get(social.myShares.get(id)) ?? "friends" : null : null}/>}
