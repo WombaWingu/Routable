@@ -26,7 +26,7 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Live since 23 Dec, 00:52 UTC, and part of `main` (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
 | **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live: it is `main`,** all of the approved plan since 24 Dec: the most of it at 16:44 UTC (Op 104, [report](docs/reviews/2026-12-24-motion-report.md)), and at 19:09 its last piece, the one-time moment for a new neighborhood, with a map in Me whose pictures stand beside your walks and stay where you last saw them (Op 105). That piece has had one review of its own, Safari in the simulator, and the founder's iPhone, where the new map looks right in their word; whether the moment played there isn't noted. The first part had four independent reviews, and was seen with Google's real map from this Mac, in Apple's iPhone simulator, and on the founder's iPhone, where it works well in their word (24 Dec). **Next:** an Android phone. **New work starts from here** |
-| **`feat/city`** | Our own list of places, places on the map while you plan, walks from that list, stops before an event, your Boston as lights; and six small mends everyone gets | Finished on this Mac, 24 Dec, **not pushed, not live**, every new switch off (four entries in the log). Waits for the founder |
+| **`feat/city`** | Our own list of places, places on the map while you plan, walks from that list, walks before an event, your Boston as lights; and nine small mends everyone gets | Finished on this Mac, 24 Dec, **not pushed, not live**, every new switch off (five entries in the log). Waits for the founder |
 | `fix/snowport-ends` | One commit on top of `main`: the walk to the Snowport market ends with it, on **27 December** | Ready to go out by itself. **Waits for the founder's yes, by that day** |
 | `feat/city-places`, `feat/city-atlas` | The two halves of `feat/city` | Finished, all of it in `feat/city` |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
@@ -54,7 +54,7 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | Recommender (R3): the first screen's three walks, four ways to start, what you like, today's limits, hours at each stop | Deployed | Verified. **The founder has checked the facts for 38 of 117 places** (Op 99), about four in five of those the first screen shows. The rest are drafts |
 | Places on the map while you plan ([how](docs/architecture/places.md)) | Not deployed, switched off | Verified. Nobody has been to the places for it |
 | Walks from our own list, where ours give fewer than three ([how](docs/architecture/recommendation-interfaces.md)) | Not deployed, switched off | Verified. **Nobody has said yet whether they're good walks** |
-| Stops before an event; an event that moved, went or can't be confirmed | Not deployed, switched off | Verified on made-up events. Ticketmaster's real data: not tried |
+| Walks before an event; an event that moved, went or can't be confirmed | Not deployed, switched off | Verified on made-up events. Ticketmaster's real data: not tried |
 | Your Boston as lights, in Me and at the end of a replay ([how](docs/architecture/living-city.md)) | Not deployed, switched off, its look provisional | Verified. Not on a phone, nor by anyone who hadn't seen it |
 | Opening without a signal | – | **Deferred** ([why](docs/architecture/offline.md)) |
 
@@ -70,6 +70,8 @@ On the live code, 24 Dec 2026, made-up data and mock Google (`5f139c8`; only a n
 | With item saving on, the five suites the motion work touches (`6d22776`) | 161 of 161 |
 | With item saving on, all the app's browser tests | 677 of 677, on the code before Op 95 (22 Dec) |
 | Production build, from a clean copy as Cloudflare makes it (`d60b95e`) | Passes, and the live site opens (20 of 20 fresh visits) |
+
+**On `feat/city`, not live** (`514a948`, 25 Dec): 1,362 browser tests with its switches off and 1,337 with everything on, none failed; 1,261 unit tests and 7 guard rails; 17 of 17 on Postgres 17; 59,841 suggestions the same as the live version's. On `main` some browser tests fail from 27 December, and some thirty from 2 January, because they lean on holiday walks; they're mended here.
 
 **The real service,** by its own logs of 24 Dec, 16:57 to 17:02 UTC: from an iPhone, two sign-ins, nine saves of a profile, one walk finished and one deleted; 166 requests, none refused. Not tested by anything: an Android phone, a real walk, two real devices. **Live Google:** the live site with its real map, once, from this Mac (24 Dec); its places, photos and directions not.
 
