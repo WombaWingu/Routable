@@ -6,7 +6,7 @@
 // It's there the first time you plan. Put away, it stays away for as long as this tab is open, whatever you change about the
 // walk. The map says where it is once it has come to rest (`look`), so pushing it about draws nothing anew.
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { isOurs } from "../lib/our-ids.mjs";
 import { PLACE_FACTS } from "../lib/place-facts.mjs";
 import { FIRST_LEVEL } from "./map-math";
@@ -25,7 +25,7 @@ async function ask(withList = true) {
   if (shared.asking === "loading" || shared.kit && (shared.kit.list || !wantsList)) return;
   say({ ...shared, asking: "loading" });
   try {
-    const { kitFor, loadOpenPlaces } = await import("./list-kit");
+    const { kitFor, loadOpenPlaces } = await Promise.race([import("./list-kit"), new Promise((_, giveUp) => setTimeout(giveUp, 12_000))]); // as long as the list itself is given
     if (!shared.kit) say({ kit: kitFor(null), asking: wantsList ? "loading" : null }); // the places of our own walks needn't wait for the list
     if (wantsList) say({ kit: kitFor(await loadOpenPlaces()), asking: null });
   } catch { say({ ...shared, asking: "failed" }); } // and they're there without it
@@ -36,12 +36,13 @@ async function ask(withList = true) {
  * withList: false when the code is wanted and the list isn't. A failed try is made again the next time it's needed.
  */
 export function useListKit(needed, withList = true) {
-  const { kit, asking } = useSyncExternalStore(watch, now, now);
+  const { kit, asking: was } = useSyncExternalStore(watch, now, now), asked = useRef(false);
   useEffect(() => { // in a moment of its own: said in the middle of showing something, React would finish everything at once, and a status filled as it appears isn't read out
     if (!needed) return;
-    const soon = setTimeout(ask, 0, withList);
-    return () => clearTimeout(soon);
+    const soon = setTimeout(() => { asked.current = true; ask(withList); }, 0);
+    return () => { clearTimeout(soon); asked.current = false; };
   }, [needed, withList]);
+  const asking = needed && !asked.current && was === "failed" ? "loading" : was; // it's about to be tried again: an earlier failure isn't the answer to this
   return { kit, asking, retry: ask, due: needed && !kit && asking !== "failed", coming: needed && asking !== "failed" && (!kit || withList && !kit.list) };
 }
 

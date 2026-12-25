@@ -307,7 +307,7 @@ function ThirdStops({ thirds, next, onPick, building, buildError, slow, onStartT
 // nearby, clearly marked as not a Routable walk. Too little nearby: hand over to Google Maps rather than invent a walk.
 function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
   return <div className="build-here">
-    <p>There’s no ontheway walk near {start.placeId ? start.name : "you"} yet. Want one put together from places nearby?</p>
+    <p role="status">There’s no ontheway walk near {start.placeId ? start.name : "you"} yet. Want one put together from places nearby?</p>
     <div className="build-here-intents" role="group" aria-label="What for">
       {INTENTS.map(([id, label]) => <button key={id} type="button" className="chip" aria-pressed={build?.intent === id}
         aria-busy={build?.intent === id && build.status === "building"} disabled={build?.status === "building"} onClick={() => onBuild(id)}>
