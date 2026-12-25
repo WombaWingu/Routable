@@ -139,7 +139,7 @@ test("Back and Escape take one step at a time: a place, the list, the map, and t
   await button(page, "Places").click();
   await expect(sheet(page).getByRole("heading", { name: "Places" })).toBeFocused();
   const row = sheet(page).getByRole("button", { name: /^Brass Kettle Café/ });
-  await expect(row).toContainText("Dec 5, in the evening");
+  await expect(row).toContainText(/Dec 5(, 2026)?, in the evening/); // the year too, once it is another one
   await row.click();
   await expect(sheet(page).getByRole("heading", { name: "Brass Kettle Café" })).toBeFocused();
   await expect(sheet(page)).toContainText("Downtown. Once.");
