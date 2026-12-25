@@ -1,3 +1,4 @@
+import { CITY } from "./test.mjs";
 import AxeBuilder from "@axe-core/playwright";
 import { bring, button, frames, keyboard, oneWay, rested, slowly, steps, still, tap } from "./frames.mjs";
 import { ANA, BACK_BAY, BEN, dialog, expect, NORTH_END, openFeed, openTalk, phone, planned, seeWalks, test, town, wake } from "./social-town.mjs";
@@ -717,7 +718,7 @@ test.describe("a comment on a friend's walk", () => {
 
 test("while you type, what you write in stands over an iPhone's keyboard, and the walk under the page stays where it was", async ({ browser }) => {
   const { page, talk } = await asked(browser), keys = await keyboard(page), was = await scrolled(page), under = await keys.under();
-  expect(under).toBeGreaterThan(100);
+  expect(under).toBeGreaterThan(CITY ? 20 : 100); // with what the walk comes to written over it, the conversation's button is further down, and so are we
   for (const high of [330, 330, 260]) { // the same one again, and one that's lower than the last: another language, no words over the keys
     await field(talk).tap();
     expect(await keys.up(high)).toBe("lifted");

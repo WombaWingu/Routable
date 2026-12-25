@@ -118,7 +118,7 @@ test("moving on ends choosing: by opening a walk, by naming a start, and scrolli
   await expect(like(page, "History")).toHaveCount(0);
   await row(page).getByRole("button", { name: "Change what you like" }).click();
   await page.getByRole("button", { name: "Near me" }).click();
-  await expect(page.locator(".start-here ul > li > button")).toHaveCount(3);
+  await expect(page.locator(".start-here ul:not(.editor-add-list) > li > button")).toHaveCount(3);
   await page.getByRole("button", { name: "Clear starting point" }).press("Enter");
   await expect(page.locator("#what-now-title")).toBeFocused(); // not lost with the button
   await expect(heading(page, "Picked for you")).toBeVisible();
@@ -148,8 +148,8 @@ test("what you like follows you: Near me says which of your walks it learned fro
   await context.setGeolocation({ latitude: 42.3641, longitude: -71.0542 });
   await open(page, { favorites: ["freedom-trail-lite"] });
   await page.getByRole("button", { name: "Near me" }).click();
-  await expect(page.locator(".start-here ul > li > button")).toHaveCount(3);
-  await expect(page.locator(".start-here ul > li").filter({ hasText: "history, like Freedom Trail Lite" }).first()).toBeVisible();
+  await expect(page.locator(".start-here ul:not(.editor-add-list) > li > button")).toHaveCount(3);
+  await expect(page.locator(".start-here ul:not(.editor-add-list) > li").filter({ hasText: "history, like Freedom Trail Lite" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /^What you like/ })).toContainText("Because you hearted Freedom Trail Lite");
 });
 

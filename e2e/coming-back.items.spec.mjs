@@ -88,7 +88,7 @@ test.describe("near me", () => {
     await page.addInitScript(() => localStorage.setItem("routable-guest-mode", "1"));
     await page.goto("/");
     await button(page, "Near me").click();
-    const card = page.locator(".start-here ul > li").first();
+    const card = page.locator(".start-here ul:not(.editor-add-list) > li").first();
     await expect(card).toBeVisible();
     await expect.poll(async () => { const box = await card.boundingBox(), tabs = await nav(page).boundingBox(); return box.y > 0 && box.y + box.height <= tabs.y; }).toBe(true);
   });

@@ -253,7 +253,7 @@ export function drawsOnce(seen, reached) {
     expect(Math.min(offLine(stop, line), offLine(stop, dashes)), "no gap at a stop").toBeLessThan(25);
 }
 /** The first of the walks suggested around your places. */
-export const suggestion = page => page.locator(".start-here ul > li > button").first();
+export const suggestion = page => page.locator(".start-here ul:not(.editor-add-list) > li > button").first();
 /** Opens a walk: what the map shows in every frame, from the first one its page is there. */
 export const opened = async (page, action) => (await frames(page, both(strung, penned, beads, () => ({ open: Boolean(document.querySelector("#walk-title")) })), async () => {
   await action();

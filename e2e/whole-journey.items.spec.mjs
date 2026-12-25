@@ -33,7 +33,7 @@ test("one outing, from what you like to a delete that stays deleted", async ({ b
   await step("1. a guest says what they like and builds a suggested walk", async () => {
     await button(page, "See the walks").click();
     await button(page, "Near me").click();
-    const cards = page.locator(".start-here ul > li > button");
+    const cards = page.locator(".start-here ul:not(.editor-add-list) > li > button");
     await expect(cards).toHaveCount(3);
     await page.getByRole("button", { name: /^What you like/ }).click();
     await dialog(page, "What you like").getByRole("button", { name: "History" }).click();

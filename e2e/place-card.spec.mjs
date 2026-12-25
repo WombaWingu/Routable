@@ -754,7 +754,7 @@ test.describe("on a wider screen", () => {
     await page.mouse.up();
     await page.waitForTimeout(1000);
     const yours = await page.evaluate(tileAt);
-    await page.locator(".start-here ul > li > button").first().click(); // a walk from here, and back
+    await page.locator(".start-here ul:not(.editor-add-list) > li > button").first().click(); // a walk from here, and back
     await expect(button(page, "Start walk")).toBeVisible();
     await button(page, "All walks").click();
     await expect(pin(page, 1)).toBeAttached();
