@@ -20,6 +20,18 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ## Operations
 
+### Op (feat/city, 4) · 2026-12-24 · Your Boston as lights
+
+**What it does** (`NEXT_PUBLIC_LIVING_CITY`, off, and provisional: the founder still chooses the look). In Me, and over the whole screen, Boston from above at night, with a light for each time you stopped somewhere on a walk you finished or ended early. A light shows the roofs, trees or water that are really there. At the end of a replay the walk's stops become lights, the camera draws back, and one line says what came. Every place is also in words, by neighborhood, with how often and when. [How it works](docs/architecture/living-city.md).
+
+**What it doesn't do:** no line between two lights, because nobody knows the way you went; no location asked for; no share, count or streak; nothing saved that wasn't before, so a deleted walk takes its lights along. A light stands only where our own list has the place: 55 of the 199 stops on our walks have no position of ours yet, and those are named in the list instead.
+
+**The city** is drawn from the City of Boston's public-domain layers (`scripts/city/`); the houses are set along the real streets by a rule, and the key says so. Plain canvas, no new library. **If anything is missing or late,** Me has the map it had and the replay its own ending, without a word.
+
+**Tried and dropped:** a watercolour city and a miniature one, both working in a private lab. **Found on the way:** the city's water layer closes its rivers off with straight lines kilometres long past the city line, which looked like broken data; those shapes are out and a test looks for them.
+
+**Tests:** 30 in a browser, 30 unit; the ending's 211 frames at a quarter of this Mac's speed, none over 17 ms; by eye in Safari in Apple's simulator. **Weight, off:** 1.0 KB of code and 1.6 KB of styles in the first load. **Not checked:** a phone, a screen reader, and whether anyone who hasn't seen it understands it. **Deployed:** no. **Database:** nothing. **Undo:** the switch.
+
 ### Op (feat/city, 3) · 2026-12-24 · Stops before an event, and an event that changes
 
 **What it does** (`NEXT_PUBLIC_EVENT_PLANS`, off). "Stops before it" beside "Stops after it", on the day's events and your own: up to three walks that end at the door 15 minutes early, or 0, 30 or 45 if you say so, each with the time to set off. The founder's algorithm searches backwards from the door, so every stop is open at its own time and nobody is sent off before now. A kept walk says when its event has moved, isn't listed any more, or hasn't been confirmed for two days. It never changes the walk.

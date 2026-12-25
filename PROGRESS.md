@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 24 December 2026 (Op 104: the motion work is live, with Op 101 to 103 and the mends for thirteen of the faults that were listed here. Op 105: its last piece is live too, the moment for a new neighborhood, with a new map in Me). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 24 December 2026 (Op 104: the motion work is live, with Op 101 to 103 and the mends for thirteen of the faults that were listed here. Op 105: its last piece is live too, the moment for a new neighborhood, with a new map in Me). **On this Mac and not live:** `feat/city`, below. Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -26,6 +26,9 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Live since 23 Dec, 00:52 UTC, and part of `main` (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
 | **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live: it is `main`,** all of the approved plan since 24 Dec: the most of it at 16:44 UTC (Op 104, [report](docs/reviews/2026-12-24-motion-report.md)), and at 19:09 its last piece, the one-time moment for a new neighborhood, with a map in Me whose pictures stand beside your walks and stay where you last saw them (Op 105). That piece has had one review of its own, Safari in the simulator, and the founder's iPhone, where the new map looks right in their word; whether the moment played there isn't noted. The first part had four independent reviews, and was seen with Google's real map from this Mac, in Apple's iPhone simulator, and on the founder's iPhone, where it works well in their word (24 Dec). **Next:** an Android phone. **New work starts from here** |
+| **`feat/city`** | Our own list of places, places on the map while you plan, walks from that list, stops before an event, your Boston as lights; and six small mends everyone gets | Finished on this Mac, 24 Dec, **not pushed, not live**, every new switch off (four entries in the log). Waits for the founder |
+| `fix/snowport-ends` | One commit on top of `main`: the walk to the Snowport market ends with it, on **27 December** | Ready to go out by itself. **Waits for the founder's yes, by that day** |
+| `feat/city-places`, `feat/city-atlas` | The two halves of `feat/city` | Finished, all of it in `feat/city` |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
 | `feat/p0-sync`, `fix/settings-closes`, `feat/hardening`, `feat/journey-replay`, `fix/late-deletes`, `hotfix/common-hours` | Nothing that isn't in `feat/foundation` | Finished |
 | `compass`, `feat/lobbies` | Early versions, two commits each, replaced since | Old. Delete only on the founder's word |
@@ -49,6 +52,10 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | Usage data (R11) | Off | Verified. **Blocked** on a database change and a yes |
 | Walk photos kept in the account, if you say so | Deployed, switched off | Verified. **Blocked** on the sync release, a database change and the privacy text. Supabase's real storage not tried ([photos.md](docs/architecture/photos.md)) |
 | Recommender (R3): the first screen's three walks, four ways to start, what you like, today's limits, hours at each stop | Deployed | Verified. **The founder has checked the facts for 38 of 117 places** (Op 99), about four in five of those the first screen shows. The rest are drafts |
+| Places on the map while you plan ([how](docs/architecture/places.md)) | Not deployed, switched off | Verified. Nobody has been to the places for it |
+| Walks from our own list, where ours give fewer than three ([how](docs/architecture/recommendation-interfaces.md)) | Not deployed, switched off | Verified. **Nobody has said yet whether they're good walks** |
+| Stops before an event; an event that moved, went or can't be confirmed | Not deployed, switched off | Verified on made-up events. Ticketmaster's real data: not tried |
+| Your Boston as lights, in Me and at the end of a replay ([how](docs/architecture/living-city.md)) | Not deployed, switched off, its look provisional | Verified. Not on a phone, nor by anyone who hadn't seen it |
 | Opening without a signal | – | **Deferred** ([why](docs/architecture/offline.md)) |
 
 ## Latest test evidence
