@@ -8,7 +8,7 @@ Updated 25 December 2026 (Op 107: everything that was on `feat/city` is live, sw
 
 | | |
 |---|---|
-| Site | https://ontheway.one, `main`, 25 Dec (Op 107). The version is the newest in `npx wrangler@4 deployments list` |
+| Site | https://ontheway.one, `main` at `e533578`, version `4d5d20c8-ced8-41db-89c1-31ec00f7e6fd` (25 Dec, 20:18 UTC) |
 | Undo | `npx wrangler@4 rollback 972d7220-a788-4337-8a70-a14bbcd4bdef`, the version before. Loses nothing ([more](docs/architecture/deploy-and-rollback.md)) |
 | Database | 27 changes applied, latest `20261222024601`. Free plan, which keeps no backups. Ours: one from 22 Dec, 19:19 Boston time, restored and compared, on the founder's Mac |
 | On | Friends, sharing, Community, comments, walks planned together, events, walks picked with the founder's algorithm; since 25 Dec your Boston as lights, places on the map while you plan, walks before an event, and walks from our own list, only from the 27 places on it the founder has checked |

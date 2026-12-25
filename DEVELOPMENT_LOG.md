@@ -46,7 +46,7 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 **Not checked:** a real phone, a real screen reader, Google's real map with the places on it, Ticketmaster's data. Nobody outside has seen any of it, and nobody has said yet whether the walks from the list are good. **Database:** nothing. **Undo:** `npx wrangler@4 rollback 972d7220-a788-4337-8a70-a14bbcd4bdef`, everything at once and nothing lost; or take one switch's line out of `.env.production` and push.
 
-**Deployed:** by the push of this commit to `main`, on the founder's word. Its version, and what the live site shows, come after it and are added here with the next push.
+**Deployed:** pushed to `main` at 20:17:19 UTC as `e533578`, live 95 seconds later as version `4d5d20c8-ced8-41db-89c1-31ec00f7e6fd`. **Checked on the live site,** as a visitor, with Google and the database blocked so nothing was written or billed: the list, its licences, every roof and every walk are the build's, 623 files byte for byte, and the roofs may be kept for good; 54 walks today, 47 on the 28th, 43 in mid-January, none of those to Snowport; Me before a first walk, after five and after a hundred (made up, in that browser only); the map, a neighborhood's page from its name, the key; a replay ending in the city; 83 places round the Public Garden, one looked at and added; a walk before an event of one's own tomorrow, "Three walks get you to the door by 7:15 pm"; Credits; 20 of 20 first visits open; no script errors. The nightly event job runs from `main` as well: without a Ticketmaster key, and with no events picked by hand, it saves nothing. Its first run with this version is on the 26th.
 
 ### Op 106 · 2026-12-25 · The walk to Snowport ends with the market
 
