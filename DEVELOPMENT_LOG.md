@@ -20,6 +20,14 @@ A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76
 
 ## Operations
 
+### Op 106 · 2026-12-25 · The walk to Snowport ends with the market
+
+**Asked:** the founder, "Release Snowport", after a question that said what it does and by when. **Why:** the market's last day is 27 December, and "Tea Party to Snowport" was the one walk to it without an end, so from the 28th the app would have gone on sending people there. **Changed:** that walk's dates in `public/routes.json` (6 November to 27 December), the welcome picture's lines, and a test that every walk to the market ends with it. One commit, `a980752`, on top of what was live. No code, switch, address or database change.
+
+**Tests,** on that very commit: 1,085 unit tests and 7 guard rails; every browser test, 1,267 passed, 1 skipped, none failed; a production build. The Postgres suite wasn't run again: nothing it covers changed.
+
+**Deployed:** pushed to `main` at 15:47:49 UTC, live 100 seconds later as version `972d7220-a788-4337-8a70-a14bbcd4bdef`. **Checked on the live site,** as a visitor, with Google and the database blocked so nothing was written or billed: its list is the commit's, byte for byte, with one walk changed and none lost; 54 walks today and on the 27th, 47 on the 28th and 43 in mid-January, none of those to Snowport; a link to the walk says on the 28th that it matches none and shows the others; Feed, Me, Settings and Map open, no script errors. **Not checked:** a phone. **Undo:** `npx wrangler@4 rollback 2a1a05ee-7928-461f-89bb-1a99d71e03db`, and revert the commit; nothing is stored.
+
 ### Op (feat/city, 5) · 2026-12-24 · What the second and third independent reviews found
 
 **Two that mattered.** From **Near me**, "Pick on the map" showed the whole city, and coming closer led downtown: the map had only ever gone to a start with a pin, and where you're standing has none. It now comes to you on both maps and shows you on it. And switching the list on changed **our own** walks after dark, because the light rule was a setting for the whole search: now a place brings the rule along when it's searched for beside the list's, and nothing else changes. The comparison with the live version had been made in a state the app never ran in; it's now made before and after the list is used, 59,841 of 59,841 the same.

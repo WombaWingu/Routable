@@ -8,8 +8,8 @@ Updated 24 December 2026 (Op 104: the motion work is live, with Op 101 to 103 an
 
 | | |
 |---|---|
-| Site | https://ontheway.one, `main` at `d60b95e`, version `2a1a05ee-7928-461f-89bb-1a99d71e03db` (24 Dec, 19:09 UTC) |
-| Undo | `npx wrangler@4 rollback d183d364-dc10-4dda-8ae8-893cd9124899`. Loses nothing ([more](docs/architecture/deploy-and-rollback.md)) |
+| Site | https://ontheway.one, `main` at `a980752`, version `972d7220-a788-4337-8a70-a14bbcd4bdef` (25 Dec, 15:49 UTC) |
+| Undo | `npx wrangler@4 rollback 2a1a05ee-7928-461f-89bb-1a99d71e03db`. Loses nothing ([more](docs/architecture/deploy-and-rollback.md)) |
 | Database | 27 changes applied, latest `20261222024601`. Free plan, which keeps no backups. Ours: one from 22 Dec, 19:19 Boston time, restored and compared, on the founder's Mac |
 | On | Friends, sharing, Community, comments, walks planned together, events, walks picked with the founder's algorithm |
 | Off | Usage data, legal pages, one-record-per-thing sync, walk photos in the account |
@@ -27,7 +27,7 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
 | **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live: it is `main`,** all of the approved plan since 24 Dec: the most of it at 16:44 UTC (Op 104, [report](docs/reviews/2026-12-24-motion-report.md)), and at 19:09 its last piece, the one-time moment for a new neighborhood, with a map in Me whose pictures stand beside your walks and stay where you last saw them (Op 105). That piece has had one review of its own, Safari in the simulator, and the founder's iPhone, where the new map looks right in their word; whether the moment played there isn't noted. The first part had four independent reviews, and was seen with Google's real map from this Mac, in Apple's iPhone simulator, and on the founder's iPhone, where it works well in their word (24 Dec). **Next:** an Android phone. **New work starts from here** |
 | **`feat/city`** | Our own list of places, places on the map while you plan, walks from that list, walks before an event, your Boston as lights; and nine small mends everyone gets | Finished on this Mac, 24 Dec, **not pushed, not live**, every new switch off (five entries in the log). Waits for the founder |
-| `fix/snowport-ends` | One commit on top of `main`: the walk to the Snowport market ends with it, on **27 December** | Ready to go out by itself. **Waits for the founder's yes, by that day** |
+| `fix/snowport-ends` | One commit: the walk to the Snowport market ends with it, on **27 December** | **Live: it is `main`,** since 25 Dec, 15:49 UTC (Op 106). It's in `feat/city` too |
 | `feat/city-places`, `feat/city-atlas` | The two halves of `feat/city` | Finished, all of it in `feat/city` |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
 | `feat/p0-sync`, `fix/settings-closes`, `feat/hardening`, `feat/journey-replay`, `fix/late-deletes`, `hotfix/common-hours` | Nothing that isn't in `feat/foundation` | Finished |

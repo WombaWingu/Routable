@@ -20,7 +20,7 @@ git push origin HEAD:main
 5. Check: ontheway.one opens; its files match the build; Welcome, Map, Feed and Settings open signed out.
 6. Write the version in `PROGRESS.md` (`npx wrangler@4 deployments list`).
 
-**Go back:** `npx wrangler@4 rollback <version id>`. Live now: `2a1a05ee-7928-461f-89bb-1a99d71e03db`. The one before: `d183d364-dc10-4dda-8ae8-893cd9124899`, then `7e362f0e-7b7b-4462-937c-b89981de43a0`, then `ee30b609-3967-43f7-bffc-0c64f9b8268b` (the same app as that, except what it knows about Harvard Bridge), then `5d5a561f-84c4-4a64-9ec7-5b41441490e2`, then `ee15a3b2-77e4-48e0-9678-287d8e248433`. The next push publishes again, so revert the commit too.
+**Go back:** `npx wrangler@4 rollback <version id>`. Live now: `972d7220-a788-4337-8a70-a14bbcd4bdef`. The one before: `2a1a05ee-7928-461f-89bb-1a99d71e03db` (the same app; only the walk to the Snowport market has no end there), then `d183d364-dc10-4dda-8ae8-893cd9124899`, then `7e362f0e-7b7b-4462-937c-b89981de43a0`, then `ee30b609-3967-43f7-bffc-0c64f9b8268b` (the same app as that, except what it knows about Harvard Bridge), then `5d5a561f-84c4-4a64-9ec7-5b41441490e2`, then `ee15a3b2-77e4-48e0-9678-287d8e248433`. The next push publishes again, so revert the commit too.
 
 **Going back to `d183d364`** (before the moment for a new neighborhood, live since 24 December, 19:09 UTC) loses nothing: what the phone remembers of the map in Me is simply not read, and the pictures stand on the walks again.
 
