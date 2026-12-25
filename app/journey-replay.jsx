@@ -17,9 +17,11 @@ import { Logo } from "./logo";
 import { DUR, reducedMotion } from "./motion";
 import { loadActivityPhotoUrls } from "./profile";
 import { usePhotos } from "./use-photos";
+import { useEnding } from "./living-city/use-ending";
 import { MARK, MARK_WIDTH, WORD } from "../lib/brand.mjs";
 import { FEATURES, NEIGHBORHOODS } from "../lib/area-labels.mjs";
 import { beatAt, buildStory, cameraAt, chapters, drawnAt, projector, shotsForCompletion, storyFromShare, timeline } from "../lib/replay.mjs";
+import { livingCityOn } from "../lib/features.mjs";
 
 const easeOut = k => 1 - (1 - k) ** 3;
 const easeInOut = k => k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
@@ -34,10 +36,10 @@ const loadCity = () => cityLines ??= fetch("/welcome-lines.json").then(r => { if
 const dLine = points => points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
 
 /**
- * Yours: completion (+ walk, completions, neighborhoods, onShare). A friend's: share (+ sharePhoto, sharedOn, onWalkThis),
+ * Yours: completion (+ walk, completions, walks: every walk there is, neighborhoods, onShare). A friend's: share (+ sharePhoto, sharedOn, onWalkThis),
  * replayed from the share alone, with nothing of yours mixed in.
  */
-export default function JourneyReplay({ completion = null, walk = null, completions = [], neighborhoods = 0, onClose, onShare = null,
+export default function JourneyReplay({ completion = null, walk = null, completions = [], walks = [], neighborhoods = 0, onClose, onShare = null,
   share = null, sharePhoto = null, sharedOn = "", onWalkThis = null }) {
   const dialog = useRef(null);
   const [opener] = useState(() => typeof document === "undefined" ? null : pressed()); // focus goes back here
@@ -67,6 +69,9 @@ export default function JourneyReplay({ completion = null, walk = null, completi
   }, [completion, walk, completions, uploaded, share, sharePhoto, sharedOn, album]);
   const plan = useMemo(() => story && timeline(story), [story]);
   const marks = useMemo(() => plan ? chapters(plan) : [], [plan]);
+  const roll = story ? [...story.moments, ...story.loose].slice(0, 8) : []; // the photos, together at the end
+  const lights = useEnding({ completion, completions, walks, story, dialog, photos: roll.length }); // it may end with your map of Boston (NEXT_PUBLIC_LIVING_CITY)
+  const reflect = plan?.beats.find(beat => beat.kind === "reflect"), filmEnd = () => lights.on() ? reflect.end : plan.total; // then without the walk among your others: the lights show that
 
   // the city behind the walk, in the walk's own metres (projected once)
   const backdrop = useMemo(() => {
@@ -94,11 +99,13 @@ export default function JourneyReplay({ completion = null, walk = null, completi
   const refs = useRef({ prints: [], stops: [], names: [] });
   const names = useRef(null), places = useRef(null), camera = useRef(null), route = useRef(null), ghost = useRef(null), others = useRef(null), network = useRef(null), head = useRef(null), fill = useRef(null), scrub = useRef(null);
 
+  const rest = useRef(null); // where the camera stands: the metres in the middle of the screen, and metres to a pixel
   // one frame, at t: the camera, the line, its drawing end, the stops it has reached, and the prints
   const draw = useRef(() => {});
   draw.current = () => {
     if (!story || !camera.current) return;
-    const now = t.current, { w, h } = size.current;
+    lights.settle(t.current >= reflect.start);
+    const now = Math.min(t.current, filmEnd()), { w, h } = size.current;
     const { beat, index, k } = beatAt(plan.beats, now);
     const cam = cameraAt(story, plan, now, { still });
     const street = cameraAt(story, plan, plan.beats[1].end, { still }).span; // street level, as the line starts
@@ -106,8 +113,9 @@ export default function JourneyReplay({ completion = null, walk = null, completi
     // is up, the walk settles into the space left above it (end: { top, bottom, mix }), so the last picture is the walk
     let cy = h / 2 - h * 0.2 * cam.lift;
     let s = Math.min(w, h * (1 - 0.45 * cam.lift)) / cam.span;
-    const end = endFrame.current;
-    if (ended && end.mix > 0 && end.bottom - end.top > 100) {
+    const end = endFrame.current, at = ended && lights.at();
+    if (at) { Object.assign(cam, at); cy = h / 2; s = 1 / at.m; } // the lights have the camera, and the film goes along while it fades
+    else if (ended && end.mix > 0 && end.bottom - end.top > 100) {
       const k = end.mix;
       cy += ((end.top + end.bottom) / 2 - cy) * k;
       s += (Math.min(w, end.bottom - end.top) / cam.span - s) * k;
@@ -174,7 +182,8 @@ export default function JourneyReplay({ completion = null, walk = null, completi
     if (fill.current) fill.current.style.transform = `scaleX(${clamp01(now / plan.total)})`; // gone at the end
     scrub.current?.setAttribute("aria-valuenow", String(Math.round(now / 1000)));
     setBeatIndex(index); // React bails out when unchanged
-    if (now >= plan.total) setEnded(true);
+    rest.current = { x: cam.x, y: cam.y + (h / 2 - cy) / s, m: 1 / s };
+    if (now >= filmEnd()) setEnded(true);
   };
 
   useLayoutEffect(() => {
@@ -192,10 +201,10 @@ export default function JourneyReplay({ completion = null, walk = null, completi
     if (!playing || !plan) return;
     let frame, last = performance.now();
     const tick = time => {
-      t.current = Math.min(plan.total, t.current + Math.min(64, time - last)); // a dropped frame never skips a moment
+      t.current = Math.min(filmEnd(), t.current + Math.min(64, time - last)); // a dropped frame never skips a moment
       last = time;
       draw.current();
-      if (t.current >= plan.total) { setPlaying(false); return; }
+      if (t.current >= filmEnd()) { setPlaying(false); return; }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -249,7 +258,7 @@ export default function JourneyReplay({ completion = null, walk = null, completi
     measure();
     // a phone turned, bigger text, or the notes opened: the walk moves to the space left
     const panel = dialog.current?.querySelector(".replay-end");
-    const observer = new ResizeObserver(() => { measure(); draw.current(); });
+    const observer = new ResizeObserver(() => { measure(); if (lights.lit && !card) lights.fit(); draw.current(); });
     if (panel) observer.observe(panel);
     if (dialog.current) observer.observe(dialog.current);
     // the title stays where the reflection left it, then moves into the panel (no blink, no jump)
@@ -260,6 +269,10 @@ export default function JourneyReplay({ completion = null, walk = null, completi
       title.style.animation = "none";
       title.animate([{ transform: `translate(${was.left - now.left}px, ${was.top - now.top}px)` }, { transform: "none" }],
         { duration: DUR.large, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+    }
+    if (lights.lit) {
+      const stop = lights.play({ still, from: rest.current, each: mix => { frame.mix = mix; draw.current(); } });
+      return () => { stop(); observer.disconnect(); };
     }
     if (still) { frame.mix = 1; draw.current(); return () => observer.disconnect(); }
     let raf = 0;
@@ -276,10 +289,12 @@ export default function JourneyReplay({ completion = null, walk = null, completi
 
 
   function seek(to, play = playing) {
-    t.current = Math.min(plan.total, Math.max(0, to));
-    setEnded(t.current >= plan.total);
+    t.current = Math.max(0, to);
+    lights.settle(t.current >= reflect.start);
+    t.current = Math.min(filmEnd(), t.current);
+    setEnded(t.current >= filmEnd());
     draw.current();
-    setPlaying(play && t.current < plan.total);
+    setPlaying(play && t.current < filmEnd());
   }
   const again = () => { seek(0, true); };
   const toggle = () => ended ? again() : setPlaying(value => !value);
@@ -313,13 +328,32 @@ export default function JourneyReplay({ completion = null, walk = null, completi
   }
 
   if (!story) return null;
-  const reflection = <div key="reflect" className="replay-reflect">
+  const reflection = lit => <div key="reflect" className="replay-reflect">
     <h2>{story.title}</h2>
     <p>{story.facts.join(" · ")}</p>
-    {story.others.length > 0 && neighborhoods > 1 && <p className="replay-boston">
+    {!lit && story.others.length > 0 && neighborhoods > 1 && <p className="replay-boston">
       <span className="replay-walked-key" aria-hidden="true"/>Your Boston: walked in {neighborhoods} neighborhoods</p>}
   </div>;
-  const roll = [...story.moments, ...story.loose].slice(0, 8); // the photos, together at the end
+  // the end's words and buttons. lit: with the lights' line. unseen: drawn once before, to know the room it takes
+  const panel = ({ lit, unseen = false }) => <div className={`replay-end${lit ? " is-lit" : ""}${unseen ? " is-unseen" : ""}`} {...unseen && { "aria-hidden": true, inert: true }}>
+    {reflection(lit)}
+    {lit ? <div className="replay-arrival" style={{ "--at": `${lights.from}ms` }}><p>{lights.words[0]}</p><p>{lights.words[1]}</p></div>
+      : <Logo kind="mark" className="replay-mark" draw={0} aria-hidden="true"/>}{/* the line you've just followed becomes the logo's */}
+    {roll.length > 0 && <ul className="replay-roll">{roll.map((item, i) => <li key={item.src} style={{ "--i": i, "--tilt": `${item.tilt ?? 0}deg` }}>
+      <img src={item.src} alt={item.alt}/></li>)}</ul>}
+    <div className="replay-actions">
+      <button ref={unseen ? null : againButton} type="button" className="replay-primary" onClick={again}><Icon name="replay" size={18}/>Watch again</button>
+      {onWalkThis && <button type="button" className="replay-secondary" onClick={onWalkThis}><Icon name="walk" size={18}/>Walk this</button>}
+      {onShare && <button type="button" className="replay-secondary" onClick={onShare}>Share with friends</button>}
+      {!share && <button ref={unseen ? null : cardButton} type="button" className="replay-secondary" onClick={() => setCard({ day: false })}>
+        <Icon name="download" size={18}/>Make a postcard</button>}
+    </div>
+    {/* the facts line, the rings and each photo's caption already say what's planned, routed or placed; the details sit here */}
+    <details className="replay-legend">
+      <summary>How this replay was drawn</summary>
+      {story.legend.map(line => <p key={line} className="replay-note">{line}</p>)}
+    </details>
+  </div>;
   const { beat, index } = beatAt(plan.beats, t.current);
   const kind = ended ? "end" : beat.kind;
   const before = plan.beats[index - 1];
@@ -329,10 +363,10 @@ export default function JourneyReplay({ completion = null, walk = null, completi
   const stopLabel = stop && `Stop ${stop.index + 1}${story.stopsState === "planned" ? " · on the plan" : ""}`; // a place in order, never "x of y"
   const caption = kind === "opening" ? `${story.when}. ${story.title}` : beat.kind === "stop" ? `${stopLabel}: ${stop.name}`
     : moment ? `${moment.prompt ? `${moment.prompt}. ` : ""}${moment.where}`
-    : kind === "reflect" || kind === "end" ? `${story.title}. ${story.facts.join(", ")}` : kind === "city" ? "Your Boston" : "";
+    : kind === "reflect" || kind === "end" ? `${story.title}. ${story.facts.join(", ")}${kind === "end" && lights.lit ? `. ${lights.words.join(" ")}` : ""}` : kind === "city" ? "Your Boston" : "";
   const canShareFile = Boolean(cardFile && typeof navigator !== "undefined" && navigator.canShare?.({ files: [cardFile] }));
 
-  return <dialog ref={dialog} className="replay" data-light={story.light} data-beat={kind} data-still={still || undefined}
+  return <dialog ref={dialog} className="replay" data-light={story.light} data-beat={kind} data-still={still || undefined} data-lit={lights.lit || undefined}
     aria-label={`Replay of ${story.title}`} onKeyDown={onKey} onClose={onClose}
     onCancel={event => { if (card) { event.preventDefault(); setCard(null); } }}>
     <div className="replay-stage" onClick={() => { if (!ended) toggle(); }} data-beat-index={beatIndex}>
@@ -348,6 +382,7 @@ export default function JourneyReplay({ completion = null, walk = null, completi
           <path ref={route} className="replay-route" d={dLine(story.line)} pathLength="1000" strokeDasharray="1000 1001"/>
         </g>
       </svg>
+      {livingCityOn && completion && <div ref={lights.layer} className="replay-lights" aria-hidden="true"/>}
       <div className="replay-marks" aria-hidden="true">
         <div ref={names} className="replay-names">{backdrop.names.map((item, i) => <span key={item.name} ref={el => { refs.current.names[i] = el; }}
           className={`replay-name${item.water ? " is-water" : ""}`}>{item.name}</span>)}</div>
@@ -375,7 +410,7 @@ export default function JourneyReplay({ completion = null, walk = null, completi
         {moment.prompt && <h3>{moment.prompt}</h3>}
         <p data-exact={moment.exact || undefined}>{moment.where}</p>
       </div>}
-      {(kind === "reflect" || kind === "city") && reflection}
+      {(kind === "reflect" || kind === "city") && reflection(lights.lit)}
     </div>
     {/* what a screen reader hears, one line per beat */}
     <p className="sr-only" role="status">{caption}</p>
@@ -400,24 +435,7 @@ export default function JourneyReplay({ completion = null, walk = null, completi
       {marks.slice(1).map(mark => <span key={mark} className="replay-tick" style={{ left: `${(mark / plan.total) * 100}%` }}/>)}
     </div>}
 
-    {ended && !card && <div className="replay-end">
-      {reflection}
-      <Logo kind="mark" className="replay-mark" draw={0} aria-hidden="true"/>{/* the line you've just followed becomes the logo's */}
-      {roll.length > 0 && <ul className="replay-roll">{roll.map((item, i) => <li key={item.src} style={{ "--i": i, "--tilt": `${item.tilt ?? 0}deg` }}>
-        <img src={item.src} alt={item.alt}/></li>)}</ul>}
-      <div className="replay-actions">
-        <button ref={againButton} type="button" className="replay-primary" onClick={again}><Icon name="replay" size={18}/>Watch again</button>
-        {onWalkThis && <button type="button" className="replay-secondary" onClick={onWalkThis}><Icon name="walk" size={18}/>Walk this</button>}
-        {onShare && <button type="button" className="replay-secondary" onClick={onShare}>Share with friends</button>}
-        {!share && <button ref={cardButton} type="button" className="replay-secondary" onClick={() => setCard({ day: false })}>
-          <Icon name="download" size={18}/>Make a postcard</button>}
-      </div>
-      {/* the facts line, the rings and each photo's caption already say what's planned, routed or placed; the details sit here */}
-      <details className="replay-legend">
-        <summary>How this replay was drawn</summary>
-        {story.legend.map(line => <p key={line} className="replay-note">{line}</p>)}
-      </details>
-    </div>}
+    {ended && !card && panel({ lit: lights.lit })}
 
     {ended && card && <div className="replay-end replay-postcard" role="group" aria-labelledby="replay-postcard-title">
       <h2 id="replay-postcard-title">Your postcard</h2>
@@ -435,6 +453,7 @@ export default function JourneyReplay({ completion = null, walk = null, completi
       </div>
       <p className="replay-note">Made on this phone. Only what you see goes out.</p>
     </div>}
+    {lights.unsettled && panel({ lit: true, unseen: true })}
   </dialog>;
 }
 

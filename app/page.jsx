@@ -3057,7 +3057,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
       const completion = profile.completions.find(item => item.id === replayFor);
       if (!completion) return null;
       const replayOf = allWalks.find(item => item.id === completion.walkId) ?? null;
-      return <ReplayBoundary key={replayFor} onFail={() => { setReplayFor(null); setReplayTry(n => n + 1); }}><Suspense fallback={null}><Replay completion={completion} walk={replayOf} completions={profile.completions}
+      return <ReplayBoundary key={replayFor} onFail={() => { setReplayFor(null); setReplayTry(n => n + 1); }}><Suspense fallback={null}><Replay completion={completion} walk={replayOf} completions={profile.completions} walks={allWalks}
         neighborhoods={walkedAreas(profile.completions, allWalks).length} onClose={() => setReplayFor(null)}
         // Share hands over to the share sheet (who sees it is chosen there, as from the finish card)
         onShare={social.status === "ready" && replayOf ? () => { setReplayFor(null); setShareFor({ walk: replayOf, completion }); } : null}/></Suspense></ReplayBoundary>;
