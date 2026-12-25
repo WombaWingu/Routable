@@ -59,6 +59,13 @@ const lightOf = (page, name) => page.evaluate(name => {
   for (let i = 0; i < data.length; i += 4) { const lit = data[i] + data[i + 1] - data[i + 2] * .3; if (data[i] > 240 && lit > best) { best = lit; at = [x0 + (i / 4 % across) / k, y0 + Math.floor(i / 4 / across) / k]; } }
   return at;
 }, name);
+/** How much lighter the cross that closes the map is than what's between its arms, as the screen shows it (0 to 255). */
+const cross = async page => page.evaluate(async shot => {
+  const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob()), c = new OffscreenCanvas(image.width, image.height).getContext("2d"), k = image.width / 44;
+  c.drawImage(image, 0, 0);
+  const light = (dx, dy) => { const [r, g, b] = c.getImageData(image.width / 2 + dx * k, image.height / 2 + dy * k, 1, 1).data; return (r + g + b) / 3; };
+  return light(0, 0) - Math.max(light(0, -7), light(7, 0), light(0, 7), light(-7, 0));
+}, (await page.locator(".city-close").screenshot()).toString("base64"));
 const axe = async (page, within) => (await new AxeBuilder({ page }).include(within).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()).violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")}`);
 
 const replay = page => page.locator("dialog.replay"), painted = page => page.waitForFunction(() => document.querySelector(".replay-lights .city-names"));
@@ -127,6 +134,8 @@ test("Back and Escape take one step at a time: a place, the list, the map, and t
   await kept(page, [garden, downtown]);
   await openMe(page);
   await openFull(page);
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".city-view .city-map"), "from the title the next thing is the map").toBeFocused();
   await button(page, "Places").click();
   await expect(sheet(page).getByRole("heading", { name: "Places" })).toBeFocused();
   const row = sheet(page).getByRole("button", { name: /^Brass Kettle Café/ });
@@ -219,12 +228,13 @@ test("a long list is folded into its neighborhoods; from a place picked on the m
   await expect(sheet(page).getByRole("heading", { name: "Places" }), "its neighborhood is folded, so its row can't have the focus").toBeFocused();
 });
 
-test("a place we have no spot of our own for has no light, never a guess: the map says so, and it's in the list by name", async ({ page }) => {
+test("a place we have no spot of our own for has no light, never a guess: it's in the list by name, and the map doesn't dwell on it", async ({ page }) => {
   await kept(page, [done("w-mixed", "Pond and Newbury", "2026-12-12", ["The Gardener's Pond", "Newbury Lane"])]);
   await openMe(page);
   await expect(names(page).filter({ hasText: "Newbury Lane" })).toHaveCount(0);
   await openFull(page);
-  await button(page, "One place not on the map").click();
+  await expect(page.getByRole("button", { name: /not on the map/ })).toHaveCount(0);
+  await button(page, "Places").click();
   await expect(sheet(page).getByRole("heading", { name: "Not on the map" })).toBeVisible();
   await expect(sheet(page).getByText("We have no exact spot for these, so there’s no light for them.")).toBeVisible();
   await sheet(page).getByRole("button", { name: /^Newbury Lane/ }).click();
@@ -238,6 +248,9 @@ test("when no place has a spot, the picture says so and the names are one tap aw
   expect(await warmth(page)).toBe(0);
   await button(page, "See them").click();
   await expect(sheet(page).getByRole("button", { name: /^Aunt Rosa’s Kitchen/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await button(page, "Two places not on the map").click();
+  await expect(sheet(page).getByRole("heading", { name: "Places" })).toBeFocused();
 });
 
 for (const [name, title, sees] of [["Painted Door Books", "Cambridge", "Allston"], ["Kelp Shack", "Revere", "East Boston"]])
@@ -433,6 +446,8 @@ for (const [what, options] of [["light", { colorScheme: "light" }], ["dark, on a
     await openFull(page);
     await page.waitForTimeout(500);
     expect(await axe(page, ".city-view")).toEqual([]);
+    expect(await page.evaluate(() => [...document.querySelectorAll(".city-view button")].filter(el => el.checkVisibility({ visibilityProperty: true }) && !el.closest(".city-sheet")).filter(el => { const { x, y, width, height } = el.getBoundingClientRect(); return !el.contains(document.elementFromPoint(x + width / 2, y + height / 2)); }).map(el => el.textContent || el.getAttribute("aria-label"))), "nothing lies over a button").toEqual([]);
+    expect(await cross(page), "the cross can be seen").toBeGreaterThan(100);
     const list = button(page, "Places");
     if (await list.isVisible()) await list.click();
     await sheet(page).getByRole("button", { name: /^Griddle Corner Diner/ }).click();

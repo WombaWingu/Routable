@@ -70,7 +70,7 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
   const opener = useRef(null), sheetOpener = useRef(null), closing = useRef(false), scrolled = useRef(0), was = useRef(stack.at(-1) ?? null), rising = useRef(true);
   const view = stack.at(-1) ?? null, shown = useRef(view); // while the sheet goes down, what was in it stays
   if (view || beside) shown.current = view ?? "places";
-  const place = places.find(one => one.key === shown.current), unlit = places.filter(one => !one.at).length;
+  const place = places.find(one => one.key === shown.current), dark = places.length > 0 && !places.some(one => one.at); // nothing of it on the map. While something is, what's missing is said in the list
 
   const open = next => { if (!stack.length) sheetOpener.current = pressed(); if (view === "places" || !view) scrolled.current = sheet.current.scrollTop; setStack(old => old.at(-1) === next ? old : places.some(one => one.key === old.at(-1)) ? [...old.slice(0, -1), next] : [...old, next]); };
   const back = () => stack.length ? setStack(stack.slice(0, -1)) : close();
@@ -135,13 +135,13 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
   const returns = stack.length > 1 || beside; // to the list; else the sheet goes
   return createPortal(<dialog ref={dialog} className="city-view" aria-labelledby={titleId} data-sheet={view && !beside ? "" : undefined} {...closers(back, leaving)} onClick={event => event.stopPropagation()}>
     {stack.map((_, i) => <Layer key={i} close={() => setStack(old => old.slice(0, i))}/>)}
-    <div ref={root} className="city-map" tabIndex={0} role="group" aria-label="Map of your Boston. The arrow keys move it, plus and minus zoom, zero goes back to where it opened. The same places are in the list."/>
     <h2 ref={title} id={titleId} className="city-title" tabIndex={-1}>Your Boston</h2>
+    <div ref={root} className="city-map" tabIndex={0} role="group" aria-label="Map of your Boston. The arrow keys move it, plus and minus zoom, zero goes back to where it opened. The same places are in the list."/>
     <div ref={foot} className="city-foot">
       <div className="city-side">
         <div className="city-chips">
           {away > 0 && <button type="button" className="city-chip" onClick={() => atlas.current.all()}>{capital(count(away, "place"))} further out</button>}
-          {unlit > 0 && <button type="button" className="city-chip" onClick={() => open("places")}>{capital(count(unlit, "place"))} not on the map</button>}
+          {dark && <button type="button" className="city-chip" onClick={() => open("places")}>{capital(count(places.length, "place"))} not on the map</button>}
         </div>
         <div className="city-tools" role="group" aria-label="Map">
           <button type="button" aria-label="Zoom in" onClick={() => atlas.current.zoom(.55)}><Icon name="plus"/></button>
@@ -177,9 +177,10 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
 /** One neighborhood of the list. A long list starts as its neighborhoods, folded. */
 function Area({ group: { name, lit, places }, folded, failed, onPlace, onShow }) {
   const rows = <ul>{places.map(place => <li key={place.key}><button type="button" className="city-row" data-key={place.key} onClick={() => onPlace(place)}><span><strong>{place.name}</strong><small>{timesAt(place)}</small></span></button></li>)}</ul>;
+  const show = <button type="button" className="inline-link" aria-label={`Show on the map: ${name}`} onClick={onShow}>Show on the map</button>;
   if (!lit) return <section className="city-area">{!failed && <><h4>{name}</h4><p>We have no exact spot for these, so there’s no light for them.</p></>}{rows}</section>;
-  return folded ? <details className="city-area"><summary><strong>{name}</strong><span>{count(places.length, "place")}</span><Icon name="chevronDown" size={18}/></summary><button type="button" className="inline-link" onClick={onShow}>Show it on the map</button>{rows}</details>
-    : <section className="city-area"><h4><button type="button" className="inline-link" aria-label={`${name}: show it on the map`} onClick={onShow}>{name}</button></h4>{rows}</section>;
+  return folded ? <details className="city-area"><summary><strong>{name}</strong><span>{count(places.length, "place")}</span><Icon name="chevronDown" size={18}/></summary>{show}{rows}</details>
+    : <section className="city-area"><div className="city-area-head"><h4>{name}</h4>{show}</div>{rows}</section>;
 }
 
 const HILL = [90, -389], time = part => ({ part, byHand: !part }); // Louisburg Square: roofs on every side
