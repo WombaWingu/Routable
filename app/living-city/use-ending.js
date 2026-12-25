@@ -30,11 +30,15 @@ export function useEnding({ completion, completions, walks, story, dialog, photo
     if (!arrival || !size) return;
     const [w, h] = size.split(" ").map(Number), box = dialog.current, panel = box.querySelector(".replay-end.is-lit"); // over the postcard it's where it was
     if (panel) foot.current = panel.offsetTop + 20; // the first of its ground is nearly clear
+    const turned = layer.current.dataset.size !== size;
+    if (turned) { layer.current.replaceChildren(); layer.current.dataset.size = size; } // what's there was painted for a screen of another shape
     let wanted = true;
     arrival.kit.paintEnding(layer.current, { w, h, top: box.querySelector(".replay-top").getBoundingClientRect().bottom + 8, foot: foot.current }, story, arrival.found, () => wanted).then(made => {
       if (!wanted) return;
       ending.current = made; layer.current.style.transform = "";
-      if (played.current) made?.draw(made.total); // the phone was turned while it rested
+      if (!played.current || !made) return;
+      made.draw(made.total); // it was resting
+      if (turned) layer.current.animate({ opacity: [0, 1] }, { duration: DUR.base });
     }, () => {});
     return () => { wanted = false; if (!played.current) ending.current = null; };
   }, [arrival, size, photos]); // eslint-disable-line react-hooks/exhaustive-deps

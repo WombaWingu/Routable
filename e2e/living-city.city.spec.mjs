@@ -465,6 +465,23 @@ for (const [what, options] of [["light", { colorScheme: "light" }], ["dark, on a
   });
 });
 
+test("a phone turned while the ending rests: on its side there's no room for the map, and upright it's back, as wide as the screen", async ({ page }) => {
+  await kept(page, [garden, downtown]);
+  await openReplay(page);
+  await painted(page);
+  await page.keyboard.press("End");
+  await page.waitForTimeout(3600);
+  const lights = page.locator(".replay-lights canvas");
+  await expect(lights.first()).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(lights, "nothing is left of the upright one").toHaveCount(0);
+  await expect(replay(page).getByRole("button", { name: "Watch again" })).toBeInViewport();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(lights.first()).toBeVisible();
+  const { x, width } = await lights.first().boundingBox();
+  expect(x).toBeLessThanOrEqual(0); expect(x + width).toBeGreaterThanOrEqual(390);
+});
+
 test("the ending can be used by everyone, also with large text", async ({ page }) => {
   await kept(page, [garden, downtown]);
   await openReplay(page);
