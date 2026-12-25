@@ -689,7 +689,10 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   chosenNow.current = [start, next];
   useEffect(() => { setChoosing(null); }, [view, start]); // a walk opened, or a start named: done choosing
   const setOff = startWhen ?? when;
-  const { kit, due, asking: askingList, retry: askForList } = useListKit(Boolean(start?.point) && (kitOn || Boolean(aim)), fromOurList); // where our own walks are few, the rest come from our list
+  const { kit, due: late, asking: askingList, retry: askForList } = useListKit(Boolean(start?.point) && (kitOn || Boolean(aim)), fromOurList); // where our own walks are few, the rest come from our list
+  const due = late && (daylightOn || Boolean(aim)); // what it decides can't be shown before it's here
+  const [patient, setPatient] = useState(true); // our own walks wait a moment for the list's, so that they come together, and no longer than that
+  useEffect(() => { setPatient(true); const soon = setTimeout(setPatient, 1200, false); return () => clearTimeout(soon); }, [start]);
   const thirds = useMemo(() => looking || due || !start || !next ? [] : recommenderOn ? kit?.thirds(start, next, suggestData, setOff, wanted) ?? thirdStopsFor(start, next, suggestData, setOff, wanted)
     : thirdStops(start, next, suggestData, { company, when: setOff }), [start, next, suggestData, company, setOff, wanted, kit, due]); // eslint-disable-line react-hooks/exhaustive-deps -- looking is about start and next
   const nextMin = start && next && !looking ? walkMinutes(start.point[0], start.point[1], next.point[0], next.point[1]) : null;
@@ -699,7 +702,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   useEffect(() => { if (!start) setAfterEvent(null); }, [start]);
   const startRoutes = useMemo(() => !start?.point || due ? [] : aim ? kit?.before(aim.event, suggestData, { now: clock, buffer: aim.buffer, wants: wanted }) ?? [] : recommenderOn ? kit?.walks(start, suggestData, setOff, wanted) ?? walksFromStart(start, suggestData, setOff, wanted)
     : routesFromStart(start, suggestData, setOff, company), [start, aim, aim && clock, suggestData, setOff, company, wanted, kit, due]); // eslint-disable-line react-hooks/exhaustive-deps -- the minute counts only when there's somewhere to be
-  const gathering = due || (kitOn || Boolean(aim)) && askingList === "loading" && (next ? thirds : startRoutes).length < 3; // there may be more: they come together
+  const offered = (next ? thirds : startRoutes).length, gathering = due || (kitOn || Boolean(aim)) && (late || askingList === "loading") && offered < 3 && (!offered || patient); // there may be more
   const unreached = Boolean(aim) && askingList === "failed" && !startRoutes.length; // a start has what it had before our list; before an event there's nothing else
   // the places you chose, in order: numbered on the map and beside their names from the moment you pick them
   const anchors = useMemo(() => view !== "list" ? [] : [start?.placeId && start, next].filter(place => place?.point)

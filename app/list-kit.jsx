@@ -16,9 +16,9 @@ import { checkWalk } from "../lib/walk-check.mjs";
 
 export { loadOpenPlaces } from "../lib/open-places.mjs";
 
-// Our list has woods and wilds in it: with it, outdoors is only suggested while there's light. Which places are fine after dark (`lit`) is the
-// founder's to say: none yet.
-if (daylightOn || openPlaces !== "off") parksByDaylight(outdoorWindows);
+// Walks from our list are never in a dark park (lib/more-walks.mjs); our own only with a switch of its own. Which places are fine after dark
+// (`lit`) is the founder's to say: none yet.
+if (daylightOn) parksByDaylight(outdoorWindows);
 
 /** list: loadOpenPlaces' answer, or null. What it's allowed to suggest, and by which rules, are the switches in lib/features.mjs. */
 export const kitFor = list => ({
