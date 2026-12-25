@@ -1,6 +1,6 @@
 # ontheway: where things stand
 
-Updated 25 December 2026 (Op 107: everything that was on `feat/city` is live, switched on: your Boston as lights on its own roofs, places on the map, walks before an event). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
+Updated 25 December 2026 (Op 108: a light for the places you add yourself, and the towns round Boston with their streets, parks and ponds; Op 107 before it: everything that was on `feat/city` is live, switched on). Only what's true now. What happened, with evidence and undo, is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md); how it's built is in [docs/architecture](docs/architecture/README.md). Older documents that cite "PROGRESS.md decision 12" or a register row mean the log's appendix.
 
 **Status words, not interchangeable:** Implemented · Partially implemented · Verified (a named test or check shows it) · Deployed · Observed on a physical device · Demonstrated user value · Blocked · Deferred.
 
@@ -8,8 +8,8 @@ Updated 25 December 2026 (Op 107: everything that was on `feat/city` is live, sw
 
 | | |
 |---|---|
-| Site | https://ontheway.one, `main` at `e533578`, version `4d5d20c8-ced8-41db-89c1-31ec00f7e6fd` (25 Dec, 20:18 UTC) |
-| Undo | `npx wrangler@4 rollback 972d7220-a788-4337-8a70-a14bbcd4bdef`, the version before. Loses nothing ([more](docs/architecture/deploy-and-rollback.md)) |
+| Site | https://ontheway.one, `main`, 25 Dec (Op 108). The version is the newest in `npx wrangler@4 deployments list` |
+| Undo | `npx wrangler@4 rollback 4d5d20c8-ced8-41db-89c1-31ec00f7e6fd`, the version before. Loses nothing ([more](docs/architecture/deploy-and-rollback.md)) |
 | Database | 27 changes applied, latest `20261222024601`. Free plan, which keeps no backups. Ours: one from 22 Dec, 19:19 Boston time, restored and compared, on the founder's Mac |
 | On | Friends, sharing, Community, comments, walks planned together, events, walks picked with the founder's algorithm; since 25 Dec your Boston as lights, places on the map while you plan, walks before an event, and walks from our own list, only from the 27 places on it the founder has checked |
 | Off | Usage data, legal pages, one-record-per-thing sync, walk photos in the account; $30 for an evening nobody named a sum for (`NEXT_PUBLIC_LIST_RULES`), and parks only while there's light for our own walks (`NEXT_PUBLIC_DAYLIGHT`): nobody has said yes to those two |
@@ -26,7 +26,7 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | **`feat/convergence`** | Everything below in one place: the foundation, the recommender, lasting photos, motion as far as it has landed, the backup tool. **The closed-beta candidate** | Live since 23 Dec, 00:52 UTC, and part of `main` (Op 88 to 96; [report](docs/reviews/2026-12-22-convergence-report.md)), with its new switches off |
 | `feat/recommend` | The founder's recommendation algorithm (Op 85), switched off | Finished, all of it in `feat/convergence` |
 | **`feat/motion`** | The approved motion language (Answer, Carry, Join, Keep), phase by phase; the research is in `docs/research/2026-12-21-motion` | **Live: it is `main`,** all of the approved plan since 24 Dec: the most of it at 16:44 UTC (Op 104, [report](docs/reviews/2026-12-24-motion-report.md)), and at 19:09 its last piece, the one-time moment for a new neighborhood, with a map in Me whose pictures stand beside your walks and stay where you last saw them (Op 105). That piece has had one review of its own, Safari in the simulator, and the founder's iPhone, where the new map looks right in their word; whether the moment played there isn't noted. The first part had four independent reviews, and was seen with Google's real map from this Mac, in Apple's iPhone simulator, and on the founder's iPhone, where it works well in their word (24 Dec). **Next:** an Android phone. **New work starts from here** |
-| **`feat/city`** | Our own list of places, places on the map while you plan, walks from that list, walks before an event, your Boston as lights; and nine small mends everyone gets | **Live: it is `main`,** since 25 Dec (Op 107) |
+| **`feat/city`** | Our own list of places, places on the map while you plan, walks from that list, walks before an event, your Boston as lights; and nine small mends everyone gets | **Live: it is `main`,** since 25 Dec (Op 107, 108) |
 | `fix/snowport-ends` | One commit: the walk to the Snowport market ends with it, on **27 December** | Live and in `main`, since 25 Dec, 15:49 UTC (Op 106). It's in `feat/city` too |
 | `feat/city-places`, `feat/city-atlas` | The two halves of `feat/city` | Finished, all of it in `feat/city` |
 | `research/motion` | The motion research as it was approved | Finished, all of it in `feat/motion` |
@@ -55,18 +55,18 @@ A push or merge to `main` goes live by itself, one and a half to two and a half 
 | Places on the map while you plan ([how](docs/architecture/places.md)) | Deployed | Verified. Nobody has been to the places for it, and each card says so |
 | Walks from our own list, where ours give fewer than three ([how](docs/architecture/recommendation-interfaces.md)) | Deployed, only from the 27 places the founder has checked | Verified. **Nobody has said yet whether they're good walks** |
 | Walks before an event; an event that moved, went or can't be confirmed | Deployed | Verified on made-up events. Ticketmaster's real data: not tried |
-| Your Boston as lights, in Me and at the end of a replay ([how](docs/architecture/living-city.md)) | Deployed | Verified, and looked at in Safari in Apple's simulator. Not on a phone, nor by anyone who hadn't seen it |
+| Your Boston as lights, in Me and at the end of a replay ([how](docs/architecture/living-city.md)) | Deployed | Verified, and looked at in Safari in Apple's simulator. **Seen on the founder's iPhone** (25 Dec: the whole map and its list, by their own picture). Not by anyone who hadn't seen it |
 | Opening without a signal | – | **Deferred** ([why](docs/architecture/offline.md)) |
 
 ## Latest test evidence
 
-On the live code, 25 Dec 2026, made-up data and mock Google (`911dfde`; only notes are newer). The rows with item saving, which is off on the live site, are from the commits they name:
+On the live code, 25 Dec 2026, made-up data and mock Google (`486531f`; only notes and two tests are newer). The rows with item saving, which is off on the live site, are from the commits they name:
 
 | Suite | Result |
 |---|---|
-| Unit and database | 1,267 of 1,267, and 7 of 7 for the team's own guard rails |
+| Unit and database | 1,288 of 1,288, and 7 of 7 for the team's own guard rails |
 | Real Postgres 17: two connections at once; a backup restored, and the release rehearsed on it | 17 of 17 |
-| Every browser test, the live way of saving. Accessibility (axe, 320 px, light and dark) and Google cost per journey are in it | 1,348 passed, none failed, 26 skipped, 25 of them because what they test is replaced. The app's own 985 ran on the commit before, which differs only by the licences that go along with the list (a text file, a line in Credits, a check in the build); 204 of them, and the other 363, ran on this one |
+| Every browser test, the live way of saving. Accessibility (axe, 320 px, light and dark) and Google cost per journey are in it | 1,359 passed (984 of the app's own, 375 for friends, sync, the maps and the city), 26 skipped, 25 of them because what they test is replaced. One failed by its own rounding; the test is mended, and its whole file ran again: 86 of 86 |
 | What's new, as if it were 30 January | 197 of 197: your Boston as lights, places on the map, walks from the list and before an event, and Google's map |
 | With all four switches of 25 Dec off | 1,362 passed, none failed, 1 skipped, on the code before the last work on your Boston as lights (`514a948`) |
 | The founder's algorithm, asked the same as the version live before | 59,841 of 59,841 answers the same (`514a948`; nothing it uses has changed since) |

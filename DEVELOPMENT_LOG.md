@@ -16,9 +16,33 @@ Entries aren't rewritten when things change later: an "open" item here may be cl
 | Op 69a, 70a, 71a | Analytics: the third pass, its review, its QA | 21 Dec |
 | Op 69b, 70b, 71b | Journey Replay: motion, finalization, deploy | 20 and 21 Dec |
 
-A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. The motion work kept its "Op (feat/motion …)" names; Op 104 released it. Op 105 released its last piece, M14. **Next free: 108.**
+A plain "Op 70" in an older document means the one its subject fits. Op 72 to 76 on the experience branch became 73 to 77 when it merged. **Op 85** arrived with `feat/recommend`, merged on 22 December. To avoid it happening again: a branch that will merge later writes "Op (branch name)" and takes its number at the merge. The motion work kept its "Op (feat/motion …)" names; Op 104 released it. Op 105 released its last piece, M14. **Next free: 109.**
 
 ## Operations
+
+### Op 108 · 2026-12-25 · A light for the places you add yourself, and the towns round Boston with their streets, parks and ponds
+
+**Asked:** the founder, "Yes, add them", to the streets and parks of Cambridge and nine more towns, with a yes to three files of the state's (217 MB) and to publishing "once everything passes"; and from their own iPhone, with a picture of the list in Your Boston: "Can you also fix the not on the map".
+
+**Why places stood there:** a place somebody adds is Google's, and where Google says it is may not go on a map of ours. Our own list has 1,762 places, and a name had to be the very same, next to a stop we knew. So a café with "Coffee Co" behind its name wasn't the café, a market under its short name wasn't the market, and anything not on our list had no chance. Two dozen stops of our own walks had no light either: any bakery in Chinatown, a bridge.
+
+**Changed**
+- **Names are looked up:** 20,000 names of places people stop at on a walk and about where they are, out of the open data we already had, in 256 files of 1.5 KB; a phone fetches the ones its names are in. Words that only say what kind of place it is make no difference where one name has them and the other hasn't ("Coffee Co", "Bar"); where both have them they must agree. Nor does a branch.
+- **A name alone is still never a light.** The walk has to bear it out: a stop we know near by, or another name that leads to the same corner of town. Of several branches it's the one beside the rest of the walk, or none. What nothing bears out is a guess, for the person to confirm. That's strong evidence and not proof, so the page says it was found by its name, with "Move it" beside that ([measured](docs/architecture/places.md#a-place-you-added-by-its-name)).
+- **Put it on the map:** every place without a light has that on its page. The map moves under a pale mark, the places round it have their names, and a line says where the mark is. A guess has the mark on it already. The spot is kept inside the walk's own record: it goes to the account with it, is gone with it, never leaves with a share, and between two phones the later hand wins.
+- **People's own names are left out.** The open data has trainers, photographers and advisors under their own names, some of them as "restaurants". The first index had 41,000 names and several hundred people among them. It never left this Mac: found before it was published, and it isn't in the history either.
+- **23 more stops of our own walks have a light** (19 places), 198 of 199 in all: the middle of a street, a square, a bridge. Each says it's only about there.
+- **Past the city line there's a city:** the state's streets, parks, ponds and rivers in the ten towns, and further out its main streets, into the dark. The Charles goes to Watertown, the Mystic to its lakes; what was drawn by hand is gone. The ground comes in squares of 4 km as somebody looks, so the first file is 51 KB instead of 46, and nobody downtown fetches Newton.
+
+**Tried and dropped:** taking a name for a place as soon as its spelling is the same (it put a restaurant in the wrong end of town); all the ground in one file (100 KB more for everybody); the open data's own squares (it has Harvard Square in Central Square: the app's maps know better).
+
+**Reviewed.** By an independent reviewer, an AI agent that was given none of our reasons, three times. **First "not yet":** "Move it" crashed the map for a place found by its name, a place could be put past the map's edge and never be moved back, and people's own names were in the files; and nine smaller things. **Then "yes", on two conditions:** five names to look up, and a sentence in the notes that was false. **Then, of `486531f`: "Yes, may be published."** Left open, both low: a walk picked on the map in another city, with a bare neighborhood name beside a shop Boston has once near there, lights both; and at twice the text size on a phone on its side the heading's second line goes under the buttons.
+
+**Tests.** On `486531f`, the code that's live: unit tests 1,288 of 1,288 and 7 of 7, the database 17 of 17. Every browser test: the app's own 984 passed, one failed, 26 skipped; friends, sync, the maps and the city 375 of 375. As if it were 30 January 2027, the maps and the city: 208 passed, one failed. Both failures were the tests' own: one compares two positions that are each rounded by themselves, the other looked for a light after a fixed 0.9 seconds while three suites ran at once. Alone each passed every time (24 and 12 runs). Both measurements are mended in `f25875c`, which changes nothing else, and both files ran whole again: 86 of 86, 60 of 60. The drawing and the names are what their sources give (`build.py --check`, `name-index.mjs --check`).
+
+**Not checked:** the new parts on a real phone, a real screen reader. No person has read the 20,000 names. **Database:** nothing. **Undo:** `npx wrangler@4 rollback 4d5d20c8-ced8-41db-89c1-31ec00f7e6fd`; a spot somebody gave stays in their walk, unread.
+
+**Deployed:** by the push of this commit to `main`, on the founder's word. Its version, and what the live site shows, come after it and are added here with the next push.
 
 ### Op 107 · 2026-12-25 · The Living City, refined; and everything on `feat/city` is live, switched on
 
