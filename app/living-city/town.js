@@ -146,13 +146,13 @@ function makeTown(first) {
     return out;
   };
   /** The lines a box needs, as paths: { land, water, parks, streets: { H, M, L, S }, soft: { land, water } }. Stroking all of Boston for one corner of it is
-   *  what's slow. soft: the same shores, coarser, for the two layers that are only a haze: with every point they took ten times as long. */
+   *  what's slow; the streets of a kind are several paths, so none of them holds anything up. soft: the same shores, coarser, for the two layers that are only a haze: with every point they took ten times as long. */
   town.paths = (x0, y0, x1, y1) => {
     const key = [x0, y0, x1, y1].map(Math.round).join();
     if (last?.key === key) return last;
     const trace = (path, line, close) => { line.forEach(([x, y], n) => n ? path.lineTo(x, y) : path.moveTo(x, y)); if (close) path.closePath(); };
     const some = (list, more = 400, coarse = false) => { const path = new Path2D(); for (const ring of list) if (meets(ring, x0, y0, x1, y1, more)) trace(path, coarse ? sparse(ring.line) : ring.line, true); return path; };
-    const ways = Object.fromEntries(Object.keys(HALF).map(kind => [kind, new Path2D()])); for (const street of streets) if (meets(street, x0, y0, x1, y1, 30)) trace(ways[street.kind], street.line);
+    const here = streets.filter(street => meets(street, x0, y0, x1, y1, 30)), ways = Object.fromEntries(Object.keys(HALF).map(kind => [kind, [...parts(here.filter(street => street.kind === kind), 500)].map(some => { const path = new Path2D(); for (const { line } of some) trace(path, line); return path; })]));
     return last = { key, land: some(land), water: some(water), parks: some(parks), streets: ways, soft: { land: some(land, 4000, true), water: some(water, 400, true) } }; // the land's haze carries far (`beyond` in orbital.js)
   };
   return town;

@@ -49,7 +49,7 @@ export default function YourCity({ completions, walks, fresh, onPlayed, onFail, 
   }, [drawn, places, theme]); // eslint-disable-line react-hooks/exhaustive-deps -- what's new is what was new as Me opened
 
   const lit = places.some(place => place.at), say = failed ? ["Your lights can’t be shown right now.", "Try again", retry] : waiting ? late && ["Your lights are on their way."]
-    : places.length > 0 && !lit && ["Your places are here by name only.", "See them", () => setFull({ view: "places" })];
+    : places.length > 0 && !lit && ["Your places aren’t on the map.", "See them", () => setFull({ view: "places" })];
   return <div className="your-map is-city" aria-busy={!drawn || undefined}>
     <div ref={root} className="city-map" aria-hidden="true"/>
     <button type="button" className="city-open" aria-label="Open your map" onClick={() => setFull({})}><span><Icon name="fit"/></span></button>
@@ -82,8 +82,9 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
   const pick = useRef(null);
   pick.current = found => { if (found) open(found.key); else if (place && view) back(); };
 
-  /** The picture in Me, as a window in this one; null when it can't be seen there. */
+  /** The picture in Me, as a window in this one; null when it can't be seen there, with Less motion, and where the list stands beside the map: it would cover half of it. */
   const frame = () => {
+    if (beside || reducedMotion()) return null;
     const { box } = from.still(), { offsetWidth: w, offsetHeight: h } = dialog.current, corner = getComputedStyle(from.still().plate?.closest(".your-map") ?? dialog.current).borderTopLeftRadius;
     return box.bottom < 60 || box.top > h - 60 ? null : `inset(${Math.max(0, box.top)}px ${Math.max(0, w - box.right)}px ${Math.max(0, h - box.bottom)}px ${Math.max(0, box.left)}px round ${corner})`;
   };
@@ -93,7 +94,7 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
     box.showModal();
     title.current.focus({ preventScroll: true });
     const made = atlas.current = makeAtlas(root.current, { town: theTown(), live: true, clear: () => covered.current(), onPick: found => pick.current(found), onRest: ({ away }) => setAway(away) });
-    const hole = !reducedMotion() && from.still().plate && frame();
+    const hole = from.still().plate && frame();
     made.show({ places, last, theme, from: hole ? from : null }).catch(() => {}); // the picture in Me is drawn from the same parts
     if (hole) { // it opens out of its place in Me: the same picture on the same spot, and the city goes on round it
       box.animate({ clipPath: [hole, "inset(0px round 0px)"] }, { duration: DUR.large, easing: EASE.drawer });
@@ -112,7 +113,7 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
     setLeaving(true);
     const box = dialog.current, gone = () => { dialog.current?.close(); onClose(); };
     if (swiped()) return gone();
-    const hole = !reducedMotion() && frame(), way = hole && atlas.current.back(DUR.base); // moved about in, it doesn't fit its place in Me any more: then it fades
+    const hole = frame(), way = hole && atlas.current.back(DUR.base); // moved about in, it doesn't fit its place in Me any more: then it fades
     if (way) for (const el of box.children) if (el !== root.current) el.animate([{}, { opacity: 0 }], { duration: DUR.answer, easing: "ease", fill: "forwards" });
     if (way) box.animate({ clipPath: ["inset(0px round 0px)", hole] }, { duration: DUR.base, easing: EASE.drawer, fill: "forwards" });
     box.animate([{}, { opacity: 0 }], { delay: way ? DUR.exit : 0, duration: way ? DUR.stagger : DUR.exit, easing: "ease", fill: "forwards" }).finished.then(gone, () => {});
@@ -130,6 +131,8 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
     else (sheetOpener.current?.isConnected && dialog.current.contains(sheetOpener.current) ? sheetOpener.current : root.current).focus({ preventScroll: true });
     if (found?.at) atlas.current.pick(view); else if (left) atlas.current.pick(null);
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { atlas.current.rename(); }, [away]); // no name under the button that says how many are further out
 
   const show = list => { if (!beside) setStack([]); atlas.current.frame(list); }, groups = useMemo(() => byArea(places), [places]);
   const returns = stack.length > 1 || beside; // to the list; else the sheet goes
@@ -158,13 +161,13 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
       {(view || !beside) && <button type="button" className={`city-back ${returns ? "is-back" : ""}`} aria-label={returns ? "Back to all places" : "Close"} onClick={back}><Icon name={returns ? "arrowLeft" : "close"}/></button>}
       <div className="city-page" hidden={shown.current !== "places"}>
         <h3 tabIndex={-1}>Places</h3>
-        {failed && <p>Your lights can’t be shown right now. The places are here by name.</p>}
+        {failed && <p>Your lights can’t be shown right now. Your places are listed here.</p>}
         {!places.length && <p>Nothing here yet. The places you stop at will be listed here too.</p>}
-        {groups.map(group => <Area key={group.name} group={group} folded={places.length > 12} failed={failed} onPlace={one => open(one.key)} onShow={() => show(group.places)}/>)}
+        {groups.map((group, i) => <Area key={group.name} group={group} folded={places.length > 12 && groups.length > 1} open={!i} failed={failed} onPlace={one => open(one.key)} onShow={() => show(group.places)}/>)}
       </div>
       {place && <div className="city-page">
         <h3 tabIndex={-1}>{place.name}</h3>
-        <p>{place.area ? `${capital(inHood(place.area))}. ` : ""}{capital(times(place.visits.length))}.{!place.at && !failed && " We have no exact spot for it, so there’s no light for it."}</p>
+        <p>{place.area ? `${capital(inHood(place.area))}. ` : ""}{capital(times(place.visits.length))}.{!place.at && !failed && " It isn’t on the map: we don’t know exactly where it is."}</p>
         <ul>{[...place.visits].reverse().map(visit => <li key={visit.id}><button type="button" className="city-row" onClick={() => onOpenWalk(visit.walkId, visit.id)}>
           <span><strong>{longDay(visit)}</strong><small>{visit.title}{visit.byHand ? ", added by you" : visit.early ? ", as far as you went" : ""}</small></span><Icon name="arrow" size={18}/></button></li>)}</ul>
       </div>}
@@ -174,13 +177,13 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
   </dialog>, document.body);
 }
 
-/** One neighborhood of the list. A long list starts as its neighborhoods, folded. */
-function Area({ group: { name, lit, places }, folded, failed, onPlace, onShow }) {
+/** One neighborhood of the list. A long list starts folded but for the first; last comes what isn't on the map. */
+function Area({ group: { name, lit, places }, folded, open, failed, onPlace, onShow }) {
   const rows = <ul>{places.map(place => <li key={place.key}><button type="button" className="city-row" data-key={place.key} onClick={() => onPlace(place)}><span><strong>{place.name}</strong><small>{timesAt(place)}</small></span></button></li>)}</ul>;
-  const show = <button type="button" className="inline-link" aria-label={`Show on the map: ${name}`} onClick={onShow}>Show on the map</button>;
-  if (!lit) return <section className="city-area">{!failed && <><h4>{name}</h4><p>We have no exact spot for these, so there’s no light for them.</p></>}{rows}</section>;
-  return folded ? <details className="city-area"><summary><strong>{name}</strong><span>{count(places.length, "place")}</span><Icon name="chevronDown" size={18}/></summary>{show}{rows}</details>
-    : <section className="city-area"><div className="city-area-head"><h4>{name}</h4>{show}</div>{rows}</section>;
+  if (failed) return <section className="city-area">{rows}</section>;
+  const about = lit ? <button type="button" className="inline-link" aria-label={`Show on the map: ${name}`} onClick={onShow}>Show on the map</button> : <p>We don’t know exactly where these are, so they have no light.</p>;
+  return folded ? <details className="city-area" open={open}><summary><strong>{name}</strong><span>{places.length} {places.length > 1 ? "places" : "place"}</span><Icon name="chevronDown" size={18}/></summary>{about}{rows}</details>
+    : <section className="city-area"><div className="city-area-head"><h4>{name}</h4>{about}</div>{rows}</section>;
 }
 
 const HILL = [90, -389], time = part => ({ part, byHand: !part }); // Louisburg Square: roofs on every side

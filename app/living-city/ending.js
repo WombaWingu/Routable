@@ -36,7 +36,6 @@ export async function paintEnding(layer, { w, h, top, foot }, story, { kind, id,
   const town = theTown(), tall = foot - top, middle = (top + foot - h) / 2, steps = script(kind, own.length);
   if (tall < 100) return null;
   const to = projector(story.origin), [ox, oy] = to(ORIGIN); // the film's metres are round the walk, the map's round the city's middle
-  const stops = story.stops.map(({ name, xy: [x, y] }) => ({ at: [x - ox, y - oy], light: own.findIndex(place => place.name === name.trim()) }));
 
   // Two heights. Close by: where the film's last picture rests, the walk whole; and its lights, which for a long park can stand well off its line.
   const { x, y, w: wide, h: high } = bounds([[...story.line.map(([px, py]) => [px - ox, py - oy]), ...own.map(place => place.at)]]);
@@ -68,8 +67,8 @@ export async function paintEnding(layer, { w, h, top, foot }, story, { kind, id,
     Object.assign(el.style, { fontSize: `${px / 16}em`, transform: `translate(${w / 2 + (px0 - far.x) / M + dx}px, ${h / 2 + (py0 - far.y) / M + dy}px)` });
     return { el, news: comes && !look.startsWith("is-place") };
   });
-  const [behind, front] = plates.map(({ canvas }) => canvas), dots = stops.map(stop => ({ ...stop, el: document.createElement("i") }));
-  layer.replaceChildren(behind, front, ...lamps.flat().filter(Boolean), ...dots.map(dot => dot.el), names);
+  const [behind, front] = plates.map(({ canvas }) => canvas), dots = own.map(() => document.createElement("i"));
+  layer.replaceChildren(behind, front, ...lamps.flat().filter(Boolean), ...dots, names);
 
   const ending = { total: steps.total, words: steps.words, at: null };
   /** Its picture `t` ms in. */
@@ -85,10 +84,7 @@ export async function paintEnding(layer, { w, h, top, foot }, story, { kind, id,
       const on = easeOut(coming[i]), at = spot(own[i].at), alphas = [on < 1 ? up : 0, on < 1 ? cross : 0, on * (1 - clamp((cross - .5) * 2)), on * clamp(cross * 2), glow * .5]; // the one from further off is there before the other goes, so nothing dims on the way
       painted.forEach((el, n) => { if (el) lay(el, at, (n % 2 || n > 3 ? far.m : near.m) / view.m, alphas[n]); });
     });
-    for (const { el, at, light: i } of dots) { // a stop is there until its light is, and goes to where that stands; one without a light goes with the line
-      const p = i < 0 ? up : coming[i], [ax, ay] = spot(at), [bx, by] = i < 0 ? [ax, ay] : spot(own[i].at), way = easeInOut(clamp(p / .8));
-      lay(el, [ax + (bx - ax) * way, ay + (by - ay) * way], 1, 1 - clamp((p - .35) / .65));
-    }
+    dots.forEach((el, i) => lay(el, spot(own[i].at), 1, up * (1 - clamp((coming[i] - .35) / .65)))); // the film's own fade where it had them; here each stands where its light will be, until that is there
     for (const { el, news } of marks) el.style.opacity = news ? easeOut(beat) : clamp((k - .6) / .4);
   };
   /** Plays it from its first frame, or `still`, only its last picture. each(t): after every frame; onNamed: a new neighborhood's name is in. Returns how to stop. */

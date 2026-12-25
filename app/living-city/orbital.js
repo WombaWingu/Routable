@@ -13,6 +13,7 @@ const SKIES = { // "light" is an hour earlier, for the light theme: the moon is 
 const HOUR = {
   morning: ["#FFF6DD", "#F4D494", "#B08A52"], afternoon: ["#FFEFC4", "#F2BE62", "#A87432"],
   evening: ["#FFE4AE", "#EFA23E", "#9C5C22"], night: ["#FFD596", "#E08530", "#8C4719"],
+  unknown: ["#F6F3E9", "#CFC9BA", "#827C6E"], // you added it by hand, and nobody asked for the hour
 };
 const REACH = 215; // metres of the city a light shows
 const NEAR = 17.5; // metres to a pixel: closer than this the houses are drawn, one by one and then a few for a row
@@ -28,46 +29,50 @@ const quad = (g, { x, y, ux, uy, w, d }, p0 = -.5, p1 = .5, q0 = -.5, q1 = .5) =
 
 /** Between two views: the ground glides evenly while the height changes by its own scale, as in the replay (lib/replay.mjs). */
 export const between = (a, b, k) => ({ ...a, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, m: a.m * (b.m / a.m) ** k });
-/** Sizes a canvas for a view, sharp but never more than an iPhone lets one canvas hold; its context draws in the view's own pixels. */
-export function sized(canvas, { w, h }) {
-  const s = Math.min(2, devicePixelRatio || 1, Math.sqrt(12e6 / (w * h))), g = canvas.getContext("2d");
+/** Sizes a canvas for a view, sharp (`most` of its own pixels to one of the view's) but never more than an iPhone lets one canvas hold; its context draws in the view's own pixels. */
+export function sized(canvas, { w, h }, most = 2) {
+  const s = Math.min(most, devicePixelRatio || 1, Math.sqrt(12e6 / (w * h))), g = canvas.getContext("2d");
   canvas.width = Math.round(w * s); canvas.height = Math.round(h * s); Object.assign(canvas.style, { width: `${w}px`, height: `${h}px` });
   g.scale(s, s);
   return g;
 }
 
-/** The city with nobody's walks on it, a step at a time (`slowly` in town.js). */
-export function* cityOf(g, view, town, theme) {
-  const c = SKIES[theme], { m } = view, lines = town.paths(...boxOf(view)), near = m < NEAR, grow = grown(m); // further off, fewer and wider roofs
+/**
+ * The city with nobody's walks on it, a step at a time (`slowly` in town.js). rough: in a few strokes, for the blink before the rest of it is painted:
+ * its ground, water, parks and streets, and where the rows of houses stand. A tenth of the work or less, on a canvas a sixteenth the size.
+ */
+export function* cityOf(g, view, town, theme, rough = false) {
+  const c = SKIES[theme], { m } = view, lines = town.paths(...boxOf(view)), near = m < NEAR && !rough, grow = grown(m); // further off, fewer and wider roofs
   yield;
   if (near) yield* town.raise(...boxOf(view, 20), grow);
-  const { houses, trees, specks } = near ? town.standing(...boxOf(view, 20), grow) : { specks: dust(view) };
+  const { houses, trees, specks } = near ? town.standing(...boxOf(view, 20), grow) : { specks: rough ? null : dust(view) };
   g.save();
   g.fillStyle = c.beyond; g.fillRect(0, 0, view.w, view.h); yield;
-  yield* beyond(g, view, lines, c, specks);
+  if (!rough) yield* beyond(g, view, lines, c, specks);
   toWorld(g, view);
   g.lineJoin = g.lineCap = "round";
   g.fillStyle = c.land; g.fill(lines.land, "evenodd");
   if (!near) { // too far off for a house: the rows they stand in, on both sides of each street
     g.strokeStyle = c.rows; g.lineCap = "butt";
-    for (const [kind, wide] of [["L", 40], ["M", 48]]) { g.globalAlpha = .8; g.lineWidth = wide; if (m < 20) g.setLineDash([24, 7]); g.stroke(lines.streets[kind]); yield; }
+    for (const [kind, wide] of [["L", 40], ["M", 48]]) { g.globalAlpha = .8; g.lineWidth = wide; if (m < 20 && !rough) g.setLineDash([24, 7]); for (const some of lines.streets[kind]) { g.stroke(some); yield; } }
     g.setLineDash([]); g.lineCap = "round"; g.globalAlpha = 1;
   }
   g.fillStyle = c.park; g.fill(lines.parks);
   yield;
   g.fillStyle = c.water; g.fill(lines.water, "evenodd"); yield;
-  g.save(); g.clip(lines.water, "evenodd");
-  shallows(g, view, lines.soft.water, c.deep); yield;
-  moonlight(g, view, c); yield;
-  g.strokeStyle = c.rows; // the bridges, before their roadway
-  for (const kind of ["H", "M"]) { g.lineWidth = Math.max(26, 2.6 * m); g.stroke(lines.streets[kind]); }
-  yield;
-  g.restore();
+  if (!rough) {
+    g.save(); g.clip(lines.water, "evenodd");
+    shallows(g, view, lines.soft.water, c.deep); yield;
+    moonlight(g, view, c); yield;
+    g.strokeStyle = c.rows; g.lineWidth = Math.max(26, 2.6 * m); // the bridges, before their roadway
+    for (const some of [...lines.streets.H, ...lines.streets.M]) { g.stroke(some); yield; }
+    g.restore();
+  }
   g.strokeStyle = c.shore; g.globalAlpha = .5; g.lineWidth = .8 * m; g.stroke(lines.water);
   g.strokeStyle = c.street; // the streets are the dark between the roofs. None is ever lit
   for (const [kind, least, alpha] of [["S", .3, .5], ["L", .5, .9], ["M", .8, 1], ["H", 1, .9]]) {
     if (kind === "S" && m > 9) continue;
-    g.globalAlpha = alpha; g.lineWidth = Math.max(kind === "H" ? 13 : HALF[kind] * 1.7, least * m); g.stroke(lines.streets[kind]); yield;
+    g.globalAlpha = alpha; g.lineWidth = Math.max(kind === "H" ? 13 : HALF[kind] * 1.7, least * m); for (const some of lines.streets[kind]) { g.stroke(some); yield; }
   }
   g.globalAlpha = 1;
   if (near) {
@@ -157,16 +162,16 @@ function grains(g, view, [px, py], strength, [core, main, rim]) {
 /** A place you added yourself: a small cross, as with a pen. */
 function cross(g, x, y, r) {
   g.lineCap = "round";
-  for (const [ink, wide] of [["#04171E", r * 1.5], ["#FFDC96", r * .62]]) { g.strokeStyle = ink; g.lineWidth = wide; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); }
+  for (const [ink, wide] of [["#04171E", r * 1.5], [HOUR.unknown[0], r * .62]]) { g.strokeStyle = ink; g.lineWidth = wide; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); }
 }
 /** One place: what its light shows of the city, then a light for each time you stopped there. */
 export function light(g, view, town, { at, visits }) {
-  const [px, py] = at, { m } = view, hand = visits.every(visit => visit.byHand), color = HOUR[visits.findLast(visit => visit.part)?.part ?? "afternoon"];
+  const [px, py] = at, { m } = view, hand = visits.every(visit => visit.byHand), color = HOUR[visits.findLast(visit => visit.part)?.part ?? "unknown"];
   if (m > 8.8) grains(g, view, at, hand ? .5 : 1, color); else shown(g, view, town, at, hand ? .55 : 1, color);
   // the lights themselves, in the screen's pixels: a lamp is as small as that from up here. Each keeps to itself: many small lamps, never one large light
   const n = visits.length, apart = Math.min(Math.max(19, 5.6 * m), 150 / Math.sqrt(n)), size = Math.max(1.05, Math.min(2.6, 11.5 / m)) * (n > 1 ? .84 : 1), halo = Math.max(4.4, Math.min(26, 112 / m)) * Math.max(.36, 1 / Math.sqrt(n));
   visits.forEach((visit, i) => {
-    const turn = i * 2.399963 + px, far = i ? apart * Math.sqrt(i) : 0, x = view.w / 2 + (px + Math.cos(turn) * far - view.x) / m, y = view.h / 2 + (py + Math.sin(turn) * far - view.y) / m, [core, main] = HOUR[visit.part] ?? HOUR.afternoon;
+    const turn = i * 2.399963 + px, far = i ? apart * Math.sqrt(i) : 0, x = view.w / 2 + (px + Math.cos(turn) * far - view.x) / m, y = view.h / 2 + (py + Math.sin(turn) * far - view.y) / m, [core, main] = HOUR[visit.part ?? "unknown"];
     if (visit.byHand) return cross(g, x, y, Math.max(1.8, Math.min(3.6, 17 / m)));
     const glow = g.createRadialGradient(x, y, 0, x, y, halo);
     glow.addColorStop(0, `${main}B0`); glow.addColorStop(.3, `${main}40`); glow.addColorStop(1, `${main}00`);
@@ -186,44 +191,51 @@ export const paint = (...what) => atOnce(picture(...what));
 
 // ---------- the names ----------
 let pen = null;
+const ROUND = [[0, 0], ...[11, 19, 27, 35, 43].flatMap(far => Array.from({ length: 16 }, (_, i) => [far * Math.cos(i * Math.PI / 8), far * Math.sin(i * Math.PI / 8)]))]; // where a neighborhood's name may stand, from its place outwards, in pixels
 /**
- * Which names there's room for in a view, off the lights and off each other: [{ key, text, at, dx, dy, px, look, comes }], dx and dy from the spot
- * they name. Where you've been is named first and finds room beside its lights; then the last walk's places; then the rest of the city, and the
- * towns round it. covered: [top, foot, boxes] that something else lies over. isNew(place): its light is only coming on, and its name with it
+ * Which names there's room for in a view, off each other and as far as can be off the lights: [{ key, text, at, dx, dy, px, look, comes }], dx and dy from the spot
+ * they name. A name stands near its place or not at all: never nearer to another neighborhood. Among lights there are only so many. Where you've been is
+ * named first; then the last walk's places; then the rest of the city from the middle out, and the towns round it. covered: [top, foot, boxes] that something else lies over. isNew(place): its light is only coming on, and its name with it
  * (`comes`). loud: at the end of a replay, how large the name of a new neighborhood is; there only the last walk's places are named.
  */
 export function namesOn(places, view, { covered: [top, foot, boxes = []], last, picked = null, isNew = () => false, loud = 0, face, scale }) {
   pen ??= canvas(1, 1);
   const taken = [...boxes], out = [], far = view.m, lit = places.filter(place => place.at), few = lit.length <= 6, been = new Map(), sx = x => view.w / 2 + (x - view.x) / view.m, sy = y => view.h / 2 + (y - view.y) / view.m;
   for (const { area, visits } of lit) been.set(area, (been.get(area) ?? 0) + visits.length);
-  const news = new Set([...been.keys()].filter(area => lit.every(place => place.area !== area || isNew(place))));
+  const lamps = lit.map(({ at }) => [sx(at[0]), sy(at[1])]), news = new Set([...been.keys()].filter(area => lit.every(place => place.area !== area || isNew(place))));
   const fits = (x, y, w, h) => x > 6 && x + w < view.w - 6 && y > top - 4 && y + h < view.h - foot + 6 && !taken.some(([bx, by, bw, bh]) => x < bx + bw && x + w > bx && y < by + bh && y + h > by);
+  const areas = [...NAMES.hoods, ...NAMES.towns], most = lit.length ? clamp(Math.round(view.w * (view.h - top - foot) / 24000), 5, 14) : Infinity;
+  const strays = ({ name, at: [ax, ay] }, x, y) => { const X = view.x + (x - view.w / 2) * far, Y = view.y + (y - view.h / 2) * far, own = Math.hypot(X - ax, Y - ay); return areas.some(({ name: other, at: [bx, by] }) => other !== name && Math.hypot(X - bx, Y - by) < own); };
   const set = (item, kind, px, spots) => {
+    if (out.length >= most && item.key !== picked || out.some(({ text }) => text === item.name)) return; // Jamaica Pond is a place and a water: said once
     const [X, Y] = [sx(item.at[0]), sy(item.at[1])], text = item.name, comes = kind === "place" ? isNew(item) : news.has(text), size = comes && kind !== "place" && loud || px, h = (size + 4) * scale;
     if (X < 0 || X > view.w || Y < 0 || Y > view.h) return; // out of sight: at the edge, a name would say it's there
     pen.font = `${kind === "place" ? "600 " : ""}${size * scale}px ${kind === "place" ? face : `"Young Serif"`}`;
     const w = pen.measureText(text).width + 6;
+    let best = null;
     for (let [dx, dy] of spots(w, h)) {
       if (kind === "place" && Math.abs(dx + w / 2) < 1) dx = clamp(dx, 8 - X, view.w - 8 - w - X); // under or over its light, by the edge, it slides in
-      if (!fits(X + dx, Y + dy, w, h)) continue;
-      const air = kind === "place" || kind === "water" || far < 9 ? 4 : 12;
-      taken.push([X + dx - air, Y + dy - air / 2, w + air * 2, h + air]); out.push({ key: kind + text, text, at: item.at, dx: dx + 3, dy, px: size, comes, look: `is-${kind}${kind === "place" || been.has(text) ? " is-yours" : ""}${item.key && item.key === picked ? " is-picked" : ""}` }); // half its 6 px of air on either side
-      return;
+      if (!fits(X + dx, Y + dy, w, h) || kind === "area" && !loud && strays(item, X + dx + w / 2, Y + dy + h / 2)) continue;
+      const covers = lamps.filter(([x, y]) => x > X + dx - 4 && x < X + dx + w + 4 && y > Y + dy - 4 && y < Y + dy + h + 4).length;
+      if (!best || covers < best.covers) best = { dx, dy, covers };
+      if (!covers) break;
     }
+    if (!best || best.covers > (kind !== "place" && been.has(text) ? 2 : 0)) return; // where you've been most there's hardly a free spot: its name may lie over a light or two
+    const { dx, dy } = best, air = kind === "place" || kind === "water" || far < 9 ? 4 : 12;
+    taken.push([X + dx - air, Y + dy - air / 2, w + air * 2, h + air]); out.push({ key: kind + text, text, at: item.at, dx: dx + 3, dy, px: size, comes, look: `is-${kind}${kind === "place" || been.has(text) ? " is-yours" : ""}${item.key && item.key === picked ? " is-picked" : ""}` }); // half its 6 px of air on either side
   };
-  for (const { at } of lit) taken.push([sx(at[0]) - 5, sy(at[1]) - 5, 10, 10]);
-  const middle = (w, h) => [[-w / 2, -h / 2]], round = (w, h) => [[0, 0], ...[20, 36, 54, 74].flatMap(d => [[0, d], [0, -d], [d, d / 2], [-d, d / 2], [d, -d / 2], [-d, -d / 2], [d * 1.4, 0], [-d * 1.4, 0]])].map(([x, y]) => [x - w / 2, y - h / 2]);
-  const beside = (w, h) => [[-w / 2, 14], [16, -h / 2], [-w / 2, -h - 15], [-w - 16, -h / 2]], its = place => place.visits.some(visit => visit.id === last), areas = [...NAMES.hoods, ...NAMES.towns];
+  const middle = (w, h) => [[-w / 2, -h / 2]], round = (w, h) => ROUND.map(([x, y]) => [x - w / 2, y - h / 2]);
+  const beside = (w, h) => [[-w / 2, 14], [16, -h / 2], [-w / 2, -h - 15], [-w - 16, -h / 2]], its = place => place.visits.some(visit => visit.id === last), away = ({ at: [x, y] }) => Math.hypot(x - view.x, y - view.y);
   const order = [...lit].sort((a, b) => (b.key === picked) - (a.key === picked) || its(b) - its(a) || b.visits.length - a.visits.length || a.name.localeCompare(b.name)), yours = areas.filter(one => been.has(one.name)).sort((a, b) => been.get(b.name) - been.get(a.name));
   if (loud) for (const one of yours.filter(one => news.has(one.name))) { // its name is what this is about: where it stands, or by its lights if that's out of sight
     const { length } = out, its = lit.filter(place => place.area === one.name).map(place => place.at), mean = axis => its.reduce((sum, at) => sum + at[axis], 0) / its.length;
     set(one, "area", 17, round);
     if (out.length === length) set({ ...one, at: [mean(0), mean(1)] }, "area", 17, (w, h) => [28, 48, 70, 96].flatMap(d => [[-w / 2, d - h / 2], [-w / 2, -d - h / 2], [d, -h / 2], [-w - d, -h / 2]]));
   }
-  if (far <= 11 || few) order.filter(place => !loud || its(place)).forEach(place => set(place, "place", 13, beside)); else if (picked) set(order[0], "place", 13, beside);
+  if (far <= 11 || few) order.filter(place => place.key === picked || (far < 5.6 || few) && !loud || its(place)).forEach(place => set(place, "place", 13, beside)); else if (picked) set(order[0], "place", 13, beside); // all of them only from close by
   if (far > 3.2) yours.filter(one => !loud || !news.has(one.name)).forEach(one => set(one, "area", far > 9 ? 14 : 17, round));
   if (far > 11 && !few) order.filter(its).forEach(place => set(place, "place", 13, beside));
-  if (far > 3.2) for (const [kind, list] of [["area", NAMES.hoods], ["town", NAMES.towns]]) list.filter(one => !been.has(one.name) && !one.small).forEach(one => set(one, kind, kind === "town" || far > 9 ? 14 : 17, kind === "town" ? (w, h) => round(w, h).slice(0, 13) : middle)); // out there a square may step aside for a light: it's all that says where that is
+  if (far > 3.2) for (const [kind, list] of [["area", NAMES.hoods], ["town", NAMES.towns]]) list.filter(one => !been.has(one.name) && !one.small).sort((a, b) => away(a) - away(b)).forEach(one => set(one, kind, kind === "town" || far > 9 ? 14 : 17, kind === "town" ? round : middle)); // out there a square may step aside for a light: it's all that says where that is
   for (const water of NAMES.waters) set(water, "water", 14, middle);
   return out;
 }

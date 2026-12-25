@@ -91,7 +91,7 @@ test("Me has the city itself, a light and a name for each place you stopped at; 
   await openMe(page);
   await expect(names(page).filter({ hasText: "The Gardener's Pond" })).toBeVisible();
   for (const name of ["Copperplate Gallery", "Back Bay", "Downtown"]) await expect(names(page).getByText(name, { exact: true })).toHaveClass(/is-yours/);
-  expect(await warmth(page)).toBeGreaterThan(200);
+  await expect.poll(() => warmth(page)).toBeGreaterThan(200);
   await expect(map(page).locator("li"), "the drawn map's pictures").toHaveCount(0);
   await expect(me(page).locator(".hoods li")).toHaveCount(2);
   await expect(me(page).getByRole("heading", { name: "Journeys" })).toBeAttached();
@@ -213,7 +213,8 @@ test("a long list is folded into its neighborhoods; from a place picked on the m
   await openMe(page);
   await openFull(page);
   await button(page, "Places").click();
-  await expect(sheet(page).getByRole("button", { name: /^Brass Kettle Café/ })).toBeHidden();
+  await expect(sheet(page).getByRole("button", { name: /^Saint Ilario Cannoli Works/ })).toBeHidden();
+  await sheet(page).locator("summary").first().click(); // the first is open: folded too
   await sheet(page).locator("summary").filter({ hasText: "North End" }).click();
   await sheet(page).getByRole("button", { name: /^Saint Ilario Cannoli Works/ }).click();
   await expect(sheet(page).getByRole("heading", { name: "Saint Ilario Cannoli Works" })).toBeFocused();
@@ -228,6 +229,45 @@ test("a long list is folded into its neighborhoods; from a place picked on the m
   await expect(sheet(page).getByRole("heading", { name: "Places" }), "its neighborhood is folded, so its row can't have the focus").toBeFocused();
 });
 
+test("a long list has its first neighborhood open and the others folded, and last, folded too, what isn't on the map; it counts in figures", async ({ page }) => {
+  const many = city.places.filter(([, , , , , area]) => ["North End", "Downtown", "South End", "Fenway"].includes(area)).slice(0, 16).map(([, name]) => name);
+  await kept(page, [done("w-many", "All Over", "2026-12-12", [...many, "Newbury Lane", "Aunt Rosa’s Kitchen"])]);
+  await openMe(page);
+  await openFull(page);
+  await button(page, "Places").click();
+  const groups = await sheet(page).locator("details").evaluateAll(all => all.map(el => [el.querySelector("strong").textContent, el.open, el.querySelector("summary span").textContent]));
+  expect(groups.map(([, open]) => open)).toEqual(groups.map((_, i) => !i));
+  expect(groups.at(-1)).toEqual(["Not on the map", false, "2 places"]);
+  for (const [, , said] of groups) expect(said).toMatch(/^\d+ places?$/);
+});
+
+test("a finger that rests before it lifts leaves the map where it is", async ({ page }) => {
+  await kept(page, [garden, downtown]);
+  await openMe(page);
+  await openFull(page);
+  await page.waitForTimeout(900);
+  const touch = await finger(page), at = () => page.evaluate(() => (window.__plate ??= [...document.querySelectorAll(".city-view .city-plates canvas")].at(-1)).style.transform); // the picture that's under the finger
+  await touch.down(300, 300);
+  for (let x = 285; x >= 200; x -= 17) await touch.move(x, 300);
+  await page.waitForTimeout(400);
+  const held = await at();
+  await touch.up();
+  await page.waitForTimeout(80);
+  expect(await at()).toBe(held);
+});
+
+test("while the city itself is late, its place says so; and a walk whose hour nobody asked for isn't given an afternoon's light", async ({ page }) => {
+  await page.route("**/city/middle.json", async route => { await new Promise(then => setTimeout(then, 3500)); await route.continue(); });
+  await kept(page, [done("w-hand", "By Hand", "2026-10-03", ["Griddle Corner Diner"], { category: "Logged excursion" })]);
+  await tap(tab(page, "Me"));
+  const said = () => map(page).evaluate(el => { const { content, opacity } = getComputedStyle(el, "::after"); return [content, opacity]; });
+  expect((await said())[1], "nobody is told at once").toBe("0");
+  await expect.poll(said).toEqual(['"Your map is on its way."', "1"]);
+  await expect(names(page).filter({ hasText: "Griddle Corner Diner" })).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(await warmth(page)).toBe(0);
+});
+
 test("a place we have no spot of our own for has no light, never a guess: it's in the list by name, and the map doesn't dwell on it", async ({ page }) => {
   await kept(page, [done("w-mixed", "Pond and Newbury", "2026-12-12", ["The Gardener's Pond", "Newbury Lane"])]);
   await openMe(page);
@@ -236,15 +276,15 @@ test("a place we have no spot of our own for has no light, never a guess: it's i
   await expect(page.getByRole("button", { name: /not on the map/ })).toHaveCount(0);
   await button(page, "Places").click();
   await expect(sheet(page).getByRole("heading", { name: "Not on the map" })).toBeVisible();
-  await expect(sheet(page).getByText("We have no exact spot for these, so there’s no light for them.")).toBeVisible();
+  await expect(sheet(page).getByText("We don’t know exactly where these are, so they have no light.")).toBeVisible();
   await sheet(page).getByRole("button", { name: /^Newbury Lane/ }).click();
-  await expect(sheet(page)).toContainText("Once. We have no exact spot for it, so there’s no light for it.");
+  await expect(sheet(page)).toContainText("Once. It isn’t on the map: we don’t know exactly where it is.");
 });
 
 test("when no place has a spot, the picture says so and the names are one tap away", async ({ page }) => {
   await kept(page, [done("w-names", "Somewhere Else", "2026-12-12", ["Newbury Lane", "Aunt Rosa’s Kitchen"])]);
   await openMe(page);
-  await expect(map(page).getByRole("status")).toContainText("Your places are here by name only.");
+  await expect(map(page).getByRole("status")).toContainText("Your places aren’t on the map.");
   expect(await warmth(page)).toBe(0);
   await button(page, "See them").click();
   await expect(sheet(page).getByRole("button", { name: /^Aunt Rosa’s Kitchen/ })).toBeVisible();
@@ -258,7 +298,7 @@ for (const [name, title, sees] of [["Painted Door Books", "Cambridge", "Allston"
     await kept(page, [done("w-out", "Out There", "2026-12-12", [name])]);
     await openMe(page);
     for (const text of [name, title, sees]) await expect(names(page).getByText(text, { exact: true })).toBeVisible();
-    expect(await warmth(page)).toBeGreaterThan(20);
+    await expect.poll(() => warmth(page)).toBeGreaterThan(20);
   });
 
 test("where the city can't be drawn, Me has the map it had: no file, no canvas, or one that's scrambled against tracking", async ({ page, context }) => {
@@ -291,7 +331,7 @@ test("without our list the city is there and says what's missing; Try again brin
   await button(page, "Try again").click();
   await expect(names(page).filter({ hasText: "Brass Kettle Café" })).toBeVisible();
   await expect(map(page).getByRole("status")).toHaveCount(0);
-  expect(await warmth(page)).toBeGreaterThan(200);
+  await expect.poll(() => warmth(page)).toBeGreaterThan(200);
 });
 
 // ---------- the end of a replay ----------
@@ -310,7 +350,7 @@ test("the replay ends with your map: the stops become lights, one line says what
   await expect(replay(page).getByText("Two places in Back Bay.", { exact: true })).toBeVisible();
   await expect(replay(page).locator(".replay-end").getByText(/walked in/)).toHaveCount(0);
   await expect(replay(page).locator(".city-names span").getByText("Back Bay", { exact: true })).toBeVisible();
-  expect(await warmth(page, ".replay-lights")).toBeGreaterThan(200);
+  await expect.poll(() => warmth(page, ".replay-lights")).toBeGreaterThan(200);
   await expect(replay(page).getByRole("status")).toContainText("Back Bay is on your map. Two places in Back Bay.");
 });
 
@@ -465,21 +505,63 @@ for (const [what, options] of [["light", { colorScheme: "light" }], ["dark, on a
   });
 });
 
-test("a phone turned while the ending rests: on its side there's no room for the map, and upright it's back, as wide as the screen", async ({ page }) => {
+test("the replay opens undisturbed: the ending is painted once the film runs, and each stop waits where its light will be", async ({ page }) => {
+  await kept(page, [{ ...garden, walked: garden.walked.map(stop => ({ ...stop, point: [stop.point[0] + .004, stop.point[1]] })) }, downtown, cannoli]); // where the film has its stops is 440 m off our own spots
+  await openReplay(page);
+  await page.waitForTimeout(700);
+  await expect(page.locator(".replay-end.is-unseen, .replay-lights canvas")).toHaveCount(0);
+  await painted(page);
+  await page.keyboard.press("End");
+  const off = await page.evaluate(() => new Promise(then => { // in every frame: from each stop still to be seen to its light, once that comes on
+    const out = [], from = performance.now(), there = el => +el.style.opacity > 0, spot = el => new DOMMatrix(getComputedStyle(el).transform);
+    const look = () => {
+      const lamps = [...document.querySelectorAll(".replay-lights canvas")].slice(2).filter(there).map(spot);
+      [...document.querySelectorAll(".replay-lights i")].forEach((el, i) => { if (there(el) && lamps.length > i) out.push(Math.min(...lamps.map(lamp => Math.hypot(lamp.e - spot(el).e, lamp.f - spot(el).f)))); });
+      if (performance.now() - from < 900) requestAnimationFrame(look); else then(out);
+    };
+    requestAnimationFrame(look);
+  }));
+  expect(off.length).toBeGreaterThan(5);
+  expect(Math.max(...off)).toBeLessThan(1);
+});
+
+test("the full view opens onto a whole city: round the picture from Me it goes on at once, in a few strokes until it's painted", async ({ page }) => {
+  await kept(page, [garden, downtown]);
+  await openMe(page);
+  await page.waitForTimeout(700);
+  await page.evaluate(() => { const Real = window.MessageChannel; window.MessageChannel = class extends Real { constructor() { super(); const post = this.port2.postMessage.bind(this.port2); this.port2.postMessage = what => { if (document.querySelectorAll(".city-view .city-plates canvas").length < 2) post(what); }; } }; }); // the real painting stands still as soon as something lies round it
+  await button(page, "Open your map").click();
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => { const { left, top, right, bottom } = document.querySelector(".city-view .city-map").getBoundingClientRect(); return [...document.querySelectorAll(".city-view .city-plates canvas")].some(canvas => { const box = canvas.getBoundingClientRect(); return box.left <= left && box.top <= top && box.right >= right && box.bottom >= bottom; }); })).toBe(true);
+});
+
+for (const [when, ms] of [["plays", 700], ["rests", 3600]]) test(`a phone turned while the ending ${when}: on its side there's no room for the map, and upright it's there again at once, not painted anew`, async ({ page }) => {
   await kept(page, [garden, downtown]);
   await openReplay(page);
   await painted(page);
   await page.keyboard.press("End");
-  await page.waitForTimeout(3600);
+  await page.waitForTimeout(ms);
   const lights = page.locator(".replay-lights canvas");
   await expect(lights.first()).toBeVisible();
+  await page.evaluate(() => { window.MessageChannel = class { port1 = {}; port2 = { postMessage() {} }; }; }); // from here on nothing gets painted
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(lights, "nothing is left of the upright one").toHaveCount(0);
+  await expect(lights.first(), "nothing is left of the upright one").toBeHidden();
   await expect(replay(page).getByRole("button", { name: "Watch again" })).toBeInViewport();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(lights.first()).toBeVisible();
+  await expect(lights.first()).toBeVisible({ timeout: 1000 });
   const { x, width } = await lights.first().boundingBox();
   expect(x).toBeLessThanOrEqual(0); expect(x + width).toBeGreaterThanOrEqual(390);
+  await expect.poll(() => warmth(page, ".replay-lights")).toBeGreaterThan(200);
+});
+
+test("with text twice the size on a small phone the key's words have the width to themselves", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await kept(page, [garden]);
+  await openMe(page);
+  await openFull(page);
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await button(page, "Key").click();
+  for (const wide of await sheet(page).locator(".city-key span").evaluateAll(all => all.map(el => el.getBoundingClientRect().width / parseFloat(getComputedStyle(el).fontSize)))) expect(wide).toBeGreaterThan(7.5);
 });
 
 test("the ending can be used by everyone, also with large text", async ({ page }) => {
