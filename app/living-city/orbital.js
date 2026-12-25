@@ -36,46 +36,46 @@ export function sized(canvas, { w, h }) {
   return g;
 }
 
-/** The city with nobody's walks on it, a step at a time (`slowly` in town.js: each yields what its painting will cost). */
+/** The city with nobody's walks on it, a step at a time (`slowly` in town.js). */
 export function* cityOf(g, view, town, theme) {
   const c = SKIES[theme], { m } = view, lines = town.paths(...boxOf(view)), near = m < NEAR, grow = grown(m); // further off, fewer and wider roofs
   yield;
   if (near) yield* town.raise(...boxOf(view, 20), grow);
   const { houses, trees, specks } = near ? town.standing(...boxOf(view, 20), grow) : { specks: dust(view) };
   g.save();
-  g.fillStyle = c.beyond; g.fillRect(0, 0, view.w, view.h); yield 2;
+  g.fillStyle = c.beyond; g.fillRect(0, 0, view.w, view.h); yield;
   yield* beyond(g, view, lines, c, specks);
   toWorld(g, view);
   g.lineJoin = g.lineCap = "round";
   g.fillStyle = c.land; g.fill(lines.land, "evenodd");
   if (!near) { // too far off for a house: the rows they stand in, on both sides of each street
     g.strokeStyle = c.rows; g.lineCap = "butt";
-    for (const [kind, wide] of [["L", 40], ["M", 48]]) { g.globalAlpha = .8; g.lineWidth = wide; if (m < 20) g.setLineDash([24, 7]); g.stroke(lines.streets[kind]); yield 5; }
+    for (const [kind, wide] of [["L", 40], ["M", 48]]) { g.globalAlpha = .8; g.lineWidth = wide; if (m < 20) g.setLineDash([24, 7]); g.stroke(lines.streets[kind]); yield; }
     g.setLineDash([]); g.lineCap = "round"; g.globalAlpha = 1;
   }
   g.fillStyle = c.park; g.fill(lines.parks);
-  yield 3;
-  g.fillStyle = c.water; g.fill(lines.water, "evenodd"); yield 4;
+  yield;
+  g.fillStyle = c.water; g.fill(lines.water, "evenodd"); yield;
   g.save(); g.clip(lines.water, "evenodd");
-  shallows(g, view, lines.soft.water, c.deep); yield 5;
-  moonlight(g, view, c); yield 3;
+  shallows(g, view, lines.soft.water, c.deep); yield;
+  moonlight(g, view, c); yield;
   g.strokeStyle = c.rows; // the bridges, before their roadway
   for (const kind of ["H", "M"]) { g.lineWidth = Math.max(26, 2.6 * m); g.stroke(lines.streets[kind]); }
-  yield 3;
+  yield;
   g.restore();
   g.strokeStyle = c.shore; g.globalAlpha = .5; g.lineWidth = .8 * m; g.stroke(lines.water);
   g.strokeStyle = c.street; // the streets are the dark between the roofs. None is ever lit
   for (const [kind, least, alpha] of [["S", .3, .5], ["L", .5, .9], ["M", .8, 1], ["H", 1, .9]]) {
     if (kind === "S" && m > 9) continue;
-    g.globalAlpha = alpha; g.lineWidth = Math.max(kind === "H" ? 13 : HALF[kind] * 1.7, least * m); g.stroke(lines.streets[kind]); yield 4;
+    g.globalAlpha = alpha; g.lineWidth = Math.max(kind === "H" ? 13 : HALF[kind] * 1.7, least * m); g.stroke(lines.streets[kind]); yield;
   }
   g.globalAlpha = 1;
   if (near) {
-    for (const some of parts(houses, 150)) { c.roofs.forEach((color, i) => { g.fillStyle = color; g.beginPath(); for (const house of some) if (Math.floor(house.luck ** 1.3 * 4) === i) quad(g, house, -.47, .47); g.fill(); }); yield 4; }
+    for (const some of parts(houses, 150)) { c.roofs.forEach((color, i) => { g.fillStyle = color; g.beginPath(); for (const house of some) if (Math.floor(house.luck ** 1.3 * 4) === i) quad(g, house, -.47, .47); g.fill(); }); yield; }
     g.fillStyle = c.moon; // the side of a roof the moon is on
-    for (const some of parts(houses, 400)) { g.globalAlpha = .2; g.beginPath(); for (const house of some) if (house.luck > .25) quad(g, house, -.47, .47, ...house.ux > 0 ? [-.5, -.05] : [.05, .5]); g.fill(); yield 4; }
+    for (const some of parts(houses, 400)) { g.globalAlpha = .2; g.beginPath(); for (const house of some) if (house.luck > .25) quad(g, house, -.47, .47, ...house.ux > 0 ? [-.5, -.05] : [.05, .5]); g.fill(); yield; }
     g.globalAlpha = 1;
-    for (const [i, color] of c.trees.entries()) for (const some of parts(trees, 350)) { g.fillStyle = color; g.beginPath(); for (const { x, y, r } of some) { const R = i ? r * .55 : r, X = x + (i ? r * .2 : 0), Y = y - (i ? r * .25 : 0); g.moveTo(X + R, Y); g.arc(X, Y, R, 0, 7); } g.fill(); yield 4; }
+    for (const [i, color] of c.trees.entries()) for (const some of parts(trees, 350)) { g.fillStyle = color; g.beginPath(); for (const { x, y, r } of some) { const R = i ? r * .55 : r, X = x + (i ? r * .2 : 0), Y = y - (i ? r * .25 : 0); g.moveTo(X + R, Y); g.arc(X, Y, R, 0, 7); } g.fill(); yield; }
   }
   for (const [x0, y0, x1, y1, box] of [[0, -9400, 0, -8600, [-15000, -15000, 32000, 6400]], [9600, 0, 8500, 0, [8500, -15000, 9000, 33000]], [0, 15400, 0, 14500, [-15000, 14500, 32000, 6000]], [-11200, 0, -10200, 0, [-17000, -15000, 6800, 33000]]]) {
     const edge = g.createLinearGradient(x0, y0, x1, y1); edge.addColorStop(0, c.beyond); edge.addColorStop(1, `${c.beyond}00`); g.fillStyle = edge; g.fillRect(...box); // where the data ends the drawing fades instead of stopping
@@ -91,13 +91,13 @@ function* beyond(g, view, lines, c, specks) {
   const part = 8, p = canvas(view.w / part + 1, view.h / part + 1);
   p.scale(1 / part, 1 / part); toWorld(p, view); p.lineJoin = "round"; p.strokeStyle = p.fillStyle = c.land; p.globalAlpha = .16;
   for (let i = 1; i <= 8; i++) { p.lineWidth = i * 460; p.stroke(lines.soft.land); }
-  p.globalAlpha = 1; p.fill(lines.soft.land, "evenodd"); yield 4;
-  g.drawImage(p.canvas, 0, 0, p.canvas.width * part, p.canvas.height * part); yield 4;
+  p.globalAlpha = 1; p.fill(lines.soft.land, "evenodd"); yield;
+  g.drawImage(p.canvas, 0, 0, p.canvas.width * part, p.canvas.height * part); yield;
   g.fillStyle = c.roofs[2];
-  for (const some of parts(specks, 1500)) { for (const { x, y, luck } of some) { const size = .8 + luck * .7; g.fillRect(view.w / 2 + (x - view.x) / view.m, view.h / 2 + (y - view.y) / view.m, size, size); } yield 3; }
+  for (const some of parts(specks, 1500)) { for (const { x, y, luck } of some) { const size = .8 + luck * .7; g.fillRect(view.w / 2 + (x - view.x) / view.m, view.h / 2 + (y - view.y) / view.m, size, size); } yield; }
   g.save(); toWorld(g, view); g.lineCap = g.lineJoin = "round"; g.strokeStyle = c.lane; g.lineWidth = Math.max(14, .9 * view.m); g.beginPath();
   for (const road of NAMES.roads) road.forEach(([x, y], i) => { if (!i) return g.moveTo(x, y); const [px, py] = road[i - 1]; g.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2); });
-  g.stroke(); g.restore(); yield 2;
+  g.stroke(); g.restore(); yield;
 }
 /** Specks for a whole view, from too far off to know which of them lie in the city or on the water: those are painted over. */
 function dust(view) {
@@ -179,7 +179,7 @@ export const inView = ({ at }, view, near = 340) => at && Math.abs(at[0] - view.
 /** The city and these places' lights, a step at a time. */
 export function* picture(g, view, town, theme, places) {
   yield* cityOf(g, view, town, theme);
-  for (const place of places) if (inView(place, view)) { light(g, view, town, place); yield 3; }
+  for (const place of places) if (inView(place, view)) { light(g, view, town, place); yield; }
 }
 /** The same in one go, for something small. */
 export const paint = (...what) => atOnce(picture(...what));

@@ -59,7 +59,7 @@ export async function paintEnding(layer, { w, h, top, foot }, story, { kind, id,
     canvas.style.left = canvas.style.top = `${-half}px`;
     return canvas;
   };
-  const painting = function* () { for (const [i, place] of own.entries()) { const old = before.find(one => one.key === place.key); for (const [one, view] of [[old, near], [old, far], [place, near], [place, far], [place, far]]) { lamps[i].push(one ? lamp(one, view) : null); yield one ? 3 : 0; } } };
+  const painting = function* () { for (const [i, place] of own.entries()) { const old = before.find(one => one.key === place.key); for (const [one, view] of [[old, near], [old, far], [place, near], [place, far], [place, far]]) { lamps[i].push(one ? lamp(one, view) : null); yield; } } };
   if (!await slowly(painting(), wanted, 4, true)) return null;
 
   const { fontSize, fontFamily } = getComputedStyle(layer), names = Object.assign(document.createElement("div"), { className: "city-names" }), isNew = place => place.visits.every(visit => visit.id === id);

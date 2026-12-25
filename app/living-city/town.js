@@ -161,18 +161,21 @@ function makeTown(first) {
 /** A picture is painted in steps (generators). All of them at once: */
 export const atOnce = steps => { while (!steps.next().done); };
 /**
- * About `ms` at a time, so whatever is going on meanwhile never waits long. False as soon as nobody wants it any more. A browser only notes down what's
- * drawn on a canvas, and paints it once the script is over: so a step yields what that will cost, in ms at a slow phone's speed, and it counts too.
+ * About `ms` at a time, so whatever is going on meanwhile never waits long. False as soon as nobody wants it any more. A browser only notes down what's drawn
+ * on a canvas, and paints it when the task is over: so each step is a task of its own, and the next one's clock knows what it really cost on this phone.
  * behind: a film is playing: once after each of its frames, never twice.
  */
 export async function slowly(steps, wanted, ms, behind = false) {
-  const pause = () => new Promise(then => { if (behind) requestAnimationFrame(() => setTimeout(then)); else setTimeout(then); });
-  if (behind) await pause();
-  let from = performance.now(), owed = 0;
-  for (let step = steps.next(); !step.done; step = steps.next()) {
-    owed += step.value ?? 0;
-    if (performance.now() - from + owed > ms) { await pause(); if (!wanted()) return false; from = performance.now(); owed = 0; }
+  const { port1, port2 } = new MessageChannel(), task = () => new Promise(then => { port1.onmessage = then; port2.postMessage(0); }), frame = () => new Promise(then => requestAnimationFrame(() => setTimeout(then)));
+  if (behind) await frame();
+  for (let from = performance.now(); !steps.next().done;) {
+    await task();
+    if (performance.now() - from < ms) continue;
+    await (behind ? frame() : new Promise(then => setTimeout(then)));
+    if (!wanted()) break;
+    from = performance.now();
   }
+  port1.close();
   return wanted();
 }
 /** A list in parts of `n`. */

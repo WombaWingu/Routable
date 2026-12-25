@@ -223,6 +223,8 @@ What each of these got wrong once:
 - **A stop faded in one place and its light came on in another.** Our own position of a long park can be 900 m from where the film has the stop. The stop goes to its light.
 - **The page jumped as the city came.** It's put in its place in the first frame, while the picture is still only a dark window.
 - **One painting in one go** held the film for up to a tenth of a second. Everything is painted in steps, and a square of houses in several.
+- **A guessed cost for each step** made a fast phone as slow as a slow one: five seconds behind the film, so whoever skipped to the end got the old ending. The cost is measured now.
+- **Turned on its side while it rests**, the upright picture stood there, cut off in the middle. What was painted for another shape of screen goes at once.
 
 ## What people say
 

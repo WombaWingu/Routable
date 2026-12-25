@@ -75,7 +75,7 @@ Production build in headless Chromium at a quarter of an M5's speed, 390 by 844 
 | Frames of the film over 20 ms meanwhile | | none | none | one of 50 ms, in one of two runs |
 | The ending, 211 frames: the longest | | 16.8 ms | 16.8 ms | 16.8 ms |
 
-Three things made the difference. A browser only notes down what's drawn on a canvas and paints it once the script is over, so a step yields what that will cost (`slowly`). Behind the film there's one step after each of its frames, never two. And each light in the ending is a small canvas of its own that's only moved and faded.
+Three things made the difference. A browser only notes down what's drawn on a canvas and paints it when the task is over, so each step is a task of its own and the next one's clock knows what it really cost on this phone (`slowly`): a fast one is done in a second, a slow one takes its time. Behind the film that's once after each of its frames, never twice. And each light in the ending is a small canvas of its own that's only moved and faded.
 
 ## Known limits
 
