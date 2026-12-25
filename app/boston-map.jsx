@@ -58,6 +58,8 @@ function Pin({ stop, number = null, x, y, popular = false, favorite = false, com
   </button>;
 }
 
+const MARKS = ".pin, .spot, .poi-marker, .route-hit"; // what's on the map as the ground is: pressed it opens, pushed the map goes along
+
 export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpenWalk, onPlaceClick, onMapClick, popularIds, favoriteIds, completedIds, screenPath, stopNow = null, doneStops = 0, skippedStops = NONE, location, following, locationStatus, focusPath = null, focusOf = null, marked = null, anchors = NONE, cardFor = null, picking = false, justMade = null, spots = null, onSpot, onView = null, closer = null }) {
   const element = useRef(null);
   const draft = isDraft(walk) ? walk : null; // the walk you're changing
@@ -239,12 +241,14 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   }, []);
 
   function onPointerDown(event) {
-    if (event.button !== 0 || event.target.closest("[data-map-ui]")) return;
-    if (!pointers.current.size) { moved.current = Boolean(glide.current); touchedAt.current = [event.clientX, event.clientY]; } // stopping the map isn't a tap on it
-    hold();
+    const ui = event.target.closest("[data-map-ui]"), mark = Boolean(ui?.matches(MARKS));
+    if (event.button !== 0 || ui && !mark) return;
+    if (!pointers.current.size) { moved.current = !mark && Boolean(glide.current); touchedAt.current = [event.clientX, event.clientY]; } // stopping the map isn't a tap on it
     pointers.current.set(event.pointerId, [event.clientX, event.clientY]);
-    event.currentTarget.setPointerCapture(event.pointerId);
+    if (!mark) take(event); // on a pin it's the pin's, until it turns out to be a push
   }
+  /** From here on it's the map's: wherever the finger goes, and the pin it came down on doesn't open. */
+  function take(event) { hold(); event.currentTarget.setPointerCapture(event.pointerId); }
 
   function onPointerMove(event) {
     const previous = pointers.current.get(event.pointerId);
@@ -253,7 +257,8 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     const other = [...pointers.current].find(([id]) => id !== event.pointerId)?.[1];
     pointers.current.set(event.pointerId, next);
     const dx = next[0] - previous[0], dy = next[1] - previous[1];
-    if (other || Math.hypot(next[0] - touchedAt.current[0], next[1] - touchedAt.current[1]) > 6) moved.current = true; // a finger never stands quite still
+    const mine = event.currentTarget.hasPointerCapture(event.pointerId), pushed = other || Math.hypot(next[0] - touchedAt.current[0], next[1] - touchedAt.current[1]) > 6; // a finger never stands quite still
+    if (pushed) { moved.current = true; if (!mine) take(event); } else if (!mine) return;
     if (!other) {
       setView(old => zoomAt(old, 0, 0, 0, dx, dy));
       return;
@@ -333,7 +338,10 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
     onKeyDown={onKeyDown} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
     onPointerUp={event => pointers.current.delete(event.pointerId)}
     onPointerCancel={event => pointers.current.delete(event.pointerId)}
-    onLostPointerCapture={event => pointers.current.delete(event.pointerId)}
+    /* not when a pin hands it over (take) */
+    onLostPointerCapture={event => { if (event.target === event.currentTarget) pointers.current.delete(event.pointerId); }}
+    /* it was a push; from the keyboard (detail 0) it never is */
+    onClickCapture={event => { if (event.detail && moved.current && event.target.closest(MARKS)) { event.preventDefault(); event.stopPropagation(); } }}
     onClick={event => { if (onMapClick && !moved.current && !event.target.closest("[data-map-ui]")) onMapClick(); }}
     onDoubleClick={event => {
       if (moved.current || event.target.closest("[data-map-ui]")) return;

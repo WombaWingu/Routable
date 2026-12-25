@@ -261,6 +261,26 @@ test("put away, the list has its own way to bring them back, and what the walk c
   await expect(spots(page).first()).toBeVisible();
 });
 
+test("a push that begins on a pin moves the map and opens nothing, a place's or a stop's; a tap opens it, and so does the keyboard after a push", async ({ page }) => {
+  await lookAround(page);
+  await page.addStyleTag({ content: ".api-monitor { display: none !important; }" }); // the development pill lies where the pins go
+  const middle = async locator => { const box = await locator.boundingBox(); return [box.x + Math.min(22, box.width / 2), box.y + box.height / 2]; };
+  const push = async locator => { const [x, y] = await middle(locator); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 20, y + 10, { steps: 4 }); await page.mouse.move(x + 50, y + 24, { steps: 4 }); await page.mouse.up(); return [x, y]; };
+  for (const mark of [page.getByRole("button", { name: /^Stop 1/ }), page.getByRole("button", { name: BAKERY, exact: true })]) {
+    const [x] = await push(mark);
+    await expect.poll(async () => Math.round((await middle(mark))[0] - x), { message: `pushed from ${await mark.getAttribute("aria-label")}` }).toBeGreaterThan(35);
+    await page.waitForTimeout(300);
+    await expect(card(page)).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: BAKERY, exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(card(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card(page)).toHaveCount(0);
+  await page.mouse.click(...await middle(page.getByRole("button", { name: BAKERY, exact: true })));
+  await expect(card(page)).toBeVisible();
+});
+
 test("without the map: the same places as a list, the nearest first, by the keyboard alone", async ({ page }) => {
   await lookAround(page);
   await add(page, BAKERY);
