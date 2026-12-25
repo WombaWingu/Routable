@@ -766,7 +766,6 @@ html:has(.app) { scroll-snap-type: y proximity; }
 .thirds-action { justify-self: start; margin-top: 4px; color: var(--accent-dark); font-size: var(--text-sm); font-weight: 600; }
 .keep-going .thirds-two { display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 10px; padding: 0 22px;
   border: 1px solid var(--line-strong); border-radius: 99px; text-align: center; }
-.build-here > p { margin: 4px 0 10px; color: var(--ink); font-size: var(--text-md); line-height: 1.45; }
 .build-here-intents { display: flex; flex-wrap: wrap; gap: 8px; }
 .build-here-intents .chip { min-height: 44px; padding: 0 16px; }
 .build-here-intents .spinner { width: 14px; height: 14px; border-width: 2px; }

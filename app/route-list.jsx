@@ -275,7 +275,8 @@ export function StartHere({ start, aim = null, looking = false, gathering = fals
         </ul></>
       : fit?.help ? <NothingFits help={fit.help} name={start.placeId ? start.name : "you"} onToday={fit.onToday}/>
       : aim ? <p key="line" className="what-now-line" role="status">{aim.tight ? `There’s too little time for a stop before it${aim.buffer ? ", if you’re to be there that early" : ""}.` : `We don’t know of anything near ${start.name} that fits before it.`}</p>
-      : <BuildFromHere start={start} build={build} onBuild={onBuild} popular={popular} onOpenWalk={id => { shown(); onOpenWalk(id); }}/>}
+      : <><p key="line" className="what-now-line" role="status">There’s no ontheway walk near {start.placeId ? start.name : "you"} yet. Want one put together from places nearby?</p>
+        <BuildFromHere build={build} onBuild={onBuild} popular={popular} onOpenWalk={id => { shown(); onOpenWalk(id); }}/></>}
     </Swap>
     {fit && offered > 0 && <LikesRow saved={fit.saved} onOpen={fit.onLikes}/>}
     {fromMap}
@@ -305,9 +306,8 @@ function ThirdStops({ thirds, next, onPick, building, buildError, slow, onStartT
 
 // No curated walk near the start (Dorchester, say): say so plainly, then offer to put one together from Google's places
 // nearby, clearly marked as not a Routable walk. Too little nearby: hand over to Google Maps rather than invent a walk.
-function BuildFromHere({ start, build, onBuild, popular, onOpenWalk }) {
+function BuildFromHere({ build, onBuild, popular, onOpenWalk }) {
   return <div className="build-here">
-    <p role="status">There’s no ontheway walk near {start.placeId ? start.name : "you"} yet. Want one put together from places nearby?</p>
     <div className="build-here-intents" role="group" aria-label="What for">
       {INTENTS.map(([id, label]) => <button key={id} type="button" className="chip" aria-pressed={build?.intent === id}
         aria-busy={build?.intent === id && build.status === "building"} disabled={build?.status === "building"} onClick={() => onBuild(id)}>

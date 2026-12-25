@@ -111,15 +111,18 @@ test("a list that takes its time doesn't hold back a walk of our own for long, n
 const watch = page => page.evaluate(() => { window.__line = []; new MutationObserver(() => { const panel = document.querySelector(".start-here"); if (!panel) return; const now = panel.textContent.includes("Looking…") ? "looking" : panel.querySelector(".build-here") ? "none" : panel.querySelector(".keep-going-head") ? "walks" : null; if (now && window.__line.at(-1) !== now) window.__line.push(now); }).observe(document, { childList: true, subtree: true, characterData: true }); });
 test("where nobody has a walk it looks once and then says so: never that, then looking, then that again", async ({ page, context }) => {
   await context.setGeolocation({ latitude: 42.4473, longitude: -71.2245 }); // Lexington, past every place of ours
-  await serveTown(page, town(CORNER, "Dorchester"));
+  await page.route("**/places/boston.json", async route => { await new Promise(done => setTimeout(done, 700)); await route.fulfill({ json: town(CORNER, "Dorchester") }); });
   await page.goto("/");
   await button(page, "See the walks").click();
   await page.waitForTimeout(1500); // the code is here by now, and the list has yet to be asked for
   await watch(page);
   await button(page, "Near me").click();
+  await expect(start(page).getByRole("status").filter({ hasText: "Looking…" })).toBeVisible();
+  await start(page).getByRole("status").evaluate(line => { line.same = true; });
   await expect(page.locator(".build-here").first()).toBeVisible();
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => window.__line)).toEqual(["looking", "none"]);
+  expect(await start(page).getByRole("status").filter({ hasText: "There’s no ontheway walk near you" }).evaluate(line => line.same), "the line that was looking says it: a new one, put there with its words in it, isn't read out").toBe(true);
 });
 test("a list that couldn't be had is asked for again at the next start, which looks until it answers: an earlier failure isn't its answer", async ({ page }) => {
   let down = true;
