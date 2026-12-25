@@ -1,4 +1,5 @@
 import { ANA, BEN, CY, dialog, expect, nav, openFeed, phone, seeWalks, shot, test, town, wake } from "./social-town.mjs";
+import { PAGE_NOW } from "./test.mjs";
 // One outing from the first question to the last delete, across everything that was built apart: suggestions, saving, an
 // account made on the way, two phones, a friend, a dropped signal, a photo, the finish, the replay, sharing and deleting.
 // On the build with every switch of the closed beta on ("items" in playwright.config.mjs), over the real migrations.
@@ -189,7 +190,7 @@ await expect(page.locator(".finish")).toContainText("2 stops"); // the skipped o
   await step("18. Your Boston has the places they were at, not the one they skipped", async () => {
     await button(page, "See your Boston").click();
     const boston = page.locator(".profile-page");
-    await expect(boston).toContainText(`One walk in ${new Date().toLocaleString("en-US", { month: "long", timeZone: "America/New_York" })}, through the North End and Downtown.`);
+    await expect(boston).toContainText(`One walk in ${PAGE_NOW.toLocaleString("en-US", { month: "long", timeZone: "America/New_York" })}, through the North End and Downtown.`);
     await expect(boston).toContainText("2 stops");
     await expect(boston.locator(".photographs .photo-open")).toHaveCount(1);
     await shot(page, "journey-18-your-boston");

@@ -6,7 +6,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { authKey, fakeUser, sessionFor, PROFILE_URL } from "./fake-supabase.mjs";
 import { ITEMS, PAGE_NOW } from "./test.mjs";
-import { alreadyTold, expect, test, usagePage, usageServer } from "./usage.mjs";
+import { above, alreadyTold, expect, test, usagePage, usageServer } from "./usage.mjs";
 
 test.use(usagePage);
 
@@ -403,6 +403,7 @@ test.describe("390×844", () => {
     expect(await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).exclude(".leaflet-tile-pane").exclude(".map-tiles").exclude(".log-place-search input").analyze()
       .then(r => r.violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")}`))).toEqual([]);
     await nav(page).getByRole("button", { name: "Map" }).click();
+    await above(page, ".right-now-list > li", 0.5);
     await expect.poll(async () => named(await recorded(page, server), "suggestions_shown")).toEqual([{ surface: "right_now", count: expect.any(Number), via: "view" }]);
     const events = await recorded(page, server);
     const second = events.filter(event => event.name === "app_opened")[1].session_id;

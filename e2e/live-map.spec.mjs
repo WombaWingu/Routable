@@ -832,6 +832,7 @@ for (const [size, id, n] of [[{ width: 1280, height: 800 }, "harvard-museums-aft
   test.describe(`beside the list, ${size.width} × ${size.height}`, () => {
     test.use({ viewport: size, isMobile: false });
     test(`a stretch stands below the turns: ${id}, to stop ${n + 1}`, async ({ page }) => {
+      await page.route("**/routes.json", async route => { const file = await (await route.fetch()).json(); for (const walk of file.plans) if (walk.slug === id) Object.assign(walk, { season: null, status: "active" }); await route.fulfill({ json: file }); }); // one is a holiday walk: its shape is wanted all year
       await ready(page, `/?walk=${id}`);
       await onTheWayTo(page, n);
       const { turns, stops, map } = await page.evaluate(n => ({ turns: document.querySelector(".nav-banner").getBoundingClientRect().bottom, map: document.querySelector(".map-panel").offsetHeight,
@@ -1050,7 +1051,7 @@ test.describe("the walk you're changing", () => {
     };
     await button(page, "Remove Louisburg Square").click();
     expect(await add("Louisburg Square")).toEqual([]);
-    expect(await add("Langone Park"), "in the North End, nearly a mile away").toEqual([expect.stringMatching(/^fitBounds/)]);
+    expect(await add("Old North Church"), "in the North End, nearly a mile away").toEqual([expect.stringMatching(/^fitBounds/)]);
     await button(page, "Remove Charles Street").click();
     expect(await camera(page)).toEqual([]);
   });
