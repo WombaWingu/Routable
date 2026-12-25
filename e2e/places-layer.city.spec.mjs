@@ -279,6 +279,12 @@ test("a push that begins on a pin moves the map and opens nothing, a place's or 
   await expect(card(page)).toHaveCount(0);
   await page.mouse.click(...await middle(page.getByRole("button", { name: BAKERY, exact: true })));
   await expect(card(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card(page)).toHaveCount(0);
+  const apart = async () => { const [a] = await middle(page.getByRole("button", { name: /^Stop 1/ })), [b] = await middle(page.getByRole("button", { name: BAKERY, exact: true })); return Math.abs(a - b); }, was = await apart();
+  await page.mouse.move(...await middle(page.getByRole("button", { name: /^Stop 1/ })));
+  await page.mouse.wheel(0, -300);
+  await expect.poll(apart, { message: "the wheel over a pin comes closer, as over the ground" }).toBeGreaterThan(was * 1.15);
 });
 
 test("without the map: the same places as a list, the nearest first, by the keyboard alone", async ({ page }) => {

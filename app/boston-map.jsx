@@ -230,7 +230,8 @@ export function BostonMap({ walk, walks, selected, onSelect, activeWalkId, onOpe
   useEffect(() => {
     const target = element.current;
     function onWheel(event) {
-      if (event.target.closest("[data-map-ui]")) return;
+      const ui = event.target.closest("[data-map-ui]");
+      if (ui && !ui.matches(MARKS)) return;
       event.preventDefault();
       const box = target.getBoundingClientRect();
       const change = clamp(-event.deltaY * (event.deltaMode === 1 ? 0.035 : 0.003), -1, 1);
