@@ -1,5 +1,5 @@
 // What a build may carry of our own list of places (docs/architecture/places.md). `npm run build` runs this twice: before Next, to refuse
-// what must never be released; after it, to take the list out of an app that doesn't use it (public/ is copied whole, whatever the switches say).
+// what must never be released; after it, to take the list, and the drawn city, out of an app that doesn't use them (public/ is copied whole, whatever the switches say).
 import { existsSync, rmSync } from "node:fs";
 import nextEnv from "@next/env";
 
@@ -11,3 +11,4 @@ const refuse = why => { console.error(`Not built: ${why}`); process.exit(1); };
 if (openPlaces === "preview") refuse("NEXT_PUBLIC_OPEN_PLACES=preview suggests places nobody has looked at. It is for `npm run dev`; a release has \"checked\", or nothing.");
 if (used && !existsSync(FILE)) refuse(`a switch that needs our own list of places is on, and ${FILE} isn't here (it isn't in the repository: docs/architecture/places.md).`);
 if (!used) rmSync("out/places", { recursive: true, force: true });
+if (!livingCityOn) rmSync("out/city", { recursive: true, force: true }); // the drawn city of your lights (scripts/city)
