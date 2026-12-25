@@ -55,6 +55,14 @@ export async function usageServer(page, options = {}) {
   return { ...sb, server, names: () => server.sent.map(event => event.name) };
 }
 
+/** Scrolls so `fraction` of the first `selector` is above the tab bar, without the sheet's snap; answers the fraction it got. */
+export const above = (page, selector, fraction) => page.evaluate(([selector, fraction]) => {
+  document.documentElement.style.scrollSnapType = "none";
+  const tabs = document.querySelector(".bottom-nav").getBoundingClientRect().top, box = () => document.querySelector(selector).getBoundingClientRect();
+  window.scrollBy({ top: box().top - (tabs - fraction * box().height), behavior: "instant" });
+  return (tabs - box().top) / box().height;
+}, [selector, fraction]);
+
 /**
  * Scrolls the sheet with the wheel, as a finger would, until the first walk card is wholly above the tab bar: the walk
  * list is seen once a third of a walk card has been on screen for a second (review S-2 and W-2; QA C1), and at the

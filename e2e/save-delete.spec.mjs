@@ -310,7 +310,7 @@ test("a suggested walk's id is its own, not the time it was made", async ({ page
   await page.getByRole("button", { name: "See the walks" }).click();
   await page.getByRole("button", { name: "Pick a place" }).click();
   await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   await page.getByRole("button", { name: /^To / }).first().click();
   await page.getByRole("button", { name: "Start walk" }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("routable.walkSession.v1.guest") ?? "null")?.walkId))
@@ -427,7 +427,7 @@ test("B1: a past walk, then All walks and Pick a place: the suggestion isn't tha
   await page.getByRole("button", { name: "All walks" }).click();
   await page.getByRole("button", { name: "Pick a place" }).click();
   await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   await page.getByRole("button", { name: /^To / }).first().click();
   await expect(page.locator("#walk-title")).toBeVisible();
   const said = await page.locator("#sheet").innerText();

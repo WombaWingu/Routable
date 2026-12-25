@@ -620,7 +620,7 @@ const usageKeys = page => page.evaluate(() => Object.keys(localStorage).filter(k
 async function startSuggested(page) {
   await page.getByRole("button", { name: "Pick a place" }).click();
   await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   await page.locator(".start-here").getByRole("button", { name: /^To / }).first().click();
   await page.locator("#sheet .plan-bar").getByRole("button", { name: "Start walk" }).click();
   await expect(page.getByRole("button", { name: /^I’m here$/ })).toBeVisible();
@@ -984,7 +984,7 @@ test("P3-8: a Pick a place walk opened after a link walk starts as a suggestion"
   await page.getByRole("button", { name: "All walks" }).click();
   await page.getByRole("button", { name: "Pick a place" }).click();
   await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   await page.getByRole("button", { name: /^To / }).first().click();
   await page.getByRole("button", { name: "Start walk" }).click();
   await expect.poll(async () => named(await recorded(page, server), "walk_started")).toEqual([expect.objectContaining({ origin: "suggestion" })]);

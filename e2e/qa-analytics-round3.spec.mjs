@@ -90,7 +90,7 @@ const bringUp = (page, selector) => page.evaluate(selector => {
 async function pickTwo(page) {
   await page.getByRole("button", { name: "Pick a place" }).click();
   await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   await page.getByRole("button", { name: "Add a place you already know" }).click();
   await page.getByRole("searchbox", { name: /^Where are you going after Boston Common/ }).fill("Public Garden");
   await page.getByRole("button", { name: /^Public Garden On \d+ walks?/ }).first().click();
@@ -259,7 +259,7 @@ const STARTS = {
   pick_a_place: async page => {
     await page.getByRole("button", { name: "Pick a place" }).click();
     await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-    await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+    await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   },
   near_me: async page => { await page.getByRole("button", { name: "Near me" }).click(); },
   after_event: async page => {
@@ -514,7 +514,7 @@ test("R3-W7 a Pick a place walk's id: keyed by this install's secret (not the st
   await page.goto("/");
   await page.getByRole("button", { name: "Pick a place" }).click();
   await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   await page.locator(".start-here").getByRole("button", { name: /^To / }).first().click();
   await startWalk(page);
   await page.getByRole("button", { name: /^I’m here$/ }).click();
@@ -557,7 +557,7 @@ test("R3-W7b switched Off, a Pick a place walk opened and started: nothing is re
   await page.goto("/");
   await page.getByRole("button", { name: "Pick a place" }).click();
   await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   await page.locator(".start-here").getByRole("button", { name: /^To / }).first().click();
   await startWalk(page);
   await expect(page.getByRole("button", { name: /^I’m here$/ })).toBeVisible();

@@ -123,7 +123,7 @@ test.describe("on a computer, with the map beside the list", () => {
     const near = await add("Louisburg Square");
     onTheLine(near, ["Charles Street", "Acorn Street", "Massachusetts State House"]);
     expect(shapes(near).length).toBeGreaterThan(5);
-    const far = await add("Langone Park"); // in the North End, nearly a mile away
+    const far = await add("Old North Church"); // in the North End, nearly a mile away, and on a walk all year
     const before = far[0].stops["Charles Street"], after = far.at(-1).stops["Charles Street"];
     expect(after, "the map has gone").not.toEqual(before);
     expect(steps(far.map(({ stops }) => String(stops["Charles Street"]))), "in one view").toHaveLength(2);

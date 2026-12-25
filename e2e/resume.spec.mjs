@@ -26,7 +26,7 @@ test("a suggested walk (Pick a place) in progress comes back after a reload, and
   await page.getByRole("button", { name: "See the walks" }).click();
   await page.getByRole("button", { name: "Pick a place" }).click();
   await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   await page.getByRole("button", { name: /^To Faneuil Hall/ }).click();
   const title = await page.locator("#walk-title").first().textContent();
   const stop2 = await walkToStop2(page);
@@ -184,7 +184,7 @@ test("N2: a suggested walk resumed after a reload records its route's distance, 
   await page.getByRole("button", { name: "See the walks" }).click();
   await page.getByRole("button", { name: "Pick a place" }).click();
   await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   await page.getByRole("button", { name: /^To Faneuil Hall/ }).click();
   const miles = Number((await page.locator(".plan-meta").first().textContent()).match(/([\d.]+) mi walk/)[1]);
   await walkToStop2(page);
@@ -227,7 +227,7 @@ test("P3-8: a Pick a place walk opened after a link walk is counted as a suggest
   await page.getByRole("button", { name: "All walks" }).click();
   await page.getByRole("button", { name: "Pick a place" }).click();
   await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   await page.getByRole("button", { name: /^To / }).first().click();
   await walkToStop2(page);
   expect((await session(page)).origin).toBe("suggestion");
@@ -238,7 +238,7 @@ test("P3-8: a Pick a place walk opened after a link walk is counted as a suggest
 const suggested = async page => {
   await page.getByRole("button", { name: "Pick a place" }).click();
   await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   await page.getByRole("button", { name: /^To Faneuil Hall/ }).click();
 };
 const esplanade = page => page.locator('.route-card[data-walk="esplanade-sunset-loop"]').click();

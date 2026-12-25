@@ -5,7 +5,7 @@
 import { asSharedWalk, authKey, fakeUser, openAsAccount, sessionFor, PROFILE_URL } from "./fake-supabase.mjs";
 import { ITEMS, PAGE_NOW } from "./test.mjs";
 import { RULES } from "../lib/analytics-allowlist.mjs";
-import { alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
+import { above, alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 
 test.use(usagePage);
 
@@ -110,7 +110,7 @@ const SURFACES = {
     await page.goto("/");
     await page.getByRole("button", { name: "Pick a place" }).click();
     await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-    await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+    await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
     await page.getByRole("button", { name: /^To / }).first().click();
   } },
   "Near me's suggestion": { expected: [{ origin: "suggestion" }], go: async (page, context) => {
@@ -180,7 +180,7 @@ const SURFACES = {
     await page.goto("/");
     await page.getByRole("button", { name: "Pick a place" }).click();
     await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-    await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+    await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
     await page.getByRole("button", { name: "Add a place you already know" }).click();
     await page.getByRole("searchbox", { name: /^Where are you going after Boston Common/ }).fill("Public Garden");
     await page.getByRole("button", { name: /^Public Garden On \d+ walks?/ }).first().click();
@@ -310,7 +310,7 @@ for (const [surface, reach] of [
   ["pick_a_place", async page => {
     await page.getByRole("button", { name: "Pick a place" }).click();
     await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-    await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+    await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   }],
   ["near_me", async (page, context) => {
     await context.grantPermissions(["geolocation"]);
@@ -346,7 +346,7 @@ test("M2: picking another place while the first one's walks show records the new
     await page.getByRole("button", { name }).first().click();
     await expect(page.locator("#start-here-title")).toContainText(query);
   };
-  await pick("Boston Common", /^Boston Common On 2 walks/);
+  await pick("Boston Common", /^Boston Common On \d walks? · Boston Common V/);
   await expect.poll(async () => named(await recorded(page, server), "suggestions_shown").filter(props => props.surface === "pick_a_place").length).toBe(1);
   await expect(page.getByRole("button", { name: "Pick a place" })).toBeVisible();
   await pick("Public Garden", /^Public Garden On \d+ walks?/);
@@ -398,14 +398,6 @@ test.describe("320×568 with 200% text", () => {
 });
 
 // ---- The second review's findings (docs/reviews/2026-12-20-analytics-fixes-review.md S-2, S-3, W-2, W-4, W-5) ---------------
-/** Scrolls so `fraction` of the first `selector` is above the tab bar, without the sheet's snap; answers the fraction it got. */
-const above = (page, selector, fraction) => page.evaluate(([selector, fraction]) => {
-  document.documentElement.style.scrollSnapType = "none";
-  const tabs = document.querySelector(".bottom-nav").getBoundingClientRect().top, box = () => document.querySelector(selector).getBoundingClientRect();
-  window.scrollBy({ top: box().top - (tabs - fraction * box().height), behavior: "instant" });
-  return (tabs - box().top) / box().height;
-}, [selector, fraction]);
-
 test.describe("320×568", () => {
   test.use({ viewport: { width: 320, height: 568 } });
   test("S-2 and W-2: a surface is shown once a third of its first card has been above the tabs for a second: Right now's sliver isn't, and walks_browsed waits for the walk cards", async ({ page }) => {
@@ -434,7 +426,7 @@ test.describe("320×568", () => {
 });
 
 test.describe("390×844", () => {
-  test.use({ viewport: { width: 390, height: 844 } });                    // Right now is above the tabs at rest
+  test.use({ viewport: { width: 390, height: 844 } });                    // Right now is above the tabs at rest: by a third, or a hair less where a name takes a line more
   test("S-3: the Log a past walk page covers the list: nothing under it is recorded, Tab never reaches it, and a second after it closes it is", async ({ page }) => {
     const { server } = await usageServer(page);
     await alreadyTold(page);
@@ -453,6 +445,7 @@ test.describe("390×844", () => {
     }
     expect(reached.filter(Boolean)).toEqual([]);
     await nav(page).getByRole("button", { name: "Map" }).click();
+    await above(page, ".right-now-list > li", 0.5);
     await expect.poll(async () => named(await recorded(page, server), "suggestions_shown").map(props => props.surface)).toEqual(["right_now"]);
   });
 
@@ -530,6 +523,7 @@ test.describe("390×844", () => {
     await guest(page);
     await page.goto("/");
     await expect(page.locator(".right-now-list > li").first()).toBeAttached();
+    await above(page, ".right-now-list > li", 0.5);
     await expect.poll(() => rightNow(page, server)).toEqual([{ surface: "right_now", count: await page.locator(".right-now-list > li").count(), via: "view" }]);
     await page.locator(".right-now-list li > button:first-child").first().click();
     await expect(page.locator("#walk-title")).toBeVisible();
@@ -560,7 +554,7 @@ test.describe("390×844", () => {
       Object.defineProperty(Document.prototype, "visibilityState", { get: () => window.__hidden ? "hidden" : "visible", configurable: true }); });
     await page.goto("/");
     await page.getByRole("searchbox", { name: "Search walks and places" }).fill("Boston Common");
-    await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+    await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
     const place = page.getByRole("dialog", { name: "Boston Common" });
     await expect(place).toBeVisible();
     await seeWalksBehind(page);

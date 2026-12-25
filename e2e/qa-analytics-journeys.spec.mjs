@@ -328,7 +328,7 @@ test("P1 privacy: across a share link, its heart, a planned day, a custom walk a
   // a custom walk from a place, started and ended early
   await page.getByRole("button", { name: "Pick a place" }).click();
   await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-  await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+  await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   await page.getByRole("button", { name: /^To / }).first().click();
   await page.getByRole("button", { name: "Start walk" }).click();
   await page.getByRole("button", { name: /^I’m here$/ }).click();

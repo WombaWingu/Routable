@@ -5,7 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { asSharedWalk, authKey, fakeUser, sessionFor } from "./fake-supabase.mjs";
 import { PAGE_NOW } from "./test.mjs";
-import { alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
+import { above, alreadyTold, expect, seeWalks, SENTENCE, test, usagePage, usageServer } from "./usage.mjs";
 
 test.use(usagePage);
 
@@ -41,9 +41,10 @@ test("M2-1 Right now: shown once on screen, a pick opens as discover, and its st
   const { server } = await usageServer(page);
   await alreadyTold(page);
   await guest(page);
-  await page.setViewportSize({ width: 390, height: 844 });                          // Right now is above the tabs at rest
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator(".right-now-list > li").first()).toBeVisible();
+  await above(page, ".right-now-list > li", 0.5);                                   // at rest it's a third or a hair less, as the day's walks have it
   const count = await page.locator(".right-now-list > li").count();
   await expect.poll(async () => named(await recorded(page, server), "suggestions_shown")).toEqual([{ surface: "right_now", count, via: "view" }]);
   await page.locator(".right-now-list li > button").first().click();
@@ -58,7 +59,7 @@ for (const [surface, reach] of [
   ["pick_a_place", async page => {
     await page.getByRole("button", { name: "Pick a place" }).click();
     await page.getByRole("searchbox", { name: "Where are you now?" }).fill("Boston Common");
-    await page.getByRole("button", { name: /^Boston Common On 2 walks/ }).click();
+    await page.getByRole("button", { name: /^Boston Common On \d walks? · Boston Common V/ }).click();
   }],
   ["near_me", async (page, context) => {
     await context.grantPermissions(["geolocation"]);
