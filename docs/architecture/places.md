@@ -66,7 +66,7 @@ Your map of Boston (`NEXT_PUBLIC_LIVING_CITY`) is worked out each time from the 
 |---|---|
 | A stop you said you'd reached, on a walk you finished or ended early | A light, at our own position. Without one: its name in the list |
 | A walk you logged by hand | A mark that looks different: on your word |
-| A stop you searched for or typed, that goes by another id or none | The same, if our list has a place of that very name and no other round Boston has it (`ourOwn`, `shared`). A likeness isn't enough, and Google's position for it plays no part |
+| A stop you searched for or typed, that goes by another id or none | The same, if our list has a place of that very name, no other round Boston has it (`ourNamed`, `shared`), **and** another stop of the same walk, one we know by its id, is within 3 km of it by our own positions (`oursOf`). A name alone could be anywhere, a likeness isn't enough, and Google's position plays no part |
 | A record with something missing: a stop without a name, a finish without a time | Nothing for that one; the rest as ever |
 | A stop you skipped, a plan, a heart, a friend's walk, a place you only looked at, a leg you rode | Nothing |
 | A walk where nobody knows which stops were reached: a friends' walk only marked as walked, a finish from before 20 December 2026 | Nothing, as the replay calls those stops planned (`stopsSource`) |

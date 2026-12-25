@@ -17,7 +17,7 @@ What counts as a visit is settled in `lib/visits.mjs` ([places.md](places.md) â€
 | Nothing between two lights | We don't know the way you went. Some roofs near a light stay dark, or a row of them would read as a street you walked |
 | Nothing, but its name under "Not on the map" in the list | We have no position of our own for it. The map itself says so only when nothing at all has a light: what we lack isn't news every time you look |
 
-A light stands where **our own list** says the place is (`lightPoint` in `lib/open-places.mjs`), never where Google says. For a long park or a street that's about its middle, which can be a kilometre from where you were in it. On 24 Dec 2026, 150 of the 166 stops of the walks open that month have one. The rest are places no source of ours names, or a choice the walk leaves to you ("South End dinner").
+A light stands where **our own list** says the place is (`lightPoint` in `lib/open-places.mjs`), never where Google says. For a long park or a street that's about its middle, which can be a kilometre from where you were in it. On 24 Dec 2026, 147 of the 166 stops of the walks open that month have one. The rest are places no source of ours names, or a choice the walk leaves to you ("South End dinner").
 
 Its neighborhood is the one the rest of Me calls it by (`areaAt`), so the map, the list and the sentence above them agree. The city's own outlines put the Public Garden in Beacon Hill.
 
@@ -65,7 +65,7 @@ The ending is settled once, as the film comes to its reflection, and never chang
 
 ## One moment, not two
 
-A neighborhood's first time is shown once. The ending sets its name in at 2.7 s and takes it off what Me still has to show (`keepOnMap`). Closed before that, or never watched, it's left for Me, where the lights come on once as it opens.
+Me's own moment for a new neighborhood comes once, and not at all when the ending has shown it. A replay says what its walk brought each time it's watched, also years later and after Me has had its moment: that's what it's a replay of. The ending sets its name in at 2.7 s and takes it off what Me still has to show (`keepOnMap`). Closed before that, or never watched, it's left for Me, where the lights come on once as it opens.
 
 ## The list
 
@@ -93,7 +93,7 @@ Three things made the difference. A browser only notes down what's drawn on a ca
 
 ## Known limits
 
-- 15 of the 199 stops on our own walks have no light: no source of ours names them, or the walk leaves the choice to you ("South End dinner"). 40 of the others stand only about where the place is (`lights` in the list): a street's middle, a square's name on our map.
+- 23 of the 199 stops on our own walks have no light: no source of ours names them, or the walk leaves the choice to you ("South End dinner"). One walk, a rainy day at Assembly Row, has none at all. 32 of the others stand only about where the place is (`lights` in the list): a street's middle, a square's name on our map.
 - `shortcut:` painting is done on the page's own thread in small steps. If a slow phone drops frames, move `picture()` to a worker (`OffscreenCanvas`, Safari 16.4 and later).
 - The houses are drawn by a rule, not from real outlines, and the key says so.
 - Checked in Chromium, and by eye in Safari in Apple's simulator (iOS 27.3): Me, the map, the list, the key, the ending. Not on a phone, and not with a real screen reader.
