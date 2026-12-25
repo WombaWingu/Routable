@@ -3386,6 +3386,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .city-say { position: absolute; left: 12px; top: 12px; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 0; padding: 0 16px; border-radius: 22px; background: var(--replay-scrim); color: var(--replay-ink); font-size: var(--text-sm); line-height: 1.35; }
 .city-say span { padding: 12px 0; }
 .city-say button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-on-dark); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.your-map.is-city:empty::after { content: "Your map is on its way."; position: absolute; left: 12px; top: 12px; padding: 12px 16px; border-radius: 22px; background: var(--replay-scrim); color: var(--replay-ink); font-size: var(--text-sm); line-height: 1.35; animation: walk-fade var(--dur-base) 2s both; } /* while the code for it is late (app/your-boston.jsx) */
 /* over the whole screen */
 .city-view { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: clip; background: var(--city-ground); color: var(--ink); }
 .city-view::backdrop { background: none; }
@@ -3429,7 +3430,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 details.city-area { padding-top: 0; border-top: 1px solid var(--line); }
 .city-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .city-row > span { display: grid; flex: 1; gap: 1px; min-width: 0; overflow-wrap: anywhere; } .city-row strong { font-weight: 600; font-size: var(--text-md); } .city-row small { color: var(--muted); font-size: var(--text-sm); } .city-row svg { flex: none; color: var(--muted); }
-.city-key li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 16px; align-items: center; padding: 8px 0; } .city-key canvas { border-radius: 10px; }
+.city-key li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 0; } .city-key span { flex: 1 1 9em; } .city-key canvas { border-radius: 10px; } /* large text goes under the picture */
 .city-foot button:focus-visible, .city-say button:focus-visible { outline-color: var(--accent-on-dark); } /* on the night the lagoon one can't be seen */
 .city-area summary:focus-visible { outline: 3px solid var(--accent-dark); outline-offset: -3px; }
 @media (min-width: 760px) { /* the list stands beside the map */
@@ -3449,7 +3450,7 @@ details.city-area { padding-top: 0; border-top: 1px solid var(--line); }
 .replay-lights .city-names span { -webkit-text-stroke-color: var(--harbor-night); }
 .replay[data-lit][data-beat="end"] .replay-lights { opacity: 1; }
 .replay[data-lit][data-beat="end"] .replay-map { opacity: 0; visibility: hidden; transition: opacity var(--dur-map) var(--ease-out), visibility 0s var(--dur-map); }
-.replay[data-lit][data-beat="end"] .replay-stop { visibility: hidden; } /* drawn with the lights they become */
+.replay[data-lit][data-beat="end"] .replay-stop { opacity: 0; transition: opacity var(--dur-large) var(--ease-out); } /* they come again where their lights are: our own spot can be off the film's */
 .replay-end.is-lit { gap: 12px; padding-top: 60px; background: linear-gradient(to bottom, transparent, var(--harbor-night) 56px); }
 .replay-end.is-lit .replay-primary { flex: 1 1 auto; }
 .replay-end.is-lit .replay-actions button { padding: 0 14px; }

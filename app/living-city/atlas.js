@@ -177,7 +177,8 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
       if (down.size) return take();
       delete root.dataset.held;
       if (!grip.moved) { settle(); if (event.type === "pointerup") tap(...spot(event)); return; }
-      const [first] = trail, end = trail.at(-1), time = end[0] - first[0], [vx, vy] = [1, 2].map(axis => time ? (end[axis] - first[axis]) / time : 0);
+      trail = trail.filter(([time]) => event.timeStamp - time < 80); // a finger that rested before it lifted leaves the map where it is
+      const first = trail[0], end = trail.at(-1), time = first ? end[0] - first[0] : 0, [vx, vy] = [1, 2].map(axis => time ? (end[axis] - first[axis]) / time : 0);
       if (event.type === "pointerup" && Math.hypot(vx, vy) > .25 && !reducedMotion()) go({ ...view, x: view.x - vx * 170 * view.m, y: view.y - vy * 170 * view.m }, DUR.map); else settle();
     };
     root.addEventListener("pointerup", up); root.addEventListener("pointercancel", up);

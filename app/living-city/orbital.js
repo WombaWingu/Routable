@@ -13,6 +13,7 @@ const SKIES = { // "light" is an hour earlier, for the light theme: the moon is 
 const HOUR = {
   morning: ["#FFF6DD", "#F4D494", "#B08A52"], afternoon: ["#FFEFC4", "#F2BE62", "#A87432"],
   evening: ["#FFE4AE", "#EFA23E", "#9C5C22"], night: ["#FFD596", "#E08530", "#8C4719"],
+  unknown: ["#F6F3E9", "#CFC9BA", "#827C6E"], // you added it by hand, and nobody asked for the hour
 };
 const REACH = 215; // metres of the city a light shows
 const NEAR = 17.5; // metres to a pixel: closer than this the houses are drawn, one by one and then a few for a row
@@ -158,16 +159,16 @@ function grains(g, view, [px, py], strength, [core, main, rim]) {
 /** A place you added yourself: a small cross, as with a pen. */
 function cross(g, x, y, r) {
   g.lineCap = "round";
-  for (const [ink, wide] of [["#04171E", r * 1.5], ["#FFDC96", r * .62]]) { g.strokeStyle = ink; g.lineWidth = wide; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); }
+  for (const [ink, wide] of [["#04171E", r * 1.5], [HOUR.unknown[0], r * .62]]) { g.strokeStyle = ink; g.lineWidth = wide; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); }
 }
 /** One place: what its light shows of the city, then a light for each time you stopped there. */
 export function light(g, view, town, { at, visits }) {
-  const [px, py] = at, { m } = view, hand = visits.every(visit => visit.byHand), color = HOUR[visits.findLast(visit => visit.part)?.part ?? "afternoon"];
+  const [px, py] = at, { m } = view, hand = visits.every(visit => visit.byHand), color = HOUR[visits.findLast(visit => visit.part)?.part ?? "unknown"];
   if (m > 8.8) grains(g, view, at, hand ? .5 : 1, color); else shown(g, view, town, at, hand ? .55 : 1, color);
   // the lights themselves, in the screen's pixels: a lamp is as small as that from up here. Each keeps to itself: many small lamps, never one large light
   const n = visits.length, apart = Math.min(Math.max(19, 5.6 * m), 150 / Math.sqrt(n)), size = Math.max(1.05, Math.min(2.6, 11.5 / m)) * (n > 1 ? .84 : 1), halo = Math.max(4.4, Math.min(26, 112 / m)) * Math.max(.36, 1 / Math.sqrt(n));
   visits.forEach((visit, i) => {
-    const turn = i * 2.399963 + px, far = i ? apart * Math.sqrt(i) : 0, x = view.w / 2 + (px + Math.cos(turn) * far - view.x) / m, y = view.h / 2 + (py + Math.sin(turn) * far - view.y) / m, [core, main] = HOUR[visit.part] ?? HOUR.afternoon;
+    const turn = i * 2.399963 + px, far = i ? apart * Math.sqrt(i) : 0, x = view.w / 2 + (px + Math.cos(turn) * far - view.x) / m, y = view.h / 2 + (py + Math.sin(turn) * far - view.y) / m, [core, main] = HOUR[visit.part ?? "unknown"];
     if (visit.byHand) return cross(g, x, y, Math.max(1.8, Math.min(3.6, 17 / m)));
     const glow = g.createRadialGradient(x, y, 0, x, y, halo);
     glow.addColorStop(0, `${main}B0`); glow.addColorStop(.3, `${main}40`); glow.addColorStop(1, `${main}00`);
