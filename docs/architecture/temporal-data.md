@@ -41,7 +41,9 @@ Tests: `lib/availability`, `what-now`, `plan-day`; `e2e/hours`.
 
 ## Outdoors after dark (`parksByDaylight`, off unless switched on)
 
-The recommender reads a place's windows in one place, `windowsFor` in `lib/itinerary-data.mjs`: its real `hours`, then our list's `usual` hours for its kind (there to rule a stop out, never to promise one), then, for a park, 6 am to 9 pm all year. `parksByDaylight(outdoorWindows, { lit })` (to be wired to `NEXT_PUBLIC_DAYLIGHT`) puts two facts, kept apart, in place of that last rule (`lib/daylight.mjs`):
+The recommender reads a place's windows in one place, `windowsFor` in `lib/itinerary-data.mjs`: its real `hours`, then our list's `usual` hours for its kind (there to rule a stop out, never to promise one), then, for a park, 6 am to 9 pm all year. `parksByDaylight(outdoorWindows, { lit })`, switched on by `NEXT_PUBLIC_DAYLIGHT`, puts two facts, kept apart, in place of that last rule (`lib/daylight.mjs`). 
+
+**Walks from our own list** go further, whatever the switch says: nothing outdoors in the dark, a square or a green as well as a park, and also where the listed hours say it's open (`inLight`). Each outdoor place brings that rule along into the search (`windows`; `wider` in `lib/more-walks.mjs`), so no other search notices, and a stop somebody chose has no such rule.
 
 | Fact | Where it comes from | What it does |
 |---|---|---|
@@ -51,7 +53,7 @@ The recommender reads a place's windows in one place, `windowsFor` in `lib/itine
 - **Real hours win.** A park with listed hours keeps them, and a closure stays a closure.
 - **Dark isn't closed.** Nothing is said about it being shut, and nothing about safety, ever.
 - **A park someone chose stays,** after dark too: a chosen stop never had the 6-to-9 rule, and has no light rule either.
-- **`lit`**: place ids fine after dark (a lit waterfront, a plaza). Empty until the founder names them.
+- **`LIT`** (`lib/daylight.mjs`): the parks and squares that are fine after dark (a lit waterfront, a square with people in it), for both rules. Empty until the founder names them.
 - **Off, nothing changes:** a hash of 126 answers (seven times of year, eight starts, the four questions) is the same as before the switch existed.
 
 The state's own parks (the Esplanade, Castle Island) have rules of their own; mass.gov wouldn't let a script read them (403, 24 Dec 2026), so they stay unknown. Tests: `lib/daylight.test.mjs`.

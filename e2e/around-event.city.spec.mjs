@@ -45,6 +45,14 @@ test("walks that get you to the door a quarter of an hour early, each with the t
   expect(await page.getByLabel("Be there").locator("option").allInnerTexts()).toEqual(["When it starts", "15 min early", "30 min early", "45 min early"]);
 });
 
+test("an event so soon that there's no time for a stop says that, not that nothing is near", async ({ page }) => {
+  await serveTown(page, town());
+  await listings(page, [{ ...QUARTET, starts_at: evening(13, 5) }]);
+  await planBefore(page);
+  await page.getByLabel("Be there").selectOption({ label: "45 min early" });
+  await expect(panel(page)).toContainText("There’s too little time for a stop before it, if you’re to be there that early.");
+});
+
 test("a walk kept for tonight and opened too late says so and what still gets you there; changed, it's a walk like any other", async ({ page }) => {
   await serveTown(page, town());
   await listings(page, [QUARTET]);
@@ -53,11 +61,18 @@ test("a walk kept for tonight and opened too late says so and what still gets yo
   const walk = page.locator(".plan-detail");
   await expect(walk).toContainText("Good at that time");
   await walk.locator(".heart-button").first().click();
-  await page.addInitScript(later => { const at = Date.now() + later; globalThis.Date = new Proxy(Date, { construct: (Then, given) => new Then(...given.length ? given : [at]), get: (Then, key) => key === "now" ? () => at : Then[key] }); }, 6.9 * 3600_000); // five to seven
-  await page.goto("/");
-  await page.locator(".bottom-nav button", { hasText: "Me" }).click();
-  await page.locator(".coming-up").getByRole("button", { name: /Before Made-up Quartet/ }).click();
-  await expect(walk).toContainText(/This was timed from \d+(:\d+)? pm\. To be at The Lantern Theater by 7:15 pm, leave out a stop\./);
+  const reopen = async hours => { // hours after noon
+    await page.evaluate(at => sessionStorage.setItem("__later", at), hours * 3600_000);
+    await page.goto("/");
+    await page.locator(".bottom-nav button", { hasText: "Me" }).click();
+    await page.locator(".coming-up").getByRole("button", { name: /Before Made-up Quartet/ }).click();
+  };
+  await page.addInitScript(() => { const later = Number(sessionStorage.getItem("__later") ?? 0); const at = Date.now() + later; globalThis.Date = new Proxy(Date, { construct: (Then, given) => new Then(...given.length ? given : [at]), get: (Then, key) => key === "now" ? () => at : Then[key] }); });
+  await reopen(6.2);
+  await expect(walk).toContainText(/This was timed from \d+(:\d+)? pm\. Begin at stop [23], .+, to be at The Lantern Theater by 7:15 pm\./);
+  await expect(walk, "its hours were for another time").not.toContainText(/Good at that time|Good now|Hours unknown/);
+  await reopen(7.2);
+  await expect(walk).toContainText("It’s too late for this walk. Go straight to The Lantern Theater to be there by 7:15 pm.");
   const first = await walk.locator(".plan-stops strong").first().innerText();
   await button(page, "Modify").click();
   await expect(page.locator(".plan-editor input").first()).toHaveValue(`${first} to The Lantern Theater`);

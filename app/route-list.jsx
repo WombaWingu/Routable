@@ -274,7 +274,7 @@ export function StartHere({ start, aim = null, looking = false, gathering = fals
           </li>; })}
         </ul></>
       : fit?.help ? <NothingFits help={fit.help} name={start.placeId ? start.name : "you"} onToday={fit.onToday}/>
-      : aim ? <p key="line" className="what-now-line" role="status">We don’t know of anything near {start.name} that fits before it.</p>
+      : aim ? <p key="line" className="what-now-line" role="status">{aim.tight ? `There’s too little time for a stop before it${aim.buffer ? ", if you’re to be there that early" : ""}.` : `We don’t know of anything near ${start.name} that fits before it.`}</p>
       : <BuildFromHere start={start} build={build} onBuild={onBuild} popular={popular} onOpenWalk={id => { shown(); onOpenWalk(id); }}/>}
     </Swap>
     {fit && offered > 0 && <LikesRow saved={fit.saved} onOpen={fit.onLikes}/>}

@@ -3,7 +3,7 @@
 // "Places" while you put a walk together: the switch on the map, the list beside it, and what a place would mean for your walk
 // (app/use-places-layer.js has the places). Looking isn't adding: a pin or a row opens the place's card, and only "Add stop" adds.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { SpotDot } from "./spot-dot";
 import { googlePlaceLink } from "../lib/place-profile.mjs";
@@ -30,10 +30,12 @@ const FIRST = 6;
 /** The places you can see on the map, as a list: the same ones, the nearest first. from: the name of the stop you'd come from. */
 export function PlacesNearby({ layer, from, onOpen, title = "Places on the map" }) {
   const [all, setAll] = useState(false), { list, on } = layer;
-  if (!on) return <button type="button" className="inline-link places-back" onClick={layer.toggle}>Show places on the map</button>; // by keyboard, the switch on the map is behind every pin
+  const label = useRef(null), brought = useRef(false); // the button that brings them back goes as they come: what it brought is read next
+  useEffect(() => { if (on && brought.current) label.current?.focus({ preventScroll: true }); brought.current = false; }, [on]);
+  if (!on) return <button type="button" className="inline-link places-back" onClick={() => { brought.current = true; layer.toggle(); }}>Show places on the map</button>; // by keyboard, the switch on the map is behind every pin
   const rows = all ? list : list.slice(0, FIRST);
   return <section className="places-nearby" aria-label={title}>
-    <p className="editor-add-label">{title}</p>
+    <p ref={label} className="editor-add-label" tabIndex={-1}>{title}</p>
     {rows.length ? <ul className="editor-add-list">{rows.map(spot => <li key={spot.placeId}>
       <button type="button" onClick={() => onOpen(spot)}>
         <span className="spot-dot" data-group={spot.group}><SpotDot spot={spot}/></span>

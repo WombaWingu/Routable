@@ -403,7 +403,7 @@ export function PlanDetail({ walkSession = null, walk, eventNote = null, when = 
             <Icon name="bookmark" size={16}/>{inLists.length ? `In ${inLists.map(list => list.name).join(", ")} · Change` : "Add to a list"}</button>}
           {walk.event && new Date(walk.thereAt) > now && <EventTime walk={walk} now={now}/>}
           {eventNote && <p className="plan-hours is-closes-soon" role="status">{eventNote}</p>}
-          <PlanHours walk={walk} availability={availability} now={now} planDay={planDay} onSwap={step == null ? () => onFork([]) : null}/>
+          {!tooLate(walk, now) && <PlanHours walk={walk} availability={availability} now={now} planDay={planDay} onSwap={step == null ? () => onFork([]) : null}/>}
           {/* the first thing to do is get to stop 1, so Directions sits up here, not under the stops */}
           {routing}
           <WalkHero walk={walk} favorite={favorite} onOpen={() => onSelectStop(0)}/>
@@ -618,12 +618,14 @@ function WalkHero({ walk, favorite, onOpen }) {
 
 // "Available now" on the walk page: the stop that would be shut or closing when you'd get there, starting now. Hours
 // come from Google; a stop without them is said to be unknown, never closed.
-/** A walk that ends at an event: where to be, and when. Too late for all of it, it says so, and what still gets you there. */
+const tooLate = (walk, now) => Boolean(walk.event) && now - new Date(walk.leaveAt) > 5 * 60_000;
+/** A walk that ends at an event: where to be, and when. Too late for all of it, it says so, and from which stop on there's still time for it. */
 function EventTime({ walk, now }) {
-  const at = new Date(walk.leaveAt), door = `${walk.event.venueName} by ${clockWords(new Date(walk.thereAt))}`, day = bostonDayKey(at) === bostonDayKey(now) ? "" : ` ${dayWord(bostonDayKey(at))}`;
-  return now - at > 5 * 60_000
-    ? <p className="plan-hours is-closes-soon">This was timed from {clockWords(at)}. To be at {door}, leave out a stop.</p>
-    : <p className="plan-hours">Be at {walk.stops[0].name} at {clockWords(at)}{day}, and at {door}</p>;
+  const at = new Date(walk.leaveAt), there = new Date(walk.thereAt), by = `by ${clockWords(there)}`, venue = walk.event.venueName, day = bostonDayKey(at) === bostonDayKey(now) ? "" : ` ${dayWord(bostonDayKey(at))}`;
+  if (!tooLate(walk, now)) return <p className="plan-hours">Be at {walk.stops[0].name} at {clockWords(at)}{day}, and at {venue} {by}</p>;
+  const left = (there - now) / 60_000, whole = walk.arriveMin?.at(-1), from = walk.stops.slice(0, -1).findIndex((_, i) => whole - walk.arriveMin?.[i] <= left); // the last stop is the venue
+  return <p className="plan-hours is-closes-soon">{from > 0 ? `This was timed from ${clockWords(at)}. Begin at stop ${from + 1}, ${walk.stops[from].name}, to be at ${venue} ${by}.`
+    : `It’s too late for this walk. Go straight to ${venue} to be there ${by}.`}</p>;
 }
 
 function PlanHours({ walk, availability, now, planDay = null, onSwap }) {

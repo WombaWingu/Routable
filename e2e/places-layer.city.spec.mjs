@@ -254,7 +254,9 @@ test("put away, the list has its own way to bring them back, and what the walk c
   await expect(page.locator(".plan-check")).toContainText(/^About /);
   await expect(spots(page)).toHaveCount(0);
   await button(page, "Add stop").or(page.locator(".editor-add")).first().click();
-  await button(page, "Show places on the map").click();
+  await button(page, "Show places on the map").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".places-nearby .editor-add-label"), "the focus goes on to what came").toBeFocused();
   await expect(places(page)).toHaveAttribute("aria-pressed", "true");
   await expect(spots(page).first()).toBeVisible();
 });

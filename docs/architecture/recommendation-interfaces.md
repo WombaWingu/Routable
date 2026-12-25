@@ -65,7 +65,8 @@ The formula, the limits, the variety and the search are the founder's. What's ad
 | `evening` | From five, our own guess of what you'd spend is $30 instead of $20 | **Not asked for unless it's named:** nobody's spending is raised for them |
 
 - What the list doesn't know counts for nothing. A price nobody knows is never within a budget. Hours nobody told us are named on the card and on the walk's page; the usual hours of its kind only rule a stop out.
-- With the list, outdoors is only suggested while there's light ([temporal-data.md](temporal-data.md)): it has woods and wilds in it.
+- A walk from the list never goes anywhere outdoors after dark ([temporal-data.md](temporal-data.md)): the list has woods and wilds in it, and greens it calls squares. **Our own walks stay exactly as they are without the list,** a park till nine included; for them it's `NEXT_PUBLIC_DAYLIGHT`. `same-as-live.mjs`, kept with the private evidence, compares every answer with the version that's live, before and after the list has been used.
+- Our own walks wait for the list's 1.2 seconds at most, so that the three come together; the request for it gives up after twelve.
 - `node scripts/places/measure.mjs <boston.json> <block groups>` asks the app's own code what people would be offered from every census block group, one rule at a time, and how far a person's checks would take it.
 
 ## The first screen

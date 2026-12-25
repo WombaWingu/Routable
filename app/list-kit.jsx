@@ -6,7 +6,7 @@
 
 import { PlacesNearby, PlacesSwitch, SpotFacts } from "./places-nearby";
 import { eventNews, planBefore } from "../lib/around-event.mjs";
-import { outdoorWindows } from "../lib/daylight.mjs";
+import { LIT, outdoorWindows } from "../lib/daylight.mjs";
 import { daylightOn, listRules, openPlaces } from "../lib/features.mjs";
 import { parksByDaylight } from "../lib/itinerary-data.mjs";
 import { addMore, factsWith, listMatches, moreWalks, thirdMore } from "../lib/more-walks.mjs";
@@ -16,9 +16,8 @@ import { checkWalk } from "../lib/walk-check.mjs";
 
 export { loadOpenPlaces } from "../lib/open-places.mjs";
 
-// Walks from our list are never in a dark park (lib/more-walks.mjs); our own only with a switch of its own. Which places are fine after dark
-// (`lit`) is the founder's to say: none yet.
-if (daylightOn) parksByDaylight(outdoorWindows);
+// Walks from our list never go anywhere outdoors in the dark (lib/more-walks.mjs); ours keep out of dark parks only with a switch of its own.
+if (daylightOn) parksByDaylight(outdoorWindows, { lit: LIT });
 
 /** list: loadOpenPlaces' answer, or null. What it's allowed to suggest, and by which rules, are the switches in lib/features.mjs. */
 export const kitFor = list => ({
@@ -30,7 +29,7 @@ export const kitFor = list => ({
   facts: stops => factsWith(list, stops),
   search: query => listMatches(list, query, openPlaces),
   places: (curated, options) => layerPlaces(curated, list, PLACE_FACTS, options),
-  seen: (places, view, stops) => wholeNames(around(spotsFor(places, view.zoom, stops), view), view),
+  seen: (places, view, stops) => wholeNames(around(spotsFor(places, view.zoom, stops), view), view, stops),
   rows: listOf, check: checkWalk, news: eventNews,
   PlacesNearby, PlacesSwitch, SpotFacts,
 });

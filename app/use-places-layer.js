@@ -12,6 +12,7 @@ import { PLACE_FACTS } from "../lib/place-facts.mjs";
 import { FIRST_LEVEL } from "./map-math";
 
 const KEY = "routable.placesOff", NONE = [];
+const switchBox = () => { const box = document.querySelector(".places-switch")?.getBoundingClientRect(); return box ? [{ left: box.left, top: box.top, right: box.right, bottom: box.bottom }] : NONE; }; // it lies on the map, whose corner is the screen's
 const kept = () => { try { return globalThis.sessionStorage?.getItem(KEY) === "1"; } catch { return false; } };
 
 // One list, one piece of code to use it and one request for each, however many parts of the page want them: the map, the walks from a
@@ -52,7 +53,7 @@ export function useListKit(needed, withList = true) {
  * note: "far" (too far out for pins, or for any here), "loading", "failed" or "none"; null when the pins speak for themselves.
  */
 export function usePlacesLayer({ active, curated, stops, from, ownMap }) {
-  const [off, setOff] = useState(kept), [view, look] = useState(null);
+  const [off, setOff] = useState(kept), [view, setView] = useState(null), look = useCallback(now => setView({ ...now, over: switchBox() }), []);
   const on = active && !off, needed = on || active && stops.some(stop => isOurs(stop.placeId)); // put away, a walk with a place of ours still adds up
   const { kit, asking, retry } = useListKit(active, needed); // the switch itself is in it: put away, it still has to be there to press
 
