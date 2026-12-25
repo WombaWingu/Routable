@@ -40,16 +40,99 @@
    "who": "ontheway, drawn by hand",
    "what": "OCEAN, the sea off Winthrop and Revere Beach",
    "sha256": "027e910d24cac53dc11a25cddd182229b994e7709baad9256da2c72ebade76d3"
+  },
+  "buildings.zip": {
+   "who": "City of Boston, Planning Department",
+   "licence": "PDDL 1.0 (public domain), as data.boston.gov states for it",
+   "url": "https://data.boston.gov/dataset/boston-buildings-with-roof-breaks",
+   "read": "2026-12-25",
+   "sha256": "cd2c784d7d8e760f5f21ea5f6132d3ddbeb5fcdf2f1361b49f5ead0419e62fd0"
+  },
+  "towns-49.zip": {
+   "who": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "licence": "Public record: may be used by anyone for their purposes. Credit: MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "url": "https://www.mass.gov/info-details/massgis-data-building-structures-2-d",
+   "read": "2026-12-25",
+   "sha256": "59b1e612186caa0a79e1f52890ca3c50a11ab3d359ac1a0a8fee32d129bb23b6"
+  },
+  "towns-274.zip": {
+   "who": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "licence": "Public record: may be used by anyone for their purposes. Credit: MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "url": "https://www.mass.gov/info-details/massgis-data-building-structures-2-d",
+   "read": "2026-12-25",
+   "sha256": "f588c1dd9783ca72e3a2a1ef67c9254aacc335cb75199db7252e3ec591a6b3d2"
+  },
+  "towns-46.zip": {
+   "who": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "licence": "Public record: may be used by anyone for their purposes. Credit: MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "url": "https://www.mass.gov/info-details/massgis-data-building-structures-2-d",
+   "read": "2026-12-25",
+   "sha256": "d1b319b5a63cf3a641ced56d7f3a714835dd37ca985fe52315da67c0e65570ab"
+  },
+  "towns-248.zip": {
+   "who": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "licence": "Public record: may be used by anyone for their purposes. Credit: MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "url": "https://www.mass.gov/info-details/massgis-data-building-structures-2-d",
+   "read": "2026-12-25",
+   "sha256": "f2cbc8dd091875a2df9d2eb00ee09f012ee35c81bf115cfe8b6d9086f0863dd9"
+  },
+  "towns-57.zip": {
+   "who": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "licence": "Public record: may be used by anyone for their purposes. Credit: MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "url": "https://www.mass.gov/info-details/massgis-data-building-structures-2-d",
+   "read": "2026-12-25",
+   "sha256": "c004b2bcb88e543db6dbc4446ef6cd344535048dfa428b545cc05039835d0408"
+  },
+  "towns-93.zip": {
+   "who": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "licence": "Public record: may be used by anyone for their purposes. Credit: MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "url": "https://www.mass.gov/info-details/massgis-data-building-structures-2-d",
+   "read": "2026-12-25",
+   "sha256": "8e338513c370108c366435cb535c60cf39d4edf1897c6774be02e95720925c44"
+  },
+  "towns-176.zip": {
+   "who": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "licence": "Public record: may be used by anyone for their purposes. Credit: MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "url": "https://www.mass.gov/info-details/massgis-data-building-structures-2-d",
+   "read": "2026-12-25",
+   "sha256": "e40994b7417fa0eb34abb93675e668d44eb95e843d85073fb65d871e2b9be108"
+  },
+  "towns-346.zip": {
+   "who": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "licence": "Public record: may be used by anyone for their purposes. Credit: MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "url": "https://www.mass.gov/info-details/massgis-data-building-structures-2-d",
+   "read": "2026-12-25",
+   "sha256": "b51a98f1086c0f632ed81ac9411ac3fe0f6a25ae16b80782729e4ce08e60eb81"
+  },
+  "towns-314.zip": {
+   "who": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "licence": "Public record: may be used by anyone for their purposes. Credit: MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "url": "https://www.mass.gov/info-details/massgis-data-building-structures-2-d",
+   "read": "2026-12-25",
+   "sha256": "ee5a9fa3af3457321b14fbf2a637d1c58aea075b852dbd7f91d3dfb26614f035"
+  },
+  "towns-207.zip": {
+   "who": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "licence": "Public record: may be used by anyone for their purposes. Credit: MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "url": "https://www.mass.gov/info-details/massgis-data-building-structures-2-d",
+   "read": "2026-12-25",
+   "sha256": "92b82b0efee2e491957af6f28b69764dd9bc9c225e329040a76c1f56a394713a"
   }
  },
  "files": {
   "middle.json": {
-   "sha256": "18684dcaefb46530918934acea82f2f3d7faffb624b1625ca118f63956e82855",
-   "bytes": 70750
+   "sha256": "e6908307257c6c7d274b9f0fe47b783db7785c6b47b90af8211ef123da0a09e2",
+   "bytes": 67409
   },
   "outer.json": {
-   "sha256": "765ab7fbe140af342c633180b78adc54b84b97655375bd4ddee9ce708b1ab58a",
-   "bytes": 67160
+   "sha256": "c519ae02d29b0c5c5294a0573e762dccbfb0b1d50147ca5bd5e340cd2b4d2682",
+   "bytes": 65707
   }
+ },
+ "roofs": {
+  "at": "caa28ce863",
+  "sha256": "caa28ce863a50ea198a2f92afbb391b606b7bd32dd51d33f0eb1c6161f4c5d6e",
+  "files": 618,
+  "bytes": 6293705
  }
 }

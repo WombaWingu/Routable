@@ -13,7 +13,7 @@ import { usePageDialog } from "./profile";
 import { UsageRow } from "./usage";
 import { analytics, usageBuild } from "../lib/analytics.mjs";
 import { tasteDetail } from "../lib/discover.mjs";
-import { legalOn, openPlaces, placesLayerOn, socialOn, supportEmail } from "../lib/features.mjs";
+import { legalOn, livingCityOn, openPlaces, placesLayerOn, socialOn, supportEmail } from "../lib/features.mjs";
 import { friendlyError } from "../lib/friendly-error.mjs";
 import { keptLine } from "../lib/kept-photos.mjs";
 import { likesLine } from "../lib/outing.mjs";
@@ -176,6 +176,8 @@ const CREDITS = [
   // the list public/places/boston.json, wherever it's served (docs/architecture/places.md); its licence asks for a link to itself
   ...(placesLayerOn || openPlaces !== "off" ? [["Places nearby", "Overture Maps Foundation, CDLA Permissive 2.0 and Apache 2.0", "https://docs.overturemaps.org/attribution/"],
     ["Parks, libraries and landmarks", "City of Boston, Analyze Boston (public domain)", "https://data.boston.gov"]] : []),
+  ...(livingCityOn ? [["The shore, streets, parks and roofs of your Boston", "City of Boston, Analyze Boston (public domain)", "https://data.boston.gov/dataset/boston-buildings-with-roof-breaks"], // scripts/city/sources.json
+    ["Its roofs past the city line", "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS", "https://www.mass.gov/info-details/massgis-data-building-structures-2-d"]] : []),
 ];
 const Credits = ({ onClose }) => <PageSheet title="Credits" onClose={onClose}>
   <p className="page-sheet-lede">The drawings of Boston were made for ontheway. These come from others:</p>

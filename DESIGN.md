@@ -201,19 +201,31 @@ Rules the founder has set for ontheway's UI. Each one has its reason and the sou
   <!-- 2026-12-21: "organize the settings page make it look clean" -->
 - **Settings holds controls and plain facts. If something can't be changed, say what's true in a sentence; never show a dead switch, and never a contact, policy or promise that doesn't exist.**
 
-## Your Boston as lights (`app/living-city/`; only with `NEXT_PUBLIC_LIVING_CITY`, off: the founder still chooses the look)
+## Your Boston as lights (`app/living-city/`, `NEXT_PUBLIC_LIVING_CITY`)
 
-- **A light doesn't glow, it shows a bit of the city: the roofs, trees or water that are really round the place.** One light is one time you stopped there. Going back adds one beside it, never a larger one.
-  Why: a glow is a pin with a halo, and a growing one is a score. This way no two are alike, and the first walk is already a picture.
-- **Nothing is drawn between two lights.** Not the planned line, not a lit street. The streets are the dark between the roofs.
+The founder chose this look on 25 December 2026: the city from a plane coming home, at night, made of its own roofs. How it's built and why: [living-city.md](docs/architecture/living-city.md).
+
+- **The houses step back; only what somebody has lived is warm.** One ladder of darks, from the water up to the towers. Nothing on it is turquoise, nothing glows by itself, and nothing but a walk is warm: not a name, not a mark, not a button on the map.
+  Why: the lights have to be the first thing you see, and the city the second.
+- **A light is at a door.** It falls on the street there and on the walls, edges and leaves that face it. No outline is ever filled, and no window is made up. The pools of two places never meet.
+  Why: a filled house is a selected shape on a map. A lit doorway is a memory.
+- **One visit is one point, always of one size.** Going back adds a point beside it. A place gets denser, never larger.
+  Why: a growing light is a score.
+- **Nothing joins two places.** Not the planned line, not a lit street. The streets are the dark between the roofs. At the end of a replay the line is gone before the first stop lights up.
   Why: the app doesn't know the way you went, and a line would say it does.
-- **A light stands only where our own list says the place is. Without a position it's named in the list, with the reason; the map says so only when nothing at all has a light.** Past the city line there are specks, the rivers and the towns' names, no invented streets.
+- **Nearer shows more, not larger.** From high up whole blocks and the names of neighborhoods; from nearer houses, and a few places; from close by every part of a roof, and the places alone; then the place itself, with its days, its walks and the photographs taken there. One picture all the way: no second style, no sudden change.
+- **Every roof is a real one**, from the city's and the state's own records, and the key says whose, that some heights are estimated and that the trees are drawn. Never a house that isn't there.
+- **Names are quieter than the lights, few, and the same wherever you've been or not:** six neighborhoods at most from high up; a few places with them from nearer. Where you've been is named first, in the dark over its lights.
+  Why: a bright name beside a dimmed one says one of them is still locked.
+- **It opens as close as what you've walked lets it:** a first walk at street level, a neighborhood you know as a neighborhood, a life all over the city as the city, and never so far out that most of it is dark. A first walk is a picture by itself.
+- **A light stands only where our own list says the place is. Without a position it's named in the list, with the reason; the map says so only when nothing at all has a light.**
   Why: a light in the wrong place is a false memory, and what we lack isn't news every time you look.
-- **It's night in both themes; in the light one it's an hour earlier.** Warm means a walk, and nothing else on the map is warm. Its colors live in `app/living-city/orbital.js`; what's round it uses the tokens (`--city-…`, and the replay's).
-  Why: light needs the dark, and the replay it follows is already night over the harbor.
+- **It's night in both themes; in the light one it's an hour earlier.** Its colors live in `app/living-city/orbital.js`; what's round it uses the tokens (`--city-…`, and the replay's).
 - **The empty city is whole, and says so: "The whole city is here. Each place you stop at gets a light."** Never a share, a count left, "explored" or "unlock".
+- **The drawn portraits of the neighborhoods stay, beside the map and never on it:** at the head of a neighborhood's page, which its name on the map opens; in Me's row; and small, beside "The South End is on your map." at the end of a replay.
 - **In Me it's a picture that stands still; the whole of it opens the map.** Every place is also in words, by neighborhood, with how often and when.
-- **At the end of a replay one line says what came:** "Your Boston starts here." · "The South End is on your map." · "More of Back Bay." · "You know this one." · "As far as Long Wharf." · "Marked on your map." Under it, the places and where they are. No other praise.
+- **A replay ends in it:** the camera pulls away over the real roofs (Carry), each stop you reached lights up where it stands (Keep), and the lights from before come round them (Join). 2.3 seconds, nothing waits for it, and a tap has it done at once. With Less motion the last picture is simply there.
+- **One line says what came:** "Your Boston starts here." · "The South End is on your map." · "More of Back Bay." · "You know this one." · "As far as Long Wharf." · "Marked on your map." Under it, the places and where they are. No other praise.
 - **When it can't be drawn, what was there before is there, without a word.** Only a missing list of places is said, because the city without lights would be a lie.
 
 ## Feed, people and planning together (`app/feed.jsx`, `app/shared-walk.jsx`, `app/person-page.jsx`, `app/walk-talk.jsx`)

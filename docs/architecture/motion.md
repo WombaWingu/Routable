@@ -206,14 +206,14 @@ What it got wrong on the way:
 
 ## Your Boston as lights
 
-Switched off (`NEXT_PUBLIC_LIVING_CITY`; how it's built: [living-city.md](living-city.md)). Three movements, each of the four kinds: the picture in Me opens into the map (*Carry*), a replay's stops become lights (*Keep*), and a neighborhood's first time comes on in Me if no replay has shown it (*Keep*). Otherwise Me stands still.
+`NEXT_PUBLIC_LIVING_CITY`; how it's built: [living-city.md](living-city.md). Three movements, each of the four kinds: the picture in Me opens into the map (*Carry*), a replay's stops become lights (*Keep*), and a neighborhood's first time comes on in Me if no replay has shown it (*Keep*). Otherwise Me stands still.
 
 | Where | What it does |
 |---|---|
 | `makeAtlas` in `app/living-city/atlas.js` | One camera, `{ x, y, m }` in metres and metres to a pixel. A finger, a wheel, keys, buttons and `go` all move it; `put` moves what's painted and the names along. The next plate is painted while the camera is on its way, for where it's going (`aim`), and fades in once it has arrived |
 | `show({ from })` in the same file, `frame()` in `your-city.jsx` | The full view begins as the picture you touched: a copy of its plate on the same spot of the screen, seen through a window of its size. Round it the city goes on in a few strokes until it's painted. The window opens and the camera sets off, both in `--dur-large` on the drawer's curve. Closed where it opened, it goes back the same way (`--dur-base`); moved about in, it fades, because it wouldn't fit any more |
-| `paintEnding` in `ending.js` | Every frame is a function of the time. Two plates, near and far, and each light twice, are painted while the film plays, 4 ms at a time. Then the browser only moves and fades them. The light seen from further off is there before the near one goes, so nothing dims on the way |
-| `script` in `lib/living-city.mjs` | When what happens: 3.3 s, 2 for a walk you know. However many lights there are, they share one stretch |
+| `paintEnding` in `ending.js` | Every frame is a function of the time. Two plates of the city, the lights from before, and each stop's own light in two layers (what it lights, and its points) are painted while the film plays, 4 ms at a time. Then the browser only moves and fades them. They lie under the film's drawing, so its line stays on the real streets a moment longer and is gone before a stop lights up. `finish` runs what's left in 150 ms |
+| `script` in `lib/living-city.mjs` | When what happens: 2.3 s, 1.6 for a walk you know. However many lights there are, they share one stretch |
 | `useEnding` in `use-ending.js` | Settles at the reflection whether it plays, draws the end's panel once unseen to know the room it takes, and lends the film the ending's camera while the film fades |
 
 What each of these got wrong once:

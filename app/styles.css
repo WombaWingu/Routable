@@ -3367,17 +3367,15 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .is-under-thumb { animation: under-thumb 350ms; }
 
 /* ---------- Your Boston as lights (app/living-city/, NEXT_PUBLIC_LIVING_CITY, off): night over the harbor in both themes. In the light one it's an hour earlier ---------- */
-:root { --city-ground: #154451; --city-soft: #DCE9EB; --city-water: #B5DAE2; --city-lamp: #FFDFA0; }
-:root[data-theme="dark"] { --city-ground: #071F28; --city-soft: #B8C7CB; --city-water: #7DB4C0; }
+:root { --city-ground: #13222B; --city-soft: #93A7AD; --city-place: #DDE3E1; --city-water: #6F8F99; --city-dark: rgb(3 9 14 / .88); --city-lamp: #FFDFA0; }
+:root[data-theme="dark"] { --city-ground: #0C171E; }
 .your-map.is-city { aspect-ratio: 390 / 440; background: var(--city-ground); }
 .city-map { position: absolute; inset: 0; overflow: clip; isolation: isolate; font-size: var(--text-md); }
 .city-plates, .city-names { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
 .city-plates canvas { position: absolute; top: 0; left: 0; }
-.city-names span { position: absolute; top: 0; left: 0; color: var(--city-soft); font-family: var(--font-display); line-height: calc(1em + .25rem); white-space: nowrap; -webkit-text-stroke: 3.5px var(--city-ground); paint-order: stroke fill; }
-.city-names .is-place { font-family: var(--font-body); font-weight: 600; -webkit-text-stroke-width: 2.5px; } /* small letters: more would smudge them */
-.city-names .is-yours { color: var(--replay-ink); }
-.city-names .is-town:not(.is-yours) { opacity: .72; }
-.city-names .is-water { color: var(--city-water); -webkit-text-stroke-width: 0; }
+.city-names span { position: absolute; top: 0; left: 0; color: var(--city-soft); font-family: var(--font-display); line-height: calc(1em + .25rem); white-space: nowrap; text-shadow: 0 0 1.5px var(--city-dark), 0 0 5px var(--city-dark), 0 0 12px var(--city-dark); } /* quieter than any light, and the same wherever you've been or not */
+.city-names .is-place { color: var(--city-place); font-family: var(--font-body); font-weight: 600; }
+.city-names .is-water { color: var(--city-water); text-shadow: none; }
 /* in Me the whole picture opens the map; its mark says so */
 .city-open { --give: .985; position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; color: var(--replay-ink); cursor: zoom-in; }
 .city-open span { position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--replay-scrim); }
@@ -3420,6 +3418,8 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .city-page ul { margin: 0; padding: 0; list-style: none; }
 .city-back { position: absolute; z-index: 1; top: 10px; right: 10px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
 .city-back.is-back { left: 8px; right: auto; } .city-back.is-back ~ .city-page:not([hidden]) h3 { padding: 0 0 0 40px; }
+.city-sheet:has(.city-page:not([hidden]) > .city-art) .city-back { top: 12px; background: var(--surface); } .city-view .city-page:not([hidden]) > .city-art ~ h3 { padding: 0; } /* on the portrait it needs a ground of its own */
+.city-art { display: block; aspect-ratio: 16 / 9; margin: -20px -20px 4px; overflow: clip; } .city-art svg { display: block; width: 100%; height: 100%; } /* a neighborhood's portrait heads its page, edge to edge */
 .city-area { padding-top: 8px; }
 .city-area-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; } .city-area .inline-link { min-height: 44px; font-size: var(--text-sm); text-align: left; }
 .city-area summary { display: flex; align-items: center; gap: 12px; min-height: 52px; cursor: pointer; list-style: none; }
@@ -3438,22 +3438,27 @@ details.city-area { padding-top: 0; border-top: 1px solid var(--line); }
   .city-title { position: static; padding: 28px 28px 6px; background: var(--surface); color: var(--ink); } .city-title::before { display: none; }
   .city-sheet { position: relative; grid-area: 2 / 1; margin-top: -1px; /* or a hairline shows under the title */ max-height: none; padding: 16px 28px 28px; border-radius: 0; box-shadow: none; transform: none; visibility: visible; transition: none; }
   .city-title, .city-sheet { border-right: 1px solid var(--line); }
+  .city-art { margin: -16px -28px 4px; }
   .city-foot { left: 392px; right: 20px; bottom: 20px; }
   .city-side { order: 2; } .city-bar { order: 1; justify-self: end; }
 }
-/* the end of a replay, when it's your map of Boston */
+/* the end of a replay, when it's your map of Boston. It lies under the film's own drawing, whose line stays a moment longer than its ground */
 .replay-lights { position: absolute; inset: 0; overflow: clip; opacity: 0; pointer-events: none; font-size: var(--text-md); }
 .replay-lights canvas, .replay-lights i { position: absolute; top: 0; left: 0; }
 .replay[data-lit] .replay-lights canvas, .replay[data-lit] .replay-lights i { will-change: transform, opacity; }
 .replay-lights i { width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 3px solid var(--route-glow); border-radius: 50%; background: var(--replay-ink); } /* a stop, as the film has it */
-.replay-lights .city-names span { -webkit-text-stroke-color: var(--harbor-night); }
 .replay[data-lit][data-beat="end"] .replay-lights { opacity: 1; }
-.replay[data-lit][data-beat="end"] .replay-map { opacity: 0; visibility: hidden; transition: opacity var(--dur-map) var(--ease-out), visibility 0s var(--dur-map); }
-.replay[data-lit][data-beat="end"] .replay-stop { opacity: 0; transition: opacity var(--dur-large) var(--ease-out); } /* they come again where their lights are: our own spot can be off the film's */
+.replay[data-lit][data-beat="end"] .replay-camera > g { opacity: 0; visibility: hidden; transition: opacity var(--dur-moderate) ease, visibility 0s var(--dur-moderate); }
+.replay[data-lit][data-beat="end"] .replay-stop { opacity: 0; transition: opacity var(--dur-moderate) var(--ease-out); } /* they come again where their lights are: our own spot can be off the film's */
+.replay[data-lit][data-beat="end"] .replay-light { opacity: 0; transition: opacity var(--dur-moment) ease; } /* the city has its own night */
 .replay-end.is-lit { gap: 12px; padding-top: 60px; background: linear-gradient(to bottom, transparent, var(--harbor-night) 56px); }
+.replay-end.is-lit > *, .replay-end.is-lit .replay-reflect > * { animation: none; } /* whole from its first frame: only the line of words is still to come */
 .replay-end.is-lit .replay-primary { flex: 1 1 auto; }
 .replay-end.is-lit .replay-actions button { padding: 0 14px; }
 .replay-end.is-lit > .replay-arrival { animation: replay-set var(--dur-large) var(--at) var(--ease-out) both; }
+.replay-arrival { display: flex; align-items: center; gap: 14px; } .replay-arrival > div { flex: 1; min-width: 0; }
+.replay-arrival > span { flex: none; width: 64px; height: 64px; overflow: clip; border-radius: 14px; } .replay-arrival > span svg { display: block; width: 100%; height: 100%; }
+@media (max-height: 640px) { .replay-arrival > span { display: none; } } /* on a short screen the map needs the room more */
 .replay-arrival p { margin: 4px 0 0; color: var(--replay-muted); font-size: var(--text-md); line-height: 1.4; }
 .replay-arrival p:first-child { margin: 0; color: var(--city-lamp); font-family: var(--font-display); font-size: var(--text-lg); line-height: 1.2; }
 .replay-end.is-unseen { visibility: hidden; } .replay-end.is-lit.is-unseen > * { animation: none; }

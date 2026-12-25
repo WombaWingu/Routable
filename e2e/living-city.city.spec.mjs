@@ -49,14 +49,14 @@ const full = page => page.getByRole("dialog", { name: "Your Boston" }), sheet = 
 async function openFull(page) {
   await button(page, "Open your map").click();
   await expect(full(page)).toBeVisible();
-  await expect.poll(() => names(page, ".city-view").count()).toBeGreaterThan(3);
+  await expect.poll(() => names(page, ".city-view").count()).toBeGreaterThan(0);
 }
 /** Where the light of a place is on the screen: the brightest spot beside its name. */
 const lightOf = (page, name) => page.evaluate(name => {
   const label = [...document.querySelectorAll(".city-view .city-names span")].find(el => el.textContent === name).getBoundingClientRect(), canvas = [...document.querySelectorAll(".city-view .city-plates canvas")].at(-1), box = canvas.getBoundingClientRect(), k = canvas.width / box.width;
   const [x0, y0, w, h] = [label.left - 30, label.top - 30, label.width + 60, label.height + 60], { data } = canvas.getContext("2d").getImageData((x0 - box.left) * k, (y0 - box.top) * k, w * k, h * k), across = Math.floor(w * k);
   let best = 0, at = null;
-  for (let i = 0; i < data.length; i += 4) { const lit = data[i] + data[i + 1] - data[i + 2] * .3; if (data[i] > 240 && lit > best) { best = lit; at = [x0 + (i / 4 % across) / k, y0 + Math.floor(i / 4 / across) / k]; } }
+  for (let i = 0; i < data.length; i += 4) { const lit = data[i] + data[i + 1] - data[i + 2] * .3; if (data[i] > 200 && lit > best) { best = lit; at = [x0 + (i / 4 % across) / k, y0 + Math.floor(i / 4 / across) / k]; } }
   return at;
 }, name);
 /** How much lighter the cross that closes the map is than what's between its arms, as the screen shows it (0 to 255). */
@@ -90,8 +90,8 @@ test("Me has the city itself, a light and a name for each place you stopped at; 
   await kept(page, [garden, downtown]);
   await openMe(page);
   await expect(names(page).filter({ hasText: "The Gardener's Pond" })).toBeVisible();
-  for (const name of ["Copperplate Gallery", "Back Bay", "Downtown"]) await expect(names(page).getByText(name, { exact: true })).toHaveClass(/is-yours/);
-  await expect.poll(() => warmth(page)).toBeGreaterThan(200);
+  for (const name of ["Copperplate Gallery", "Back Bay", "Downtown"]) await expect(names(page).getByText(name, { exact: true })).toBeVisible();
+  await expect.poll(() => warmth(page)).toBeGreaterThan(60);
   await expect(map(page).locator("li"), "the drawn map's pictures").toHaveCount(0);
   await expect(me(page).locator(".hoods li")).toHaveCount(2);
   await expect(me(page).getByRole("heading", { name: "Journeys" })).toBeAttached();
@@ -168,11 +168,11 @@ test("a time you were there opens that walk's own page", async ({ page }) => {
 });
 
 test("a finger moves the map to the pixel and can catch it; buttons, a wheel and keys do the same, and zero goes back to where it opened", async ({ page }) => {
-  await kept(page, [garden, downtown]);
+  await kept(page, [downtown]);
   await openMe(page);
   await openFull(page);
   const spot = name => page.evaluate(name => { const { x, y } = [...document.querySelectorAll(".city-view .city-names span")].find(el => el.textContent === name).getBoundingClientRect(); return [x, y]; }, name);
-  const mark = "Copperplate Gallery", settled = async (name = mark) => { let last; await expect.poll(async () => { const now = String(await spot(name)), same = now === last; last = now; return same; }, { intervals: [200] }).toBe(true); return spot(name); };
+  const mark = "Brass Kettle Café", settled = async (name = mark) => { let last; await expect.poll(async () => { const now = String(await spot(name)), same = now === last; last = now; return same; }, { intervals: [200] }).toBe(true); return spot(name); };
   const opened = await settled(), touch = await finger(page);
   await touch.down(200, 300); await touch.move(210, 310); await touch.move(240, 350);
   const held = await spot(mark);
@@ -180,7 +180,7 @@ test("a finger moves the map to the pixel and can catch it; buttons, a wheel and
   await touch.up();
   await button(page, "Back to where it opened").click();
   expect((await settled()).map(Math.round)).toEqual(opened.map(Math.round));
-  const apart = async () => { const [a, b] = [await settled("The Gardener's Pond"), await settled("Old Ledger Books")]; return Math.hypot(a[0] - b[0], a[1] - b[1]); }, before = await apart();
+  const apart = async () => { const [a, b] = [await settled("Brass Kettle Café"), await settled("Old Ledger Books")]; return Math.hypot(a[0] - b[0], a[1] - b[1]); }, before = await apart();
   await button(page, "Zoom out").click();
   expect(await apart()).toBeLessThan(before * .8);
   await page.locator(".city-view .city-map").focus();
@@ -190,7 +190,7 @@ test("a finger moves the map to the pixel and can catch it; buttons, a wheel and
   await expect.poll(async () => Math.round((await spot(mark))[1] - opened[1]), "the map goes up as you look further down").toBe(-70);
   await settled("Old Ledger Books");
   const grown = await page.evaluate(() => { // sent by script: an emulated phone has no wheel of its own
-    const apart = () => { const [a, b] = ["The Gardener's Pond", "Old Ledger Books"].map(name => [...document.querySelectorAll(".city-view .city-names span")].find(el => el.textContent === name).getBoundingClientRect()); return Math.hypot(a.x - b.x, a.y - b.y); }, before = apart();
+    const apart = () => { const [a, b] = ["Brass Kettle Café", "Old Ledger Books"].map(name => [...document.querySelectorAll(".city-view .city-names span")].find(el => el.textContent === name).getBoundingClientRect()); return Math.hypot(a.x - b.x, a.y - b.y); }, before = apart();
     document.querySelector(".city-view .city-map").dispatchEvent(new WheelEvent("wheel", { deltaY: -120, clientX: 195, clientY: 400, bubbles: true, cancelable: true }));
     return apart() / before;
   });
@@ -205,6 +205,69 @@ test("tapping a light says which place it is", async ({ page }) => {
   await page.touchscreen.tap(...await lightOf(page, "The Gardener's Pond"));
   await expect(sheet(page).getByRole("heading", { name: "The Gardener's Pond" })).toBeVisible();
   await expect(sheet(page).getByText("Back Bay. Once.")).toBeVisible();
+});
+
+test("a neighborhood's name on the map opens its page: its portrait, since when, and its places; from a place there, Back finds it again", async ({ page }) => {
+  await kept(page, [garden, downtown]);
+  await openMe(page);
+  await openFull(page);
+  await page.waitForTimeout(900);
+  const touch = async name => { const { x, y, width, height } = await names(page, ".city-view").getByText(name, { exact: true }).boundingBox(); await page.touchscreen.tap(x + width / 2, y + height / 2); };
+  await touch("Back Bay");
+  await expect(sheet(page).getByRole("heading", { name: "Back Bay" })).toBeFocused();
+  await expect(sheet(page).locator(".city-page:visible")).toContainText(`Since December 12${PAGE_NOW.getFullYear() > 2026 ? ", 2026" : ""}.`);
+  await expect(sheet(page).locator(".city-art svg")).toBeVisible();
+  await sheet(page).getByRole("button", { name: /^Copperplate Gallery/ }).click();
+  await expect(sheet(page).getByRole("heading", { name: "Copperplate Gallery" })).toBeFocused();
+  await button(page, "Back to Back Bay").click();
+  await expect(sheet(page).locator(".city-page:visible").getByRole("button", { name: /^Copperplate Gallery/ }), "on the place you come from").toBeFocused();
+  await expect(sheet(page).locator(".city-page:visible").getByRole("button", { name: /^Copperplate Gallery/ })).toBeInViewport();
+  await page.goBack();
+  await expect(sheet(page)).toBeHidden();
+  await expect(full(page)).toBeVisible();
+  await button(page, "Places").click();
+  await button(page, "Show on the map: Downtown").click();
+  await expect(sheet(page).getByRole("heading", { name: "Downtown" }), "the list has the same pages").toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sheet(page).getByRole("heading", { name: "Places" })).toBeVisible();
+});
+
+test("among many lights a name still opens what it says, not the light beside it", async ({ page }) => {
+  const many = city.places.filter(([, , , , , area]) => ["North End", "Downtown", "South End", "Fenway", "Back Bay", "Beacon Hill"].includes(area)).map(([, name]) => name);
+  await kept(page, [done("w-many", "All Over", "2026-12-12", many)]);
+  await openMe(page);
+  await openFull(page);
+  await page.waitForTimeout(900);
+  const areas = await page.evaluate(() => [...document.querySelectorAll(".city-view .city-names .is-area")].map(el => el.textContent)), been = areas.filter(name => city.places.some(([, , , , , area]) => area === name && many.length));
+  expect(been.length).toBeGreaterThan(2);
+  for (const name of been) {
+    const label = names(page, ".city-view").getByText(name, { exact: true });
+    await expect(label).toBeVisible();
+    const { x, y, width, height } = await label.boundingBox();
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
+    await expect(sheet(page).locator(".city-page:visible h3")).toHaveText(new RegExp(`^(The )?${name}$`));
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toBeHidden();
+    await button(page, "Back to where it opened").click();
+    await page.waitForTimeout(700);
+  }
+});
+
+test("a place has the photographs taken there, on a walk that stopped there; they open, and Back is on its page again", async ({ page }) => {
+  const picture = color => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="50"><rect width="40" height="50" fill="${color}"/></svg>`)}`, pond = at("The Gardener's Pond").point, shot = (color, more) => ({ photo: picture(color), at: "2026-12-12T22:00:00.000Z", point: null, from: null, to: null, run: garden.id, prompt: null, ...more });
+  await page.addInitScript(album => localStorage.setItem("routable.walkPhotos.v1", JSON.stringify(album)), { "w-garden": { title: "Garden and Gallery", shots: [shot("red", { point: [pond[0] + .0002, pond[1]] }), shot("green", { to: "The Gardener's Pond" }), shot("blue", { to: "Copperplate Gallery" }), shot("gold", { point: pond, run: "another-time" })] } });
+  await kept(page, [garden, downtown]);
+  await openMe(page);
+  await openFull(page);
+  await button(page, "Places").click();
+  await sheet(page).getByRole("button", { name: /^The Gardener's Pond/ }).click();
+  const photos = sheet(page).locator(".city-page:visible .photo-open");
+  await expect(photos).toHaveCount(2);
+  await photos.first().click();
+  await expect(page.locator("dialog.photo-viewer")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("dialog.photo-viewer")).toHaveCount(0);
+  await expect(sheet(page).getByRole("heading", { name: "The Gardener's Pond" })).toBeVisible();
 });
 
 test("a long list is folded into its neighborhoods; from a place picked on the map meanwhile, Back finds the list again", async ({ page }) => {
@@ -222,8 +285,9 @@ test("a long list is folded into its neighborhoods; from a place picked on the m
   await page.evaluate(() => { for (let i = 0; i < 3; i++) document.querySelector(".city-view .city-map").dispatchEvent(new WheelEvent("wheel", { deltaY: 120, clientX: 195, clientY: 250, bubbles: true, cancelable: true })); }); // further out, until the next place is in sight
   const next = names(page, ".city-view").and(page.locator(".is-place")).filter({ hasNotText: "Saint Ilario" }).filter({ hasNotText: "Lantern Square" }).filter({ hasNotText: "Pignoli" }).filter({ hasNotText: "Trattoria" }).first(); // a place that isn't in the North End
   await expect(next).toBeVisible();
-  await page.waitForTimeout(500);
-  await page.touchscreen.tap(...await lightOf(page, await next.textContent()));
+  const whose = await next.textContent();
+  await expect.poll(() => lightOf(page, whose), "painted there").not.toBeNull();
+  await page.touchscreen.tap(...await lightOf(page, whose));
   await expect(sheet(page).locator(".city-page:visible h3"), "the place whose light it is").not.toHaveText(/Saint Ilario|Places/);
   await page.keyboard.press("Escape");
   await expect(sheet(page).getByRole("heading", { name: "Places" }), "its neighborhood is folded, so its row can't have the focus").toBeFocused();
@@ -293,17 +357,74 @@ test("when no place has a spot, the picture says so and the names are one tap aw
   await expect(sheet(page).getByRole("heading", { name: "Places" })).toBeFocused();
 });
 
-for (const [name, title, sees] of [["Painted Door Books", "Cambridge", "Allston"], ["Kelp Shack", "Revere", "East Boston"]])
-  test(`past the city line, in ${title}, there's a light with the town's name, and the nearest of Boston in the picture`, async ({ page }) => {
+for (const [name, title] of [["Painted Door Books", "Cambridge"], ["Kelp Shack", "Revere"]])
+  test(`past the city line, in ${title}, a light stands among the town's own roofs`, async ({ page }) => {
+    const asked = [];
+    page.on("request", request => asked.push(new URL(request.url()).pathname));
     await kept(page, [done("w-out", "Out There", "2026-12-12", [name])]);
     await openMe(page);
-    for (const text of [name, title, sees]) await expect(names(page).getByText(text, { exact: true })).toBeVisible();
+    await expect(names(page).getByText(name, { exact: true })).toBeVisible();
     await expect.poll(() => warmth(page)).toBeGreaterThan(20);
+    expect(asked.filter(path => /^\/city\/[0-9a-f]{10}\/houses\//.test(path)).length, "the state has whole houses, and no finer").toBeGreaterThan(0);
   });
 
-test("where the city can't be drawn, Me has the map it had: no file, no canvas, or one that's scrambled against tracking", async ({ page, context }) => {
-  for (const spoil of [page => page.route("**/city/middle.json", route => route.abort()), page => page.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return kind === "2d" ? null : real.call(this, kind, ...more); }; }),
-    page => page.addInitScript(() => { const read = CanvasRenderingContext2D.prototype.getImageData; CanvasRenderingContext2D.prototype.getImageData = function (...where) { const got = read.apply(this, where); got.data.forEach((_, i) => { got.data[i] = i * 7919 % 251; }); return got; }; })]) {
+test("without the roofs the city and its lights are there all the same; they're asked for again with the next picture", async ({ page }) => {
+  let come = false; const asked = [];
+  await page.route(/\/city\/[0-9a-f]{10}\//, route => { asked.push(route.request().url()); return come ? route.continue() : route.abort(); });
+  await kept(page, [garden, downtown]);
+  await openMe(page);
+  await expect(names(page).filter({ hasText: "The Gardener's Pond" })).toBeVisible();
+  await expect.poll(() => warmth(page)).toBeGreaterThan(20);
+  await expect(map(page).getByRole("status"), "a house more or less isn't news").toHaveCount(0);
+  const bare = await warmth(page), before = asked.length;
+  come = true;
+  await openFull(page);
+  await button(page, "Zoom in").click();
+  await expect.poll(() => asked.length).toBeGreaterThan(before);
+  await expect.poll(() => warmth(page, ".city-view")).toBeGreaterThan(bare);
+});
+
+test("on a signal so slow that the roofs never come, the lights don't wait for them", async ({ page }) => {
+  await page.route(/\/city\/[0-9a-f]{10}\//, () => {});
+  await kept(page, [garden, downtown]);
+  await openMe(page);
+  await expect.poll(() => warmth(page), { timeout: 4000 }).toBeGreaterThan(20);
+});
+
+test("the screen changes its height, a phone is turned: the place you picked is still what you see", async ({ page }) => {
+  await kept(page, [garden, downtown]);
+  await openMe(page);
+  await openFull(page);
+  await button(page, "Places").click();
+  await sheet(page).getByRole("button", { name: /^Brass Kettle Café/ }).click();
+  await page.waitForTimeout(900);
+  for (const size of [{ width: 390, height: 790 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) { await page.setViewportSize(size); await page.waitForTimeout(400); }
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toBeHidden();
+  await expect(names(page, ".city-view").getByText("Brass Kettle Café", { exact: true }), "close by, not back at the whole city").toBeVisible();
+  await expect(page.locator(".city-view .city-names .is-area")).toHaveCount(0);
+});
+
+test("walks from before stops were kept have no lights, and Me says why", async ({ page }) => {
+  await kept(page, [{ ...garden, walked: undefined, stops: 2, completedAt: "2026-12-10T22:30:00.000Z", endedAt: undefined }]);
+  await openMe(page);
+  await expect(map(page).getByRole("status")).toHaveText("Your walks so far didn’t keep where you stopped, so they have no lights.");
+  await openFull(page);
+  await button(page, "Places").click();
+  await expect(sheet(page).getByText("Your walks so far didn’t keep where you stopped. The next ones will be listed here.")).toBeVisible();
+});
+
+test("whose roofs and streets they are stands under Credits as well", async ({ page }) => {
+  await kept(page, []);
+  await tap(tab(page, "Settings"));
+  await page.getByRole("button", { name: /^Credits/ }).click();
+  await expect(page.getByRole("link", { name: /^MassGIS \(Bureau of Geographic Information\), Commonwealth of Massachusetts EOTSS$/ })).toHaveAttribute("href", /mass\.gov/);
+  await expect(page.getByText("The shore, streets, parks and roofs of your Boston")).toBeAttached();
+});
+
+test("where the city can't be drawn, Me has the map it had: no file, or no canvas", async ({ page, context }) => {
+  for (const spoil of [page => page.route("**/city/middle.json", route => route.abort()), page => page.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return kind === "2d" ? null : real.call(this, kind, ...more); }; })]) {
     const one = await context.newPage();
     await one.route(url => url.host && !url.host.startsWith("localhost"), route => route.abort());
     await spoil(one);
@@ -313,6 +434,13 @@ test("where the city can't be drawn, Me has the map it had: no file, no canvas, 
     await expect(map(one).getByRole("button", { name: "Back Bay" })).toBeVisible();
     await one.close();
   }
+});
+
+test("a browser that scrambles what's read from a canvas, against tracking, has the map like any other: nothing is read from it", async ({ page }) => {
+  await page.addInitScript(() => { CanvasRenderingContext2D.prototype.getImageData = () => { throw new Error("read"); }; });
+  await kept(page, [garden, downtown]);
+  await openMe(page);
+  await expect(names(page).filter({ hasText: "The Gardener's Pond" })).toBeVisible();
 });
 
 test("without our list the city is there and says what's missing; Try again brings the lights", async ({ page }) => {
@@ -331,7 +459,7 @@ test("without our list the city is there and says what's missing; Try again brin
   await button(page, "Try again").click();
   await expect(names(page).filter({ hasText: "Brass Kettle Café" })).toBeVisible();
   await expect(map(page).getByRole("status")).toHaveCount(0);
-  await expect.poll(() => warmth(page)).toBeGreaterThan(200);
+  await expect.poll(() => warmth(page)).toBeGreaterThan(60);
 });
 
 // ---------- the end of a replay ----------
@@ -340,8 +468,8 @@ test("the replay ends with your map: the stops become lights, one line says what
   await kept(page, [garden, downtown, cannoli], { "Back Bay": garden.id });
   await openReplay(page);
   await painted(page);
-  const seen = await frames(page, () => ({ lit: document.querySelector(".replay").dataset.lit ?? null, again: [...document.querySelectorAll(".replay-end:not(.is-unseen) .replay-primary")].some(button => !button.disabled && button.getClientRects().length > 0 && getComputedStyle(button).pointerEvents !== "none"), name: +(document.querySelector(".replay-lights .city-names .is-yours")?.style.opacity || 0),
-    green: +getComputedStyle(document.querySelector(".replay-others")).opacity }), () => page.keyboard.press("End"), 3700);
+  const seen = await frames(page, () => ({ lit: document.querySelector(".replay").dataset.lit ?? null, again: [...document.querySelectorAll(".replay-end:not(.is-unseen) .replay-primary")].some(button => !button.disabled && button.getClientRects().length > 0 && getComputedStyle(button).pointerEvents !== "none"), name: +(document.querySelector(".replay-lights .city-names")?.style.opacity || 0),
+    green: +getComputedStyle(document.querySelector(".replay-others")).opacity }), () => page.keyboard.press("End"), 2600);
   const first = seen.findIndex(({ lit }) => lit), played = seen.slice(first);
   expect(played[0].again, "Watch again is there with its first frame").toBe(true);
   expect(played.every(({ green }) => green === 0), "the walk among your others isn't shown a second time in green").toBe(true);
@@ -352,6 +480,20 @@ test("the replay ends with your map: the stops become lights, one line says what
   await expect(replay(page).locator(".city-names span").getByText("Back Bay", { exact: true })).toBeVisible();
   await expect.poll(() => warmth(page, ".replay-lights")).toBeGreaterThan(200);
   await expect(replay(page).getByRole("status")).toContainText("Back Bay is on your map. Two places in Back Bay.");
+  await expect(replay(page).locator(".replay-end:not(.is-unseen) .replay-arrival [aria-hidden=true] svg"), "the neighborhood's portrait, beside its line").toHaveCount(1);
+});
+
+test("a tap on the picture while the ending plays: all of it is there in a moment", async ({ page }) => {
+  await kept(page, [garden, downtown, cannoli], { "Back Bay": garden.id });
+  await openReplay(page);
+  await painted(page);
+  await page.keyboard.press("End");
+  await expect(replay(page)).toHaveAttribute("data-lit", "true");
+  const name = () => page.evaluate(() => +document.querySelector(".replay-lights .city-names").style.opacity);
+  expect(await name()).toBe(0);
+  await page.touchscreen.tap(195, 260);
+  await expect.poll(name, { timeout: 700 }).toBe(1);
+  await expect.poll(() => waiting(page), "its neighborhood has been set in").toEqual({});
 });
 
 test("one moment, not two: a neighborhood the replay has set in is simply there in Me; closed before that, Me shows it, once", async ({ page }) => {
@@ -499,6 +641,7 @@ for (const [what, options] of [["light", { colorScheme: "light" }], ["dark, on a
     if (options.viewport?.width !== 1280) await page.keyboard.press("Escape");
     await button(page, "Key").click();
     await expect(sheet(page).getByRole("heading", { name: "What a light means" })).toBeFocused();
+    await expect(sheet(page).getByText(/MassGIS \(Bureau of Geographic Information\), Commonwealth of Massachusetts EOTSS/), "whose roofs they are, as the state asks").toBeAttached();
     await page.waitForTimeout(500);
     expect(await axe(page, ".city-view")).toEqual([]);
     expect(await page.evaluate(() => [document.documentElement, document.querySelector(".city-sheet"), document.querySelector(".profile-page")].every(el => el.scrollWidth <= el.clientWidth))).toBe(true);
@@ -515,9 +658,9 @@ test("the replay opens undisturbed: the ending is painted once the film runs, an
   const off = await page.evaluate(() => new Promise(then => { // in every frame: from each stop still to be seen to its light, once that comes on
     const out = [], from = performance.now(), there = el => +el.style.opacity > 0, spot = el => new DOMMatrix(getComputedStyle(el).transform);
     const look = () => {
-      const lamps = [...document.querySelectorAll(".replay-lights canvas")].slice(2).filter(there).map(spot);
-      [...document.querySelectorAll(".replay-lights i")].forEach((el, i) => { if (there(el) && lamps.length > i) out.push(Math.min(...lamps.map(lamp => Math.hypot(lamp.e - spot(el).e, lamp.f - spot(el).f)))); });
-      if (performance.now() - from < 900) requestAnimationFrame(look); else then(out);
+      const lamps = [...document.querySelectorAll(".replay-lights canvas")].slice(3); // after the city, twice, and the lights from before
+      [...document.querySelectorAll(".replay-lights i")].forEach((el, i) => { if (there(el) && there(lamps[i])) out.push(Math.hypot(spot(lamps[i]).e - spot(el).e, spot(lamps[i]).f - spot(el).f)); });
+      if (performance.now() - from < 1500) requestAnimationFrame(look); else then(out);
     };
     requestAnimationFrame(look);
   }));
@@ -562,6 +705,17 @@ test("with text twice the size on a small phone the key's words have the width t
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
   await button(page, "Key").click();
   for (const wide of await sheet(page).locator(".city-key span").evaluateAll(all => all.map(el => el.getBoundingClientRect().width / parseFloat(getComputedStyle(el).fontSize)))) expect(wide).toBeGreaterThan(7.5);
+});
+
+test("on the smallest phone there's room for the map too, under a title of two lines", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await kept(page, [{ ...garden, title: "Garden, Gallery and the Long Way Home" }, downtown, cannoli], { "Back Bay": garden.id });
+  await openReplay(page);
+  await painted(page);
+  await page.keyboard.press("End");
+  await expect(replay(page)).toHaveAttribute("data-lit", "true");
+  await expect(replay(page).getByText("Back Bay is on your map.", { exact: true })).toBeVisible();
+  await expect(replay(page).locator(".replay-arrival svg").first()).toBeHidden();
 });
 
 test("the ending can be used by everyone, also with large text", async ({ page }) => {

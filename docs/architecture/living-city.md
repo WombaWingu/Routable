@@ -1,8 +1,8 @@
 # Your Boston as lights
 
-Your map of Boston at night, with a light for each time you stopped somewhere on a walk. **Provisional and switched off** (`NEXT_PUBLIC_LIVING_CITY`, `lib/features.mjs`): the founder still chooses the look. Off, Me has the drawn map and a replay its own last picture, as before.
+Your map of Boston at night, with a light for each time you stopped somewhere on a walk (`NEXT_PUBLIC_LIVING_CITY`, `lib/features.mjs`). Off, Me has the drawn map and a replay its own last picture, as before. The founder chose the look on 25 December 2026 ("Orbital Light", refined); what it must always do is in DESIGN.md › Your Boston as lights.
 
-**The idea: a light doesn't glow, it shows a bit of the city.** Round a place you see the roofs, the trees or the water that are really there. So no two lights look alike, one walk is already a picture, and there's no pin.
+**The idea: a light doesn't glow, it shows a bit of the city.** It stands at a door, and you see the street there, the walls that face it, the trees or the water. From high up a quarter you know is a grain of warm houses. So no two lights look alike, one walk is already a picture, and there's no pin.
 
 ## What a light means
 
@@ -14,50 +14,85 @@ What counts as a visit is settled in `lib/visits.mjs` ([places.md](places.md) �
 | Several beside each other | You went back. None gets larger: a brighter place would say it's worth more |
 | Pale to deep amber | The time of day the walk ended |
 | A small cross, in no color of the day | You added the place yourself, so nobody knows the hour |
-| Nothing between two lights | We don't know the way you went. Some roofs near a light stay dark, or a row of them would read as a street you walked |
+| Nothing between two lights | We don't know the way you went. The pool of light at one door never reaches the next one's, and some roofs near a light stay dark, or a row of them would read as a street you walked |
 | Nothing, but its name under "Not on the map" in the list | We have no position of our own for it. The map itself says so only when nothing at all has a light: what we lack isn't news every time you look |
 
 A light stands where **our own list** says the place is (`lightPoint` in `lib/open-places.mjs`), never where Google says. For a long park or a street that's about its middle, which can be a kilometre from where you were in it, and its page says so (`about`). On 24 Dec 2026, 146 of the 166 stops of the walks open that month have one. The rest are places no source of ours names, or a choice the walk leaves to you ("South End dinner").
+
+**It can be a door or two off.** Our position of a place is a point on its lot or in front of it; the light stands at the nearest house within 18 m, on the side that looks at that point, and on the ground where there's none. In a street of row houses that can be the neighbor. So the pool in the street says it first and the house second, and the key says so in words.
 
 Its neighborhood is the one the rest of Me calls it by (`areaAt`), so the map, the list and the sentence above them agree. The city's own outlines put the Public Garden in Beacon Hill.
 
 ## The parts
 
-Everything is in one piece of code, `app/living-city/kit.js` (about 23 KB gzipped), fetched through `load.js` as Me or a replay opens, and only with the switch on. The first screen carries the hook that asks for it and the styles: 1.2 KB of script and 1.7 KB of CSS.
+Everything is in one piece of code, `app/living-city/kit.js` (26 KB gzipped), fetched through `load.js` as Me or a replay opens, and only with the switch on. The first screen carries only the hook that asks for it, and the styles.
 
 | Where | Its one job |
 |---|---|
-| `scripts/city/build.py` | Boston's public-domain layers → `public/city/middle.json` (whole by itself: Fenway to the harbor, and all the water, 50 KB gzipped) and `outer.json` (the rest, 47 KB, fetched when a view goes past the middle). `scripts/city/sources.json` says what went in, whose, under which licence, and the checksums; `build.test.mjs` holds the files to it, `--check` rebuilds and compares |
-| `lib/living-city.mjs` | Which places have a light, where the map opens, where the ending rests, its timing, and every word. Pure, tested |
-| `app/living-city/town.js` | Reads the two files and sets houses and trees along the real streets, by a rule, the same ones each time. Nobody's actual house. Past the city line, where we have no streets, there are only specks |
+| `scripts/city/build.py` | The city's and the state's open data → `public/city`. `scripts/city/sources.json` says what went in, whose, under which licence, and the checksums; `build.test.mjs` holds every file to it, `--check` rebuilds and compares (82 s) |
+| `lib/living-city.mjs` | Which places have a light, where the map opens, where the ending rests, its timing, which photographs belong to a place, and every word. Pure, tested |
+| `app/living-city/town.js` | Reads the files: shore, parks, streets, every roof with its height, a square at a time. Sets the trees in the real parks by a rule, the same ones each time: they alone are ours |
 | `app/living-city/orbital.js` | The look: the city, the water, the lights, and which names there's room for |
 | `app/living-city/atlas.js` | A camera over painted plates. Still in Me; in the full view a finger, a wheel, keys and buttons move it |
-| `app/living-city/your-city.jsx` | The picture in Me, the full view, its list, a place's page, the key, and what's said when something is missing |
+| `app/living-city/your-city.jsx` | The picture in Me, the full view, its list, the pages of a neighborhood and of a place, the key, and what's said when something is missing |
 | `app/living-city/ending.js`, `use-ending.js` | The end of a replay, and whether it plays |
 
-**Past the city line the city's water layer stops being a map.** It closes the Mystic, the Malden, Chelsea Creek and two bays off with straight lines up to 2.8 km long. `CLOSED_OFF` in the build takes those shapes out, `GO_ON` carries three rivers on for a little by hand, narrower as they go, and `build.test.mjs` looks for such shapes in the finished file: two straight lines over 200 m with a sharp corner between them, away from the city's own shore. If a newer layer brings one back, the test names its corner.
+**The files.** `middle.json` (46 KB gzipped) has the shore of everything, and Fenway to the harbor with its parks and streets; `outer.json` (46) the rest, for a view that goes past that. The roofs lie in a folder named by its own checksum, so a phone may keep them for good (`public/_headers`), in three grades:
 
-**Plain canvas, no WebGL and no map library**, so there's nothing a phone could be without but the canvas itself. A picture is painted once, a few milliseconds at a time (`slowly`), and then only moved: nothing is drawn anew while a finger is on it.
+| Grade | What | Drawn | Squares | All of it, gzipped | The largest square |
+|---|---|---|---|---|---|
+| `blocks` | houses that touch, as one | from 5 m to a pixel up | 97 of 2 km | 0.3 MB | 8 KB |
+| `houses` | every house | 2.6 to 5 m | 330 of 1 km | 2.0 MB | 19 KB |
+| `roofs` | every part of a roof that has a height of its own; in Boston, and whole in every square Boston reaches into, because a phone fetches one grade of a square and nearer must never show fewer houses | under 2.6 m | 191 of 1 km | 1.8 MB | 27 KB |
+
+A phone asks only for the squares it looks at, from our own site: a picture in Me is 3 to 25 of them, and it keeps 90 at most (`KEEP`, about 1 MB each once drawn). Nothing in a request says why, and it goes to nobody but the site the page came from. But Me opens on your own places, so the first requests show our host, beside the address of your connection, roughly which neighborhoods you've walked in, once per phone. That belongs in the privacy text ([legal](../legal/README.md)).
+
+**Whose roofs.** 128,608 parts of roofs from the City of Boston's Planning Department, with heights it measured (public domain); ten towns round it from MassGIS, a public record anybody may use with its credit, which stands in the key. MassGIS states no heights. There, and where the city has none, a house gets the median of its neighbors of the same size and kind. Together 230,799 houses. The key says that some heights are estimated.
+
+**The water** is the city's layer. Past the city line that closes the Mystic, the Malden, Chelsea Creek and two bays off with straight lines up to 2.8 km long. `CLOSED_OFF` in the build takes those shapes out, `GO_ON` carries three rivers on for a little by hand, and the build stops if a newer layer brings such a shape back.
+
+**The picture leans a little.** Each roof is moved north by a third of its height, so you see the walls that look south, and a lit doorway has a wall to fall on. No camera, no 3D, no library: plain canvas, so there's nothing a phone could be without but the canvas itself. Nothing is ever read back from it, so a browser that scrambles canvases against tracking shows the map like any other.
+
+**Painted once, then moved.** A picture is painted a few milliseconds at a time (`slowly`), each step a task of its own, and then the browser only moves it: nothing is drawn anew while a finger is on it. The shapes of a square's houses are made once, sixty at a time, and kept with it; whoever is stopped half-way goes on from there.
 
 **Nowhere is bare ground.** Where a view reaches past what's painted, the city is there first in a few strokes: its ground, water, parks and streets, without a house, on a canvas a sixteenth the size (`rough` in `atlas.js`). The real picture fades in over it. That's how Me begins, and how the full view goes on round the picture you touched.
 
+## How near, and what you see
+
+| Metres to a pixel | The city | Lights | Names |
+|---|---|---|---|
+| over 7.4 | whole blocks, with a little more of the moon on them | a few warm houses round each place, so that a quarter gets warm by many places and never by one; each visit a point; in a park or on a bridge the green or the water has the light | at most six neighborhoods or towns, no places |
+| 2.6 to 7.4 | blocks, then houses under 5 | doorways, and the houses round them | six, and four places: the last walk's first; water |
+| under 2.6 | every part of a roof, walls, trees | the doorway, the street, the walls that face it | up to eight places; a neighborhood only where there's none |
+| 0.92, a place that was picked | its door | the same | none: its page has the name, the days, the walks, and the photographs taken there |
+
+A photograph is a place's when it's from a walk that stopped there, was taken within 60 m of it, and no other stop of that walk is nearer; or, where the phone didn't know where, when it was taken on the way there (`photosAt`).
+
+A name is never nearer to another neighborhood than to its own, or it isn't there (`namesOn`). A neighborhood you've stopped in has it in the dark over its lights, 24 px clear of them where that can be. On a phone 320 px wide there's one fewer of each. Names are chosen for where the map is going, and only travel while it moves. Touched, a neighborhood's name opens its page and a place's name its own, with 44 px of height.
+
 ## Where it opens
 
-Up to three walks: close on them, never nearer than 1.9 km across. Up to ten: the neighborhoods they reach. After that the city, as far as most of it lies, and a note says how many places are further out. Each place counts once, so many walks to one museum stay close. If all of it lies past the city line, the nearest neighborhood of Boston comes into the picture: out there no street says where you are. Without a walk: the whole city.
+As close as what you've walked lets it (`opening`), in metres across the picture:
 
-## Names
+| | Across |
+|---|---|
+| No walk | 4,300: the river, the old city, the harbor |
+| Up to three walks | as wide as they are, 650 at least; over 6,000, the latest alone |
+| Up to ten | as wide as they are, 1,300 at least: a neighborhood |
+| More | nine tenths of the visits, 4,300 at least |
+| Never more than | 9,400, or most of it would be the dark past our roofs. Then it's where most of the visits are |
 
-A name stands at most 43 px from its place and never nearer to another neighborhood than to its own, or it isn't there (`namesOn`). Among lights there are 5 to 14 of them, by the size of the map: where you've been most, the last walk's places, then the rest from the middle out. From close by every place is named. In the middle of a hundred walks no spot is free of lights, so the name of a neighborhood you've been to may lie over two at most. They're chosen for where the map is going, and only travel while it moves.
+A place counts once, so many walks to one museum stay close. A note says how many places are further out.
 
 ## When something doesn't come
 
 | What | In Me | At the end of a replay |
 |---|---|---|
-| The code, `middle.json`, or a canvas (none, or one a browser scrambles against tracking) | The drawn map there was | Today's ending |
+| The code, `middle.json`, or a canvas | The drawn map there was | Today's ending |
 | Our list fails | The city, "Your lights can’t be shown right now." and Try again; the places are in the list | Today's ending |
 | Our list is late | After 4 s the city, and the lights when they come | Today's ending |
 | The code or the city is late | After 2 s "Your map is on its way."; after 8 s the drawn map there was | Today's ending |
-| `outer.json` | The outskirts without their streets; it's asked for again with the next picture | Today's ending if it's needed |
+| `outer.json`, or a square of roofs | The city without those streets or houses, the lights all the same; it's asked for again with the next picture | The same. After 12 s without an answer it goes on without |
 | No place of it has a position | "Your places aren’t on the map." and See them | Today's ending |
 | No room (a phone on its side) | — | Today's ending; turned meanwhile or while it rests, the night without the map until it's upright, and then at once the map as it was |
 
@@ -65,11 +100,17 @@ The ending is settled once, as the film comes to its reflection, and never chang
 
 ## One moment, not two
 
-Me's own moment for a new neighborhood comes once, and not at all when the ending has shown it. A replay says what its walk brought each time it's watched, also years later and after Me has had its moment: that's what it's a replay of. The ending sets its name in at 2.7 s and takes it off what Me still has to show (`keepOnMap`). Closed before that, or never watched, it's left for Me, where the lights come on once as it opens.
+Me's own moment for a new neighborhood comes once, and not at all when the ending has shown it. A replay says what its walk brought each time it's watched, also years later and after Me has had its moment: that's what it's a replay of. The ending sets its name in at 2.2 s and takes it off what Me still has to show (`keepOnMap`). Closed before that, or never watched, it's left for Me, where the lights come on once as it opens.
+
+## The end of a replay
+
+2.3 s, 1.6 for a walk you know (`script`). From 0 the camera pulls away from where the film rested, over the real roofs, for 0.9 s; the film's own ground is gone by 0.3 and its line by 0.75. Then each stop you reached lights up, first its point and then what that falls on, 140 ms apart or closer, so that many take no longer than few. At 1.6 s the lights from before and the names come round them, and the line of words. Every button works from the first frame, and a tap on the picture has all of it done in 150 ms.
+
+Two plates of the city (where the film rests, and where the camera goes), the lights from before, and two small canvases for each stop are painted while the film plays, 4 ms a frame at most. Then nothing is painted any more.
 
 ## The list
 
-Every place by neighborhood, the one you've stopped in most first. With more than twelve places all are folded but the first. What isn't on the map comes last, folded too, with the reason.
+Every place by neighborhood, the one you've stopped in most first. With more than twelve places all are folded but the first. "Show on the map" opens the neighborhood's page, the same one its name on the map opens: its portrait, since when you've known it, your photographs from there, and its places. What isn't on the map comes last, folded too, with the reason.
 
 ## For everyone
 
@@ -95,5 +136,4 @@ Three things made the difference. A browser only notes down what's drawn on a ca
 
 - 24 of the 199 stops on our own walks have no light: no source of ours names them, or the walk leaves the choice to you ("South End dinner"). One walk, a rainy day at Assembly Row, has none at all. 16 of the others stand only about where the place is (`lights` in the list): a street's middle, a square's name on our map.
 - `shortcut:` painting is done on the page's own thread in small steps. If a slow phone drops frames, move `picture()` to a worker (`OffscreenCanvas`, Safari 16.4 and later).
-- The houses are drawn by a rule, not from real outlines, and the key says so.
 - Checked in Chromium, and by eye in Safari in Apple's simulator (iOS 27.3): Me, the map, the list, the key, the ending. Not on a phone, and not with a real screen reader.

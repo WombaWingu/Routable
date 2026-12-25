@@ -1,6 +1,6 @@
 # The raw open data the place list and the drawn city are made from. Free: no key, no account, nothing billed, nothing sent.
 #   SSL_CERT_FILE=<certifi's cacert.pem> python -I scripts/places/fetch.py <folder outside the repository> [part …]     (pip install duckdb certifi)
-# Parts: overture, layers, food, venues, addresses. Without one, the first three at once. sources.json beside the files says what each is, whose, under which
+# Parts: overture, layers, food, venues, addresses, roofs. Without one, the first three at once. sources.json beside the files says what each is, whose, under which
 # licence, when it was read and its checksum: the build refuses a file it doesn't name.
 # Only sources that state a licence that lets us keep and change them. Left out on purpose: the city's tree-canopy, public-art, mural and
 # marker layers (no licence stated), OpenStreetMap (its licence would follow the list), and anything of Google's.
@@ -110,8 +110,20 @@ def addresses():
     rows = sql(f'SELECT full_address, mailing_neighborhood, zip_code, "POINT_X", "POINT_Y" FROM "6d6cfc99-6f26-4974-bbb3-17b5dbad49a9" WHERE full_address IN ({listed}) ORDER BY full_address, "POINT_X", "POINT_Y"')
     yield keep("addresses.json", json.dumps({"asked": sorted(wanted), "found": rows}, ensure_ascii=False).encode(), rows=len(rows), who="City of Boston, Street Address Management", licence=PDDL, url=url)
 
+# Outlines of houses, for the drawn city only: Boston's own with their heights, and the state's for ten towns round it, by the state's number for each.
+# The state says of its data that it's a public record anyone may use, and how to credit it: read on its page on 25 December 2026, and no script can read that.
+TOWNS = {49: "Cambridge", 274: "Somerville", 46: "Brookline", 248: "Revere", 57: "Chelsea", 93: "Everett", 176: "Medford", 346: "Winthrop", 314: "Watertown", 207: "Newton"}
+STATE = "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS"
+def roofs():
+    url = public_domain("boston-buildings-with-roof-breaks")
+    files = json.loads(get("https://data.boston.gov/api/3/action/package_show?id=boston-buildings-with-roof-breaks"))["result"]["resources"]
+    yield keep("buildings.zip", get(next(f["url"] for f in files if f["format"] == "GeoJSON")), who="City of Boston, Planning Department", licence=PDDL, url=url)
+    for number, name in TOWNS.items():
+        yield keep(f"towns-{number}.zip", get(f"https://s3.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/shapefiles/structures/structures_poly_{number}.zip"), what=f"Building structures of {name}", who=STATE,
+            licence=f"Public record: may be used by anyone for their purposes. Credit: {STATE}", url="https://www.mass.gov/info-details/massgis-data-building-structures-2-d")
+
 # all parts at once: they wait on different servers, not on this machine
-with cf.ThreadPoolExecutor(3) as pool: found = dict(item for part in pool.map(lambda p: list({"overture": overture, "layers": layers, "food": food, "venues": venues, "addresses": addresses}[p]()), parts) for item in part)
+with cf.ThreadPoolExecutor(3) as pool: found = dict(item for part in pool.map(lambda p: list({"overture": overture, "layers": layers, "food": food, "venues": venues, "addresses": addresses, "roofs": roofs}[p]()), parts) for item in part)
 listing = os.path.join(out, "sources.json")
 known = json.load(open(listing)) if os.path.exists(listing) else {}
 json.dump({**known, **found}, open(listing, "w"), indent=1, sort_keys=True)

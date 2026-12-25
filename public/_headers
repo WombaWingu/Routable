@@ -1,3 +1,6 @@
 # Cloudflare static assets: Next's hashed files never change, so phones keep them instead of re-checking each visit.
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
+# The roofs of the drawn city lie in a folder named by what's in it (scripts/city/build.py), ten letters and figures: they never change either.
+/city/:mark/*
+  Cache-Control: public, max-age=31536000, immutable

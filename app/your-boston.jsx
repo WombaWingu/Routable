@@ -72,7 +72,7 @@ function useCity(n) {
     if (!livingCityOn || cityKit()) return;
     let here = true;
     const give = found => { if (here) setCity(() => found); here = false; }, soon = setTimeout(give, 8000, false); // nobody waits longer than that for a map
-    for (const file of [n && "places/boston", "city/middle", (!n || n > 3) && "city/outer"]) if (file) preload(`/${file}.json`, { as: "fetch", crossOrigin: "anonymous" }); // on their way together with the code that reads them
+    for (const file of [n && "places/boston", "city/middle", n > 3 && "city/outer"]) if (file) preload(`/${file}.json`, { as: "fetch", crossOrigin: "anonymous" }); // on their way together with the code that reads them
     loadCity().then(kit => give(kit.YourCity), () => give(false));
     return () => { here = false; clearTimeout(soon); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- as Me opens
@@ -102,7 +102,7 @@ export function YourBoston({ completions, walks, photos, settled, onOpenWalk, on
   useEffect(() => { if (settled && completions.length) keepOnMap({ unseen: {} }); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- as Me opens
   const [City, noCity] = useCity(completions.length), arrived = fresh && new Set(areas.filter(item => fresh.names.has(item.name)).map(item => completions.find(done => done.completedAt === item.firstOn)?.id));
   const area = areas.find(item => item.name === open?.name), line = cityLine(completions, areas);
-  const section = useRef(null);
+  const section = useRef(null), mine = useMemo(() => photos.map(photo => ({ ...photo, ...asPhoto(photo) })), [photos]);
   useLayoutEffect(() => { // lights that will come on are in sight before they do, clear of the clock and the tabs, and no line of words is cut in half (YourMap does this for itself)
     if (!fresh || City === false) return;
     const map = section.current.querySelector(".your-map"), page = [".me-city", ".profile-page"].map(name => map.closest(name)).find(el => getComputedStyle(el).overflowY === "auto"), top = page.getBoundingClientRect().top;
@@ -118,7 +118,7 @@ export function YourBoston({ completions, walks, photos, settled, onOpenWalk, on
       {!completions.length && <button type="button" className="plan-primary" onClick={onFind}>Find a walk</button>}
     </div>
     {City === false ? <YourMap areas={areas} routes={routes} fresh={fresh} onPlayed={() => setFresh(null)} onOpen={openArea}/>
-      : City ? <CityBoundary onFail={noCity}><City {...{ completions, walks, onOpenWalk, onFind }} fresh={arrived} onPlayed={() => setFresh(null)} onFail={noCity}/></CityBoundary> : <div className="your-map is-city" aria-busy="true"/>}
+      : City ? <CityBoundary onFail={noCity}><City {...{ completions, walks, onOpenWalk, onFind }} photos={mine} fresh={arrived} onPlayed={() => setFresh(null)} onFail={noCity}/></CityBoundary> : <div className="your-map is-city" aria-busy="true"/>}
     {news && <Said words={news}/>}
     {areas.length > 0 && <div className="hoods">
       <h3 id="hoods-title">Neighborhoods</h3>

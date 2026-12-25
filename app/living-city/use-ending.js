@@ -13,8 +13,8 @@ import { loadCity } from "./load";
 const BEGINS = 1200; // ms: the replay is open by then and the film runs. The ending isn't needed for ten seconds
 /**
  * photos: how many the end shows, which its panel makes room for. dialog: the replay's.
- * Returns { lit: it ends with the lights this time, words: [the line, what it's about], from: when they come (ms), unsettled: its panel is to be drawn once
- * unseen, to know the room it takes, layer: where it's painted, settle(there), on(), at(), fit(), play(…) }.
+ * Returns { lit: it ends with the lights this time, words: [the line, what it's about], area: the one neighborhood new with it, from: when they come (ms), unsettled:
+ * its panel is to be drawn once unseen, to know the room it takes, layer: where it's painted, settle(there), on(), at(), fit(), play(…), finish() }.
  */
 export function useEnding({ completion, completions, walks, story, dialog, photos }) {
   const mine = Boolean(livingCityOn && completion && story), [arrival, setArrival] = useState(null), [size, setSize] = useState(""), [lit, setLit] = useState(false); // arrival: { kit, found }, what this walk brings to the map
@@ -46,7 +46,7 @@ export function useEnding({ completion, completions, walks, story, dialog, photo
     return () => { wanted = false; if (!played.current) ending.current = null; };
   }, [arrival, size, photos]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { lit, words: arrival?.found.words, from: ending.current?.words ?? 0, unsettled: Boolean(arrival) && !lit, layer,
+  return { lit, words: arrival?.found.words, area: arrival?.found.area, from: ending.current?.words ?? 0, unsettled: Boolean(arrival) && !lit, layer,
     /** The film has come to its reflection (`there`), or it's back before that. */
     settle(there) {
       if (there === Boolean(settled.current)) return;
@@ -63,7 +63,9 @@ export function useEnding({ completion, completions, walks, story, dialog, photo
       const again = played.current, made = ending.current; let gone = false;
       played.current = true;
       if (again || !made) { made?.draw(made.total); each(1); return () => {}; } // no ending: turned just now, and it's being painted anew
-      return made.play({ still, from, each: t => { if (!gone) each(Math.min(1, t / DUR.large)); gone = t > DUR.map; }, // by then the film has faded: drawing on would cost more than all the rest
+      return made.play({ still, from, each: t => { if (!gone) each(Math.min(1, t / DUR.large)); gone = t > DUR.moment; }, // by then the film has faded: drawing on would cost more than all the rest
         onNamed: () => keepOnMap({ unseen: Object.fromEntries(Object.entries(onYourMap().unseen).filter(([, id]) => id !== completion.id)) }) }); // its neighborhoods have been set in here: Me stands still
-    } };
+    },
+    /** A tap on the picture while it plays: its last frame, now. */
+    finish() { ending.current?.finish(); } };
 }

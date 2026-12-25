@@ -11,6 +11,7 @@
 // the line appearing stop by stop and the photos fading, with nothing travelling across the screen.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AreaArt } from "./boston-art";
 import { Icon } from "./icons";
 import { pressed } from "./layers";
 import { Logo } from "./logo";
@@ -145,6 +146,7 @@ export default function JourneyReplay({ completion = null, walk = null, completi
     head.current.style.transform = `translate(${sx(hx)}px, ${sy(hy)}px)`;
     head.current.style.opacity = beat.kind === "opening" || beat.kind === "reflect" || beat.kind === "city" ? "0" : "1";
     if (others.current) others.current.style.opacity = beat.kind === "city" ? String(clamp01(k * 2)) : "0";
+    route.current.style.opacity = at ? at.line : ""; ghost.current.style.opacity = at ? at.line * .2 : ""; // over your map the line lets go before any stop lights up
     story.stops.forEach((stop, i) => {
       const el = refs.current.stops[i];
       if (!el) return;
@@ -337,7 +339,7 @@ export default function JourneyReplay({ completion = null, walk = null, completi
   // the end's words and buttons. lit: with the lights' line. unseen: drawn once before, to know the room it takes
   const panel = ({ lit, unseen = false }) => <div className={`replay-end${lit ? " is-lit" : ""}${unseen ? " is-unseen" : ""}`} {...unseen && { "aria-hidden": true, inert: true }}>
     {reflection(lit)}
-    {lit ? <div className="replay-arrival" style={{ "--at": `${lights.from}ms` }}><p>{lights.words[0]}</p><p>{lights.words[1]}</p></div>
+    {lit ? <div className="replay-arrival" style={{ "--at": `${lights.from}ms` }}>{lights.area && <span aria-hidden="true"><AreaArt area={lights.area}/></span>}<div><p>{lights.words[0]}</p><p>{lights.words[1]}</p></div></div>
       : <Logo kind="mark" className="replay-mark" draw={0} aria-hidden="true"/>}{/* the line you've just followed becomes the logo's */}
     {roll.length > 0 && <ul className="replay-roll">{roll.map((item, i) => <li key={item.src} style={{ "--i": i, "--tilt": `${item.tilt ?? 0}deg` }}>
       <img src={item.src} alt={item.alt}/></li>)}</ul>}
@@ -369,7 +371,8 @@ export default function JourneyReplay({ completion = null, walk = null, completi
   return <dialog ref={dialog} className="replay" data-light={story.light} data-beat={kind} data-still={still || undefined} data-lit={lights.lit || undefined}
     aria-label={`Replay of ${story.title}`} onKeyDown={onKey} onClose={onClose}
     onCancel={event => { if (card) { event.preventDefault(); setCard(null); } }}>
-    <div className="replay-stage" onClick={() => { if (!ended) toggle(); }} data-beat-index={beatIndex}>
+    <div className="replay-stage" onClick={() => { if (ended) lights.finish(); else toggle(); }} data-beat-index={beatIndex}>
+      {livingCityOn && completion && <div ref={lights.layer} className="replay-lights" aria-hidden="true"/>}
       <svg className="replay-map" width="100%" height="100%" aria-hidden="true">
         <g ref={camera} className="replay-camera">
           <g ref={network}>
@@ -382,7 +385,6 @@ export default function JourneyReplay({ completion = null, walk = null, completi
           <path ref={route} className="replay-route" d={dLine(story.line)} pathLength="1000" strokeDasharray="1000 1001"/>
         </g>
       </svg>
-      {livingCityOn && completion && <div ref={lights.layer} className="replay-lights" aria-hidden="true"/>}
       <div className="replay-marks" aria-hidden="true">
         <div ref={names} className="replay-names">{backdrop.names.map((item, i) => <span key={item.name} ref={el => { refs.current.names[i] = el; }}
           className={`replay-name${item.water ? " is-water" : ""}`}>{item.name}</span>)}</div>
