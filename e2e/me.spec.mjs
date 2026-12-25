@@ -1,7 +1,7 @@
 // Me, Your Boston and Settings (docs: DESIGN.md › Me). What's drawn is only what was walked, every page over Me closes with
 // Back to where it was opened from, and the choices in Settings hold.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "./test.mjs";
+import { CITY, expect, test } from "./test.mjs";
 import { bring, frames, likeSafari, slowly, steps, swiping, tap } from "./frames.mjs";
 
 const stop = (name, point) => ({ id: name, name, point });
@@ -25,6 +25,8 @@ const open = async (page, { completions = [], photos = {} } = {}, tab = "Me") =>
   await expect(dialog).toBeVisible();
   return dialog;
 };
+/** A neighborhood's way in: its picture on the drawn map, or in the row where the lights are. */
+const way = (me, name) => CITY ? me.locator(".hood", { hasText: name }) : me.locator(".your-map").getByRole("button", { name });
 const settled = page => page.evaluate(() => Promise.all(document.getAnimations().filter(item => item.effect.getTiming().iterations !== Infinity).map(item => item.finished.catch(() => {}))));
 
 test("on an ordinary visit nothing in Me moves, sixty walks or not", async ({ page }) => {
@@ -36,7 +38,7 @@ test("on an ordinary visit nothing in Me moves, sixty walks or not", async ({ pa
   });
   const sixty = Array.from({ length: 60 }, (_, i) => ({ ...(i % 2 ? harbor : back), id: `w${i}`, completedAt: new Date(Date.UTC(2026, 9, 1 + i)).toISOString() }));
   const me = await open(page, { completions: sixty });
-  await expect(me.locator(".your-map li")).toHaveCount(2);
+  if (CITY) await expect(me.locator(".your-map .city-names span").first()).toBeAttached(); else await expect(me.locator(".your-map li")).toHaveCount(2);
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => window.moved)).toEqual([]);
 });
@@ -53,7 +55,7 @@ test("Your Boston before any walk: the city, a way to a first walk, and no claim
 test("swiped back from a photo, then from the neighborhood it's in: each is gone at once", async ({ page }) => {
   const me = await open(page, { completions: [harbor, back], photos: album });
   await settled(page);
-  await me.locator(".your-map").getByRole("button", { name: "North End" }).click();
+  await way(me, "North End").click();
   const hood = page.getByRole("dialog", { name: "North End" });
   await hood.locator(".photo-open").first().click();
   await expect(page.locator(".photo-viewer")).toBeVisible();
@@ -71,7 +73,7 @@ test("Your Boston holds only the neighborhoods walked, and a neighborhood's page
   const names = await me.locator(".hood strong").allTextContents();
   expect(names.sort()).toEqual(["Back Bay", "North End"]);
   await settled(page);
-  const picture = me.locator(".your-map").getByRole("button", { name: "North End" });
+  const picture = way(me, "North End");
   await picture.click();
   const hood = page.getByRole("dialog", { name: "North End" });
   await expect(hood).toContainText("First walked December 5");
@@ -91,6 +93,7 @@ test("Your Boston holds only the neighborhoods walked, and a neighborhood's page
 
 // A neighborhood's page grows out of its picture and goes back into it, whatever shape that has (DESIGN.md › Motion, Carry).
 for (const [where, name] of [["the row", ".hood"], ["its round picture on the map", ".your-map li button"]]) test(`a neighborhood opened from ${where}: its picture comes along, and goes home when you leave`, async ({ page }) => {
+  test.skip(CITY && name !== ".hood", "the lights have no pictures on them");
   const me = await open(page, { completions: [harbor, back], photos: album }), thumb = me.locator(name).first();
   await thumb.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
   await settled(page);
@@ -130,7 +133,7 @@ test("Settings: less motion holds after a reload, and it stops what moves", asyn
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce");
   await page.getByRole("button", { name: "Me", exact: true }).click();
-  expect(await page.locator(".your-map li").first().evaluate(el => getComputedStyle(el).animationName)).toBe("none");
+  if (!CITY) expect(await page.locator(".your-map li").first().evaluate(el => getComputedStyle(el).animationName)).toBe("none");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("group", { name: "Motion" }).getByRole("button", { name: "System" }).click();
   await expect(page.locator("html")).not.toHaveAttribute("data-motion", "reduce");

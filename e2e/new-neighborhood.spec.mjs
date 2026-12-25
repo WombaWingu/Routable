@@ -1,6 +1,8 @@
 // The first time you walk in a neighborhood: Me draws the walk that took you there and sets the neighborhood's picture down beside it.
 // Once, on the phone you walked with. On any other visit nothing in Me moves (e2e/me.spec.mjs).
-import { expect, keptHere, test } from "./test.mjs";
+import { CITY, expect, keptHere, test } from "./test.mjs";
+
+test.skip(CITY, "where the lights are, a neighborhood's first time is theirs");
 import { authKey, fakeSupabase, fakeUser, PROFILE_URL, sessionFor } from "./fake-supabase.mjs";
 import { button, frames, slowly, steps, tab, tap } from "./frames.mjs";
 
