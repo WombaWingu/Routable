@@ -3436,7 +3436,7 @@ details.city-area { padding-top: 0; border-top: 1px solid var(--line); }
   .city-view[open] { display: grid; grid-template: auto minmax(0, 1fr) / 372px minmax(0, 1fr); }
   .city-view .city-map { position: relative; grid-area: 1 / 2 / 3; }
   .city-title { position: static; padding: 28px 28px 6px; background: var(--surface); color: var(--ink); } .city-title::before { display: none; }
-  .city-sheet { position: relative; grid-area: 2 / 1; max-height: none; padding: 16px 28px 28px; border-radius: 0; box-shadow: none; transform: none; visibility: visible; transition: none; }
+  .city-sheet { position: relative; grid-area: 2 / 1; margin-top: -1px; /* or a hairline shows under the title */ max-height: none; padding: 16px 28px 28px; border-radius: 0; box-shadow: none; transform: none; visibility: visible; transition: none; }
   .city-title, .city-sheet { border-right: 1px solid var(--line); }
   .city-foot { left: 392px; right: 20px; bottom: 20px; }
   .city-side { order: 2; } .city-bar { order: 1; justify-self: end; }
