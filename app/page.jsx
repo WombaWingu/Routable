@@ -682,7 +682,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   // Pick a place, then optionally a second place you already know (B): the third stop is picked for the whole outing.
   const [next, setNext] = useState(null); // { name, point, placeId }
   const beginAt = place => { setStart(place); setNext(null); }; // another start, or none, is another walk
-  // "Find stops before it": the walks end at an event's door instead of starting somewhere. It holds for that start and is over with it.
+  // "Walk before it": the walks end at an event's door instead of starting somewhere. It holds for that start and is over with it.
   const [toward, setToward] = useState(null); // { start, event, buffer: minutes at the door before it begins }
   const aim = toward && toward.start === start ? toward : null;
   const looking = [start, next].some(place => place && !place.point), chosenNow = useRef([]); // chosenNow: whoever answers late asks whether it's still wanted
@@ -691,8 +691,8 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   const setOff = startWhen ?? when;
   const { kit, due: late, asking: askingList, retry: askForList } = useListKit(Boolean(start?.point) && (kitOn || Boolean(aim)), fromOurList); // where our own walks are few, the rest come from our list
   const due = late && (daylightOn || Boolean(aim)); // what it decides can't be shown before it's here
-  const [patient, setPatient] = useState(true); // our own walks wait a moment for the list's, so that they come together, and no longer than that
-  useEffect(() => { setPatient(true); const soon = setTimeout(setPatient, 1200, false); return () => clearTimeout(soon); }, [start]);
+  const [waitedFor, setWaitedFor] = useState(null); // the start whose own walks have waited long enough for the list's: they come together, but not at any price
+  useEffect(() => { const soon = setTimeout(setWaitedFor, 1200, start); return () => clearTimeout(soon); }, [start]);
   const thirds = useMemo(() => looking || due || !start || !next ? [] : recommenderOn ? kit?.thirds(start, next, suggestData, setOff, wanted) ?? thirdStopsFor(start, next, suggestData, setOff, wanted)
     : thirdStops(start, next, suggestData, { company, when: setOff }), [start, next, suggestData, company, setOff, wanted, kit, due]); // eslint-disable-line react-hooks/exhaustive-deps -- looking is about start and next
   const nextMin = start && next && !looking ? walkMinutes(start.point[0], start.point[1], next.point[0], next.point[1]) : null;
@@ -702,7 +702,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
   useEffect(() => { if (!start) setAfterEvent(null); }, [start]);
   const startRoutes = useMemo(() => !start?.point || due ? [] : aim ? kit?.before(aim.event, suggestData, { now: clock, buffer: aim.buffer, wants: wanted }) ?? [] : recommenderOn ? kit?.walks(start, suggestData, setOff, wanted) ?? walksFromStart(start, suggestData, setOff, wanted)
     : routesFromStart(start, suggestData, setOff, company), [start, aim, aim && clock, suggestData, setOff, company, wanted, kit, due]); // eslint-disable-line react-hooks/exhaustive-deps -- the minute counts only when there's somewhere to be
-  const offered = (next ? thirds : startRoutes).length, gathering = due || (kitOn || Boolean(aim)) && (late || askingList === "loading") && offered < 3 && (!offered || patient); // there may be more
+  const offered = (next ? thirds : startRoutes).length, gathering = due || (kitOn || Boolean(aim)) && (late || askingList === "loading") && offered < 3 && (!offered || waitedFor !== start); // there may be more
   const unreached = Boolean(aim) && askingList === "failed" && !startRoutes.length; // a start has what it had before our list; before an event there's nothing else
   // the places you chose, in order: numbered on the map and beside their names from the moment you pick them
   const anchors = useMemo(() => view !== "list" ? [] : [start?.placeId && start, next].filter(place => place?.point)
@@ -842,7 +842,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     setAfterEvent(event);
     sheet.current?.scrollTo({ top: 0, behavior: scrollBehavior() }); // the side panel (wide screens) is scrolled down to the event
   }
-  // "Find stops before it": suggestions end at the venue, a little before the event begins
+  // "Walk before it": suggestions end at the venue, a little before the event begins
   function planTowards(event) {
     const venue = { name: event.venueName, point: event.point }; // no id: it's where you're going, not your first stop
     startFromPlace(venue);
@@ -924,7 +924,7 @@ function Planner({ user, client, guestName, onSignOut, onExitGuest, link = null,
     planned.current = anchors.map(place => place.placeId);
     setMarkedPlace(chosen ?? null);
     const here = planning && !anchors.length && setsOffAt; // where you're standing has no pin, and it's what the places are around
-    setPlaceFocus(old => chosen ? { path: anchors.map(place => place.point), plan: true } : here ? { path: [here], here: true } : old?.plan || old?.here ? null : old); // one taken out is forgotten
+    setPlaceFocus(old => chosen ? { path: anchors.map(place => place.point), plan: true } : here ? old?.here === here ? old : { path: [here], here } : old?.plan || old?.here ? null : old); // one taken out is forgotten; to where you are the map goes once
   }, [start, next]); // eslint-disable-line react-hooks/exhaustive-deps -- coming back to the list isn't choosing them again
   /** The card sets off: the page under it is in use again and, unless you go somewhere from the card, where it was. */
   function leavePlace(away) {

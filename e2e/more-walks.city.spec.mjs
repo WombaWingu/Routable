@@ -94,6 +94,19 @@ test("while the list is on its way it says so, and nothing is shown first and sw
   go();
   await expect(offers(page)).toHaveCount(3);
 });
+test("a list that takes its time doesn't hold back a walk of our own for long, nor one that was there a moment ago", async ({ page }) => {
+  let go;
+  await page.route("**/places/boston.json", async route => { await new Promise(done => { go = done; }); await route.fulfill({ json: town(CORNER, "Dorchester") }); });
+  await page.goto("/");
+  await page.evaluate(() => { window.__line = []; new MutationObserver(() => { const panel = document.querySelector(".start-here"); if (!panel) return; const from = panel.querySelector("h3").innerText.replace(/^\d?\s*Walks from /, ""), now = panel.textContent.includes("Looking…") ? `${from}: looking` : panel.querySelector(".keep-going-head") ? `${from}: a walk` : null; if (now && window.__line.at(-1) !== now) window.__line.push(now); }).observe(document, { childList: true, subtree: true, characterData: true }); });
+  const pick = async name => { await button(page, "Pick a place").click(); await page.getByPlaceholder("Where are you now?").fill(name); await page.locator(".place-results").getByRole("button", { name }).first().click(); await expect(offers(page)).toHaveCount(1, { timeout: 4000 }); };
+  await button(page, "See the walks").click();
+  await pick("Jamaica Pond"); // one walk of ours in every season
+  await pick("Samuel Adams Boston Brewery");
+  await expect.poll(() => page.evaluate(() => window.__line), { message: "at each start it looks, then shows", timeout: 4000 }).toEqual(["Jamaica Pond: looking", "Jamaica Pond: a walk", "Samuel Adams Boston Brewery: looking", "Samuel Adams Boston Brewery: a walk"]);
+  go();
+  await expect(offers(page).first()).toBeVisible();
+});
 test("no list to be had: what there was without it, and no error", async ({ page }) => {
   await page.route("**/places/boston.json", route => route.abort());
   await nearMe(page);
