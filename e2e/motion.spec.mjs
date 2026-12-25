@@ -674,7 +674,7 @@ for (const where of ["strip", "card", "stop"]) test(`End’s question comes out 
     expect(steps(seen.map(now => now.slice(3, 6).join())), `${name}: the main button`).toHaveLength(1);
     expect(steps(asked.map(String)).length, `${name}: the question is seen on its way`).toBeGreaterThan(4);
     for (const [, , line, , , , top, over] of asked) {
-      expect(top - line, `${name}: it hangs from the line`).toBe(asked.at(-1)[6] - asked.at(-1)[2]);
+      expect(Math.abs(top - line - (asked.at(-1)[6] - asked.at(-1)[2])), `${name}: it hangs from the line`).toBeLessThanOrEqual(1); // each of the two is rounded by itself
       expect(over, `${name}: never over the buttons`).toBe(0);
     }
     if (where === "strip") expect(steps(seen.map(([, foot, line]) => line - foot)).every(gap => Math.abs(gap - (before[2] - before[1])) <= 1), `${name}: the line stays under the name`).toBe(true);

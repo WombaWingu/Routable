@@ -52,13 +52,15 @@ async function openFull(page) {
   await expect.poll(() => names(page, ".city-view").count()).toBeGreaterThan(0);
 }
 /** Where the light of a place is on the screen: the brightest spot beside its name. */
-const lightOf = (page, name) => page.evaluate(name => {
+const brightest = (page, name) => page.evaluate(name => {
   const label = [...document.querySelectorAll(".city-view .city-names span")].find(el => el.textContent === name).getBoundingClientRect(), canvas = [...document.querySelectorAll(".city-view .city-plates canvas")].at(-1), box = canvas.getBoundingClientRect(), k = canvas.width / box.width;
   const [x0, y0, w, h] = [label.left - 30, label.top - 30, label.width + 60, label.height + 60], { data } = canvas.getContext("2d").getImageData((x0 - box.left) * k, (y0 - box.top) * k, w * k, h * k), across = Math.floor(w * k);
   let best = 0, at = null;
   for (let i = 0; i < data.length; i += 4) { const lit = data[i] + data[i + 1] - data[i + 2] * .3; if (data[i] > 200 && lit > best) { best = lit; at = [x0 + (i / 4 % across) / k, y0 + Math.floor(i / 4 / across) / k]; } }
   return at;
 }, name);
+/** The same, once it's painted: on a busy computer that takes longer. */
+const lightOf = async (page, name) => { let at = null; await expect.poll(async () => { at = await brightest(page, name); return at; }).not.toBeNull(); return at; };
 /** How much lighter the cross that closes the map is than what's between its arms, as the screen shows it (0 to 255). */
 const cross = async page => page.evaluate(async shot => {
   const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob()), c = new OffscreenCanvas(image.width, image.height).getContext("2d"), k = image.width / 44;
