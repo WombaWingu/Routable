@@ -91,7 +91,7 @@ test("Me has the city itself, a light and a name for each place you stopped at; 
   await openMe(page);
   await expect(names(page).filter({ hasText: "The Gardener's Pond" })).toBeVisible();
   for (const name of ["Copperplate Gallery", "Back Bay", "Downtown"]) await expect(names(page).getByText(name, { exact: true })).toHaveClass(/is-yours/);
-  expect(await warmth(page)).toBeGreaterThan(200);
+  await expect.poll(() => warmth(page)).toBeGreaterThan(200);
   await expect(map(page).locator("li"), "the drawn map's pictures").toHaveCount(0);
   await expect(me(page).locator(".hoods li")).toHaveCount(2);
   await expect(me(page).getByRole("heading", { name: "Journeys" })).toBeAttached();
@@ -258,7 +258,7 @@ for (const [name, title, sees] of [["Painted Door Books", "Cambridge", "Allston"
     await kept(page, [done("w-out", "Out There", "2026-12-12", [name])]);
     await openMe(page);
     for (const text of [name, title, sees]) await expect(names(page).getByText(text, { exact: true })).toBeVisible();
-    expect(await warmth(page)).toBeGreaterThan(20);
+    await expect.poll(() => warmth(page)).toBeGreaterThan(20);
   });
 
 test("where the city can't be drawn, Me has the map it had: no file, no canvas, or one that's scrambled against tracking", async ({ page, context }) => {
@@ -291,7 +291,7 @@ test("without our list the city is there and says what's missing; Try again brin
   await button(page, "Try again").click();
   await expect(names(page).filter({ hasText: "Brass Kettle Café" })).toBeVisible();
   await expect(map(page).getByRole("status")).toHaveCount(0);
-  expect(await warmth(page)).toBeGreaterThan(200);
+  await expect.poll(() => warmth(page)).toBeGreaterThan(200);
 });
 
 // ---------- the end of a replay ----------
@@ -310,7 +310,7 @@ test("the replay ends with your map: the stops become lights, one line says what
   await expect(replay(page).getByText("Two places in Back Bay.", { exact: true })).toBeVisible();
   await expect(replay(page).locator(".replay-end").getByText(/walked in/)).toHaveCount(0);
   await expect(replay(page).locator(".city-names span").getByText("Back Bay", { exact: true })).toBeVisible();
-  expect(await warmth(page, ".replay-lights")).toBeGreaterThan(200);
+  await expect.poll(() => warmth(page, ".replay-lights")).toBeGreaterThan(200);
   await expect(replay(page).getByRole("status")).toContainText("Back Bay is on your map. Two places in Back Bay.");
 });
 
@@ -463,6 +463,16 @@ for (const [what, options] of [["light", { colorScheme: "light" }], ["dark, on a
     expect(await axe(page, ".city-view")).toEqual([]);
     expect(await page.evaluate(() => [document.documentElement, document.querySelector(".city-sheet"), document.querySelector(".profile-page")].every(el => el.scrollWidth <= el.clientWidth))).toBe(true);
   });
+});
+
+test("the full view opens onto a whole city: round the picture from Me it goes on at once, in a few strokes until it's painted", async ({ page }) => {
+  await kept(page, [garden, downtown]);
+  await openMe(page);
+  await page.waitForTimeout(700);
+  await page.evaluate(() => { const Real = window.MessageChannel; window.MessageChannel = class extends Real { constructor() { super(); const post = this.port2.postMessage.bind(this.port2); this.port2.postMessage = what => { if (document.querySelectorAll(".city-view .city-plates canvas").length < 2) post(what); }; } }; }); // the real painting stands still as soon as something lies round it
+  await button(page, "Open your map").click();
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => { const { left, top, right, bottom } = document.querySelector(".city-view .city-map").getBoundingClientRect(); return [...document.querySelectorAll(".city-view .city-plates canvas")].some(canvas => { const box = canvas.getBoundingClientRect(); return box.left <= left && box.top <= top && box.right >= right && box.bottom >= bottom; }); })).toBe(true);
 });
 
 test("a phone turned while the ending rests: on its side there's no room for the map, and upright it's back, as wide as the screen", async ({ page }) => {

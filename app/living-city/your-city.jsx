@@ -131,6 +131,8 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
     if (found?.at) atlas.current.pick(view); else if (left) atlas.current.pick(null);
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { atlas.current.rename(); }, [away]); // no name under the button that says how many are further out
+
   const show = list => { if (!beside) setStack([]); atlas.current.frame(list); }, groups = useMemo(() => byArea(places), [places]);
   const returns = stack.length > 1 || beside; // to the list; else the sheet goes
   return createPortal(<dialog ref={dialog} className="city-view" aria-labelledby={titleId} data-sheet={view && !beside ? "" : undefined} {...closers(back, leaving)} onClick={event => event.stopPropagation()}>

@@ -3375,7 +3375,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 .city-plates, .city-names { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
 .city-plates canvas { position: absolute; top: 0; left: 0; }
 .city-names span { position: absolute; top: 0; left: 0; color: var(--city-soft); font-family: var(--font-display); line-height: calc(1em + .25rem); white-space: nowrap; -webkit-text-stroke: 3.5px var(--city-ground); paint-order: stroke fill; }
-.city-names .is-place { font-family: var(--font-body); font-weight: 600; }
+.city-names .is-place { font-family: var(--font-body); font-weight: 600; -webkit-text-stroke-width: 2.5px; } /* small letters: more would smudge them */
 .city-names .is-yours { color: var(--replay-ink); }
 .city-names .is-town:not(.is-yours) { opacity: .72; }
 .city-names .is-water { color: var(--city-water); -webkit-text-stroke-width: 0; }

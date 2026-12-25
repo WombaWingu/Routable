@@ -5,7 +5,7 @@
 import { clamp, EDGE, opening } from "../../lib/living-city.mjs";
 import { drawer, DUR, EASE, reducedMotion } from "../motion";
 import { run } from "../use-thread";
-import { between, boxOf, light, namesOn, picture, sized } from "./orbital";
+import { between, boxOf, cityOf, light, namesOn, picture, sized } from "./orbital";
 import { slowly } from "./town";
 
 const CLOSE = 2.1, SPARE = .2; // the closest it goes, in metres to a pixel; how much more than the frame is painted on each side
@@ -15,7 +15,7 @@ const CLOSE = 2.1, SPARE = .2; // the closest it goes, in metres to a pixel; how
  */
 export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPick, onRest }) {
   const plates = root.appendChild(Object.assign(document.createElement("div"), { className: "city-plates" })), names = root.appendChild(Object.assign(document.createElement("div"), { className: "city-names" }));
-  let places = [], last = null, theme = "dark", fresh = null, view = null, home = null, front = null, spare = null, picked = null, marks = [], turn = 0, later = 0, gliding = null, aim = null, start = null, rimmed = false, gone = false;
+  let places = [], last = null, theme = "dark", fresh = null, view = null, home = null, front = null, draft = null, spare = null, picked = null, marks = [], turn = 0, later = 0, gliding = null, aim = null, start = null, rimmed = false, gone = false;
   const views = new Map(); // each plate that's up, and where it was painted
   const size = () => ({ w: root.clientWidth, h: root.clientHeight }), opens = () => keep(opening(places, { ...size(), clear: clear(), last }));
   const farthest = () => { const { w, h } = size(); return Math.min((EDGE.x1 - EDGE.x0) / (w * .5), (EDGE.y1 - EDGE.y0) / (h * .7)); }; // all of the drawing, with the title and the buttons over it
@@ -28,26 +28,37 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
     for (const [canvas, from] of views) canvas.style.transform = `translate(${(from.x - view.x) / view.m}px, ${(from.y - view.y) / view.m}px) scale(${from.m / view.m})`;
     for (const { el, at, dx, dy } of marks) el.style.transform = `translate(${sx(at[0]) + dx}px, ${sy(at[1]) + dy}px)`;
   }
-  /** Lays a canvas over the plates, in the middle of the frame, and takes away what it covers once that can't be seen any more. */
-  function lay(canvas, at, { w, h }, ms) {
-    const old = front;
-    Object.assign(canvas.style, { left: `${(view.w - w) / 2}px`, top: `${(view.h - h) / 2}px` });
-    views.set(front = canvas, at); plates.append(canvas); put();
-    const away = () => { if (!old || old === front) return; old.remove(); views.delete(old); spare = old; };
+  /** Lays a canvas over the plates, where it was painted (`v`), and takes away what it covers once that can't be seen any more. */
+  function lay(canvas, v, ms) {
+    place(front = canvas, v); plates.append(canvas);
+    const away = () => { while (canvas.previousSibling) { const old = canvas.previousSibling; old.remove(); views.delete(old); if (old === draft) draft = null; else spare = old; } };
     if (ms) canvas.animate({ opacity: [0, 1] }, { duration: ms, easing: "ease" }).finished.then(away, () => {}); else away();
+  }
+  const place = (canvas, v) => { Object.assign(canvas.style, { left: `${(view.w - v.w) / 2}px`, top: `${(view.h - v.h) / 2}px` }); views.set(canvas, v); put(); };
+  const rim = (to, more) => ({ ...to, w: Math.round(to.w * (1 + more * 2)), h: Math.round(to.h * (1 + more * 2)) });
+  /** Where nothing is painted yet, the city goes on round what there is: in a few strokes, under all the rest, and gone once that's painted. */
+  async function rough(to, wanted) {
+    const [x0, y0, x1, y1] = boxOf(to, -2 * to.m), [X0, Y0, X1, Y1] = front ? boxOf(views.get(front)) : [];
+    if (X0 <= x0 && Y0 <= y0 && X1 >= x1 && Y1 >= y1) return;
+    const canvas = document.createElement("canvas"), v = rim(to, live ? SPARE : 0);
+    if (!await slowly(cityOf(sized(canvas, v, .5), v, town, theme, true), wanted, live ? 7 : 24)) return;
+    if (draft !== front) { draft?.remove(); views.delete(draft); }
+    place(draft = canvas, v); plates.prepend(canvas); front ??= canvas;
+    if (!marks.length) name();
   }
   /** Paints the city as it is from `to`, by default where the camera stands, or is going. `bare`: only what's in the frame, so it's there sooner; the rim follows when nothing else is going on. */
   async function paint({ to = aim ?? view, ms = DUR.quick, bare = !live } = {}) { // resolves to whether it's up
-    const mine = ++turn, wanted = () => mine === turn && !gone, v = bare ? { ...to } : { ...to, w: Math.round(to.w * (1 + SPARE * 2)), h: Math.round(to.h * (1 + SPARE * 2)) };
+    const mine = ++turn, wanted = () => mine === turn && !gone, v = rim(to, bare ? 0 : SPARE);
     clearTimeout(later);
     if (!v.w || !v.h) return false;
-    try { await town.reach(...boxOf(v)); } catch (error) { if (!front) throw error; } // later on, without a signal, the outskirts stay bare
+    const reached = town.reach(...boxOf(v)).catch(() => {}); // without a signal the outskirts stay without their streets, until the next time
+    await rough(to, wanted); await reached;
     if (!wanted()) return false;
     const canvas = spare ?? document.createElement("canvas"); spare = null;
     if (!await slowly(picture(sized(canvas, v), v, town, theme, places.filter(place => !isNew(place))), wanted, live ? 7 : 24)) { spare = canvas; return false; } // in Me nothing else is moving
     await gliding;
     if (!wanted()) { spare = canvas; return false; }
-    lay(canvas, to, v, ms); rimmed = !bare; name();
+    lay(canvas, v, ms); rimmed = !bare; name();
     onRest?.({ away: atHome() ? home.away : 0 });
     if (live && bare) later = setTimeout(() => paint({ ms: 0, bare: false }), 700);
     return true;
@@ -97,7 +108,7 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
         const { plate, at, box } = now.from.still(), mine = root.getBoundingClientRect(), copy = document.createElement("canvas"), middle = (start, length) => start + length / 2;
         copy.width = plate.width; copy.height = plate.height; copy.getContext("2d").drawImage(plate, 0, 0); Object.assign(copy.style, { width: plate.style.width, height: plate.style.height });
         start = view = { ...at, ...size(), x: at.x + (middle(mine.left, mine.width) - middle(box.left, box.width)) * at.m, y: at.y + (middle(mine.top, mine.height) - middle(box.top, box.height)) * at.m };
-        lay(copy, at, at, 0); name(false); // its names come along
+        lay(copy, at, 0); name(false); // its names come along
         return go(home, DUR.large, true);
       }
       const first = !view;
@@ -121,6 +132,8 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
       go({ x: mid(xs), y: mid(ys) - (top - foot) / 2 * m, m }, ms);
     },
     all: () => atlas.frame(places.filter(place => place.at)),
+    /** Chooses the names again: something came to lie over the map, or went. */
+    rename: () => { if (view) name(); },
     pick(key) { picked = key; if (key) atlas.frame(places.filter(place => place.key === key)); else if (view) name(); },
     /** The way out of the full view: back to where the picture in Me has it, if it still stands where it opened. Says whether it does. */
     back(ms) { if (!start || !atHome()) return false; halt(); const from = view; run(ms, time => { view = between(from, start, drawer(time)); put(); }); return true; },
