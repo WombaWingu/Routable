@@ -82,7 +82,7 @@ Three things made the difference. A browser only notes down what's drawn on a ca
 
 ## Known limits
 
-- A quarter of the stops on our own walks (55 of 199 with the list of 1,769 places) have no position of ours, so 40 of the 65 walks have a stop without a light, and one, a rainy day at Assembly Row, has none at all. Positions for streets, bridges and parks are the best way to make this better.
+- 15 of the 199 stops on our own walks have no light: no source of ours names them, or the walk leaves the choice to you ("South End dinner"). 40 of the others stand only about where the place is (`lights` in the list): a street's middle, a square's name on our map.
 - `shortcut:` painting is done on the page's own thread in small steps. If a slow phone drops frames, move `picture()` to a worker (`OffscreenCanvas`, Safari 16.4 and later).
 - The houses are drawn by a rule, not from real outlines, and the key says so.
 - Checked in Chromium, and by eye in Safari in Apple's simulator (iOS 27.3): Me, the map, the list, the key, the ending. Not on a phone, and not with a real screen reader.
