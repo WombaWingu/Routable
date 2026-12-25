@@ -211,7 +211,7 @@ Switched off (`NEXT_PUBLIC_LIVING_CITY`; how it's built: [living-city.md](living
 | Where | What it does |
 |---|---|
 | `makeAtlas` in `app/living-city/atlas.js` | One camera, `{ x, y, m }` in metres and metres to a pixel. A finger, a wheel, keys, buttons and `go` all move it; `put` moves what's painted and the names along. The next plate is painted while the camera is on its way, for where it's going (`aim`), and fades in once it has arrived |
-| `show({ from })` in the same file, `frame()` in `your-city.jsx` | The full view begins as the picture you touched: a copy of its plate on the same spot of the screen, seen through a window of its size. The window opens and the camera sets off, both in `--dur-large` on the drawer's curve. Closed where it opened, it goes back the same way (`--dur-base`); moved about in, it fades, because it wouldn't fit any more |
+| `show({ from })` in the same file, `frame()` in `your-city.jsx` | The full view begins as the picture you touched: a copy of its plate on the same spot of the screen, seen through a window of its size. Round it the city goes on in a few strokes until it's painted. The window opens and the camera sets off, both in `--dur-large` on the drawer's curve. Closed where it opened, it goes back the same way (`--dur-base`); moved about in, it fades, because it wouldn't fit any more |
 | `paintEnding` in `ending.js` | Every frame is a function of the time. Two plates, near and far, and each light twice, are painted while the film plays, 4 ms at a time. Then the browser only moves and fades them. The light seen from further off is there before the near one goes, so nothing dims on the way |
 | `script` in `lib/living-city.mjs` | When what happens: 3.3 s, 2 for a walk you know. However many lights there are, they share one stretch |
 | `useEnding` in `use-ending.js` | Settles at the reflection whether it plays, draws the end's panel once unseen to know the room it takes, and lends the film the ending's camera while the film fades |
@@ -219,12 +219,14 @@ Switched off (`NEXT_PUBLIC_LIVING_CITY`; how it's built: [living-city.md](living
 What each of these got wrong once:
 
 - **A plate painted for where the camera was** when the list came in the middle of a glide: a strip of bare ground at one side. What's painted is painted for where it's going.
-- **The names went away in the first frame** of the opening and came back half a second later. They're there from the start and travel along.
-- **A stop faded in one place and its light came on in another.** Our own position of a long park can be 900 m from where the film has the stop. The stop goes to its light.
+- **The names went away in the first frame** of the opening and came back half a second later. They're chosen for where the map is going, are there from the start and travel along.
+- **A stop slid across the map to its light.** Our own position of a long park can be 900 m from where the film has the stop. The film's stops fade with the film, and each comes again where its light will be.
+- **The picture lost its left half as it opened** on a wide screen, where the list stands beside the map. There the view fades in and out.
 - **The page jumped as the city came.** It's put in its place in the first frame, while the picture is still only a dark window.
+- **Painting that began with the replay** cost its opening three long frames. It begins once the film runs.
 - **One painting in one go** held the film for up to a tenth of a second. Everything is painted in steps, and a square of houses in several.
 - **A guessed cost for each step** made a fast phone as slow as a slow one: five seconds behind the film, so whoever skipped to the end got the old ending. The cost is measured now.
-- **Turned on its side while it rests**, the upright picture stood there, cut off in the middle. What was painted for another shape of screen goes at once.
+- **Turned on its side while it rests**, the upright picture stood there, cut off in the middle. What was painted for another shape of screen steps aside, and is there again at once when that shape is back.
 
 ## What people say
 
