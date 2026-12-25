@@ -14,6 +14,7 @@ import { dirname, join } from "node:path";
 import { ourId } from "../../lib/open-places.mjs";
 import { PLACE_FACTS } from "../../lib/place-facts.mjs";
 import { resolveStops, stopsOf } from "./curated.mjs";
+import { NEIGHBORHOODS } from "../../lib/area-labels.mjs";
 import { fromStatePlane, grid, inside as insideAny, landFor, metres, outlineFinder, pointFor, polygons } from "./geo.mjs";
 import { KINDS } from "./kinds.mjs";
 import { assignNumbers, EMPTY_LEDGER, mergedInto } from "./ledger.mjs";
@@ -458,6 +459,17 @@ export function build({ raw, out, first = false, accept = null, python = process
     }
   }
 
+  // ---------- where a light goes ----------
+  // A stop of ours without a position: a long street, a mall, or a place the sources name a little differently. Somebody's dated word (a "light" row)
+  // says which of the sources' places it is, or its middle. Near enough for a light on a map of the whole city, and for nothing else.
+  const lights = {}, middleOf = lines => { const ends = lines.flat(), centre = [0, 1].map(i => ends.reduce((sum, p) => sum + p[i], 0) / ends.length); return ends.reduce((a, b) => metres(a, centre) <= metres(b, centre) ? a : b); };
+  for (const row of corrections.filter(r => r.do === "light")) {
+    const [, kind, name] = /^(street|label):(.+)$/.exec(row.key) ?? [], stretch = kind === "street" ? (streetLines.get(name) ?? []).filter(line => !row.in || area(line[Math.floor(line.length / 2)]) === row.in) : [];
+    const spot = kind === "street" ? stretch.length && middleOf(stretch) : kind === "label" ? NEIGHBORHOODS.find(label => label.name === name)?.point : (everyOverture.find(o => o.key === row.key) ?? everyCity.find(o => o.key === row.key))?.at;
+    if (!spot) refuse(`no source has ${row.key}, which ${row.by} gave for the light of ${row.name}`);
+    for (const r of curated) if (r.name === row.name && r.placeId && !same[r.placeId]) lights[r.placeId] = [...at(...spot), area(spot) ?? ""];
+  }
+
   // ---------- who is who ----------
   places = sortBy(places, p => p.key);
   const named2 = n => { if (n.length > 80 || /https?:|www\.|[<>{}@\u0000-\u001f]/i.test(n)) return false; return true; };
@@ -485,7 +497,8 @@ export function build({ raw, out, first = false, accept = null, python = process
   };
   const file = { v: 2, built: day, release, credits: ["Places: Overture Maps Foundation (CDLA-Permissive-2.0, Apache-2.0, CC0-1.0)", "City of Boston open data (PDDL, public domain)", "Library hours: Boston Public Library"],
     kinds: KINDS, places: sortBy(places, p => `${p.hood ?? p.town ?? ""}|${(p.at[0] + 1).toFixed(5)}|${p.n}`).map(rowOf), // neighbors together: it packs smaller
-    same: Object.fromEntries([...sortBy(Object.entries(same), ([id]) => id).map(([id, p]) => [id, p.n]), ...Object.entries(mergedInto(ids.ledger)).map(([n, into]) => [ourId(+n), +into])]) };
+    same: Object.fromEntries([...sortBy(Object.entries(same), ([id]) => id).map(([id, p]) => [id, p.n]), ...Object.entries(mergedInto(ids.ledger)).map(([n, into]) => [ourId(+n), +into])]),
+    lights: Object.fromEntries(sortBy(Object.entries(lights), ([id]) => id)) };
   for (const row of file.places) if (row.length > 9 || typeof row[2] !== "number" || Object.keys(row[8] ?? {}).some(k => GOOGLE.includes(k) && k !== "hours")) refuse(`a row of the wrong shape: ${row[1]}`);
   for (const p of places) if (p.hours && !p.hoursBy && !p.checkedOn) refuse(`hours for ${p.name} with nobody to say where they came from`);
   const audit = { built: day, release, ...(hurt && { accepted: { hurt, why: accept } }), sources: Object.fromEntries(Object.entries(sources).map(([k, v]) => [k, { who: v.who, licence: v.licence, read: v.read, sha256: v.sha256 }])),
