@@ -82,8 +82,9 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
   const pick = useRef(null);
   pick.current = found => { if (found) open(found.key); else if (place && view) back(); };
 
-  /** The picture in Me, as a window in this one; null when it can't be seen there. */
+  /** The picture in Me, as a window in this one; null when it can't be seen there, with Less motion, and where the list stands beside the map: it would cover half of it. */
   const frame = () => {
+    if (beside || reducedMotion()) return null;
     const { box } = from.still(), { offsetWidth: w, offsetHeight: h } = dialog.current, corner = getComputedStyle(from.still().plate?.closest(".your-map") ?? dialog.current).borderTopLeftRadius;
     return box.bottom < 60 || box.top > h - 60 ? null : `inset(${Math.max(0, box.top)}px ${Math.max(0, w - box.right)}px ${Math.max(0, h - box.bottom)}px ${Math.max(0, box.left)}px round ${corner})`;
   };
@@ -93,7 +94,7 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
     box.showModal();
     title.current.focus({ preventScroll: true });
     const made = atlas.current = makeAtlas(root.current, { town: theTown(), live: true, clear: () => covered.current(), onPick: found => pick.current(found), onRest: ({ away }) => setAway(away) });
-    const hole = !reducedMotion() && from.still().plate && frame();
+    const hole = from.still().plate && frame();
     made.show({ places, last, theme, from: hole ? from : null }).catch(() => {}); // the picture in Me is drawn from the same parts
     if (hole) { // it opens out of its place in Me: the same picture on the same spot, and the city goes on round it
       box.animate({ clipPath: [hole, "inset(0px round 0px)"] }, { duration: DUR.large, easing: EASE.drawer });
@@ -112,7 +113,7 @@ function CityView({ from, first, places, last, theme, empty, failed, onOpenWalk,
     setLeaving(true);
     const box = dialog.current, gone = () => { dialog.current?.close(); onClose(); };
     if (swiped()) return gone();
-    const hole = !reducedMotion() && frame(), way = hole && atlas.current.back(DUR.base); // moved about in, it doesn't fit its place in Me any more: then it fades
+    const hole = frame(), way = hole && atlas.current.back(DUR.base); // moved about in, it doesn't fit its place in Me any more: then it fades
     if (way) for (const el of box.children) if (el !== root.current) el.animate([{}, { opacity: 0 }], { duration: DUR.answer, easing: "ease", fill: "forwards" });
     if (way) box.animate({ clipPath: ["inset(0px round 0px)", hole] }, { duration: DUR.base, easing: EASE.drawer, fill: "forwards" });
     box.animate([{}, { opacity: 0 }], { delay: way ? DUR.exit : 0, duration: way ? DUR.stagger : DUR.exit, easing: "ease", fill: "forwards" }).finished.then(gone, () => {});

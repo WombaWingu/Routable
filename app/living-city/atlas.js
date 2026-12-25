@@ -66,10 +66,10 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
   const same = (a, b) => ["x", "y", "m"].every(part => a[part] === b[part]), atHome = () => same(view, home);
   const settle = (ms = 90) => { clearTimeout(later); later = setTimeout(() => { if (!rimmed || !same(views.get(front), view)) paint(); }, ms); }; // after a mere tap it's all there
 
-  /** The names there's room for from here (namesOn). They're chosen as the map comes to rest, and only travel while it moves. */
-  function name(fades = live && !reducedMotion()) {
+  /** The names there's room for from here (namesOn), or from where it's going. They're chosen as the map comes to rest, and only travel while it moves. */
+  function name(fades = live && !reducedMotion(), to = view) {
     const { fontSize, fontFamily } = getComputedStyle(root), kept = new Map(marks.map(mark => [mark.key, mark]));
-    marks = namesOn(places, view, { covered: clear(), last, picked, isNew, face: fontFamily, scale: parseFloat(fontSize) / 16 }).map(item => {
+    marks = namesOn(places, to, { covered: clear(), last, picked, isNew, face: fontFamily, scale: parseFloat(fontSize) / 16 }).map(item => {
       const old = kept.get(item.key), el = old?.el ?? names.appendChild(Object.assign(document.createElement("span"), { textContent: item.text })); kept.delete(item.key);
       el.className = item.look; el.style.fontSize = `${item.px / 16}em`;
       if (!old && item.comes) comes(el); else if (!old && fades) el.animate({ opacity: [0, 1] }, { duration: DUR.base });
@@ -108,7 +108,7 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
         const { plate, at, box } = now.from.still(), mine = root.getBoundingClientRect(), copy = document.createElement("canvas"), middle = (start, length) => start + length / 2;
         copy.width = plate.width; copy.height = plate.height; copy.getContext("2d").drawImage(plate, 0, 0); Object.assign(copy.style, { width: plate.style.width, height: plate.style.height });
         start = view = { ...at, ...size(), x: at.x + (middle(mine.left, mine.width) - middle(box.left, box.width)) * at.m, y: at.y + (middle(mine.top, mine.height) - middle(box.top, box.height)) * at.m };
-        lay(copy, at, 0); name(false); // its names come along
+        lay(copy, at, 0); name(false, home); // the names of where it's going, from the first frame on
         return go(home, DUR.large, true);
       }
       const first = !view;
@@ -133,7 +133,7 @@ export function makeAtlas(root, { town, live = false, clear = () => [0, 0], onPi
     },
     all: () => atlas.frame(places.filter(place => place.at)),
     /** Chooses the names again: something came to lie over the map, or went. */
-    rename: () => { if (view) name(); },
+    rename: () => { if (view) name(undefined, aim ?? view); },
     pick(key) { picked = key; if (key) atlas.frame(places.filter(place => place.key === key)); else if (view) name(); },
     /** The way out of the full view: back to where the picture in Me has it, if it still stands where it opened. Says whether it does. */
     back(ms) { if (!start || !atHome()) return false; halt(); const from = view; run(ms, time => { view = between(from, start, drawer(time)); put(); }); return true; },

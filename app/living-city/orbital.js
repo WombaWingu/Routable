@@ -45,10 +45,10 @@ export function* cityOf(g, view, town, theme, rough = false) {
   const c = SKIES[theme], { m } = view, lines = town.paths(...boxOf(view)), near = m < NEAR && !rough, grow = grown(m); // further off, fewer and wider roofs
   yield;
   if (near) yield* town.raise(...boxOf(view, 20), grow);
-  const { houses, trees, specks } = near ? town.standing(...boxOf(view, 20), grow) : { specks: rough ? [] : dust(view) };
+  const { houses, trees, specks } = near ? town.standing(...boxOf(view, 20), grow) : { specks: rough ? null : dust(view) };
   g.save();
   g.fillStyle = c.beyond; g.fillRect(0, 0, view.w, view.h); yield;
-  yield* beyond(g, view, lines, c, specks);
+  if (!rough) yield* beyond(g, view, lines, c, specks);
   toWorld(g, view);
   g.lineJoin = g.lineCap = "round";
   g.fillStyle = c.land; g.fill(lines.land, "evenodd");
@@ -60,11 +60,14 @@ export function* cityOf(g, view, town, theme, rough = false) {
   g.fillStyle = c.park; g.fill(lines.parks);
   yield;
   g.fillStyle = c.water; g.fill(lines.water, "evenodd"); yield;
-  g.save(); g.clip(lines.water, "evenodd");
-  if (!rough) { shallows(g, view, lines.soft.water, c.deep); yield; moonlight(g, view, c); yield; }
-  g.strokeStyle = c.rows; g.lineWidth = Math.max(26, 2.6 * m); // the bridges, before their roadway
-  for (const some of [...lines.streets.H, ...lines.streets.M]) { g.stroke(some); yield; }
-  g.restore();
+  if (!rough) {
+    g.save(); g.clip(lines.water, "evenodd");
+    shallows(g, view, lines.soft.water, c.deep); yield;
+    moonlight(g, view, c); yield;
+    g.strokeStyle = c.rows; g.lineWidth = Math.max(26, 2.6 * m); // the bridges, before their roadway
+    for (const some of [...lines.streets.H, ...lines.streets.M]) { g.stroke(some); yield; }
+    g.restore();
+  }
   g.strokeStyle = c.shore; g.globalAlpha = .5; g.lineWidth = .8 * m; g.stroke(lines.water);
   g.strokeStyle = c.street; // the streets are the dark between the roofs. None is ever lit
   for (const [kind, least, alpha] of [["S", .3, .5], ["L", .5, .9], ["M", .8, 1], ["H", 1, .9]]) {
