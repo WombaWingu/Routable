@@ -34,5 +34,3 @@ playwright-report/
 .next-e2e-city/
 .next-e2e-citymap/
 
-# our list of places: made by scripts/places, kept privately until its release is approved (docs/architecture/places.md)
-/public/places/

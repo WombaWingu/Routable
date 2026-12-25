@@ -44,7 +44,7 @@ If you set no limit, the usual ones stretch to hold the stops you chose. A limit
 | B | A first place | Three walks that begin there | `walksFromStart` with one stop chosen |
 | C | A first and a second | A third stop, three to pick from | `thirdStopsFor` |
 | D | A whole walk | One more place, put where it adds least walking; the rest keeps its order | `addToWalk` |
-| E | Somewhere to be at a time (behind `NEXT_PUBLIC_EVENT_PLANS`, off) | Three walks that end at its door by then | `walksUntil` |
+| E | Somewhere to be at a time (`NEXT_PUBLIC_EVENT_PLANS`) | Three walks that end at its door by then | `walksUntil` |
 
 After the last stop, "Keep going" asks for one or two more from there.
 
@@ -52,7 +52,7 @@ After the last stop, "Keep going" asks for one or two more from there.
 
 ## Walks from our own list
 
-`lib/more-walks.mjs`, behind `NEXT_PUBLIC_OPEN_PLACES` (off). Where the places of our own walks give fewer than three, the rest are put together from our own list ([places.md](places.md)): A, B and E as whole walks, C and D as single stops. **Ours stay first, stop for stop.** With the switch off, or three of our own, the answer is the app's own, untouched (`lib/more-walks.test.mjs`).
+`lib/more-walks.mjs`, behind `NEXT_PUBLIC_OPEN_PLACES` (`checked` since 25 December 2026: only places the founder has checked). Where the places of our own walks give fewer than three, the rest are put together from our own list ([places.md](places.md)): A, B and E as whole walks, C and D as single stops. **Ours stay first, stop for stop.** With the switch off, or three of our own, the answer is the app's own, untouched (`lib/more-walks.test.mjs`).
 
 The formula, the limits, the variety and the search are the founder's. What's added has names (`POLICIES`), and each is a change to what's recommended, so each needs the founder's yes by itself. `NEXT_PUBLIC_LIST_RULES=near,once` asks for some of them; `none` for none; without it the first four.
 

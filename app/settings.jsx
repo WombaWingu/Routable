@@ -173,8 +173,8 @@ const CREDITS = [
   ["Icons", "Hugeicons, MIT License", "https://hugeicons.com"],
   ["Accounts and sync", "Supabase", "https://supabase.com"],
   ["Built with", "React, Next.js and three.js (MIT License), GSAP (Standard License)", "https://gsap.com/standard-license"],
-  // the list public/places/boston.json, wherever it's served (docs/architecture/places.md); its licence asks for a link to itself
-  ...(placesLayerOn || openPlaces !== "off" ? [["Places nearby", "Overture Maps Foundation, CDLA Permissive 2.0 and Apache 2.0", "https://docs.overturemaps.org/attribution/"],
+  // the list public/places/boston.json, wherever it's served (docs/architecture/places.md); the text of its licences goes along with it
+  ...(placesLayerOn || livingCityOn || openPlaces !== "off" ? [["Places nearby", "Overture Maps Foundation and Foursquare, changed by us (CDLA Permissive 2.0, Apache 2.0)", "/places/LICENSES.txt"],
     ["Parks, libraries and landmarks", "City of Boston, Analyze Boston (public domain)", "https://data.boston.gov"]] : []),
   ...(livingCityOn ? [["The shore, streets, parks and roofs of your Boston", "City of Boston, Analyze Boston (public domain)", "https://data.boston.gov/dataset/boston-buildings-with-roof-breaks"], // scripts/city/sources.json
     ["Its roofs past the city line", "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS", "https://www.mass.gov/info-details/massgis-data-building-structures-2-d"]] : []),

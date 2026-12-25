@@ -3366,7 +3366,7 @@ html.profile-open, html.profile-open body { overflow: hidden; }
 @keyframes under-thumb { from, to { pointer-events: none; } }
 .is-under-thumb { animation: under-thumb 350ms; }
 
-/* ---------- Your Boston as lights (app/living-city/, NEXT_PUBLIC_LIVING_CITY, off): night over the harbor in both themes. In the light one it's an hour earlier ---------- */
+/* ---------- Your Boston as lights (app/living-city/, NEXT_PUBLIC_LIVING_CITY): night over the harbor in both themes. In the light one it's an hour earlier ---------- */
 :root { --city-ground: #13222B; --city-soft: #93A7AD; --city-place: #DDE3E1; --city-water: #6F8F99; --city-dark: rgb(3 9 14 / .88); --city-lamp: #FFDFA0; }
 :root[data-theme="dark"] { --city-ground: #0C171E; }
 .your-map.is-city { aspect-ratio: 390 / 440; background: var(--city-ground); }

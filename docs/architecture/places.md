@@ -1,11 +1,12 @@
 # Places of our own
 
-A walk used to know only the places someone had written a walk through, and those carry Google's names, positions and hours. This is the other list: ours, made from open data and from what people have checked. **All of it is switched off** (`lib/features.mjs`) and its data isn't in this repository: `public/places/` is ignored until its release is approved.
+A walk used to know only the places someone had written a walk through, and those carry Google's names, positions and hours. This is the other list: ours, made from open data and from what people have checked. **On since 25 December 2026, on the founder's word** (`.env.production`): the places on the map while you put a walk together, all of them; and suggested walks, only from places the founder has checked. The file is in this repository since that day.
 
 | File | Its one job |
 |---|---|
 | `scripts/places/fetch.py` | The raw open data into a folder outside the repository, with `sources.json`: whose each file is, its licence, when it was read, its checksum |
 | `scripts/places/` (the build) | Raw data and people's corrections in; one file, a report of what changed and a list for a person to look at out. The same input gives the same file |
+| `public/places/LICENSES.txt` | What the list is made from, that we changed it, and the whole text of two licences and Foursquare's notice. They ask to go wherever the list goes: Credits links to it, and the build refuses the list without it (`release.mjs`). **A new source's terms go in here** |
 | `public/places/boston.json` | What the app reads, once, when something first asks. Not at launch |
 | `lib/open-places.mjs` | Reads it. The only module that knows its shape. `lib/our-ids.mjs`: whose an id is, for code that asks nothing else |
 | `app/list-kit.jsx` | Everything in the app that only this list needs, as one piece of code fetched when something first asks (`useListKit`). The first screen carries none of it: import from it, never from `more-walks`, `places-layer`, `places-nearby`, `walk-check` or `around-event` directly |

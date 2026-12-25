@@ -52,8 +52,8 @@ export const test = base.extend({ page: async ({ page }, use) => use(await offli
 export const secondTab = async context => offline(await context.newPage());
 /** The build under test keeps one record per walk (E2E_ITEM_SYNC=on): the same specs, asked of the way it saves. */
 export const ITEMS = process.env.E2E_ITEM_SYNC === "on";
-/** The build under test has everything that's still switched off on (E2E_CITY=on). Then Me has your Boston as lights where the drawn map was; what's theirs is in e2e/living-city.city.spec.mjs. */
-export const CITY = process.env.E2E_CITY === "on";
+/** The build under test is the live one, with your Boston as lights (E2E_CITY=off leaves it out). Then Me has your Boston as lights where the drawn map was; what's theirs is in e2e/living-city.city.spec.mjs. */
+export const CITY = process.env.E2E_CITY !== "off";
 /** What this browser keeps for whoever is using it, in the shape the app reads, on either build. */
 export async function keptHere(page) {
   const here = await page.evaluate(() => ({ ...localStorage }));

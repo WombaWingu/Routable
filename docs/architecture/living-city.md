@@ -61,14 +61,14 @@ A phone asks only for the squares it looks at, from our own site: a picture in M
 
 | Metres to a pixel | The city | Lights | Names |
 |---|---|---|---|
-| over 7.4 | whole blocks, with a little more of the moon on them | a few warm houses round each place, so that a quarter gets warm by many places and never by one; each visit a point; in a park or on a bridge the green or the water has the light | at most six neighborhoods or towns, no places |
+| over 7.4 | whole blocks, with a little more of the moon on them | a few warm houses round each place, so that a quarter gets warm by many places and never by one; each visit a point; in a park or on a bridge the green or the water has the light, 120 m round it at most: any wider and a pond would be filled to its shore, like a shape somebody has selected | at most six neighborhoods or towns, no places |
 | 2.6 to 7.4 | blocks, then houses under 5 | doorways, and the houses round them | six, and four places: the last walk's first; water |
 | under 2.6 | every part of a roof, walls, trees | the doorway, the street, the walls that face it | up to eight places; a neighborhood only where there's none |
 | 0.92, a place that was picked | its door | the same | none: its page has the name, the days, the walks, and the photographs taken there |
 
 A photograph is a place's when it's from a walk that stopped there, was taken within 60 m of it, and no other stop of that walk is nearer; or, where the phone didn't know where, when it was taken on the way there (`photosAt`).
 
-A name is never nearer to another neighborhood than to its own, or it isn't there (`namesOn`). A neighborhood you've stopped in has it in the dark over its lights, 24 px clear of them where that can be. On a phone 320 px wide there's one fewer of each. Names are chosen for where the map is going, and only travel while it moves. Touched, a neighborhood's name opens its page and a place's name its own, with 44 px of height.
+A name is never nearer to another neighborhood than to its own, or it isn't there (`namesOn`). A neighborhood you've stopped in has it in the dark over its lights, 24 px clear of them where that can be. On a phone 320 px wide there's one fewer of each. Names are chosen for where the map is going, and only travel while it moves. Touched, a neighborhood's name opens its page and a place's name its own, with 44 px of height; a light within 8 px of the finger comes before a neighborhood's name, or one that stands under a name couldn't be touched.
 
 ## Where it opens
 
@@ -92,7 +92,7 @@ A place counts once, so many walks to one museum stay close. A note says how man
 | Our list fails | The city, "Your lights can’t be shown right now." and Try again; the places are in the list | Today's ending |
 | Our list is late | After 4 s the city, and the lights when they come | Today's ending |
 | The code or the city is late | After 2 s "Your map is on its way."; after 8 s the drawn map there was | Today's ending |
-| `outer.json`, or a square of roofs | The city without those streets or houses, the lights all the same; it's asked for again with the next picture | The same. After 12 s without an answer it goes on without |
+| `outer.json`, or a square of roofs | The city without those streets or houses, the lights all the same; it's asked for again with the next picture, and never while nothing moves | The same. After 12 s without an answer it goes on without |
 | No place of it has a position | "Your places aren’t on the map." and See them | Today's ending |
 | No room (a phone on its side) | — | Today's ending; turned meanwhile or while it rests, the night without the map until it's upright, and then at once the map as it was |
 
@@ -118,22 +118,23 @@ The canvas is hidden from screen readers, because the list beside it says all of
 
 ## Speed
 
-Production build in headless Chromium at a quarter of an M5's speed, 390 by 844 at three pixels to a point, files from the same machine and nothing else running, 24 December 2026. The histories are made up from our own walks. No phone has been measured.
+A production build in headless Chromium at a quarter of an M5's speed, 390 by 844 at three pixels to a point, files from the same machine and nothing else running, 25 December 2026. The histories are made up from our own walks. No phone has been measured.
 
-| Walks | 0 | 5 | 100 | 500 |
-|---|---|---|---|---|
-| Me, the first time: a city is there / it's finished, with its lights | 117 / 492 ms | 164 / 392 ms | 295 / 470 ms | 637 / 844 ms |
-| Me, after that | 62 / 239 ms | 81 / 211 ms | 194 / 359 ms | 553 / 724 ms |
-| The full view: the city from edge to edge, on a phone and at 1,280 px | 191 ms | 208 ms | 260 ms | |
+| Walks | 0 | 5 | 100 |
+|---|---|---|---|
+| Me: a city is there / it's finished, with its roofs and lights | 133 / 632 ms | 217 / 851 ms | 309 / 1,196 ms |
+| The full view: a city from edge to edge / finished | 67 / 581 ms | 103 / 1,850 ms | 146 / 1,954 ms |
+| One step nearer, until it's sharp again | 0.4 to 1.5 s | 0.4 to 0.8 s | 0.4 to 0.7 s |
 
-**With a hundred walks the finished picture takes longer than 300 ms.** Most of it isn't painting: Me's own page takes one task of 130 ms at a hundred walks and 290 at five hundred, with or without this map. What the map adds to that task is `placesVisited`, 20 and 200 ms, nearly all of it date formatters that `whenLine` (`lib/replay.mjs`) makes anew each time. No step of the painting takes 50 ms.
+What's there first is the city without a house; the roofs come over it. Nothing waits for them: the map can be pushed, and a light be touched, from the first picture. **No step of the painting takes 50 ms.** Me's own page has one task of 58, 97 and 144 ms as it opens, with or without this map. The page's memory was 64 to 68 MB in all three.
 
-The ending is begun 1.2 s after the replay opens, so it costs the opening nothing. It's ready 2.8 to 3.7 s after it at that speed and after 2 s at full speed; it's needed after 10 s at the earliest. In five runs the ending never had a frame over 17 ms. The film had one or two of 33 ms while the ending was painted behind it, in four of the five. With other programs busy both drop more, as today's ending does.
+The end of a replay is painted 2.1 to 3.9 s after the replay opens; it's needed after 10 s at the earliest. In the film meanwhile and in the ending no frame took over 17 ms. In Safari, in Apple's simulator on the same Mac at full speed, the ending had three late frames of 235, the longest 48 ms.
 
-Three things made the difference. A browser only notes down what's drawn on a canvas and paints it when the task is over, so each step is a task of its own and the next one's clock knows what it really cost on this phone (`slowly`): a fast one is done in a second, a slow one takes its time. Behind the film that's once after each of its frames, never twice. And each light in the ending is a small canvas of its own that's only moved and faded.
+Four things made the difference. A browser only notes down what's drawn on a canvas and paints it when the task is over, so each step is a task of its own and the next one's clock knows what it really cost on this phone (`slowly`): a fast one is done in a second, a slow one takes its time. A square's houses become shapes sixty at a time, and whole blocks do from high up: a square at once took 480 ms. Safari took 50 to 120 ms for a single light as long as every wall had a gradient of its own; three plain tones look the same. And each light in the ending is a small canvas of its own that's only moved and faded.
 
 ## Known limits
 
 - 24 of the 199 stops on our own walks have no light: no source of ours names them, or the walk leaves the choice to you ("South End dinner"). One walk, a rainy day at Assembly Row, has none at all. 16 of the others stand only about where the place is (`lights` in the list): a street's middle, a square's name on our map.
 - `shortcut:` painting is done on the page's own thread in small steps. If a slow phone drops frames, move `picture()` to a worker (`OffscreenCanvas`, Safari 16.4 and later).
-- Checked in Chromium, and by eye in Safari in Apple's simulator (iOS 27.3): Me, the map, the list, the key, the ending. Not on a phone, and not with a real screen reader.
+- Past the city line there are roofs and the main water, but no streets, parks or trees: the city's data ends there, and the state's hasn't been fetched. The key says so.
+- Checked in Chromium, and by eye in Safari in Apple's simulator (iOS 27.3): Me, the map, a neighborhood, a place, the key, a replay and its ending. Not on a phone, and not with a real screen reader.

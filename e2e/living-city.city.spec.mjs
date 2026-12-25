@@ -421,6 +421,8 @@ test("whose roofs and streets they are stands under Credits as well", async ({ p
   await page.getByRole("button", { name: /^Credits/ }).click();
   await expect(page.getByRole("link", { name: /^MassGIS \(Bureau of Geographic Information\), Commonwealth of Massachusetts EOTSS$/ })).toHaveAttribute("href", /mass\.gov/);
   await expect(page.getByText("The shore, streets, parks and roofs of your Boston")).toBeAttached();
+  const licences = page.getByRole("link", { name: /^Overture Maps Foundation and Foursquare, changed by us/ });
+  expect(await (await page.request.get(await licences.getAttribute("href"))).text(), "the licences of our list of places, whole, where the list is").toContain("END OF TERMS AND CONDITIONS");
 });
 
 test("where the city can't be drawn, Me has the map it had: no file, or no canvas", async ({ page, context }) => {

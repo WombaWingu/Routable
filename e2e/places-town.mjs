@@ -1,5 +1,5 @@
 // Made-up places round a real start, for the specs about places on the map: thick enough to look around in, the same every time.
-// The list itself is e2e/fixtures/places.json, in the format the app reads; the real one is never in this repository.
+// The list itself is e2e/fixtures/places.json, in the format the app reads; the real one is public/places/boston.json.
 import { readFileSync } from "node:fs";
 
 const file = JSON.parse(readFileSync(new URL("./fixtures/places.json", import.meta.url), "utf8"));
