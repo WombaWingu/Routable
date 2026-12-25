@@ -207,7 +207,7 @@ export function namesOn(places, view, { covered: [top, foot, boxes = []], last, 
   const areas = [...NAMES.hoods, ...NAMES.towns], most = lit.length ? clamp(Math.round(view.w * (view.h - top - foot) / 24000), 5, 14) : Infinity;
   const strays = ({ name, at: [ax, ay] }, x, y) => { const X = view.x + (x - view.w / 2) * far, Y = view.y + (y - view.h / 2) * far, own = Math.hypot(X - ax, Y - ay); return areas.some(({ name: other, at: [bx, by] }) => other !== name && Math.hypot(X - bx, Y - by) < own); };
   const set = (item, kind, px, spots) => {
-    if (out.length >= most && item.key !== picked) return;
+    if (out.length >= most && item.key !== picked || out.some(({ text }) => text === item.name)) return; // Jamaica Pond is a place and a water: said once
     const [X, Y] = [sx(item.at[0]), sy(item.at[1])], text = item.name, comes = kind === "place" ? isNew(item) : news.has(text), size = comes && kind !== "place" && loud || px, h = (size + 4) * scale;
     if (X < 0 || X > view.w || Y < 0 || Y > view.h) return; // out of sight: at the edge, a name would say it's there
     pen.font = `${kind === "place" ? "600 " : ""}${size * scale}px ${kind === "place" ? face : `"Young Serif"`}`;
