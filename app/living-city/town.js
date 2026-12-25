@@ -66,6 +66,8 @@ const STANDS = {
   f: { w: [13, 23], d: [14, 20], gap: [2, 5], back: 4 },      // Fenway, Longwood
   t: { w: [8, 10], d: [12, 16], gap: [3.5, 6], back: 5 },     // triple-deckers, each on its own
 };
+/** The same line with a point every 80 m or so. By the distance, never every sixth: a long straight shore has few points as it is, and lost its corners. */
+export const sparse = line => { let last = line[0]; return line.filter((point, i) => { if (i && Math.hypot(point[0] - last[0], point[1] - last[1]) < 80) return false; last = point; return true; }); };
 const RIM = 48, SIDE = 192; // the ground round a square, in cells: of 3 m close by, of 6 m further off
 const RANK = { M: 0, H: 1, L: 2, S: 3 }; // a corner house looks onto the bigger street
 
@@ -149,7 +151,7 @@ function makeTown(first) {
     const key = [x0, y0, x1, y1].map(Math.round).join();
     if (last?.key === key) return last;
     const trace = (path, line, close) => { line.forEach(([x, y], n) => n ? path.lineTo(x, y) : path.moveTo(x, y)); if (close) path.closePath(); };
-    const some = (list, more = 400, coarse = false) => { const path = new Path2D(); for (const ring of list) if (meets(ring, x0, y0, x1, y1, more)) trace(path, coarse && ring.line.length > 40 ? ring.line.filter((_, i) => i % 6 === 0) : ring.line, true); return path; };
+    const some = (list, more = 400, coarse = false) => { const path = new Path2D(); for (const ring of list) if (meets(ring, x0, y0, x1, y1, more)) trace(path, coarse ? sparse(ring.line) : ring.line, true); return path; };
     const ways = Object.fromEntries(Object.keys(HALF).map(kind => [kind, new Path2D()])); for (const street of streets) if (meets(street, x0, y0, x1, y1, 30)) trace(ways[street.kind], street.line);
     return last = { key, land: some(land), water: some(water), parks: some(parks), streets: ways, soft: { land: some(land, 4000, true), water: some(water, 400, true) } }; // the land's haze carries far (`beyond` in orbital.js)
   };

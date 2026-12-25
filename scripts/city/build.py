@@ -90,14 +90,47 @@ def middle(line):
     return max(xs) >= MIDDLE[0] and min(xs) <= MIDDLE[2] and max(ys) >= MIDDLE[1] and min(ys) <= MIDDLE[3]
 
 
+def soft(line, ring=False):
+    """A line drawn by hand, with its corners cut three times over: a shore has none."""
+    for _ in range(3):
+        cut = [(ax * k + bx * (1 - k), ay * k + by * (1 - k)) for (ax, ay), (bx, by) in zip(line, line[1:] + (line[:1] if ring else [])) for k in (.75, .25)]
+        line = cut if ring else [line[0], *cut, line[-1]]
+    return line
+
+
+def polygon(ring):
+    return "ST_GeomFromText('POLYGON((" + ", ".join(f"{x} {y}" for x, y in [*ring, ring[0]]) + "))')"
+
+
+def river(wide, line):
+    """The ground a river takes: `wide` metres across where it begins, a third of that where we stop."""
+    line = soft(line)
+    discs = [f"ST_Buffer(ST_Point({x}, {y}), {wide / 2 * (1 - .67 * i / len(line))})" for i, (x, y) in enumerate(line)]
+    return [f"ST_ConvexHull(ST_Union({a}, {b}))" for a, b in zip(discs, discs[1:])]
+
+
 # ---- water: the harbor, the rivers and the ponds; wetlands are land here. What isn't water and isn't Boston is the land past the city line.
-# The city's water ends at Winthrop. The sea off Revere Beach is our own, drawn by hand for the map in Me.
-SHAPE = APP / "lib/boston-shape.mjs"
-drawn = json.loads(re.sub(r",\s*]$", "]", re.sub(r"//.*", "", re.search(r"export const OCEAN = (\[.*?\n\]);", SHAPE.read_text(), re.S)[1])))
+# Past that line the city's layer only closes some of its water off, with straight lines up to 2.8 km long. That isn't a shore, so it's taken out (points in metres):
+CLOSED_OFF = [
+    [(-357, -3973), (-558, -4516), (-1775, -4828), (-2570, -5968), (-2754, -6717), (-572, -4930), (-292, -7362), (-36, -7064), (-95, -4681), (-182, -4191)],  # the Mystic above Assembly Row, and the Malden
+    [(1262, -3850), (1678, -4381), (1796, -4167), (1368, -3776)],  # Island End River
+    [(4294, -4758), (4546, -5133), (4668, -5425), (5245, -5188), (4813, -4583), (4700, -4490), (4560, -4560), (4480, -4690)],  # the top of Chelsea Creek
+    [(7710, -1773), (8119, -2071), (8315, -1308), (8200, -1160), (8170, -1420), (8060, -1620), (7900, -1740)],  # the corner of Winthrop's basin
+    [(7214, 13280), (7000, 15700), (9900, 15700), (9900, 13300), (9200, 13480), (8500, 13600), (7900, 13560), (7480, 13420)],  # the bay at Weymouth
+]
+# Three rivers go on for a little, drawn by hand: how wide, and the middle of the water. (RIVERS in lib/boston-shape.mjs is for a small map: its Mystic runs through Assembly Row.)
+GO_ON = [
+    (180, [(-265, -4080), (-450, -4560), (-760, -4850), (-1200, -4950), (-1650, -5110), (-2030, -5390), (-2300, -5720), (-2520, -6120)]),  # the Mystic, to Medford
+    (100, [(-8860, -495), (-9250, -720), (-9560, -1020)]),  # the Charles, to Watertown Square
+    (120, [(4306, -4450), (4470, -4720), (4700, -4960), (4960, -5120)]),  # Chelsea Creek
+]
+# The city's sea ends at Winthrop. Off Revere Beach it's ours, drawn by hand for the map in Me.
+drawn = json.loads(re.sub(r",\s*]$", "]", re.sub(r"//.*", "", re.search(r"export const OCEAN = (\[.*?\n\]);", (APP / "lib/boston-shape.mjs").read_text(), re.S)[1])))
 read["lib/boston-shape.mjs"] = {"who": "ontheway, drawn by hand", "what": "OCEAN, the sea off Winthrop and Revere Beach", "sha256": digest(json.dumps(drawn).encode())}
-ocean = ", ".join(f"{(lng - ORIGIN[1]) * KX} {(ORIGIN[0] - lat) * KY}" for lat, lng in drawn + drawn[:1])
+ours = [polygon(soft([((lng - ORIGIN[1]) * KX, (ORIGIN[0] - lat) * KY) for lat, lng in drawn], ring=True)), *(piece for one in GO_ON for piece in river(*one))]
+db.execute(f"CREATE TABLE closed_off AS SELECT ST_Union_Agg(ST_Buffer(g, 3)) AS g FROM (SELECT unnest([{', '.join(map(polygon, CLOSED_OFF))}]) AS g)")
 db.execute(f"""CREATE TABLE sea AS SELECT ST_Intersection(ST_Buffer(ST_Union_Agg(ST_Buffer(g, 4)), -4), {FRAME}) AS g FROM (
-  SELECT g FROM water WHERE "TYPE" IN ('Shoreline', 'Stream polygon', 'Pond or Lake') AND ST_Area(g) > 1500 UNION ALL SELECT ST_GeomFromText('POLYGON(({ocean}))'))""")
+  SELECT ST_Difference(water.g, closed_off.g) AS g FROM water, closed_off WHERE "TYPE" IN ('Shoreline', 'Stream polygon', 'Pond or Lake') AND ST_Area(water.g) > 1500 UNION ALL SELECT unnest([{', '.join(ours)}]))""")
 water = rings("SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(g, 5)) FROM sea", 1500)
 
 # ---- the city's own land: the outline, which leaves the water out
