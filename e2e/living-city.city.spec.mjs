@@ -475,21 +475,23 @@ test("the full view opens onto a whole city: round the picture from Me it goes o
   expect(await page.evaluate(() => { const { left, top, right, bottom } = document.querySelector(".city-view .city-map").getBoundingClientRect(); return [...document.querySelectorAll(".city-view .city-plates canvas")].some(canvas => { const box = canvas.getBoundingClientRect(); return box.left <= left && box.top <= top && box.right >= right && box.bottom >= bottom; }); })).toBe(true);
 });
 
-test("a phone turned while the ending rests: on its side there's no room for the map, and upright it's back, as wide as the screen", async ({ page }) => {
+for (const [when, ms] of [["plays", 700], ["rests", 3600]]) test(`a phone turned while the ending ${when}: on its side there's no room for the map, and upright it's there again at once, not painted anew`, async ({ page }) => {
   await kept(page, [garden, downtown]);
   await openReplay(page);
   await painted(page);
   await page.keyboard.press("End");
-  await page.waitForTimeout(3600);
+  await page.waitForTimeout(ms);
   const lights = page.locator(".replay-lights canvas");
   await expect(lights.first()).toBeVisible();
+  await page.evaluate(() => { window.MessageChannel = class { port1 = {}; port2 = { postMessage() {} }; }; }); // from here on nothing gets painted
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(lights, "nothing is left of the upright one").toHaveCount(0);
+  await expect(lights.first(), "nothing is left of the upright one").toBeHidden();
   await expect(replay(page).getByRole("button", { name: "Watch again" })).toBeInViewport();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(lights.first()).toBeVisible();
+  await expect(lights.first()).toBeVisible({ timeout: 1000 });
   const { x, width } = await lights.first().boundingBox();
   expect(x).toBeLessThanOrEqual(0); expect(x + width).toBeGreaterThanOrEqual(390);
+  await expect.poll(() => warmth(page, ".replay-lights")).toBeGreaterThan(200);
 });
 
 test("the ending can be used by everyone, also with large text", async ({ page }) => {

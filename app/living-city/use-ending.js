@@ -17,7 +17,7 @@ import { loadCity } from "./load";
  */
 export function useEnding({ completion, completions, walks, story, dialog, photos }) {
   const mine = Boolean(livingCityOn && completion && story), [arrival, setArrival] = useState(null), [size, setSize] = useState(""), [lit, setLit] = useState(false); // arrival: { kit, found }, what this walk brings to the map
-  const layer = useRef(null), ending = useRef(null), settled = useRef(null), played = useRef(false), foot = useRef(0); // settled: null until the reflection, then whether it's lit. foot: where the words begin
+  const layer = useRef(null), ending = useRef(null), settled = useRef(null), played = useRef(false), foot = useRef(0), painted = useRef(null); // settled: null until the reflection, then whether it's lit. foot: where the words begin. painted: { key, made }, what's in the layer, and for which screen
   useEffect(() => {
     if (!mine) return;
     let here = true;
@@ -30,13 +30,15 @@ export function useEnding({ completion, completions, walks, story, dialog, photo
     if (!arrival || !size) return;
     const [w, h] = size.split(" ").map(Number), box = dialog.current, panel = box.querySelector(".replay-end.is-lit"); // over the postcard it's where it was
     if (panel) foot.current = panel.offsetTop + 20; // the first of its ground is nearly clear
-    const turned = layer.current.dataset.size !== size;
-    if (turned) { layer.current.replaceChildren(); layer.current.dataset.size = size; } // what's there was painted for a screen of another shape
+    const key = `${size} ${photos}`;
+    if (painted.current?.key === key) { ending.current = painted.current.made; layer.current.hidden = false; return () => { if (!played.current) ending.current = null; }; } // turned, and turned back: it's all still here
+    const turned = layer.current.hidden = Boolean(painted.current && painted.current.key.split(" ")[0] !== String(w)); // what's there was painted for a screen of another shape
     let wanted = true;
     arrival.kit.paintEnding(layer.current, { w, h, top: box.querySelector(".replay-top").getBoundingClientRect().bottom + 8, foot: foot.current }, story, arrival.found, () => wanted).then(made => {
       if (!wanted) return;
-      ending.current = made; layer.current.style.transform = "";
-      if (!played.current || !made) return;
+      ending.current = made; if (!made) return;
+      painted.current = { key, made }; layer.current.hidden = false; layer.current.style.transform = "";
+      if (!played.current) return;
       made.draw(made.total); // it was resting
       if (turned) layer.current.animate({ opacity: [0, 1] }, { duration: DUR.base });
     }, () => {});
